@@ -84,6 +84,7 @@ costs = [
 'Mutation.openProject' = { capability = 'project.open', cost = 'native-resource' }
 'Mutation.closeProject' = { capability = 'project.open', cost = 'native-resource' }
 'Mutation.dismissProjectNotice' = { capability = 'project.modify', cost = 'durable-write' }
+'Mutation.chooseImageColor' = { capability = 'project.modify', cost = 'durable-write' }
 'Mutation.armInput' = { capability = 'recording.capture', cost = 'native-resource' }
 'Mutation.probeInput' = { capability = 'recording.capture', cost = 'native-resource' }
 'Mutation.calibrateInput' = { capability = 'recording.capture', cost = 'native-resource' }

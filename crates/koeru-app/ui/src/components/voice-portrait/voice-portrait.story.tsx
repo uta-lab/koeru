@@ -12,6 +12,7 @@ const 育っている = {
   required: 102,
   singable_songs: 2,
   songs_in_bank: 4,
+  image_color: null,
   // 五十音の行（内側から あ か が さ ざ た だ な は ば ぱ ま や ら わ）。
   rings: [
     { covered: 6, total: 6 },
@@ -57,6 +58,7 @@ export const まだ録っていない: Story = {
       required: 102,
       singable_songs: 0,
       songs_in_bank: 4,
+      image_color: null,
       rings: [
         { covered: 0, total: 6 },
         { covered: 0, total: 8 },
@@ -80,6 +82,7 @@ export const 閉じた: Story = {
       required: 102,
       singable_songs: 4,
       songs_in_bank: 4,
+      image_color: null,
       rings: Array.from({ length: 15 }, () => ({ covered: 8, total: 8 })),
       color: { hue: 196, chroma: 0.4, lightness: 0.7 },
     },

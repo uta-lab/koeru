@@ -488,6 +488,46 @@ body {
 }
 
 /*
+ * 枠のカバレッジ（`<meter>`、`components/subbank-bands`）。
+ *
+ * 塗りは声の色。 選んだイメージカラーがあればそれが勝つ（`DEC-PLT-062`）。
+ * 声が無い音源では slate 11 に落とす——`voice` の式のままだと、`--voice-fill-*` が
+ * 未定義のとき宣言ごと無効になり、塗りが消える（`--color-primary` と同じ理由）。
+ *
+ * 式をここに書くのは、`var(--color-voice)` で引くと `:root` で解決され、音源ごとに
+ * 差した値が届かないため（`--color-voice` の説明を参照）。
+ *
+ * 入力レベルと同じく `low` / `high` / `optimum` を持たせない。 録った量を良し悪しで
+ * 分けない。 数は隣に字で並べる。
+ */
+.koeru-coverage {
+  --koeru-coverage-fill: var(
+    --voice-image,
+    light-dark(var(--voice-fill-light, var(--slate-11)), var(--voice-fill-dark, var(--slate-11)))
+  );
+  appearance: none;
+  border: none;
+  border-radius: 9999px;
+  background: var(--slate-4);
+  overflow: hidden;
+}
+
+.koeru-coverage::-webkit-meter-bar {
+  background: var(--slate-4);
+  border: none;
+  border-radius: 9999px;
+}
+
+.koeru-coverage::-webkit-meter-optimum-value {
+  background: var(--koeru-coverage-fill);
+}
+
+.koeru-coverage::-moz-meter-bar {
+  background: var(--koeru-coverage-fill);
+  border-radius: 9999px;
+}
+
+/*
  * 息の抑揚（`components/breath`）。
  *
  * **各面につき、主となる動きは1つ**（`docs/reports/ux/direction.md`）。
@@ -598,7 +638,8 @@ body {
   }
 
   /* メーターは OS の色に任せる。段の値より、利用者の設定が強い。 */
-  .koeru-meter {
+  .koeru-meter,
+  .koeru-coverage {
     forced-color-adjust: auto;
   }
 }

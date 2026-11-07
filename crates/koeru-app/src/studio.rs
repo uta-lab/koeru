@@ -52,6 +52,7 @@ use koeru_core::waveform;
 // `koeru_failure::Outcome` と書く。
 use koeru_failure::{Class, Failure};
 use koeru_model::id::SubbankId;
+use koeru_model::image_color::ImageColor;
 use koeru_model::materials::{Role, UseContext};
 use koeru_model::retake::{self, Anchor, Onsets, Pins};
 // 背後の仕事（`DEC-PLT-047`）。 `Receipt` は台帳の受領証（`koeru_core::db::Receipt`）が
@@ -696,6 +697,9 @@ pub struct VoiceState {
     pub rings: Vec<(u32, u32)>,
     /// 声から作った色。1つも録れていなければ `None`（`DEC-PLT-027`）。
     pub color: Option<VoiceTint>,
+    /// 本人が選んだイメージカラー。 選んでいなければ `None`（`DEC-PLT-063`）。
+    /// 選んでいれば、声から作った色に勝つ。
+    pub image_color: Option<ImageColor>,
 }
 
 /// 縦切りの本体。
@@ -1151,6 +1155,20 @@ impl Studio {
         state.method = manifest.method.as_str().to_owned();
         state.rows = count_rows(&mut *open.writer()?)?;
         Ok(state)
+    }
+
+    /// イメージカラーを選ぶ。 `None` は選んでいない状態へ戻す（`DEC-PLT-063`）。
+    ///
+    /// 選んだあとの色を返す。 録ったものにも収録セッションにも触らない。 `open_project` を
+    /// 呼ばないので、録っている途中でも変えられる。
+    ///
+    /// # Errors
+    ///
+    /// プロジェクトを開いていない、台帳を書けない。
+    #[tracing::instrument(skip(self, color))]
+    pub fn choose_image_color(&mut self, color: Option<ImageColor>) -> Result<Option<ImageColor>> {
+        self.writer()?.choose_image_color(color)?;
+        Ok(color)
     }
 
     /// プロジェクトを開く。収録セッションを1つ始める（`TR-REC-30`）。
@@ -3664,6 +3682,27 @@ impl Studio {
                 "package.reveal_failed",
                 Class::Unsupported,
                 "配り物の置き場所を開けない",
+            )
+        })
+    }
+
+    /// 開いている音源のフォルダを、OS のファイルマネージャで見せる（`TR-PKG-45`）。
+    ///
+    /// 画面へパスを渡さない。 在り処は開いている音源から引く。 見せるだけで、
+    /// フォルダの中身は読まない。
+    ///
+    /// # Errors
+    ///
+    /// プロジェクトを開いていない、OS が開けない。
+    #[tracing::instrument(skip(self))]
+    pub fn reveal_project(&self) -> Result<()> {
+        let root = self.opened()?.dir().root().to_path_buf();
+        // OS の失敗の中身はパスを含みうるので捨てる。
+        tauri_plugin_opener::reveal_item_in_dir(&root).map_err(|_| {
+            AppError::new(
+                "project.reveal_failed",
+                Class::Unsupported,
+                "音源のフォルダを開けない",
             )
         })
     }
@@ -6198,6 +6237,7 @@ fn voice_state(
         songs_in_bank: songs.len(),
         rings,
         color: traits.as_ref().map(VoiceTint::from_traits),
+        image_color: ledger.image_color()?,
     })
 }
 
@@ -7576,6 +7616,106 @@ mod guide_tempo_tests {
         studio.set_guide_tempo(tempo(150)).expect("変えられる");
         studio.open_project(id).expect("開き直せる");
         assert_eq!(studio.guide_tempo().expect("読める"), tempo(150));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// イメージカラー（`DEC-PLT-063`）が、開いている音源にも、開いていない音源の一覧にも届く。
+///
+/// `Studio::open` はアライナを読むので、Kaldi を組んである OS だけで走る。
+#[cfg(all(test, target_os = "macos", not(koeru_force_unsupported_backend)))]
+mod image_color_tests {
+    use super::*;
+
+    fn opened(tag: &str) -> (Studio, PathBuf, Uuid) {
+        let root = std::env::temp_dir().join(format!("koeru-color-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut studio = Studio::open(root.clone()).expect("ライブラリを開ける");
+        let id = studio.create_project("イメージ").expect("作れる");
+        studio.open_project(id).expect("開ける");
+        (studio, root, id)
+    }
+
+    fn listed(studio: &Studio, id: Uuid) -> Option<ImageColor> {
+        studio
+            .library()
+            .expect("一覧を引ける")
+            .into_iter()
+            .find(|e| e.id == id)
+            .and_then(|e| e.state)
+            .expect("状態が載る")
+            .image_color
+    }
+
+    #[test]
+    fn 選んでいなければ空で_選んだ色と戻した空が音源の姿に載る() {
+        let (mut studio, root, _) = opened("state");
+        assert_eq!(studio.voice_state().expect("読める").image_color, None);
+
+        let chosen = studio
+            .choose_image_color(Some(ImageColor::Violet))
+            .expect("選べる");
+        assert_eq!(chosen, Some(ImageColor::Violet));
+        assert_eq!(
+            studio.voice_state().expect("読める").image_color,
+            Some(ImageColor::Violet)
+        );
+
+        assert_eq!(studio.choose_image_color(None).expect("戻せる"), None);
+        assert_eq!(studio.voice_state().expect("読める").image_color, None);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn 開いていない音源の色が一覧に載り_開き直しても残る() {
+        let (mut studio, root, first) = opened("library");
+        studio
+            .choose_image_color(Some(ImageColor::Pink))
+            .expect("選べる");
+
+        let second = studio.create_project("別の音源").expect("作れる");
+        studio.open_project(second).expect("移れる");
+        assert_eq!(
+            listed(&studio, first),
+            Some(ImageColor::Pink),
+            "開いていない音源の色"
+        );
+        assert_eq!(listed(&studio, second), None, "選んでいない音源は空");
+        assert_eq!(studio.voice_state().expect("読める").image_color, None);
+
+        studio.open_project(first).expect("戻れる");
+        assert_eq!(
+            studio.voice_state().expect("読める").image_color,
+            Some(ImageColor::Pink)
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 収録セッションを切らない。 録っている途中でも、選び直しで録音の条件は動かない。
+    #[test]
+    fn 選んでもセッションは切らない() {
+        let (mut studio, root, _) = opened("session");
+        let before = studio.test_session_id().expect("始めてある");
+        studio
+            .choose_image_color(Some(ImageColor::Cyan))
+            .expect("選べる");
+        assert_eq!(studio.test_session_id().expect("始めてある"), before);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn 開いていなければ失敗で返す() {
+        let root = std::env::temp_dir().join(format!("koeru-color-none-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut studio = Studio::open(root.clone()).expect("ライブラリを開ける");
+        let e = studio
+            .choose_image_color(Some(ImageColor::Lime))
+            .expect_err("開いていない");
+        assert_eq!(e.code, "app.no_project");
 
         let _ = std::fs::remove_dir_all(&root);
     }

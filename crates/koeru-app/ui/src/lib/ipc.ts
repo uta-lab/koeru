@@ -74,8 +74,23 @@ export type {
   StorageProblem,
 } from "~/lib/bindings.gen";
 
+/* サブバンクの枠。 刷新のあいだ SDL の型名のまま運ぶ（`DEC-PLT-061`、`DEC-RCL-018`）。 */
+export type {
+  AddSubbankInput,
+  AddSubbankOutcome,
+  AddSubbankPayload,
+  RemoveSubbankInput,
+  RemoveSubbankOutcome,
+  RemoveSubbankPayload,
+  ReviseSubbankInput,
+  ReviseSubbankOutcome,
+  ReviseSubbankPayload,
+} from "~/lib/bindings.gen";
+
 import type {
+  AddSubbankInput,
   AppError,
+  ChooseImageColorInput,
   ChoosePrivacyConsentInput,
   DuplicateDistributionInput,
   EnvelopeView,
@@ -83,6 +98,8 @@ import type {
   MicModeView,
   PackageSettingsView,
   RemoveDistributionInput,
+  RemoveSubbankInput,
+  ReviseSubbankInput,
   ReviseDistributionInput,
   SetGuideTempoInput,
   SongSelection,
@@ -211,6 +228,12 @@ export const api = {
   openProject: (id: string) => unwrap(commands.openProject(id)),
   /** 開いている音源の枠を並びの順で（`TR-RCL-28`）。開いたあとでなければ読めない。 */
   subbanks: () => unwrap(commands.subbanks()),
+  /** 枠を足す（`TR-RCL-28`）。 同じ組がもうあれば結果の枝で返る。 */
+  addSubbank: (input: AddSubbankInput) => unwrap(commands.addSubbank(input)),
+  /** 枠の声色・音階・方式を付け替える（`TR-RCL-30`）。 録った枠の方式は断られる。 */
+  reviseSubbank: (input: ReviseSubbankInput) => unwrap(commands.reviseSubbank(input)),
+  /** 枠を消す（`TR-RCL-29`）。 テイクも消える。 消える数は本人に見せた数を渡す。 */
+  removeSubbank: (input: RemoveSubbankInput) => unwrap(commands.removeSubbank(input)),
   /** 開いている音源の環と色（`DEC-PLT-025`）。 */
   voiceState: () => unwrap(commands.voiceState()),
   progress: () => unwrap(commands.progress()),
@@ -405,6 +428,10 @@ export const api = {
   guideTempo: () => unwrap(commands.guideTempo()),
   /** ガイドのテンポを変える（`DEC-REC-012`）。 選べない値と録っている途中は結果の枝で返る。 */
   setGuideTempo: (input: SetGuideTempoInput) => unwrap(commands.setGuideTempo(input)),
+  /** イメージカラーを選ぶ（`DEC-PLT-063`）。 `null` で声から作る色へ戻す。 */
+  chooseImageColor: (input: ChooseImageColorInput) => unwrap(commands.chooseImageColor(input)),
+  /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
+  revealProject: () => unwrap(commands.revealProject()),
 };
 
 /**
@@ -441,4 +468,13 @@ export type {
   SetGuideTempoInput,
   SetGuideTempoOutcome,
   SetGuideTempoPayload,
+} from "~/lib/bindings.gen";
+
+/* イメージカラー。 刷新のあいだ SDL の型名のまま運ぶ（`DEC-PLT-061`、`DEC-PLT-063`）。 */
+export type {
+  ChooseImageColorInput,
+  ChooseImageColorOutcome,
+  ChooseImageColorPayload,
+  ImageColor,
+  ImageColorChosen,
 } from "~/lib/bindings.gen";

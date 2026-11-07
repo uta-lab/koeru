@@ -1,0 +1,265 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+
+import { VoicebankScreen } from ".";
+import { AppShell } from "~/components/app-shell";
+import { NAGI, 棚_三つ } from "~/components/app-shell/fixtures";
+import { api } from "~/lib/ipc";
+import type {
+  ProgressView,
+  RecordingMethod,
+  RowTakesView,
+  SongView,
+  Subbank,
+  VoiceStateView,
+} from "~/lib/ipc";
+import { withRouter } from "~/lib/story-router";
+
+const tone = (midi: number, name: string) => ({ midi, name });
+
+const subbank = (
+  id: string,
+  voiceColor: string,
+  t: ReturnType<typeof tone>,
+  method: RecordingMethod,
+  done: number,
+  total: number,
+): Subbank => ({
+  id,
+  voiceColor,
+  method,
+  preset: method === "SINGLE" ? "single" : method === "CVVC" ? "cvvc" : "sequential",
+  tone: t,
+  toneRange: { low: t, high: t, edited: false },
+  progress: { recordedRows: done, rows: total, remainingSeconds: (total - done) * 12 },
+  hasTakes: done > 0,
+});
+
+const A3 = tone(57, "A3");
+const G4 = tone(67, "G4");
+const C5 = tone(72, "C5");
+
+/** ボード（S06-Voice）の7枠。 */
+const SUBBANKS: Subbank[] = [
+  subbank("sb-normal-a3", "Normal", A3, "CVVC", 93, 131),
+  subbank("sb-normal-g4", "Normal", G4, "CVVC", 31, 131),
+  subbank("sb-whisper-a3", "Whisper", A3, "CVVC", 10, 131),
+  subbank("sb-whisper-g4", "Whisper", G4, "CVVC", 0, 131),
+  subbank("sb-whisper-c5", "Whisper", C5, "SEQUENTIAL", 0, 261),
+  subbank("sb-growl-a3", "Growl", A3, "SINGLE", 29, 29),
+  subbank("sb-growl-c5", "Growl", C5, "SINGLE", 13, 29),
+];
+
+const row = (id: string, sb: string, takes: number): RowTakesView => ({
+  row_id: id,
+  subbank: sb,
+  text: "か き く け こ",
+  state: takes > 0 ? "recorded" : "unrecorded",
+  units: 5,
+  moras: 5,
+  risk_hard: 0,
+  targets: [],
+  takes: Array.from({ length: takes }, (_, i) => ({
+    take_id: Number(`${id.length}${i}`),
+    generation: i + 1,
+    peak: 0.7,
+    duration_ms: 3000,
+    invalid: false,
+    recorded_at: "2026-09-21T18:24:00Z",
+    label: null,
+  })),
+  adopted: null,
+});
+
+const ROWS: RowTakesView[] = [
+  row("n-a3-1", "sb-normal-a3", 2),
+  row("n-a3-2", "sb-normal-a3", 0),
+  row("w-a3-1", "sb-whisper-a3", 1),
+  row("w-a3-2", "sb-whisper-a3", 0),
+  row("g-a3-1", "sb-growl-a3", 1),
+];
+
+const voice: VoiceStateView = {
+  display_name: "ナギ",
+  method: "cvvc",
+  rows: 843,
+  covered: 412,
+  required: 1290,
+  singable_songs: 2,
+  songs_in_bank: 4,
+  rings: [],
+  color: { hue: 175, chroma: 0.6, lightness: 0.5 },
+  image_color: null,
+};
+
+const progress: ProgressView = {
+  next_row_id: "w-a3-2",
+  next_row_text: "か き く け こ",
+  covered: 412,
+  required: 1290,
+  coverage: "InProgress",
+  handoff: "NotExported",
+  singable_songs: 2,
+  songs_in_bank: 4,
+  remaining_seconds: 8000,
+  remaining_rows: 667,
+  by_tone: [],
+};
+
+const song = (over: Partial<SongView> & Pick<SongView, "id" | "title">): SongView => ({
+  singability: "Complete",
+  singable: true,
+  covered: 24,
+  required: 24,
+  missing_units: 0,
+  missing_rows: 0,
+  seconds: 0,
+  total_moras: 24,
+  previewable: true,
+  transpose: 0,
+  recommended_transpose: 0,
+  rescuing_tone: null,
+  range: null,
+  ...over,
+});
+
+const SONGS: SongView[] = [
+  song({ id: "s1", title: "さくらさくら", range: { low: A3, high: tone(62, "D4") } }),
+  song({ id: "s2", title: "帰り道ワルツ", range: { low: tone(55, "G3"), high: tone(64, "E4") } }),
+  song({
+    id: "s3",
+    title: "ひかりのあと",
+    singability: "Unavailable",
+    singable: false,
+    missing_rows: 4,
+    range: { low: A3, high: tone(65, "F4") },
+  }),
+  song({
+    id: "s4",
+    title: "夜明けのテスト",
+    singability: "Unavailable",
+    singable: false,
+    missing_rows: 6,
+    rescuing_tone: "D4",
+    range: { low: tone(62, "D4"), high: tone(81, "A5") },
+  }),
+];
+
+const 台帳 = (
+  over: { voice?: Partial<VoiceStateView>; subbanks?: Subbank[]; songs?: SongView[] } = {},
+) => {
+  mocked(api.voiceState).mockResolvedValue({ ...voice, ...over.voice });
+  mocked(api.progress).mockResolvedValue(progress);
+  mocked(api.subbanks).mockResolvedValue(over.subbanks ?? SUBBANKS);
+  mocked(api.rowsWithTakes).mockResolvedValue(ROWS);
+  mocked(api.songStatus).mockResolvedValue(over.songs ?? SONGS);
+  mocked(api.packagePortrait).mockResolvedValue(null);
+  mocked(api.songPlan).mockResolvedValue({
+    rows: [
+      { row_id: "n-a3-2", text: "か き く け こ", units: 5 },
+      { row_id: "n-a3-2", text: "か き く け こ", units: 5 },
+      { row_id: "w-a3-2", text: "か き く け こ", units: 5 },
+    ],
+    covers: 12,
+    unreachable: 0,
+    seconds: 40,
+  });
+};
+
+/** 外枠の中に置く。 サイドバーと声の色の地も一緒に見る（ボードと並べる写真）。 */
+const inShell = () =>
+  withRouter(
+    <AppShell
+      voices={棚_三つ}
+      voicesFailed={false}
+      selectedId={NAGI}
+      subbanks={SUBBANKS.map((s) => ({ ...s, tone: s.tone.name }))}
+      subbanksFailed={false}
+    >
+      <VoicebankScreen />
+    </AppShell>,
+    `/voicebank?id=${NAGI}`,
+  );
+
+const meta = {
+  title: "画面/VoicebankScreen",
+  component: VoicebankScreen,
+  parameters: { layout: "fullscreen" },
+  decorators: [(Story) => <div className="h-225 w-360">{Story()}</div>],
+  render: inShell,
+} satisfies Meta<typeof VoicebankScreen>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** ボードと同じ。 7枠・4曲。 */
+export const ボードと同じ: Story = {
+  beforeEach: () => 台帳(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { level: 1, name: /ナギ/ })).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: "収録を続ける · Whisper A3 CVVC" }),
+    ).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "サブバンク 7" })).toBeVisible();
+    // 歌えない曲は、要る行がいちばん多い枠を言う。
+    await waitFor(() =>
+      expect(canvas.getByRole("link", { name: /ひかりのあと/ })).toHaveTextContent(
+        "Normal A3 · あと 4 行",
+      ),
+    );
+  },
+};
+
+/** 選んだイメージカラーが声の色に勝つ。 */
+export const イメージカラーを選んでいる: Story = {
+  beforeEach: () => 台帳({ voice: { image_color: "PINK" } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pink = await canvas.findByRole("button", { name: /ピンク/ });
+    await expect(pink).toHaveAttribute("aria-pressed", "true");
+  },
+};
+
+/** 色を押すと保存する。 選んでいる色をもう一度押すと声の色へ戻す（`DEC-PLT-063`）。 */
+export const 色を選ぶ: Story = {
+  beforeEach: () => {
+    台帳();
+    mocked(api.chooseImageColor).mockResolvedValue({
+      outcome: { __typename: "ImageColorChosen", color: "TEAL" },
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "ティール" }));
+    await expect(api.chooseImageColor).toHaveBeenCalledWith({ color: "TEAL" });
+  },
+};
+
+/** 1行も録っていない音源。 色は無く、主ボタンは「収録をはじめる」。 */
+export const 声がまだ無い: Story = {
+  beforeEach: () =>
+    台帳({
+      voice: { display_name: "新しい音源 2", color: null, singable_songs: 0 },
+      subbanks: [subbank("sb-a3", "", A3, "CVVC", 0, 131)],
+      songs: SONGS.map((s) => ({
+        ...s,
+        singability: "Unavailable",
+        singable: false,
+        missing_rows: 9,
+      })),
+    }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("img", { name: "新しい音源 2（新）" })).toBeVisible();
+  },
+};
+
+/** 読んでいるあいだ。 */
+export const 読んでいる: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByRole("status")).toHaveTextContent(
+      "読んでいます",
+    );
+  },
+};

@@ -48,6 +48,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub mod guide;
+pub mod image_color;
 pub mod intent;
 pub mod shelf;
 pub mod song_import;

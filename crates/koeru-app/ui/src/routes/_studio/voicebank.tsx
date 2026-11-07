@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { DraftScreen } from "~/screens/draft-screen";
+import { VoicebankScreen } from "~/screens/voicebank-screen";
 
 export const Route = createFileRoute("/_studio/voicebank")({
-  component: DraftScreen,
+  component: VoicebankScreen,
 });

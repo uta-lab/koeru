@@ -72,7 +72,7 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 
 ## 旧コマンドからの移行
 
-tauri-specta の 91 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
+tauri-specta の 98 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
 新しい操作を tauri-specta に足さない（`DEC-PLT-035`）。 刷新のあいだの例外は `DEC-PLT-061` で、
 足したものは表の末尾か、下の節に並ぶ。
 
@@ -162,6 +162,8 @@ tauri-specta の 91 のコマンド（`crates/koeru-app/src/lib.rs` の登録）
 | `set_guide_tempo` | `Mutation.setGuideTempo`。 刷新のあいだの例外で足した（`DEC-PLT-061`）。 入力の `lease`・`operationId` は運ばず、それを照合する枝（`ProjectLeaseExpired`・`OperationIdReused`）と `receipt` も返さない | Mutation |
 | `privacy` | `Query.privacy`。 刷新のあいだの例外で足した（`DEC-PLT-061`） | Query |
 | `choose_privacy_consent` | `Mutation.choosePrivacyConsent`。 刷新のあいだの例外で足した（`DEC-PLT-061`）。 口では入力の `operationId` を運ばず、それを照合する枝（`OperationIdReused`）と `receipt` も返さない | Mutation |
+| `choose_image_color` | `Mutation.chooseImageColor`。 刷新のあいだの例外で足した（`DEC-PLT-061`）。 入力の `lease`・`operationId` は運ばず、受領証は返さない。 `OperationIdReused` は返らず、開いていないときは `ProjectLeaseExpired` を返す。 現在の値は `Project.voice` の `imageColor` で、`voice_state` と `list_projects` の `state` が運ぶ | Mutation |
+| `reveal_project` | desktop host の API。 渡すものは無く、開いている音源の在り処は host が引く（`reveal_release` と同じ。 `TR-PKG-45`）。 SDL には足さない | host |
 
 コマンドの外で消えるもの。 `finish_take` が返していた波形のサムネイルは
 `Query.waveformWindow` を小さい画素数で読む。 行と確認の `key`（結合した文字列）は

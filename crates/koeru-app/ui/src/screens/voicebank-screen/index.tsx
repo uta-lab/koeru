@@ -1,0 +1,375 @@
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  useSuspenseQueries,
+} from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+
+import { subbankLabel } from "~/components/app-shell/subbank";
+import { Breath } from "~/components/breath";
+import { songState } from "~/components/record-sidebar/from-views";
+import { type Band, type BandSubbank, SubbankBands } from "~/components/subbank-bands";
+import type { ToneSpan } from "~/components/lane-keyboard/geometry";
+import { VoiceIdentity } from "~/components/voice-identity";
+import { type VoiceSong, VoiceSongs } from "~/components/voice-songs";
+import { api, errorMessage, type RowTakesView, type Subbank } from "~/lib/ipc";
+import {
+  ledgerKey,
+  packageImageQuery,
+  progressQuery,
+  rowsWithTakesQuery,
+  songPlanQuery,
+  songStatusQuery,
+  subbanksQuery,
+  voiceStateQuery,
+} from "~/lib/queries";
+import { useScreenFocus } from "~/lib/use-screen-focus";
+import { type ImageColor, imageColorFromWire, imageColorToWire } from "~/lib/voice-color";
+
+/** 鍵盤で選べる範囲（C1–B7、P4e）。 */
+const RANGE: ToneSpan = [24, 107];
+/**
+ * 開いたときに見せる窓（C3–F5）。 ボードの鍵盤の幅。 鍵は 24px より細くしない
+ * （`TR-PLT-31`）ので、これより広げると右の表に届く。
+ */
+const INITIAL_VIEW: ToneSpan = [48, 77];
+/** 立ち絵の大きさの上限（バイト）。 `package-image` と同じ。 */
+const MAX_PORTRAIT_BYTES = 8 * 1024 * 1024;
+/** 枠の操作が済んだ枝。 */
+const SUBBANK_DONE = new Set(["SubbankAdded", "SubbankRemoved", "SubbankRevised"]);
+
+/**
+ * 音源のページ（S06）。 上に身元、中央にサブバンクの帯、下に歌える曲。
+ *
+ * 音源を開くのは外枠（`ProjectGate`）で、ここでは開かない（`TR-REC-30`）。
+ *
+ * 見出しは音源の名前（`VoiceIdentity` の `h1`）。 画面が変わったら焦点をそこへ移す。
+ */
+export const VoicebankScreen = () => {
+  const { id } = useSearch({ strict: false });
+
+  return (
+    <main className="h-full overflow-y-auto">
+      {id === undefined ? (
+        <p className="m-auto p-10 text-sm text-2">音源を選ぶと、ここに出ます。</p>
+      ) : (
+        <Suspense
+          fallback={
+            <p role="status" className="flex items-center gap-2 p-10 text-sm text-2">
+              <Breath size="sm" />
+              読んでいます
+            </p>
+          }
+        >
+          {/* 音源を替えたら、窓や鳴らしている曲を持ち越さない。 */}
+          <VoicebankBody key={id} id={id} />
+        </Suspense>
+      )}
+    </main>
+  );
+};
+
+/** 枠を声色ごとの帯へ束ねる。 並びは枠の並び（録る順の既定）で、帯の順は最初に現れた順。 */
+const toBands = (subbanks: readonly Subbank[], rows: readonly RowTakesView[]): Band[] => {
+  const takes = new Map<string, number>();
+  for (const r of rows) takes.set(r.subbank, (takes.get(r.subbank) ?? 0) + r.takes.length);
+
+  const bands: Band[] = [];
+  for (const s of subbanks) {
+    const item: BandSubbank = {
+      id: s.id,
+      tone: s.tone.midi,
+      method: s.method,
+      hasTakes: s.hasTakes,
+      takes: takes.get(s.id) ?? 0,
+      recordedRows: s.progress.recordedRows,
+      rows: s.progress.rows,
+    };
+    const band = bands.find((b) => b.voiceColor === s.voiceColor);
+    if (band) band.subbanks.push(item);
+    else bands.push({ voiceColor: s.voiceColor, subbanks: [item] });
+  }
+  return bands;
+};
+
+/** 枠の名乗り（声色と音階。 「Normal A3」）。 歌えない曲の「どの枠の」に使う。 */
+const whereLabel = (s: Subbank) =>
+  [s.voiceColor, s.tone.name].filter((p) => p !== null && p !== "").join(" ");
+
+const VoicebankBody = ({ id }: { id: string }) => {
+  const heading = useScreenFocus();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  /*
+   * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-PLT-001`）。
+   */
+  const [{ data: voice }, { data: progress }, { data: subbanks }, { data: rows }, { data: songs }] =
+    useSuspenseQueries({
+      queries: [
+        voiceStateQuery(id),
+        progressQuery(id),
+        subbanksQuery(id),
+        rowsWithTakesQuery(id),
+        songStatusQuery(id),
+      ],
+    });
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [view, setView] = useState<ToneSpan>(INITIAL_VIEW);
+  /** 鳴らしている曲。 鳴り終わる時刻が来たら外す。 */
+  const [playing, setPlaying] = useState<string | null>(null);
+  const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const fail = (e: unknown) => setNotice(errorMessage(e));
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ledgerKey });
+
+  /*
+   * 立ち絵は無くても画面が成り立つので `useQuery`。 待つあいだは「立ち絵を置く」のまま。
+   */
+  const portraitBytes = useQuery(packageImageQuery(id, "portrait")).data ?? null;
+  const portrait = useMemo(
+    () =>
+      portraitBytes === null
+        ? null
+        : URL.createObjectURL(new Blob([new Uint8Array(portraitBytes)])),
+    [portraitBytes],
+  );
+  useEffect(() => {
+    if (portrait === null) return;
+    return () => URL.revokeObjectURL(portrait);
+  }, [portrait]);
+
+  // 画面を離れたら、鳴り終わりの待ちを捨てる。
+  useEffect(
+    () => () => {
+      if (stopTimer.current !== null) clearTimeout(stopTimer.current);
+    },
+    [],
+  );
+
+  const rename = useMutation({
+    mutationFn: (name: string) => api.renameProject(id, name),
+    onMutate: () => setNotice(null),
+    onError: fail,
+    onSuccess: invalidate,
+  });
+
+  const chooseColor = useMutation({
+    mutationFn: (color: ImageColor | null) =>
+      api.chooseImageColor({ color: imageColorToWire(color) }),
+    onMutate: () => setNotice(null),
+    onError: fail,
+    onSuccess: ({ outcome }) => {
+      if (outcome.__typename === "ImageColorChosen") void invalidate();
+      else setNotice(outcome.message);
+    },
+  });
+
+  const putPortrait = useMutation({
+    mutationFn: async (file: File | null) => {
+      if (file === null) return api.setPackagePortrait(null);
+      if (file.size > MAX_PORTRAIT_BYTES) {
+        throw new Error("画像が大きすぎます。8 MB までにしてください。");
+      }
+      return api.setPackagePortrait(Array.from(new Uint8Array(await file.arrayBuffer())));
+    },
+    onMutate: () => setNotice(null),
+    onError: fail,
+    onSuccess: invalidate,
+  });
+
+  const reveal = useMutation({
+    mutationFn: () => api.revealProject(),
+    onMutate: () => setNotice(null),
+    onError: fail,
+  });
+
+  /**
+   * 枠の操作は、結果の枝で断られたら理由をその場に出す（`DEC-PLT-038`）。 断られた枝は
+   * どれも `message` を持つ。
+   */
+  const settleSubbank = ({ outcome }: { outcome: { __typename: string; message?: string } }) => {
+    if (SUBBANK_DONE.has(outcome.__typename)) {
+      void invalidate();
+      return;
+    }
+    setNotice(outcome.message ?? "枠を変えられませんでした。");
+  };
+
+  const add = useMutation({
+    mutationFn: (input: { voiceColor: string | null; preset: string; tone: number }) =>
+      api.addSubbank({ ...input, after: null }),
+    onMutate: () => setNotice(null),
+    onError: fail,
+    onSuccess: settleSubbank,
+  });
+
+  const remove = useMutation({
+    mutationFn: (subbank: BandSubbank) =>
+      api.removeSubbank({ subbank: subbank.id, acknowledgedTakes: subbank.takes }),
+    onMutate: () => setNotice(null),
+    onError: fail,
+    onSuccess: settleSubbank,
+  });
+
+  /** 束の枠をまとめて付け替える。 1つ断られたら、そこで止めて理由を出す。 */
+  const revise = useMutation({
+    mutationFn: async (
+      changes: readonly { subbank: string; voiceColor?: string | null; preset?: string }[],
+    ) => {
+      for (const change of changes) {
+        const clear = change.voiceColor === null;
+        const { outcome } = await api.reviseSubbank({
+          subbank: change.subbank,
+          voiceColor: change.voiceColor ?? null,
+          clearVoiceColor: clear ? true : null,
+          tone: null,
+          preset: change.preset ?? null,
+        });
+        if (outcome.__typename !== "SubbankRevised") return { outcome };
+      }
+      return { outcome: { __typename: "SubbankRevised" } };
+    },
+    onMutate: () => setNotice(null),
+    onError: fail,
+    onSuccess: settleSubbank,
+  });
+
+  const stopPreview = useMutation({
+    mutationFn: () => api.stopPreview(),
+    onSettled: () => {
+      if (stopTimer.current !== null) clearTimeout(stopTimer.current);
+      setPlaying(null);
+    },
+  });
+
+  /** 曲を歌わせる（`TR-SYN-18`）。 鳴り終わる長さは返事が言う。 */
+  const sing = useMutation({
+    mutationFn: (songId: string) => api.singSong(songId),
+    onMutate: () => setNotice(null),
+    onError: fail,
+    onSuccess: (sung, songId) => {
+      if (stopTimer.current !== null) clearTimeout(stopTimer.current);
+      setPlaying(songId);
+      stopTimer.current = setTimeout(() => setPlaying(null), sung.duration_ms);
+    },
+  });
+
+  /*
+   * 歌えない曲の「どの枠の」。 その曲に要る行（`TR-RCL-17`）のうち、いちばん多い枠を言う。
+   * 読めなくてもカードは成り立つので `useQueries`。 読めるまでは行数だけ出す。
+   */
+  const remainingSongs = songs.filter((s) => songState(s).status === "remaining");
+  const plans = useQueries({ queries: remainingSongs.map((s) => songPlanQuery(id, s.id)) });
+  const rowSubbank = new Map(rows.map((r) => [r.row_id, r.subbank]));
+  const busiest = (songId: string): string | null => {
+    const plan = plans[remainingSongs.findIndex((s) => s.id === songId)]?.data;
+    if (plan === undefined) return null;
+    const counts = new Map<string, number>();
+    for (const p of plan.rows) {
+      const sb = rowSubbank.get(p.row_id);
+      if (sb !== undefined) counts.set(sb, (counts.get(sb) ?? 0) + 1);
+    }
+    const top = [...counts].toSorted((a, b) => b[1] - a[1])[0]?.[0];
+    const found = subbanks.find((s) => s.id === top);
+    return found === undefined ? null : whereLabel(found);
+  };
+
+  const voiceSongs: VoiceSong[] = songs.map((s) => {
+    const state = songState(s);
+    return {
+      id: s.id,
+      title: s.title,
+      range: s.range === null ? null : `${s.range.low.name}–${s.range.high.name}`,
+      status: state.status,
+      ...(state.status === "remaining"
+        ? { remaining: { rows: state.rows, subbank: busiest(s.id) } }
+        : {}),
+    };
+  });
+
+  // 次に録る枠。 次に録る行が属する枠で、その名乗りを主ボタンに書く（P4e）。
+  const nextSubbankId = rows.find((r) => r.row_id === progress.next_row_id)?.subbank;
+  const nextSubbank = subbanks.find((s) => s.id === nextSubbankId);
+  const recordedRows = subbanks.reduce((n, s) => n + s.progress.recordedRows, 0);
+
+  const busy = add.isPending || remove.isPending || revise.isPending;
+
+  return (
+    <div className="flex flex-col gap-10 p-10">
+      <VoiceIdentity
+        name={voice.display_name}
+        headingRef={heading}
+        portrait={portrait}
+        color={voice.color}
+        imageColor={imageColorFromWire(voice.image_color)}
+        counts={{
+          subbanks: subbanks.length,
+          recordedRows,
+          rows: subbanks.reduce((n, s) => n + s.progress.rows, 0),
+          singableSongs: voice.singable_songs,
+          songs: voice.songs_in_bank,
+        }}
+        next={
+          nextSubbank === undefined
+            ? null
+            : {
+                label: subbankLabel({ ...nextSubbank, tone: nextSubbank.tone.name }),
+                started: recordedRows > 0,
+              }
+        }
+        onRename={(name) => rename.mutate(name)}
+        onImageColor={(color) => {
+          // 返事を待つあいだの押し直しは受けない。 どちらの返事が最後に着くかで色が決まってしまう。
+          if (!chooseColor.isPending) chooseColor.mutate(color);
+        }}
+        onPortraitFile={(file) => putPortrait.mutate(file)}
+        onPortraitClear={() => putPortrait.mutate(null)}
+        onReveal={() => reveal.mutate()}
+        onContinue={() =>
+          void navigate({ to: "/record", search: { id, subbank: nextSubbank?.id } })
+        }
+        pending={{
+          rename: rename.isPending,
+          imageColor: chooseColor.isPending,
+          portrait: putPortrait.isPending,
+        }}
+        notice={
+          notice !== null && (
+            <p role="alert" className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-11">
+              {notice}
+            </p>
+          )
+        }
+      />
+
+      <SubbankBands
+        bands={toBands(subbanks, rows)}
+        range={RANGE}
+        view={view}
+        onViewChange={setView}
+        pending={busy}
+        onAdd={(input) => add.mutate(input)}
+        onRemove={(subbank) => remove.mutate(subbank)}
+        onChangeMethod={(items, preset) =>
+          revise.mutate(items.map((s) => ({ subbank: s.id, preset })))
+        }
+        onRenameVoiceColor={(items, voiceColor) =>
+          revise.mutate(items.map((s) => ({ subbank: s.id, voiceColor })))
+        }
+      />
+
+      <VoiceSongs
+        songs={voiceSongs}
+        playing={playing}
+        preparing={sing.isPending ? (sing.variables ?? null) : null}
+        onPlay={(songId) => sing.mutate(songId)}
+        onStop={() => stopPreview.mutate()}
+      />
+    </div>
+  );
+};

@@ -21,6 +21,7 @@ pub mod downgrade;
 pub mod fingerprint;
 pub mod guide;
 pub mod id;
+pub mod image_color;
 pub mod inventory;
 pub mod leak;
 pub mod materials;

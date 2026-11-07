@@ -79,6 +79,29 @@ type VoiceSummary {
   rings: [CoverageRing!]!
   "声から作った色。 1つも録れていなければ null。"
   color: VoiceTint
+  """
+  本人が選んだイメージカラー（`DEC-PLT-062`, `DEC-PLT-063`）。 null は選んでいない。 選んでいれば
+  声から作った色に勝ち、選んでいなければ `color` で塗る。
+  """
+  imageColor: ImageColor
+}
+
+"""
+本人が選べる11色。 Radix の色相に1対1で対応し、赤系と琥珀系は入れない（`DEC-PLT-062`）。
+並びは判断記録の表の順。
+"""
+enum ImageColor {
+  LIME
+  GREEN
+  TEAL
+  CYAN
+  SKY
+  BLUE
+  INDIGO
+  VIOLET
+  PURPLE
+  PLUM
+  PINK
 }
 
 enum CompletionState {
@@ -192,6 +215,8 @@ type Mutation {
   openProject(input: OpenProjectInput!): OpenProjectPayload!
   closeProject(input: CloseProjectInput!): CloseProjectPayload!
   dismissProjectNotice(input: DismissProjectNoticeInput!): DismissProjectNoticePayload!
+  "イメージカラーを選ぶ。 選んでいなければ空で、`null` で空へ戻す（`DEC-PLT-063`）。 録ったものは変えない。"
+  chooseImageColor(input: ChooseImageColorInput!): ChooseImageColorPayload!
 }
 
 input CreateProjectInput {
@@ -294,6 +319,29 @@ union DismissProjectNoticeOutcome =
 
 type ProjectNoticeDismissed {
   kind: ProjectNoticeKind!
+}
+
+input ChooseImageColorInput {
+  lease: ProjectLease!
+  operationId: OperationId!
+  "選ぶ色。 `null` で、選んでいない状態（声から作る色）へ戻す。"
+  color: ImageColor
+}
+
+type ChooseImageColorPayload {
+  receipt: MutationReceipt!
+  outcome: ChooseImageColorOutcome!
+}
+
+union ChooseImageColorOutcome =
+  | ImageColorChosen
+  | StorageProblem
+  | ProjectLeaseExpired
+  | OperationIdReused
+
+type ImageColorChosen {
+  "選んだあとの色。 `null` は選んでいない。"
+  color: ImageColor
 }
 
 # ## 観測

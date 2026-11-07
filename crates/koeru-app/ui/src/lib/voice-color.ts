@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import type { VoiceView } from "~/lib/ipc";
+import type { VoiceView, ImageColor as WireImageColor } from "~/lib/ipc";
 
 /*
  * 声の色を、面ごとに組み立てて CSS へ渡す（`DEC-PLT-027`）。
@@ -85,6 +85,32 @@ export const IMAGE_COLORS = [
 ] as const;
 
 export type ImageColor = (typeof IMAGE_COLORS)[number];
+
+/**
+ * Rust から届く綴り（SDL の列挙の値、`"TEAL"`）を、Radix の色相の名前へ直す。
+ * 知らない綴りは選んでいないとして読む——声から作る色で塗れば、塗りは消えない。
+ */
+export const imageColorFromWire = (wire: WireImageColor | null): ImageColor | null =>
+  IMAGE_COLORS.find((c) => c.toUpperCase() === wire) ?? null;
+
+/** Radix の色相の名前を、Rust へ渡す綴りへ直す。 */
+export const imageColorToWire = (color: ImageColor | null): WireImageColor | null =>
+  color === null ? null : (color.toUpperCase() as Uppercase<ImageColor>);
+
+/** 11色の名前（`DEC-PLT-062` の表）。 色だけで言わない（`TR-PLT-28`）。 */
+export const IMAGE_COLOR_NAMES: Record<ImageColor, string> = {
+  lime: "グリーン",
+  green: "エメラルド",
+  teal: "ティール",
+  cyan: "シアン",
+  sky: "スカイ",
+  blue: "ブルー",
+  indigo: "インディゴ",
+  violet: "バイオレット",
+  purple: "パープル",
+  plum: "マゼンタ",
+  pink: "ピンク",
+};
 
 /**
  * sRGB に収まる最大の彩度に対して、どこまで使うか。

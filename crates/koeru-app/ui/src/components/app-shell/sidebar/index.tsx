@@ -13,6 +13,7 @@ import { Icon, type IconName } from "~/components/icon";
 import type { VoiceView } from "~/lib/ipc";
 import { SCREEN_NAMES } from "~/lib/screen-names";
 import { tv } from "~/lib/tv";
+import type { ImageColor } from "~/lib/voice-color";
 
 /** 開閉ボタン（`Toolbar`）が指す先。 窓に1つしか無いので固定の名前でよい。 */
 export const SIDEBAR_ID = "app-sidebar";
@@ -23,6 +24,8 @@ export type ShelfVoice = {
   name: string;
   /** 声から作った色。 1つも録れていなければ `null`。 */
   color: VoiceView | null;
+  /** 本人が選んだイメージカラー。 声の色に勝つ（`DEC-PLT-062`）。 */
+  imageColor?: ImageColor | null;
 };
 
 /**
@@ -134,7 +137,12 @@ const Rail = ({ voices, voicesFailed, selectedId }: SidebarProps) => {
             className="mb-3 flex shrink-0 rounded-lg"
           >
             <span aria-hidden="true">
-              <Avatar name={selected.name} size={36} color={selected.color} />
+              <Avatar
+                name={selected.name}
+                size={36}
+                color={selected.color}
+                imageColor={selected.imageColor ?? null}
+              />
             </span>
           </Link>
           <ul aria-label={displayName(selected.name)} className="flex flex-col gap-2">
@@ -192,7 +200,12 @@ const Shelf = ({ voices, failed }: { voices: readonly ShelfVoice[] | null; faile
             className="flex rounded-lg"
           >
             <span aria-hidden="true">
-              <Avatar name={voice.name} size={36} color={voice.color} />
+              <Avatar
+                name={voice.name}
+                size={36}
+                color={voice.color}
+                imageColor={voice.imageColor ?? null}
+              />
             </span>
           </Link>
         </li>
@@ -258,7 +271,12 @@ const Expanded = ({ voices, voicesFailed, selectedId, subbanks, subbanksFailed }
                     </span>
                     {/* 名前は隣の字が言う。 顔の名前まで読むと、同じ名前が2度続く。 */}
                     <span aria-hidden="true">
-                      <Avatar name={voice.name} size={24} color={voice.color} />
+                      <Avatar
+                        name={voice.name}
+                        size={24}
+                        color={voice.color}
+                        imageColor={voice.imageColor ?? null}
+                      />
                     </span>
                     <span className="truncate">{displayName(voice.name)}</span>
                   </Link>

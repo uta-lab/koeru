@@ -74,7 +74,7 @@ const Shell = ({
        * 規則からは中身が読めず動的な塊に見える（`Avatar` と同じ）。
        */
       // oxlint-disable-next-line shadcn/no-inline-styles
-      style={voiceStyle(selected?.color ?? null)}
+      style={voiceStyle(selected?.color ?? null, selected?.imageColor ?? null)}
     >
       <Sidebar
         collapsed={collapsed}

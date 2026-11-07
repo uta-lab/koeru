@@ -4,7 +4,7 @@ import { Button } from "~/components/button";
 import { isBlackKey, toneName } from "~/lib/tones";
 import { tv } from "~/lib/tv";
 
-import { type ToneSpan, snapSpan } from "./geometry";
+import { type ToneSpan, canShift, shiftView, snapSpan } from "./geometry";
 
 type LaneKeyboardProps = {
   /** レーンの名前（「Normal CVVC」など）。 鍵盤と送りのボタンの名前になる。 */
@@ -28,6 +28,11 @@ type LaneKeyboardProps = {
    * 層は鍵盤と同じ大きさで、既定では押しを通す。 押せるものは置く側が戻す。
    */
   overlay?: ReactNode;
+  /**
+   * 左右の送りのボタンを出すか。 鍵盤を何本も縦に並べ、1組のボタンでまとめて送る
+   * 置き方（音源のページ）では出さない。 送る計算は `shiftView` が同じものを持つ。
+   */
+  navigation?: boolean;
 };
 
 /*
@@ -53,7 +58,7 @@ const keyStyle = tv({
   ],
 });
 
-const ArrowIcon = ({ direction }: { direction: "left" | "right" }) => (
+export const ArrowIcon = ({ direction }: { direction: "left" | "right" }) => (
   <svg
     viewBox="0 0 16 16"
     className="size-4"
@@ -113,12 +118,12 @@ export const LaneKeyboard = ({
   locked = [],
   onToggle,
   overlay,
+  navigation = true,
 }: LaneKeyboardProps) => {
   const toolbar = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<number | null>(null);
 
   const [from, to] = snapSpan(view);
-  const [rangeFrom, rangeTo] = snapSpan(range);
   const chosen = new Set(selected);
   const made = new Set(created);
   const fixed = new Set(locked);
@@ -156,14 +161,7 @@ export const LaneKeyboard = ({
     focusKey(next);
   };
 
-  const shift = (direction: -1 | 1) => {
-    const width = to - from;
-    const start = Math.min(
-      Math.max(from + direction * 12, rangeFrom),
-      Math.max(rangeFrom, rangeTo - width),
-    );
-    onViewChange([start, start + width]);
-  };
+  const shift = (direction: -1 | 1) => onViewChange(shiftView(view, range, direction));
 
   const renderKey = (midi: number) => {
     const black = isBlackKey(midi);
@@ -211,15 +209,17 @@ export const LaneKeyboard = ({
 
   return (
     <div className="flex items-center gap-2">
-      <Button
-        size="icon"
-        variant="ghost"
-        aria-label={`${label} の鍵盤を左へ送る`}
-        disabled={from <= rangeFrom}
-        onClick={() => shift(-1)}
-      >
-        <ArrowIcon direction="left" />
-      </Button>
+      {navigation && (
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={`${label} の鍵盤を左へ送る`}
+          disabled={!canShift(view, range, -1)}
+          onClick={() => shift(-1)}
+        >
+          <ArrowIcon direction="left" />
+        </Button>
+      )}
       <div className="relative min-w-0 flex-1">
         <div
           ref={toolbar}
@@ -238,15 +238,17 @@ export const LaneKeyboard = ({
           <div className="pointer-events-none absolute inset-0 z-30">{overlay}</div>
         )}
       </div>
-      <Button
-        size="icon"
-        variant="ghost"
-        aria-label={`${label} の鍵盤を右へ送る`}
-        disabled={to >= rangeTo}
-        onClick={() => shift(1)}
-      >
-        <ArrowIcon direction="right" />
-      </Button>
+      {navigation && (
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={`${label} の鍵盤を右へ送る`}
+          disabled={!canShift(view, range, 1)}
+          onClick={() => shift(1)}
+        >
+          <ArrowIcon direction="right" />
+        </Button>
+      )}
     </div>
   );
 };
