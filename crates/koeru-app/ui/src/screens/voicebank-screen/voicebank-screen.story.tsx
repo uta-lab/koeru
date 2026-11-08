@@ -3,7 +3,7 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { VoicebankScreen } from ".";
 import { AppShell } from "~/components/app-shell";
-import { NAGI, 棚_三つ } from "~/components/app-shell/fixtures";
+import { NAGI, NEW_VOICE_2, 棚_三つ } from "~/components/app-shell/fixtures";
 import { api } from "~/lib/ipc";
 import type {
   ProgressView,
@@ -14,6 +14,7 @@ import type {
   VoiceStateView,
 } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
+import type { ImageColor } from "~/lib/voice-color";
 
 const tone = (midi: number, name: string) => ({ midi, name });
 
@@ -166,27 +167,39 @@ const 台帳 = (
   });
 };
 
-/** 外枠の中に置く。 サイドバーと声の色の地も一緒に見る（ボードと並べる写真）。 */
-const inShell = () =>
+/**
+ * 外枠の中に置く。 サイドバーと声の色の地も一緒に見る（ボードと並べる写真）。
+ *
+ * 外枠の色は、本物では音源の一覧（`StudioShell`）が渡す。 イメージカラーを選んだ story では
+ * ここでも渡す——渡さないと、顔だけ選んだ色で、主ボタンと外枠は声の色のままになる。
+ */
+const inShell = (
+  imageColor: ImageColor | null = null,
+  selectedId: string = NAGI,
+  subbanks: readonly Subbank[] = SUBBANKS,
+) =>
   withRouter(
     <AppShell
-      voices={棚_三つ}
+      voices={棚_三つ.map((v) => (v.id === selectedId ? { ...v, imageColor } : v))}
       voicesFailed={false}
-      selectedId={NAGI}
-      subbanks={SUBBANKS.map((s) => ({ ...s, tone: s.tone.name }))}
+      selectedId={selectedId}
+      subbanks={subbanks.map((s) => ({ ...s, tone: s.tone.name }))}
       subbanksFailed={false}
     >
       <VoicebankScreen />
     </AppShell>,
-    `/voicebank?id=${NAGI}`,
+    `/voicebank?id=${selectedId}`,
   );
+
+/** まだ1行も録っていない音源の枠。 */
+const FIRST_SUBBANK = subbank("sb-a3", "", A3, "CVVC", 0, 131);
 
 const meta = {
   title: "画面/VoicebankScreen",
   component: VoicebankScreen,
   parameters: { layout: "fullscreen" },
   decorators: [(Story) => <div className="h-225 w-360">{Story()}</div>],
-  render: inShell,
+  render: () => inShell(),
 } satisfies Meta<typeof VoicebankScreen>;
 
 export default meta;
@@ -213,6 +226,7 @@ export const ボードと同じ: Story = {
 
 /** 選んだイメージカラーが声の色に勝つ。 */
 export const イメージカラーを選んでいる: Story = {
+  render: () => inShell("pink"),
   beforeEach: () => 台帳({ voice: { image_color: "PINK" } }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -238,20 +252,34 @@ export const 色を選ぶ: Story = {
 
 /** 1行も録っていない音源。 色は無く、主ボタンは「収録をはじめる」。 */
 export const 声がまだ無い: Story = {
-  beforeEach: () =>
+  render: () => inShell(null, NEW_VOICE_2, [FIRST_SUBBANK]),
+  beforeEach: () => {
     台帳({
       voice: { display_name: "新しい音源 2", color: null, singable_songs: 0 },
-      subbanks: [subbank("sb-a3", "", A3, "CVVC", 0, 131)],
+      subbanks: [FIRST_SUBBANK],
       songs: SONGS.map((s) => ({
         ...s,
         singability: "Unavailable",
         singable: false,
         missing_rows: 9,
       })),
-    }),
+    });
+    // 次に録る行と、曲に要る行は、この音源の枠の行にする。
+    mocked(api.progress).mockResolvedValue({ ...progress, next_row_id: "a3-1" });
+    mocked(api.rowsWithTakes).mockResolvedValue([row("a3-1", "sb-a3", 0)]);
+    mocked(api.songPlan).mockResolvedValue({
+      rows: [{ row_id: "a3-1", text: "か き く け こ", units: 5 }],
+      covers: 5,
+      unreachable: 0,
+      seconds: 12,
+    });
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("img", { name: "新しい音源 2（新）" })).toBeVisible();
+    await expect(
+      await canvas.findByRole("heading", { level: 1, name: /新しい音源 2/ }),
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "収録をはじめる · A3 CVVC" })).toBeVisible();
   },
 };
 
