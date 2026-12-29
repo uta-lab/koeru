@@ -51,7 +51,7 @@ fslc_version=$(sed -n 's/.*fslcVersion = "\([^"]*\)".*/\1/p' "$FLAKE")
 [ -n "$fslc_version" ] || { echo "flake.nix から fslc の版が読めない" >&2; exit 1; }
 echo "fslc $fslc_version"
 for asset in fslc-macos-arm64 fslc-linux-x64 fslc-linux-arm64; do
-  hex=$(curl -fsSL "https://github.com/ymm-oss/fsl/releases/download/$fslc_version/$asset.sha256" | awk '{ print $1 }')
+  hex=$(curl -fsSL "https://gitlab.com/fsl-lang/fsl/-/releases/$fslc_version/downloads/$asset.sha256" | awk '{ print $1 }')
   [ -n "$hex" ] || { echo "digest が無い: $asset" >&2; exit 1; }
   h=$(sri "$hex")
   put "$asset" "$h"
