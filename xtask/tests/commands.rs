@@ -4232,8 +4232,23 @@ fn migrate_は4つの段を通して_どの段でも検査を満たす() {
     let stale = "crates/koeru-conformance/generate.sh で作り直す";
     let run = fx.run(&["migrate", "move"]);
     assert!(!run.stdout.contains(stale), "{run:?}");
+    // 書かずに走らせると、変わるファイルを挙げる。
+    for line in [
+        "移す: specs/fixture.fsl → meta/specs/fixture.fsl",
+        "直す: docs/guide.md",
+    ] {
+        assert_has_line(&run, line);
+    }
     migrate_stage(&fx, "move");
-    assert_has_line(&fx.run(&["migrate", "renumber"]), stale);
+    let run = fx.run(&["migrate", "renumber"]);
+    for line in [
+        stale,
+        "移す: meta/knowledge/decisions/DEC-fix-001.toml → meta/knowledge/decisions/DEC-",
+        "直す: src/a.rs",
+        "作る: meta/id-renames.toml",
+    ] {
+        assert_has_line(&run, line);
+    }
     assert!(!fx.root.join("specs").exists() && !fx.root.join("meta/decisions").exists());
     assert!(
         fx.read("docs/guide.md")
@@ -4287,21 +4302,6 @@ fn migrate_は4つの段を通して_どの段でも検査を満たす() {
     );
 }
 
-/// main を取り込んで今の形の ID が増えたら、もう一度走らせて追いつく。 もう払い出した対は変えない。
-#[test]
-fn migrate_の付け直しは_増えた分だけを足す() {
-    let fx = migrated_fixture("migrate-again");
-    for stage in ["expand", "move", "renumber"] {
-        assert_eq!(fx.run(&["migrate", stage, "--apply"]).code, 0, "{stage}");
-        fx.commit(stage);
-    }
-    let first = renumbered_id(&fx, "DEC-fix-001");
-    fx.write(
-        "meta/knowledge/decisions/DEC-fix-004.toml",
-        &DECISION_1
-            .replace("DEC-fix-001", "DEC-fix-004")
-            .replace("TR-fix-01", &renumbered_id(&fx, "TR-fix-01")),
-    )
 /// 移動を決めた2件の判断の、移る前と後の書き方を持つ fixture。
 ///
 /// 実在する ID を1語で書くと、このファイルを付け直したときに変わるので、組み立てる。
@@ -4367,6 +4367,21 @@ fn migrate_の移動と付け直しは_並行する枝を切り替えた側に�
     assert_eq!(fx.git(&["diff", "--name-only", "feature", "parallel"]), "");
 }
 
+/// main を取り込んで今の形の ID が増えたら、もう一度走らせて追いつく。 もう払い出した対は変えない。
+#[test]
+fn migrate_の付け直しは_増えた分だけを足す() {
+    let fx = migrated_fixture("migrate-again");
+    for stage in ["expand", "move", "renumber"] {
+        assert_eq!(fx.run(&["migrate", stage, "--apply"]).code, 0, "{stage}");
+        fx.commit(stage);
+    }
+    let first = renumbered_id(&fx, "DEC-fix-001");
+    fx.write(
+        "meta/knowledge/decisions/DEC-fix-004.toml",
+        &DECISION_1
+            .replace("DEC-fix-001", "DEC-fix-004")
+            .replace("TR-fix-01", &renumbered_id(&fx, "TR-fix-01")),
+    )
     .write("docs/new.md", "`DEC-fix-004` は DEC-fix-001 の続き。\n");
     fx.commit("merge main");
     let run = fx.run(&["migrate", "renumber", "--apply"]);
@@ -4402,6 +4417,8 @@ fn migrate_は始められないとき理由を言って何も書かない() {
     fx.run(&["migrate", "rename"]);
     assert_eq!(fx.run(&["migrate", "rename"]).code, 1);
 
+    // 未追跡を出さない設定でも断る。 戻し方の `git clean -fd` は、未追跡のファイルを消す。
+    fx.git(&["config", "status.showUntrackedFiles", "no"]);
     fx.write("docs/draft.md", "書きかけ\n");
     assert_refuses(&fx, "expand", "未コミットの変更が 1 件ある");
     fx.remove("docs/draft.md");
@@ -4417,8 +4434,6 @@ fn migrate_は始められないとき理由を言って何も書かない() {
     assert_eq!(fx.run(&["migrate", "move", "--apply"]).code, 0);
     fx.commit("move");
     assert_refuses(&fx, "renumber", "docs/loose.md:2: DEC-fix-099 の実体が無い");
-    // 未追跡を出さない設定でも断る。 戻し方の `git clean -fd` は、未追跡のファイルを消す。
-    fx.git(&["config", "status.showUntrackedFiles", "no"]);
     assert_refuses(&fx, "renumber", "src/a.rs:1: TR-fix-01 / 02 は略記");
 }
 
