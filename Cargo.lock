@@ -1197,6 +1197,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fsl-testgen-rust"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "futures"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2145,6 +2154,19 @@ dependencies = [
  "objc2-av-foundation",
  "thiserror 2.0.27",
  "tracing",
+]
+
+[[package]]
+name = "koeru-conformance"
+version = "0.0.0"
+dependencies = [
+ "fsl-testgen-rust",
+ "koeru-app",
+ "koeru-audio",
+ "koeru-core",
+ "koeru-model",
+ "koeru-runtime",
+ "serde_json",
 ]
 
 [[package]]

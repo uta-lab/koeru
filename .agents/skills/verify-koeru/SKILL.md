@@ -293,11 +293,26 @@ cargo xtask next-id DEC-PLT     # その接頭辞で、まだ使われていな�
 fslc mutate specs/requirements/project-lifecycle.fsl --depth 8
 ```
 
-`fslc` はバージョンと SHA-256 で固定している（`flake.nix`）。
+仕様か `fslc` の版を変えたら、生成した試験を作り直す（`DEC-PLT-066`）。 忘れると CI が落ちる。
+
+```bash
+crates/koeru-conformance/generate.sh                      # 作り直す。 --check は比べるだけ
+cargo test -p koeru-conformance                           # 生成した試験を実装で走らせる
+cargo run -p koeru-conformance -- drive project-lifecycle # fslc drive。 除いた場面と理由も出る
+```
+
+`tests/<仕様>/witnesses.json` も生成物で、`suite.rs` と一緒にコミットする。 ソルバが選ぶ到達例は
+OS で変わるので、仕様が同じあいだはこの列から作る。 `--check` が落ちて「作り直した到達例を使う」と
+出たら、その行に理由がある。
+
+試験が落ちたら、まず実装が仕様からずれていないかを見る。 除外を足すのは、仕様の有限化のように
+製品の規則ではないと言えるときだけで、理由は `exclusions.rs` に書く。
+
+`fslc` と `fsl-testgen` はバージョンと SHA-256 で固定している（`flake.nix`）。
 **hash を手で書き換えない。** 版を上げたら次を走らせる。
 
 ```bash
-bash .github/scripts/update-hashes.sh   # 上流の公開 digest から 6 個すべてを作り直す
+bash .github/scripts/update-hashes.sh   # 上流の公開 digest からすべてを作り直す
 ```
 
 CI では `nix-hash-fix` が PR の中で同じものを当てる（`DEC-PLT-033`）。
