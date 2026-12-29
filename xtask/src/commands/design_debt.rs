@@ -19,12 +19,12 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use super::portfolio::{finish, load_receipts, receipt_dirs};
+use super::portfolio::{definitions, finish, load_receipts, receipt_dirs};
 use crate::diagnostic::{OutputFormat, Report};
 use crate::knowledge::{Entry, KnowledgeSnapshot};
 use crate::verification::{CapabilityRegistry, Facts, human_verification_debt};
 use crate::views::debt::{Debt, human_debt_json, render_human_debt};
-use crate::views::portfolio::{self, Portfolio};
+use crate::views::portfolio::Portfolio;
 
 const USAGE: &str =
     "使い方: cargo xtask design-debt [--human | --receipts <dir>...] [--format human|json]";
@@ -57,7 +57,11 @@ pub(crate) fn design_debt(
             issues.len()
         ));
     }
-    let human = human_verification_debt(&Facts::from_snapshot(snapshot), &registry);
+    let facts = Facts::from_snapshot(snapshot);
+    if !facts.hypotheses.is_empty() && snapshot.by_schema("evidence-capability").next().is_none() {
+        rep.error("仮説があるのに資格の表が無い。 人の観察が要るかを決められない");
+    }
+    let human = human_verification_debt(&facts, &registry);
     if human_only {
         return finish(
             "design-debt",
@@ -69,7 +73,7 @@ pub(crate) fn design_debt(
         );
     }
     let observed = load_receipts(root, &dirs, &mut rep);
-    let probes = portfolio::definitions(entries, snapshot, &mut rep);
+    let probes = definitions(entries, snapshot, &mut rep);
     let debt = Debt::build(human, &Portfolio::build(&probes, &observed));
     finish(
         "design-debt",

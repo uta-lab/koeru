@@ -5,10 +5,12 @@ use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
-use super::index_decisions::DECISION_INDEX;
+use super::index_decisions::DECISION_INDEXES;
 use crate::diagnostic::Report;
-use crate::knowledge::{Entry, fsl_sites, id_index, id_tokens, list_of, str_of};
-use crate::repo::{RepoView, SKIPPED_DIRS, diff_files, git, nul_paths};
+use crate::knowledge::{Entry, IdForms, fsl_sites, id_index, id_tokens, list_of, str_of};
+use crate::repo::{
+    RENAMES_PATH, RepoView, SKIPPED_DIRS, diff_files, git, is_meta_record, nul_paths,
+};
 
 /// `touched` が本文として読む拡張子。
 ///
@@ -83,6 +85,7 @@ pub(crate) fn touched(root: &Path, entries: &[Entry], base: &str, mut rep: Repor
     let range = format!("{base}...HEAD");
     let index = id_index(entries);
     let in_specs = fsl_sites(root);
+    let forms = IdForms::of(index.keys().chain(in_specs.keys()).map(String::as_str));
     let mut cited: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     // 変更ファイル → hunk の中で ID を引いていたか。
     let mut files: BTreeMap<String, bool> = BTreeMap::new();
@@ -120,7 +123,7 @@ pub(crate) fn touched(root: &Path, entries: &[Entry], base: &str, mut rep: Repor
         };
         files.entry(rel.clone()).or_insert(false);
         for (n, line) in text.lines().enumerate() {
-            for id in id_tokens(line) {
+            for id in id_tokens(line, forms) {
                 cited
                     .entry(id)
                     .or_default()
@@ -138,7 +141,7 @@ pub(crate) fn touched(root: &Path, entries: &[Entry], base: &str, mut rep: Repor
             let mut args = vec!["diff", context.as_str(), spec, "--"];
             args.extend_from_slice(globs);
             match git(root, &args) {
-                Ok(diff) => scan_diff(&diff, &mut cited, &mut files),
+                Ok(diff) => scan_diff(&diff, forms, &mut cited, &mut files),
                 Err(e) => {
                     rep.error(e);
                     return rep.finish("touched");
@@ -174,10 +177,7 @@ pub(crate) fn touched(root: &Path, entries: &[Entry], base: &str, mut rep: Repor
     let base_view = RepoView::revision(root, &base_rev).ok();
     let working_view = RepoView::working_tree(root);
     let mut rewritten: BTreeSet<&str> = BTreeSet::new();
-    for rel in changed
-        .iter()
-        .filter(|r| r.starts_with("meta/") && r.ends_with(".toml"))
-    {
+    for rel in changed.iter().filter(|r| is_meta_record(r)) {
         rewritten.insert(rel.as_str());
         // 未追跡のものは全体が追加。ファイルが持つ ID を全部数える。
         if untracked.contains(rel) {
@@ -243,7 +243,7 @@ pub(crate) fn touched(root: &Path, entries: &[Entry], base: &str, mut rep: Repor
         .collect();
     let silent: Vec<&String> = changed
         .iter()
-        .filter(|rel| !cited_in.contains(rel) && rel.as_str() != DECISION_INDEX)
+        .filter(|rel| !cited_in.contains(rel) && !DECISION_INDEXES.contains(&rel.as_str()))
         .filter(|rel| !rewritten.contains(rel.as_str()))
         .filter(|rel| {
             !Path::new(rel)
@@ -323,8 +323,9 @@ fn readable(path: &str) -> Option<String> {
     let p = Path::new(path);
     // `meta/` の TOML は引用ではなく正本。 触れたことの数え方が違うので、
     // ここでは読まない（`touched` が別に引き当てる）。
-    if (path.starts_with("meta/") && path.ends_with(".toml"))
-        || path == DECISION_INDEX
+    if is_meta_record(path)
+        || DECISION_INDEXES.contains(&path)
+        || path == RENAMES_PATH
         || p.components()
             .any(|c| SKIPPED_DIRS.contains(&c.as_os_str().to_string_lossy().as_ref()))
         || p.file_name()
@@ -381,6 +382,7 @@ fn owner_at(owners: &[(usize, String)], line: usize) -> Option<&str> {
 /// 旧パスと旧行で指して「削除」と印を付ける。
 fn scan_diff(
     diff: &str,
+    forms: IdForms,
     cited: &mut BTreeMap<String, BTreeSet<String>>,
     files: &mut BTreeMap<String, bool>,
 ) {
@@ -420,7 +422,7 @@ fn scan_diff(
             _ => continue,
         };
         if let Some(rel) = rel {
-            for id in id_tokens(body) {
+            for id in id_tokens(body, forms) {
                 cited.entry(id).or_default().insert(format!("{rel}:{at}"));
                 files.insert(rel.to_owned(), true);
             }
@@ -444,9 +446,20 @@ fn scan_diff(
 fn print_brief(schema: &str, t: &toml::Table) {
     let field = |k: &str| str_of(t, k).unwrap_or_default().trim().to_owned();
     match schema {
-        "requirement-set" => {
+        "requirement-set" | "requirement" => {
             println!("確信度: {}\n", field("confidence"));
             println!("{}", field("statement"));
+        }
+        "design-hypothesis" => {
+            println!("種類: {}\n", field("hypothesis_kind"));
+            println!("{}", field("statement"));
+        }
+        "probe" => {
+            println!(
+                "方法: {} ／ 確かめる対象: {}",
+                field("method"),
+                list_of(t, "targets").join(", ")
+            );
         }
         "decision" => {
             println!(
@@ -495,8 +508,13 @@ mod tests {
     fn scan(diff: &str) -> (BTreeMap<String, BTreeSet<String>>, BTreeMap<String, bool>) {
         let mut cited = BTreeMap::new();
         let mut files = BTreeMap::new();
-        scan_diff(diff, &mut cited, &mut files);
+        scan_diff(&ids(diff), IdForms::Legacy, &mut cited, &mut files);
         (cited, files)
+    }
+
+    /// 領域を大文字にする。 原文に大文字で書くと、付け直しがこの試験の中身まで書き換える。
+    fn ids(text: &str) -> String {
+        text.replace("-fix-", "-FIX-")
     }
 
     /// 行番号は残る側で数える。消した行では進まない。
@@ -510,17 +528,17 @@ mod tests {
              --- a/src/a.rs\n\
              +++ b/src/a.rs\n\
              @@ -10,3 +20,4 @@\n\
-             \x20/// `TR-REC-02` を満たす。\n\
+             \x20/// `TR-fix-02` を満たす。\n\
              -old\n\
              +new\n\
-             +// `DEC-PLT-030`\n",
+             +// `DEC-fix-030`\n",
         );
         assert_eq!(
-            cited["TR-REC-02"],
+            cited[&ids("TR-fix-02")],
             BTreeSet::from(["src/a.rs:20".to_owned()])
         );
         assert_eq!(
-            cited["DEC-PLT-030"],
+            cited[&ids("DEC-fix-030")],
             BTreeSet::from(["src/a.rs:22".to_owned()])
         );
     }
@@ -532,14 +550,14 @@ mod tests {
     #[test]
     fn ファイル名の行は本文ではない() {
         let (cited, files) = scan(
-            "diff --git a/docs/TR-REC-02.md b/docs/TR-REC-02.md\n\
-             --- a/docs/TR-REC-02.md\n\
-             +++ b/docs/TR-REC-02.md\n\
+            "diff --git a/docs/TR-fix-02.md b/docs/TR-fix-02.md\n\
+             --- a/docs/TR-fix-02.md\n\
+             +++ b/docs/TR-fix-02.md\n\
              @@ -1 +1 @@\n\
              +本文\n",
         );
         assert!(cited.is_empty());
-        assert_eq!(files.get("docs/TR-REC-02.md"), Some(&false));
+        assert_eq!(files.get(&ids("docs/TR-fix-02.md")), Some(&false));
     }
 
     /// 消した側の引用も拾う。
@@ -553,12 +571,12 @@ mod tests {
              --- a/src/a.rs\n\
              +++ b/src/a.rs\n\
              @@ -10,2 +20,1 @@\n\
-             -// `TR-REC-38` を満たす\n\
+             -// `TR-fix-38` を満たす\n\
              -let margin = 300;\n\
              +let margin = 0;\n",
         );
         assert_eq!(
-            cited["TR-REC-38"],
+            cited[&ids("TR-fix-38")],
             BTreeSet::from(["src/a.rs:10（削除）".to_owned()])
         );
     }
@@ -572,17 +590,17 @@ mod tests {
         let collection = owners(
             "schema = 'requirement-set'\n\
              [[requirement]]\n\
-             id = 'TR-REC-02'\n\
+             id = 'TR-fix-02'\n\
              title = 'あ'\n\
              [[requirement]]\n\
-             id = 'TR-REC-03'\n",
+             id = 'TR-fix-03'\n",
         );
         assert_eq!(owner_at(&collection, 1), None);
-        assert_eq!(owner_at(&collection, 4), Some("TR-REC-02"));
-        assert_eq!(owner_at(&collection, 6), Some("TR-REC-03"));
+        assert_eq!(owner_at(&collection, 4), Some("TR-fix-02"));
+        assert_eq!(owner_at(&collection, 6), Some("TR-fix-03"));
 
-        let entity = owners("schema = 'decision'\nid = 'DEC-PLT-030'\n");
-        assert_eq!(owner_at(&entity, 1), Some("DEC-PLT-030"));
+        let entity = owners("schema = 'decision'\nid = 'DEC-fix-030'\n");
+        assert_eq!(owner_at(&entity, 1), Some("DEC-fix-030"));
     }
 
     /// 行数が 0 の側は、その hunk に行が無い。
@@ -616,13 +634,23 @@ mod tests {
                  --- a/{path}\n\
                  +++ b/{path}\n\
                  @@ -1 +1 @@\n\
-                 +`TR-REC-02`\n"
+                 +`TR-fix-02`\n"
             )
         };
-        for path in [DECISION_INDEX, "meta/requirements/recording.toml"] {
+        for path in [
+            DECISION_INDEXES[0],
+            DECISION_INDEXES[1],
+            "meta/requirements/recording.toml",
+            "meta/knowledge/requirements/recording.toml",
+        ] {
             let (cited, files) = scan(&diff(path));
             assert!(cited.is_empty(), "{path} を読んでいる");
             assert!(files.is_empty(), "{path} を数えている");
+        }
+        // `meta/specs/` へ移った FSL とその manifest は、移す前と同じに引用として読む。
+        for path in ["meta/specs/design/a.fsl", "meta/specs/fsl-a.toml"] {
+            let (cited, _) = scan(&diff(path));
+            assert_eq!(cited.len(), 1, "{path} を読んでいない");
         }
     }
 }

@@ -4,18 +4,19 @@
 # # なぜ上流の digest を読むのか
 #
 # ビルドの失敗から直す方式（`determinate-nixd fix hashes`）では足りない。
-# hash は 3 system × 2 ツールで 6 個あり、ubuntu のビルドは x86_64-linux の分しか
+# hash は 3 system × 3 ツールで 9 個あり、ubuntu のビルドは x86_64-linux の分しか
 # 取得しないので、macOS と arm64-linux の分が古いまま通ってしまう。
 #
-# bun は `SHASUMS256.txt`、fsl は資産ごとの `.sha256` を公開している。
-# そこを読めば、バイナリを落とさずに 6 個すべてを確定的に作れる。
+# bun は `SHASUMS256.txt`、fslc と fsl-testgen は資産ごとの `.sha256` を公開している。
+# そこを読めば、バイナリを落とさずに 9 個すべてを確定的に作れる。
 #
 # OpenUtau は `.sha256` を公開していないが、GitHub の API が資産の digest を
 # 返す。100 MB 超を落とさずに取れる（`DEC-SYN-010` の層B）。
 #
 # # 版の正本
 #
-# bun は `package.json` の `packageManager`、fslc は `flake.nix` の `fslcVersion`。
+# bun は `package.json` の `packageManager`、fslc と fsl-testgen は `flake.nix` の
+# `fslcVersion` と `fslTestgenVersion`。
 # ここでは版を決めず、読むだけ（`DEC-PLT-033`）。
 
 set -euo pipefail
@@ -52,6 +53,17 @@ fslc_version=$(sed -n 's/.*fslcVersion = "\([^"]*\)".*/\1/p' "$FLAKE")
 echo "fslc $fslc_version"
 for asset in fslc-macos-arm64 fslc-linux-x64 fslc-linux-arm64; do
   hex=$(curl -fsSL "https://gitlab.com/fsl-lang/fsl/-/releases/$fslc_version/downloads/$asset.sha256" | awk '{ print $1 }')
+  [ -n "$hex" ] || { echo "digest が無い: $asset" >&2; exit 1; }
+  h=$(sri "$hex")
+  put "$asset" "$h"
+  echo "  $asset $h"
+done
+
+fsl_testgen_version=$(sed -n 's/.*fslTestgenVersion = "\([^"]*\)".*/\1/p' "$FLAKE")
+[ -n "$fsl_testgen_version" ] || { echo "flake.nix から fsl-testgen の版が読めない" >&2; exit 1; }
+echo "fsl-testgen $fsl_testgen_version"
+for asset in fsl-testgen-macos-arm64 fsl-testgen-linux-x64 fsl-testgen-linux-arm64; do
+  hex=$(curl -fsSL "https://github.com/ymm-oss/fsl-testgen/releases/download/$fsl_testgen_version/$asset.sha256" | awk '{ print $1 }')
   [ -n "$hex" ] || { echo "digest が無い: $asset" >&2; exit 1; }
   h=$(sri "$hex")
   put "$asset" "$h"

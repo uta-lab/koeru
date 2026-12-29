@@ -24,7 +24,7 @@ test-hooks = []
 workspace = true
 
 [build-dependencies]
-tauri-build = { version = "2.6.3", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 koeru-align = { path = "../koeru-align" }
@@ -38,7 +38,7 @@ koeru-runtime = { path = "../koeru-runtime" }
 koeru-synth = { path = "../koeru-synth" }
 serde.workspace = true
 serde_json.workspace = true
-tauri = { version = "2.11.5", features = [] }
+tauri = { version = "2.13.1", features = [] }
 specta.workspace = true
 specta-typescript.workspace = true
 tauri-specta.workspace = true

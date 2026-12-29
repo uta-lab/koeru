@@ -297,13 +297,13 @@ contracts = ['DEC-PLT-038']
 
 [[suite]]
 id = 'SUITE-RUNTIME-001'
-title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し）'
+title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力）'
 runner = 'cargo'
 package = 'koeru-runtime'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 56
-contracts = ['DEC-PLT-044', 'DEC-PLT-038']
+min_cases = 71
+contracts = ['DEC-PLT-044', 'DEC-PLT-038', 'TR-PKG-44', 'TR-PKG-52']
 
 [[suite]]
 id = 'SUITE-RUNTIME-002'
@@ -384,8 +384,8 @@ package = 'koeru-app'
 target = 'export_package'
 platforms = ['macos']
 backends = ['native']
-min_cases = 15
-contracts = ['TR-PKG-49', 'TR-PKG-52', 'DEC-PKG-018', 'TR-PKG-58', 'TR-PKG-59', 'TR-PKG-60', 'TR-PKG-61']
+min_cases = 16
+contracts = ['TR-PKG-49', 'TR-PKG-44', 'TR-PKG-52', 'DEC-PKG-018', 'TR-PKG-58', 'TR-PKG-59', 'TR-PKG-60', 'TR-PKG-61']
 
 [[suite]]
 id = 'SUITE-APP-005'
@@ -549,6 +549,57 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 7
 contracts = ['DEC-RCL-018', 'TR-PKG-04', 'TR-PKG-19', 'TR-PKG-29', 'TR-RCL-20', 'TR-SYN-12']
+
+# ## fsl-testgen-rust、koeru-conformance
+
+[[suite]]
+id = 'SUITE-TESTGEN-001'
+title = '仕様から試験を生成し、ずれと、つながっていない試験と、古い除外と、確かめられない到達例を落とす'
+runner = 'cargo'
+package = 'fsl-testgen-rust'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 30
+contracts = ['DEC-PLT-066']
+
+[[suite]]
+id = 'SUITE-CONF-001'
+title = '試験のための crate を製品が引かない'
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 1
+contracts = ['DEC-PLT-066']
+
+# 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだずれていることの1件。
+[[suite]]
+id = 'SUITE-CONF-002'
+title = 'project-lifecycle.fsl から生成した試験が、KOERU の実装で通る'
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'project_lifecycle'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 22
+contracts = [
+  'DEC-PLT-066',
+  'REQ-REC-001',
+  'REQ-REC-002',
+  'REQ-REC-003',
+  'REQ-REC-004',
+  'REQ-REC-005',
+  'REQ-REC-006',
+  'REQ-REC-007',
+  'REQ-PKG-001',
+  'REQ-PKG-002',
+  'REQ-RCL-101',
+  'REQ-RCL-102',
+  'REQ-VIS-001',
+  'REQ-SYN-001',
+  'FB-PKG-001',
+  'FB-REC-001',
+  'FB-RCL-101',
+]
 
 # ## xtask
 

@@ -57,7 +57,7 @@ const STD_FORBIDDEN: [&str; 5] = [
 /// 本体のコードがどのファイルでも触ってはいけない口。 例外は無い。
 ///
 /// ZIP を書いて読み戻す手順（`TR-PKG-52`）は、符号化を `koeru-formats`、ファイルを
-/// 開く側を `koeru-app` の `export_io` が持つ。
+/// 開く側を `koeru-runtime` の `exporting` が持つ。
 const STD_FS_ENV: [&str; 2] = ["std::fs", "std::env"];
 
 #[test]

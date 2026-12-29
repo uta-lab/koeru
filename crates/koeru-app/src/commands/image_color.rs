@@ -118,7 +118,6 @@ impl From<Escalated> for ChooseImageColorOutcome {
 /// イメージカラーを選ぶ（`Mutation.chooseImageColor`）。 `null` で、声から作る色へ戻す。
 /// 録ったものは変えない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn choose_image_color(
     state: State<'_, AppState>,
     input: ChooseImageColorInput,

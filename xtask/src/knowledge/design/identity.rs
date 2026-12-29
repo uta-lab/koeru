@@ -32,7 +32,7 @@ const PREFIXES: &[(&str, Kind)] = &[
 ///
 /// opaque は Crockford Base32（`0-9` と、I・L・O・U を除く `A-Z`）の6文字固定で、本文から
 /// 計算する hash ではない。 作成時に乱数で一度だけ払い出し、衝突を検査し、内容が変わっても
-/// 変わらない（`DEC-PLT-048`）。 払い出す生成器は将来の `new-id` が持つ。 ここが持つのは形の検査だけ。
+/// 変わらない（`DEC-PLT-048`）。 払い出すのは `new-id` で、ここが持つのは形の検査だけ。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct TargetId {
     kind: Kind,
@@ -226,15 +226,16 @@ mod tests {
 
         let a: Vec<&str> = PREFIXES.iter().map(|(p, _)| *p).collect();
         assert_eq!(a, TARGET_PREFIXES);
-        for raw in [
-            "DEC-6CQ3NA",
-            "DEC-6cq3na",
-            "DEC-6CQ3NI",
-            "DEC-6CQ3N",
-            "DEC-ALL-001",
-            "TR-4K7DP2",
-            "ACC-123456",
+        for (prefix, rest) in [
+            ("DEC", "6CQ3NA"),
+            ("DEC", "6cq3na"),
+            ("DEC", "6CQ3NI"),
+            ("DEC", "6CQ3N"),
+            ("DEC", "fix-001"),
+            ("TR", "4K7DP2"),
+            ("ACC", "123456"),
         ] {
+            let raw = format!("{prefix}-{rest}");
             assert_eq!(
                 raw.parse::<TargetId>().is_ok(),
                 raw.parse::<Id>().is_ok_and(|id| id.is_target()),
@@ -262,9 +263,9 @@ mod tests {
     #[test]
     fn 今の_id_の形は目標の形ではない() {
         for raw in [
-            "DEC-ALL-001",
-            "TR-REC-03",
-            "REQ-REC-101",
+            "DEC-fix-001",
+            "TR-fix-03",
+            "REQ-fix-101",
             "CMP-081",
             "DEC-",
             "DEC",
@@ -277,7 +278,7 @@ mod tests {
             Err(IdentityError::UnknownPrefix)
         );
         assert_eq!(
-            "DEC-ALL-001".parse::<TargetId>(),
+            "DEC-fix-001".parse::<TargetId>(),
             Err(IdentityError::NotTargetForm)
         );
     }
@@ -296,18 +297,12 @@ mod tests {
         ] {
             assert!(raw.parse::<TargetId>().is_ok(), "{raw}");
         }
-        for raw in [
-            "Q-4k7dp2",
-            "DEC-6cq3na",
-            "DEC-6CQ3NI",
-            "DEC-6CQ3NL",
-            "DEC-6CQ3NO",
-            "DEC-6CQ3NU",
-            "DEC-6CQ3N",
-            "DEC-6CQ3NAA",
-            "DEC-6CQ3N-",
-            "DEC-6CQ 3N",
+        // 接頭辞を離して書く。 続けて書くと、付け直したあとの `check-references` が打ち間違いとして拾う。
+        for opaque in [
+            "4k7dp2", "6cq3na", "6CQ3NI", "6CQ3NL", "6CQ3NO", "6CQ3NU", "6CQ3N", "6CQ3NAA",
+            "6CQ3N-", "6CQ 3N",
         ] {
+            let raw = format!("DEC-{opaque}");
             assert_eq!(
                 raw.parse::<TargetId>(),
                 Err(IdentityError::NotTargetForm),

@@ -320,14 +320,12 @@ escalates!(
 
 /// 枠を並びの順で（`RecordingFacet.subbanks`）。 並びが録る順の既定（`TR-RCL-28`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn subbanks(state: State<'_, AppState>) -> Result<Vec<Subbank>> {
     Ok(lock(&state)?.subbanks()?.iter().map(Subbank::of).collect())
 }
 
 /// 声色ごとに枠を束ねたもの（`RecordingFacet.voiceColors`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn voice_colors(state: State<'_, AppState>) -> Result<Vec<VoiceColor>> {
     let subbanks = lock(&state)?.subbanks()?.iter().map(Subbank::of).collect();
     Ok(voice_colors_of(subbanks))
@@ -368,7 +366,6 @@ pub enum AddSubbankOutcome {
 
 /// 枠を足す（`Mutation.addSubbank`、`TR-RCL-28`）。 足した枠は未収録から始まる。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn add_subbank(
     state: State<'_, AppState>,
     input: AddSubbankInput,
@@ -442,7 +439,6 @@ pub enum ReviseSubbankOutcome {
 
 /// 枠の声色・収録音階・方式を付け替える（`Mutation.reviseSubbank`、`TR-RCL-30`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn revise_subbank(
     state: State<'_, AppState>,
     input: ReviseSubbankInput,
@@ -505,7 +501,6 @@ pub enum ReorderSubbanksOutcome {
 
 /// 枠を並べ替える（`Mutation.reorderSubbanks`）。 並びが録る順の既定になる（`TR-RCL-28`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn reorder_subbanks(
     state: State<'_, AppState>,
     input: ReorderSubbanksInput,
@@ -579,7 +574,6 @@ pub enum SetSubbankToneRangeOutcome {
 
 /// 枠の担当音域を直す（`Mutation.setSubbankToneRange`、`TR-RCL-31`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn set_subbank_tone_range(
     state: State<'_, AppState>,
     input: SetSubbankToneRangeInput,
@@ -657,7 +651,6 @@ impl SubbankRemoved {
 
 /// 枠を消す（`Mutation.removeSubbank`、`TR-RCL-29`）。 その枠のテイクも消える。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn remove_subbank(
     state: State<'_, AppState>,
     input: RemoveSubbankInput,

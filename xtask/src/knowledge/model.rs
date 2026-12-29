@@ -4,7 +4,9 @@
 //! 漏らさないようにするのは X03 の仕事で、ここはその置き場所。
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use crate::repo::META_DIR;
 
 /// meta のファイル形式。ファイル自身が `schema` で名乗る。
 ///
@@ -13,6 +15,7 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Shape {
     pub(crate) schema: &'static str,
+    /// `meta/` からの置き場所。 D08 の移動の前のもの。 移したあとは [`Shape::dir_in`]。
     pub(crate) dir: &'static str,
     /// 1件1ファイル。ID の接頭辞と必須項目。
     pub(crate) entity: Option<(&'static str, &'static [&'static str])>,
@@ -24,6 +27,50 @@ pub(crate) struct Shape {
     /// **collection と同じ穴が entity 側にも空いていた。** 一部だけ綴りを間違えると
     /// 配列は空にならず、その分だけ黙って減る。
     pub(crate) entity_arrays: &'static [&'static str],
+}
+
+/// meta の版ごとの並べ方。 1つの版の中では混ぜない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Layout {
+    /// 判断や要件が `meta/` の直下にある。
+    Flat,
+    /// 判断や要件が `meta/knowledge/` の下にある（`DEC-PLT-050`）。
+    Knowledge,
+}
+
+const KNOWLEDGE_DIR: &str = "knowledge";
+
+/// `meta/knowledge/` へ移るもの。 ほか（budgets・profiles・suites・verification）は動かない。
+const MOVED_DIRS: &[&str] = &[
+    "requirements",
+    "decisions",
+    "questions",
+    "evidence",
+    "hypotheses",
+];
+
+impl Layout {
+    /// `rels`（リポジトリの根からの相対パス）の並べ方。 `meta/knowledge/` に1件でもあれば
+    /// 移したあととみなす。 移し残したファイルは、置き場所の検査が落とす。
+    pub(crate) fn of(rels: &[String]) -> Self {
+        let moved = format!("{META_DIR}/{KNOWLEDGE_DIR}/");
+        if rels.iter().any(|rel| rel.starts_with(&moved)) {
+            Self::Knowledge
+        } else {
+            Self::Flat
+        }
+    }
+}
+
+impl Shape {
+    /// この並べ方での、`meta/` からの置き場所。
+    pub(crate) fn dir_in(&self, layout: Layout) -> String {
+        if layout == Layout::Knowledge && MOVED_DIRS.contains(&self.dir) {
+            format!("{KNOWLEDGE_DIR}/{}", self.dir)
+        } else {
+            self.dir.to_owned()
+        }
+    }
 }
 
 pub(crate) const SHAPES: &[Shape] = &[
@@ -159,6 +206,79 @@ pub(crate) const SHAPES: &[Shape] = &[
     },
 ];
 
+/// 目標の形の ID でだけ書く schema。 提案書 5.4 と 5.5 の例に合わせた。 必須にしたのは、その
+/// schema の記録が成り立つ最小の欄だけ——提案書の例は「最小の拡張」で、必須かどうかは書かれて
+/// いない。
+///
+/// ここに無い目標の schema:
+/// - `decision` と `evidence` は今の schema 名を引き継ぐ（`DEC-PLT-048`）。 目標の欄
+///   （`question`・`considers_evidence` など）は足せる任意の欄
+/// - `workload` は、記録の形と `runs_with` の locator の規則をまだ持たない（`DEC-PLT-058`）
+pub(crate) const TARGET_SHAPES: &[Shape] = &[
+    // 経験的な予測。
+    Shape {
+        schema: "design-hypothesis",
+        dir: "hypotheses",
+        // 種類（`hypothesis_kind`）が無いと、どの観測方法がこの仮説を支持できるか決められない
+        // （`verification`）。 種類が無い仮説は、判定の抜け道になる。
+        entity: Some(("HYP-", &["id", "statement", "hypothesis_kind"])),
+        collection: None,
+        entity_arrays: &[],
+    },
+    // 現在の義務。 今の `requirement-set`（技術要件の収集ファイル）と同じ置き場所で、schema 名と
+    // 1件1ファイルであることで区別する。
+    Shape {
+        schema: "requirement",
+        dir: "requirements",
+        entity: Some(("REQ-", &["id", "statement"])),
+        collection: None,
+        entity_arrays: &[],
+    },
+    // 繰り返し使う検証方法（D02）。 必須にしたのは、何を（`targets`）どの方法で（`method`）
+    // 観測するかだけ。 資格（`capabilities.toml`）はこの2つから決まる。 実行の契約は任意。
+    Shape {
+        schema: "probe",
+        dir: "verification/probes",
+        entity: Some(("PROBE-", &["id", "targets", "method"])),
+        collection: None,
+        entity_arrays: &[],
+    },
+];
+
+/// 名乗った schema の形。
+pub(crate) fn shape_of(schema: &str) -> Option<&'static Shape> {
+    SHAPES
+        .iter()
+        .chain(TARGET_SHAPES)
+        .find(|s| s.schema == schema)
+}
+
+/// `entries` を読んだ版での、`schema` の置き場所。 根からの相対で、`/` 区切り。
+pub(crate) fn record_dir(root: &Path, entries: &[Entry], schema: &str) -> Option<String> {
+    let rels: Vec<String> = entries
+        .iter()
+        .filter_map(|e| e.path.strip_prefix(root).ok())
+        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        .collect();
+    let dir = shape_of(schema)?.dir_in(Layout::of(&rels));
+    Some(format!("{META_DIR}/{dir}"))
+}
+
+/// この schema の記録は、1件1ファイルで、ファイル名が ID と一致する（収集ファイルではない）。
+pub(crate) fn is_one_per_file(schema: &str) -> bool {
+    shape_of(schema).is_some_and(|s| s.entity.is_some())
+}
+
+/// 記録の ID が、目標の形（`<接頭辞>-<opaque>`）でなければならない schema。
+pub(crate) fn is_target_only(schema: &str) -> bool {
+    TARGET_SHAPES.iter().any(|s| s.schema == schema)
+}
+
+/// 技術要件の記録か。 収集ファイルの項目でも、1件1ファイルでも同じに扱う。
+pub(crate) fn is_requirement(schema: &str) -> bool {
+    matches!(schema, "requirement-set" | "requirement")
+}
+
 #[derive(Debug)]
 pub(crate) struct Entry {
     pub(crate) path: PathBuf,
@@ -214,8 +334,13 @@ pub(crate) fn with_schema<'a>(
 pub(crate) fn requirements(entries: &[Entry]) -> (BTreeMap<String, toml::Table>, Vec<String>) {
     let mut out = BTreeMap::new();
     let mut dups = Vec::new();
-    for e in with_schema(entries, "requirement-set") {
-        for item in e.items() {
+    for e in entries.iter().filter(|e| is_requirement(e.shape.schema)) {
+        let records = if e.shape.entity.is_some() {
+            vec![e.table.clone()]
+        } else {
+            e.items()
+        };
+        for item in records {
             let Some(id) = item.get("id").and_then(toml::Value::as_str) else {
                 continue;
             };

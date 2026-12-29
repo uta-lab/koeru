@@ -6,16 +6,11 @@ use std::path::{Path, PathBuf};
 
 use super::CheckContext;
 use crate::diagnostic::{Location, Report};
-use crate::knowledge::{citations, fsl_ids, id_tokens, squash, str_of};
+use crate::knowledge::{
+    Id, IdForms, abbreviations, checks_quotes, citations, fsl_ids, id_tokens, is_sample_opaque,
+    is_scanned, keeps_legacy_samples, list_of, squash, str_of, with_schema,
+};
 use crate::repo::SKIPPED_DIRS;
-
-/// ID を引きうる本文の拡張子。
-///
-/// `nix` が入っているのは `flake.nix` が判断記録を引くから（`DEC-PLT-033`）。
-/// 入れないと、あの中の `DEC-*` と `TR-*` だけが検査されないまま残る
-/// ——参照できないものは検査できない（`meta/README.md`）。 `graphql` も同じで、
-/// canonical SDL の description は規則を写さずに ID で引く（`DEC-PLT-035`）。
-const SCANNED_EXT: &[&str] = &["md", "rs", "ts", "tsx", "nix", "graphql"];
 
 /// 手書き文書とソースコメントの ID 参照が、実体に解決できるかを検査する。
 ///
@@ -43,6 +38,18 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
+    // 取り除いた技術要件は実体を持たない。 そう言う判断の中でだけ、引いてよい。
+    let removals: BTreeMap<&Path, Vec<String>> = with_schema(ctx.entries, "decision")
+        .map(|e| (e.path.as_path(), list_of(&e.table, "removes_requirements")))
+        .filter(|(_, ids)| !ids.is_empty())
+        .collect();
+    let forms = IdForms::of(known.iter().map(String::as_str));
+    // 実体が無くてよい、例示の ID。 黙って飛ばさず、数を出す。
+    let mut samples = 0usize;
+    let mut shortened: Vec<(Location, String)> = Vec::new();
+    // 付け直した版でだけ見るファイルにある、逐語でない引用。
+    let mut loose = 0usize;
+
     // 実体の無い ID が書かれている場所。 文言は「相対のパス:行」に畳むが、場所は構造で持つ。
     let mut refs: BTreeMap<String, Vec<(PathBuf, usize)>> = BTreeMap::new();
     let mut total = 0usize;
@@ -62,7 +69,7 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
                 stack.push(p);
                 continue;
             }
-            if !scanned(&p) {
+            if !is_scanned(&p, forms) {
                 continue;
             }
             // symlink は辿らない。`CLAUDE.md` は `AGENTS.md` を指しているので、
@@ -74,17 +81,41 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
                 continue;
             };
             let rel = p.strip_prefix(root).unwrap_or(&p).to_path_buf();
+            let legacy_samples = keeps_legacy_samples(&rel.to_string_lossy().replace('\\', "/"));
+            let quotes_checked = checks_quotes(&p);
+            let removed = removals.get(p.as_path());
             for (n, line) in text.lines().enumerate() {
-                for id in id_tokens(line) {
-                    total += 1;
-                    if !known.contains(&id) {
-                        refs.entry(id).or_default().push((rel.clone(), n + 1));
-                    }
+                if forms == IdForms::Both {
+                    shortened.extend(abbreviations(line).into_iter().map(|text| {
+                        (
+                            Location::new(&rel, Some(n + 1)),
+                            format!(
+                                "{}:{}: `{text}` は略記。 opaque の ID は並びを持たないので、1件ずつ書く",
+                                rel.display(),
+                                n + 1
+                            ),
+                        )
+                    }));
                 }
-                for (id, quote) in citations(line) {
+                for id in id_tokens(line, forms) {
+                    total += 1;
+                    if known.contains(&id) || removed.is_some_and(|ids| ids.contains(&id)) {
+                        continue;
+                    }
+                    if forms == IdForms::Both && is_sample(&id, legacy_samples) {
+                        samples += 1;
+                        continue;
+                    }
+                    refs.entry(id).or_default().push((rel.clone(), n + 1));
+                }
+                for (id, quote) in citations(line, forms) {
                     quoted += 1;
                     let Some(src) = source.get(&id) else { continue };
                     if !squash(src).contains(&squash(&quote)) {
+                        if !quotes_checked {
+                            loose += 1;
+                            continue;
+                        }
                         stale.push((
                             Location::new(&rel, Some(n + 1)),
                             format!(
@@ -99,6 +130,14 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
+    for (count, what) in [(known.len(), "ID の実体"), (total, "ID の参照")] {
+        if count == 0 {
+            rep.error_code(
+                "references.nothing-to-check",
+                format!("{what}が1件も無い。 置き場所を確かめる"),
+            );
+        }
+    }
     for (id, at) in &refs {
         let sites: Vec<String> = at
             .iter()
@@ -115,11 +154,33 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
     for (location, message) in stale {
         rep.error_at("references.stale-citation", Some(location), message);
     }
+    for (location, message) in shortened {
+        rep.error_at("references.abbreviated-range", Some(location), message);
+    }
     rep.note_code(
         "references.summary",
         format!("ID 参照 {total} 件、実体 {} 種", known.len()),
     );
     rep.note_code("references.summary", format!("引用 {quoted} 件"));
+    if forms == IdForms::Both {
+        rep.note_code(
+            "references.summary",
+            format!(
+                "例示の ID {samples} 件（実体が無くてよい）、meta などにある逐語でない引用 {loose} 件（落とさない）"
+            ),
+        );
+    }
+}
+
+/// 実体の無い ID が、例示として書かれたものか。
+///
+/// 目標の形は opaque で見分ける。 今の形（領域と番号）は、`legacy_samples` の文書の中でだけ許す
+/// ——ほかの場所にあれば、付け直しが書き残したもの。
+fn is_sample(id: &str, legacy_samples: bool) -> bool {
+    match id.split_once('-') {
+        Some((_, rest)) if is_sample_opaque(rest) => true,
+        _ => legacy_samples && id.parse::<Id>().is_ok_and(|id| !id.is_target()),
+    }
 }
 
 /// 表の中の文字列を全部つなぐ。引用がどのフィールドに書かれていても拾えるように。
@@ -138,16 +199,4 @@ fn flatten(t: &toml::Table) -> String {
     let mut out = String::new();
     t.values().for_each(|v| walk(v, &mut out));
     out
-}
-
-/// ID を引きうるファイルか。ディレクトリの除外は呼び側が見る。
-fn scanned(path: &Path) -> bool {
-    if path
-        .file_name()
-        .is_some_and(|n| n.to_string_lossy().ends_with(".gen.ts"))
-    {
-        return false;
-    }
-    path.extension()
-        .is_some_and(|x| SCANNED_EXT.contains(&x.to_string_lossy().as_ref()))
 }

@@ -3,7 +3,7 @@
 use std::process::ExitCode;
 
 use crate::diagnostic::Report;
-use crate::knowledge::{Entry, str_of};
+use crate::knowledge::{Entry, RENUMBERING, id_index, is_renumbered, str_of};
 
 /// その接頭辞で、まだ使われていない番号を出す。
 ///
@@ -13,6 +13,23 @@ use crate::knowledge::{Entry, str_of};
 /// 検査は素通りする——形も参照先も壊れないので。**踏んだ**（`DEC-ALL-007` を
 /// SPDX の判断で上書きし、`CMP-081` の dlopen の根拠が消えた）。
 pub(crate) fn next_id(entries: &[Entry], prefix: &str, mut rep: Report) -> ExitCode {
+    let space = prefix.split('-').next().unwrap_or(prefix);
+    let index = id_index(entries);
+    if matches!(space, "HYP" | "PROBE") {
+        rep.error(format!(
+            "`{space}` は番号で採らない。 `cargo xtask new-id {space}` を使う"
+        ));
+        return rep.finish("next-id");
+    }
+    if let Some((_, to)) = RENUMBERING.iter().find(|(from, _)| *from == space)
+        && is_renumbered(index.keys().map(String::as_str))
+    {
+        rep.error(format!(
+            "`{space}` はもう番号で採らない。 `cargo xtask new-id {to}` を使う"
+        ));
+        return rep.finish("next-id");
+    }
+
     let head = format!("{prefix}-");
     let mut used: Vec<u32> = Vec::new();
     // 桁は既にあるものから決める。 既定を 3 に固定すると、2桁で揃っている接頭辞へ

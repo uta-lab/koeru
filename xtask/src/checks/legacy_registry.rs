@@ -66,6 +66,19 @@ const NODE_KINDS: &[NodeKind] = &[
         schema: "requirement-set",
         kind: REQUIREMENT_KIND,
     },
+    // 1件1ファイルにしたあとの技術要件。 収集ファイルの項目と同じ種類として引く。
+    NodeKind {
+        schema: "requirement",
+        kind: REQUIREMENT_KIND,
+    },
+    NodeKind {
+        schema: "design-hypothesis",
+        kind: "design-hypothesis",
+    },
+    NodeKind {
+        schema: "probe",
+        kind: "probe",
+    },
     NodeKind {
         schema: "decision",
         kind: "decision",

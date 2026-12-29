@@ -9,7 +9,12 @@ use crate::knowledge::{Entry, list_of, requirements};
 /// US(0x1f) 区切りのフィールド、RS(0x1e) 区切りのレコード。 読み込みの段の失敗は
 /// 報告しない——報告を持たないコマンドとして書かれていた形をそのまま残している。
 pub(crate) fn dump_requirements(entries: &[Entry]) -> ExitCode {
-    for (id, t) in requirements(entries).0 {
+    let all = requirements(entries).0;
+    if all.is_empty() {
+        eprintln!("技術要件が1件も無い。 置き場所を確かめる");
+        return ExitCode::FAILURE;
+    }
+    for (id, t) in all {
         let get = |k: &str| {
             t.get(k)
                 .and_then(toml::Value::as_str)

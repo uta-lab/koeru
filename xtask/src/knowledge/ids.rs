@@ -32,12 +32,57 @@ pub(crate) const TARGET_PREFIXES: &[&str] = &[
     "Q", "HYP", "EVID", "DEC", "REQ", "PROBE", "OBL", "INV", "FB", "ACC",
 ];
 
+/// 付け直しでの接頭辞の移り方（`DEC-PLT-058`）。 ここに無い名前空間は番号のまま残る。
+pub(crate) const RENUMBERING: &[(&str, &str)] = &[
+    ("DEC", "DEC"),
+    ("Q", "Q"),
+    ("EVID", "EVID"),
+    ("TR", "REQ"),
+    ("REQ", "OBL"),
+    ("INV", "INV"),
+    ("FB", "FB"),
+    ("AC", "ACC"),
+];
+
+/// 付け直しで、番号から opaque へ移る接頭辞。 `HYP` と `PROBE` は初めから目標の形なので入らない
+/// ——付け直す前の版に加わっても、付け直しが済んだ印にはならない。
+const RENUMBERED_PREFIXES: &[&str] = &["DEC", "Q", "EVID", "REQ", "OBL", "INV", "FB", "ACC"];
+
+/// `ids` を持つ版が、付け直しを始めているか。 1つでも移っていれば、残り全部も移っているはず。
+pub(crate) fn is_renumbered<'a>(ids: impl IntoIterator<Item = &'a str>) -> bool {
+    ids.into_iter()
+        .filter_map(|raw| raw.parse::<Id>().ok())
+        .any(|id| id.is_target() && RENUMBERED_PREFIXES.contains(&id.prefix()))
+}
+
 /// 目標の ID の opaque の長さ。 `DEC-PLT-048`。
 pub(crate) const OPAQUE_LEN: usize = 6;
 
 /// Crockford Base32 の字。 `0-9` と、I・L・O・U を除く大文字。 小文字は含まない。
 pub(crate) fn is_crockford(b: u8) -> bool {
     b.is_ascii_digit() || (b.is_ascii_uppercase() && !matches!(b, b'I' | b'L' | b'O' | b'U'))
+}
+
+/// 例示に使う opaque。 設計文書、発表資料、試験の fixture が、実体を持たない ID として書く。
+///
+/// ここにあるものは払い出さず（`new-id`）、引用されていても「実体が無い」と言わない。
+/// 新しい例示には、下の [`is_sample_opaque`] の規則に当たる `X00001` の形を使う。
+const SAMPLE_OPAQUES: &[&str] = &[
+    "4K7DP2", "91MTWX", "91MTWY", "2V8JRF", "5T2WQM", "6CQ3NA", "6CQ3NB", "5H8NQ2", "3A1B2C",
+    "4D5E6F", "3RW8KV", "7C4PXA", "A7K2QF", "2DK8RV", "8N2SQT", "3PX7NB", "T8W3QD", "Q4M9XA",
+    "8ES5QC", "7DR4PB", "000000", "123456", "ZZZZZZ",
+    // 発表資料にあり、`L` を含むので実在する ID にはならない。
+    "4M9QDL", "6RZ2LB",
+];
+
+/// 例示のために空けてある opaque か。 `<英大文字>000<数字2つ>` は、まとめて例示に空けてある。
+pub(crate) fn is_sample_opaque(opaque: &str) -> bool {
+    let numbered = matches!(
+        opaque.as_bytes(),
+        [a, b'0', b'0', b'0', x, y]
+            if a.is_ascii_uppercase() && x.is_ascii_digit() && y.is_ascii_digit()
+    );
+    numbered || SAMPLE_OPAQUES.contains(&opaque)
 }
 
 /// 型つきの ID。接頭辞・領域・番号に分けて持つ。
@@ -184,20 +229,25 @@ impl FromStr for Id {
 mod tests {
     use super::*;
 
+    /// 大文字にする。 実在する ID を大文字のまま書くと、付け直しがこの試験の中身まで書き換える。
+    fn up(s: &str) -> String {
+        s.to_ascii_uppercase()
+    }
+
     /// 実在する3つの形をすべて通す。
     #[test]
     fn 実在する形は通る() {
-        let id: Id = "TR-REC-07".parse().expect("PREFIX-AREA-NUMBER");
+        let id: Id = up("TR-fix-07").parse().expect("PREFIX-AREA-NUMBER");
         assert_eq!(
             (id.prefix(), id.area(), id.number()),
-            ("TR", Some("REC"), "07")
+            ("TR", Some("FIX"), "07")
         );
-        assert_eq!(id.as_str(), "TR-REC-07");
+        assert_eq!(id.as_str(), up("TR-fix-07"));
 
-        let id: Id = "DEC-PLT-041".parse().expect("3桁の番号");
+        let id: Id = up("DEC-fix-041").parse().expect("3桁の番号");
         assert_eq!(
             (id.prefix(), id.area(), id.number()),
-            ("DEC", Some("PLT"), "041")
+            ("DEC", Some("FIX"), "041")
         );
 
         let id: Id = "SUITE-XTASK-004".parse().expect("複数文字の接頭辞");
@@ -234,11 +284,9 @@ mod tests {
     /// 桁を保つ。 `01` を数値に畳むと `1` になり、元の表記へ書き戻せなくなる。
     #[test]
     fn 表示は元の桁を保つ() {
-        assert_eq!("TR-ALN-01".parse::<Id>().unwrap().to_string(), "TR-ALN-01");
-        assert_eq!(
-            "DEC-PLT-042".parse::<Id>().unwrap().to_string(),
-            "DEC-PLT-042"
-        );
+        for raw in ["TR-fix-01", "DEC-fix-042"] {
+            assert_eq!(raw.parse::<Id>().unwrap().to_string(), raw);
+        }
     }
 
     /// `PROFILE` 以外でハイフンを省いた形は、実在する ID ではなく打ち間違いとして拒む。
@@ -299,23 +347,26 @@ mod tests {
     /// 今の形としても読めないので、今と同じく拒む。
     #[test]
     fn 目標の形でないものは今と同じく拒む() {
-        for bad in [
-            "DEC-6cq3na",
-            "DEC-6CQ3NI",
-            "DEC-6CQ3NL",
-            "DEC-6CQ3NO",
-            "DEC-6CQ3NU",
-            "DEC-6CQ3N",
-            "DEC-6CQ3NAA",
-            "DEC-6CQ3NA-",
-            "DEC-6CQ 3N",
+        // 崩れた形は接頭辞を離して書く。 続けて書くと、付け直したあとの `check-references` が
+        // 打ち間違いとして拾う。
+        for (prefix, rest) in [
+            ("DEC", "6cq3na"),
+            ("DEC", "6CQ3NI"),
+            ("DEC", "6CQ3NL"),
+            ("DEC", "6CQ3NO"),
+            ("DEC", "6CQ3NU"),
+            ("DEC", "6CQ3N"),
+            ("DEC", "6CQ3NAA"),
+            ("DEC", "6CQ3NA-"),
+            ("DEC", "6CQ 3N"),
             // 接頭辞が目標の語彙に無い。
-            "TR-4K7DP2",
-            "CMP-4K7DP2",
+            ("TR", "4K7DP2"),
+            ("CMP", "4K7DP2"),
             // 領域だけで番号が無い。 今の形でもない。
-            "DEC-ABCDEFG",
-            "DEC-fixfoo",
+            ("DEC", "ABCDEFG"),
+            ("DEC", "fixfoo"),
         ] {
+            let bad = format!("{prefix}-{rest}");
             assert!(bad.parse::<Id>().is_err(), "{bad} を通してしまった");
         }
     }
@@ -324,9 +375,9 @@ mod tests {
     #[test]
     fn 今の形の読みは変わらない() {
         for (raw, prefix, area, number) in [
-            ("DEC-ALL-001", "DEC", Some("ALL"), "001"),
-            ("REQ-REC-101", "REQ", Some("REC"), "101"),
-            ("INV-PKG-001", "INV", Some("PKG"), "001"),
+            ("DEC-fix-001", "DEC", Some("fix"), "001"),
+            ("REQ-fix-101", "REQ", Some("fix"), "101"),
+            ("INV-fix-001", "INV", Some("fix"), "001"),
             ("FB-fix-001", "FB", Some("fix"), "001"),
             ("Q-fix-001", "Q", Some("fix"), "001"),
             ("CMP-081", "CMP", None, "081"),
@@ -349,7 +400,7 @@ mod tests {
     /// 今の形と目標の形は、同じ文字列にならない別の ID。
     #[test]
     fn 今の形と目標の形は別の_id() {
-        let legacy: Id = "DEC-ALL-001".parse().unwrap();
+        let legacy: Id = "DEC-fix-001".parse().unwrap();
         let target: Id = "DEC-6CQ3NA".parse().unwrap();
         assert_ne!(legacy, target);
         assert!(legacy < target || target < legacy);
@@ -359,9 +410,27 @@ mod tests {
     /// 型つきの索引へ置き換えても、並びが変わらないようにするため。
     #[test]
     fn 順序は文字列と同じ() {
-        let a: Id = "DEC-PLT-001".parse().unwrap();
-        let b: Id = "DEC-PLT-010".parse().unwrap();
+        let a: Id = "DEC-fix-001".parse().unwrap();
+        let b: Id = "DEC-fix-010".parse().unwrap();
         assert!(a < b);
-        assert_eq!(a < b, "DEC-PLT-001" < "DEC-PLT-010");
+        assert_eq!(a < b, a.as_str() < b.as_str());
+    }
+
+    #[test]
+    fn 例示の_opaque_は決まった一覧と規則だけ() {
+        for sample in ["4K7DP2", "000000", "E00001", "S00099"] {
+            assert!(is_sample_opaque(sample), "{sample}");
+        }
+        for other in ["B2C3D4", "E00100", "00001E", "e00001", "E0001"] {
+            assert!(!is_sample_opaque(other), "{other}");
+        }
+    }
+
+    /// `HYP` や `PROBE` が先に加わっても、番号の付け直しは始まっていない。
+    #[test]
+    fn 付け直しの始まりは_番号を持っていた種類で決まる() {
+        assert!(!is_renumbered(["TR-fix-01", "HYP-91MTWX", "PROBE-P00001"]));
+        assert!(is_renumbered(["TR-fix-01", "DEC-6CQ3NA"]));
+        assert!(is_renumbered(["OBL-4K7DP2"]));
     }
 }

@@ -76,6 +76,12 @@
       "automerge": true,
       "groupName": null,
       "labels": ["dependencies", "phonemizer"]
+    },
+    {
+      "description": "fsl-testgen は、仕様から作る試験の中身を決める（DEC-PLT-066）。検査の合否を決める道具が人の目を通らずに変わらないように、automerge しない。先頭の規則を打ち消すので、後ろに置く。",
+      "matchPackageNames": ["ymm-oss/fsl-testgen"],
+      "automerge": false,
+      "groupName": null
     }
   ],
   "customManagers": [
@@ -86,6 +92,14 @@
       "matchStrings": ["fslcVersion\\s*=\\s*\"(?<currentValue>v[0-9][0-9.]*)\""],
       "datasourceTemplate": "gitlab-releases",
       "depNameTemplate": "fsl-lang/fsl"
+    },
+    {
+      "description": "fsl-testgen は GitHub の release のバイナリ。扱いは fslc と同じで、SHA-256 は nix-hash-fix ワークフローが当てる（DEC-PLT-066）。",
+      "customType": "regex",
+      "managerFilePatterns": ["/^flake\\.nix$/"],
+      "matchStrings": ["fslTestgenVersion\\s*=\\s*\"(?<currentValue>v[0-9][0-9.]*)\""],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "ymm-oss/fsl-testgen"
     },
     {
       "description": "OpenUtau は綴りの突合相手（DEC-SYN-010）。チャンネルごとに1件。SHA-256 は nix-hash-fix ワークフローが当てる。",

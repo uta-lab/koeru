@@ -24,6 +24,13 @@ pub(crate) fn check_profile(ctx: &CheckContext<'_>, rep: &mut Report) {
         return;
     };
 
+    // 閉じた問いも残すので、1件も無いのは読めていないとき。 塞ぐ問いが無いことにはしない。
+    if snapshot.by_schema("question").next().is_none() {
+        rep.error_code(
+            "profile.nothing-to-check",
+            "問いが1件も無い。 置き場所を確かめる",
+        );
+    }
     let blocking: Vec<&Record> = snapshot
         .by_schema("question")
         .filter(|r| r.str("status") == Some("open"))

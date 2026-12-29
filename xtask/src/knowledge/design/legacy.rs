@@ -12,7 +12,7 @@ use std::path::Path;
 
 use super::ontology::{Kind, Layer};
 use crate::knowledge::snapshot::{Fields, Record, SourceRecord};
-use crate::knowledge::{Id, KnowledgeSnapshot};
+use crate::knowledge::{Id, KnowledgeSnapshot, is_requirement};
 
 /// target では何になるか。
 #[derive(Debug, Clone, Copy)]
@@ -418,8 +418,8 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         open: false,
         file_fields: &[],
     },
-    // 目標の形（提案書 5.5、`DEC-PLT-048`）。 まだ読み込みが受け付けない
-    // （`SHAPES` に無い。 X03 への要求）。 `decision` と `evidence` は今の schema 名を引き継ぐ。
+    // 目標の形（提案書 5.5、`DEC-PLT-048`）。 読み込みの形は `knowledge::model` の `TARGET_SHAPES`。
+    // `decision` と `evidence` は今の schema 名を引き継ぐ。
     // 逆向きに持つ欄（`question`・`established_by`・`supporting_evidence`・
     // `contradicting_evidence`）は、engine が逆向きの規則を読めるまで edge にしない。
     SchemaSpec {
@@ -449,9 +449,18 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         schema: "requirement",
         kind: Kind::Requirement,
         meaning: Meaning::Direct,
-        title: None,
+        title: Some("title"),
         fields: &[
             data("statement"),
+            // 収集ファイルから分けるときに残す欄（`DEC-PLT-058`）。 `needs_component` は残さない。
+            data("title"),
+            data("confidence"),
+            data("notes"),
+            edge("depends_on", "depends_on"),
+            Field {
+                name: "formalized_as",
+                role: Role::Inverse("formalizes"),
+            },
             Field {
                 name: "established_by",
                 role: Role::Mirror("establishes"),
@@ -564,13 +573,15 @@ pub(crate) enum ContractKind {
 }
 
 impl ContractKind {
-    /// 今の FSL の ID の接頭辞から種類を決める。 知らない接頭辞は `None`。
+    /// FSL の ID の接頭辞から種類を決める。 付け直す前と後の両方を読む。 知らない接頭辞は `None`。
     pub(crate) fn of(id: &Id) -> Option<Self> {
         match id.prefix() {
-            "REQ" => Some(Self::Obligation),
+            // 目標の形の `REQ` は技術要件で、FSL の要求ではない。
+            "REQ" if !id.is_target() => Some(Self::Obligation),
+            "OBL" => Some(Self::Obligation),
             "INV" => Some(Self::Invariant),
             "FB" => Some(Self::ForbiddenBehavior),
-            "AC" => Some(Self::Acceptance),
+            "AC" | "ACC" => Some(Self::Acceptance),
             _ => None,
         }
     }
@@ -674,10 +685,9 @@ impl<'a> Object<'a> {
     }
 
     /// 要件。 legacy の `requirement-set` と、目標の形の `requirement` の両方を、同じ口で読む。
-    /// 目標の形が持たない欄（`title`・`confidence` など）は `None`。
+    /// 書かれていない任意の欄は `None`。
     pub(crate) fn as_requirement(&self) -> Option<Requirement<'a>> {
-        matches!(self.spec.schema, "requirement-set" | "requirement")
-            .then_some(Requirement(self.record))
+        is_requirement(self.spec.schema).then_some(Requirement(self.record))
     }
 
     /// 目標の形の仮説（`design-hypothesis`）。
@@ -1402,7 +1412,8 @@ impl<'a> Contract<'a> {
             return Vec::new();
         };
         snapshot
-            .by_schema("requirement-set")
+            .records()
+            .filter(|r| is_requirement(r.schema()))
             .filter(|r| {
                 r.strs("formalized_as")
                     .iter()

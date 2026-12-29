@@ -25,7 +25,7 @@ use super::rules::{
 };
 use crate::graph::{GraphIssue, NodeKey, NodeProvenance, SemanticGraph};
 use crate::knowledge::design::{Design, DesignIssue, Hypothesis, Kind, relation as relation_spec};
-use crate::knowledge::{Id, id_tokens};
+use crate::knowledge::{Id, IdForms, id_tokens};
 use crate::repo::{RepoView, RevisionRef};
 
 /// 未解決の問いの状態の語。 legacy の語彙（`check-profile` も同じ値を見る）。
@@ -72,6 +72,8 @@ pub(crate) struct World<'v> {
     pub(crate) graph: SemanticGraph,
     audit: Vec<DesignIssue>,
     pub(crate) identity: Option<RevisionRef>,
+    /// 本文から拾う ID の形。 比べる2つの版で、付け直しの前と後に分かれることがある。
+    forms: IdForms,
 }
 
 impl<'v> World<'v> {
@@ -86,6 +88,7 @@ impl<'v> World<'v> {
             graph,
             audit,
             identity: design.revision().cloned(),
+            forms: IdForms::of(design.objects().map(|o| o.id().as_str())),
             design,
         }
     }
@@ -557,7 +560,7 @@ fn resolve_path(world: &World<'_>, rel: &str) -> (RootState, BTreeSet<Broken>) {
     let mut lost = BTreeSet::new();
     let mut any_token = false;
     for (n, line) in text.lines().enumerate() {
-        for token in id_tokens(line) {
+        for token in id_tokens(line, world.forms) {
             any_token = true;
             let resolved = token
                 .parse::<Id>()

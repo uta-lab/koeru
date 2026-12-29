@@ -123,7 +123,6 @@ impl StorageProblem {
 
 /// 同意と送った記録（`Query.privacy`）。 project を開かずに読める。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn privacy(store: State<'_, PrivacyStore>) -> Result<PrivacySettings> {
     let p = store.load().map_err(AppError::from_failure)?;
     Ok(PrivacySettings::of(&p))
@@ -131,7 +130,6 @@ pub fn privacy(store: State<'_, PrivacyStore>) -> Result<PrivacySettings> {
 
 /// 1つの同意を本人が選ぶ（`Mutation.choosePrivacyConsent`）。 もう片方は動かない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn choose_privacy_consent(
     store: State<'_, PrivacyStore>,
     input: ChoosePrivacyConsentInput,

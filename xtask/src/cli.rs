@@ -22,7 +22,7 @@ use crate::{commands, context, probe, repo};
 
 const USAGE: &str = "使い方: cargo xtask <check-meta|check-budgets|check-coverage
   check-references|check-profile <ID>
-  index-decisions|next-id <接頭辞>|dump-requirements
+  index-decisions|next-id <接頭辞>|new-id <接頭辞>|dump-requirements
   touched [<base>]
   context --root <ID|パス>... [--at <rev>] [--from <rev>] [--format md|json] [--budget <n>]
   check-portfolio|test-receipt [--runner cargo|bun]
@@ -51,6 +51,10 @@ impl Workspace {
         let mut report = Report::default();
         report.set_output(format, &root);
         let entries = knowledge::load(&root, &mut report);
+        // 読むものが無いまま、どのコマンドも緑にしない。 `next-id` は、使われている番号を出す。
+        if entries.is_empty() {
+            report.error_code("meta.empty", "meta の記録が1件も読めない");
+        }
         // 重複 ID の一覧は捨てる。 報告するのは `check-meta` だけで、それは自分の読みで
         // 数える——ここで積むと、どのコマンドにも重複が混ざる。
         let (snapshot, _duplicates) = KnowledgeSnapshot::from_entries(&entries);
@@ -199,6 +203,13 @@ fn dispatch_other(root: &Path, entries: &[Entry], args: &[String], rep: Report) 
             Some(prefix) => commands::next_id(entries, prefix, rep),
             None => {
                 eprintln!("使い方: cargo xtask next-id <接頭辞>   例: DEC-PLT");
+                ExitCode::FAILURE
+            }
+        },
+        Some("new-id") => match args.get(1) {
+            Some(prefix) => commands::new_id(root, entries, prefix, rep),
+            None => {
+                eprintln!("使い方: cargo xtask new-id <接頭辞>   例: DEC");
                 ExitCode::FAILURE
             }
         },
