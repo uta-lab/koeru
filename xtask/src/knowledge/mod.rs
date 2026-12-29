@@ -13,7 +13,7 @@ mod refs;
 mod renames;
 mod snapshot;
 
-pub(crate) use fsl::{fsl_ids, fsl_sites, fsl_sites_view};
+pub(crate) use fsl::{ID_POLICY_FILE, fsl_ids, fsl_sites, fsl_sites_view, id_policy};
 pub(crate) use ids::{
     Id, OPAQUE_LEN, RENUMBERING, TARGET_PREFIXES, is_renumbered, is_sample_opaque,
 };

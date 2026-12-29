@@ -379,7 +379,7 @@ const VALID: &[(&str, &str)] = &[
 const USAGE: &[&str] = &[
     "使い方: cargo xtask <check-meta|check-budgets|check-coverage",
     "  check-references|check-profile <ID>",
-    "  index-decisions|next-id <接頭辞>|new-id <接頭辞>|dump-requirements",
+    "  index-decisions|index-fsl-ids|next-id <接頭辞>|new-id <接頭辞>|dump-requirements",
     "  touched [<base>]",
     "  context --root <ID|パス>... [--at <rev>] [--from <rev>] [--format md|json] [--budget <n>]",
     "  check-portfolio|test-receipt [--runner cargo|bun]",
@@ -4008,4 +4008,28 @@ fn 切り替えに紛れた引用の入れ替わりは一覧に出て_消えた�
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(&run, "引用を持つ src/a.rs が切り替えで消えた");
+}
+
+/// FSL に ID を足して規約を作り直し忘れると、`fslc lint` を待たずに落ちる。
+#[test]
+fn check_meta_は古い_id_規約を落とし_index_fsl_ids_が作り直す() {
+    let fx = Stage::Renumbered.fixture("id-policy");
+    assert_eq!(fx.run(&["index-fsl-ids"]).code, 0);
+    assert_eq!(fx.run(&["check-meta"]).code, 0);
+    fx.write(
+        "meta/specs/more.fsl",
+        "@requirement(\"OBL-tgt022\")\nforbidden FB-tgt032 {\n}\n",
+    );
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`cargo xtask index-fsl-ids` で作り直す");
+    assert_eq!(fx.run(&["index-fsl-ids"]).code, 0);
+    assert_eq!(fx.run(&["check-meta"]).code, 0);
+    assert!(
+        fx.read("meta/specs/id-policy.toml")
+            .contains(&ids("forbidden = [\"FB-tgt032\"]"))
+    );
+
+    let fx = Fixture::valid("id-policy-legacy");
+    assert_eq!(fx.run(&["index-fsl-ids"]).code, 1);
 }
