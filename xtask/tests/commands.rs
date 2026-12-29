@@ -4302,6 +4302,71 @@ fn migrate_の付け直しは_増えた分だけを足す() {
             .replace("DEC-fix-001", "DEC-fix-004")
             .replace("TR-fix-01", &renumbered_id(&fx, "TR-fix-01")),
     )
+/// 移動を決めた2件の判断の、移る前と後の書き方を持つ fixture。
+///
+/// 実在する ID を1語で書くと、このファイルを付け直したときに変わるので、組み立てる。
+fn fixture_with_move_decisions(name: &str) -> (Fixture, [String; 2]) {
+    let fx = migrated_fixture(name);
+    let ids = ["050", "058"].map(|number| format!("DEC-{}-{number}", "PLT"));
+    for id in &ids {
+        let body = DECISION_1
+            .replace("DEC-fix-001", id)
+            .replace("保存の形式", id)
+            .replace("selected = 'WAV'", &format!("selected = '{KEPT_PATHS}'"));
+        fx.write(&format!("meta/decisions/{id}.toml"), &body);
+    }
+    assert_eq!(fx.run(&["index-decisions"]).code, 0);
+    fx.commit("decisions about the move");
+    (fx, ids)
+}
+
+/// 書き換えると意味が変わる文。
+const KEPT_PATHS: &str = "`specs/` は最上位に残し、`meta/decisions/` を動かさない";
+
+/// 付け直すとファイル名が変わるので、あとから `move` を流しても名前では見分けられない。
+#[test]
+fn migrate_の移動は_あとの段で流し直しても判断の記録を書き換えない() {
+    let (fx, decisions) = fixture_with_move_decisions("migrate-rerun");
+    migrate_stage(&fx, "expand");
+    migrate_stage(&fx, "move");
+    let mut names = Vec::new();
+    for stage in ["renumber", "split"] {
+        migrate_stage(&fx, stage);
+        if names.is_empty() {
+            names = decisions.iter().map(|id| renumbered_id(&fx, id)).collect();
+        }
+        let run = fx.run(&["migrate", "move", "--apply"]);
+        assert_eq!(run.code, 0, "{stage}: {run:?}");
+        assert_eq!(status(&fx), "", "{stage} のあとの move が書いた");
+        assert_has_line(&run, "移し終えた記録は書き換えない");
+    }
+    for name in names {
+        let record = fx.read(&format!("meta/knowledge/decisions/{name}.toml"));
+        assert!(record.contains(KEPT_PATHS), "{record}");
+    }
+}
+
+/// 切り替えと並行していた枝は、改名の一覧を置いて `move` と `renumber` で追いつく。
+#[test]
+fn migrate_の移動と付け直しは_並行する枝を切り替えた側にそろえる() {
+    let (fx, _) = fixture_with_move_decisions("migrate-parallel");
+    migrate_stage(&fx, "expand");
+    fx.git(&["branch", "parallel"]);
+    migrate_stage(&fx, "move");
+    migrate_stage(&fx, "renumber");
+    let list = fx.read("meta/id-renames.toml");
+
+    fx.git(&["checkout", "-q", "parallel"]);
+    fx.write("meta/id-renames.toml", &list);
+    fx.commit("renames from the switch");
+    for stage in ["move", "renumber"] {
+        let run = fx.run(&["migrate", stage, "--apply"]);
+        assert_eq!(run.code, 0, "{stage}: {run:?}");
+        fx.commit(stage);
+    }
+    assert_eq!(fx.git(&["diff", "--name-only", "feature", "parallel"]), "");
+}
+
     .write("docs/new.md", "`DEC-fix-004` は DEC-fix-001 の続き。\n");
     fx.commit("merge main");
     let run = fx.run(&["migrate", "renumber", "--apply"]);

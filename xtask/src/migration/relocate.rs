@@ -9,17 +9,27 @@
 use super::tree::{Step, Tree, is_left_alone};
 use crate::knowledge::moved_path;
 
-/// パスを書き換えない場所。
+/// パスを書き換えないディレクトリ。 `xtask` は移す前と後の両方の置き場所を扱う定数と試験を持つ。
+const KEPT_DIR: &str = "xtask/";
+
+/// この移動そのものを決めた判断の、領域と番号。 書き換えると「A を A へ移す」という文になる。
 ///
-/// `xtask` は移す前と後の両方の置き場所を扱う定数と試験を持つ。 残りの2つは、この移動そのものを
-/// 決めた判断で、書き換えると「A を A へ移す」という文になる。
-const KEPT: &[&str] = &[
-    "xtask/",
-    "meta/decisions/DEC-PLT-050.toml",
-    "meta/decisions/DEC-PLT-058.toml",
-    "meta/knowledge/decisions/DEC-PLT-050.toml",
-    "meta/knowledge/decisions/DEC-PLT-058.toml",
-];
+/// ID を1語で書かない。 `migrate renumber` はこのソースも書き換えるので、付け直したあとの
+/// `xtask` を移す前の枝に当てると、除外が外れる。
+const KEPT_DECISIONS: &[(&str, &str)] = &[("PLT", "050"), ("PLT", "058")];
+
+/// 移し終えた記録の置き場所。 ここにもとからあるファイルは書き換えない。
+///
+/// 付け直すとファイル名が変わるので、移し終えた版では [`KEPT_DECISIONS`] を名前で見分けられない。
+/// 書き換わっても、パスの差を畳んで比べる `check-meta` は切り替えの PR で通してしまう。
+const SETTLED_DIR: &str = "meta/knowledge/";
+
+fn is_kept(rel: &str) -> bool {
+    rel.starts_with(KEPT_DIR)
+        || KEPT_DECISIONS
+            .iter()
+            .any(|(area, number)| rel == format!("meta/decisions/DEC-{area}-{number}.toml"))
+}
 
 pub(super) fn relocate(tree: &Tree) -> Step {
     let mut step = Step::default();
@@ -54,7 +64,7 @@ pub(super) fn relocate(tree: &Tree) -> Step {
             }
             step.moved.insert(rel.clone(), to.clone());
         }
-        if is_left_alone(rel) || KEPT.iter().any(|kept| rel.starts_with(kept)) {
+        if is_left_alone(rel) || is_kept(rel) {
             step.files.insert(to, text.clone());
             continue;
         }
@@ -63,10 +73,19 @@ pub(super) fn relocate(tree: &Tree) -> Step {
             to: parent(&to),
             exists: &exists,
         };
+        let settled = rel.starts_with(SETTLED_DIR);
         let mut out = String::with_capacity(text.len());
         for (n, line) in text.split_inclusive('\n').enumerate() {
             let (new, suspects) = place.rewrite(line);
-            out.push_str(&new);
+            if settled && new != line {
+                out.push_str(line);
+                step.notes.push(format!(
+                    "{to}:{}: 移し終えた記録は書き換えない。 移す前のパスがあるので、人が見る",
+                    n + 1
+                ));
+            } else {
+                out.push_str(&new);
+            }
             stale.extend(
                 suspects
                     .into_iter()
