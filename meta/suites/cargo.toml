@@ -559,7 +559,7 @@ runner = 'cargo'
 package = 'fsl-testgen-rust'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 27
+min_cases = 30
 contracts = ['DEC-PLT-066']
 
 [[suite]]

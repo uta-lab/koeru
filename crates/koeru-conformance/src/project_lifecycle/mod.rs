@@ -24,9 +24,15 @@
 //!
 //! | action | 実装に無いもの |
 //! |---|---|
-//! | `readopt_earlier_take` | 「前のテイクへ戻す」口。 戻す先はテイクを指して選ぶので、アダプタが選ぶ |
+//! | `readopt_earlier_take` | 「前のテイクへ戻す」口。 戻す先はテイクを指して選ぶので、採用中でない有効なテイク、無ければ無効なテイクを選ぶ |
 //! | `record_more_after_complete` | 完成後だけの録り足し。 完成かは `packaging::state` に聞き、録り方は普通の録音と同じ |
 //! | `crash_*` | 落ちることそのもの。 実行時を閉じずに手放し、開き直したときの検証の報告で見る |
+//!
+//! ## 相手の無い手
+//!
+//! 録っていないのに確定する、候補が無いのに採る、のような手には、実在する別の相手を渡す。
+//! 実在しない識別子を渡すと、実装の断りがどれだけ壊れていても「知らない」と断られて通る。
+//! 実在しない識別子を使うのは、台帳に渡せるものが1つも無いときだけ。
 
 pub mod exclusions;
 mod spec;
@@ -56,8 +62,12 @@ use koeru_model::tone;
 use koeru_runtime::{ProjectRuntime, WriterGuard};
 use serde_json::{Value, json};
 
+use exclusions::{Call, Procedure};
+
 /// この仕様の場所。 リポジトリの根からの相対。
 pub const SPEC_PATH: &str = "specs/requirements/project-lifecycle.fsl";
+/// 除いた場面の記録の場所。 リポジトリの根からの相対。
+pub const EXCLUDED_PATH: &str = "crates/koeru-conformance/src/project_lifecycle/excluded.txt";
 
 /// 項目ごとの収録音階（MIDI）。 並びが仕様の `ListItem` の番号。
 const TONES: [i32; 2] = [60, 62];
@@ -97,6 +107,45 @@ pub fn serve(work: &Path, input: impl BufRead, output: impl Write) -> io::Result
     wire::serve(&spec::SPEC, connect, input, output)
 }
 
+/// [`Procedure`] を実装で走らせた結果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ran {
+    /// 最後の手の直前の状態。
+    pub before: Object,
+    /// 最後の手を受理したか。
+    pub accepted: bool,
+}
+
+/// 手順を実装で走らせる。
+///
+/// # Errors
+///
+/// 答えが出なかったとき、最後の手より前で断られたとき。
+pub fn run_procedure(work: &Path, procedure: &Procedure) -> Result<Ran> {
+    let mut adapter = ProjectLifecycle::new(work).leaving_part_file(procedure.leaves_part_file);
+    adapter.reset()?;
+    for call in procedure.setup {
+        if adapter.step(call.0, &params_of(call))? != Outcome::Accepted {
+            return Err(AdapterError::caused("手順の途中で断られた", call));
+        }
+    }
+    let before = adapter.observe()?;
+    let last = adapter.step(procedure.last.0, &params_of(&procedure.last))?;
+    Ok(Ran {
+        before,
+        accepted: last == Outcome::Accepted,
+    })
+}
+
+/// [`Call`] の引数を、仕様の形で書く。
+#[must_use]
+pub fn params_of(call: &Call) -> Object {
+    call.1
+        .map(|i| ("i".to_owned(), i.into()))
+        .into_iter()
+        .collect()
+}
+
 /// 落ちたときに、書いていたファイルがどこまで進んでいたか。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Progress {
@@ -132,10 +181,9 @@ impl ProjectLifecycle {
     }
 
     /// 進行中のテイクを失う落ち方で、書きかけのファイルを残す
-    /// （[`exclusions::REFUSED_AFTER_PART_FILE`]）。
-    #[must_use]
-    pub const fn leaving_part_file(mut self) -> Self {
-        self.leaves_part_file = true;
+    /// （[`exclusions::Procedure::leaves_part_file`]）。
+    const fn leaving_part_file(mut self, leaves: bool) -> Self {
+        self.leaves_part_file = leaves;
         self
     }
 
@@ -458,21 +506,48 @@ impl Live {
 
     /// 録り終える。 ファイルを確定してから台帳へ載せる。
     fn finish_take(&mut self, valid: bool) -> Result<Outcome> {
-        // 録っていなければ、台帳の知らない録音を確定しようとしたことになる。
-        let id = match self.active.take() {
-            Some(active) => {
-                active
-                    .part
-                    .finalize()
-                    .map_err(fault("ファイルを確定する"))?;
-                active.capture
-            }
-            None => CaptureId::generate(),
+        let Some(active) = self.active.take() else {
+            // 録っていなければ、済んだ録音をもう一度確定しようとする。
+            return self.try_each(&self.settled(None)?, |live, id| live.commit(id, valid));
         };
-        self.commit(&id, valid)
+        active
+            .part
+            .finalize()
+            .map_err(fault("ファイルを確定する"))?;
+        self.commit(&active.capture, valid)
     }
 
-    fn commit(&mut self, id: &CaptureId, valid: bool) -> Result<Outcome> {
+    /// 復旧候補でも録音中でもない予定。 どれも、もう確定も破棄もできない。 `i` は項目での絞り込み。
+    fn settled(&self, i: Option<usize>) -> Result<Vec<CaptureId>> {
+        Ok(self
+            .ledger()?
+            .intents()
+            .map_err(fault("予定を読む"))?
+            .into_iter()
+            .filter(|n| !matches!(n.state, IntentState::Open | IntentState::Orphaned))
+            .filter(|n| i.is_none_or(|i| n.row_id == self.rows[i]))
+            .map(|n| n.capture)
+            .collect())
+    }
+
+    /// 相手の無い手を、実在する予定すべてに試す。 1つでも受理されたら受理。
+    fn try_each(
+        &self,
+        ids: &[CaptureId],
+        mut attempt: impl FnMut(&Self, &CaptureId) -> Result<Outcome>,
+    ) -> Result<Outcome> {
+        if ids.is_empty() {
+            return attempt(self, &CaptureId::generate());
+        }
+        for id in ids {
+            if attempt(self, id)? == Outcome::Accepted {
+                return Ok(Outcome::Accepted);
+            }
+        }
+        Ok(REFUSED)
+    }
+
+    fn commit(&self, id: &CaptureId, valid: bool) -> Result<Outcome> {
         let committed = self.ledger()?.commit_capture(&CommitRequest {
             operation: &OperationId::generate(),
             capture: id,
@@ -498,9 +573,10 @@ impl Live {
             .and_then(|r| {
                 r.takes
                     .into_iter()
-                    .find(|t| !t.invalid && Some(t.id) != r.adopted)
+                    .filter(|t| Some(t.id) != r.adopted)
+                    .min_by_key(|t| t.invalid)
             });
-        // 戻す先が無ければ、どの行も持たないテイクを指す。
+        // 採用中でないテイクが1つも無ければ、どの行も持たないテイクを指す。
         let take = earlier.map_or(0, |t| t.id);
         if let Err(e) = ledger.adopt_take(row_id, take) {
             return refused("採用を戻す", e);
@@ -621,26 +697,31 @@ impl Live {
             .map(|n| (n.capture, n.rel_path)))
     }
 
-    fn recover(&mut self, i: usize) -> Result<Outcome> {
-        let id = self
-            .orphan_of(i)?
-            .map_or_else(CaptureId::generate, |(id, _)| id);
-        self.commit(&id, true)
+    fn recover(&self, i: usize) -> Result<Outcome> {
+        match self.orphan_of(i)? {
+            Some((id, _)) => self.commit(&id, true),
+            None => self.try_each(&self.settled(Some(i))?, |live, id| live.commit(id, true)),
+        }
     }
 
-    fn discard_recoverable(&mut self, i: usize) -> Result<Outcome> {
-        let (id, file) = match self.orphan_of(i)? {
-            Some((id, rel)) => (id, Some(self.dir.root().join(rel))),
-            None => (CaptureId::generate(), None),
+    fn discard_recoverable(&self, i: usize) -> Result<Outcome> {
+        let Some((id, rel)) = self.orphan_of(i)? else {
+            return self.try_each(&self.settled(Some(i))?, Self::discard);
         };
-        if let Err(e) = self.ledger()?.discard_capture(&id, AT) {
-            return refused("復旧候補を捨てる", e);
+        let outcome = self.discard(&id)?;
+        if outcome == Outcome::Accepted {
+            // WAV を消すのは台帳の呼び出し側の持ち分（`Ledger::discard_capture`）。
+            std::fs::remove_file(self.dir.root().join(rel))
+                .map_err(fault("復旧候補のファイルを消す"))?;
         }
-        // WAV を消すのは台帳の呼び出し側の持ち分（`Ledger::discard_capture`）。
-        if let Some(file) = file {
-            std::fs::remove_file(file).map_err(fault("復旧候補のファイルを消す"))?;
+        Ok(outcome)
+    }
+
+    fn discard(&self, id: &CaptureId) -> Result<Outcome> {
+        match self.ledger()?.discard_capture(id, AT) {
+            Ok(()) => Ok(Outcome::Accepted),
+            Err(e) => refused("復旧候補を捨てる", e),
         }
-        Ok(Outcome::Accepted)
     }
 
     fn add_subbank(&mut self, i: usize) -> Result<Outcome> {
@@ -724,6 +805,12 @@ impl Live {
             }
         }
         drop(ledger);
+        // 台帳に行があっても、録った音が無ければテイクは失われている。
+        for take in rows.iter().flat_map(|r| &r.takes) {
+            if !root.join(&take.rel_path).is_file() {
+                return Err(AdapterError::new("台帳にあるテイクの WAV が無い"));
+            }
+        }
 
         let mut fields: [Object; 7] = Default::default();
         let [

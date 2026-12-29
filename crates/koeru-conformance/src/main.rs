@@ -1,7 +1,8 @@
 //! `fslc drive` と、つないだ実装の入口。
 //!
 //! - `wire project-lifecycle`: `adapter-wire.v1` の相手方。 `fslc drive` が起動する
-//! - `drive project-lifecycle`: `fslc drive` を走らせ、除いた場面の一覧と突き合わせる
+//! - `drive project-lifecycle`: `fslc drive` を走らせ、除いた場面の一覧と突き合わせる。
+//!   `--update` を付けると、ほかに不一致が無いときだけ、除いた場面の記録を書き直す
 
 use std::io::{self, Write};
 use std::num::NonZero;
@@ -10,7 +11,10 @@ use std::process::{Command, ExitCode};
 use std::sync::Mutex;
 
 use fsl_testgen_rust::drive::{self, Slice};
-use koeru_conformance::project_lifecycle::{self, SPEC_PATH, exclusions::EXCLUSIONS};
+use fsl_testgen_rust::witness::{Fslc, Oracle};
+use koeru_conformance::project_lifecycle::exclusions::{EXCLUSIONS, PROCEDURES, Procedure, Side};
+use koeru_conformance::project_lifecycle::{self, EXCLUDED_PATH, SPEC_PATH};
+use serde_json::{Value, json};
 
 /// 一度に見せる理由の数。
 const SHOWN: usize = 20;
@@ -24,8 +28,9 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
         ["wire", "project-lifecycle"] => wire().map(|()| true),
-        ["drive", "project-lifecycle"] => drive(),
-        _ => Err("使い方: koeru-conformance (wire|drive) project-lifecycle".into()),
+        ["drive", "project-lifecycle"] => drive(false),
+        ["drive", "project-lifecycle", "--update"] => drive(true),
+        _ => Err("使い方: koeru-conformance (wire|drive) project-lifecycle [--update]".into()),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,
@@ -38,20 +43,33 @@ fn main() -> ExitCode {
     }
 }
 
+fn work() -> PathBuf {
+    std::env::temp_dir().join("koeru-conformance")
+}
+
 fn wire() -> Result<(), Failure> {
-    let work = std::env::temp_dir().join("koeru-conformance");
-    project_lifecycle::serve(&work, io::stdin().lock(), io::stdout().lock())?;
+    project_lifecycle::serve(&work(), io::stdin().lock(), io::stdout().lock())?;
     Ok(())
 }
 
-fn drive() -> Result<bool, Failure> {
-    let spec = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(SPEC_PATH);
+fn drive(update: bool) -> Result<bool, Failure> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let spec = root.join(SPEC_PATH);
+    let excluded = root.join(EXCLUDED_PATH);
+    let recorded = if update {
+        None
+    } else {
+        Some(
+            std::fs::read_to_string(&excluded)
+                .map_err(|e| format!("{EXCLUDED_PATH} を読めない: {e}"))?,
+        )
+    };
+
     let plan = testplan(&spec, &[])?;
     let slices = run_slices(&spec)?;
-    let summary = drive::judge(&plan, &slices, EXCLUSIONS)
+    let mut summary = drive::judge(&plan, &slices, EXCLUSIONS, recorded.as_deref())
         .map_err(|e| format!("fslc の結果を読めない: {e}"))?;
+    summary.problems.extend(run_procedures(&spec)?);
 
     let mut out = io::stdout().lock();
     writeln!(
@@ -63,15 +81,82 @@ fn drive() -> Result<bool, Failure> {
     )?;
     for e in EXCLUSIONS {
         let count = summary.excluded.get(e.id).copied().unwrap_or_default();
-        writeln!(out, "  除外 {}（{count} 件）: {}", e.id, e.reason)?;
+        writeln!(
+            out,
+            "  除外 {}（{count} 件、{}）: {}",
+            e.id, e.cause, e.reason
+        )?;
     }
+    for p in PROCEDURES {
+        writeln!(
+            out,
+            "  除外 {}（手順 1 件、{}）: {}",
+            p.id, p.cause, p.reason
+        )?;
+    }
+    writeln!(
+        out,
+        "  除外に無い受理: {} 件（0 件のはず）",
+        summary.unlisted
+    )?;
     for problem in summary.problems.iter().take(SHOWN) {
         writeln!(out, "  不一致: {problem}")?;
     }
     if summary.problems.len() > SHOWN {
         writeln!(out, "  ほか {} 件", summary.problems.len() - SHOWN)?;
     }
+    if update && summary.problems.is_empty() {
+        std::fs::write(&excluded, &summary.listing)?;
+        writeln!(out, "  {EXCLUDED_PATH} を書き直した")?;
+    }
     Ok(summary.problems.is_empty())
+}
+
+/// 除いた手順が、いまも最後の手で仕様と違う答えになるかを見る。 合わないものを文で返す。
+fn run_procedures(spec: &Path) -> Result<Vec<String>, Failure> {
+    let work = work().join(format!("procedures-{}", std::process::id()));
+    std::fs::create_dir_all(&work)?;
+    let mut fslc = Fslc {
+        spec: spec.to_owned(),
+        work: work.clone(),
+    };
+    let mut problems = Vec::new();
+    for procedure in PROCEDURES {
+        if let Some(problem) = check_procedure(procedure, &work, &mut fslc)? {
+            problems.push(format!("除外 {}: {problem}", procedure.id));
+        }
+    }
+    // 片付けに失敗しても、判定は変わらない。
+    let _ = std::fs::remove_dir_all(&work);
+    Ok(problems)
+}
+
+fn check_procedure(
+    procedure: &Procedure,
+    work: &Path,
+    fslc: &mut Fslc,
+) -> Result<Option<&'static str>, Failure> {
+    let mut calls: Vec<Value> = procedure
+        .setup
+        .iter()
+        .chain([&procedure.last])
+        .map(|call| json!({ "action": call.0, "params": project_lifecycle::params_of(call) }))
+        .collect();
+    let by_spec = fslc.replay(&calls)?.is_some();
+    calls.pop();
+    let Some(before) = fslc.replay(&calls)? else {
+        return Ok(Some("仕様が、最後の手より前で断る"));
+    };
+    let ran = project_lifecycle::run_procedure(work, procedure).map_err(|e| e.report())?;
+    Ok(if before != Value::from(ran.before) {
+        Some("最後の手の直前の状態が、仕様と違う")
+    } else if by_spec != (procedure.accepted_by == Side::Spec) {
+        Some("仕様の答えが、一覧と違う")
+    } else if ran.accepted != (procedure.accepted_by == Side::Implementation) {
+        Some("実装の答えが、一覧と違う。 直っていれば一覧から消す")
+    } else {
+        None
+    })
 }
 
 /// 計画を action ごとに分け、walk と合わせて並べて走らせる。
