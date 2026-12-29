@@ -33,7 +33,7 @@ import { type ImageColor, imageColorFromWire, imageColorToWire } from "~/lib/voi
 const RANGE: ToneSpan = [24, 107];
 /**
  * 開いたときに見せる窓（C3–F5）。 ボードの鍵盤の幅。 鍵は 24px より細くしない
- * （`TR-PLT-31`）ので、これより広げると右の表に届く。
+ * （`TR-PLT-31`）ので、これより広げると既定の窓の幅で表の横に入り切らない。
  */
 const INITIAL_VIEW: ToneSpan = [48, 77];
 /** 立ち絵の大きさの上限（バイト）。 `package-image` と同じ。 */

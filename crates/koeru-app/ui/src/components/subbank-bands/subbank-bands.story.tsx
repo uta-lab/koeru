@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ComponentProps, useState } from "react";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { type Band, SubbankBands } from ".";
 import { voiceStyle } from "~/lib/voice-color";
@@ -222,28 +222,143 @@ export const キーボードで消す: Story = {
   },
 };
 
-/** どの鍵盤も、鍵が自分の置き場に収まっている。 溢れると表や「⋮」に重なる。 */
-const 鍵が収まる = async (canvasElement: HTMLElement) => {
-  for (const bar of within(canvasElement).getAllByRole("toolbar")) {
-    const right = Math.max(
-      ...[...bar.querySelectorAll("button")].map((key) => key.getBoundingClientRect().right),
+/** 鍵盤の鍵をまとめた矩形。 ツールバーの箱は、鍵が溢れても広がらない。 */
+const keysRect = (bar: Element) => {
+  const keys = [...bar.querySelectorAll("button")].map((key) => key.getBoundingClientRect());
+  return new DOMRect(
+    Math.min(...keys.map((k) => k.left)),
+    Math.min(...keys.map((k) => k.top)),
+    Math.max(...keys.map((k) => k.right)) - Math.min(...keys.map((k) => k.left)),
+    Math.max(...keys.map((k) => k.bottom)) - Math.min(...keys.map((k) => k.top)),
+  );
+};
+
+/** 鍵盤、送りのボタン、「⋮」、表、名前と方式が互いに重ならず、横にはみ出さない。 */
+const 重ならない = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const section = canvas.getByRole("region", { name: /サブバンク/ });
+  const parts = [
+    ...canvas.getAllByRole("toolbar").map(keysRect),
+    ...[
+      ...canvas.getAllByRole("button", { name: /^鍵盤を|の操作$/ }),
+      ...canvas.getAllByRole("table"),
+      ...canvas.getAllByRole("textbox"),
+      ...canvas.getAllByRole("radiogroup"),
+    ].map((el) => el.getBoundingClientRect()),
+  ];
+  const bounds = section.getBoundingClientRect();
+  for (const [i, a] of parts.entries()) {
+    await expect(a.right).toBeLessThanOrEqual(bounds.right + 0.5);
+    for (const b of parts.slice(i + 1)) {
+      const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      await expect(Math.min(width, height)).toBeLessThanOrEqual(0.5);
+    }
+  }
+  await expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
+};
+
+/** 進みの表が鍵盤の右に並び、列の見出しが表の列とそろう。 */
+const 表が右に並ぶ = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const keys = canvas.getAllByRole("toolbar").map(keysRect);
+  const tables = canvas.getAllByRole("table");
+  for (const table of tables) {
+    await expect(table.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      Math.max(...keys.map((k) => k.right)),
     );
-    await expect(right).toBeLessThanOrEqual(bar.getBoundingClientRect().right + 0.5);
+  }
+  const header = canvasElement.querySelector("[data-columns]");
+  await expect(header).toBeVisible();
+  const titles = [...(header?.children ?? [])].map((el) => el.getBoundingClientRect());
+  await expect(titles).toHaveLength(4);
+  for (const table of tables) {
+    const cells = [...(table.querySelector("tbody tr")?.children ?? [])].map((el) =>
+      el.getBoundingClientRect(),
+    );
+    for (const i of [0, 1, 2]) {
+      await expect(titles[i]?.left).toBeCloseTo(cells[i]?.left ?? Number.NaN, 0);
+    }
+    await expect(titles[3]?.right).toBeCloseTo(cells[3]?.right ?? Number.NaN, 0);
   }
 };
 
-/** 既定の窓（幅 1280）でサイドバーを開いたときの置き場。 */
+/** 鍵盤の窓が、指定の鍵まで描かれている。 幅を測ってから詰めるので待つ。 */
+const 窓の右端 = async (canvasElement: HTMLElement, name: string) => {
+  const bars = within(canvasElement).getAllByRole("toolbar");
+  await waitFor(() =>
+    expect(
+      bars.map((bar) => [...bar.querySelectorAll("button")].at(-1)?.textContent ?? ""),
+    ).toEqual(bars.map(() => expect.stringContaining(name))),
+  );
+};
+
+/** 既定の窓（幅 1280）でサイドバーを開いたときの置き場。 表は鍵盤の右。 */
 export const 既定の窓の幅: Story = {
   args: { defaultDraft: true },
   decorators: [(Story) => <div className="w-236">{Story()}</div>],
-  play: async ({ canvasElement }) => 鍵が収まる(canvasElement),
+  play: async ({ canvasElement }) => {
+    await 窓の右端(canvasElement, "F5");
+    await 重ならない(canvasElement);
+    await 表が右に並ぶ(canvasElement);
+  },
 };
 
-/** いちばん狭い窓（幅 960）の置き場。 */
+/** いちばん狭い窓（幅 960）の置き場。 表は鍵盤の下、名前は鍵盤の上。 */
 export const 最小の窓の幅: Story = {
   args: { defaultDraft: true },
   decorators: [(Story) => <div className="w-156">{Story()}</div>],
-  play: async ({ canvasElement }) => 鍵が収まる(canvasElement),
+  play: async ({ canvasElement }) => {
+    await 窓の右端(canvasElement, "F5");
+    await 重ならない(canvasElement);
+  },
+};
+
+/** 18 の白鍵が並ばない置き場。 窓を右端から詰め、送れば残りが見える。 */
+export const 鍵が入り切らない幅: Story = {
+  args: { defaultDraft: true },
+  decorators: [(Story) => <div className="w-116">{Story()}</div>],
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await 窓の右端(canvasElement, "B4");
+    await 重ならない(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "鍵盤を右へ送る" }));
+    // 返す窓の幅は元のまま。 広げたら C4–F6 になる。
+    await expect(args.onViewChange).toHaveBeenLastCalledWith([60, 89]);
+    await 窓の右端(canvasElement, "B5");
+    await 重ならない(canvasElement);
+  },
+};
+
+/** 送りは帯をまたぐ1組。 鍵盤の両脇に立ち、全部の鍵盤が一緒に動く。 */
+export const 送りは一組: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await 窓の右端(canvasElement, "F5");
+    const left = canvas.getByRole("button", { name: "鍵盤を左へ送る" });
+    const right = canvas.getByRole("button", { name: "鍵盤を右へ送る" });
+    const bars = canvas.getAllByRole("toolbar");
+    for (const bar of bars) {
+      const keys = keysRect(bar);
+      await expect(left.getBoundingClientRect().right).toBeLessThanOrEqual(keys.left);
+      await expect(right.getBoundingClientRect().left).toBeGreaterThanOrEqual(keys.right);
+      await expect(left.getBoundingClientRect().top).toBeLessThanOrEqual(keys.top);
+      await expect(right.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(keys.bottom);
+    }
+    for (const button of [left, right]) {
+      await expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
+    }
+    // Tab は左、右と1回ずつ通って帯に入る。
+    left.focus();
+    await userEvent.tab();
+    await expect(right).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getAllByRole("textbox", { name: "声色の名前" })[0]).toHaveFocus();
+    await userEvent.click(right);
+    for (const bar of bars) {
+      await expect(within(bar).getByRole("button", { name: "F6 を足す" })).toBeVisible();
+    }
+  },
 };
 
 /** 足しかけのレーン。 名前は空でもよく、鍵を押した時点で最初の枠ができる。 */

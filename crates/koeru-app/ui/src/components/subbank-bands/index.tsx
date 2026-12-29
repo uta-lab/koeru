@@ -1,13 +1,13 @@
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, type Ref, useCallback, useId, useRef, useState } from "react";
 
 import { methodName } from "~/components/app-shell/subbank";
 import { Button } from "~/components/button";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ArrowIcon, LaneKeyboard } from "~/components/lane-keyboard";
-import { type ToneSpan, canShift, shiftView } from "~/components/lane-keyboard/geometry";
+import { type ToneSpan, canShift, shiftView, snapSpan } from "~/components/lane-keyboard/geometry";
 import { Segment } from "~/components/segment";
 import type { RecordingMethod } from "~/lib/ipc";
-import { toneName } from "~/lib/tones";
+import { isBlackKey, toneName } from "~/lib/tones";
 
 /** 帯に並べる枠1つ。 */
 export type BandSubbank = {
@@ -54,11 +54,45 @@ const subbankName = (voiceColor: string | null, s: Pick<BandSubbank, "tone" | "m
     .filter((p) => p !== null && p !== "")
     .join(" ");
 
+/** 窓を、置き場に並ぶ白鍵の数まで右端から詰める。 左端は変えない。 */
+const fitView = (view: ToneSpan, whites: number): ToneSpan => {
+  const [from, to] = snapSpan(view);
+  let last = from;
+  for (let count = 1; count < whites && last < to;) {
+    last += 1;
+    if (!isBlackKey(last)) count += 1;
+  }
+  return [from, last];
+};
+
+/**
+ * 鍵盤の置き場に、鍵を縮めずに並ぶ白鍵の数。 測るまでは `null`。
+ *
+ * 白鍵の幅は 1.5rem（`LaneKeyboard` の `min-w-6`、`TR-PLT-31`）、鍵の間は 1px。
+ */
+const useFittingWhites = () => {
+  const [whites, setWhites] = useState<number | null>(null);
+  const slotRef = useCallback((slot: HTMLDivElement | null) => {
+    if (slot === null) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry === undefined) return;
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setWhites(Math.max(1, Math.floor((entry.contentRect.width + 1) / (1.5 * rem + 1))));
+    });
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, []);
+  return { whites, slotRef };
+};
+
 type SubbankBandsProps = {
   bands: readonly Band[];
   /** 選べる音階の範囲。 */
   range: ToneSpan;
-  /** 見えている窓。 全部の鍵盤で同じ窓にする（縦に同じ音階が並ぶ）。 */
+  /**
+   * 見えている窓。 全部の鍵盤で同じ窓にする（縦に同じ音階が並ぶ）。
+   * 置き場が狭くて入り切らないときは、右端から詰めて描く。
+   */
   view: ToneSpan;
   onViewChange: (view: ToneSpan) => void;
   /** 空いた鍵を押した。 その音階の枠を作る。 */
@@ -84,9 +118,23 @@ type SubbankBandsProps = {
  * 消すかを確かめる。 「編集」も「完了」も置かない。
  *
  * 鍵盤は全部で1つの窓を使い、送りのボタンも1組にする。 段ごとに送れると、1本だけ
- * ずれて縦の対応が崩れる。
+ * ずれて縦の対応が崩れる。 ボタンは帯をまたいで鍵盤の両脇に立てる（S06 のボード）。
  *
  * 要確認の数は載せない（P4e）。 原音設定の場（S08）が持つ。
+ *
+ * # 横の並び
+ *
+ * 折り返しは窓の幅ではなく、この置き場の幅で決める。 サイドバーを開いた分だけ
+ * 置き場は窓より狭く、畳むと広がる。 鍵は縮められないので、狭くなる順に
+ * 次を畳む。
+ *
+ * - `68.25rem` 未満: 名前の列と表の列を詰める
+ * - `58rem` 未満: 表を鍵盤の下へ回し、列の見出しは表ごとに出す
+ * - `46.25rem` 未満: 名前と方式を鍵盤の上へ回す
+ * - それでも鍵が入らなければ、窓を右端から詰める
+ *
+ * 段の中身（`LaneRow`）と送りのボタンの層は別の要素で、同じ幅を足して位置を
+ * そろえる。 片方の幅を変えるときは、もう片方も変える。
  */
 export const SubbankBands = ({
   bands,
@@ -111,83 +159,103 @@ export const SubbankBands = ({
 
   const count = bands.reduce((n, b) => n + b.subbanks.length, 0);
 
+  const { whites, slotRef } = useFittingWhites();
+  const shown = whites === null ? view : fitView(view, whites);
+  /** 送る量は描いている窓で決め、返す窓は元の幅のままにする。 広げたら元へ戻る。 */
+  const shift = (direction: -1 | 1) => {
+    const [from] = shiftView(shown, range, direction);
+    onViewChange([from, from + view[1] - view[0]]);
+  };
+
   return (
-    /*
-     * 折り返しは窓の幅ではなく、この置き場の幅で決める。 サイドバーを開いた分だけ
-     * 置き場は窓より狭く、畳むと広がる。
-     */
     <section aria-labelledby={headingId} className="@container flex flex-col gap-3">
-      <div className="flex items-center gap-4">
+      <div className="flex items-end gap-4">
         <h2 id={headingId} className="text-xl font-semibold text-1">
           サブバンク{" "}
           <span className="font-mono text-sm font-normal text-2 tabular-nums">{count}</span>
         </h2>
-        <div className="flex items-center gap-1">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="鍵盤を左へ送る"
-            disabled={!canShift(view, range, -1)}
-            onClick={() => onViewChange(shiftView(view, range, -1))}
+        {/*
+         * 全部の表の列の見出し。 支援技術には表ごとの見出し（`thead`）が届くので、
+         * こちらは読ませない。
+         */}
+        {count > 0 && (
+          <div
+            aria-hidden="true"
+            data-columns
+            className="ml-auto hidden w-54 pr-2 pl-1 text-xs font-semibold text-2 @min-[58rem]:flex @min-[68.25rem]:w-85 @min-[68.25rem]:pr-4 @min-[68.25rem]:pl-2"
           >
-            <ArrowIcon direction="left" />
-          </Button>
-          <span className="font-mono text-xs text-2 tabular-nums">
-            {toneName(view[0])}–{toneName(view[1])}
-          </span>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="鍵盤を右へ送る"
-            disabled={!canShift(view, range, 1)}
-            onClick={() => onViewChange(shiftView(view, range, 1))}
-          >
-            <ArrowIcon direction="right" />
-          </Button>
-        </div>
+            <span className={`shrink-0 ${COLUMN.tone}`}>音階</span>
+            <span className={`shrink-0 ${COLUMN.method}`}>方式</span>
+            <span className="min-w-0 flex-1">カバレッジ</span>
+            <span className={`shrink-0 text-right ${COLUMN.rows}`}>収録した行</span>
+          </div>
+        )}
       </div>
 
       {notice}
 
-      <ul className="flex flex-col gap-3">
-        {bands.map((band) => (
-          <li key={band.voiceColor ?? ""}>
-            <BandCard
-              band={band}
-              range={range}
-              view={view}
-              pending={pending}
-              onAdd={onAdd}
-              onAskRemove={(subbank) =>
-                setRemoving({ subbank, name: subbankName(band.voiceColor, subbank) })
-              }
-              onChangeMethod={onChangeMethod}
-              onRenameVoiceColor={onRenameVoiceColor}
+      {(bands.length > 0 || draft !== null) && (
+        <div className="relative">
+          {/* 送りは全部の鍵盤に1組。 段より先に置いて、Tab で1回ずつ通る。 */}
+          <div className="pointer-events-none absolute inset-0 z-10 flex py-1.5">
+            <div className="w-3 shrink-0 @min-[46.25rem]:w-48.5 @min-[68.25rem]:w-54" />
+            <ShiftButton
+              direction="left"
+              disabled={!canShift(shown, range, -1)}
+              onClick={() => shift(-1)}
             />
-          </li>
-        ))}
-        {draft !== null && (
-          <li>
-            <DraftCard
-              draft={draft}
-              onDraftChange={setDraft}
-              range={range}
-              view={view}
-              pending={pending}
-              onAdd={(tone) => {
-                const name = draft.name.trim();
-                onAdd({
-                  voiceColor: name === "" ? null : name,
-                  preset: presetOf(draft.method),
-                  tone,
-                });
-                setDraft(null);
-              }}
-              onDiscard={() => setDraft(null)}
+            <div className="flex-1" />
+            <ShiftButton
+              direction="right"
+              disabled={!canShift(shown, range, 1)}
+              onClick={() => shift(1)}
             />
-          </li>
-        )}
-      </ul>
+            <div className="w-9 shrink-0 @min-[58rem]:w-61 @min-[68.25rem]:w-92" />
+          </div>
+
+          <ul className="flex flex-col gap-3">
+            {bands.map((band) => (
+              <li key={band.voiceColor ?? ""}>
+                <BandCard
+                  band={band}
+                  range={range}
+                  view={shown}
+                  slotRef={slotRef}
+                  pending={pending}
+                  onAdd={onAdd}
+                  onAskRemove={(subbank) =>
+                    setRemoving({ subbank, name: subbankName(band.voiceColor, subbank) })
+                  }
+                  onChangeMethod={onChangeMethod}
+                  onRenameVoiceColor={onRenameVoiceColor}
+                />
+              </li>
+            ))}
+            {draft !== null && (
+              <li>
+                <DraftCard
+                  draft={draft}
+                  onDraftChange={setDraft}
+                  range={range}
+                  view={shown}
+                  slotRef={slotRef}
+                  pending={pending}
+                  onAdd={(tone) => {
+                    const name = draft.name.trim();
+                    onAdd({
+                      voiceColor: name === "" ? null : name,
+                      preset: presetOf(draft.method),
+                      tone,
+                    });
+                    setDraft(null);
+                  }}
+                  onDiscard={() => setDraft(null)}
+                />
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
 
       {draft === null && (
         <button
@@ -219,10 +287,81 @@ export const SubbankBands = ({
   );
 };
 
+/**
+ * 鍵盤の脇に立てる、帯をまたぐ送りのボタン。 幅は 24px（`TR-PLT-31`）。
+ * `Button` は高さを `size` が持つので、帯の高さに伸びるこれは使えない。
+ */
+const ShiftButton = ({
+  direction,
+  disabled,
+  onClick,
+}: {
+  direction: "left" | "right";
+  disabled: boolean;
+  onClick: () => void;
+}) => (
+  <button
+    type="button"
+    aria-label={direction === "left" ? "鍵盤を左へ送る" : "鍵盤を右へ送る"}
+    disabled={disabled}
+    onClick={onClick}
+    className="pointer-events-auto mx-0.5 flex w-6 shrink-0 items-center justify-center rounded-md bg-surface-3 text-1 hover:bg-slate-5 disabled:pointer-events-none disabled:opacity-45"
+  >
+    <ArrowIcon direction={direction} />
+  </button>
+);
+
+/**
+ * 段1つの横の並び。 名前の列、左の送りの席、鍵盤、右の送りの席、「⋮」の席。
+ * 足しかけのレーンも同じものを通す。 鍵盤の左右の位置が帯とそろう。
+ */
+const LaneRow = ({
+  name,
+  keyboard,
+  menu,
+  slotRef,
+}: {
+  name: ReactNode;
+  keyboard: ReactNode;
+  menu?: ReactNode;
+  slotRef: Ref<HTMLDivElement>;
+}) => (
+  <div className="flex flex-wrap items-center gap-y-3 @min-[46.25rem]:flex-nowrap">
+    <div className="shrink-0 basis-full pl-7 @min-[46.25rem]:basis-auto @min-[46.25rem]:pl-0">
+      {/* 送りのボタンとの間は 2px。 前に出さないと、フォーカスの枠の端がボタンに隠れる。 */}
+      <div className="flex w-45.5 flex-col gap-2 focus-within:relative focus-within:z-20 @min-[68.25rem]:w-50">
+        {name}
+      </div>
+    </div>
+    <div className="w-7 shrink-0" />
+    <div ref={slotRef} className="min-w-0 flex-1">
+      {keyboard}
+    </div>
+    <div className="w-7 shrink-0" />
+    <div className="w-7 shrink-0 focus-within:relative focus-within:z-20">{menu}</div>
+  </div>
+);
+
+/** 帯の面。 表は右に置き、狭ければ鍵盤の下へ回す。 */
+const CARD =
+  "flex flex-col gap-3 rounded-xl py-4 pr-2 pl-3 @min-[58rem]:flex-row @min-[58rem]:gap-0 @min-[58rem]:pr-0 @min-[68.25rem]:pl-4";
+
+/** 表の列の幅。 カバレッジの列は残りを取る。 表の `col` と、見出しの行が同じ値を使う。 */
+const COLUMN = {
+  tone: "w-8 @min-[68.25rem]:w-10",
+  method: "w-11 @min-[68.25rem]:w-18",
+  rows: "w-17 @min-[68.25rem]:w-20",
+};
+
+/** 右の列。 下へ回したときは、鍵盤の左端にそろえる。 */
+const SIDE =
+  "ml-7 w-85 shrink-0 self-start @min-[46.25rem]:ml-52.5 @min-[58rem]:ml-0 @min-[58rem]:w-54 @min-[58rem]:pr-2 @min-[58rem]:pl-1 @min-[68.25rem]:w-85 @min-[68.25rem]:pr-4 @min-[68.25rem]:pl-2";
+
 type BandCardProps = {
   band: Band;
   range: ToneSpan;
   view: ToneSpan;
+  slotRef: Ref<HTMLDivElement>;
   pending: boolean;
   onAdd: SubbankBandsProps["onAdd"];
   onAskRemove: (subbank: BandSubbank) => void;
@@ -235,6 +374,7 @@ const BandCard = ({
   band,
   range,
   view,
+  slotRef,
   pending,
   onAdd,
   onAskRemove,
@@ -251,17 +391,14 @@ const BandCard = ({
   const label = band.voiceColor ?? "声色なし";
 
   return (
-    /*
-     * 狭いときは表を鍵盤の下へ回し、もっと狭ければ名前と方式を鍵盤の上へ回す。
-     * 鍵は縮められない（`TR-PLT-31`）ので、横に並べたままだと鍵盤が表と「⋮」に重なる。
-     * 境目は、名前の列・18 の白鍵・「⋮」（と表）が横に並ぶ幅。
-     */
-    <div className="flex gap-4 rounded-xl bg-surface-2 p-4 @max-[1101px]:flex-col">
+    <div className={`bg-surface-2 ${CARD}`}>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {lanes.map((lane, index) => (
-          <div key={lane.method} className="flex items-center gap-4 @max-[800px]:flex-wrap">
-            <div className="shrink-0 @max-[800px]:basis-full">
-              <div className="flex w-50 flex-col gap-2">
+          <LaneRow
+            key={lane.method}
+            slotRef={slotRef}
+            name={
+              <>
                 {index === 0 && (
                   <VoiceColorName
                     value={band.voiceColor}
@@ -284,9 +421,9 @@ const BandCard = ({
                       (m.method !== lane.method && lanes.some((l) => l.method === m.method)),
                   }))}
                 />
-              </div>
-            </div>
-            <div className="min-w-0 flex-1">
+              </>
+            }
+            keyboard={
               <LaneKeyboard
                 label={`${label} ${methodName(lane.method)}`}
                 range={range}
@@ -302,56 +439,75 @@ const BandCard = ({
                   else onAdd({ voiceColor: band.voiceColor, preset: presetOf(lane.method), tone });
                 }}
               />
-            </div>
-            <LaneMenu
-              label={`${label} ${methodName(lane.method)}`}
-              items={lane.subbanks.map((s) => ({
-                subbank: s,
-                name: subbankName(band.voiceColor, s),
-              }))}
-              disabled={pending}
-              onRemove={onAskRemove}
-            />
-          </div>
+            }
+            menu={
+              <LaneMenu
+                label={`${label} ${methodName(lane.method)}`}
+                items={lane.subbanks.map((s) => ({
+                  subbank: s,
+                  name: subbankName(band.voiceColor, s),
+                }))}
+                disabled={pending}
+                onRemove={onAskRemove}
+              />
+            }
+          />
         ))}
       </div>
 
-      <table className="w-85 shrink-0 self-start text-sm">
-        <caption className="sr-only">{label} の枠</caption>
-        <thead className="sr-only">
-          <tr>
-            <th scope="col">音階</th>
-            <th scope="col">方式</th>
-            <th scope="col">カバレッジ</th>
-            <th scope="col">収録した行</th>
-          </tr>
-        </thead>
-        <tbody>
-          {band.subbanks.map((s) => (
-            <tr key={s.id} className="h-8">
-              <th scope="row" className="w-10 text-left font-mono font-semibold text-1">
-                {toneName(s.tone)}
+      <div className={SIDE}>
+        <table className="w-full table-fixed">
+          <caption className="sr-only">{label} の枠</caption>
+          <colgroup>
+            <col className={COLUMN.tone} />
+            <col className={COLUMN.method} />
+            <col />
+            <col className={COLUMN.rows} />
+          </colgroup>
+          {/* 右に並ぶときは、見出しは「サブバンク」の行に1つだけ出す。 */}
+          <thead className="text-xs text-2 @min-[58rem]:sr-only">
+            <tr>
+              <th scope="col" className="text-left font-semibold">
+                音階
               </th>
-              <td className="w-18 text-2">{methodName(s.method)}</td>
-              <td className="pr-4">
-                <meter
-                  className="koeru-coverage block h-1 w-full"
-                  min={0}
-                  max={Math.max(s.rows, 1)}
-                  value={s.recordedRows}
-                  aria-label={`${subbankName(band.voiceColor, s)} のカバレッジ`}
-                >
-                  {s.recordedRows} / {s.rows}
-                </meter>
-              </td>
-              <td className="w-20 text-right font-mono text-1 tabular-nums">
-                {s.recordedRows}
-                <span className="text-2"> / {s.rows}</span>
-              </td>
+              <th scope="col" className="text-left font-semibold">
+                方式
+              </th>
+              <th scope="col" className="text-left font-semibold">
+                カバレッジ
+              </th>
+              <th scope="col" className="text-right font-semibold">
+                収録した行
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="text-xs @min-[68.25rem]:text-sm">
+            {band.subbanks.map((s) => (
+              <tr key={s.id} className="h-8">
+                <th scope="row" className="text-left font-mono text-sm font-semibold text-1">
+                  {toneName(s.tone)}
+                </th>
+                <td className="text-2">{methodName(s.method)}</td>
+                <td className="pr-2">
+                  <meter
+                    className="koeru-coverage block h-1 w-full"
+                    min={0}
+                    max={Math.max(s.rows, 1)}
+                    value={s.recordedRows}
+                    aria-label={`${subbankName(band.voiceColor, s)} のカバレッジ`}
+                  >
+                    {s.recordedRows} / {s.rows}
+                  </meter>
+                </td>
+                <td className="text-right font-mono text-1 tabular-nums">
+                  {s.recordedRows}
+                  <span className="text-2"> / {s.rows}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };
@@ -476,6 +632,7 @@ const DraftCard = ({
   onDraftChange,
   range,
   view,
+  slotRef,
   pending,
   onAdd,
   onDiscard,
@@ -484,55 +641,67 @@ const DraftCard = ({
   onDraftChange: (draft: { name: string; method: RecordingMethod }) => void;
   range: ToneSpan;
   view: ToneSpan;
+  slotRef: Ref<HTMLDivElement>;
   pending: boolean;
   onAdd: (tone: number) => void;
   onDiscard: () => void;
 }) => {
   const id = useId();
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4 @max-[800px]:flex-wrap">
-      <div className="shrink-0 @max-[800px]:basis-full">
-        <div className="flex w-50 flex-col gap-2">
-          <label htmlFor={id} className="sr-only">
-            新しい声色の名前
-          </label>
-          <input
-            id={id}
-            value={draft.name}
-            placeholder="声色の名前（空でもよい）"
-            autoComplete="off"
-            // 押して足したレーンなので、名前の欄へ焦点を置く。
-            // oxlint-disable-next-line jsx-a11y/no-autofocus
-            autoFocus
-            onChange={(event) => onDraftChange({ ...draft, name: event.target.value })}
-            className="h-8 w-full rounded-md border border-line bg-surface-1 px-2.5 text-sm font-semibold text-1 select-text placeholder:font-normal placeholder:text-2"
-          />
-          <Segment
-            aria-label="新しいレーンの方式"
-            size="sm"
-            value={draft.method}
-            onValueChange={(method) => onDraftChange({ ...draft, method })}
-            options={LANE_METHODS.map((m) => ({ value: m.method, label: methodName(m.method) }))}
-          />
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <LaneKeyboard
-          label="新しいレーン"
-          range={range}
-          view={view}
-          onViewChange={() => {}}
-          navigation={false}
-          selected={[]}
-          onToggle={(tone) => {
-            if (!pending) onAdd(tone);
-          }}
+    // 点線は `outline` で内側に引く。 `border` は中身を 1px ずらし、鍵盤が帯とそろわない。
+    <div className={`outline -outline-offset-1 outline-slate-7 outline-dashed ${CARD}`}>
+      <div className="w-full min-w-0 flex-1">
+        <LaneRow
+          slotRef={slotRef}
+          name={
+            <>
+              <label htmlFor={id} className="sr-only">
+                新しい声色の名前
+              </label>
+              <input
+                id={id}
+                value={draft.name}
+                placeholder="声色の名前（空でもよい）"
+                autoComplete="off"
+                // 押して足したレーンなので、名前の欄へ焦点を置く。
+                // oxlint-disable-next-line jsx-a11y/no-autofocus
+                autoFocus
+                onChange={(event) => onDraftChange({ ...draft, name: event.target.value })}
+                className="h-8 w-full rounded-md border border-line bg-surface-1 px-2.5 text-sm font-semibold text-1 select-text placeholder:font-normal placeholder:text-2"
+              />
+              <Segment
+                aria-label="新しいレーンの方式"
+                size="sm"
+                value={draft.method}
+                onValueChange={(method) => onDraftChange({ ...draft, method })}
+                options={LANE_METHODS.map((m) => ({
+                  value: m.method,
+                  label: methodName(m.method),
+                }))}
+              />
+            </>
+          }
+          keyboard={
+            <LaneKeyboard
+              label="新しいレーン"
+              range={range}
+              view={view}
+              onViewChange={() => {}}
+              navigation={false}
+              selected={[]}
+              onToggle={(tone) => {
+                if (!pending) onAdd(tone);
+              }}
+            />
+          }
         />
-        <p className="text-xs text-2">鍵を押すと、その音階の枠ができます。</p>
       </div>
-      <Button variant="quiet" size="sm" onClick={onDiscard}>
-        やめる
-      </Button>
+      <div className={SIDE}>
+        <p className="text-xs text-balance text-2">鍵を押すと、その音階の枠ができます。</p>
+        <Button variant="quiet" size="sm" onClick={onDiscard}>
+          やめる
+        </Button>
+      </div>
     </div>
   );
 };
