@@ -4417,6 +4417,8 @@ fn migrate_は始められないとき理由を言って何も書かない() {
     assert_eq!(fx.run(&["migrate", "move", "--apply"]).code, 0);
     fx.commit("move");
     assert_refuses(&fx, "renumber", "docs/loose.md:2: DEC-fix-099 の実体が無い");
+    // 未追跡を出さない設定でも断る。 戻し方の `git clean -fd` は、未追跡のファイルを消す。
+    fx.git(&["config", "status.showUntrackedFiles", "no"]);
     assert_refuses(&fx, "renumber", "src/a.rs:1: TR-fix-01 / 02 は略記");
 }
 

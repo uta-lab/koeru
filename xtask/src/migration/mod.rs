@@ -138,7 +138,9 @@ fn run(root: &Path, stage: &str, write: bool, rep: &mut Report) {
 
 /// 追跡していないものも含めて、未コミットの変更が無いこと。 途中で止まっても git で戻せるように。
 fn check_clean(root: &Path) -> Result<(), String> {
-    let status = repo::git(root, &["status", "--porcelain"])?;
+    // `status.showUntrackedFiles=no` の手元では、指定しないと未追跡が出ない。 戻し方の
+    // `git clean -fd` はそれを消す。
+    let status = repo::git(root, &["status", "--porcelain", "--untracked-files=all"])?;
     match status.lines().count() {
         0 => Ok(()),
         n => Err(format!(
