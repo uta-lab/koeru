@@ -63,7 +63,7 @@ export type {
   VoiceStateView,
   VoiceView,
 } from "~/lib/bindings.gen";
-/* 刷新のあいだ SDL の型名のまま運ぶもの（`DEC-PLT-061`）。 */
+/* GraphQL へ移すまで SDL の型名のまま運ぶもの（`DEC-PLT-063`）。 */
 export type {
   ChoosePrivacyConsentInput,
   ChoosePrivacyConsentOutcome,
@@ -106,7 +106,7 @@ import type {
 } from "~/lib/bindings.gen";
 import type { RenameTakeInput } from "~/lib/bindings.gen";
 
-/* 配布物と版。 刷新のあいだ SDL の型名のまま運ぶ（`DEC-PLT-061`、`DEC-PKG-018`）。 */
+/* 配布物と版。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`、`DEC-PKG-018`）。 */
 export type {
   Distribution,
   DistributionAdded,
@@ -133,7 +133,7 @@ export type {
   UncoveredRange,
 } from "~/lib/bindings.gen";
 
-/* テイクの名前と音高の記録。 刷新のあいだ SDL の型名のまま運ぶ（`DEC-PLT-061`）。 */
+/* テイクの名前と音高の記録。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`）。 */
 export type {
   PitchTrack,
   ReferenceNotFound,
@@ -459,7 +459,7 @@ export const micModeLabel = (m: MicModeView): string =>
     Unknown: "判定できません",
   })[m];
 
-/* ガイドのテンポ。 刷新のあいだ SDL の型名のまま運ぶ（`DEC-PLT-061`）。 */
+/* ガイドのテンポ。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`）。 */
 export type {
   GuideTempo,
   InputViolation,

@@ -73,8 +73,8 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 ## 旧コマンドからの移行
 
 tauri-specta の 98 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
-新しい操作を tauri-specta に足さない（`DEC-PLT-035`）。 刷新のあいだの例外は `DEC-PLT-061` で、
-足したものは表の末尾か、下の節に並ぶ。
+新しい操作を tauri-specta に足さない（`DEC-PLT-035`）。 刷新の例外（`DEC-PLT-061`）は `DEC-PLT-063` が
+置き換えた。 例外で足したものは表の末尾か下の節に並び、GraphQL へ移すまで残る。
 
 | コマンド | 行き先 | 種類 |
 |---|---|---|
@@ -171,7 +171,7 @@ tauri-specta の 98 のコマンド（`crates/koeru-app/src/lib.rs` の登録）
 
 ### サブバンクの枠（`DEC-PLT-061` の例外）
 
-SDL に先にあり、刷新のあいだ tauri-specta で運ぶコマンド。 型と欄の名前は SDL のまま。
+SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド。 型と欄の名前は SDL のまま。
 貸与・操作の識別子・読んだ版は運ばないので、入力から落とし、payload の `receipt` も持たない。
 `OperationIdReused` は返らない。 開いていないときは `ProjectLeaseExpired` を返す。
 
@@ -187,7 +187,7 @@ SDL に先にあり、刷新のあいだ tauri-specta で運ぶコマンド。 �
 
 ### 配布物と版（`DEC-PLT-061` の例外）
 
-SDL に先にあり、刷新のあいだ tauri-specta で運ぶコマンド（`DEC-PKG-018`）。 型と欄の名前は
+SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド（`DEC-PKG-018`）。 型と欄の名前は
 SDL のまま。 貸与・操作の識別子・読んだ版は運ばないので、入力から落とし、payload の `receipt` も
 持たない。 `OperationIdReused` と `RevisionConflict` は返らない。 開いていないときは
 `ProjectLeaseExpired` を返す。 これらの union は `StorageProblem` を持たないので、台帳やファイルの
