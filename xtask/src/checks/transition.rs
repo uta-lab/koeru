@@ -10,8 +10,9 @@ use std::path::Path;
 
 use crate::diagnostic::{Location, Report, Severity};
 use crate::knowledge::{
-    Entry, IdForms, Renames, ScanScope, fsl_sites_view, id_tokens, is_renumbered, is_requirement,
-    keeps_legacy_samples, list_of, load_view, scanned_files, squash, str_of, with_schema,
+    Entry, IdForms, Renames, ScanScope, UNREADABLE, fsl_sites_view, id_tokens, is_renumbered,
+    is_requirement, keeps_legacy_samples, list_of, load_view, scanned_files, squash, str_of,
+    with_schema,
 };
 use crate::repo::{META_DIR, RENAMES_PATH, RepoView, SPEC_DIR, spec_dir};
 
@@ -25,6 +26,8 @@ pub(crate) struct Version<'v> {
     fsl: BTreeSet<String>,
     /// 読み込みの誤り。
     problems: Vec<String>,
+    /// そのうち、本文を取り出せなかったもの。
+    unreadable: Vec<String>,
 }
 
 /// 記録1件。 1件1ファイルのものと、収集ファイルの項目を同じに扱う。
@@ -38,17 +41,19 @@ impl<'v> Version<'v> {
     pub(crate) fn load(view: &'v RepoView) -> Self {
         let mut rep = Report::default();
         let entries = load_view(view, &mut rep);
-        let problems = rep
-            .diagnostics()
-            .iter()
-            .filter(|d| d.severity == Severity::Error)
-            .map(|d| d.message.clone())
-            .collect();
+        let errors = |only: Option<&str>| -> Vec<String> {
+            rep.diagnostics()
+                .iter()
+                .filter(|d| d.severity == Severity::Error && only.is_none_or(|c| d.code == c))
+                .map(|d| d.message.clone())
+                .collect()
+        };
         Self {
             view,
             entries,
             fsl: fsl_sites_view(view).into_keys().collect(),
-            problems,
+            problems: errors(None),
+            unreadable: errors(Some(UNREADABLE)),
         }
     }
 
@@ -126,6 +131,19 @@ pub(crate) fn check_transition(
         || old.is_moved() != new.is_moved()
         || spec_dir(old.view) != spec_dir(new.view)
         || old.is_renumbered(&was) != new.is_renumbered(&now);
+    // 基準を読み切れなければ、読めなかった記録は消えても見えない。 ふだんの PR では、形の誤りを
+    // 許す——schema を変えたあとに前の版を読むと、正しかった記録も今の形には合わない。
+    let missed = if switching {
+        &old.problems
+    } else {
+        &old.unreadable
+    };
+    for p in missed {
+        rep.error_code(
+            "meta.baseline-unavailable",
+            format!("比較の基準を読み切れない: {p}"),
+        );
+    }
     if !switching {
         check_losses(old, new, &was, &now, replaced, rep);
         return false;
@@ -133,13 +151,6 @@ pub(crate) fn check_transition(
 
     let none = Renames::default();
     let map = renames.unwrap_or(&none);
-    // 基準を読み切れなければ、読めなかった記録は消えても見えない。
-    for p in &old.problems {
-        rep.error_code(
-            "meta.baseline-unavailable",
-            format!("比較の基準を読み切れない: {p}"),
-        );
-    }
     if was.is_empty() || old.fsl.is_empty() {
         rep.error_code(
             "meta.nothing-compared",
@@ -201,7 +212,9 @@ fn check_losses(
         .collect();
     let mut gone: Vec<&str> = Vec::new();
     for (id, item) in was {
-        if now.contains_key(id) || replaced.contains(id) || removed.contains(id) {
+        // `removes_requirements` で取り除けるのは技術要件だけ。 判断や問いを書いても消せない。
+        let allowed = is_requirement(item.schema) && removed.contains(id);
+        if now.contains_key(id) || replaced.contains(id) || allowed {
             continue;
         }
         let how = if KEPT_SCHEMAS.contains(&item.schema) {

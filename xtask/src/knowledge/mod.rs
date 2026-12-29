@@ -17,7 +17,7 @@ pub(crate) use fsl::{ID_POLICY_FILE, fsl_ids, fsl_sites, fsl_sites_view, id_poli
 pub(crate) use ids::{
     Id, OPAQUE_LEN, RENUMBERING, TARGET_PREFIXES, is_renumbered, is_sample_opaque,
 };
-pub(crate) use load::{load, load_view};
+pub(crate) use load::{UNREADABLE, load, load_view};
 pub(crate) use model::{
     Entry, id_index, is_one_per_file, is_requirement, is_target_only, list_of, moved_path,
     record_dir, requirements, str_of, with_schema,

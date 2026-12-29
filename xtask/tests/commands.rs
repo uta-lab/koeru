@@ -3666,6 +3666,33 @@ fn ふだんの変更でも残すべき記録の消失は落ちる() {
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(&run, "TR-fix-02 の実体が無い（docs/extra.md:1）");
 
+    // 判断や問いは、そこに書いても消せない。
+    let fx = compared_fixture("loss-not-requirement");
+    fx.remove("meta/questions/Q-fix-001.toml").write(
+        "meta/decisions/DEC-fix-004.toml",
+        &(DECISION_1.replace("DEC-fix-001", "DEC-fix-004")
+            + "removes_requirements = ['Q-fix-001']\n"),
+    );
+    fx.commit("drop");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`Q-fix-001` が消えた。 消さずに、");
+
+    // 消えた記録の本文を基準から取り出せない（blob を持たない clone で、remote に届かない）。
+    let fx = compared_fixture("loss-unreadable");
+    let blob = fx.git(&["rev-parse", &ids("main:meta/questions/Q-fix-001.toml")]);
+    fx.remove("meta/questions/Q-fix-001.toml");
+    fx.commit("drop");
+    let (dir, name) = blob.split_at(2);
+    fs::rename(
+        fx.root.join(".git/objects").join(dir).join(name),
+        fx.root.join(".git/taken-away"),
+    )
+    .expect("退けられる");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "Q-fix-001.toml: 読めない");
+
     // FSL の要求と台帳の行は、消えたことを知らせるだけ。
     let fx = compared_fixture("loss-noted");
     edit(&fx, "specs/fixture.fsl", "acceptance AC-fix-001 {\n}\n", "");
