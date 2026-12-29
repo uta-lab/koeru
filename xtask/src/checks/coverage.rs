@@ -4,17 +4,70 @@ use std::collections::BTreeSet;
 
 use super::CheckContext;
 use crate::diagnostic::Report;
-use crate::knowledge::{list_of, requirements, str_of, with_schema};
+use crate::knowledge::design::Design;
+use crate::knowledge::{fsl_sites, list_of, requirements, str_of, with_schema};
+use crate::views::coverage::Coverage;
+
+/// 要件が、何に支えられているかを出す。
+///
+/// 技術要件を1件1ファイルに分けた版では、合否の無い一覧（[`list_coverage`]、`DEC-PLT-058` の
+/// 写し方の8）。 収集ファイルが1つでも残っていれば、台帳を読む互換 view が合否を持つ
+/// ——分ける途中で、合否が黙って消えないように。
+pub(crate) fn check_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
+    if requirements(ctx.entries).0.is_empty() {
+        rep.error_code(
+            "coverage.nothing-to-check",
+            "技術要件が1件も無い。 置き場所を確かめる",
+        );
+        return;
+    }
+    if with_schema(ctx.entries, "requirement-set").next().is_some() {
+        check_ledger_coverage(ctx, rep);
+    } else {
+        list_coverage(ctx, rep);
+    }
+}
+
+/// 要件ごとに、形式にした contract、実現する部品、確かめる Probe を並べる。
+///
+/// どれにも覆われない要件があっても落とさない。 覆われていることも、満たしていることの証明ではない。
+fn list_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
+    let design = Design::from_entries(ctx.root, ctx.entries, &fsl_sites(ctx.root));
+    let coverage = Coverage::build(&design, &design.graph());
+    let s = coverage.summary();
+    rep.note_code(
+        "coverage.summary",
+        format!(
+            "要件 {} 件（定量の上限を含む） / 形式にした {} 件 / 部品が実現する {} 件 / Probe が確かめる {} 件 / どれにも覆われない {} 件",
+            s.requirements, s.formalized, s.implemented, s.targeted, s.uncovered
+        ),
+    );
+    for r in &coverage.requirements {
+        let code = if r.is_uncovered() {
+            "coverage.uncovered"
+        } else {
+            "coverage.requirement"
+        };
+        rep.note_code(
+            code,
+            format!(
+                "{}: 形式 {} / 部品 {} / Probe {} — {}",
+                r.requirement,
+                r.formalizes.by.len(),
+                r.implements.by.len(),
+                r.targets.by.len(),
+                r.title.as_deref().unwrap_or("")
+            ),
+        );
+    }
+}
 
 /// どの部品にも支えられていない要件を数える。
 ///
-/// 通常の CI では走らせない。実装前は埋まっていないのが正常で、
-/// 埋まらないまま実装に入るのが異常だという線引きにしている。
+/// 実装前は埋まっていないのが正常で、埋まらないまま実装に入るのが異常だという線引きにしている。
 ///
-/// 旧い meta（`CMP` の台帳）を `Entry` のまま読む互換 view。 D07b の Requirement
-/// Coverage が `formalizes` / `implements` / Probe の対象を別々に数えるようになるまで、
-/// ここが合否を持つ。
-pub(crate) fn check_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
+/// 旧い meta（`CMP` の台帳）を `Entry` のまま読む互換 view。
+fn check_ledger_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
     let entries = ctx.entries;
     let (reqs, _) = requirements(entries);
     let mut supported: BTreeSet<String> = BTreeSet::new();

@@ -19,9 +19,10 @@ use super::legacy_registry::{
 };
 use crate::diagnostic::{Location, Report};
 use crate::graph::SemanticGraph;
+use crate::knowledge::design::Design;
 use crate::knowledge::{
-    Id, IdForms, KnowledgeSnapshot, Record, find_tr, fsl_ids, id_tokens, is_renumbered,
-    is_requirement, is_target_only,
+    Id, IdForms, KnowledgeSnapshot, Record, find_tr, fsl_ids, fsl_sites, id_tokens, is_renumbered,
+    is_requirement, is_sample_opaque, is_target_only,
 };
 
 const CONFIDENCE: &[&str] = &["Fact", "Assumption", "Unknown", "Risk"];
@@ -40,6 +41,7 @@ fn at_file(r: &Record) -> Option<Location> {
 fn check_requirements(
     snapshot: &KnowledgeSnapshot,
     fsl: &BTreeSet<String>,
+    renumbered: bool,
     rep: &mut Report,
 ) -> BTreeSet<String> {
     // 同じ ID は後のものが前のものを置き換える。 重複は、置き換えたときに数える。
@@ -96,7 +98,12 @@ fn check_requirements(
             text.push('\n');
             text.push_str(&n);
         }
-        for referenced in find_tr(&text).into_iter().chain(find_req(&text)) {
+        let targets = if renumbered {
+            find_req(&text)
+        } else {
+            Vec::new()
+        };
+        for referenced in find_tr(&text).into_iter().chain(targets) {
             if !ids.contains(&referenced) {
                 dangling
                     .entry(format!(
@@ -114,13 +121,15 @@ fn check_requirements(
 
 /// 文中に現れる、目標の形の技術要件の ID。 付け直す前の `find_tr` にあたる。
 ///
-/// 今の形の `REQ-` は FSL の要求なので、技術要件としては引かない。
+/// 今の形の `REQ-` は FSL の要求なので、技術要件としては引かない。 例示の ID も、
+/// `check-references` と同じに見逃す。
 fn find_req(text: &str) -> Vec<String> {
     text.lines()
         .flat_map(|line| id_tokens(line, IdForms::Both))
         .filter(|raw| {
-            raw.parse::<Id>()
-                .is_ok_and(|id| id.is_target() && id.prefix() == "REQ")
+            raw.parse::<Id>().is_ok_and(|id| {
+                id.prefix() == "REQ" && id.opaque().is_some_and(|o| !is_sample_opaque(o))
+            })
         })
         .collect()
 }
@@ -144,18 +153,17 @@ const FSL_TARGET_PREFIXES: &[&str] = &["OBL", "INV", "FB", "ACC"];
 ///
 /// 1件でも目標の形に移っていれば、残り全部も移っているはず。 残った記録は引用も今の形のまま
 /// なので、参照の検査だけでは、互いを引き合って通ってしまう。
-fn check_renumbering(snapshot: &KnowledgeSnapshot, fsl: &BTreeSet<String>, rep: &mut Report) {
-    let records = || {
-        snapshot
-            .records()
-            .filter(|r| RENUMBERED_SCHEMAS.contains(&r.schema()))
-            .filter_map(|r| r.str("id").map(|id| (id, r)))
-    };
-    let ids = records()
-        .map(|(id, _)| id)
-        .chain(fsl.iter().map(String::as_str));
-    let renumbered = is_renumbered(ids);
-    for (id, r) in records() {
+fn check_renumbering(
+    snapshot: &KnowledgeSnapshot,
+    fsl: &BTreeSet<String>,
+    renumbered: bool,
+    rep: &mut Report,
+) {
+    let records = snapshot
+        .records()
+        .filter(|r| RENUMBERED_SCHEMAS.contains(&r.schema()))
+        .filter_map(|r| r.str("id").map(|id| (id, r)));
+    for (id, r) in records {
         // 目標の schema は、付け直しを待たずに目標の形の ID だけを持つ。
         if !(renumbered || is_target_only(r.schema())) {
             continue;
@@ -278,16 +286,41 @@ fn check_supersession(snapshot: &KnowledgeSnapshot, rep: &mut Report) {
 pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
     let snapshot = ctx.snapshot;
     let fsl = fsl_ids(ctx.root);
-    let tr = check_requirements(snapshot, &fsl, rep);
-    check_renumbering(snapshot, &fsl, rep);
+    let renumbered = is_renumbered(
+        snapshot
+            .records()
+            .filter_map(|r| r.str("id"))
+            .chain(fsl.iter().map(String::as_str)),
+    );
+    let tr = check_requirements(snapshot, &fsl, renumbered, rep);
+    for (count, what) in [
+        (tr.len(), "技術要件"),
+        (fsl.len(), "FSL の要求"),
+        (snapshot.by_schema("decision").count(), "判断記録"),
+    ] {
+        if count == 0 {
+            rep.error_code(
+                "meta.nothing-to-check",
+                format!("{what}が1件も無い。 置き場所を確かめる"),
+            );
+        }
+    }
+    check_renumbering(snapshot, &fsl, renumbered, rep);
     check_supersession(snapshot, rep);
+    let design = Design::from_entries(ctx.root, ctx.entries, &fsl_sites(ctx.root));
+    super::relations::check_relations(snapshot, &design, renumbered, rep);
     // 観測方法が、その仮説を支持する資格を持つか。 欄を書いた調査にだけ掛かる。
     crate::verification::check_verification(snapshot, rep);
 
     // 要件はちょうど1つのマイルストーンに属する。どこにも属さない要件は、
     // 誰も作らないまま残る。 二重に属すると、二度作るか、どちらもやらない。
     let profiles: Vec<&Record> = snapshot.by_schema("profile").collect();
-    if !profiles.is_empty() {
+    if profiles.is_empty() {
+        rep.note_code(
+            "meta.no-profiles",
+            "プロファイルが1件も無い。 要件がどのマイルストーンに属するかは見ていない",
+        );
+    } else {
         let mut owner: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for r in &profiles {
             let id = r.str("id").unwrap_or("?").to_owned();
