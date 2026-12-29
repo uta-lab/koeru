@@ -517,7 +517,7 @@ impl Live {
         self.commit(&active.capture, valid)
     }
 
-    /// 復旧候補でも録音中でもない予定。 どれも、もう確定も破棄もできない。 `i` は項目での絞り込み。
+    /// 復旧候補でも録音中でもない予定。 どれも仕様では手の相手にならない。 `i` は項目での絞り込み。
     fn settled(&self, i: Option<usize>) -> Result<Vec<CaptureId>> {
         Ok(self
             .ledger()?
