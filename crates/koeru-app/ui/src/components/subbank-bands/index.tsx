@@ -349,6 +349,9 @@ const BandCard = ({
 /**
  * 声色の名前。 その場で直し、Return か欄から外れたら確定する。 空は声色なし。
  *
+ * 送ったあとの欄は、保存されている名前を出す。 断られたときに、保存していない名前を残さない。
+ * 通れば帯ごと描き直される（帯の鍵が声色の名前）。
+ *
  * 変換確定の Enter で送らない。 IME の変換中も `keydown` は `Enter` で飛ぶ。
  */
 const VoiceColorName = ({
@@ -361,9 +364,12 @@ const VoiceColorName = ({
   onCommit: (next: string | null) => void;
 }) => {
   const id = useId();
-  const [draft, setDraft] = useState(value ?? "");
+  /** 打っている名前。 打っていなければ `null`。 */
+  const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
+    if (draft === null) return;
     const next = draft.trim() === "" ? null : draft.trim();
+    setDraft(null);
     if (next !== value) onCommit(next);
   };
   return (
@@ -373,7 +379,7 @@ const VoiceColorName = ({
       </label>
       <input
         id={id}
-        value={draft}
+        value={draft ?? value ?? ""}
         disabled={disabled}
         placeholder="声色なし"
         autoComplete="off"
@@ -381,7 +387,7 @@ const VoiceColorName = ({
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
-          if (event.key === "Escape") setDraft(value ?? "");
+          if (event.key === "Escape") setDraft(null);
         }}
         className="h-8 w-full rounded-md border border-line bg-surface-1 px-2.5 text-sm font-semibold text-1 select-text placeholder:font-normal placeholder:text-2 disabled:opacity-45"
       />

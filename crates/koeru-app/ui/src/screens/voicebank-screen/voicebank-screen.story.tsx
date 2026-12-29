@@ -283,6 +283,60 @@ export const 声がまだ無い: Story = {
   },
 };
 
+/**
+ * 声色の改名が2つ目の枠で断られる。 1つ目はもう保存されているので、読み直して今の姿を出し、
+ * 欄には打った名前を残さない。 理由は帯の側に出す。
+ */
+export const 改名が途中で断られる: Story = {
+  beforeEach: () => {
+    台帳();
+    mocked(api.subbanks)
+      .mockResolvedValueOnce(SUBBANKS)
+      .mockResolvedValue(
+        SUBBANKS.map((s) => (s.id === "sb-normal-a3" ? { ...s, voiceColor: "Soft" } : s)),
+      );
+    mocked(api.reviseSubbank)
+      .mockResolvedValueOnce({
+        outcome: {
+          __typename: "SubbankRevised",
+          subbank: subbank("sb-normal-a3", "Soft", A3, "CVVC", 93, 131),
+        },
+      })
+      .mockResolvedValue({
+        outcome: {
+          __typename: "SubbankConflict",
+          code: "subbank.conflict",
+          class: "conflict",
+          commit: "not_committed",
+          actions: [],
+          message: "同じ枠がもうあります。",
+          existing: "1",
+        },
+      });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const bands = within(await canvas.findByRole("region", { name: /サブバンク/ }));
+    // 先頭の帯（Normal）の欄。
+    const field = bands.getByDisplayValue("Normal");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Soft{Enter}");
+    await expect(await bands.findByRole("alert")).toHaveTextContent("同じ枠がもうあります。");
+    // 保存できたぶんが帯に出る。
+    await expect(await bands.findByRole("toolbar", { name: "Soft CVVC の鍵盤" })).toBeVisible();
+    // 残った帯の欄は、保存されている名前に戻る。
+    await waitFor(() =>
+      expect(
+        bands
+          .getAllByRole("textbox", { name: "声色の名前" })
+          .map((f) => (f as HTMLInputElement).value),
+      ).toEqual(["Soft", "Normal", "Whisper", "Growl"]),
+    );
+    // Return で送ったあと、欄から外れてもう一度送らない。
+    await expect(api.reviseSubbank).toHaveBeenCalledTimes(2);
+  },
+};
+
 /** 読んでいるあいだ。 */
 export const 読んでいる: Story = {
   play: async ({ canvasElement }) => {

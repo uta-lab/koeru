@@ -119,12 +119,15 @@ const VoicebankBody = ({ id }: { id: string }) => {
     });
 
   const [notice, setNotice] = useState<string | null>(null);
+  /** 枠の操作の失敗。 帯の上に出す。 上の段に出すと、帯まで送った画面では見えない。 */
+  const [subbankNotice, setSubbankNotice] = useState<string | null>(null);
   const [view, setView] = useState<ToneSpan>(INITIAL_VIEW);
   /** 鳴らしている曲。 鳴り終わる時刻が来たら外す。 */
   const [playing, setPlaying] = useState<string | null>(null);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fail = (e: unknown) => setNotice(errorMessage(e));
+  const failSubbank = (e: unknown) => setSubbankNotice(errorMessage(e));
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ledgerKey });
 
   /*
@@ -191,29 +194,31 @@ const VoicebankBody = ({ id }: { id: string }) => {
   /**
    * 枠の操作は、結果の枝で断られたら理由をその場に出す（`DEC-PLT-038`）。 断られた枝は
    * どれも `message` を持つ。
+   *
+   * 読み直しは成否に依らず `onSettled` で起こす。 束の付け替えは枠ごとに保存するので、
+   * 途中で断られても前の枠は変わっている。
    */
   const settleSubbank = ({ outcome }: { outcome: { __typename: string; message?: string } }) => {
-    if (SUBBANK_DONE.has(outcome.__typename)) {
-      void invalidate();
-      return;
-    }
-    setNotice(outcome.message ?? "枠を変えられませんでした。");
+    if (SUBBANK_DONE.has(outcome.__typename)) return;
+    setSubbankNotice(outcome.message ?? "枠を変えられませんでした。");
   };
 
   const add = useMutation({
     mutationFn: (input: { voiceColor: string | null; preset: string; tone: number }) =>
       api.addSubbank({ ...input, after: null }),
-    onMutate: () => setNotice(null),
-    onError: fail,
+    onMutate: () => setSubbankNotice(null),
+    onError: failSubbank,
     onSuccess: settleSubbank,
+    onSettled: invalidate,
   });
 
   const remove = useMutation({
     mutationFn: (subbank: BandSubbank) =>
       api.removeSubbank({ subbank: subbank.id, acknowledgedTakes: subbank.takes }),
-    onMutate: () => setNotice(null),
-    onError: fail,
+    onMutate: () => setSubbankNotice(null),
+    onError: failSubbank,
     onSuccess: settleSubbank,
+    onSettled: invalidate,
   });
 
   /** 束の枠をまとめて付け替える。 1つ断られたら、そこで止めて理由を出す。 */
@@ -234,9 +239,10 @@ const VoicebankBody = ({ id }: { id: string }) => {
       }
       return { outcome: { __typename: "SubbankRevised" } };
     },
-    onMutate: () => setNotice(null),
-    onError: fail,
+    onMutate: () => setSubbankNotice(null),
+    onError: failSubbank,
     onSuccess: settleSubbank,
+    onSettled: invalidate,
   });
 
   const stopPreview = useMutation({
@@ -353,6 +359,13 @@ const VoicebankBody = ({ id }: { id: string }) => {
         view={view}
         onViewChange={setView}
         pending={busy}
+        notice={
+          subbankNotice !== null && (
+            <p role="alert" className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-11">
+              {subbankNotice}
+            </p>
+          )
+        }
         onAdd={(input) => add.mutate(input)}
         onRemove={(subbank) => remove.mutate(subbank)}
         onChangeMethod={(items, preset) =>
