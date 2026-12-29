@@ -63,6 +63,13 @@ fslc は他と同じ扱いにした。 以前は「更新は Renovate 任せに�
 ——CI が `fslc lint` と `fslc chain` を全 manifest に当てるので、
 壊れれば落ちる。major は Dependency Dashboard に載るので、読む機会は残る。
 
+fslc の配布元は GitLab の release（`fsl-lang/fsl`）。 `flake.nix` の URL、
+`update-hashes.sh` の digest、Renovate の版の追跡の3つが同じ場所を指す。
+以前の配布元だった GitHub の `ymm-oss/fsl` は無効化され、資産の URL がエラーではなく
+HTML を返すようになった。**版も hash も変えていないのに hash 不一致として現れ、
+Nix を使う CI のジョブが全部止まった。** 版と hash の固定は中身の取り違えを防ぐが、
+配布元が消えることは防げない。
+
 hash は機械が直す。 `flake.nix` の fslc と bun は SHA-256 で固定しているので、
 版だけが上がると合わなくなる。これは判断を含まず、版上げのたびに必ず必要だと
 事前に分かっているので、人にやらせない。`nix-hash-fix` が PR の中で当てる。
@@ -105,6 +112,7 @@ review_triggers = [
   'automerge した patch か minor が回帰を通したとき。 そのときは automerge の範囲を狭める',
   '落ちた non-major の PR を人が直す手間が積み上がったとき。 そのときは automerge の範囲を狭める',
   '上流が digest の公開をやめたとき。 `.github/scripts/update-hashes.sh` が成り立たなくなるので、ビルドの失敗から直す方式へ移るか、人の作業へ戻す',
+  'fslc の配布元がまた取れなくなったとき。 別の配布元へ移すか、固定した版の写しを自分たちで持つかを決める',
   'Dependency Dashboard の major が読まれずに溜まったとき。 検知しても着手されないなら、載せる意味が無い',
 ]
 supersedes = []
