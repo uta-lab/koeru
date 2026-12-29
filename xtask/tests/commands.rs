@@ -3975,3 +3975,37 @@ fn new_id_は使える接頭辞だけに_opaque_を払い出す() {
     assert_eq!(run.code, 0, "{run:?}");
     assert_has_line(&run, "`DEC` の付け直しはまだ済んでいない");
 }
+
+/// 同じファイルの中で引用が入れ替わると、件数は変わらない。 記録と FSL の外では、違うことだけを言う。
+#[test]
+fn 切り替えに紛れた引用の入れ替わりは一覧に出て_消えたファイルは落ちる() {
+    let fx = switched(
+        "switch-swapped",
+        Some(Stage::Moved),
+        Stage::Renumbered,
+        |fx| {
+            fx.write("src/a.rs", "// DEC-fix-001 に従う\n// DEC-fix-002 は古い\n")
+                .write("src/b.rs", "// 引用は無い\n");
+        },
+    );
+    fx.write("src/a.rs", "// DEC-tgt011 に従う\n// DEC-tgt012 は古い\n");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert!(!run.stdout.contains("説明できない差"), "{run:?}");
+
+    fx.write("src/a.rs", "// DEC-tgt012 に従う\n// DEC-tgt011 は古い\n");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(
+        &run,
+        "説明できない差があるファイル 1 個（最初に違う行）。 人が読む: src/a.rs:1",
+    );
+
+    // 引用を持たないファイルは、消えても引用は減らない。
+    fx.remove("src/b.rs");
+    assert_eq!(fx.run(&["check-meta"]).code, 0);
+    fx.remove("src/a.rs");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "引用を持つ src/a.rs が切り替えで消えた");
+}
