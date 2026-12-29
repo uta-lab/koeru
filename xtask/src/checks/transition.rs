@@ -1,0 +1,524 @@
+//! `check-meta` の一部: 2つの版のあいだで、記録が消えていないか。 切り替えの PR では中身も。
+//!
+//! 切り替え（`DEC-PLT-058`: 置き場所の移動、ID の付け直し、技術要件の分割）は機械の書き換えで、
+//! 記録の意味を1つも変えない。 そのため切り替えの PR では、置き場所と ID だけを読み替えて、
+//! 記録・FSL・引用が前の版と同じかを確かめる。 ふだんの PR では、消してはならない記録が
+//! 消えたことだけを見る。
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use crate::diagnostic::{Location, Report, Severity};
+use crate::knowledge::{
+    Entry, IdForms, Renames, fsl_sites_view, id_tokens, is_renumbered, is_requirement, is_scanned,
+    keeps_legacy_samples, list_of, load_view, squash, str_of, with_schema,
+};
+use crate::repo::{META_DIR, RENAMES_PATH, RepoView, SPEC_DIR, spec_dir};
+
+/// 消さずに、置き換えか決着を書いて残す記録。
+const KEPT_SCHEMAS: &[&str] = &["decision", "question", "evidence", "design-hypothesis"];
+
+/// 比べる1つの版。
+pub(super) struct Version<'v> {
+    view: &'v RepoView,
+    entries: Vec<Entry>,
+    fsl: BTreeSet<String>,
+    /// 読み込みの誤り。
+    problems: Vec<String>,
+}
+
+/// 記録1件。 1件1ファイルのものと、収集ファイルの項目を同じに扱う。
+struct Item<'e> {
+    schema: &'static str,
+    path: &'e Path,
+    table: toml::Table,
+}
+
+impl<'v> Version<'v> {
+    pub(super) fn load(view: &'v RepoView) -> Self {
+        let mut rep = Report::default();
+        let entries = load_view(view, &mut rep);
+        let problems = rep
+            .diagnostics()
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| d.message.clone())
+            .collect();
+        Self {
+            view,
+            entries,
+            fsl: fsl_sites_view(view).into_keys().collect(),
+            problems,
+        }
+    }
+
+    pub(super) fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    fn items(&self) -> BTreeMap<String, Item<'_>> {
+        let mut out = BTreeMap::new();
+        for e in &self.entries {
+            let tables = if e.shape.entity.is_some() {
+                vec![e.table.clone()]
+            } else {
+                e.items()
+            };
+            for table in tables {
+                if let Some(id) = str_of(&table, "id").map(str::to_owned) {
+                    out.insert(
+                        id,
+                        Item {
+                            schema: e.shape.schema,
+                            path: &e.path,
+                            table,
+                        },
+                    );
+                }
+            }
+        }
+        out
+    }
+
+    fn rel(&self, path: &Path) -> String {
+        let rel = path.strip_prefix(self.view.root()).unwrap_or(path);
+        rel.to_string_lossy().replace('\\', "/")
+    }
+
+    fn is_moved(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|e| self.rel(&e.path).starts_with("meta/knowledge/"))
+    }
+
+    fn is_renumbered(&self, items: &BTreeMap<String, Item<'_>>) -> bool {
+        is_renumbered(items.keys().chain(&self.fsl).map(String::as_str))
+    }
+}
+
+/// 移す前の置き場所の書き方にそろえる。 両方の版に当てるので、移した先を説明する文も同じになる。
+fn flatten_paths(text: &str) -> String {
+    text.replace("meta/knowledge/", "meta/")
+        .replace("meta/specs/", "specs/")
+}
+
+/// 記録が消えていないかを見る。 切り替えの PR なら、中身と引用も突き合わせて `true` を返す。
+///
+/// `replaced` は、別の検査が「ID が変わった」と報告した記録。 二重に出さない。
+pub(super) fn check_transition(
+    old: &Version<'_>,
+    new: &Version<'_>,
+    renames: Option<&Renames>,
+    replaced: &BTreeSet<String>,
+    rep: &mut Report,
+) -> bool {
+    let (was, now) = (old.items(), new.items());
+    let split = was.iter().any(|(id, item)| {
+        let id = renames.map_or(id.as_str(), |r| r.follow(id));
+        item.schema == "requirement-set" && now.get(id).is_some_and(|n| n.schema == "requirement")
+    });
+    let switching = renames.is_some()
+        || split
+        || old.is_moved() != new.is_moved()
+        || spec_dir(old.view) != spec_dir(new.view)
+        || old.is_renumbered(&was) != new.is_renumbered(&now);
+    if !switching {
+        check_losses(old, new, &was, &now, replaced, rep);
+        return false;
+    }
+
+    let none = Renames::default();
+    let map = renames.unwrap_or(&none);
+    // 基準を読み切れなければ、読めなかった記録は消えても見えない。
+    for p in &old.problems {
+        rep.error_code(
+            "meta.baseline-unavailable",
+            format!("比較の基準を読み切れない: {p}"),
+        );
+    }
+    if was.is_empty() || old.fsl.is_empty() {
+        rep.error_code(
+            "meta.nothing-compared",
+            "比較の基準に、記録か FSL の要求が1件も無い",
+        );
+    }
+    let old_ids: BTreeSet<&str> = was.keys().chain(&old.fsl).map(String::as_str).collect();
+    let new_ids: BTreeSet<&str> = now.keys().chain(&new.fsl).map(String::as_str).collect();
+    check_renames(map, &old_ids, &new_ids, rep);
+    for id in &old_ids {
+        if !new_ids.contains(map.follow(id)) {
+            rep.error_code(
+                "meta.record-lost",
+                format!("`{id}` が切り替えで消えた。 付け直したのなら {RENAMES_PATH} に載せる"),
+            );
+        }
+    }
+
+    let same = |text: &str| flatten_paths(&map.apply(text));
+    check_records(&was, &now, map, &same, rep);
+    check_files(old, new, &same, rep);
+    let (cited, documents) = check_citations(old, new, map, &same, rep);
+
+    rep.note_code(
+        "meta.transition",
+        format!(
+            "切り替えの比較: 記録 {} 件、FSL の要求 {} 件、引用 {cited} 件（{documents} ファイル）を、改名 {} 件を当てて突き合わせた",
+            was.len(),
+            old.fsl.len(),
+            map.len()
+        ),
+    );
+    let followed: BTreeSet<&str> = old_ids.iter().map(|id| map.follow(id)).collect();
+    let added: Vec<&str> = new_ids.difference(&followed).copied().collect();
+    if !added.is_empty() {
+        rep.note_code(
+            "meta.transition",
+            format!(
+                "切り替えと一緒に足された ID {} 件: {}",
+                added.len(),
+                added.join(", ")
+            ),
+        );
+    }
+    true
+}
+
+/// ふだんの PR。 消してはならない記録は落とし、ほかは知らせる。
+fn check_losses(
+    old: &Version<'_>,
+    new: &Version<'_>,
+    was: &BTreeMap<String, Item<'_>>,
+    now: &BTreeMap<String, Item<'_>>,
+    replaced: &BTreeSet<String>,
+    rep: &mut Report,
+) {
+    let removed: BTreeSet<String> = with_schema(&new.entries, "decision")
+        .flat_map(|e| list_of(&e.table, "removes_requirements"))
+        .collect();
+    let mut gone: Vec<&str> = Vec::new();
+    for (id, item) in was {
+        if now.contains_key(id) || replaced.contains(id) || removed.contains(id) {
+            continue;
+        }
+        let how = if KEPT_SCHEMAS.contains(&item.schema) {
+            "消さずに、置き換えか決着をその記録に書いて残す"
+        } else if is_requirement(item.schema) {
+            "取り除くなら、その判断の removes_requirements に書く"
+        } else {
+            gone.push(id);
+            continue;
+        };
+        rep.error_code(
+            "meta.record-lost",
+            format!("{}: `{id}` が消えた。 {how}", old.rel(item.path)),
+        );
+    }
+    gone.extend(old.fsl.difference(&new.fsl).map(String::as_str));
+    if !gone.is_empty() {
+        rep.note_code(
+            "meta.record-removed",
+            format!("基準から消えた ID {} 件: {}", gone.len(), gone.join(", ")),
+        );
+    }
+}
+
+/// 一覧の対が、2つの版にある ID と合うか。
+fn check_renames(map: &Renames, old: &BTreeSet<&str>, new: &BTreeSet<&str>, rep: &mut Report) {
+    let mut bad = |msg: String| {
+        rep.error_at(
+            "meta.renames-invalid",
+            Some(Location::new(RENAMES_PATH, None)),
+            format!("{RENAMES_PATH}: {msg}"),
+        );
+    };
+    for (from, to) in map.pairs() {
+        if !old.contains(from) {
+            bad(format!("`{from}` は比較の基準に無い"));
+        }
+        if new.contains(from) {
+            bad(format!("`{from}` がまだ残っている"));
+        }
+        if !new.contains(to) {
+            bad(format!("`{to}` の実体が無い"));
+        }
+        if old.contains(to) {
+            bad(format!("`{to}` は比較の基準でもう使われている"));
+        }
+    }
+}
+
+/// 文字列をすべて `f` に通す。
+fn map_strings(v: &toml::Value, f: &impl Fn(&str) -> String) -> toml::Value {
+    match v {
+        toml::Value::String(s) => toml::Value::String(f(s)),
+        toml::Value::Array(a) => toml::Value::Array(a.iter().map(|v| map_strings(v, f)).collect()),
+        toml::Value::Table(t) => toml::Value::Table(map_table(t, f)),
+        other => other.clone(),
+    }
+}
+
+fn map_table(t: &toml::Table, f: &impl Fn(&str) -> String) -> toml::Table {
+    t.iter()
+        .map(|(k, v)| (k.clone(), map_strings(v, f)))
+        .collect()
+}
+
+/// 値が違う欄の名前。
+fn changed_fields<'t>(a: &'t toml::Table, b: &'t toml::Table) -> Vec<&'t str> {
+    let keys: BTreeSet<&str> = a.keys().chain(b.keys()).map(String::as_str).collect();
+    keys.into_iter()
+        .filter(|k| a.get(*k) != b.get(*k))
+        .collect()
+}
+
+/// 記録の中身が、ID と置き場所の書き換えのほかに変わっていないか。
+fn check_records(
+    was: &BTreeMap<String, Item<'_>>,
+    now: &BTreeMap<String, Item<'_>>,
+    map: &Renames,
+    same: &impl Fn(&str) -> String,
+    rep: &mut Report,
+) {
+    for (id, before) in was {
+        let to = map.follow(id);
+        let Some(after) = now.get(to) else { continue };
+        let mut a = map_table(&before.table, same);
+        let mut b = map_table(&after.table, &|s| flatten_paths(s));
+        // 分割は、収集ファイルの項目に `schema` を足し、`needs_component` を落とす。
+        if before.schema == "requirement-set" && after.schema == "requirement" {
+            a.remove("needs_component");
+            b.remove("schema");
+        }
+        let fields = changed_fields(&a, &b);
+        if !fields.is_empty() {
+            rep.error_at(
+                "meta.record-changed",
+                Some(Location::new(after.path, None)),
+                format!(
+                    "{}: `{to}` の {} が切り替えの前（`{id}`）と違う。 切り替えの PR では中身を変えない",
+                    after.path.display(),
+                    fields.join(" と ")
+                ),
+            );
+        }
+    }
+}
+
+/// meta と FSL のファイルが残っているか。 FSL の本文と、収集ファイルの直下の欄も突き合わせる。
+fn check_files(
+    old: &Version<'_>,
+    new: &Version<'_>,
+    same: &impl Fn(&str) -> String,
+    rep: &mut Report,
+) {
+    let sources: BTreeMap<String, &Entry> = new
+        .entries
+        .iter()
+        .map(|e| (flatten_paths(&new.rel(&e.path)), e))
+        .collect();
+    let mut splits = BTreeSet::new();
+    for e in old.entries.iter().filter(|e| e.shape.entity.is_none()) {
+        let rel = old.rel(&e.path);
+        let mut a = own_fields(e, same);
+        match sources.get(&same(&rel)) {
+            Some(after) => {
+                let b = own_fields(after, &|s| flatten_paths(s));
+                let fields = changed_fields(&a, &b);
+                if !fields.is_empty() {
+                    rep.error_at(
+                        "meta.record-changed",
+                        Some(Location::new(&after.path, None)),
+                        format!(
+                            "{}: ファイル直下の {} が切り替えの前と違う",
+                            after.path.display(),
+                            fields.join(" と ")
+                        ),
+                    );
+                }
+            }
+            None if e.shape.schema == "requirement-set" => {
+                splits.insert(rel.clone());
+                // 領域の名前と旧い接頭辞は、opaque の ID を持つ1件1ファイルには行き先が無い。
+                for k in ["schema", "domain", "domain_title", "prefix"] {
+                    a.remove(k);
+                }
+                check_domain_fields(&rel, &a, new, rep);
+            }
+            None => rep.error_code("meta.file-lost", format!("{rel} が切り替えで消えた")),
+        }
+    }
+
+    let owned = |v: &Version<'_>| -> Vec<String> {
+        let mut rels = v.view.walk(META_DIR);
+        rels.extend(v.view.walk(SPEC_DIR));
+        rels
+    };
+    let after: BTreeMap<String, String> = owned(new)
+        .into_iter()
+        .map(|rel| (flatten_paths(&rel), rel))
+        .collect();
+    // 記録は ID で、分けた技術要件は上で見た。
+    let records: BTreeSet<String> = old.entries.iter().map(|e| old.rel(&e.path)).collect();
+    for rel in owned(old) {
+        if records.contains(&rel) || rel == RENAMES_PATH || splits.contains(&rel) {
+            continue;
+        }
+        let Some(to) = after.get(&same(&rel)) else {
+            rep.error_code("meta.file-lost", format!("{rel} が切り替えで消えた"));
+            continue;
+        };
+        if !rel.ends_with(".fsl") {
+            continue;
+        }
+        let read = |v: &Version<'_>, rel: &str| v.view.read(rel).ok().flatten();
+        let (Some(a), Some(b)) = (read(old, &rel), read(new, to)) else {
+            rep.error_code("meta.file-lost", format!("{rel} を読んで比べられない"));
+            continue;
+        };
+        let (a, b) = (same(&a), flatten_paths(&b));
+        if a != b {
+            let line = a
+                .lines()
+                .zip(b.lines())
+                .position(|(x, y)| x != y)
+                .unwrap_or_else(|| a.lines().count().min(b.lines().count()))
+                + 1;
+            rep.error_at(
+                "meta.fsl-changed",
+                Some(Location::new(to, Some(line))),
+                format!("{to}:{line}: FSL の本文が切り替えの前（{rel}）と違う"),
+            );
+        }
+    }
+}
+
+/// 収集ファイルの直下の欄。 項目が ID を持たない表（資格の表）は、項目ごと含める。
+fn own_fields(e: &Entry, f: &impl Fn(&str) -> String) -> toml::Table {
+    let mut t = map_table(&e.table, f);
+    if let Some((key, _, _)) = e.shape.collection
+        && e.items().iter().any(|i| i.contains_key("id"))
+    {
+        t.remove(key);
+    }
+    t
+}
+
+/// 分けて無くなる技術要件のファイルが持っていた、領域全体にかかる欄（`domain_risks`）。
+///
+/// 1件1ファイルの技術要件には行き先が無い。 どの記録に移すかは人が決めるので、文が meta の
+/// どこかに残っていることだけを見る。
+fn check_domain_fields(rel: &str, fields: &toml::Table, new: &Version<'_>, rep: &mut Report) {
+    let texts = |v: &toml::Value| {
+        let mut out = Vec::new();
+        collect_strings(v, &mut out);
+        out
+    };
+    let kept: String = new
+        .entries
+        .iter()
+        .flat_map(|e| e.table.values().flat_map(texts))
+        .map(|s| squash(&flatten_paths(&s)) + "\n")
+        .collect();
+    for (key, value) in fields {
+        let lost = texts(value)
+            .iter()
+            .filter(|s| !kept.contains(&squash(s)))
+            .count();
+        if lost > 0 {
+            rep.error_code(
+                "meta.record-lost",
+                format!(
+                    "{rel} の {key} のうち {lost} 件が、分割でどの記録にも残らない。 先に HYP・Q・DEC へ移す"
+                ),
+            );
+        }
+    }
+}
+
+fn collect_strings(v: &toml::Value, out: &mut Vec<String>) {
+    match v {
+        toml::Value::String(s) => out.push(s.clone()),
+        toml::Value::Array(a) => a.iter().for_each(|v| collect_strings(v, out)),
+        toml::Value::Table(t) => t.values().for_each(|v| collect_strings(v, out)),
+        _ => {}
+    }
+}
+
+/// 本文の引用が、付け直したあとの同じ記録を指しているか。 突き合わせた引用とファイルの数を返す。
+///
+/// 実在する別の ID に化けた引用は、参照の検査を通ってしまう。 前の版の引用の数だけ、写した先の
+/// ID が同じファイルにあることを確かめる。 足された引用は見ない。
+fn check_citations(
+    old: &Version<'_>,
+    new: &Version<'_>,
+    map: &Renames,
+    same: &impl Fn(&str) -> String,
+    rep: &mut Report,
+) -> (usize, usize) {
+    let after: BTreeMap<String, String> = new
+        .view
+        .walk("")
+        .into_iter()
+        .map(|rel| (flatten_paths(&rel), rel))
+        .collect();
+    let rels: Vec<String> = old
+        .view
+        .walk("")
+        .into_iter()
+        .filter(|rel| is_scanned(Path::new(rel), IdForms::Both))
+        // 索引は作り直す。 例示を持つ文書は書き換えない。
+        .filter(|rel| !rel.ends_with("/decisions/README.md") && !keeps_legacy_samples(rel))
+        .collect();
+    let mut cited = 0;
+    let mut documents = 0;
+    let mut missing: Vec<&str> = Vec::new();
+    for (rel, text) in rels.iter().zip(old.view.read_many(&rels)) {
+        let Ok(Some(text)) = text else { continue };
+        let want = count_ids(&text, |id| map.follow(id).to_owned());
+        if want.is_empty() {
+            continue;
+        }
+        let Some(to) = after.get(&same(rel)) else {
+            // meta と FSL のファイルは `check_files` が見る。
+            if !rel.starts_with("meta/") && !rel.starts_with("specs/") {
+                missing.push(rel);
+            }
+            continue;
+        };
+        documents += 1;
+        let have = match new.view.read(to) {
+            Ok(Some(text)) => count_ids(&text, str::to_owned),
+            _ => BTreeMap::new(),
+        };
+        for (id, n) in want {
+            cited += n;
+            let found = have.get(&id).copied().unwrap_or(0);
+            if found < n {
+                rep.error_at(
+                    "meta.citation-lost",
+                    Some(Location::new(to, None)),
+                    format!("{to}: `{id}` への引用が {n} 件あるはずなのに {found} 件しか無い"),
+                );
+            }
+        }
+    }
+    if !missing.is_empty() {
+        rep.note_code(
+            "meta.transition",
+            format!(
+                "引用を持つファイルが {} 個消えた: {}",
+                missing.len(),
+                missing.join(", ")
+            ),
+        );
+    }
+    (cited, documents)
+}
+
+fn count_ids(text: &str, to: impl Fn(&str) -> String) -> BTreeMap<String, usize> {
+    let mut out = BTreeMap::new();
+    for id in text.lines().flat_map(|l| id_tokens(l, IdForms::Both)) {
+        *out.entry(to(&id)).or_default() += 1;
+    }
+    out
+}

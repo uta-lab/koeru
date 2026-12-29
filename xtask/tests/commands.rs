@@ -3183,7 +3183,7 @@ fn 置き場所の移動は前の版との比較を通る() {
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(
         &run,
-        "採用済みの判断 `DEC-fix-001` の selected が書き換わった",
+        "`DEC-fix-001` の selected が切り替えの前（`DEC-fix-001`）と違う",
     );
 
     // 版ごとに置き場所を決めて読む。 移す前の版も空にならない。
