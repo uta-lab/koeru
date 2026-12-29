@@ -60,7 +60,7 @@
     },
     { "matchPackageNames": ["/^@tanstack//"], "groupName": "tanstack" },
     {
-      "description": "vite-plus は同梱の vitest と同じ版の vitest と @vitest/browser-playwright を peer に求め、vite の別名も同じ版の core を指す。1つだけ上がると install が解けない（DEC-PLT-022）。major でも束で出す。",
+      "description": "vite-plus は同梱の vitest と同じ版の vitest と @vitest/browser-playwright を peer に求め、vite の別名は vite-plus が依存する版の core を指す（core の版番号は vite-plus と揃わない）。1つだけ上がると install が解けない（DEC-PLT-022）。major でも束で出す。",
       "matchPackageNames": ["vite-plus", "@voidzero-dev/vite-plus-core", "vitest", "@vitest/browser-playwright"],
       "groupName": "vite-plus"
     },

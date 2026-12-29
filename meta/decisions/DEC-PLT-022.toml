@@ -97,6 +97,13 @@ bun の上では2つの入口が同じ実体を返し（0.3.3 でも 1.2.0 で�
 条件（設定を Node で読んでいたことか）を確かめ切れていないので、外していない。
 
 Storybook の peer 範囲は 1.x も含まない。 dev と試験が動くことを確かめて採っている。
+
+## 追記: `vite` の別名は `vite-plus` の依存に書かれた版を指す
+
+`@voidzero-dev/vite-plus-core` の版番号は `vite-plus` の版と揃っていない（`vite` の版に
+合わせた番号を持つ）。 別名と `overrides` には、上げる先の `vite-plus` が `dependencies` に
+書いている版を写す。 食い違うと `vite` が2つ入り、`vite.config.ts` の
+`createRunnableDevEnvironment` が型エラーになって CI が落ちる。
 '''
 review_triggers = [
   '色の記法が増えたとき（計算色の読み取りが、また記法を数える形へ戻っていないか）',

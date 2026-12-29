@@ -171,7 +171,7 @@ lint は `jsx-a11y` を有効にしてある。`vite.config.ts` の `lint.plugin
 bun run check          # 整形 + lint + 型（--fix つき）
 bun run check:ci       # 直さずに見る + 試験（CI と同じ）
 bun run test           # 名前・役割・値とフォーカス順序（`TR-PLT-25`）
-bun run build          # ビルド + tsc + npm のライセンス
+bun run build          # ビルド + tsrs の型検査 + npm のライセンス
 ```
 
 ### すべての部品に story を書く

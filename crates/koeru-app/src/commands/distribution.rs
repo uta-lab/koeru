@@ -1,6 +1,6 @@
 //! 名前を付けて残す配布物の口（`DEC-PKG-018`）。 SDL の `DistributionFacet.distributions` と、
-//! 配布物を写す・直す・消す・版を選んで書き出す Mutation を、刷新のあいだ tauri-specta で
-//! 運ぶ（`DEC-PLT-061`）。
+//! 配布物を写す・直す・消す・版を選んで書き出す Mutation を、GraphQL へ移すまで tauri-specta で
+//! 運ぶ（`DEC-PLT-063`）。
 //!
 //! 型と欄の名前は SDL（`specs/application/schema/distribution.graphql`）に合わせる。 入力の
 //! `lease`・`operationId`・`baseRevision` と payload の `receipt` は運ばない。 ここには貸与も

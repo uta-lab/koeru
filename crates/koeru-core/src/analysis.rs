@@ -156,7 +156,7 @@ fn centroid_of(window: &[f32], rate_hz: u32) -> Option<f64> {
         total += mag;
     }
 
-    (total > 0.0).then(|| weighted / total)
+    (total > 0.0).then_some(weighted / total)
 }
 
 /// 絶対値の最大。

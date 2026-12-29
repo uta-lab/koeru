@@ -115,8 +115,9 @@
 | [DEC-PLT-058](DEC-PLT-058.toml) |  | D08 の切り替えは xtask の準備を先に並行で進め、repo 全体の書き換えは止める期間を取って行う。D08 に持ち越していた写し方をここで決める | accepted |
 | [DEC-PLT-059](DEC-PLT-059.toml) |  | CI は macOS を1枠に畳み、書いていない OS の席は macOS では組み立てだけを見る。 Rust のキャッシュは main だけが保存し、警告は build.warnings で落とす | accepted |
 | [DEC-PLT-060](DEC-PLT-060.toml) | JavaScript の実行系 | Node を道具に含めない。bun が node を兼ね、bunfig.toml の run.bun で常にそうさせる | accepted |
-| [DEC-PLT-061](DEC-PLT-061.toml) | 画面の刷新で足す操作の運び方 | 刷新のあいだは、新しい操作を SDL に先に書き、運ぶのは tauri-specta にする。リアーキテクトは T09 以降を止める | accepted |
+| [DEC-PLT-061](DEC-PLT-061.toml) | 画面の刷新で足す操作の運び方 | 刷新のあいだは、新しい操作を SDL に先に書き、運ぶのは tauri-specta にする。リアーキテクトは T09 以降を止める | superseded |
 | [DEC-PLT-062](DEC-PLT-062.toml) | 刷新の表層を、色の段の規律の上に載せる | 刷新の表層は P6 の役割を Radix の段へ写す。 主ボタンだけ声の色で塗り、本人が選んだイメージカラーが声の色に勝つ。 立ち絵には手を入れない | accepted |
+| [DEC-PLT-063](DEC-PLT-063.toml) | 画面とデータのつなぎと、リアーキテクトの順番 | リアーキテクトとデザインシステムを先に終え、画面とデータのつなぎは後にする | accepted |
 | [DEC-PLT-066](DEC-PLT-066.toml) | 仕様と実装のずれを見つける場所 | 仕様から試験を生成し、同じアダプタを cargo test と fslc drive の両方に載せる。生成器は fsl-testgen のプラグインとして Rust で持つ | accepted |
 | [DEC-RCL-001](DEC-RCL-001.toml) | 方式選択 | 方式は最初に選ばせ、選択肢は「手作業が必要かどうか」を主軸に見せる | accepted |
 | [DEC-RCL-002](DEC-RCL-002.toml) | 方式変換 | 方式変換は上位から下位への書き出しだけを見込み、逆は採らない | accepted |
@@ -166,4 +167,4 @@
 | [DEC-SYN-014](DEC-SYN-014.toml) | 多音階の解決順 | 多音階ではノートごとに使える収録音高の中で解き、同じ高さの中の代用を下の高さより先に試す | accepted |
 | [DEC-TEL-001](DEC-TEL-001.toml) | 利用計測 | 利用計測は既定オフのオプトインとし、SaaS 経由でホワイトリスト送信する | accepted |
 
-156 件。
+157 件。
