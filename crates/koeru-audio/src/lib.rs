@@ -16,6 +16,11 @@
 //! コールバックの中身も同じ理由で、OS に触らない部分（`rt`、[`ring`]、[`stats`]）を
 //! バックエンドの外に置き、確保しないことと並行性をハードウェアなしで試験する。
 
+// macOS で書いていない OS の席を組むと、AVFoundation を呼ぶバックエンドが外れる。
+// 依存は `target_os` で宣言するので残り、cargo の `unused_dependencies` が鳴る。
+#[cfg(all(target_os = "macos", koeru_force_unsupported_backend))]
+use objc2_av_foundation as _;
+
 #[cfg(test)]
 mod alloc_guard;
 pub mod backend;
