@@ -379,7 +379,8 @@ const VALID: &[(&str, &str)] = &[
 const USAGE: &[&str] = &[
     "使い方: cargo xtask <check-meta|check-budgets|check-coverage",
     "  check-references|check-profile <ID>",
-    "  index-decisions|next-id <接頭辞>|new-id <接頭辞>|dump-requirements",
+    "  index-decisions|index-fsl-ids|next-id <接頭辞>|new-id <接頭辞>|dump-requirements",
+    "  migrate <expand|move|renumber|split> [--apply]",
     "  touched [<base>]",
     "  context --root <ID|パス>... [--at <rev>] [--from <rev>] [--format md|json] [--budget <n>]",
     "  check-portfolio|test-receipt [--runner cargo|bun]",
@@ -3417,8 +3418,22 @@ fn 置き場所を移す変更に紛れた消失と書き換えは落ちる() {
     assert_switch_breaks(
         MOVE,
         "switch-move-fsl-changed",
-        "meta/specs/fixture.fsl:4: FSL の本文が切り替えの前（specs/fixture.fsl）と違う",
+        "meta/specs/fixture.fsl:4: 本文が切り替えの前（specs/fixture.fsl）と違う",
         |fx| edit(fx, "meta/specs/fixture.fsl", "{\n}\n", "{\n  x\n}\n"),
+    );
+    // 収集ファイルの直下の欄は、どの項目にも属さない。
+    assert_switch_breaks(
+        MOVE,
+        "switch-move-own-field",
+        "ファイル直下の domain_title が切り替えの前と違う",
+        |fx| {
+            edit(
+                fx,
+                core,
+                "schema = 'requirement-set'\n",
+                "schema = 'requirement-set'\ndomain_title = '別の領域'\n",
+            )
+        },
     );
     assert_switch_breaks(
         MOVE,
@@ -3664,6 +3679,33 @@ fn ふだんの変更でも残すべき記録の消失は落ちる() {
     let run = fx.run(&["check-references"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(&run, "TR-fix-02 の実体が無い（docs/extra.md:1）");
+
+    // 判断や問いは、そこに書いても消せない。
+    let fx = compared_fixture("loss-not-requirement");
+    fx.remove("meta/questions/Q-fix-001.toml").write(
+        "meta/decisions/DEC-fix-004.toml",
+        &(DECISION_1.replace("DEC-fix-001", "DEC-fix-004")
+            + "removes_requirements = ['Q-fix-001']\n"),
+    );
+    fx.commit("drop");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`Q-fix-001` が消えた。 消さずに、");
+
+    // 消えた記録の本文を基準から取り出せない（blob を持たない clone で、remote に届かない）。
+    let fx = compared_fixture("loss-unreadable");
+    let blob = fx.git(&["rev-parse", &ids("main:meta/questions/Q-fix-001.toml")]);
+    fx.remove("meta/questions/Q-fix-001.toml");
+    fx.commit("drop");
+    let (dir, name) = blob.split_at(2);
+    fs::rename(
+        fx.root.join(".git/objects").join(dir).join(name),
+        fx.root.join(".git/taken-away"),
+    )
+    .expect("退けられる");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "Q-fix-001.toml: 読めない");
 
     // FSL の要求と台帳の行は、消えたことを知らせるだけ。
     let fx = compared_fixture("loss-noted");
@@ -3974,4 +4016,428 @@ fn new_id_は使える接頭辞だけに_opaque_を払い出す() {
     let run = fx.run(&["new-id", "DEC"]);
     assert_eq!(run.code, 0, "{run:?}");
     assert_has_line(&run, "`DEC` の付け直しはまだ済んでいない");
+}
+
+/// 同じファイルの中で引用が入れ替わると、件数は変わらない。
+#[test]
+fn 切り替えに紛れた引用の入れ替わりと消えたファイルは落ちる() {
+    let fx = switched(
+        "switch-swapped",
+        Some(Stage::Moved),
+        Stage::Renumbered,
+        |fx| {
+            fx.write("src/a.rs", "// DEC-fix-001 に従う\n// DEC-fix-002 は古い\n")
+                .write("src/b.rs", "// 引用は無い\n")
+                .write("src/c.rs", "// DEC-fix-003 と\n// DEC-fix-003\n");
+        },
+    );
+    let twice = "// DEC-tgt013 と\n// DEC-tgt013\n";
+    fx.write("src/a.rs", "// DEC-tgt011 に従う\n// DEC-tgt012 は古い\n")
+        .write("src/c.rs", twice);
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert!(!run.stdout.contains("説明できない差"), "{run:?}");
+
+    // 同じ ID への引用が2件あれば、1件残っていても足りない。
+    fx.write("src/c.rs", "// DEC-tgt013 と\n// もう1件\n");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "src/c.rs: `DEC-tgt013` への引用が 2 件あるはずなのに 1 件しか無い",
+    );
+    fx.write("src/c.rs", twice);
+
+    fx.write("src/a.rs", "// DEC-tgt012 に従う\n// DEC-tgt011 は古い\n");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "src/a.rs: 引用の並びが切り替えの前と違う。 `DEC-tgt012` への引用が、前と同じ順では見つからない（本文が最初に違うのは 1 行目）",
+    );
+
+    // 足された引用は許す。 本文が違うことは言う。
+    fx.write(
+        "src/a.rs",
+        "// DEC-tgt011 に従う\n// DEC-tgt013 も見る\n// DEC-tgt012 は古い\n",
+    );
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(
+        &run,
+        "説明できない差があるファイル 1 個（最初に違う行）。 人が読む: src/a.rs:2",
+    );
+
+    // 引用を持たないファイルは、消えても引用は減らない。
+    fx.remove("src/b.rs");
+    assert_eq!(fx.run(&["check-meta"]).code, 0);
+    fx.remove("src/a.rs");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "引用を持つ src/a.rs が切り替えで消えた");
+}
+
+/// `fslc` と `check-schema` が読むファイルは、どの記録の検査も中身を見ていない。
+#[test]
+fn 切り替えに紛れた仕様のファイルの書き換えは落ちる() {
+    for ((from, to), name) in [
+        (MOVE, "switch-spec-move"),
+        (RENUMBER, "switch-spec-renumber"),
+    ] {
+        // 移す前の形の fixture は、これらを持たない。
+        let sources = [
+            ("fsl-project.toml", "[project]\nname = 'fixture'\n"),
+            ("application/schema/shared.graphql", SCHEMA),
+            ("application/operations/read.graphql", OPERATION),
+            ("application/capabilities.toml", CAPABILITY_MAP),
+        ];
+        let fx = switched(name, from, to, |fx| {
+            if from.is_none() {
+                for (rel, text) in sources {
+                    fx.write(&format!("specs/{rel}"), text);
+                }
+            }
+        });
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 0, "{name}: {run:?}");
+        for (rel, old, new) in [
+            (sources[0].0, "[project]\n", "[project]\ndepth = 1\n"),
+            (sources[1].0, "scalar ThingId\n", ""),
+            (sources[3].0, "'capability-map'", "'other'"),
+        ] {
+            let path = format!("meta/specs/{rel}");
+            let was = fx.read(&path);
+            edit(&fx, &path, old, new);
+            let run = fx.run(&["check-meta"]);
+            assert_eq!(run.code, 1, "{name} {rel}: {run:?}");
+            assert_has_line(&run, "本文が切り替えの前（");
+            fx.write(&path, &was);
+        }
+    }
+}
+
+/// 比べる側が欠けていれば、消えたものを見逃す。 比べたふりをしない。
+#[test]
+fn 切り替えの基準を読み切れないか空なら落ちる() {
+    let broken = "meta/knowledge/decisions/DEC-fix-077.toml";
+    for (name, needle, before) in [
+        (
+            "switch-base-broken",
+            "比較の基準を読み切れない: ",
+            &(|fx: &Fixture| {
+                fx.write(broken, "schema = \n");
+            }) as &dyn Fn(&Fixture),
+        ),
+        (
+            "switch-base-empty",
+            "比較の基準に、記録か FSL の要求が1件も無い",
+            &|fx| {
+                fx.remove("meta/specs/fixture.fsl");
+            },
+        ),
+    ] {
+        let fx = switched(name, RENUMBER.0, RENUMBER.1, before);
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 1, "{name}: {run:?}");
+        assert_has_line(&run, needle);
+    }
+}
+
+// ## migrate: 切り替えの書き換え（D08）
+
+/// 切り替えが書き換えるものを、ひと通り持つ fixture。 索引も持つ。
+fn migrated_fixture(name: &str) -> Fixture {
+    let fx = compared_fixture(name);
+    fx.write(
+        "docs/guide.md",
+        &format!(
+            "{GUIDE}\n`TR-fix-01`〜`02` は [仕様](../specs/fixture.fsl) と `meta/decisions/` を見る。\n"
+        ),
+    )
+    .write("src/a.rs", "// TR-fix-01 / 02\n// `REQ-fix-001` と DEC-fix-002\n")
+    .write("src/a.gen.ts", "// DEC-fix-001\n")
+    .write(
+        ".github/ci.yml",
+        "run: fslc lint specs/ --project specs/fsl-project.toml\n",
+    )
+    .write("specs/fsl-project.toml", "[project]\nname = 'fixture'\n")
+    .write(
+        "crates/koeru-conformance/generate.sh",
+        "generate specs/fixture.fsl fixture\n",
+    )
+    .write("meta/README.md", "[判断](decisions/README.md)、`specs/`\n");
+    assert_eq!(fx.run(&["index-decisions"]).code, 0);
+    fx.commit("before the switch");
+    fx
+}
+
+fn status(fx: &Fixture) -> String {
+    fx.git(&["status", "--porcelain"])
+}
+
+/// 1段を当てて、コミットし、全検査と前の段との比較を通す。
+#[track_caller]
+fn migrate_stage(fx: &Fixture, stage: &str) {
+    let run = fx.run(&["migrate", stage]);
+    assert_eq!(run.code, 0, "{stage}: {run:?}");
+    assert_has_line(&run, "まだ書いていない");
+    assert_eq!(status(fx), "", "{stage}: 指定なしで書いた");
+
+    let run = fx.run(&["migrate", stage, "--apply"]);
+    assert_eq!(run.code, 0, "{stage}: {run:?}");
+    assert!(!status(fx).contains("xtask-migrate"), "{}", status(fx));
+    fx.commit(stage);
+    for args in [
+        &["check-meta", "--base", "HEAD~1"][..],
+        &["check-references"],
+        &["index-decisions", "--check"],
+        &["check-coverage"],
+        &["check-budgets"],
+    ] {
+        let run = fx.run(args);
+        assert_eq!(run.code, 0, "{stage} {args:?}: {run:?}");
+    }
+
+    // 2度当てても変わらない。
+    let run = fx.run(&["migrate", stage, "--apply"]);
+    assert_eq!(run.code, 0, "{stage}: {run:?}");
+    assert_has_line(&run, "書き換えるものは無い");
+    assert_eq!(status(fx), "", "{stage}: 2度目に書いた");
+}
+
+/// 付け直したあとの ID。 払い出しは乱数なので、一覧から引く。
+fn renumbered_id(fx: &Fixture, old: &str) -> String {
+    let list: toml::Table = fx.read("meta/id-renames.toml").parse().expect("TOML");
+    list["rename"]
+        .as_array()
+        .expect("配列")
+        .iter()
+        .find(|r| r["from"].as_str() == Some(&ids(old)))
+        .and_then(|r| r["to"].as_str())
+        .expect("一覧にある")
+        .to_owned()
+}
+
+#[test]
+fn migrate_は4つの段を通して_どの段でも検査を満たす() {
+    let fx = migrated_fixture("migrate-all");
+    migrate_stage(&fx, "expand");
+    assert!(
+        fx.read("docs/guide.md")
+            .contains(&ids("`TR-fix-01`、`TR-fix-02` は"))
+    );
+    assert!(fx.read("src/a.rs").contains(&ids("TR-fix-01 / TR-fix-02")));
+
+    // 仕様から作った試験は、仕様の本文が変わる段でだけ古くなる。
+    let stale = "crates/koeru-conformance/generate.sh で作り直す";
+    let run = fx.run(&["migrate", "move"]);
+    assert!(!run.stdout.contains(stale), "{run:?}");
+    migrate_stage(&fx, "move");
+    assert_has_line(&fx.run(&["migrate", "renumber"]), stale);
+    assert!(!fx.root.join("specs").exists() && !fx.root.join("meta/decisions").exists());
+    assert!(
+        fx.read("docs/guide.md")
+            .contains("(../meta/specs/fixture.fsl) と `meta/knowledge/decisions/`")
+    );
+    assert_eq!(
+        fx.read("meta/README.md"),
+        "[判断](knowledge/decisions/README.md)、`meta/specs/`\n"
+    );
+
+    migrate_stage(&fx, "renumber");
+    let (tr1, tr2) = (
+        renumbered_id(&fx, "TR-fix-01"),
+        renumbered_id(&fx, "TR-fix-02"),
+    );
+    let obligation = renumbered_id(&fx, "REQ-fix-001");
+    assert!(obligation.starts_with("OBL-") && tr1.starts_with("REQ-"));
+    assert!(
+        fx.read("docs/guide.md")
+            .contains(&format!("`{tr1}`、`{tr2}` は"))
+    );
+    let source = fx.read("src/a.rs");
+    assert!(
+        source.contains(&obligation) && !source.contains("FIX"),
+        "{source}"
+    );
+    // 生成物は書き換えない。
+    assert_eq!(fx.read("src/a.gen.ts"), ids("// DEC-fix-001\n"));
+    // `fslc lint` は、作った規約を読む。
+    assert_eq!(
+        fx.read(".github/ci.yml"),
+        "run: fslc lint meta/specs/ --project meta/specs/id-policy.toml\n"
+    );
+    assert!(
+        fx.read("meta/specs/id-policy.toml")
+            .contains(&format!("requirement = [\"{obligation}\"]"))
+    );
+
+    migrate_stage(&fx, "split");
+    assert!(!fx.root.join("meta/id-renames.toml").exists());
+    assert!(
+        !fx.root
+            .join("meta/knowledge/requirements/core.toml")
+            .exists()
+    );
+    assert_eq!(
+        fx.read(&format!("meta/knowledge/requirements/{tr2}.toml")),
+        format!(
+            "schema = 'requirement'\nid = '{tr2}'\ntitle = '名前を正規化する'\nconfidence = 'Assumption'\nstatement = '名前は {tr1} のあとで正規化する。'\ndepends_on = ['{tr1}']\nnotes = ['一つ目の注記', '二つ目の注記']\n"
+        )
+    );
+}
+
+/// main を取り込んで今の形の ID が増えたら、もう一度走らせて追いつく。 もう払い出した対は変えない。
+#[test]
+fn migrate_の付け直しは_増えた分だけを足す() {
+    let fx = migrated_fixture("migrate-again");
+    for stage in ["expand", "move", "renumber"] {
+        assert_eq!(fx.run(&["migrate", stage, "--apply"]).code, 0, "{stage}");
+        fx.commit(stage);
+    }
+    let first = renumbered_id(&fx, "DEC-fix-001");
+    fx.write(
+        "meta/knowledge/decisions/DEC-fix-004.toml",
+        &DECISION_1
+            .replace("DEC-fix-001", "DEC-fix-004")
+            .replace("TR-fix-01", &renumbered_id(&fx, "TR-fix-01")),
+    )
+    .write("docs/new.md", "`DEC-fix-004` は DEC-fix-001 の続き。\n");
+    fx.commit("merge main");
+    let run = fx.run(&["migrate", "renumber", "--apply"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_eq!(renumbered_id(&fx, "DEC-fix-001"), first);
+    let added = renumbered_id(&fx, "DEC-fix-004");
+    assert_eq!(
+        fx.read("docs/new.md"),
+        format!("`{added}` は {first} の続き。\n")
+    );
+    fx.commit("renumber again");
+    // 1つの PR としては、移したあとの版と比べる。
+    let run = fx.run(&["check-meta", "--base", "HEAD~3"]);
+    assert_eq!(run.code, 1, "基準に無い DEC-fix-004 が一覧にある: {run:?}");
+    assert_has_line(&run, "`DEC-fix-004` は比較の基準に無い");
+}
+
+/// 始められない理由を言い、何も書かない。
+#[track_caller]
+fn assert_refuses(fx: &Fixture, stage: &str, needle: &str) {
+    let before = (status(fx), fx.git(&["diff", "HEAD"]));
+    let run = fx.run(&["migrate", stage, "--apply"]);
+    assert_eq!(run.code, 1, "{stage}: {run:?}");
+    assert_has_line(&run, needle);
+    assert_eq!((status(fx), fx.git(&["diff", "HEAD"])), before, "書いた");
+}
+
+#[test]
+fn migrate_は始められないとき理由を言って何も書かない() {
+    let fx = migrated_fixture("migrate-refuse");
+    assert_refuses(&fx, "renumber", "先に `cargo xtask migrate move`");
+    assert_refuses(&fx, "split", "先に `cargo xtask migrate renumber`");
+    fx.run(&["migrate", "rename"]);
+    assert_eq!(fx.run(&["migrate", "rename"]).code, 1);
+
+    fx.write("docs/draft.md", "書きかけ\n");
+    assert_refuses(&fx, "expand", "未コミットの変更が 1 件ある");
+    fx.remove("docs/draft.md");
+
+    // 途中で止まった印。
+    fx.write(".xtask-migrate.lock", "");
+    assert_refuses(&fx, "expand", "`git reset --hard && git clean -fd`");
+    fx.remove(".xtask-migrate.lock");
+
+    // 略記と、実体の無い ID が残ったままでは付け直さない。
+    fx.write("docs/loose.md", "TR-fix-01 と\nDEC-fix-099 を参照\n");
+    fx.commit("loose");
+    assert_eq!(fx.run(&["migrate", "move", "--apply"]).code, 0);
+    fx.commit("move");
+    assert_refuses(&fx, "renumber", "docs/loose.md:2: DEC-fix-099 の実体が無い");
+    assert_refuses(&fx, "renumber", "src/a.rs:1: TR-fix-01 / 02 は略記");
+}
+
+/// 機械で直せないものは、書けるものを書いたうえで、残りを挙げて失敗する。
+#[test]
+fn migrate_の展開は_人が直す場所を残りとして挙げる() {
+    let fx = migrated_fixture("migrate-todo");
+    fx.write(
+        "meta/decisions/DEC-fix-001.toml",
+        &DECISION_1.replace("selected = 'WAV'", "selected = 'WAV（TR-fix-01〜02）'"),
+    )
+    .write("docs/loose.md", "DEC-fix-099 と TR-fix-02〜04\n")
+    .write(
+        "meta/decisions/DEC-fix-002.toml",
+        &DECISION_2.replacen(
+            "rationale = '",
+            "rationale = 'meta/requirements/core.toml による。 ",
+            1,
+        ),
+    );
+    fx.commit("loose");
+    let run = fx.run(&["migrate", "expand", "--apply"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    for needle in [
+        "meta/decisions/DEC-fix-001.toml:8: TR-fix-01〜02 →",
+        "docs/loose.md:1: DEC-fix-099 の実体が無い",
+        "docs/loose.md:1: TR-fix-02〜04 を展開できない（TR-fix-03 の実体が無い）",
+        "無くなる requirements/core.toml を指している。 切り替えの PR では直せない",
+    ] {
+        assert_has_line(&run, needle);
+    }
+    // 書けるものは書いた。 採用済みの判断には触れていない。
+    assert!(fx.read("src/a.rs").contains(&ids("TR-fix-01 / TR-fix-02")));
+    assert!(
+        fx.read("meta/decisions/DEC-fix-001.toml")
+            .contains(&ids("TR-fix-01〜02"))
+    );
+}
+
+/// 領域全体にかかる欄は、行き先が無いまま消さない。
+#[test]
+fn migrate_の分割は_domain_risks_の行き先が決まるまで始めない() {
+    let fx = Stage::Renumbered.fixture("migrate-risks");
+    let core = "meta/knowledge/requirements/core.toml";
+    let text = fx.read(core).replacen(
+        "\n[[requirement]]",
+        "domain_risks = ['[Risk] 容量が足りない。']\n\n[[requirement]]",
+        1,
+    );
+    fx.write(core, &text);
+    fx.git_init();
+    fx.write(".gitignore", "target/\n");
+    fx.commit("base");
+    assert_refuses(&fx, "split", "domain_risks のうち 1 件が");
+
+    fx.write(
+        "meta/knowledge/questions/Q-tgt041.toml",
+        &fx.read("meta/knowledge/questions/Q-tgt041.toml").replace(
+            "why_it_matters = '",
+            "why_it_matters = '[Risk] 容量が足りない。 ",
+        ),
+    );
+    fx.commit("keep the risk");
+    assert_eq!(fx.run(&["migrate", "split", "--apply"]).code, 0);
+}
+
+/// FSL に ID を足して規約を作り直し忘れると、`fslc lint` を待たずに落ちる。
+#[test]
+fn check_meta_は古い_id_規約を落とし_index_fsl_ids_が作り直す() {
+    let fx = Stage::Renumbered.fixture("id-policy");
+    assert_eq!(fx.run(&["index-fsl-ids"]).code, 0);
+    assert_eq!(fx.run(&["check-meta"]).code, 0);
+    fx.write(
+        "meta/specs/more.fsl",
+        "@requirement(\"OBL-tgt022\")\nforbidden FB-tgt032 {\n}\n",
+    );
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`cargo xtask index-fsl-ids` で作り直す");
+    assert_eq!(fx.run(&["index-fsl-ids"]).code, 0);
+    assert_eq!(fx.run(&["check-meta"]).code, 0);
+    assert!(
+        fx.read("meta/specs/id-policy.toml")
+            .contains(&ids("forbidden = [\"FB-tgt032\"]"))
+    );
+
+    let fx = Fixture::valid("id-policy-legacy");
+    assert_eq!(fx.run(&["index-fsl-ids"]).code, 1);
 }

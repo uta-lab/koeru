@@ -17,16 +17,17 @@ pub(crate) const DECISION_INDEXES: &[&str] = &[
     "meta/knowledge/decisions/README.md",
 ];
 
-/// 判断記録の索引を作る。
-///
-/// 手で書くと、記録を足したときに片方だけが古くなる（禁止事項6）。
-/// `check` なら書かずに突き合わせるだけ——CI はこちらを使う。
-pub(crate) fn index_decisions(
-    root: &Path,
-    entries: &[Entry],
-    check: bool,
-    mut rep: Report,
-) -> ExitCode {
+/// 判断記録の索引。
+pub(crate) struct DecisionIndex {
+    /// 根からの相対パス。
+    pub(crate) path: String,
+    pub(crate) text: String,
+    /// 載せた判断の数。
+    pub(crate) rows: usize,
+}
+
+/// `entries` を読んだ版の索引を作る。 判断が1件も無ければ `None`——空の索引で上書きしない。
+pub(crate) fn decision_index(root: &Path, entries: &[Entry]) -> Option<DecisionIndex> {
     let mut rows: Vec<(String, String, String, String)> = Vec::new();
     for e in with_schema(entries, "decision") {
         let g = |k: &str| str_of(&e.table, k).unwrap_or_default().to_owned();
@@ -37,10 +38,8 @@ pub(crate) fn index_decisions(
         rows.push((id, g("constraint_label"), g("title"), g("status")));
     }
     rows.sort();
-    // 空の索引で上書きしない。
     if rows.is_empty() {
-        rep.error("判断記録が1件も無い。 置き場所を確かめる");
-        return rep.finish("index-decisions");
+        return None;
     }
     let dir = record_dir(root, entries, "decision").unwrap_or_else(|| "meta/decisions".to_owned());
     // 規律は `meta/README.md` が持つ。 索引から見た段の数は、置き場所の深さで決まる。
@@ -70,21 +69,41 @@ pub(crate) fn index_decisions(
     }
     out.push_str(&format!("\n{} 件。\n", rows.len()));
 
-    let index = format!("{dir}/README.md");
-    let dest = root.join(&index);
+    Some(DecisionIndex {
+        path: format!("{dir}/README.md"),
+        text: out,
+        rows: rows.len(),
+    })
+}
+
+/// 判断記録の索引を作る。
+///
+/// 手で書くと、記録を足したときに片方だけが古くなる（禁止事項6）。
+/// `check` なら書かずに突き合わせるだけ——CI はこちらを使う。
+pub(crate) fn index_decisions(
+    root: &Path,
+    entries: &[Entry],
+    check: bool,
+    mut rep: Report,
+) -> ExitCode {
+    let Some(DecisionIndex { path, text, rows }) = decision_index(root, entries) else {
+        rep.error("判断記録が1件も無い。 置き場所を確かめる");
+        return rep.finish("index-decisions");
+    };
+    let dest = root.join(&path);
     let current = fs::read_to_string(&dest).unwrap_or_default();
     if check {
-        if current != out {
+        if current != text {
             rep.error(format!(
-                "{index} が古い。`cargo xtask index-decisions` で作り直す"
+                "{path} が古い。`cargo xtask index-decisions` で作り直す"
             ));
         }
-        rep.note(format!("判断記録 {} 件", rows.len()));
+        rep.note(format!("判断記録 {rows} 件"));
         return rep.finish("index-decisions");
     }
-    if let Err(e) = fs::write(&dest, &out) {
+    if let Err(e) = fs::write(&dest, &text) {
         rep.error(format!("索引を書けない: {e}"));
     }
-    rep.note(format!("判断記録 {} 件を索引にした", rows.len()));
+    rep.note(format!("判断記録 {rows} 件を索引にした"));
     rep.finish("index-decisions")
 }

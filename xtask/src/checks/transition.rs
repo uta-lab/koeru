@@ -2,7 +2,7 @@
 //!
 //! 切り替え（`DEC-PLT-058`: 置き場所の移動、ID の付け直し、技術要件の分割）は機械の書き換えで、
 //! 記録の意味を1つも変えない。 そのため切り替えの PR では、置き場所と ID だけを読み替えて、
-//! 記録・FSL・引用が前の版と同じかを確かめる。 ふだんの PR では、消してはならない記録が
+//! 記録・仕様・引用が前の版と同じかを確かめる。 ふだんの PR では、消してはならない記録が
 //! 消えたことだけを見る。
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,21 +10,26 @@ use std::path::Path;
 
 use crate::diagnostic::{Location, Report, Severity};
 use crate::knowledge::{
-    Entry, IdForms, Renames, fsl_sites_view, id_tokens, is_renumbered, is_requirement, is_scanned,
-    keeps_legacy_samples, list_of, load_view, squash, str_of, with_schema,
+    Entry, ID_POLICY_FILE, IdForms, Renames, ScanScope, UNREADABLE, fsl_sites_view, id_tokens,
+    is_renumbered, is_requirement, keeps_legacy_samples, list_of, load_view, scanned_files, squash,
+    str_of, with_schema,
 };
-use crate::repo::{META_DIR, RENAMES_PATH, RepoView, SPEC_DIR, spec_dir};
+use crate::repo::{
+    META_DIR, MOVED_SPEC_DIR, RENAMES_PATH, RepoView, SPEC_DIR, ViewError, spec_dir,
+};
 
 /// 消さずに、置き換えか決着を書いて残す記録。
 const KEPT_SCHEMAS: &[&str] = &["decision", "question", "evidence", "design-hypothesis"];
 
 /// 比べる1つの版。
-pub(super) struct Version<'v> {
+pub(crate) struct Version<'v> {
     view: &'v RepoView,
     entries: Vec<Entry>,
     fsl: BTreeSet<String>,
     /// 読み込みの誤り。
     problems: Vec<String>,
+    /// そのうち、本文を取り出せなかったもの。
+    unreadable: Vec<String>,
 }
 
 /// 記録1件。 1件1ファイルのものと、収集ファイルの項目を同じに扱う。
@@ -35,25 +40,31 @@ struct Item<'e> {
 }
 
 impl<'v> Version<'v> {
-    pub(super) fn load(view: &'v RepoView) -> Self {
+    pub(crate) fn load(view: &'v RepoView) -> Self {
         let mut rep = Report::default();
         let entries = load_view(view, &mut rep);
-        let problems = rep
-            .diagnostics()
-            .iter()
-            .filter(|d| d.severity == Severity::Error)
-            .map(|d| d.message.clone())
-            .collect();
+        let errors = |only: Option<&str>| -> Vec<String> {
+            rep.diagnostics()
+                .iter()
+                .filter(|d| d.severity == Severity::Error && only.is_none_or(|c| d.code == c))
+                .map(|d| d.message.clone())
+                .collect()
+        };
         Self {
             view,
             entries,
             fsl: fsl_sites_view(view).into_keys().collect(),
-            problems,
+            problems: errors(None),
+            unreadable: errors(Some(UNREADABLE)),
         }
     }
 
-    pub(super) fn entries(&self) -> &[Entry] {
+    pub(crate) fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    pub(crate) fn problems(&self) -> &[String] {
+        &self.problems
     }
 
     fn items(&self) -> BTreeMap<String, Item<'_>> {
@@ -105,7 +116,7 @@ fn flatten_paths(text: &str) -> String {
 /// 記録が消えていないかを見る。 切り替えの PR なら、中身と引用も突き合わせて `true` を返す。
 ///
 /// `replaced` は、別の検査が「ID が変わった」と報告した記録。 二重に出さない。
-pub(super) fn check_transition(
+pub(crate) fn check_transition(
     old: &Version<'_>,
     new: &Version<'_>,
     renames: Option<&Renames>,
@@ -122,6 +133,19 @@ pub(super) fn check_transition(
         || old.is_moved() != new.is_moved()
         || spec_dir(old.view) != spec_dir(new.view)
         || old.is_renumbered(&was) != new.is_renumbered(&now);
+    // 基準を読み切れなければ、読めなかった記録は消えても見えない。 ふだんの PR では、形の誤りを
+    // 許す——schema を変えたあとに前の版を読むと、正しかった記録も今の形には合わない。
+    let missed = if switching {
+        &old.problems
+    } else {
+        &old.unreadable
+    };
+    for p in missed {
+        rep.error_code(
+            "meta.baseline-unavailable",
+            format!("比較の基準を読み切れない: {p}"),
+        );
+    }
     if !switching {
         check_losses(old, new, &was, &now, replaced, rep);
         return false;
@@ -129,13 +153,6 @@ pub(super) fn check_transition(
 
     let none = Renames::default();
     let map = renames.unwrap_or(&none);
-    // 基準を読み切れなければ、読めなかった記録は消えても見えない。
-    for p in &old.problems {
-        rep.error_code(
-            "meta.baseline-unavailable",
-            format!("比較の基準を読み切れない: {p}"),
-        );
-    }
     if was.is_empty() || old.fsl.is_empty() {
         rep.error_code(
             "meta.nothing-compared",
@@ -197,7 +214,9 @@ fn check_losses(
         .collect();
     let mut gone: Vec<&str> = Vec::new();
     for (id, item) in was {
-        if now.contains_key(id) || replaced.contains(id) || removed.contains(id) {
+        // `removes_requirements` で取り除けるのは技術要件だけ。 判断や問いを書いても消せない。
+        let allowed = is_requirement(item.schema) && removed.contains(id);
+        if now.contains_key(id) || replaced.contains(id) || allowed {
             continue;
         }
         let how = if KEPT_SCHEMAS.contains(&item.schema) {
@@ -304,7 +323,25 @@ fn check_records(
     }
 }
 
-/// meta と FSL のファイルが残っているか。 FSL の本文と、収集ファイルの直下の欄も突き合わせる。
+/// meta と仕様のファイルのうち、本文を突き合わせないもの。 残っていることだけを見る。
+///
+/// - 文書（`.md`）: 置き場所が変わると相対リンクの深さが変わり、説明は人が直す。 引用の並びと、
+///   違うファイルの一覧は [`check_citations`] が出す
+/// - ID 規約: FSL の宣言から作る。 宣言が増えれば正しく変わる。 合っているかは
+///   `meta.id-policy-stale` が見る
+fn is_uncompared(rel: &str) -> bool {
+    rel.ends_with(".md") || rel == format!("{MOVED_SPEC_DIR}/{ID_POLICY_FILE}")
+}
+
+/// meta と仕様のファイルか。
+fn is_contract(rel: &str) -> bool {
+    [META_DIR, SPEC_DIR]
+        .iter()
+        .any(|dir| rel.strip_prefix(dir).is_some_and(|r| r.starts_with('/')))
+}
+
+/// meta と仕様のファイルが残っているか。 記録でないものの本文と、収集ファイルの直下の欄も
+/// 突き合わせる。
 fn check_files(
     old: &Version<'_>,
     new: &Version<'_>,
@@ -367,7 +404,7 @@ fn check_files(
             rep.error_code("meta.file-lost", format!("{rel} が切り替えで消えた"));
             continue;
         };
-        if !rel.ends_with(".fsl") {
+        if is_uncompared(&rel) {
             continue;
         }
         let read = |v: &Version<'_>, rel: &str| v.view.read(rel).ok().flatten();
@@ -375,18 +412,11 @@ fn check_files(
             rep.error_code("meta.file-lost", format!("{rel} を読んで比べられない"));
             continue;
         };
-        let (a, b) = (same(&a), flatten_paths(&b));
-        if a != b {
-            let line = a
-                .lines()
-                .zip(b.lines())
-                .position(|(x, y)| x != y)
-                .unwrap_or_else(|| a.lines().count().min(b.lines().count()))
-                + 1;
+        if let Some(line) = first_difference(&same(&a), &flatten_paths(&b)) {
             rep.error_at(
-                "meta.fsl-changed",
+                "meta.spec-changed",
                 Some(Location::new(to, Some(line))),
-                format!("{to}:{line}: FSL の本文が切り替えの前（{rel}）と違う"),
+                format!("{to}:{line}: 本文が切り替えの前（{rel}）と違う"),
             );
         }
     }
@@ -446,8 +476,11 @@ fn collect_strings(v: &toml::Value, out: &mut Vec<String>) {
 
 /// 本文の引用が、付け直したあとの同じ記録を指しているか。 突き合わせた引用とファイルの数を返す。
 ///
-/// 実在する別の ID に化けた引用は、参照の検査を通ってしまう。 前の版の引用の数だけ、写した先の
-/// ID が同じファイルにあることを確かめる。 足された引用は見ない。
+/// 実在する別の ID に化けた引用は、参照の検査を通ってしまう。 前の版の引用が、写した先の ID で、
+/// 同じファイルに同じ順で残っていることを確かめる。 足された引用は許す。
+///
+/// 本文を突き合わせていないファイルは、違うものを知らせる。 落とさないのは、生成物の作り直しや、
+/// 人の言い換えが混ざりうるため。
 fn check_citations(
     old: &Version<'_>,
     new: &Version<'_>,
@@ -455,45 +488,66 @@ fn check_citations(
     same: &impl Fn(&str) -> String,
     rep: &mut Report,
 ) -> (usize, usize) {
-    let after: BTreeMap<String, String> = new
-        .view
-        .walk("")
+    // 版から読むと、symlink は指す先のパスだけを本文に持つ。 作業ツリーの側はそれを辿らないので、
+    // どちらにもあるものだけを比べる（消えたことは、引用を持つものについて言う）。
+    let after: BTreeMap<String, String> = scanned_files(new.view, ScanScope::All)
         .into_iter()
         .map(|rel| (flatten_paths(&rel), rel))
         .collect();
-    let rels: Vec<String> = old
-        .view
-        .walk("")
+    let rels: Vec<String> = scanned_files(old.view, ScanScope::All)
         .into_iter()
-        .filter(|rel| is_scanned(Path::new(rel), IdForms::Both))
-        // 索引は作り直す。 例示を持つ文書は書き換えない。
+        // 索引は ID の順に並ぶので、付け直すと並びが変わる。 作り直したものと合うかは
+        // `index-decisions --check` が見る。 例示を持つ文書は書き換えない。
         .filter(|rel| !rel.ends_with("/decisions/README.md") && !keeps_legacy_samples(rel))
         .collect();
     let mut cited = 0;
     let mut documents = 0;
-    let mut missing: Vec<&str> = Vec::new();
+    let mut differing: Vec<String> = Vec::new();
     for (rel, text) in rels.iter().zip(old.view.read_many(&rels)) {
-        let Ok(Some(text)) = text else { continue };
-        let want = count_ids(&text, |id| map.follow(id).to_owned());
-        if want.is_empty() {
-            continue;
-        }
+        let text = match text {
+            Ok(Some(text)) => text,
+            // 本文として読めないものは、ID を引いていない。
+            Err(ViewError::NotUtf8(_)) => continue,
+            Ok(None) | Err(_) => {
+                rep.error_code(
+                    "meta.baseline-unavailable",
+                    format!("比較の基準を読み切れない: {rel}: 読めない"),
+                );
+                continue;
+            }
+        };
+        let want: Vec<String> = cited_ids(&text)
+            .into_iter()
+            .map(|id| map.follow(&id).to_owned())
+            .collect();
         let Some(to) = after.get(&same(rel)) else {
-            // meta と FSL のファイルは `check_files` が見る。
-            if !rel.starts_with("meta/") && !rel.starts_with("specs/") {
-                missing.push(rel);
+            // meta と仕様のファイルは `check_files` が見る。
+            if !want.is_empty() && !is_contract(rel) {
+                rep.error_code(
+                    "meta.file-lost",
+                    format!("引用を持つ {rel} が切り替えで消えた。 切り替えの PR では消さない"),
+                );
             }
             continue;
         };
+        let now = new.view.read(to).ok().flatten().unwrap_or_default();
+        let differs = first_difference(&same(&text), &flatten_paths(&now));
+        if let Some(line) = differs
+            && (!is_contract(rel) || is_uncompared(rel))
+        {
+            differing.push(format!("{to}:{line}"));
+        }
+        if want.is_empty() {
+            continue;
+        }
         documents += 1;
-        let have = match new.view.read(to) {
-            Ok(Some(text)) => count_ids(&text, str::to_owned),
-            _ => BTreeMap::new(),
-        };
-        for (id, n) in want {
-            cited += n;
-            let found = have.get(&id).copied().unwrap_or(0);
+        cited += want.len();
+        let have = cited_ids(&now);
+        let mut lost = false;
+        for (id, n) in count(&want) {
+            let found = have.iter().filter(|h| *h == id).count();
             if found < n {
+                lost = true;
                 rep.error_at(
                     "meta.citation-lost",
                     Some(Location::new(to, None)),
@@ -501,24 +555,59 @@ fn check_citations(
                 );
             }
         }
+        // 同じファイルの中で引用が入れ替わると、件数では見えない。
+        if !lost && let Some(id) = first_out_of_order(&want, &have) {
+            rep.error_at(
+                "meta.citation-moved",
+                Some(Location::new(to, differs)),
+                format!(
+                    "{to}: 引用の並びが切り替えの前と違う。 `{id}` への引用が、前と同じ順では見つからない（本文が最初に違うのは {} 行目）",
+                    differs.unwrap_or(1)
+                ),
+            );
+        }
     }
-    if !missing.is_empty() {
+    if !differing.is_empty() {
         rep.note_code(
             "meta.transition",
             format!(
-                "引用を持つファイルが {} 個消えた: {}",
-                missing.len(),
-                missing.join(", ")
+                "ID と置き場所の書き換えだけでは説明できない差があるファイル {} 個（最初に違う行）。 人が読む: {}",
+                differing.len(),
+                differing.join(", ")
             ),
         );
     }
     (cited, documents)
 }
 
-fn count_ids(text: &str, to: impl Fn(&str) -> String) -> BTreeMap<String, usize> {
+/// 最初に違う行（1始まり）。 改行の種類は見ない。
+fn first_difference(a: &str, b: &str) -> Option<usize> {
+    if a.lines().eq(b.lines()) {
+        return None;
+    }
+    let same = a.lines().zip(b.lines()).take_while(|(x, y)| x == y).count();
+    Some(same + 1)
+}
+
+/// 本文が引く ID を、書かれた順に。
+fn cited_ids(text: &str) -> Vec<String> {
+    text.lines()
+        .flat_map(|l| id_tokens(l, IdForms::Both))
+        .collect()
+}
+
+fn count(ids: &[String]) -> BTreeMap<&str, usize> {
     let mut out = BTreeMap::new();
-    for id in text.lines().flat_map(|l| id_tokens(l, IdForms::Both)) {
-        *out.entry(to(&id)).or_default() += 1;
+    for id in ids {
+        *out.entry(id.as_str()).or_default() += 1;
     }
     out
+}
+
+/// `want` を、間に別のものが挟まるのは許して、`have` の中に順にたどる。 最初に見つからないもの。
+fn first_out_of_order<'w>(want: &'w [String], have: &[String]) -> Option<&'w str> {
+    let mut rest = have.iter();
+    want.iter()
+        .find(|id| !rest.any(|h| h == *id))
+        .map(String::as_str)
 }

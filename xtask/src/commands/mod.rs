@@ -1,4 +1,4 @@
-//! 合否を主にしないコマンド。 ID の払い出し、判断記録の索引、要件の書き出し、
+//! 合否を主にしないコマンド。 ID の払い出し、判断記録と FSL の ID の索引、要件の書き出し、
 //! 変更が触れた契約の案内、検証の view（`portfolio`・`design-debt`、D07c）。
 //! 1コマンド1ファイル。
 //!
@@ -7,6 +7,7 @@
 mod design_debt;
 mod dump_requirements;
 mod index_decisions;
+mod index_fsl_ids;
 mod new_id;
 mod next_id;
 mod portfolio;
@@ -14,8 +15,9 @@ mod touched;
 
 pub(crate) use design_debt::design_debt;
 pub(crate) use dump_requirements::dump_requirements;
-pub(crate) use index_decisions::index_decisions;
-pub(crate) use new_id::new_id;
+pub(crate) use index_decisions::{DECISION_INDEXES, decision_index, index_decisions};
+pub(crate) use index_fsl_ids::index_fsl_ids;
+pub(crate) use new_id::{entropy, generate, new_id, taken_opaques};
 pub(crate) use next_id::next_id;
 pub(crate) use portfolio::portfolio;
 pub(crate) use touched::touched;
