@@ -17,5 +17,5 @@ supports_requirements = [
 ]
 open_items = [
   '前処理の各工程が未実測（DEC-PLT-010）',
-  '全件再推定との競合',
+  '全件再推定との競合（順番と lane は TR-SYN-34 と DEC-PLT-051 が決めた。 録音中に始めてよいかは未決）',
 ]
