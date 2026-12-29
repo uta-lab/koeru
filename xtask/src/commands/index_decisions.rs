@@ -5,13 +5,17 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use crate::diagnostic::Report;
-use crate::knowledge::{Entry, str_of, with_schema};
+use crate::knowledge::{Entry, record_dir, str_of, with_schema};
 
-/// 判断記録の索引。`index-decisions` が書く。
+/// 判断記録の索引。`index-decisions` が、判断と同じディレクトリに書く。 後ろは `meta/knowledge/`
+/// へ移したあとの場所（`DEC-PLT-050`）。
 ///
 /// 中身は全判断の一覧なので、1件足すと差分がそこら中の ID を引く。
 /// 人が書いた引用ではないので、変更が触れた契約を数えるときは外す。
-pub(crate) const DECISION_INDEX: &str = "meta/decisions/README.md";
+pub(crate) const DECISION_INDEXES: &[&str] = &[
+    "meta/decisions/README.md",
+    "meta/knowledge/decisions/README.md",
+];
 
 /// 判断記録の索引を作る。
 ///
@@ -33,18 +37,21 @@ pub(crate) fn index_decisions(
         rows.push((id, g("constraint_label"), g("title"), g("status")));
     }
     rows.sort();
+    let dir = record_dir(root, entries, "decision").unwrap_or_else(|| "meta/decisions".to_owned());
+    // 規律は `meta/README.md` が持つ。 索引から見た段の数は、置き場所の深さで決まる。
+    let readme = format!("{}README.md", "../".repeat(dir.matches('/').count()));
 
     // 行継続（`\` 改行）で書かない。 続けた行の字下げがそのまま文字列に入り、
     // Markdown が9スペース分をコードブロックとして読む——説明も表の見出しも
     // コードとして描かれ、表が組まれない。生の文字列で、字下げせずに書く。
-    let mut out = String::from(
+    let mut out = format!(
         r"# 判断記録の索引
 
 `schema = 'decision'` のファイルの一覧。この索引は手で書かない。
-`cargo xtask index-decisions` が `meta/decisions/*.toml` から作る。
+`cargo xtask index-decisions` が `{dir}/*.toml` から作る。
 中身を直すのは各 TOML 側で、索引は作り直す。
 
-読み方と規律は [../README.md](../README.md)。置き換えの関係（`supersedes` /
+読み方と規律は [{readme}]({readme})。置き換えの関係（`supersedes` /
 `superseded_by` / `status = 'superseded'`）は `cargo xtask check-meta` が双方向で検査する。
 
 | ID | 何についての判断か | 決めたこと | 状態 |
@@ -58,14 +65,14 @@ pub(crate) fn index_decisions(
     }
     out.push_str(&format!("\n{} 件。\n", rows.len()));
 
-    let dest = root.join(DECISION_INDEX);
+    let index = format!("{dir}/README.md");
+    let dest = root.join(&index);
     let current = fs::read_to_string(&dest).unwrap_or_default();
     if check {
         if current != out {
-            rep.error(
-                format!("{DECISION_INDEX} が古い。`cargo xtask index-decisions` で作り直す")
-                    .to_owned(),
-            );
+            rep.error(format!(
+                "{index} が古い。`cargo xtask index-decisions` で作り直す"
+            ));
         }
         rep.note(format!("判断記録 {} 件", rows.len()));
         return rep.finish("index-decisions");

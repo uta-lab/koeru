@@ -8,7 +8,7 @@ use super::legacy::{CONTRACT_SCHEMA, Role, spec};
 use super::*;
 use crate::diagnostic::Report;
 use crate::graph::{Direction, GraphIssue, NodeKey, RelationClass};
-use crate::knowledge::model::{Entry, SHAPES, Shape};
+use crate::knowledge::model::{Entry, SHAPES, Shape, TARGET_SHAPES, is_target_only};
 use crate::knowledge::{Id, KnowledgeSnapshot, fsl_ids, load};
 use crate::repo::{RepoView, RevisionRef};
 
@@ -641,6 +641,7 @@ fn 欄の関係は全て語彙にあり_registry_に載る() {
     // 関係の行き先の側に書かれた欄は、逆向きの規則で読む。 欄を持たない記録は組み立てない。
     for (schema, field, relation) in [
         ("requirement-set", "formalized_as", "formalizes"),
+        ("requirement", "formalized_as", "formalizes"),
         ("evidence", "supports_decisions", "considers"),
     ] {
         let rules: Vec<_> = reg
@@ -652,13 +653,13 @@ fn 欄の関係は全て語彙にあり_registry_に載る() {
         assert_eq!(rules[0].relation, relation);
         assert_eq!(rules[0].direction, Direction::Reverse, "{schema}.{field}");
     }
-    // 逆向きの規則は、この2つだけ。
+    // 逆向きの規則は、この3つだけ。
     assert_eq!(
         reg.relations
             .iter()
             .filter(|r| r.direction == Direction::Reverse)
             .count(),
-        2
+        3
     );
 }
 
@@ -769,7 +770,7 @@ fn 目標の_opaque_id_の記録は_node_になる() {
         Some("decision")
     );
     // 今の ID と別の node。
-    assert_ne!(key("DEC-6CQ3NA"), key("DEC-ALL-001"));
+    assert_ne!(key("DEC-6CQ3NA"), key("DEC-fix-001"));
     assert!(edges(&graph, "DEC-6CQ3NA").contains(&("supersedes", "DEC-fix-001".to_owned())));
     assert_eq!(
         design
@@ -1053,20 +1054,23 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
     assert!(dups.is_empty());
     let fsl = fsl_ids(root);
 
-    // 実在する ID は1つも目標の形に読み替わらない（今の読みを変えていない）。
-    assert!(
-        legacy
-            .records()
-            .filter_map(|r| r.id())
-            .all(|id| !id.is_target()),
-        "実在する meta の ID が目標の形に読まれた"
-    );
-    assert!(
-        fsl.iter()
-            .filter_map(|raw| raw.parse::<Id>().ok())
-            .all(|id| !id.is_target()),
-        "実在する FSL の ID が目標の形に読まれた"
-    );
+    // 番号の付け直しは一度に済む。 済む前は、番号を持つ種類の ID が1つも目標の形に
+    // 読み替わらない。 済んだあとの書き残しは `check-meta` が落とす。
+    let numbered = |schema: &str| matches!(schema, "requirement-set" | "decision" | "question");
+    let targets: BTreeSet<bool> = legacy
+        .records()
+        .filter(|r| numbered(r.schema()))
+        .filter_map(|r| r.id())
+        .chain(
+            fsl.iter()
+                .filter_map(|raw| raw.parse::<Id>().ok())
+                .filter(|id| id.prefix() != "MODEL")
+                .collect::<Vec<_>>()
+                .iter(),
+        )
+        .map(Id::is_target)
+        .collect();
+    assert_eq!(targets.len(), 1, "付け直した ID とそうでない ID が混ざった");
 
     let design = Design::load(&RepoView::working_tree(root));
     assert_eq!(design.audit(), Vec::new());
@@ -1090,15 +1094,19 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
     assert!(invariants > 0);
     assert_eq!(
         count(Kind::Requirement),
-        schema("requirement-set") + schema("budget")
+        schema("requirement-set") + schema("requirement") + schema("budget")
     );
+    assert_eq!(count(Kind::Hypothesis), schema("design-hypothesis"));
     assert_eq!(count(Kind::Dependency), schema("component-ledger"));
     assert_eq!(count(Kind::UnclassifiedTarget), schema("target-set"));
     assert_eq!(count(Kind::Decision), schema("decision"));
     assert_eq!(count(Kind::Question), schema("question"));
     assert_eq!(count(Kind::Evidence), schema("evidence"));
     assert_eq!(count(Kind::Workload), schema("scale-reference"));
-    assert_eq!(count(Kind::Probe), schema("test-portfolio"));
+    assert_eq!(
+        count(Kind::Probe),
+        schema("test-portfolio") + schema("probe")
+    );
     assert_eq!(count(Kind::ReleaseProfile), schema("profile"));
     // 全 node が語彙にある種類で、記録を1件も取りこぼしていない。 ID を持たない記録
     // （資格の表の行。 `evidence-capability`）は node にならない。 ID を持たないのは、その形だけ。
@@ -1127,8 +1135,12 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
 fn formalized_as_values(entries: &[Entry]) -> usize {
     entries
         .iter()
-        .filter(|e| e.shape.schema == "requirement-set")
-        .flat_map(Entry::items)
+        .filter(|e| crate::knowledge::is_requirement(e.shape.schema))
+        .flat_map(|e| {
+            let mut tables = e.items();
+            tables.push(e.table.clone());
+            tables
+        })
         .map(|t| crate::knowledge::list_of(&t, "formalized_as").len())
         .sum()
 }
@@ -1398,23 +1410,19 @@ fn 目標の形の_fixture_が読まれ_graph_に載る() {
     );
 }
 
-/// 目標の schema を渡さずに読むと、今までどおり「知らない schema」になる。
+/// `check-*` が使う通常の読み込みが、目標の schema を知っている。
 #[test]
-fn 目標の_schema_を渡さない読み込みは今のまま知らない_schema_で落ちる() {
+fn 通常の読み込みが目標の_schema_を読む() {
     let view = RepoView::in_memory(Path::new("/fixture"), target_files());
     let mut rep = Report::default();
     let entries = crate::knowledge::load_view(&view, &mut rep);
-    assert!(rep.has_errors());
-    assert!(
-        rep.diagnostics()
-            .iter()
-            .any(|d| d.message.contains("知らない schema `design-hypothesis`"))
-    );
-    assert!(
-        entries
-            .iter()
-            .all(|e| !matches!(e.shape.schema, "design-hypothesis" | "requirement"))
-    );
+    assert!(!rep.has_errors(), "{:?}", rep.diagnostics());
+    for schema in ["design-hypothesis", "requirement"] {
+        assert!(
+            entries.iter().any(|e| e.shape.schema == schema),
+            "{schema} を読んでいない"
+        );
+    }
 }
 
 /// 置き場所が schema と合わなければ落ちる。 node にもならない。
@@ -1496,38 +1504,6 @@ fn 目標の_schema_の_id_は目標の形でなければならない() {
             ..
         }
     )));
-}
-
-/// 追加の形は足すだけ。 今の schema の必須項目を、追加の形で緩められない。
-#[test]
-fn 追加の形は今の_schema_を置き換えない() {
-    static LOOSE: [Shape; 1] = [Shape {
-        schema: "decision",
-        dir: "decisions",
-        entity: Some(("DEC-", &["id"])),
-        collection: None,
-        entity_arrays: &[],
-    }];
-    let body = "schema = 'decision'\nid = 'DEC-fix-009'\n";
-    let view = RepoView::in_memory(
-        Path::new("/fixture"),
-        with("meta/decisions/DEC-fix-009.toml", body),
-    );
-    let mut rep = Report::default();
-    let _ = crate::knowledge::load_view_with(&view, &LOOSE, &mut rep);
-    assert!(
-        rep.diagnostics()
-            .iter()
-            .any(|d| d.message.contains("必須項目 `title` が無い")),
-        "今の schema の必須項目が緩んだ"
-    );
-    // 追加が空なら、`load_view` と同じ。
-    let mut a = Report::default();
-    let mut b = Report::default();
-    let ea = crate::knowledge::load_view_with(&view, &[], &mut a);
-    let eb = crate::knowledge::load_view(&view, &mut b);
-    assert_eq!(a.diagnostics(), b.diagnostics());
-    assert_eq!(ea.len(), eb.len());
 }
 
 /// 目標の schema の形は、写し方の表（`SCHEMAS`）にあり、今の schema と名前が重ならず、

@@ -14,6 +14,44 @@ pub(crate) use view::{Rename, RepoView, RevisionRef, ViewError, diff_files};
 
 pub(crate) const META_DIR: &str = "meta";
 pub(crate) const SPEC_DIR: &str = "specs";
+/// D08 で `specs/` が移る先（`DEC-PLT-050`）。
+pub(crate) const MOVED_SPEC_DIR: &str = "meta/specs";
+
+/// この版の FSL と SDL の置き場所。 移す前の版と移した後の版を比べるので、版ごとに決める。
+///
+/// 両方に中身があるときは、読み込み（`knowledge::load_view`）が落とす。
+pub(crate) fn spec_dir(view: &RepoView) -> &'static str {
+    if has_spec_sources(view, MOVED_SPEC_DIR) {
+        MOVED_SPEC_DIR
+    } else {
+        SPEC_DIR
+    }
+}
+
+/// `dir` の下に、xtask が読む仕様のファイルがあるか。 移したあとに残る空のディレクトリや
+/// `.DS_Store` を、置き場所と取り違えない。
+pub(crate) fn has_spec_sources(view: &RepoView, dir: &str) -> bool {
+    view.walk(dir).iter().any(|rel| {
+        Path::new(rel)
+            .extension()
+            .is_some_and(|x| x == "fsl" || x == "toml" || x == "graphql")
+    })
+}
+
+/// `rel` が meta の記録のファイルか。
+///
+/// `meta/specs/` へ移った FSL の manifest（`fsl-*.toml`）と能力の表（`application/`）は、
+/// meta の `schema` を名乗らない。 それ以外の TOML が `meta/specs/` にあれば記録として読む
+/// ——置き間違えた記録を、読まないまま通さないため。
+pub(crate) fn is_meta_record(rel: &str) -> bool {
+    let Some(inside) = rel.strip_prefix("meta/") else {
+        return false;
+    };
+    let is_manifest = inside.strip_prefix("specs/").is_some_and(|name| {
+        name.starts_with("application/") || (name.starts_with("fsl-") && !name.contains('/'))
+    });
+    rel.ends_with(".toml") && !is_manifest
+}
 
 /// ID の正本が無いディレクトリ。走査からも変更の集計からも外す。
 ///
@@ -43,7 +81,10 @@ pub(crate) const SKIPPED_DIRS: &[&str] = &[
 pub(crate) fn repo_root() -> Result<PathBuf, String> {
     let mut dir = std::env::current_dir().map_err(|e| e.to_string())?;
     loop {
-        if dir.join(META_DIR).is_dir() && dir.join(SPEC_DIR).is_dir() {
+        let has_specs = [SPEC_DIR, MOVED_SPEC_DIR]
+            .iter()
+            .any(|specs| dir.join(specs).is_dir());
+        if dir.join(META_DIR).is_dir() && has_specs {
             return Ok(dir);
         }
         if !dir.pop() {

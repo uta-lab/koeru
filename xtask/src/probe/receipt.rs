@@ -893,7 +893,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
     fn probe(min: u64, manual: u64) -> ProbeDefinition {
         ProbeDefinition {
-            id: "SUITE-X-001".into(),
+            id: "SUITE-fix-001".into(),
             runner: "cargo".into(),
             package: "p".into(),
             target: "lib".into(),

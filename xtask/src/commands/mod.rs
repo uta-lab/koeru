@@ -7,6 +7,7 @@
 mod design_debt;
 mod dump_requirements;
 mod index_decisions;
+mod new_id;
 mod next_id;
 mod portfolio;
 mod touched;
@@ -14,6 +15,7 @@ mod touched;
 pub(crate) use design_debt::design_debt;
 pub(crate) use dump_requirements::dump_requirements;
 pub(crate) use index_decisions::index_decisions;
+pub(crate) use new_id::new_id;
 pub(crate) use next_id::next_id;
 pub(crate) use portfolio::portfolio;
 pub(crate) use touched::touched;
