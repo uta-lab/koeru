@@ -131,8 +131,8 @@ impl Tally {
             })
             .collect();
         // `max_by_key` は同点なら最後を返す。 今の `check-budgets` の山の選び方と同じ。
-        let peak = modes.iter().max_by_key(|m| m.total).map_or_else(
-            || Peak {
+        let peak = modes.iter().max_by_key(|m| m.total).map_or(
+            Peak {
                 mode: None,
                 total: common,
             },
