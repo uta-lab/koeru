@@ -2,7 +2,7 @@
 //!
 //! 何を入れ、何と突き合わせて読み戻すかを決める。 ZIP の符号化と読み戻しの手順は
 //! `koeru-formats` の [`koeru_formats::archive`] が持ち、ファイルを開いて書くのは
-//! 呼び出し側（`koeru-app` の `export_io`）。 ここはファイルにも ZIP にも触らない
+//! 呼び出し側（`koeru-runtime` の `exporting`）。 ここはファイルにも ZIP にも触らない
 //! （`tests/purity.rs`）。
 //!
 //! エントリ名は [`crate::tree`] が組み立てたものをそのまま使い、ディレクトリを

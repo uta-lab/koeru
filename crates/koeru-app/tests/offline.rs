@@ -69,6 +69,7 @@ fn 自分のコードがhttpクライアントを呼ばない() {
         "koeru-core",
         "koeru-synth",
         "koeru-audio",
+        "koeru-runtime",
         "koeru-app",
     ] {
         let src = root.join("crates").join(crate_name).join("src");
@@ -164,6 +165,7 @@ fn 合成の経路に外部プロセスの起動が無い() {
         "koeru-core",
         "koeru-synth",
         "koeru-audio",
+        "koeru-runtime",
         "koeru-app",
     ] {
         let src = root.join("crates").join(crate_name).join("src");
