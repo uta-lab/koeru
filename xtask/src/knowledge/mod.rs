@@ -13,7 +13,7 @@ mod refs;
 mod snapshot;
 
 pub(crate) use fsl::{fsl_ids, fsl_sites};
-pub(crate) use ids::{Id, is_renumbered, is_sample_opaque};
+pub(crate) use ids::{Id, OPAQUE_LEN, TARGET_PREFIXES, is_renumbered, is_sample_opaque};
 pub(crate) use load::{load, load_view};
 pub(crate) use model::{
     Entry, id_index, is_requirement, is_target_only, list_of, record_dir, requirements, str_of,

@@ -379,7 +379,7 @@ const VALID: &[(&str, &str)] = &[
 const USAGE: &[&str] = &[
     "使い方: cargo xtask <check-meta|check-budgets|check-coverage",
     "  check-references|check-profile <ID>",
-    "  index-decisions|next-id <接頭辞>|dump-requirements",
+    "  index-decisions|next-id <接頭辞>|new-id <接頭辞>|dump-requirements",
     "  touched [<base>]",
     "  context --root <ID|パス>... [--at <rev>] [--from <rev>] [--format md|json] [--budget <n>]",
     "  check-portfolio|test-receipt [--runner cargo|bun]",
@@ -3227,4 +3227,41 @@ fn 付け直したあとの_touched_と_context_は_opaque_の引用を引く() 
         items.iter().any(|i| i["id"] == ids("REQ-tgt001")),
         "{run:?}"
     );
+}
+
+/// 付け直す前は番号を、付け直したあとは opaque を払い出す。
+#[test]
+fn new_id_は使える接頭辞だけに_opaque_を払い出す() {
+    let fx = Stage::Renumbered.fixture("new-id");
+    let run = fx.run(&["new-id", "DEC"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    let id = run.stdout.lines().next().unwrap_or_default();
+    let opaque = id.strip_prefix("DEC-").unwrap_or_default();
+    assert!(
+        opaque.len() == 6
+            && opaque
+                .chars()
+                .all(|c| "0123456789ABCDEFGHJKMNPQRSTVWXYZ".contains(c)),
+        "{run:?}"
+    );
+
+    let run = fx.run(&["new-id", "TR"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`TR` は opaque の ID を持たない");
+    fx.run(&["new-id"])
+        .expect(1, &[], &["使い方: cargo xtask new-id <接頭辞>   例: DEC"]);
+
+    // 番号の払い出しは、付け直した種類では断る。 付け直さない種類では変わらない。
+    let run = fx.run(&["next-id", "TR-fix"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`cargo xtask new-id REQ` を使う");
+    let run = fx.run(&["next-id", "CMP"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "CMP-003");
+
+    // 付け直す前の版では、番号を採るよう言う。
+    let fx = Fixture::valid("new-id-legacy");
+    let run = fx.run(&["new-id", "DEC"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "`DEC` の付け直しはまだ済んでいない");
 }
