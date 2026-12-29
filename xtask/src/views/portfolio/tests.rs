@@ -89,7 +89,7 @@ fn reasons_of(p: &Portfolio, probe: &str, platform: &str, backend: &str) -> Vec<
 
 #[test]
 fn 受領証が無ければ作れる環境のセルは_missing_で作れない組は_not_applicable() {
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[]);
     // platforms × backends の6個。
     assert_eq!(p.summary().cells, 6);
     for (platform, backend) in [
@@ -98,7 +98,7 @@ fn 受領証が無ければ作れる環境のセルは_missing_で作れない�
         ("windows", "unsupported"),
     ] {
         assert_eq!(
-            state_of(&p, "SUITE-X-001", platform, backend),
+            state_of(&p, "SUITE-fix-001", platform, backend),
             CellState::Missing
         );
     }
@@ -110,7 +110,7 @@ fn 受領証が無ければ作れる環境のセルは_missing_で作れない�
         ("macos", "unsupported"),
     ] {
         assert_eq!(
-            state_of(&p, "SUITE-X-001", platform, backend),
+            state_of(&p, "SUITE-fix-001", platform, backend),
             CellState::NotApplicable
         );
     }
@@ -120,20 +120,20 @@ fn 受領証が無ければ作れる環境のセルは_missing_で作れない�
 
 #[test]
 fn 求めない組でも届いた受領証は判定する() {
-    let mut zero = passed("SUITE-X-001", "macos", "unsupported");
+    let mut zero = passed("SUITE-fix-001", "macos", "unsupported");
     zero.actual_work = 0;
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[seen("a.json", zero)]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[seen("a.json", zero)]);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "unsupported"),
+        state_of(&p, "SUITE-fix-001", "macos", "unsupported"),
         CellState::Insufficient
     );
     assert!(p.unplaced.is_empty());
 
-    let mut failed = passed("SUITE-X-001", "macos", "unsupported");
+    let mut failed = passed("SUITE-fix-001", "macos", "unsupported");
     failed.status = Status::Failed;
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[seen("a.json", failed)]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[seen("a.json", failed)]);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "unsupported"),
+        state_of(&p, "SUITE-fix-001", "macos", "unsupported"),
         CellState::Failed
     );
 }
@@ -141,11 +141,11 @@ fn 求めない組でも届いた受領証は判定する() {
 #[test]
 fn 通って仕事をして床を満たした受領証だけが合格() {
     let p = Portfolio::build(
-        &[everywhere("SUITE-X-001")],
-        &[seen("a.json", passed("SUITE-X-001", "macos", "native"))],
+        &[everywhere("SUITE-fix-001")],
+        &[seen("a.json", passed("SUITE-fix-001", "macos", "native"))],
     );
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "native"),
+        state_of(&p, "SUITE-fix-001", "macos", "native"),
         CellState::Passed
     );
     let cell = p
@@ -163,14 +163,14 @@ fn 通って仕事をして床を満たした受領証だけが合格() {
 
 #[test]
 fn 落ちた受領証は_failed() {
-    let mut r = passed("SUITE-X-001", "linux", "unsupported");
+    let mut r = passed("SUITE-fix-001", "linux", "unsupported");
     r.status = Status::Failed;
     r.counts.failed = 2;
     r.counts.passed = 3;
     r.problems = vec!["2 件が失敗した".into()];
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[seen("l.json", r)]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[seen("l.json", r)]);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "linux", "unsupported"),
+        state_of(&p, "SUITE-fix-001", "linux", "unsupported"),
         CellState::Failed
     );
 }
@@ -182,16 +182,16 @@ fn 走らせなかった_native_は_skipped_で合格に数えない() {
         Status::NotRun(NotRunReason::MissingPrerequisite),
         Status::NotRun(NotRunReason::BuildFailed),
     ] {
-        let mut r = passed("SUITE-X-001", "macos", "native");
+        let mut r = passed("SUITE-fix-001", "macos", "native");
         r.status = status;
         r.counts = Counts::default();
         r.actual_work = 0;
         let p = Portfolio::build(
-            &[probe("SUITE-X-001", &["macos"], &["native"], true)],
+            &[probe("SUITE-fix-001", &["macos"], &["native"], true)],
             &[seen("m.json", r)],
         );
         assert_eq!(
-            state_of(&p, "SUITE-X-001", "macos", "native"),
+            state_of(&p, "SUITE-fix-001", "macos", "native"),
             CellState::Skipped,
             "{status:?}"
         );
@@ -201,7 +201,7 @@ fn 走らせなかった_native_は_skipped_で合格に数えない() {
 
 #[test]
 fn 実際の仕事が0件の合格は合格に数えない() {
-    let mut r = passed("SUITE-X-001", "macos", "native");
+    let mut r = passed("SUITE-fix-001", "macos", "native");
     r.counts = Counts {
         discovered: 4,
         passed: 0,
@@ -209,13 +209,13 @@ fn 実際の仕事が0件の合格は合格に数えない() {
         ignored: 4,
     };
     r.actual_work = 0;
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[seen("m.json", r)]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[seen("m.json", r)]);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "native"),
+        state_of(&p, "SUITE-fix-001", "macos", "native"),
         CellState::Insufficient
     );
     assert_eq!(
-        reasons_of(&p, "SUITE-X-001", "macos", "native"),
+        reasons_of(&p, "SUITE-fix-001", "macos", "native"),
         vec![Insufficiency::NoActualWork { ignored: 4 }]
     );
     assert_eq!(p.summary().passed, 0);
@@ -223,7 +223,7 @@ fn 実際の仕事が0件の合格は合格に数えない() {
 
 #[test]
 fn 見つけた件数が床に届かない合格は合格に数えない() {
-    let mut r = passed("SUITE-X-001", "macos", "native");
+    let mut r = passed("SUITE-fix-001", "macos", "native");
     // 床は 3 件。 2 件しか見つけず、2 件通った。
     r.counts = Counts {
         discovered: 2,
@@ -232,9 +232,9 @@ fn 見つけた件数が床に届かない合格は合格に数えない() {
         ignored: 0,
     };
     r.actual_work = 2;
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[seen("m.json", r)]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[seen("m.json", r)]);
     assert_eq!(
-        reasons_of(&p, "SUITE-X-001", "macos", "native"),
+        reasons_of(&p, "SUITE-fix-001", "macos", "native"),
         vec![Insufficiency::BelowMinCases {
             discovered: 2,
             executed: 2,
@@ -248,7 +248,7 @@ fn 見つけた件数が床に届かない合格は合格に数えない() {
 #[test]
 fn native_が要る_probe_を_native_でない_backend_で走らせた合格は合格に数えない() {
     let native = probe(
-        "SUITE-X-001",
+        "SUITE-fix-001",
         &["macos", "linux"],
         &["native", "unsupported"],
         true,
@@ -257,41 +257,41 @@ fn native_が要る_probe_を_native_でない_backend_で走らせた合格は�
         std::slice::from_ref(&native),
         &[seen(
             "l.json",
-            passed("SUITE-X-001", "linux", "unsupported"),
+            passed("SUITE-fix-001", "linux", "unsupported"),
         )],
     );
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "linux", "unsupported"),
+        state_of(&p, "SUITE-fix-001", "linux", "unsupported"),
         CellState::Insufficient
     );
     assert_eq!(
-        reasons_of(&p, "SUITE-X-001", "linux", "unsupported"),
+        reasons_of(&p, "SUITE-fix-001", "linux", "unsupported"),
         vec![Insufficiency::NativeRequired]
     );
     // 走らせていなければ、native でない backend の受領証は求めない。
     let p = Portfolio::build(&[native], &[]);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "linux", "unsupported"),
+        state_of(&p, "SUITE-fix-001", "linux", "unsupported"),
         CellState::NotApplicable
     );
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "native"),
+        state_of(&p, "SUITE-fix-001", "macos", "native"),
         CellState::Missing
     );
     // native が macOS にしか無いので、`linux/native` も求めない。
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "linux", "native"),
+        state_of(&p, "SUITE-fix-001", "linux", "native"),
         CellState::NotApplicable
     );
 }
 
 #[test]
 fn 前提が無かったと言う合格は合格に数えない() {
-    let mut r = passed("SUITE-X-001", "macos", "native");
+    let mut r = passed("SUITE-fix-001", "macos", "native");
     r.missing_prerequisites = vec!["fixtures/voice.wav".into(), "models/mfa".into()];
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[seen("m.json", r)]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[seen("m.json", r)]);
     assert_eq!(
-        reasons_of(&p, "SUITE-X-001", "macos", "native"),
+        reasons_of(&p, "SUITE-fix-001", "macos", "native"),
         vec![Insufficiency::MissingPrerequisite(vec![
             "fixtures/voice.wav".into(),
             "models/mfa".into()
@@ -302,13 +302,13 @@ fn 前提が無かったと言う合格は合格に数えない() {
 
 #[test]
 fn 理由は重なって全部出る() {
-    let mut r = passed("SUITE-X-001", "linux", "unsupported");
+    let mut r = passed("SUITE-fix-001", "linux", "unsupported");
     r.counts = Counts::default();
     r.actual_work = 0;
     r.missing_prerequisites = vec!["fixtures/voice.wav".into()];
-    let native = probe("SUITE-X-001", &["linux"], &["unsupported"], true);
+    let native = probe("SUITE-fix-001", &["linux"], &["unsupported"], true);
     let p = Portfolio::build(&[native], &[seen("l.json", r)]);
-    let codes: Vec<&str> = reasons_of(&p, "SUITE-X-001", "linux", "unsupported")
+    let codes: Vec<&str> = reasons_of(&p, "SUITE-fix-001", "linux", "unsupported")
         .iter()
         .map(Insufficiency::code)
         .collect();
@@ -320,11 +320,11 @@ fn 理由は重なって全部出る() {
 
 #[test]
 fn 環境が不明な古い受領証はセルを埋めず_合格にも数えない() {
-    let mut old = passed("SUITE-X-001", "macos", "native");
+    let mut old = passed("SUITE-fix-001", "macos", "native");
     old.environment = None;
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[seen("old.json", old)]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[seen("old.json", old)]);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "native"),
+        state_of(&p, "SUITE-fix-001", "macos", "native"),
         CellState::Missing
     );
     assert_eq!(p.summary().passed, 0);
@@ -336,12 +336,12 @@ fn 環境が不明な古い受領証はセルを埋めず_合格にも数えな�
 
 #[test]
 fn 複数の受領証を重ねると各セルが正しく埋まる() {
-    let probes = [everywhere("SUITE-X-001"), everywhere("SUITE-X-002")];
+    let probes = [everywhere("SUITE-fix-001"), everywhere("SUITE-fix-002")];
     let mac = [
-        seen("mac/cargo.json", passed("SUITE-X-001", "macos", "native")),
+        seen("mac/cargo.json", passed("SUITE-fix-001", "macos", "native")),
         // macOS の native では、X-002 は 0 件で通った。
         seen("mac/cargo.json", {
-            let mut r = passed("SUITE-X-002", "macos", "native");
+            let mut r = passed("SUITE-fix-002", "macos", "native");
             r.counts = Counts::default();
             r.actual_work = 0;
             r
@@ -350,34 +350,34 @@ fn 複数の受領証を重ねると各セルが正しく埋まる() {
     let linux = [
         seen(
             "linux/cargo.json",
-            passed("SUITE-X-001", "linux", "unsupported"),
+            passed("SUITE-fix-001", "linux", "unsupported"),
         ),
         seen(
             "linux/cargo.json",
-            passed("SUITE-X-002", "linux", "unsupported"),
+            passed("SUITE-fix-002", "linux", "unsupported"),
         ),
     ];
     let both: Vec<Observed> = mac.iter().chain(linux.iter()).cloned().collect();
     let p = Portfolio::build(&probes, &both);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "native"),
+        state_of(&p, "SUITE-fix-001", "macos", "native"),
         CellState::Passed
     );
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "linux", "unsupported"),
+        state_of(&p, "SUITE-fix-001", "linux", "unsupported"),
         CellState::Passed
     );
     assert_eq!(
-        state_of(&p, "SUITE-X-002", "macos", "native"),
+        state_of(&p, "SUITE-fix-002", "macos", "native"),
         CellState::Insufficient
     );
     assert_eq!(
-        state_of(&p, "SUITE-X-002", "linux", "unsupported"),
+        state_of(&p, "SUITE-fix-002", "linux", "unsupported"),
         CellState::Passed
     );
     // Windows の artifact は渡していない。
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "windows", "unsupported"),
+        state_of(&p, "SUITE-fix-001", "windows", "unsupported"),
         CellState::Missing
     );
     // 渡す順には依らない。
@@ -389,12 +389,12 @@ fn 複数の受領証を重ねると各セルが正しく埋まる() {
 
 #[test]
 fn 同じセルに複数届けば落ちたものを残し_合格は不足に勝つ() {
-    let probes = [everywhere("SUITE-X-001")];
-    let mut zero = passed("SUITE-X-001", "macos", "native");
+    let probes = [everywhere("SUITE-fix-001")];
+    let mut zero = passed("SUITE-fix-001", "macos", "native");
     zero.counts = Counts::default();
     zero.actual_work = 0;
-    let good = passed("SUITE-X-001", "macos", "native");
-    let mut bad = passed("SUITE-X-001", "macos", "native");
+    let good = passed("SUITE-fix-001", "macos", "native");
+    let mut bad = passed("SUITE-fix-001", "macos", "native");
     bad.status = Status::Failed;
 
     let p = Portfolio::build(
@@ -402,7 +402,7 @@ fn 同じセルに複数届けば落ちたものを残し_合格は不足に勝�
         &[seen("a.json", zero.clone()), seen("b.json", good.clone())],
     );
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "native"),
+        state_of(&p, "SUITE-fix-001", "macos", "native"),
         CellState::Passed
     );
     let p = Portfolio::build(
@@ -414,7 +414,7 @@ fn 同じセルに複数届けば落ちたものを残し_合格は不足に勝�
         ],
     );
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "native"),
+        state_of(&p, "SUITE-fix-001", "macos", "native"),
         CellState::Failed
     );
     let cell = p
@@ -427,18 +427,18 @@ fn 同じセルに複数届けば落ちたものを残し_合格は不足に勝�
 
 #[test]
 fn 登録は対象と言う環境で対象外と言う受領証は合格にも対象外にも数えない() {
-    let mut r = passed("SUITE-X-001", "linux", "unsupported");
+    let mut r = passed("SUITE-fix-001", "linux", "unsupported");
     r.status = Status::NotApplicable;
     r.applies = false;
     r.counts = Counts::default();
     r.actual_work = 0;
-    let p = Portfolio::build(&[everywhere("SUITE-X-001")], &[seen("l.json", r)]);
+    let p = Portfolio::build(&[everywhere("SUITE-fix-001")], &[seen("l.json", r)]);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "linux", "unsupported"),
+        state_of(&p, "SUITE-fix-001", "linux", "unsupported"),
         CellState::Insufficient
     );
     assert_eq!(
-        reasons_of(&p, "SUITE-X-001", "linux", "unsupported"),
+        reasons_of(&p, "SUITE-fix-001", "linux", "unsupported"),
         vec![Insufficiency::ApplicabilityDisagrees]
     );
 }
@@ -446,32 +446,32 @@ fn 登録は対象と言う環境で対象外と言う受領証は合格にも�
 #[test]
 fn 対象外の環境の対象外の受領証は黙って捨てる() {
     // macOS だけの Probe を Linux で走らせると、対象外の受領証が届く。 それは普通。
-    let mut r = passed("SUITE-X-001", "linux", "unsupported");
+    let mut r = passed("SUITE-fix-001", "linux", "unsupported");
     r.status = Status::NotApplicable;
     r.applies = false;
     r.counts = Counts::default();
     r.actual_work = 0;
     let p = Portfolio::build(
-        &[probe("SUITE-X-001", &["macos"], &["native"], true)],
+        &[probe("SUITE-fix-001", &["macos"], &["native"], true)],
         &[seen("l.json", r)],
     );
     assert!(p.unplaced.is_empty());
     assert_eq!(p.summary().cells, 1);
     assert_eq!(
-        state_of(&p, "SUITE-X-001", "macos", "native"),
+        state_of(&p, "SUITE-fix-001", "macos", "native"),
         CellState::Missing
     );
 }
 
 #[test]
 fn セルに置けない受領証は理由を付けて分ける() {
-    let macos_only = probe("SUITE-X-001", &["macos"], &["native"], true);
+    let macos_only = probe("SUITE-fix-001", &["macos"], &["native"], true);
     // 登録に無い Probe。
-    let stranger = passed("SUITE-X-999", "macos", "native");
+    let stranger = passed("SUITE-fix-999", "macos", "native");
     // どの環境も作らない組。
-    let impossible = passed("SUITE-X-001", "linux", "native");
+    let impossible = passed("SUITE-fix-001", "linux", "native");
     // 対象にしていない環境で落ちた。
-    let mut outside = passed("SUITE-X-001", "linux", "unsupported");
+    let mut outside = passed("SUITE-fix-001", "linux", "unsupported");
     outside.status = Status::Failed;
     outside.applies = false;
     let p = Portfolio::build(
@@ -500,10 +500,10 @@ fn セルに置けない受領証は理由を付けて分ける() {
 
 #[test]
 fn 要約はセルの数を状態ごとに数える() {
-    let probes = [everywhere("SUITE-X-001")];
+    let probes = [everywhere("SUITE-fix-001")];
     let p = Portfolio::build(
         &probes,
-        &[seen("m.json", passed("SUITE-X-001", "macos", "native"))],
+        &[seen("m.json", passed("SUITE-fix-001", "macos", "native"))],
     );
     let s = p.summary();
     assert_eq!(s.cells, 6);
@@ -519,8 +519,8 @@ fn 要約はセルの数を状態ごとに数える() {
 #[test]
 fn 出力は値から作れる() {
     let p = Portfolio::build(
-        &[everywhere("SUITE-X-001")],
-        &[seen("m.json", passed("SUITE-X-001", "macos", "native"))],
+        &[everywhere("SUITE-fix-001")],
+        &[seen("m.json", passed("SUITE-fix-001", "macos", "native"))],
     );
     let json = p.to_json();
     assert_eq!(json["summary"]["executed-and-passed"], 1);
@@ -530,7 +530,7 @@ fn 出力は値から作れる() {
     );
     assert_eq!(json["probes"][0]["cells"][0]["witness"]["source"], "m.json");
     let text = p.render_human();
-    assert!(text.contains("SUITE-X-001"));
+    assert!(text.contains("SUITE-fix-001"));
     assert!(text.contains("macos"));
     assert!(text.contains("missing"));
 }

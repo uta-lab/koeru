@@ -327,7 +327,7 @@ mod tests {
 
     fn probe() -> ProbeDefinition {
         ProbeDefinition {
-            id: "SUITE-X-001".into(),
+            id: "SUITE-fix-001".into(),
             runner: "cargo".into(),
             package: "p".into(),
             target: "lib".into(),
@@ -342,7 +342,7 @@ mod tests {
 
     fn suite(backends: &str) -> toml::Table {
         format!(
-            "id = 'SUITE-X-001'\nrunner = 'cargo'\npackage = 'p'\ntarget = 'lib'\n\
+            "id = 'SUITE-fix-001'\nrunner = 'cargo'\npackage = 'p'\ntarget = 'lib'\n\
              platforms = ['macos']\nmin_cases = 1\n{backends}"
         )
         .parse()
@@ -397,7 +397,7 @@ mod tests {
             Status::Skipped,
         ] {
             let r = Receipt {
-                probe: "SUITE-X-001".into(),
+                probe: "SUITE-fix-001".into(),
                 package: "p".into(),
                 target: "lib".into(),
                 applies: true,

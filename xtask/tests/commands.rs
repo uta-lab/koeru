@@ -1926,8 +1926,8 @@ fn check_portfolio_は試験の_target_と登録を突き合わせる() {
     fx.write(
         "meta/suites/cargo.toml",
         &portfolio(&[
-            suite("SUITE-FX-001", "cargo", "lib", ALL, "min_cases = 2"),
-            suite("SUITE-FX-002", "cargo", "extra", ALL, "min_cases = 1"),
+            suite("SUITE-fix-001", "cargo", "lib", ALL, "min_cases = 2"),
+            suite("SUITE-fix-002", "cargo", "extra", ALL, "min_cases = 1"),
         ]),
     );
     fx.run(&["check-portfolio"]).expect(
@@ -1942,11 +1942,17 @@ fn check_portfolio_は試験の_target_と登録を突き合わせる() {
     fx.write(
         "meta/suites/cargo.toml",
         &portfolio(&[
-            suite("SUITE-FX-001", "cargo", "lib", ALL, "min_cases = 2"),
-            suite("SUITE-FX-002", "cargo", "lib", "['plan9']", "min_cases = 1"),
-            suite("SUITE-FX-003", "cargo", "ghost", ALL, "min_cases = 1"),
-            suite("SUITE-FX-004", "bun", "test", ALL, "min_cases = 1"),
-            suite("SUITE-FX-005", "cargo", "lib", "[]", ""),
+            suite("SUITE-fix-001", "cargo", "lib", ALL, "min_cases = 2"),
+            suite(
+                "SUITE-fix-002",
+                "cargo",
+                "lib",
+                "['plan9']",
+                "min_cases = 1",
+            ),
+            suite("SUITE-fix-003", "cargo", "ghost", ALL, "min_cases = 1"),
+            suite("SUITE-fix-004", "bun", "test", ALL, "min_cases = 1"),
+            suite("SUITE-fix-005", "cargo", "lib", "[]", ""),
         ]),
     );
     // 形の崩れた登録は数えない。 bun の登録は突き合わせの外。
@@ -1955,11 +1961,11 @@ fn check_portfolio_は試験の_target_と登録を突き合わせる() {
         &[
             "  suite 4 件 / cargo の試験 target 2 個",
             "  NG <root>/meta/suites/cargo.toml: [[suite]] の 4 件目に `min_cases` が無い",
-            "  NG SUITE-FX-002: platforms の `plan9` を知らない",
-            "  NG <root>/meta/suites/cargo.toml: SUITE-FX-005: `min_cases` が無い、または負",
+            "  NG SUITE-fix-002: platforms の `plan9` を知らない",
+            "  NG <root>/meta/suites/cargo.toml: SUITE-fix-005: `min_cases` が無い、または負",
             "  NG fx の extra がどの suite にも登録されていない。`meta/suites/` に足す",
-            "  NG fx の lib を複数の suite が名乗っている: SUITE-FX-001, SUITE-FX-002",
-            "  NG SUITE-FX-003: fx の ghost という target は無い",
+            "  NG fx の lib を複数の suite が名乗っている: SUITE-fix-001, SUITE-fix-002",
+            "  NG SUITE-fix-003: fx の ghost という target は無い",
             "check-portfolio: 6 件",
         ],
         &[],
@@ -2005,13 +2011,13 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
         "meta/suites/cargo.toml",
         &portfolio(&[
             suite(
-                "SUITE-FX-001",
+                "SUITE-fix-001",
                 "cargo",
                 "lib",
                 ALL,
                 "min_cases = 2\nmanual = 1",
             ),
-            suite("SUITE-FX-002", "cargo", "extra", &other, "min_cases = 5"),
+            suite("SUITE-fix-002", "cargo", "extra", &other, "min_cases = 5"),
         ]),
     );
     fx.git_init();
@@ -2043,13 +2049,13 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
             "runner": "cargo",
             "suites": [
                 {
-                    "suite": "SUITE-FX-001", "package": "fx", "target": "lib",
+                    "suite": ids("SUITE-fix-001"), "package": "fx", "target": "lib",
                     "applies": true, "discovered": 3, "passed": 2, "failed": 0, "ignored": 1,
                     "result": "passed", "problems": [],
                     "environment": environment, "missing_prerequisites": [],
                 },
                 {
-                    "suite": "SUITE-FX-002", "package": "fx", "target": "extra",
+                    "suite": ids("SUITE-fix-002"), "package": "fx", "target": "extra",
                     "applies": false, "discovered": 1, "passed": 1, "failed": 0, "ignored": 0,
                     "result": "not-applicable", "problems": [],
                     "environment": environment, "missing_prerequisites": [],
@@ -2063,8 +2069,8 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
     fx.write(
         "meta/suites/cargo.toml",
         &portfolio(&[
-            suite("SUITE-FX-001", "cargo", "lib", ALL, "min_cases = 5"),
-            suite("SUITE-FX-003", "cargo", "ghost", ALL, "min_cases = 1"),
+            suite("SUITE-fix-001", "cargo", "lib", ALL, "min_cases = 5"),
+            suite("SUITE-fix-003", "cargo", "ghost", ALL, "min_cases = 1"),
         ]),
     );
     let run = fx.run(&["test-receipt"]);
@@ -2074,9 +2080,9 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
             &format!("  {platform} / {backend} / cargo: suite 1 件、実行 2 件、無視 1 件"),
             &receipt_line,
             "  NG fx の extra がどの suite にも登録されていない",
-            "  NG SUITE-FX-003: fx の ghost の試験 binary が組み立たなかった",
-            "  NG SUITE-FX-001（fx の lib）: 実行したのが 2 件で、登録の下限 5 件に届かない",
-            "  NG SUITE-FX-001（fx の lib）: 1 件を無視した。登録は手動 0 件まで",
+            "  NG SUITE-fix-003: fx の ghost の試験 binary が組み立たなかった",
+            "  NG SUITE-fix-001（fx の lib）: 実行したのが 2 件で、登録の下限 5 件に届かない",
+            "  NG SUITE-fix-001（fx の lib）: 1 件を無視した。登録は手動 0 件まで",
             "test-receipt: 4 件",
         ]),
         "{run:?}"
@@ -2092,7 +2098,7 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
             "runner": "cargo",
             "suites": [
                 {
-                    "suite": "SUITE-FX-001", "package": "fx", "target": "lib",
+                    "suite": ids("SUITE-fix-001"), "package": "fx", "target": "lib",
                     "applies": true, "discovered": 3, "passed": 2, "failed": 0, "ignored": 1,
                     "result": "failed",
                     "problems": [
