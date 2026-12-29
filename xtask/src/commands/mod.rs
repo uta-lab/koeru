@@ -15,9 +15,9 @@ mod touched;
 
 pub(crate) use design_debt::design_debt;
 pub(crate) use dump_requirements::dump_requirements;
-pub(crate) use index_decisions::index_decisions;
+pub(crate) use index_decisions::{DECISION_INDEXES, decision_index, index_decisions};
 pub(crate) use index_fsl_ids::index_fsl_ids;
-pub(crate) use new_id::new_id;
+pub(crate) use new_id::{entropy, generate, new_id, taken_opaques};
 pub(crate) use next_id::next_id;
 pub(crate) use portfolio::portfolio;
 pub(crate) use touched::touched;

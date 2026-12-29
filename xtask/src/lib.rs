@@ -16,6 +16,7 @@
 //! - `portfolio`      要る Probe と受領証を突き合わせ、不足を false green にせず出す（`views::portfolio`、D07c）
 //! - `design-debt`    未検証の待ち行列を種類ごとに出す。 `--human` は人の観察が要る仮説だけ（`views::debt`、D07c）
 //! - `index-fsl-ids`  `fslc lint` に渡す ID 規約を、付け直した FSL の宣言から作り直す
+//! - `migrate`        D08 の切り替えを段ごとに書き換える（`migration`）
 //!
 //! 置き場所は層で分ける。 下の層は上の層を引かない。
 //!
@@ -29,6 +30,7 @@
 //! - `commands` — 合否を主にしないコマンド（ID の払い出し、索引、書き出し、差分の案内）
 //! - `context` — 判断の文脈を作って出す（D01）。 `knowledge::design`・`graph`・`repo` を引き、
 //!   検査やほかのコマンドは引かない。 自分の出力と終了コードを持つ
+//! - `migration` — D08 の切り替え。 書く前に `checks` の判定を当てるので、`checks` と `commands` を引く
 //! - `probe` — 試験を走らせて件数を数えるもの
 //! - `verification` — Probe が何を証言できるか（資格の表、Receipt から EVID への境界、Human Verification Debt。 D02）
 
@@ -50,6 +52,8 @@ mod repo;
 // traversal は消費者が付くまで dead code に見える。 `mod.rs` の再輸出も同じ。
 #[allow(dead_code, unused_imports)]
 mod graph;
+
+mod migration;
 
 // D07: 呼ぶものは D08・Context・CLI が足す。 許す範囲は `views` の中に閉じる。
 mod views;

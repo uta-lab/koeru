@@ -19,8 +19,8 @@ pub(crate) use ids::{
 };
 pub(crate) use load::{load, load_view};
 pub(crate) use model::{
-    Entry, id_index, is_one_per_file, is_requirement, is_target_only, list_of, record_dir,
-    requirements, str_of, with_schema,
+    Entry, id_index, is_one_per_file, is_requirement, is_target_only, list_of, moved_path,
+    record_dir, requirements, str_of, with_schema,
 };
 pub(crate) use refs::{
     Abbreviation, IdForms, ScanScope, abbreviations, checks_quotes, citations, find_tr, id_tokens,

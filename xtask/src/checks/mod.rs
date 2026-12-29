@@ -36,6 +36,10 @@ mod relations;
 mod schema;
 mod transition;
 
+// 移行エンジン（`migration`）が、書く前の版に同じ判定を当てる。
+pub(crate) use references::{check_references_in, unresolved_ids};
+pub(crate) use transition::{Version, check_transition};
+
 /// 検査が読むもの。 コマンドを選ぶ前に1度だけ組み立てて、どの検査にも同じものを渡す。
 pub(crate) struct CheckContext<'a> {
     pub(crate) root: &'a Path,
