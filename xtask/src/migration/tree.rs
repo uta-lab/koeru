@@ -93,7 +93,27 @@ impl Step {
             }
         }
     }
+
+    /// 仕様から作った試験（`DEC-PLT-066`）は、仕様の digest を持つ。 元の仕様の本文が変わるなら、
+    /// ID を書き換えただけでは合わない。
+    pub(super) fn note_conformance(&mut self, tree: &Tree) {
+        let Some(script) = tree.files.get(CONFORMANCE) else {
+            return;
+        };
+        let is_stale = tree.files.iter().any(|(rel, text)| {
+            let to = self.moved.get(rel).unwrap_or(rel);
+            rel.ends_with(".fsl") && script.contains(rel) && self.files.get(to) != Some(text)
+        });
+        if is_stale {
+            self.notes.push(format!(
+                "仕様から作った試験は生成物。 {CONFORMANCE} で作り直す"
+            ));
+        }
+    }
 }
+
+/// 仕様から試験を作り直すスクリプト。 元にする仕様のパスを、この中に書いている。
+const CONFORMANCE: &str = "crates/koeru-conformance/generate.sh";
 
 /// 書き換えずに、元から作り直すファイルか。 `bindings.gen.ts` と、発表資料の `dist/` など。
 pub(super) fn is_generated(rel: &str) -> bool {

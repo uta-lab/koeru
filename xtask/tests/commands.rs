@@ -4056,6 +4056,10 @@ fn migrated_fixture(name: &str) -> Fixture {
         "run: fslc lint specs/ --project specs/fsl-project.toml\n",
     )
     .write("specs/fsl-project.toml", "[project]\nname = 'fixture'\n")
+    .write(
+        "crates/koeru-conformance/generate.sh",
+        "generate specs/fixture.fsl fixture\n",
+    )
     .write("meta/README.md", "[判断](decisions/README.md)、`specs/`\n");
     assert_eq!(fx.run(&["index-decisions"]).code, 0);
     fx.commit("before the switch");
@@ -4119,7 +4123,12 @@ fn migrate_は4つの段を通して_どの段でも検査を満たす() {
     );
     assert!(fx.read("src/a.rs").contains(&ids("TR-fix-01 / TR-fix-02")));
 
+    // 仕様から作った試験は、仕様の本文が変わる段でだけ古くなる。
+    let stale = "crates/koeru-conformance/generate.sh で作り直す";
+    let run = fx.run(&["migrate", "move"]);
+    assert!(!run.stdout.contains(stale), "{run:?}");
     migrate_stage(&fx, "move");
+    assert_has_line(&fx.run(&["migrate", "renumber"]), stale);
     assert!(!fx.root.join("specs").exists() && !fx.root.join("meta/decisions").exists());
     assert!(
         fx.read("docs/guide.md")

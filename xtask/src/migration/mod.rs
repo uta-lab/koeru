@@ -95,6 +95,7 @@ fn run(root: &Path, stage: &str, write: bool, rep: &mut Report) {
         _ => (split::split(&tree), None),
     };
     if step.blockers.is_empty() {
+        step.note_conformance(&tree);
         refresh_index(root, &mut step);
         let problems = verify(&tree, &step, renames.as_ref());
         step.blockers = problems;
