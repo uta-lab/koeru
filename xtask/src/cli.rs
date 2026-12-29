@@ -51,6 +51,10 @@ impl Workspace {
         let mut report = Report::default();
         report.set_output(format, &root);
         let entries = knowledge::load(&root, &mut report);
+        // 読むものが無いまま、どのコマンドも緑にしない。 `next-id` は、使われている番号を出す。
+        if entries.is_empty() {
+            report.error_code("meta.empty", "meta の記録が1件も読めない");
+        }
         // 重複 ID の一覧は捨てる。 報告するのは `check-meta` だけで、それは自分の読みで
         // 数える——ここで積むと、どのコマンドにも重複が混ざる。
         let (snapshot, _duplicates) = KnowledgeSnapshot::from_entries(&entries);

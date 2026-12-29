@@ -3,19 +3,7 @@
 use std::process::ExitCode;
 
 use crate::diagnostic::Report;
-use crate::knowledge::{Entry, id_index, is_renumbered, str_of};
-
-/// 付け直し（`DEC-PLT-048`）のあと、番号を持たなくなる名前空間と、その移り先。
-const RETIRED: &[(&str, &str)] = &[
-    ("DEC", "DEC"),
-    ("Q", "Q"),
-    ("EVID", "EVID"),
-    ("TR", "REQ"),
-    ("REQ", "OBL"),
-    ("INV", "INV"),
-    ("FB", "FB"),
-    ("AC", "ACC"),
-];
+use crate::knowledge::{Entry, RENUMBERING, id_index, is_renumbered, str_of};
 
 /// その接頭辞で、まだ使われていない番号を出す。
 ///
@@ -27,7 +15,13 @@ const RETIRED: &[(&str, &str)] = &[
 pub(crate) fn next_id(entries: &[Entry], prefix: &str, mut rep: Report) -> ExitCode {
     let space = prefix.split('-').next().unwrap_or(prefix);
     let index = id_index(entries);
-    if let Some((_, to)) = RETIRED.iter().find(|(from, _)| *from == space)
+    if matches!(space, "HYP" | "PROBE") {
+        rep.error(format!(
+            "`{space}` は番号で採らない。 `cargo xtask new-id {space}` を使う"
+        ));
+        return rep.finish("next-id");
+    }
+    if let Some((_, to)) = RENUMBERING.iter().find(|(from, _)| *from == space)
         && is_renumbered(index.keys().map(String::as_str))
     {
         rep.error(format!(

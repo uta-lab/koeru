@@ -32,7 +32,9 @@ mod legacy_registry;
 mod meta;
 mod profile;
 mod references;
+mod relations;
 mod schema;
+mod transition;
 
 /// 検査が読むもの。 コマンドを選ぶ前に1度だけ組み立てて、どの検査にも同じものを渡す。
 pub(crate) struct CheckContext<'a> {

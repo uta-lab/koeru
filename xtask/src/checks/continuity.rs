@@ -1,10 +1,12 @@
 //! `check-meta` の一部: 前の版と比べて、意味が黙って書き換わっていないか。
 //!
-//! 見るのは2つ（`DEC-PLT-048`）。
+//! 見るのは3つ（`DEC-PLT-048`）。
 //!
 //! - 採用済みの判断の `selected` が、同じ ID のまま書き換わった。 意味を変えるなら新しい判断を作って
 //!   `supersedes` で繋ぐ。 意味を変えない修正なら、同じ変更の中で `meaning_preserving_edits` に1件足す
-//! - 同じ種類のファイルが改名され、ID が変わった。 ID は内容を直しても変わらない
+//! - 同じ種類のファイルが改名され、ID が変わった。 ID は内容を直しても変わらない。 付け直しの PR
+//!   だけは、改名の一覧（`knowledge::Renames`）に載せたものを許す
+//! - 記録が消えた。 切り替えの PR では中身も突き合わせる（[`super::transition`]）
 //!
 //! 古い側は [`crate::repo::resolve_baseline`] が決める基準、新しい側は作業ツリー。 基準が取れない
 //! ときは失敗にする——比べないまま緑になると、比べていないことに誰も気づけない（`DEC-PLT-039`）。
@@ -12,12 +14,15 @@
 //!
 //! 基準は `--base <rev>` で変えられる（`<rev>` と HEAD の merge-base）。
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::CheckContext;
+use super::transition::{Version, check_transition};
 use crate::diagnostic::{Location, Report};
 use crate::knowledge::design::{Design, DesignIssue};
-use crate::repo::{Baseline, RepoView, resolve_baseline};
+use crate::knowledge::{Id, Renames, fsl_sites_view};
+use crate::repo::{Baseline, RENAMES_PATH, RepoView, resolve_baseline};
 
 /// 引数から `--base <rev>` / `--base=<rev>` を取り出す。
 fn base_arg(args: &[String]) -> Result<Option<&str>, String> {
@@ -53,6 +58,12 @@ pub(super) fn check_continuity(ctx: &CheckContext<'_>, rep: &mut Report) {
         Err(e) => rep.error_code("meta.baseline-unavailable", e),
         Ok(Baseline::Absent { reason }) => {
             rep.note_code("meta.baseline", format!("比較の基準: なし（{reason}）"));
+            if ctx.root.join(RENAMES_PATH).exists() {
+                rep.error_code(
+                    "meta.renames-invalid",
+                    format!("{RENAMES_PATH} があるのに、比べる版が無い"),
+                );
+            }
         }
         Ok(Baseline::Revision { sha, how }) => {
             rep.note_code(
@@ -91,8 +102,39 @@ fn compare(root: &Path, base: &str, rep: &mut Report) {
             return;
         }
     };
-    let old = Design::load(&old_view);
-    let new = Design::load(&new_view);
+    let listed = match read_renames(&old_view, &new_view) {
+        Ok(r) => r,
+        Err(problems) => {
+            for p in problems {
+                rep.error_at(
+                    "meta.renames-invalid",
+                    Some(Location::new(RENAMES_PATH, None)),
+                    format!("{RENAMES_PATH}: {p}"),
+                );
+            }
+            None
+        }
+    };
+    let (before, after) = (Version::load(&old_view), Version::load(&new_view));
+    let design =
+        |v: &Version<'_>, view| Design::from_entries(root, v.entries(), &fsl_sites_view(view));
+    let old = design(&before, &old_view);
+    let new = design(&after, &new_view);
+
+    let changed: Vec<(Id, Id)> = old
+        .changed_identities(&new, &renames)
+        .into_iter()
+        .filter_map(|issue| match issue {
+            DesignIssue::IdentityChanged { from, to, .. } => Some((from, to)),
+            _ => None,
+        })
+        .collect();
+    let replaced: BTreeSet<String> = changed.iter().map(|(from, _)| from.to_string()).collect();
+    if check_transition(&before, &after, listed.as_ref(), &replaced, rep) {
+        // 切り替えの PR では、ID も中身も全部突き合わせた。 git の改名検出は、似たファイルを
+        // 取り違えることがあるので、一緒には使わない。
+        return;
+    }
 
     for issue in old.overwritten_decisions(&new) {
         let DesignIssue::DecisionOverwritten { id } = issue else {
@@ -111,10 +153,7 @@ fn compare(root: &Path, base: &str, rep: &mut Report) {
             ),
         );
     }
-    for issue in old.changed_identities(&new, &renames) {
-        let DesignIssue::IdentityChanged { from, to, .. } = issue else {
-            continue;
-        };
+    for (from, to) in changed {
         let path = new.object(&to).map(|o| o.origin().path.to_path_buf());
         let file = path
             .as_ref()
@@ -128,6 +167,17 @@ fn compare(root: &Path, base: &str, rep: &mut Report) {
             ),
         );
     }
+}
+
+/// 新しい版にある改名の一覧。 前の PR が置いたものは、許可として使わせず、消すように言う。
+fn read_renames(old: &RepoView, new: &RepoView) -> Result<Option<Renames>, Vec<String>> {
+    let listed = Renames::read(new)?;
+    if listed.is_some() && old.exists(RENAMES_PATH) {
+        return Err(vec![
+            "前の PR の付け直しの一覧が残っている。 この PR で消す".to_owned(),
+        ]);
+    }
+    Ok(listed)
 }
 
 #[cfg(test)]

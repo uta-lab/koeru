@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::CheckContext;
 use crate::diagnostic::{Location, Report};
 use crate::knowledge::{
-    Id, IdForms, abbreviations, citations, fsl_ids, id_tokens, is_sample_opaque, is_scanned,
-    keeps_legacy_samples, squash, str_of,
+    Id, IdForms, abbreviations, checks_quotes, citations, fsl_ids, id_tokens, is_sample_opaque,
+    is_scanned, keeps_legacy_samples, list_of, squash, str_of, with_schema,
 };
 use crate::repo::SKIPPED_DIRS;
 
@@ -38,6 +38,11 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
+    // 取り除いた技術要件は実体を持たない。 そう言う判断の中でだけ、引いてよい。
+    let removals: BTreeMap<&Path, Vec<String>> = with_schema(ctx.entries, "decision")
+        .map(|e| (e.path.as_path(), list_of(&e.table, "removes_requirements")))
+        .filter(|(_, ids)| !ids.is_empty())
+        .collect();
     let forms = IdForms::of(known.iter().map(String::as_str));
     // 実体が無くてよい、例示の ID。 黙って飛ばさず、数を出す。
     let mut samples = 0usize;
@@ -77,9 +82,8 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
             };
             let rel = p.strip_prefix(root).unwrap_or(&p).to_path_buf();
             let legacy_samples = keeps_legacy_samples(&rel.to_string_lossy().replace('\\', "/"));
-            // 引用の突き合わせで落とすのは、付け直す前から見ていたファイルだけ。 meta の TOML には
-            // 逐語でない引用がもとからあり、付け直しで新しく壊れたものではない。
-            let quotes_checked = is_scanned(&p, IdForms::Legacy);
+            let quotes_checked = checks_quotes(&p);
+            let removed = removals.get(p.as_path());
             for (n, line) in text.lines().enumerate() {
                 if forms == IdForms::Both {
                     shortened.extend(abbreviations(line).into_iter().map(|text| {
@@ -95,7 +99,7 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
                 }
                 for id in id_tokens(line, forms) {
                     total += 1;
-                    if known.contains(&id) {
+                    if known.contains(&id) || removed.is_some_and(|ids| ids.contains(&id)) {
                         continue;
                     }
                     if forms == IdForms::Both && is_sample(&id, legacy_samples) {
@@ -126,6 +130,14 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
+    for (count, what) in [(known.len(), "ID の実体"), (total, "ID の参照")] {
+        if count == 0 {
+            rep.error_code(
+                "references.nothing-to-check",
+                format!("{what}が1件も無い。 置き場所を確かめる"),
+            );
+        }
+    }
     for (id, at) in &refs {
         let sites: Vec<String> = at
             .iter()

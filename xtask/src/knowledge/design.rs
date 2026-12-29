@@ -30,8 +30,8 @@ mod ontology;
 pub(crate) use identity::{IdentityError, Locator, LocatorError, TargetId, check_identity};
 pub(crate) use legacy::{
     Adoption, Allocation, Calculation, Component, Contract, ContractKind, Decision, Evidence,
-    Hypothesis, Judgement, LegacyOrigin, Meaning, Object, Part, Probe, Quantity, Question,
-    ReleaseProfile, Requirement, SCHEMAS, SourceFile, UnclassifiedTarget, Workload,
+    Field, Hypothesis, Judgement, LegacyOrigin, Meaning, Object, Part, Probe, Quantity, Question,
+    ReleaseProfile, Requirement, Role, SCHEMAS, SourceFile, UnclassifiedTarget, Workload,
 };
 pub(crate) use lift::{Design, DesignIssue};
 pub(crate) use ontology::{
@@ -39,7 +39,6 @@ pub(crate) use ontology::{
 };
 
 use crate::graph::{Direction, LocatorRule, NodeKind, Registry, RelationRule};
-use legacy::Role;
 
 /// graph engine に渡す語彙。
 ///
