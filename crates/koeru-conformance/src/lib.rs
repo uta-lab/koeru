@@ -6,7 +6,8 @@
 //! - 除いた場面の一覧（`exclusions`）
 //! - 生成した仕様の公開面（`spec`）
 //!
-//! 生成した試験は `tests/<仕様>/suite.rs`。 作り直すのは `generate.sh`。
+//! 生成した試験は `tests/<仕様>/suite.rs`、固定した到達例はその隣の `witnesses.json`。
+//! 作り直すのは `generate.sh`。
 
 pub mod project_lifecycle;
 

@@ -21,23 +21,28 @@ trap 'rm -rf "$work"' EXIT
 
 # 仕様のパスと、つなぐモジュールの名前。
 generate() {
-  local spec="$1" module="$2" out="$work/$2" file dest
+  local spec="$1" module="$2" out="$work/$2" file dest differs=0
+  local tests="crates/koeru-conformance/tests/$module"
   mkdir "$out"
-  fslc testgen-input "$spec" >"$out.json"
-  fsl-testgen generate --target rust --input "$out.json" --out-dir "$out"
+  fslc testgen-input "$spec" >"$out/fresh.json"
+  # 到達例はソルバが選ぶので、環境で変わる。 仕様が同じあいだは、コミットした列を使う。
+  cargo run --quiet --locked --package fsl-testgen-rust --bin fsl-testgen-witness -- \
+    "$spec" "$out/fresh.json" "$tests/witnesses.json" "$out"
+  fsl-testgen generate --target rust --input "$out/input.json" --out-dir "$out"
   # `main.rs` はつなぐ前の雛形。 つないだものは手で書いてある。
-  for file in suite.rs spec.rs; do
+  for file in witnesses.json suite.rs spec.rs; do
     case "$file" in
-    suite.rs) dest="crates/koeru-conformance/tests/$module/suite.rs" ;;
     spec.rs) dest="crates/koeru-conformance/src/$module/spec.rs" ;;
+    *) dest="$tests/$file" ;;
     esac
     if [ "$mode" = write ]; then
       cp "$out/$file" "$dest"
     elif ! diff -u "$dest" "$out/$file"; then
       echo "$dest が $spec と合わない。 crates/koeru-conformance/generate.sh で作り直す" >&2
-      return 1
+      differs=1
     fi
   done
+  return "$differs"
 }
 
 generate specs/requirements/project-lifecycle.fsl project_lifecycle

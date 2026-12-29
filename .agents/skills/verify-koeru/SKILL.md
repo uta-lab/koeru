@@ -301,7 +301,11 @@ cargo test -p koeru-conformance                           # 生成した試験�
 cargo run -p koeru-conformance -- drive project-lifecycle # fslc drive。 除いた場面と理由も出る
 ```
 
-落ちたら、まず実装が仕様からずれていないかを見る。 除外を足すのは、仕様の有限化のように
+`tests/<仕様>/witnesses.json` も生成物で、`suite.rs` と一緒にコミットする。 ソルバが選ぶ到達例は
+OS で変わるので、仕様が同じあいだはこの列から作る。 `--check` が落ちて「作り直した到達例を使う」と
+出たら、その行に理由がある。
+
+試験が落ちたら、まず実装が仕様からずれていないかを見る。 除外を足すのは、仕様の有限化のように
 製品の規則ではないと言えるときだけで、理由は `exclusions.rs` に書く。
 
 `fslc` と `fsl-testgen` はバージョンと SHA-256 で固定している（`flake.nix`）。
