@@ -50,11 +50,6 @@ mod repo;
 #[allow(dead_code, unused_imports)]
 mod graph;
 
-// X06: 呼ぶコマンドは D08（対応表を渡す側）が足す。 それまで production からは
-// 呼ばれない。
-#[allow(dead_code, unused_imports)]
-mod migration;
-
 // D07: 呼ぶものは D08・Context・CLI が足す。 許す範囲は `views` の中に閉じる。
 mod views;
 
