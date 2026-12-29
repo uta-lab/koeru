@@ -572,7 +572,7 @@ platforms = ['macos', 'linux', 'windows']
 min_cases = 1
 contracts = ['DEC-PLT-066']
 
-# 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだ断られることの1件。
+# 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだずれていることの1件。
 [[suite]]
 id = 'SUITE-CONF-002'
 title = 'project-lifecycle.fsl から生成した試験が、KOERU の実装で通る'
