@@ -7,7 +7,7 @@
 //! （[`validate::MasterFact`]）は呼び出し側が先に調べて渡し、ZIP の符号化と読み戻しは
 //! `koeru-formats` の [`koeru_formats::archive`]、WAV の符号化は
 //! [`koeru_formats::wav`] が持つ。 書いて、読み戻して、通らなければ消す、までの
-//! ファイルの手順は呼び出し側（`koeru-app` の `export_io`）。
+//! ファイルの手順は呼び出し側（`koeru-runtime` の `exporting`）。
 //!
 //! 形式的な契約は `specs/requirements/packaging-export.fsl` が持つ。
 //! 検証 → ZIP → 読み戻しの順序と、失敗したら ZIP を残さないことは

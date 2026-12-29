@@ -1,7 +1,8 @@
 //! 配布パッケージの書き出し（`PROFILE-M4`）。
 //!
 //! 台帳と manifest から [`VoiceBank`] を組み立て、検証して包む。
-//! 規則は `koeru-package` が持ち、ここはその境界。
+//! 規則は `koeru-package`、ファイルの読み書きは `koeru_runtime::exporting` が持ち、
+//! ここはその境界。
 //!
 //! 順序は `packaging-export.fsl` が決めている。 被覆 → 検証 → ZIP →
 //! 読み戻し。検証を通っていないものは包まない（`FB-PKG-102`）。
@@ -29,9 +30,9 @@ use koeru_package::coverage::Coverage;
 use koeru_package::profile::{self, Profile};
 use koeru_package::tree::{self, Content, PackagedFile};
 use koeru_package::validate::{self, Finding, Unencodable};
+use koeru_runtime::exporting;
 
 use crate::error::{AppError, Result};
-use crate::export_io;
 
 /// 書き出しの手前で分かること（`TR-PKG-49`, `TR-PKG-51`）。
 #[derive(Debug, Clone)]
@@ -391,7 +392,7 @@ pub fn state(
     let bank = bank_of(dir, ledger, rules, manifest, &distribution, None)?;
 
     let coverage = coverage_of(&covered, &material.cells, rules, manifest)?;
-    let report = validate::validate(&bank, profile, &export_io::master_facts(&bank));
+    let report = validate::validate(&bank, profile, &exporting::master_facts(&bank));
     // 要求表は方式ごとの綴り（`coverage::required`）。 仮名で突き合わせると、
     // 単独音以外はどの方式も「出せる」に入らない。
     let set = koeru_core::inventory::UnitSet::Core;
@@ -610,7 +611,7 @@ fn write_package(
     }
 
     let bank = bank_of(dir, ledger, rules, manifest, &distribution, down)?;
-    let report = validate::validate(&bank, profile, &export_io::master_facts(&bank));
+    let report = validate::validate(&bank, profile, &exporting::master_facts(&bank));
     if !report.may_export() {
         // 件数を添える。 種別文字列だけだと、画面を開き直して
         // `package_state` を引くまで何が引っかかったのか分からない。
@@ -631,14 +632,8 @@ fn write_package(
 
     let files = tree::build(&bank, profile).map_err(AppError::from_failure)?;
     let exports = dir.exports_dir();
-    // 前の書き出しが途中で落ちていたら片付ける。 仮の名前が残っていると、
-    // 次の書き出しがそれを上書きするのか作り直すのかが読めない。
-    for ext in [archive::ZIP_EXT, archive::UAR_EXT] {
-        let _ = std::fs::remove_file(exports.join(format!("{PENDING}.{ext}")));
-    }
-
-    let written = export_io::write_and_verify(&bank, &files, profile, &exports, PENDING)
-        .map_err(AppError::from_failure)?;
+    let staged =
+        exporting::stage(&bank, &files, profile, &exports).map_err(AppError::from_failure)?;
 
     // 番号を先に見て、最終名まで作ってから台帳へ書く。
     //
@@ -646,23 +641,7 @@ fn write_package(
     // 書き出したと書いてあるのに `exports/` に何も無い状態は、
     // リリースレコードが不変なので（`TR-PKG-44`）あとから消せない。
     let seq = ledger.next_release_seq()?;
-    let base = archive_base_name(seq, &version);
-    let final_written = Written {
-        zip: exports.join(format!("{base}.{}", archive::ZIP_EXT)),
-        uar: exports.join(format!("{base}.{}", archive::UAR_EXT)),
-    };
-    // 同じ名前の置き土産があれば先に捨てる。
-    //
-    // **記録の無いファイルは孤児。** 連番は台帳の最大値の次なので、
-    // そこに既にファイルがあるということは、前の回が改名まで進んで記録の
-    // 手前で落ちたということ。黙って上書きせず、捨ててから置き直す。
-    discard(&final_written);
-    if let Err(e) = rename_both(&written, &final_written) {
-        // 片方だけ動いた状態を残さない。 どちらの名前も当てにならなくなる。
-        discard(&written);
-        discard(&final_written);
-        return Err(e.into());
-    }
+    let written = exporting::publish(&staged, &exports, &archive_base_name(seq, &version))?;
 
     let release = ledger.record_release(
         &NewRelease {
@@ -685,31 +664,13 @@ fn write_package(
         Err(e) => {
             // 記録の無いファイルを残さない。 次の回が同じ番号を採って、
             // 別の内容が同じ名前で並ぶ（`TR-PKG-46`）。
-            discard(&final_written);
+            exporting::discard(&written);
             return Err(e.into());
         }
     };
 
-    Ok(Exported {
-        written: final_written,
-        release,
-    })
+    Ok(Exported { written, release })
 }
-
-/// ZIP と UAR を、同じ回の名前へまとめて移す。
-fn rename_both(from: &Written, to: &Written) -> std::io::Result<()> {
-    std::fs::rename(&from.zip, &to.zip)?;
-    std::fs::rename(&from.uar, &to.uar)
-}
-
-/// 中途半端に残ったものを片付ける。
-fn discard(w: &Written) {
-    let _ = std::fs::remove_file(&w.zip);
-    let _ = std::fs::remove_file(&w.uar);
-}
-
-/// 番号が決まるまでの仮の名前。
-const PENDING: &str = "pending";
 
 /// 台帳と manifest から音源1本を組み立てる。
 ///
@@ -934,7 +895,7 @@ fn downgrade_sources(
         .zip(entries)
         .filter(|(_, e)| !e.is_empty())
         .map(|(s, _)| {
-            let bytes = std::fs::metadata(root.join(&s.rel_path)).map_or(0, |m| m.len());
+            let bytes = exporting::master_len(&root.join(&s.rel_path));
             (s.rel_path, bytes)
         })
         .collect())
@@ -1182,16 +1143,8 @@ pub fn preview(
     let profile = resolved_profile(&d)?;
     let bank = bank_of(dir, ledger, rules, manifest, &d, None)?;
     let files = tree::build(&bank, profile).map_err(AppError::from_failure)?;
-    Ok(files.iter().map(|f| (f.path.clone(), size_of(f))).collect())
-}
-
-/// 配布物に入るときの大きさ（バイト）。
-///
-/// マスターは 32 bit float なので、16 bit にすると半分になる。
-/// ヘッダぶんは数えない——一覧の桁が変わるほどの差ではない。
-fn size_of(f: &PackagedFile) -> u64 {
-    match &f.content {
-        Content::Bytes(b) => b.len() as u64,
-        Content::Master(p) => std::fs::metadata(p).map_or(0, |m| m.len() / 2),
-    }
+    Ok(files
+        .iter()
+        .map(|f| (f.path.clone(), exporting::packaged_len(f)))
+        .collect())
 }

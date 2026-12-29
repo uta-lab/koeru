@@ -297,13 +297,13 @@ contracts = ['DEC-PLT-038']
 
 [[suite]]
 id = 'SUITE-RUNTIME-001'
-title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し）'
+title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力）'
 runner = 'cargo'
 package = 'koeru-runtime'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 56
-contracts = ['DEC-PLT-044', 'DEC-PLT-038']
+min_cases = 64
+contracts = ['DEC-PLT-044', 'DEC-PLT-038', 'TR-PKG-52']
 
 [[suite]]
 id = 'SUITE-RUNTIME-002'

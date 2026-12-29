@@ -3,11 +3,13 @@
 //! 方針は `koeru-package`（何を入れ、何と突き合わせるか）、符号化は `koeru-formats`
 //! （WAV と ZIP）が持ち、どちらもファイルを開かない。 ここがファイルを開く側で、
 //! 書き出し先の作成、素材を開いて 16 bit へ落とすこと、書いた ZIP を開き直して
-//! 読み戻すこと、通らなければ消すこと、を受け持つ。 `koeru-audio` は引かない。
+//! 読み戻すこと、通らなければ消すこと、最終名へ移すこと、を受け持つ。
 //!
-//! **移行中。** `koeru-runtime` へ移す（T08e-3）。 そのときは、この層の外（`packaging.rs`）
-//! が引いている3つの入口（[`master_facts`]・[`write_and_verify`]・[`ExportError`]）が
-//! 動かないまま、ここの中身だけが動く形にしてある。
+//! 順序は [`stage`]（仮の名前に書いて読み戻す）→ [`publish`]（最終名へ移す）。
+//! 番号を決めて台帳へ記録するのは呼び出し側で、記録に落ちたら [`discard`] を呼ぶ。
+//!
+//! **移行中。** 台帳から音源を組み立てる側は `koeru-app` の `packaging` に残っている。
+//! 下位方式の5値を `koeru-align` で作り直すので、この crate へは移せない（`tests/purity.rs`）。
 
 use std::borrow::Cow;
 use std::fs::{self, File};
@@ -85,6 +87,82 @@ pub fn probe_master(path: &Path) -> MasterFact {
 #[must_use]
 pub fn master_facts(bank: &VoiceBank) -> MasterFacts {
     validate::collect_facts(bank, probe_master)
+}
+
+/// マスターの大きさ（バイト）。 読めなければ 0。
+#[must_use]
+pub fn master_len(path: &Path) -> u64 {
+    fs::metadata(path).map_or(0, |m| m.len())
+}
+
+/// 配布物に入るときの大きさ（バイト）。
+///
+/// マスターは 32 bit float なので、16 bit にすると半分になる。
+/// ヘッダぶんは数えない——一覧の桁が変わるほどの差ではない。
+#[must_use]
+pub fn packaged_len(f: &PackagedFile) -> u64 {
+    match &f.content {
+        Content::Bytes(b) => b.len() as u64,
+        Content::Master(p) => master_len(p) / 2,
+    }
+}
+
+/// 番号が決まるまでの仮の名前。
+const PENDING: &str = "pending";
+
+/// 仮の名前で ZIP と UAR を書き、読み戻して確かめる。
+///
+/// # Errors
+///
+/// [`write_and_verify`] と同じ。
+pub fn stage(
+    bank: &VoiceBank,
+    files: &[PackagedFile],
+    profile: Profile,
+    exports: &Path,
+) -> Result<Written> {
+    // 前の書き出しが途中で落ちていたら片付ける。 仮の名前が残っていると、
+    // 次の書き出しがそれを上書きするのか作り直すのかが読めない。
+    for ext in [ZIP_EXT, UAR_EXT] {
+        let _ = fs::remove_file(exports.join(format!("{PENDING}.{ext}")));
+    }
+    write_and_verify(bank, files, profile, exports, PENDING)
+}
+
+/// 仮の名前の2つを、同じ回の最終名へまとめて移す。
+///
+/// # Errors
+///
+/// 改名できない。 そのときはどちらの名前も残さない。
+pub fn publish(staged: &Written, exports: &Path, base_name: &str) -> std::io::Result<Written> {
+    let published = Written {
+        zip: exports.join(format!("{base_name}.{ZIP_EXT}")),
+        uar: exports.join(format!("{base_name}.{UAR_EXT}")),
+    };
+    // 同じ名前の置き土産があれば先に捨てる。
+    //
+    // **記録の無いファイルは孤児。** 連番は台帳の最大値の次なので、
+    // そこに既にファイルがあるということは、前の回が改名まで進んで記録の
+    // 手前で落ちたということ。黙って上書きせず、捨ててから置き直す。
+    discard(&published);
+    if let Err(e) = rename_both(staged, &published) {
+        // 片方だけ動いた状態を残さない。 どちらの名前も当てにならなくなる。
+        discard(staged);
+        discard(&published);
+        return Err(e);
+    }
+    Ok(published)
+}
+
+fn rename_both(from: &Written, to: &Written) -> std::io::Result<()> {
+    fs::rename(&from.zip, &to.zip)?;
+    fs::rename(&from.uar, &to.uar)
+}
+
+/// 中途半端に残ったものを片付ける。
+pub fn discard(w: &Written) {
+    let _ = fs::remove_file(&w.zip);
+    let _ = fs::remove_file(&w.uar);
 }
 
 /// ZIP と UAR を書き、どちらも読み戻して確かめる（`TR-PKG-52`, `DEC-PKG-010`）。
@@ -228,13 +306,19 @@ mod tests {
         out
     }
 
-    /// マスター（32 bit float）を置く。 録音と同じ口で作る。
+    /// マスター（32 bit float）を置く。 録音と同じヘッダを使う。
     fn master(dir: &Path, name: &str, rate_hz: u32, samples: &[f32]) -> PathBuf {
         let path = dir.join(name);
-        let mut part = koeru_audio::wav::PartialTake::create(&path, rate_hz).expect("開けること");
-        part.write(samples).expect("書けること");
-        part.finalize().expect("確定できること");
+        let mut bytes = Vec::new();
+        wav::write_master_header(&mut bytes, rate_hz, samples.len() as u64 * 4)
+            .expect("書けること");
+        bytes.extend(samples.iter().flat_map(|s| s.to_le_bytes()));
+        fs::write(&path, bytes).expect("書けること");
         path
+    }
+
+    fn read_master(path: &Path) -> wav::Wav {
+        wav::read(&mut File::open(path).expect("開けること")).expect("マスターを読めること")
     }
 
     /// 2区画・3本ずつのマスターを持つ音源。
@@ -353,7 +437,7 @@ mod tests {
         let zip = fs::read(&w.zip).expect("読めること");
 
         for s in b.subbanks.iter().flat_map(|s| &s.samples) {
-            let read = koeru_audio::wav::read(&s.master).expect("マスターを読めること");
+            let read = read_master(&s.master);
             let want = wav::distribution_bytes(&read.samples, true);
             let info = wav::parse_header(&want).expect("ヘッダを読めること");
             assert!(info.is_distribution(), "44100 Hz / 16 bit / モノラル");
@@ -465,7 +549,7 @@ mod tests {
         let d = tmp("consistent");
         let b = bank(&d);
         for s in b.subbanks.iter().flat_map(|s| &s.samples) {
-            let full = koeru_audio::wav::read(&s.master).expect("読めること");
+            let full = read_master(&s.master);
             assert_eq!(
                 probe_master(&s.master),
                 MasterFact::Wav {

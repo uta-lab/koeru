@@ -40,10 +40,13 @@
 //! [`importing::commit`] が原文と一緒に1回の短い書き手のトランザクションで確定する。
 //! 判断は `DEC-PLT-054`。
 //!
+//! 書き出しのファイル入出力（T08e-3）は [`exporting`]。 仮の名前に書いて読み戻し、最終名へ移す。
+//!
 //! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）と `distribution`（WAV 走査が要る。T08 / T09）の facet は
 //! まだここに無い。 `session` モジュールに理由を書いてある。
 
 pub mod error;
+pub mod exporting;
 pub mod importing;
 pub mod jobs;
 pub mod lease;
