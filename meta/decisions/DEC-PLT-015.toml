@@ -12,7 +12,7 @@ options = [
 ]
 selected = 'React + TanStack Start + Tailwind + Radix'
 rationale = '''
-M2 に WCAG 2.2 AA の要件が6件ある（TR-PLT-25〜34）。名前・役割・値の公開、
+M2 に WCAG 2.2 AA の要件が6件ある（TR-PLT-25、TR-PLT-26、TR-PLT-27、TR-PLT-28、TR-PLT-29、TR-PLT-30、TR-PLT-31、TR-PLT-32、TR-PLT-33、TR-PLT-34）。名前・役割・値の公開、
 フォーカス管理、キーボード到達性、コントラスト。**これを部品ごとに自前で積むと、
 必ずどこかで落ちる。** Radix Primitives がそこを担保する。
 

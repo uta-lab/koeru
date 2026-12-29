@@ -394,7 +394,7 @@ pub struct DistributionRevised {
 }
 
 /// 配布物の名前・入れる枠・担当音域・規約・下書きの番号を直す（`Mutation.reviseDistribution`、
-/// `TR-PKG-58`〜`TR-PKG-60`）。 渡したものだけ変える。
+/// `TR-PKG-58`、`TR-PKG-59`、`TR-PKG-60`）。 渡したものだけ変える。
 ///
 /// 担当音域を直しても、枠の担当音域は変わらない（`TR-PKG-59`）。
 #[tauri::command(async)]

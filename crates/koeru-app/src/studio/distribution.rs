@@ -143,7 +143,7 @@ impl Studio {
         self.distribution_summary(added)
     }
 
-    /// 配布物の欄を直す（SDL の `reviseDistribution`、`TR-PKG-58`〜`TR-PKG-60`）。
+    /// 配布物の欄を直す（SDL の `reviseDistribution`、`TR-PKG-58`、`TR-PKG-59`、`TR-PKG-60`）。
     ///
     /// 担当音域を直しても、枠の担当音域は変わらない（`TR-PKG-59`）。
     ///
