@@ -79,6 +79,15 @@ export const 一曲も歌えない: Story = {
   },
 };
 
+/** カードが狭くても、あと何行かは切らずに折り返す。 */
+export const 狭いカード: Story = {
+  decorators: [(Story) => <div className="w-56">{Story()}</div>],
+  play: async ({ canvasElement }) => {
+    const status = await within(canvasElement).findByText("Normal A3 · あと 4 行");
+    await expect(status.scrollWidth).toBeLessThanOrEqual(status.clientWidth);
+  },
+};
+
 /** 聴いている。 押すと止める。 */
 export const 聴いている: Story = {
   args: { playing: "waltz" },

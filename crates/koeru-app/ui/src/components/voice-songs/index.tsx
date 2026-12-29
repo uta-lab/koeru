@@ -122,11 +122,12 @@ export const VoiceSongs = ({ songs, playing, preparing, onPlay, onStop }: VoiceS
                   >
                     {song.title}
                   </span>
-                  <span className="flex min-w-0 gap-2 text-xs">
+                  <span className="flex min-w-0 flex-wrap gap-x-2 text-xs">
                     {song.range !== null && (
                       <span className="shrink-0 font-mono text-2 tabular-nums">{song.range}</span>
                     )}
-                    <span className={cx("truncate", canPlay ? "font-semibold text-1" : "text-2")}>
+                    {/* 切らずに折り返す。 末尾が「あと何行」で、切ると言うことが消える。 */}
+                    <span className={canPlay ? "font-semibold text-1" : "text-2"}>
                       {statusText(song)}
                     </span>
                   </span>
