@@ -24,7 +24,7 @@ affects_requirements = [
   'TR-RCL-01',
   'TR-RCL-09',
 ]
-# Q-RCL-003（方式ごとの所要時間の根拠）は DEC-RCL-008 で閉じた。
+# 方式ごとの所要時間の根拠の論点は、DEC-RCL-008 で閉じた。
 affects_decisions = [
   'DEC-RCL-008',
 ]

@@ -32,7 +32,7 @@ rationale = '''
 
 配布名との分離は別の論点として残る。 音源名は character.txt の name として配布物に
 現れるため、CP932 で表現できない文字を含む名前は classic 互換で書き出せない
-（`meta/requirements/packaging.toml` の domain_risks）。**表示名を自由にした分、
+（`TR-PKG-17`）。**表示名を自由にした分、
 書き出し時に配布名を別に決めさせるかが未決のまま残る。**
 '''
 review_triggers = [

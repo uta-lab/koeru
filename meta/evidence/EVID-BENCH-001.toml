@@ -16,6 +16,6 @@ supports_requirements = [
   'TR-SYN-34',
 ]
 open_items = [
-  '前処理の各工程が未実測（Q-PLT-002）',
-  '全件再推定との競合（Q-SYN-004）',
+  '前処理の各工程が未実測（DEC-PLT-010）',
+  '全件再推定との競合',
 ]

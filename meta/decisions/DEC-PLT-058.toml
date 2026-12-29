@@ -80,7 +80,7 @@ selected = '''
 15. **書き換えの走査範囲。**
     - `check-references` と移行エンジンで同じ集合を共有したまま、`sql`、`toml`、`yml`、`json`、`css`、`cc`、`h`、`sh`、`ps1`、`tsv` を足す。Diesel の migration が checksum を持つなら、`.sql` は外す。
     - `bindings.gen.ts` は手で直さず、作り直す。
-    - 範囲の略記（`TR-REC-08〜12` など）は、c0 で1件ずつの列挙に展開する。
+    - 範囲の略記（範囲の終わりを番号だけで書いたものなど）は、c0 で1件ずつの列挙に展開する。
     - 提案書と実装計画の旧 ID の例示は、パスの除外で書き換えから外す。
 16. **Q の resolved と closed** は、他と同じく付け直して残す。
 
@@ -123,4 +123,7 @@ affects_decisions = [
   'DEC-PLT-048',
   'DEC-PLT-049',
   'DEC-PLT-050',
+]
+meaning_preserving_edits = [
+  '写し方の 15 にある範囲の略記の例示を、ID を使わない言い方に替えた。 例示そのものが略記で、c0 が展開すると例にならなくなるため。 展開する対象は変えていない',
 ]
