@@ -48,7 +48,7 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 # 書き出したものを OS のファイルマネージャで見せる（`TR-PKG-45` の到達経路 (1)）。
 # tauri-apps org、MIT / Apache-2.0。JS へは口を開けず、Rust から関数を呼ぶだけ。
-tauri-plugin-opener = "2.5.5"
+tauri-plugin-opener = "2.7.3"
 
 [dev-dependencies]
 # 合成結果の音高を測る。鳴らせただけでは音高が合っているか分からない。
@@ -56,7 +56,7 @@ koeru-synth = { path = "../koeru-synth" }
 
 # 保存先の残量を引く（REQ-REC-110）。libc は rust-lang org。
 [target.'cfg(unix)'.dependencies]
-libc = "0.2.189"
+libc = "0.2.192"
 
 # ライブラリの置き場所がネットワーク上・FAT 系かを見分ける（`DEC-PKG-016`）。
 # 生の Win32 API だけを呼び、抽象レイヤは持たない（`DEC-REC-001` と同じ方針）。
