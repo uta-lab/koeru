@@ -112,7 +112,11 @@ export const SubbankBands = ({
   const count = bands.reduce((n, b) => n + b.subbanks.length, 0);
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    /*
+     * 折り返しは窓の幅ではなく、この置き場の幅で決める。 サイドバーを開いた分だけ
+     * 置き場は窓より狭く、畳むと広がる。
+     */
+    <section aria-labelledby={headingId} className="@container flex flex-col gap-3">
       <div className="flex items-center gap-4">
         <h2 id={headingId} className="text-xl font-semibold text-1">
           サブバンク{" "}
@@ -247,34 +251,40 @@ const BandCard = ({
   const label = band.voiceColor ?? "声色なし";
 
   return (
-    // 狭いときは表を鍵盤の下へ回す。 鍵は縮められない（`TR-PLT-31`）ので、横に並べたままだと重なる。
-    <div className="flex gap-4 rounded-xl bg-surface-2 p-4 max-[1280px]:flex-col">
+    /*
+     * 狭いときは表を鍵盤の下へ回し、もっと狭ければ名前と方式を鍵盤の上へ回す。
+     * 鍵は縮められない（`TR-PLT-31`）ので、横に並べたままだと鍵盤が表と「⋮」に重なる。
+     * 境目は、名前の列・18 の白鍵・「⋮」（と表）が横に並ぶ幅。
+     */
+    <div className="flex gap-4 rounded-xl bg-surface-2 p-4 @max-[1101px]:flex-col">
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {lanes.map((lane, index) => (
-          <div key={lane.method} className="flex items-center gap-4">
-            <div className="flex w-50 shrink-0 flex-col gap-2">
-              {index === 0 && (
-                <VoiceColorName
-                  value={band.voiceColor}
-                  disabled={pending}
-                  onCommit={(next) => onRenameVoiceColor(band.subbanks, next)}
+          <div key={lane.method} className="flex items-center gap-4 @max-[800px]:flex-wrap">
+            <div className="shrink-0 @max-[800px]:basis-full">
+              <div className="flex w-50 flex-col gap-2">
+                {index === 0 && (
+                  <VoiceColorName
+                    value={band.voiceColor}
+                    disabled={pending}
+                    onCommit={(next) => onRenameVoiceColor(band.subbanks, next)}
+                  />
+                )}
+                <Segment
+                  aria-label={`${label} の方式`}
+                  size="sm"
+                  value={lane.method}
+                  onValueChange={(method) => onChangeMethod(lane.subbanks, presetOf(method))}
+                  options={LANE_METHODS.map((m) => ({
+                    value: m.method,
+                    label: methodName(m.method),
+                    // 録ったあとは変えられない（`TR-RCL-30`）。 同じ帯のほかの段の方式にも寄せない。
+                    disabled:
+                      pending ||
+                      lane.subbanks.some((s) => s.hasTakes) ||
+                      (m.method !== lane.method && lanes.some((l) => l.method === m.method)),
+                  }))}
                 />
-              )}
-              <Segment
-                aria-label={`${label} の方式`}
-                size="sm"
-                value={lane.method}
-                onValueChange={(method) => onChangeMethod(lane.subbanks, presetOf(method))}
-                options={LANE_METHODS.map((m) => ({
-                  value: m.method,
-                  label: methodName(m.method),
-                  // 録ったあとは変えられない（`TR-RCL-30`）。 同じ帯のほかの段の方式にも寄せない。
-                  disabled:
-                    pending ||
-                    lane.subbanks.some((s) => s.hasTakes) ||
-                    (m.method !== lane.method && lanes.some((l) => l.method === m.method)),
-                }))}
-              />
+              </div>
             </div>
             <div className="min-w-0 flex-1">
               <LaneKeyboard
@@ -480,29 +490,31 @@ const DraftCard = ({
 }) => {
   const id = useId();
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4">
-      <div className="flex w-50 shrink-0 flex-col gap-2">
-        <label htmlFor={id} className="sr-only">
-          新しい声色の名前
-        </label>
-        <input
-          id={id}
-          value={draft.name}
-          placeholder="声色の名前（空でもよい）"
-          autoComplete="off"
-          // 押して足したレーンなので、名前の欄へ焦点を置く。
-          // oxlint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus
-          onChange={(event) => onDraftChange({ ...draft, name: event.target.value })}
-          className="h-8 w-full rounded-md border border-line bg-surface-1 px-2.5 text-sm font-semibold text-1 select-text placeholder:font-normal placeholder:text-2"
-        />
-        <Segment
-          aria-label="新しいレーンの方式"
-          size="sm"
-          value={draft.method}
-          onValueChange={(method) => onDraftChange({ ...draft, method })}
-          options={LANE_METHODS.map((m) => ({ value: m.method, label: methodName(m.method) }))}
-        />
+    <div className="flex items-center gap-4 rounded-xl border border-dashed border-line-strong p-4 @max-[800px]:flex-wrap">
+      <div className="shrink-0 @max-[800px]:basis-full">
+        <div className="flex w-50 flex-col gap-2">
+          <label htmlFor={id} className="sr-only">
+            新しい声色の名前
+          </label>
+          <input
+            id={id}
+            value={draft.name}
+            placeholder="声色の名前（空でもよい）"
+            autoComplete="off"
+            // 押して足したレーンなので、名前の欄へ焦点を置く。
+            // oxlint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus
+            onChange={(event) => onDraftChange({ ...draft, name: event.target.value })}
+            className="h-8 w-full rounded-md border border-line bg-surface-1 px-2.5 text-sm font-semibold text-1 select-text placeholder:font-normal placeholder:text-2"
+          />
+          <Segment
+            aria-label="新しいレーンの方式"
+            size="sm"
+            value={draft.method}
+            onValueChange={(method) => onDraftChange({ ...draft, method })}
+            options={LANE_METHODS.map((m) => ({ value: m.method, label: methodName(m.method) }))}
+          />
+        </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <LaneKeyboard

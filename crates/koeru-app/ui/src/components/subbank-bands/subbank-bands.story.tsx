@@ -222,6 +222,30 @@ export const キーボードで消す: Story = {
   },
 };
 
+/** どの鍵盤も、鍵が自分の置き場に収まっている。 溢れると表や「⋮」に重なる。 */
+const 鍵が収まる = async (canvasElement: HTMLElement) => {
+  for (const bar of within(canvasElement).getAllByRole("toolbar")) {
+    const right = Math.max(
+      ...[...bar.querySelectorAll("button")].map((key) => key.getBoundingClientRect().right),
+    );
+    await expect(right).toBeLessThanOrEqual(bar.getBoundingClientRect().right + 0.5);
+  }
+};
+
+/** 既定の窓（幅 1280）でサイドバーを開いたときの置き場。 */
+export const 既定の窓の幅: Story = {
+  args: { defaultDraft: true },
+  decorators: [(Story) => <div className="w-236">{Story()}</div>],
+  play: async ({ canvasElement }) => 鍵が収まる(canvasElement),
+};
+
+/** いちばん狭い窓（幅 960）の置き場。 */
+export const 最小の窓の幅: Story = {
+  args: { defaultDraft: true },
+  decorators: [(Story) => <div className="w-156">{Story()}</div>],
+  play: async ({ canvasElement }) => 鍵が収まる(canvasElement),
+};
+
 /** 足しかけのレーン。 名前は空でもよく、鍵を押した時点で最初の枠ができる。 */
 export const レーンを足している: Story = {
   args: { defaultDraft: true },
