@@ -39,7 +39,7 @@ type LaneKeyboardProps = {
  * 鍵の見た目。 白鍵と黒鍵、押せるかどうかで変わる。
  *
  * 選んだ鍵は塗りが段 11 で、字は段 1。 色相を持たせない（`docs/reports/ux/direction.md`）。
- * 黒鍵は段 1 の地に線で描く。 明るい面では白鍵より明るくなるが、形と位置で読める。
+ * 押していない鍵の地は `bg-key-*`（`globals.css`）。 黒鍵は明暗どちらでも白鍵より暗い。
  */
 const keyStyle = tv({
   variants: {
@@ -51,10 +51,10 @@ const keyStyle = tv({
     },
   },
   compoundVariants: [
-    { black: false, state: ["idle", "locked"], class: "bg-slate-3" },
-    { black: false, state: "idle", class: "hover:bg-slate-4" },
-    { black: true, state: ["idle", "locked"], class: "bg-slate-1" },
-    { black: true, state: "idle", class: "hover:bg-slate-3" },
+    { black: false, state: ["idle", "locked"], class: "bg-key-white" },
+    { black: false, state: "idle", class: "hover:bg-key-white-hover" },
+    { black: true, state: ["idle", "locked"], class: "bg-key-black" },
+    { black: true, state: "idle", class: "hover:bg-key-black-hover" },
   ],
 });
 

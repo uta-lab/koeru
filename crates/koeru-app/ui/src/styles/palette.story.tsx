@@ -138,6 +138,9 @@ const NON_TEXT = [
   { fg: "bg-amber-11", bg: "bg-slate-2", label: "注意の印 / 面" },
   { fg: "bg-red-11", bg: "bg-slate-2", label: "危険の印 / 面" },
   { fg: "bg-rec", bg: "bg-bg", label: "録音ボタンの丸と輪 / bg" },
+  /* 鍵盤の選んだ鍵（段 11 の塗り）は、押していない黒鍵・白鍵と見分ける。 */
+  { fg: "bg-slate-11", bg: "bg-key-black", label: "選んだ鍵 / 黒鍵" },
+  { fg: "bg-slate-11", bg: "bg-key-white", label: "選んだ鍵 / 白鍵" },
 ] as const;
 
 /**
@@ -212,6 +215,34 @@ export const 非テキストの比: Story = {
         NON_TEXT.map((n) => n.label),
       ),
     ).toEqual([]);
+  },
+};
+
+/** 鍵盤の黒鍵は、明暗どちらの面でも白鍵より暗い。 */
+export const 黒鍵は白鍵より暗い: Story = {
+  render: () => (
+    <div className="flex gap-5">
+      {(["light", "dark"] as const).map((theme) => (
+        <div key={theme} className={`${theme} flex gap-1 bg-slate-1 p-3`} data-keys>
+          <span className="inline-block h-8 w-6 bg-key-white" data-key="white" />
+          <span className="inline-block h-8 w-6 bg-key-black" data-key="black" />
+          <span className="inline-block h-8 w-6 bg-key-white-hover" data-key="white-hover" />
+          <span className="inline-block h-8 w-6 bg-key-black-hover" data-key="black-hover" />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const light = (root: Element, key: string) => {
+      const el = root.querySelector(`[data-key="${key}"]`);
+      return el === null ? Number.NaN : luminance(rgbOf(el));
+    };
+    const faces = canvasElement.querySelectorAll("[data-keys]");
+    await expect(faces).toHaveLength(2);
+    for (const face of faces) {
+      await expect(light(face, "black")).toBeLessThan(light(face, "white"));
+      await expect(light(face, "black-hover")).toBeLessThan(light(face, "white-hover"));
+    }
   },
 };
 

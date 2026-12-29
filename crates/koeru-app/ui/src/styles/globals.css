@@ -273,6 +273,16 @@
   --background-color-surface-3: var(--slate-4);
   --border-color-line: var(--slate-6);
   --border-color-line-strong: var(--slate-7);
+  /*
+   * 鍵盤の鍵（`components/lane-keyboard`）。 黒鍵は明暗どちらでも白鍵より暗くする。
+   * 段は明るいほうから暗いほうへ向きが逆になるので、面ごとに段を選ぶ。
+   *
+   * 明るい面の黒鍵は段 8。 段 9 より薄いが、選んだ鍵（段 11）との間に 3:1 が取れる。
+   */
+  --background-color-key-white: light-dark(var(--slate-1), var(--slate-3));
+  --background-color-key-white-hover: light-dark(var(--slate-3), var(--slate-4));
+  --background-color-key-black: light-dark(var(--slate-8), var(--slate-1));
+  --background-color-key-black-hover: light-dark(var(--slate-9), var(--slate-3));
   /* 線の色で面を塗るもの（区切りの棒、拍の帯の済んだマス、録っていない波形の棒）。 */
   --background-color-line: var(--slate-6);
   --background-color-line-strong: var(--slate-7);
