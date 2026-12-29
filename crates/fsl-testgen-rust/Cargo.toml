@@ -1,0 +1,24 @@
+[package]
+name = "fsl-testgen-rust"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "fsl-testgen の Rust 用の生成先と、生成した試験・fslc drive が使う実行時の契約（DEC-PLT-066）"
+
+[lints]
+workspace = true
+
+# 標準入出力の口だけを持つ。 中身は lib の試験と `fsl-testgen plugin-check` が見る。
+[[bin]]
+name = "fsl-testgen-target-rust"
+test = false
+
+# KOERU の crate を1つも引かない。 この crate は仕様も製品も知らない。
+# submodule を取らない CI のジョブでも組めるのは、そのため。
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

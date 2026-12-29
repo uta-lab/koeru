@@ -1264,6 +1264,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fsl-testgen-rust"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "futures"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"

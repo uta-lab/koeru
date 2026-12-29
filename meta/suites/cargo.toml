@@ -550,6 +550,18 @@ backends = ['native']
 min_cases = 7
 contracts = ['DEC-RCL-018', 'TR-PKG-04', 'TR-PKG-19', 'TR-PKG-29', 'TR-RCL-20', 'TR-SYN-12']
 
+# ## fsl-testgen-rust
+
+[[suite]]
+id = 'SUITE-TESTGEN-001'
+title = '仕様から試験を生成し、ずれと、つながっていない試験と、古い除外を落とす'
+runner = 'cargo'
+package = 'fsl-testgen-rust'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 20
+contracts = ['DEC-PLT-066']
+
 # ## xtask
 
 [[suite]]
