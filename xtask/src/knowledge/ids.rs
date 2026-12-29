@@ -32,6 +32,18 @@ pub(crate) const TARGET_PREFIXES: &[&str] = &[
     "Q", "HYP", "EVID", "DEC", "REQ", "PROBE", "OBL", "INV", "FB", "ACC",
 ];
 
+/// 付け直しでの接頭辞の移り方（`DEC-PLT-058`）。 ここに無い名前空間は番号のまま残る。
+pub(crate) const RENUMBERING: &[(&str, &str)] = &[
+    ("DEC", "DEC"),
+    ("Q", "Q"),
+    ("EVID", "EVID"),
+    ("TR", "REQ"),
+    ("REQ", "OBL"),
+    ("INV", "INV"),
+    ("FB", "FB"),
+    ("AC", "ACC"),
+];
+
 /// 付け直しで、番号から opaque へ移る接頭辞。 `HYP` と `PROBE` は初めから目標の形なので入らない
 /// ——付け直す前の版に加わっても、付け直しが済んだ印にはならない。
 const RENUMBERED_PREFIXES: &[&str] = &["DEC", "Q", "EVID", "REQ", "OBL", "INV", "FB", "ACC"];

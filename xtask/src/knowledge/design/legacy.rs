@@ -573,13 +573,15 @@ pub(crate) enum ContractKind {
 }
 
 impl ContractKind {
-    /// 今の FSL の ID の接頭辞から種類を決める。 知らない接頭辞は `None`。
+    /// FSL の ID の接頭辞から種類を決める。 付け直す前と後の両方を読む。 知らない接頭辞は `None`。
     pub(crate) fn of(id: &Id) -> Option<Self> {
         match id.prefix() {
-            "REQ" => Some(Self::Obligation),
+            // 目標の形の `REQ` は技術要件で、FSL の要求ではない。
+            "REQ" if !id.is_target() => Some(Self::Obligation),
+            "OBL" => Some(Self::Obligation),
             "INV" => Some(Self::Invariant),
             "FB" => Some(Self::ForbiddenBehavior),
-            "AC" => Some(Self::Acceptance),
+            "AC" | "ACC" => Some(Self::Acceptance),
             _ => None,
         }
     }

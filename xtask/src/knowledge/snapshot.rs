@@ -193,6 +193,11 @@ impl Record {
             .unwrap_or_default()
     }
 
+    /// 書かれている欄の名前。 知らない欄を見つけるのに引く。
+    pub(crate) fn field_names(&self) -> impl Iterator<Item = &str> {
+        self.fields.keys().map(String::as_str)
+    }
+
     /// 記録の欄を決定的に文字列化したもの。 `toml::Table` そのものは公開しない
     /// ——上の層へ表を漏らさないという境界（`knowledge` の purity）を保ったまま、
     /// X05 の graph diff が「内容が変わったか」を比べられるようにする。

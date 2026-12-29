@@ -11,6 +11,12 @@ use crate::knowledge::{str_of, with_schema};
 /// 旧い meta（`BUDGET`）を `Entry` のまま読む互換 view。 D07a の Budget View が
 /// 数え直すようになるまで、ここが合否を持つ。
 pub(crate) fn check_budgets(ctx: &CheckContext<'_>, rep: &mut Report) {
+    if with_schema(ctx.entries, "budget").next().is_none() {
+        rep.error_code(
+            "budgets.nothing-to-check",
+            "予算が1件も無い。 置き場所を確かめる",
+        );
+    }
     for e in with_schema(ctx.entries, "budget") {
         let file = e.path.display().to_string();
         let here = || Some(Location::new(&e.path, None));
