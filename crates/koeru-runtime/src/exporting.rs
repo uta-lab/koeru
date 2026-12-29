@@ -5,15 +5,19 @@
 //! 書き出し先の作成、素材を開いて 16 bit へ落とすこと、書いた ZIP を開き直して
 //! 読み戻すこと、通らなければ消すこと、最終名へ移すこと、を受け持つ。
 //!
-//! 順序は [`stage`]（仮の名前に書いて読み戻す）→ [`publish`]（最終名へ移す）。
-//! 番号を決めて台帳へ記録するのは呼び出し側で、記録に落ちたら [`discard`] を呼ぶ。
+//! 順序は [`stage`]（仮の名前に書いて読み戻す）→ [`Staged::publish`]（最終名へ移す）→
+//! 台帳へ記録 → [`Published::keep`]（確定）。 番号を決めて記録するのは呼び出し側。
+//!
+//! **確定する前に手放すと、書き出す前の `exports/` に戻る。** 片付けを失敗の経路ごとに
+//! 書いていた頃は、番号を引くのに落ちると仮の名前が残り、記録に落ちると、前からあった
+//! 同じ名前のファイルまで消えた。
 //!
 //! **移行中。** 台帳から音源を組み立てる側は `koeru-app` の `packaging` に残っている。
 //! 下位方式の5値を `koeru-align` で作り直すので、この crate へは移せない（`tests/purity.rs`）。
 
 use std::borrow::Cow;
 use std::fs::{self, File};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use koeru_formats::archive::{self, ArchiveError, Entry};
 use koeru_formats::text::TextError;
@@ -110,104 +114,152 @@ pub fn packaged_len(f: &PackagedFile) -> u64 {
 /// 番号が決まるまでの仮の名前。
 const PENDING: &str = "pending";
 
-/// 仮の名前で ZIP と UAR を書き、読み戻して確かめる。
+/// `exports` の下の、同じ回の ZIP と UAR の置き場所。
+fn pair(exports: &Path, base_name: &str) -> Written {
+    Written {
+        zip: exports.join(format!("{base_name}.{ZIP_EXT}")),
+        uar: exports.join(format!("{base_name}.{UAR_EXT}")),
+    }
+}
+
+/// 仮の名前にある、読み戻しに通った ZIP と UAR。 [`Self::publish`] せずに手放すと消える。
+///
+/// 書いている途中もこの値が持つので、読み戻しに通らなかったものも残らない（`INV-PKG-103`）。
+/// 片方だけ残すと、中身の違う2つが配られる。
+#[derive(Debug)]
+#[must_use = "手放すと、書いた ZIP と UAR が消える"]
+pub struct Staged {
+    exports: PathBuf,
+    pending: Written,
+}
+
+impl Staged {
+    fn new(exports: &Path) -> Self {
+        let staged = Self {
+            exports: exports.to_path_buf(),
+            pending: pair(exports, PENDING),
+        };
+        // 前の書き出しがプロセスごと落ちていたら、ここに残っている。
+        staged.discard();
+        staged
+    }
+
+    fn discard(&self) {
+        let _ = fs::remove_file(&self.pending.zip);
+        let _ = fs::remove_file(&self.pending.uar);
+    }
+
+    /// 2つを、同じ回の最終名へまとめて移す。
+    ///
+    /// 最終名にもうファイルがあれば、脇へよける。 **記録の無いファイルは孤児。**
+    /// 連番は台帳の最大値の次なので、前の回が改名まで進んで記録の手前で落ちたときにある。
+    /// 捨てるのは [`Published::keep`] で、それより前には消さない。
+    ///
+    /// # Errors
+    ///
+    /// 改名できない。 `exports/` は [`stage`] の前に戻る。
+    pub fn publish(self, base_name: &str) -> std::io::Result<Published> {
+        let mut published = Published {
+            written: pair(&self.exports, base_name),
+            placed: Vec::new(),
+        };
+        let Written { zip, uar } = published.written.clone();
+        published.place(&self.pending.zip, zip)?;
+        published.place(&self.pending.uar, uar)?;
+        Ok(published)
+    }
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        self.discard();
+    }
+}
+
+/// 最終名に置いたが、まだ台帳に記録していない ZIP と UAR。 [`Self::keep`] せずに
+/// 手放すと消え、よけてあったファイルが元の名前に戻る。
+///
+/// 記録の無いファイルを残すと、次の回が同じ番号を採って、別の内容が同じ名前で並ぶ
+/// （`TR-PKG-46`）。
+#[derive(Debug)]
+#[must_use = "手放すと、置いた ZIP と UAR が消える"]
+pub struct Published {
+    written: Written,
+    placed: Vec<Placed>,
+}
+
+#[derive(Debug)]
+struct Placed {
+    path: PathBuf,
+    /// `path` に前からあったファイルの、よけた先。
+    set_aside: Option<PathBuf>,
+}
+
+impl Published {
+    fn place(&mut self, from: &Path, path: PathBuf) -> std::io::Result<()> {
+        let set_aside = if path.is_file() {
+            let mut aside = path.clone().into_os_string();
+            aside.push(".old");
+            let aside = PathBuf::from(aside);
+            fs::rename(&path, &aside)?;
+            Some(aside)
+        } else {
+            None
+        };
+        // よけた時点で控える。 このあとの改名に落ちても、よけたものを戻せる。
+        self.placed.push(Placed {
+            path: path.clone(),
+            set_aside,
+        });
+        fs::rename(from, &path)
+    }
+
+    /// 台帳に記録したので確定する。 よけてあったファイルはここで捨てる。
+    pub fn keep(mut self) -> Written {
+        for old in self.placed.drain(..).filter_map(|p| p.set_aside) {
+            let _ = fs::remove_file(old);
+        }
+        self.written.clone()
+    }
+}
+
+impl Drop for Published {
+    fn drop(&mut self) {
+        for p in self.placed.drain(..) {
+            let _ = fs::remove_file(&p.path);
+            if let Some(old) = p.set_aside {
+                let _ = fs::rename(old, &p.path);
+            }
+        }
+    }
+}
+
+/// 仮の名前で ZIP と UAR を書き、どちらも読み戻して確かめる（`TR-PKG-52`, `DEC-PKG-010`）。
 ///
 /// # Errors
 ///
-/// [`write_and_verify`] と同じ。
+/// 書き出し先を作れない、素材を読めない、ZIP を組み立てられない、読み戻し検証に通らない。
+#[tracing::instrument(
+    skip(bank, files, exports),
+    fields(profile = profile.as_str(), entries = files.len())
+)]
 pub fn stage(
     bank: &VoiceBank,
     files: &[PackagedFile],
     profile: Profile,
     exports: &Path,
-) -> Result<Written> {
-    // 前の書き出しが途中で落ちていたら片付ける。 仮の名前が残っていると、
-    // 次の書き出しがそれを上書きするのか作り直すのかが読めない。
-    for ext in [ZIP_EXT, UAR_EXT] {
-        let _ = fs::remove_file(exports.join(format!("{PENDING}.{ext}")));
-    }
-    write_and_verify(bank, files, profile, exports, PENDING)
-}
-
-/// 仮の名前の2つを、同じ回の最終名へまとめて移す。
-///
-/// # Errors
-///
-/// 改名できない。 そのときはどちらの名前も残さない。
-pub fn publish(staged: &Written, exports: &Path, base_name: &str) -> std::io::Result<Written> {
-    let published = Written {
-        zip: exports.join(format!("{base_name}.{ZIP_EXT}")),
-        uar: exports.join(format!("{base_name}.{UAR_EXT}")),
-    };
-    // 同じ名前の置き土産があれば先に捨てる。
-    //
-    // **記録の無いファイルは孤児。** 連番は台帳の最大値の次なので、
-    // そこに既にファイルがあるということは、前の回が改名まで進んで記録の
-    // 手前で落ちたということ。黙って上書きせず、捨ててから置き直す。
-    discard(&published);
-    if let Err(e) = rename_both(staged, &published) {
-        // 片方だけ動いた状態を残さない。 どちらの名前も当てにならなくなる。
-        discard(staged);
-        discard(&published);
-        return Err(e);
-    }
-    Ok(published)
-}
-
-fn rename_both(from: &Written, to: &Written) -> std::io::Result<()> {
-    fs::rename(&from.zip, &to.zip)?;
-    fs::rename(&from.uar, &to.uar)
-}
-
-/// 中途半端に残ったものを片付ける。
-pub fn discard(w: &Written) {
-    let _ = fs::remove_file(&w.zip);
-    let _ = fs::remove_file(&w.uar);
-}
-
-/// ZIP と UAR を書き、どちらも読み戻して確かめる（`TR-PKG-52`, `DEC-PKG-010`）。
-///
-/// 失敗したら両方消す。 片方だけ残すと、中身の違う2つが配られる（`INV-PKG-103`）。
-///
-/// # Errors
-///
-/// 素材を読めない、ZIP を組み立てられない、読み戻し検証に通らない。
-// 配布名も版の札も、本人が書いた自由文。トレースへ載せない（`AGENTS.md` #3）。
-#[tracing::instrument(
-    skip(bank, files, dest_dir, base_name),
-    fields(profile = profile.as_str(), entries = files.len())
-)]
-pub fn write_and_verify(
-    bank: &VoiceBank,
-    files: &[PackagedFile],
-    profile: Profile,
-    dest_dir: &Path,
-    base_name: &str,
-) -> Result<Written> {
-    fs::create_dir_all(dest_dir)?;
+) -> Result<Staged> {
+    fs::create_dir_all(exports)?;
     let root = &bank.distribution_name;
     let install = install_txt(bank, profile)?;
 
-    let written = Written {
-        zip: dest_dir.join(format!("{base_name}.{ZIP_EXT}")),
-        uar: dest_dir.join(format!("{base_name}.{UAR_EXT}")),
-    };
-
-    let result = (|| {
-        write(files, root, None, &written.zip)?;
-        verify(&written.zip, files, root, profile, None)?;
-        write(files, root, Some(&install), &written.uar)?;
-        verify(&written.uar, files, root, profile, Some(&install))?;
-        Ok(())
-    })();
-
-    if let Err(e) = result {
-        // 読み戻しに通らなかったものを残さない（`INV-PKG-103`）。
-        let _ = fs::remove_file(&written.zip);
-        let _ = fs::remove_file(&written.uar);
-        return Err(e);
-    }
-    Ok(written)
+    let staged = Staged::new(exports);
+    let Written { zip, uar } = &staged.pending;
+    write(files, root, None, zip)?;
+    verify(zip, files, root, profile, None)?;
+    write(files, root, Some(&install), uar)?;
+    verify(uar, files, root, profile, Some(&install))?;
+    Ok(staged)
 }
 
 /// アーカイブを1つ書く（`TR-PKG-26`, `TR-PKG-27`）。
@@ -265,7 +317,7 @@ mod tests {
     use koeru_model::oto::Oto;
     use koeru_package::bank::{Character, Readme, Sample, Subbank};
     use koeru_package::tree;
-    use std::path::PathBuf;
+    use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     fn tmp(tag: &str) -> PathBuf {
@@ -387,8 +439,11 @@ mod tests {
         let d = tmp("ok");
         let b = bank(&d);
         let files = tree::build(&b, Profile::Both).expect("組み立てられること");
-        let w = write_and_verify(&b, &files, Profile::Both, &d.join("exports"), "000001-v1")
-            .expect("書けること");
+        let w = stage(&b, &files, Profile::Both, &d.join("exports"))
+            .expect("書けること")
+            .publish("000001-v1")
+            .expect("移せること")
+            .keep();
         assert!(w.zip.is_file());
         assert!(w.uar.is_file());
 
@@ -409,18 +464,16 @@ mod tests {
         let d = tmp("golden");
         let b = bank(&d);
         let files = tree::build(&b, Profile::Both).expect("組み立てられること");
-        let a =
-            write_and_verify(&b, &files, Profile::Both, &d.join("first"), "x").expect("書けること");
-        let c = write_and_verify(&b, &files, Profile::Both, &d.join("second"), "x")
-            .expect("書けること");
+        let a = stage(&b, &files, Profile::Both, &d.join("first")).expect("書けること");
+        let c = stage(&b, &files, Profile::Both, &d.join("second")).expect("書けること");
         assert_eq!(
-            fs::read(&a.zip).expect("読めること"),
-            fs::read(&c.zip).expect("読めること"),
+            fs::read(&a.pending.zip).expect("読めること"),
+            fs::read(&c.pending.zip).expect("読めること"),
             "ZIP"
         );
         assert_eq!(
-            fs::read(&a.uar).expect("読めること"),
-            fs::read(&c.uar).expect("読めること"),
+            fs::read(&a.pending.uar).expect("読めること"),
+            fs::read(&c.pending.uar).expect("読めること"),
             "UAR"
         );
     }
@@ -432,9 +485,8 @@ mod tests {
         let d = tmp("bits");
         let b = bank(&d);
         let files = tree::build(&b, Profile::Both).expect("組み立てられること");
-        let w = write_and_verify(&b, &files, Profile::Both, &d.join("exports"), "x")
-            .expect("書けること");
-        let zip = fs::read(&w.zip).expect("読めること");
+        let staged = stage(&b, &files, Profile::Both, &d.join("exports")).expect("書けること");
+        let zip = fs::read(&staged.pending.zip).expect("読めること");
 
         for s in b.subbanks.iter().flat_map(|s| &s.samples) {
             let read = read_master(&s.master);
@@ -458,27 +510,142 @@ mod tests {
         // 必須ファイルを1つ抜く。読み戻しで MissingFile になる。
         files.retain(|f| f.path != "character.txt");
 
-        let dest = d.join("exports");
-        let e = write_and_verify(&b, &files, Profile::Both, &dest, "x").expect_err("落ちること");
+        let exports = d.join("exports");
+        let e = stage(&b, &files, Profile::Both, &exports).expect_err("落ちること");
         assert_eq!(e.code(), "archive.missing_file");
-        assert!(!dest.join("x.zip").exists());
-        assert!(!dest.join("x.uar").exists());
+        assert!(listing(&exports).is_empty());
     }
 
-    /// 書いている途中でマスターが読めなくなっても、半端な ZIP を残さない。
+    /// 書いている途中でマスターが読めなくなっても、半端な ZIP を残さず、前の回に触らない。
     #[test]
     fn 素材が読めなくなったらファイルを残さない() {
         let d = tmp("vanished");
         let b = bank(&d);
         let files = tree::build(&b, Profile::Both).expect("組み立てられること");
+        let exports = exports_with(&d, &["000001-v1.zip", "000001-v1.uar"]);
+        let before = listing(&exports);
         // 組み立てたあとで、マスターの1本が消える。
         fs::remove_file(&b.subbanks[1].samples[2].master).expect("消せること");
 
-        let dest = d.join("exports");
-        let e = write_and_verify(&b, &files, Profile::Both, &dest, "x").expect_err("落ちること");
+        let e = stage(&b, &files, Profile::Both, &exports).expect_err("落ちること");
         assert_eq!(e.code(), "wav.io_failed");
-        assert!(!dest.join("x.zip").exists());
-        assert!(!dest.join("x.uar").exists());
+        assert_eq!(listing(&exports), before);
+    }
+
+    /// `dir` の直下の名前と中身。 ディレクトリの中身は `None`。
+    fn listing(dir: &Path) -> BTreeMap<String, Option<Vec<u8>>> {
+        fs::read_dir(dir)
+            .expect("読めること")
+            .map(|e| {
+                let e = e.expect("読めること");
+                let name = e.file_name().into_string().expect("名前");
+                (name, fs::read(e.path()).ok())
+            })
+            .collect()
+    }
+
+    /// `files` を、名前と同じ中身で置いた `exports/`。
+    fn exports_with(d: &Path, files: &[&str]) -> PathBuf {
+        let exports = d.join("exports");
+        fs::create_dir_all(&exports).expect("作れること");
+        for name in files {
+            fs::write(exports.join(name), name).expect("書けること");
+        }
+        exports
+    }
+
+    fn staged(d: &Path, exports: &Path) -> Staged {
+        let b = bank(d);
+        let files = tree::build(&b, Profile::Both).expect("組み立てられること");
+        stage(&b, &files, Profile::Both, exports).expect("書けること")
+    }
+
+    /// 書いたあとで番号を引くのに落ちると、仮の名前が残っていた。
+    #[test]
+    fn 移さずに手放すと仮の名前は残らない() {
+        let d = tmp("unpublished");
+        let exports = d.join("exports");
+        let s = staged(&d, &exports);
+        assert_eq!(listing(&exports).len(), 2, "前提: 仮の名前に2つある");
+        drop(s);
+        assert!(listing(&exports).is_empty());
+    }
+
+    #[test]
+    fn 前の回が残した仮の名前は作り直す() {
+        let d = tmp("stale");
+        let exports = exports_with(&d, &["pending.zip", "pending.uar"]);
+        let w = staged(&d, &exports)
+            .publish("000001-v1")
+            .expect("移せること")
+            .keep();
+        assert!(names(&w.zip).contains(&"koeru/character.txt".to_owned()));
+        let left: Vec<String> = listing(&exports).into_keys().collect();
+        assert_eq!(left, ["000001-v1.uar", "000001-v1.zip"]);
+    }
+
+    /// 台帳の記録に落ちた回。 記録の無いファイルを残さず、前からあったものは元に戻す。
+    #[test]
+    fn 記録せずに手放すと同じ名前のファイルが元に戻る() {
+        let d = tmp("unrecorded");
+        let exports = exports_with(&d, &["000001-v1.zip", "000002-v1.zip", "000002-v1.uar"]);
+        let before = listing(&exports);
+        let p = staged(&d, &exports)
+            .publish("000002-v1")
+            .expect("移せること");
+        assert!(names(&p.written.zip).contains(&"koeru/character.txt".to_owned()));
+        drop(p);
+        assert_eq!(listing(&exports), before);
+    }
+
+    #[test]
+    fn 確定すると同じ名前の孤児は置き換わり_よけたものも残らない() {
+        let d = tmp("orphan");
+        let exports = exports_with(&d, &["000001-v1.zip", "000002-v1.zip", "000002-v1.uar"]);
+        let w = staged(&d, &exports)
+            .publish("000002-v1")
+            .expect("移せること")
+            .keep();
+        assert!(names(&w.zip).contains(&"koeru/character.txt".to_owned()));
+        assert!(names(&w.uar).contains(&"install.txt".to_owned()));
+        let left: Vec<String> = listing(&exports).into_keys().collect();
+        assert_eq!(left, ["000001-v1.zip", "000002-v1.uar", "000002-v1.zip"]);
+    }
+
+    /// ZIP を移したあとで UAR だけ移せない。 片方だけの回を残さない（`DEC-PKG-010`）。
+    #[test]
+    fn 片方しか移せなければ両方とも元に戻る() {
+        let d = tmp("half");
+        let exports = exports_with(&d, &["000001-v1.zip"]);
+        fs::create_dir(exports.join("000001-v1.uar")).expect("作れること");
+        fs::write(exports.join("000001-v1.uar/keep"), b"x").expect("書けること");
+        let before = listing(&exports);
+
+        let s = staged(&d, &exports);
+        assert!(s.publish("000001-v1").is_err());
+        assert_eq!(listing(&exports), before);
+        assert!(exports.join("000001-v1.uar/keep").is_file());
+    }
+
+    #[test]
+    fn 書き出し先が途中で消えたら失敗を返す() {
+        let d = tmp("gone");
+        let exports = d.join("exports");
+        let s = staged(&d, &exports);
+        fs::remove_dir_all(&exports).expect("消せること");
+        assert!(s.publish("000001-v1").is_err());
+        assert!(!exports.exists());
+    }
+
+    #[test]
+    fn 書き出し先を作れなければ前からあるものに触らない() {
+        let d = tmp("blocked");
+        let b = bank(&d);
+        let files = tree::build(&b, Profile::Both).expect("組み立てられること");
+        let exports = d.join("exports");
+        fs::write(&exports, b"file").expect("書けること");
+        stage(&b, &files, Profile::Both, &exports).expect_err("落ちること");
+        assert_eq!(fs::read(&exports).expect("読めること"), b"file");
     }
 
     #[test]

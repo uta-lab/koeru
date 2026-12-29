@@ -302,8 +302,8 @@ runner = 'cargo'
 package = 'koeru-runtime'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 64
-contracts = ['DEC-PLT-044', 'DEC-PLT-038', 'TR-PKG-52']
+min_cases = 71
+contracts = ['DEC-PLT-044', 'DEC-PLT-038', 'TR-PKG-44', 'TR-PKG-52']
 
 [[suite]]
 id = 'SUITE-RUNTIME-002'
@@ -384,8 +384,8 @@ package = 'koeru-app'
 target = 'export_package'
 platforms = ['macos']
 backends = ['native']
-min_cases = 15
-contracts = ['TR-PKG-49', 'TR-PKG-52', 'DEC-PKG-018', 'TR-PKG-58', 'TR-PKG-59', 'TR-PKG-60', 'TR-PKG-61']
+min_cases = 16
+contracts = ['TR-PKG-49', 'TR-PKG-44', 'TR-PKG-52', 'DEC-PKG-018', 'TR-PKG-58', 'TR-PKG-59', 'TR-PKG-60', 'TR-PKG-61']
 
 [[suite]]
 id = 'SUITE-APP-005'

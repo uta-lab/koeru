@@ -631,9 +631,9 @@ fn write_package(
     tracing::debug!(count = report.findings.len(), "検査を通った");
 
     let files = tree::build(&bank, profile).map_err(AppError::from_failure)?;
-    let exports = dir.exports_dir();
-    let staged =
-        exporting::stage(&bank, &files, profile, &exports).map_err(AppError::from_failure)?;
+    // ここから確定（`keep`）までのどこで落ちても、`exports/` は書き出す前に戻る。
+    let staged = exporting::stage(&bank, &files, profile, &dir.exports_dir())
+        .map_err(AppError::from_failure)?;
 
     // 番号を先に見て、最終名まで作ってから台帳へ書く。
     //
@@ -641,7 +641,7 @@ fn write_package(
     // 書き出したと書いてあるのに `exports/` に何も無い状態は、
     // リリースレコードが不変なので（`TR-PKG-44`）あとから消せない。
     let seq = ledger.next_release_seq()?;
-    let written = exporting::publish(&staged, &exports, &archive_base_name(seq, &version))?;
+    let published = staged.publish(&archive_base_name(seq, &version))?;
 
     let release = ledger.record_release(
         &NewRelease {
@@ -658,18 +658,12 @@ fn write_package(
             released_at: released_at.to_owned(),
         },
         archive::ZIP_EXT,
-    );
-    let release = match release {
-        Ok(r) => r,
-        Err(e) => {
-            // 記録の無いファイルを残さない。 次の回が同じ番号を採って、
-            // 別の内容が同じ名前で並ぶ（`TR-PKG-46`）。
-            exporting::discard(&written);
-            return Err(e.into());
-        }
-    };
+    )?;
 
-    Ok(Exported { written, release })
+    Ok(Exported {
+        written: published.keep(),
+        release,
+    })
 }
 
 /// 台帳と manifest から音源1本を組み立てる。

@@ -124,6 +124,69 @@ fn 書き出すたびに記録が増える() {
     );
 }
 
+/// 改名まで済んだあとで台帳の記録に落ちたら、記録の無いファイルを残さず、
+/// 書き出す前からあった同じ名前のファイルを元に戻す。
+#[test]
+fn 記録に落ちたら書き出す前の状態に戻る() {
+    use koeru_app_lib::packaging::{self, Target};
+    use koeru_core::db::Ledger;
+
+    let mut studio = seeded("unrecorded");
+    studio.export_package().expect("1回目は書き出せる");
+    let settings = studio.package_settings().expect("引ける");
+    let dir = studio.project_dir().expect("開いている").clone();
+    let exports = dir.exports_dir();
+    let next = format!(
+        "000002-{}",
+        settings.version.as_deref().expect("下書きの版がある")
+    );
+    std::fs::write(exports.join(format!("{next}.zip")), b"before").expect("置ける");
+    let listing = || {
+        let mut all: Vec<(String, Vec<u8>)> = std::fs::read_dir(&exports)
+            .expect("読める")
+            .map(|e| {
+                let e = e.expect("読める");
+                let name = e.file_name().into_string().expect("名前");
+                (name, std::fs::read(e.path()).expect("読める"))
+            })
+            .collect();
+        all.sort();
+        all
+    };
+    let before = listing();
+    assert_eq!(before.len(), 3, "1回目の ZIP と UAR、置いたファイル");
+
+    // 書けない台帳を渡す。 読みは通るので、落ちるのは最後の記録だけ。
+    let distribution = studio.distributions().expect("引ける")[0].id;
+    let writable = std::fs::metadata(dir.db_path())
+        .expect("読める")
+        .permissions();
+    let mut read_only = writable.clone();
+    read_only.set_readonly(true);
+    std::fs::set_permissions(dir.db_path(), read_only).expect("変えられる");
+    let mut ledger = Ledger::open(dir.db_path()).expect("開ける");
+    let failed = packaging::export(
+        &dir,
+        &mut ledger,
+        &koeru_core::presamp::Rules::builtin(koeru_core::inventory::UnitSet::Core),
+        &dir.read_manifest().expect("読める"),
+        "2026-01-01T00:00:00Z",
+        &Target {
+            distribution,
+            settings,
+        },
+    )
+    .expect_err("記録に落ちること");
+    std::fs::set_permissions(dir.db_path(), writable).expect("戻せる");
+
+    assert!(failed.code.starts_with("ledger."), "{}", failed.code);
+    assert_eq!(studio.releases().expect("引ける").len(), 1);
+    let after = listing();
+    let names = |l: &[(String, Vec<u8>)]| l.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&after), names(&before));
+    assert!(after == before, "中身も変わらない");
+}
+
 /// `TR-PKG-16`、`DEC-PKG-008`。使えない配布名は保存の時点で止める。
 #[test]
 fn 使えない配布名は保存させない() {
