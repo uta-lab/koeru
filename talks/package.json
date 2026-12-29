@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "dekc",
-    "lint": "dekc lint --visual",
+    "lint": "dekc lint --visual && bun scripts/check-words.ts",
     "build": "dekc build && dekc pdf",
-    "check": "tsc && dekc lint --visual && dekc build && bun run check:dist",
+    "check": "tsc && bun run lint && dekc build && bun run check:dist",
     "check:dist": "git diff --exit-code -- 'decks/*/dist/*.html' && test -z \"$(git ls-files --others --exclude-standard -- 'decks/*/dist/*.html')\""
   },
   "devDependencies": {
