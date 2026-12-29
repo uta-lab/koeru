@@ -805,10 +805,14 @@ impl Live {
             }
         }
         drop(ledger);
-        // 台帳に行があっても、録った音が無ければテイクは失われている。
+        // 台帳に行があっても、録った音を読み戻せなければテイクは失われている。
         for take in rows.iter().flat_map(|r| &r.takes) {
-            if !root.join(&take.rel_path).is_file() {
-                return Err(AdapterError::new("台帳にあるテイクの WAV が無い"));
+            if !koeru_audio::wav::read(root.join(&take.rel_path))
+                .is_ok_and(|w| w.samples.len() == TAKE_FRAMES)
+            {
+                return Err(AdapterError::new(
+                    "台帳にあるテイクの WAV が読めないか、長さが録ったものと違う",
+                ));
             }
         }
 
