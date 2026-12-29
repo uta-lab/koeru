@@ -2732,7 +2732,33 @@ title = '名前を正規化する'
 confidence = 'Assumption'
 statement = '名前は REQ-tgt001 のあとで正規化する。'
 depends_on = ['REQ-tgt001']
+notes = ['一つ目の注記', '二つ目の注記']
 ";
+
+const EVIDENCE: &str = r"schema = 'evidence'
+id = 'EVID-tgt061'
+title = '調査'
+kind = 'observation'
+source = '出典'
+provenance = '出どころ'
+confidence = 'Fact'
+";
+
+const HYPOTHESIS: &str = r"schema = 'design-hypothesis'
+id = 'HYP-tgt071'
+hypothesis_kind = 'fixture'
+statement = '予測'
+assessment = 'untested'
+";
+
+/// 付け直しの PR に置く、旧と新の一覧（[`RENUMBERED`] から作る）。
+fn rename_list() -> String {
+    RENUMBERED
+        .iter()
+        .fold("schema = 'id-renames'\n".to_owned(), |t, (old, new)| {
+            t + &format!("\n[[rename]]\nfrom = '{old}'\nto = '{new}'\n")
+        })
+}
 
 impl Stage {
     fn text(self, text: &str) -> String {
@@ -2802,11 +2828,6 @@ fn 切り替えのどの段でも正しい_meta_は全検査を通る() {
             &["check-profile", "PROFILE-fix-1"],
             &["index-decisions", "--check"],
         ] {
-            // 分けると `needs_component` が無くなり、`check-coverage` は部品の要らない要件を
-            // 見分けられない。 合否の無い一覧に置き換わるまで（`DEC-PLT-058`）、ここでは見ない。
-            if stage == Stage::Split && args == ["check-coverage"] {
-                continue;
-            }
             let run = fx.run(args);
             assert_eq!(run.code, 0, "{name} {args:?}: {run:?}");
         }
@@ -2820,6 +2841,24 @@ fn 切り替えのどの段でも正しい_meta_は全検査を通る() {
         assert_has_line(&run, "FSL の要求 1 件 / 決定 1 件 / 予算 1 件");
         let run = fx.run(&["check-references"]);
         assert_has_line(&run, "引用 1 件");
+        // 技術要件を読む口は、分けたあとも同じ件数を読む。
+        let run = fx.run(&["dump-requirements"]);
+        assert_eq!(run.code, 0, "{name}: {run:?}");
+        assert_eq!(run.stdout.matches('\u{1e}').count(), 2, "{name}: {run:?}");
+        let run = fx.run(&["check-coverage"]);
+        if stage == Stage::Split {
+            // 収集ファイルが無くなると、合否の無い一覧になる（`DEC-PLT-058`）。 予算も1件の要件。
+            assert_has_line(
+                &run,
+                "要件 3 件（定量の上限を含む） / 形式にした 1 件 / 部品が実現する 1 件 / Probe が確かめる 1 件",
+            );
+            assert_has_line(
+                &run,
+                "REQ-tgt002: 形式 0 / 部品 0 / Probe 0 — 名前を正規化する",
+            );
+        } else {
+            assert!(!run.stdout.contains("定量の上限を含む"), "{name}: {run:?}");
+        }
         // 索引は、判断と同じ場所に作る。
         let index = fx.read("meta/knowledge/decisions/README.md");
         assert!(
@@ -3055,6 +3094,64 @@ fn 付け直されずに残った記録は落ちる() {
             );
         },
     );
+    // 付け直す種類ごとに1件。 種類を1つ見落とすと、その記録だけが今の形のまま残る。
+    for (name, rel, text) in [
+        (
+            "remains-question",
+            "meta/knowledge/questions/Q-fix-002.toml",
+            QUESTION
+                .replace("Q-fix-001", "Q-fix-002")
+                .replace("DEC-fix-001", "DEC-tgt011"),
+        ),
+        (
+            "remains-evidence",
+            "meta/knowledge/evidence/EVID-fix-001.toml",
+            EVIDENCE.replace("EVID-tgt061", "EVID-fix-001"),
+        ),
+        (
+            "remains-hypothesis",
+            "meta/knowledge/hypotheses/HYP-fix-001.toml",
+            HYPOTHESIS.replace("HYP-tgt071", "HYP-fix-001"),
+        ),
+        (
+            "remains-probe",
+            "meta/verification/probes/PROBE-fix-001.toml",
+            "schema = 'probe'\nid = 'PROBE-fix-001'\n".to_owned(),
+        ),
+    ] {
+        let id = rel
+            .rsplit('/')
+            .next()
+            .and_then(|f| f.strip_suffix(".toml"))
+            .expect("ファイル名が ID");
+        assert_breaks(
+            at,
+            name,
+            meta,
+            &format!("{rel}: `{id}` が付け直されずに残っている"),
+            |fx| {
+                fx.write(rel, &text);
+            },
+        );
+    }
+    // 仮説は、付け直す前の版でも目標の形しか持たない。
+    let fx = Fixture::valid("remains-hypothesis-legacy");
+    fx.write(
+        "meta/hypotheses/HYP-fix-001.toml",
+        &HYPOTHESIS.replace("HYP-tgt071", "HYP-fix-001"),
+    );
+    let run = fx.run(meta);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`HYP-fix-001` が付け直されずに残っている");
+    // `MODEL-` の仮定は付け直さない。
+    let fx = at.fixture("remains-model");
+    fx.write(
+        "meta/specs/other.fsl",
+        "@requirement(\"MODEL-fix-001\")\nacceptance ACC-tgt032 {\n}\n",
+    );
+    let run = fx.run(meta);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "FSL の要求 4 件");
     // FSL の要求が、技術要件の接頭辞を名乗ったまま opaque になった。
     assert_breaks(
         at,
@@ -3203,6 +3300,619 @@ fn 置き場所の移動は前の版との比較を通る() {
         Some(0),
         "{run:?}"
     );
+}
+
+/// `from` の段を基準に置き、作業ツリーを `to` の段にした fixture。 `None` は移す前の形。
+///
+/// `before` は基準の側だけを直す。 付け直しをまたぐときは、一覧も置く。
+fn switched(name: &str, from: Option<Stage>, to: Stage, before: impl FnOnce(&Fixture)) -> Fixture {
+    let fx = match from {
+        Some(stage) => stage.fixture(name),
+        None => Fixture::valid(name),
+    };
+    before(&fx);
+    fx.git_init();
+    fx.write(".gitignore", "target/\n");
+    fx.commit("base");
+    fx.git(&["checkout", "-q", "-b", "feature"]);
+    let next = to.fixture(&format!("{name}-next"));
+    for dir in ["meta", "specs", "docs"] {
+        if fx.root.join(dir).exists() {
+            fs::remove_dir_all(fx.root.join(dir)).expect("消せる");
+        }
+        if next.root.join(dir).exists() {
+            fs::rename(next.root.join(dir), fx.root.join(dir)).expect("移せる");
+        }
+    }
+    if from.is_none_or(|s| s < Stage::Renumbered) && to >= Stage::Renumbered {
+        fx.write("meta/id-renames.toml", &rename_list());
+    }
+    fx.commit("switch");
+    fx
+}
+
+const MOVE: (Option<Stage>, Stage) = (None, Stage::Moved);
+const RENUMBER: (Option<Stage>, Stage) = (Some(Stage::Moved), Stage::Renumbered);
+const SPLIT: (Option<Stage>, Stage) = (Some(Stage::Renumbered), Stage::Split);
+
+#[test]
+fn 切り替えの正しい変更はどれも前の版との比較を通る() {
+    for ((from, to), name, renames) in [
+        (MOVE, "switch-move", 0),
+        (RENUMBER, "switch-renumber", RENUMBERED.len()),
+        (SPLIT, "switch-split", 0),
+    ] {
+        let fx = switched(name, from, to, |_| {});
+        for args in [&["check-meta"][..], &["check-references"]] {
+            let run = fx.run(args);
+            assert_eq!(run.code, 0, "{name} {args:?}: {run:?}");
+        }
+        // 数が出ていれば、比べないまま通ったのではない。
+        let run = fx.run(&["check-meta"]);
+        assert_has_line(&run, "切り替えの比較: 記録 12 件、FSL の要求 2 件、引用 ");
+        assert_has_line(&run, &format!("改名 {renames} 件を当てて突き合わせた"));
+        assert!(!run.stdout.contains("引用 0 件"), "{name}: {run:?}");
+    }
+}
+
+/// 切り替えの1段を `edit` で壊すと、`check-meta` が落ちて `needle` を言う。
+#[track_caller]
+fn assert_switch_breaks(
+    (from, to): (Option<Stage>, Stage),
+    name: &str,
+    needle: &str,
+    edit: impl FnOnce(&Fixture),
+) {
+    let fx = switched(name, from, to, |_| {});
+    edit(&fx);
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{name} が落ちない: {run:?}");
+    assert_has_line(&run, needle);
+}
+
+/// `rel` の中の `old` を `new` にする。 `old` が無ければ、壊したつもりで壊していない。
+fn edit(fx: &Fixture, rel: &str, old: &str, new: &str) {
+    let text = fx.read(rel);
+    assert!(text.contains(&ids(old)), "{rel} に {old} が無い");
+    fx.write(rel, &text.replace(&ids(old), new));
+}
+
+#[test]
+fn 置き場所を移す変更に紛れた消失と書き換えは落ちる() {
+    let core = "meta/knowledge/requirements/core.toml";
+    assert_switch_breaks(
+        MOVE,
+        "switch-move-lost",
+        "`Q-fix-001` が切り替えで消えた",
+        |fx| {
+            fx.remove("meta/knowledge/questions/Q-fix-001.toml");
+        },
+    );
+    assert_switch_breaks(
+        MOVE,
+        "switch-move-item-lost",
+        "`CMP-002` が切り替えで消えた",
+        |fx| {
+            let ledger = fx.read("meta/knowledge/evidence/components.toml");
+            let first = ledger.split("[[component]]\nid = 'CMP-002'").next();
+            fx.write(
+                "meta/knowledge/evidence/components.toml",
+                first.expect("先頭がある"),
+            );
+        },
+    );
+    assert_switch_breaks(
+        MOVE,
+        "switch-move-fsl-lost",
+        "`AC-fix-001` が切り替えで消えた",
+        |fx| {
+            edit(
+                fx,
+                "meta/specs/fixture.fsl",
+                "acceptance AC-fix-001 {\n}\n",
+                "",
+            )
+        },
+    );
+    assert_switch_breaks(
+        MOVE,
+        "switch-move-fsl-changed",
+        "meta/specs/fixture.fsl:4: FSL の本文が切り替えの前（specs/fixture.fsl）と違う",
+        |fx| edit(fx, "meta/specs/fixture.fsl", "{\n}\n", "{\n  x\n}\n"),
+    );
+    assert_switch_breaks(
+        MOVE,
+        "switch-move-statement",
+        "`TR-fix-01` の statement が切り替えの前（`TR-fix-01`）と違う",
+        |fx| edit(fx, core, "44100 Hz で保存する。", "48000 Hz で保存する。"),
+    );
+    // 実在する別の ID へ化けた引用は、参照の検査を通る。
+    assert_switch_breaks(
+        MOVE,
+        "switch-move-citation",
+        "docs/guide.md: `DEC-fix-001` への引用が 1 件あるはずなのに 0 件しか無い",
+        |fx| edit(fx, "docs/guide.md", "DEC-fix-001", "DEC-fix-003"),
+    );
+}
+
+#[test]
+fn 付け直しの一覧と合わない変更は落ちる() {
+    let list = "meta/id-renames.toml";
+    assert_switch_breaks(
+        RENUMBER,
+        "switch-renumber-no-list",
+        "`TR-fix-01` が切り替えで消えた。 付け直したのなら meta/id-renames.toml に載せる",
+        |fx| {
+            fx.remove(list);
+        },
+    );
+    // 一覧に無い改名。
+    assert_switch_breaks(
+        RENUMBER,
+        "switch-renumber-unlisted",
+        "`Q-fix-001` が切り替えで消えた",
+        |fx| {
+            edit(
+                fx,
+                list,
+                "\n[[rename]]\nfrom = 'Q-fix-001'\nto = 'Q-tgt041'\n",
+                "",
+            );
+        },
+    );
+    // 記録が1件落ち、一覧にだけ残っている。
+    assert_switch_breaks(
+        RENUMBER,
+        "switch-renumber-lost",
+        "meta/id-renames.toml: `Q-tgt041` の実体が無い",
+        |fx| {
+            fx.remove("meta/knowledge/questions/Q-tgt041.toml");
+        },
+    );
+    assert_switch_breaks(
+        RENUMBER,
+        "switch-renumber-unknown",
+        "`DEC-fix-077` は比較の基準に無い",
+        |fx| edit(fx, list, "from = 'DEC-fix-001'", "from = 'DEC-fix-077'"),
+    );
+    // 2件の移り先を取り違えた一覧。 どちらの ID も実在する。
+    assert_switch_breaks(
+        RENUMBER,
+        "switch-renumber-swapped",
+        "`DEC-tgt012` の affects_requirements と constraint_label",
+        |fx| {
+            edit(fx, list, "to = 'DEC-tgt011'", "to = 'DEC-tgt099'");
+            edit(fx, list, "to = 'DEC-tgt012'", "to = 'DEC-tgt011'");
+            edit(fx, list, "to = 'DEC-tgt099'", "to = 'DEC-tgt012'");
+        },
+    );
+    assert_switch_breaks(
+        RENUMBER,
+        "switch-renumber-bad-pair",
+        "`Q-fix-001` の移り先は `Q-<opaque>`",
+        |fx| edit(fx, list, "to = 'Q-tgt041'", "to = 'DEC-tgt041'"),
+    );
+    // 付け直しと一緒に中身も変えた。
+    assert_switch_breaks(
+        RENUMBER,
+        "switch-renumber-content",
+        "`DEC-tgt013` の rationale が切り替えの前（`DEC-fix-003`）と違う",
+        |fx| {
+            edit(
+                fx,
+                "meta/knowledge/decisions/DEC-tgt013.toml",
+                "配布先が NFC を前提にしている。",
+                "直した理由。",
+            );
+        },
+    );
+    assert_switch_breaks(
+        RENUMBER,
+        "switch-renumber-citation",
+        "docs/guide.md: `REQ-tgt001` への引用が 1 件あるはずなのに 0 件しか無い",
+        |fx| edit(fx, "docs/guide.md", "REQ-tgt001", "REQ-tgt002"),
+    );
+}
+
+/// 一覧は付け直しの PR だけのもの。 次の PR に残っていれば、別の付け直しを許してしまう。
+#[test]
+fn 前の_pr_の付け直しの一覧が残っていれば落ちる() {
+    let fx = switched("renames-left", RENUMBER.0, RENUMBER.1, |_| {});
+    assert_eq!(fx.run(&["check-meta"]).code, 0);
+    fx.git(&["checkout", "-q", "-B", "main"]);
+    fx.git(&["checkout", "-q", "-b", "next"]);
+    fx.write("docs/note.md", "次の変更。\n");
+    fx.commit("next");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "前の PR の付け直しの一覧が残っている。 この PR で消す",
+    );
+    fx.remove("meta/id-renames.toml");
+    fx.commit("drop the list");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+
+    // 比べる版が無いのに一覧だけがある。
+    let fx = Stage::Renumbered.fixture("renames-no-baseline");
+    fx.write("meta/id-renames.toml", &rename_list());
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "meta/id-renames.toml があるのに、比べる版が無い");
+}
+
+#[test]
+fn 技術要件を分ける変更に紛れた消失と書き換えは落ちる() {
+    let second = "meta/knowledge/requirements/REQ-tgt002.toml";
+    assert_switch_breaks(
+        SPLIT,
+        "switch-split-lost",
+        "`REQ-tgt002` が切り替えで消えた",
+        |fx| {
+            fx.remove(second);
+        },
+    );
+    assert_switch_breaks(
+        SPLIT,
+        "switch-split-content",
+        "`REQ-tgt002` の confidence が切り替えの前（`REQ-tgt002`）と違う",
+        |fx| edit(fx, second, "'Assumption'", "'Fact'"),
+    );
+    // 注記を写し忘れた。
+    assert_switch_breaks(
+        SPLIT,
+        "switch-split-field-lost",
+        "`REQ-tgt002` の notes が切り替えの前",
+        |fx| edit(fx, second, "notes = ['一つ目の注記', '二つ目の注記']\n", ""),
+    );
+    // 落とすはずの欄が残った。
+    assert_switch_breaks(
+        SPLIT,
+        "switch-split-field-left",
+        "`REQ-tgt002` の needs_component が切り替えの前",
+        |fx| edit(fx, second, "notes =", "needs_component = false\nnotes ="),
+    );
+    // 分割は ID を変えない。
+    assert_switch_breaks(
+        SPLIT,
+        "switch-split-renamed",
+        "`REQ-tgt002` が切り替えで消えた",
+        |fx| {
+            let text = fx.read(second).replace(&ids("REQ-tgt002"), "REQ-tgt003");
+            fx.remove(second)
+                .write("meta/knowledge/requirements/REQ-tgt003.toml", &text);
+        },
+    );
+}
+
+/// 収集ファイルの直下にある領域のリスクは、1件1ファイルの技術要件に行き先が無い。
+#[test]
+fn 分ける変更で領域のリスクが消えれば落ちる() {
+    let with_risks = |fx: &Fixture| {
+        edit(
+            fx,
+            "meta/knowledge/requirements/core.toml",
+            "schema = 'requirement-set'\n",
+            "schema = 'requirement-set'\ndomain_risks = ['容量が足りなくなる。', '形式が古びる。']\n",
+        );
+    };
+    let fx = switched("switch-split-risks", SPLIT.0, SPLIT.1, with_risks);
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "meta/knowledge/requirements/core.toml の domain_risks のうち 2 件が、分割でどの記録にも残らない",
+    );
+    // 記録へ移せば通る。
+    fx.write(
+        "meta/knowledge/questions/Q-tgt042.toml",
+        &Stage::Renumbered.text(&QUESTION.replace("Q-fix-001", "Q-tgt042").replace(
+            "配布の容量が変わる。",
+            "容量が足りなくなる。 形式が古びる。",
+        )),
+    );
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "切り替えと一緒に足された ID 1 件: Q-tgt042");
+}
+
+/// 切り替えでない PR。 残すと決めた記録の消失は落とし、ほかは知らせる。
+#[test]
+fn ふだんの変更でも残すべき記録の消失は落ちる() {
+    let fx = compared_fixture("loss-question");
+    fx.remove("meta/questions/Q-fix-001.toml");
+    fx.commit("drop");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "meta/questions/Q-fix-001.toml: `Q-fix-001` が消えた。 消さずに、",
+    );
+
+    // 技術要件は、取り除くと言う判断があれば消せる。
+    let fx = compared_fixture("loss-requirement");
+    let first = REQUIREMENTS
+        .split("\n[[requirement]]\nid = 'TR-fix-02'")
+        .next();
+    fx.write("meta/requirements/core.toml", first.expect("先頭がある"));
+    edit(&fx, "meta/profiles/PROFILE-fix-1.toml", ", 'TR-fix-02'", "");
+    edit(
+        &fx,
+        "meta/evidence/components.toml",
+        "supports_requirements = ['TR-fix-02']\n",
+        "",
+    );
+    fx.commit("drop");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "`TR-fix-02` が消えた。 取り除くなら、その判断の removes_requirements に書く",
+    );
+    fx.write(
+        "meta/decisions/DEC-fix-004.toml",
+        &(DECISION_1.replace("DEC-fix-001", "DEC-fix-004")
+            + "removes_requirements = ['TR-fix-02']\n"),
+    );
+    for args in [&["check-meta"][..], &["check-references"]] {
+        let run = fx.run(args);
+        assert_eq!(run.code, 0, "{args:?}: {run:?}");
+    }
+    // 引いてよいのは、その判断の中だけ。
+    fx.write("docs/extra.md", "`TR-fix-02` に従う。\n");
+    let run = fx.run(&["check-references"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "TR-fix-02 の実体が無い（docs/extra.md:1）");
+
+    // FSL の要求と台帳の行は、消えたことを知らせるだけ。
+    let fx = compared_fixture("loss-noted");
+    edit(&fx, "specs/fixture.fsl", "acceptance AC-fix-001 {\n}\n", "");
+    fx.commit("drop");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "基準から消えた ID 1 件: AC-fix-001");
+}
+
+/// 読むものが無いまま緑になるコマンドは無い。
+#[test]
+fn 読むものが無ければどのコマンドも落ちる() {
+    let fx = Fixture::empty("nothing");
+    // `test-receipt` が、外のワークスペースを組み立てに行かないように。
+    fx.write("Cargo.toml", FX_WORKSPACE)
+        .write("fx/Cargo.toml", FX_MANIFEST)
+        .write("fx/src/lib.rs", FX_LIB);
+    for args in [
+        &["check-meta"][..],
+        &["check-budgets"],
+        &["check-coverage"],
+        &["check-references"],
+        &["check-profile", "PROFILE-fix-1"],
+        &["check-schema"],
+        &["check-portfolio"],
+        &["test-receipt"],
+        &["index-decisions"],
+        &["index-decisions", "--check"],
+        &["dump-requirements"],
+        &["next-id", "DEC-fix"],
+        &["new-id", "DEC"],
+        &["portfolio"],
+        &["design-debt"],
+        &["design-debt", "--human"],
+        &["touched"],
+    ] {
+        let run = fx.run(args);
+        assert_eq!(run.code, 1, "{args:?} が落ちない: {run:?}");
+        assert!(
+            run.stdout.contains("meta の記録が1件も読めない") || args == ["dump-requirements"],
+            "{args:?}: {run:?}"
+        );
+    }
+    assert!(!fx.root.join("meta/decisions").exists());
+
+    // ほかの記録はあり、その検査が見る種類だけが無い。
+    for (name, gone, args, needle) in [
+        (
+            "nothing-requirements",
+            "meta/requirements",
+            &["check-coverage"][..],
+            "技術要件が1件も無い",
+        ),
+        (
+            "nothing-requirements-meta",
+            "meta/requirements",
+            &["check-meta"],
+            "技術要件が1件も無い",
+        ),
+        (
+            "nothing-decisions-meta",
+            "meta/decisions",
+            &["check-meta"],
+            "判断記録が1件も無い",
+        ),
+        (
+            "nothing-fsl",
+            "specs",
+            &["check-meta"],
+            "FSL の要求が1件も無い",
+        ),
+        (
+            "nothing-budgets",
+            "meta/budgets",
+            &["check-budgets"],
+            "予算が1件も無い",
+        ),
+        (
+            "nothing-questions",
+            "meta/questions",
+            &["check-profile", "PROFILE-fix-1"],
+            "問いが1件も無い",
+        ),
+        (
+            "nothing-decisions",
+            "meta/decisions",
+            &["index-decisions"],
+            "判断記録が1件も無い",
+        ),
+        (
+            "nothing-suites",
+            "meta/suites",
+            &["portfolio"],
+            "要る Probe の登録が1件も無い",
+        ),
+        (
+            "nothing-suites-debt",
+            "meta/suites",
+            &["design-debt"],
+            "要る Probe の登録が1件も無い",
+        ),
+        (
+            "nothing-cited",
+            "docs",
+            &["check-references"],
+            "ID の参照が1件も無い",
+        ),
+    ] {
+        let fx = Fixture::valid(name);
+        fs::remove_dir_all(fx.root.join(gone)).expect("消せる");
+        // 空のディレクトリは残す。 `specs/` が無いと、根を見つけられない。
+        fs::create_dir_all(fx.root.join(gone)).expect("作れる");
+        let run = fx.run(args);
+        assert_eq!(run.code, 1, "{name} が落ちない: {run:?}");
+        assert_has_line(&run, needle);
+    }
+
+    // 仮説はあるのに、観測の資格の表が無い。
+    let fx = Fixture::valid("nothing-capabilities");
+    fx.write("meta/hypotheses/HYP-tgt071.toml", HYPOTHESIS);
+    let run = fx.run(&["design-debt", "--human"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "仮説があるのに資格の表が無い");
+}
+
+/// 両側に書く関係（`DEC-PLT-058`）は、片側だけでは通らない。
+#[test]
+fn 両側に書く関係が食い違えば落ちる() {
+    let at = Stage::Split;
+    let meta = &["check-meta"][..];
+    let dec = "meta/knowledge/decisions/DEC-tgt011.toml";
+    let q = "meta/knowledge/questions/Q-tgt041.toml";
+    let req = "meta/knowledge/requirements/REQ-tgt001.toml";
+    let hyp = "meta/knowledge/hypotheses/HYP-tgt071.toml";
+    let evid = "meta/knowledge/evidence/EVID-tgt061.toml";
+    let add = |fx: &Fixture, rel: &str, line: &str| {
+        let text = fx.read(rel) + line + "\n";
+        fx.write(rel, &text);
+    };
+
+    let fx = at.fixture("mirror-ok");
+    add(&fx, dec, "question = 'Q-tgt041'");
+    add(&fx, dec, "establishes_requirements = ['REQ-tgt001']");
+    add(&fx, q, "resolved_by = ['DEC-tgt011']");
+    add(&fx, req, "established_by = ['DEC-tgt011']");
+    let run = fx.run(meta);
+    assert_eq!(run.code, 0, "{run:?}");
+
+    for (name, rel, line, needle) in [
+        (
+            "mirror-question",
+            dec,
+            "question = 'Q-tgt041'",
+            "DEC-tgt011 の question に `Q-tgt041` があるのに、Q-tgt041 の resolved_by に `DEC-tgt011` が無い",
+        ),
+        (
+            "mirror-establishes",
+            dec,
+            "establishes_requirements = ['REQ-tgt001']",
+            "DEC-tgt011 の establishes_requirements に `REQ-tgt001` があるのに",
+        ),
+        (
+            "mirror-established-by",
+            req,
+            "established_by = ['DEC-tgt011']",
+            "REQ-tgt001 の established_by に `DEC-tgt011` があるのに",
+        ),
+        // 行き先と欄。
+        (
+            "target-unknown",
+            dec,
+            "revises_requirements = ['REQ-tgt009']",
+            "DEC-tgt011: revises_requirements の `REQ-tgt009` は存在しない",
+        ),
+        (
+            "target-kind",
+            dec,
+            "revises_requirements = ['Q-tgt041']",
+            "DEC-tgt011: revises_requirements に `Q-tgt041`",
+        ),
+        (
+            "field-unknown",
+            req,
+            "establishd_by = ['DEC-tgt011']",
+            "REQ-tgt001: schema `requirement` に `establishd_by` という欄は無い",
+        ),
+    ] {
+        assert_breaks(at, name, meta, needle, |fx| add(fx, rel, line));
+    }
+    // 判断が別の問いを閉じたと言っている。
+    assert_breaks(
+        at,
+        "mirror-resolved-by",
+        meta,
+        "Q-tgt041 の resolved_by に `DEC-tgt011` があるのに、DEC-tgt011 の question に `Q-tgt041` が無い",
+        |fx| {
+            fx.write(
+                "meta/knowledge/questions/Q-tgt042.toml",
+                &(at.text(QUESTION).replace("Q-tgt041", "Q-tgt042")
+                    + "resolved_by = ['DEC-tgt011']\n"),
+            );
+            add(fx, dec, "question = 'Q-tgt042'");
+            add(fx, q, "resolved_by = ['DEC-tgt011']");
+        },
+    );
+    assert_breaks(
+        at,
+        "mirror-evidence",
+        meta,
+        "HYP-tgt071 の supporting_evidence に `EVID-tgt061` があるのに、EVID-tgt061 の assesses に `HYP-tgt071` が無い",
+        |fx| {
+            fx.write(evid, EVIDENCE).write(hyp, HYPOTHESIS);
+            add(fx, hyp, "supporting_evidence = ['EVID-tgt061']");
+        },
+    );
+    // 判断が `question` を持たないのは、付け直す前からある形。 数だけを出す。
+    let fx = at.fixture("mirror-one-sided");
+    add(&fx, q, "resolved_by = ['DEC-tgt011']");
+    let run = fx.run(meta);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "閉じた判断の側に question が無い問い 1 件: Q-tgt041");
+}
+
+/// 初めから opaque の種類への引用は、付け直す前でも、記録が1件も無くても実体を確かめる。
+#[test]
+fn 付け直す前でも仮説への引用の誤りは落ちる() {
+    let refs = &["check-references"][..];
+    let fx = Fixture::valid("hyp-reference");
+    fx.write("docs/extra.md", "`HYP-tgt071` に従う。\n");
+    let run = fx.run(refs);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "HYP-tgt071 の実体が無い（docs/extra.md:1）");
+
+    fx.write("meta/hypotheses/HYP-tgt071.toml", HYPOTHESIS);
+    let run = fx.run(refs);
+    assert_eq!(run.code, 0, "{run:?}");
+
+    // 仮説が1件あっても、付け直しが始まったことにはならない。 見る種類も略記の扱いも変わらない。
+    fx.write(".github/workflows/ci.yml", "# DEC-fix-099\n")
+        .write("docs/more.md", "`TR-fix-01`〜`02` に従う。\n");
+    let run = fx.run(refs);
+    assert_eq!(run.code, 0, "{run:?}");
+
+    for prefix in ["HYP", "PROBE"] {
+        let run = fx.run(&["next-id", prefix]);
+        assert_eq!(run.code, 1, "{run:?}");
+        assert_has_line(&run, &format!("`cargo xtask new-id {prefix}` を使う"));
+    }
 }
 
 #[test]
