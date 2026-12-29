@@ -120,14 +120,12 @@ fn outcome_of(r: Result<GuideTempoChange>) -> Result<SetGuideTempoOutcome> {
 
 /// ガイドのテンポ（`RecordingFacet.guideTempo`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn guide_tempo(state: State<'_, AppState>) -> Result<GuideTempo> {
     Ok(lock(&state)?.guide_tempo()?.into())
 }
 
 /// ガイドのテンポを変える（`Mutation.setGuideTempo`）。 録ったテイクは変えない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn set_guide_tempo(
     state: State<'_, AppState>,
     input: SetGuideTempoInput,

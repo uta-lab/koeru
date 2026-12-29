@@ -20,6 +20,43 @@
 
 use std::path::{Path, PathBuf};
 
+use specta::datatype::{DataType, Fields};
+use specta_typescript::Typescript;
+use tauri_specta::{BuilderConfiguration, LanguageExt};
+
+/// `Option` の欄を `x: T | null` で書き出す。
+///
+/// `specta_serde` は宣言が `Option` の欄を `x?: T | null` にする。 serde は欄が欠けていても
+/// 受け付けるからで、builder に切る設定は無い。 境界の型は欄を省いて書かないので、
+/// 書き出しの直前に `Option` の印を外し、画面には必須の欄として見せる。
+struct RequiredOptions(Typescript);
+
+impl LanguageExt for RequiredOptions {
+    type Error = <Typescript as LanguageExt>::Error;
+
+    fn export(self, cfg: &BuilderConfiguration, path: &Path) -> Result<(), Self::Error> {
+        let mut cfg = cfg.clone();
+        cfg.types.for_each_named_mut(|ndt| match ndt.ty.as_mut() {
+            Some(DataType::Struct(s)) => require_options(&mut s.fields),
+            Some(DataType::Enum(e)) => {
+                for (_, variant) in &mut e.variants {
+                    require_options(&mut variant.fields);
+                }
+            }
+            _ => {}
+        });
+        self.0.export(&cfg, path)
+    }
+}
+
+fn require_options(fields: &mut Fields) {
+    if let Fields::Named(named) = fields {
+        for (_, field) in &mut named.fields {
+            field.attributes.remove("specta:nullable");
+        }
+    }
+}
+
 fn bindings_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/src/lib/bindings.gen.ts")
 }
@@ -28,7 +65,7 @@ fn bindings_path() -> PathBuf {
 fn generate() -> String {
     let dest = std::env::temp_dir().join(format!("koeru-bindings-{}.ts", std::process::id()));
     koeru_app_lib::builder()
-        .export(specta_typescript::Typescript::default(), &dest)
+        .export(RequiredOptions(Typescript::default()), &dest)
         .expect("bindings を生成できること");
     let out = std::fs::read_to_string(&dest).expect("生成した bindings を読めること");
     let _ = std::fs::remove_file(&dest);

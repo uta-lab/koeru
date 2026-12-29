@@ -653,7 +653,6 @@ impl From<TakeResult> for TakeView {
 
 /// 入力デバイスを挙げる。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn list_devices() -> Result<Vec<DeviceView>> {
     Ok(Studio::devices()?
         .into_iter()
@@ -669,7 +668,6 @@ pub fn list_devices() -> Result<Vec<DeviceView>> {
 /// 音源ごとに台帳を読む（`Q-RCL-004`）。 名前と項目数だけを返していたときは、
 /// 一覧に到達度も歌える曲も無く、どれを再開すべきかが開くまで分からなかった。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn list_projects(state: State<'_, AppState>) -> Result<Vec<ProjectView>> {
     Ok(lock(&state)?
         .library()?
@@ -688,7 +686,6 @@ pub fn list_projects(state: State<'_, AppState>) -> Result<Vec<ProjectView>> {
 ///
 /// 動くのは表示名だけ。 ディレクトリ名は不変の UUID なので、パスは動かない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn rename_project(state: State<'_, AppState>, id: String, display_name: String) -> Result<()> {
     let uuid = id.parse().map_err(|_| bad_id())?;
     lock(&state)?.rename_project(uuid, &display_name)
@@ -696,7 +693,6 @@ pub fn rename_project(state: State<'_, AppState>, id: String, display_name: Stri
 
 /// 開いている音源の環と色（`DEC-PLT-025`, `DEC-PLT-027`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn voice_state(state: State<'_, AppState>) -> Result<VoiceStateView> {
     Ok(lock(&state)?.voice_state()?.into())
 }
@@ -737,7 +733,6 @@ pub struct MethodPresetView {
 /// **差が5分未満のものを2つ並べない**（`TR-RCL-11`）。並べると、選ぶ側は
 /// 「どちらでもいい」と読む。畳むのは `pace::distinct_offers`。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn method_presets(tones: u32) -> Result<Vec<MethodPresetView>> {
     let passes = (tones as usize).max(1);
     let mut offers = Vec::new();
@@ -785,7 +780,6 @@ pub fn method_presets(tones: u32) -> Result<Vec<MethodPresetView>> {
 /// 推奨であって制約ではない。 本数も音高も本人が決める（`TR-RCL-01`）ので、
 /// ここが返すのは「迷ったらこれ」の出発点だけ。
 #[tauri::command]
-#[specta::specta]
 pub fn tone_suggestions() -> Vec<ToneSuggestionView> {
     vec![
         ToneSuggestionView {
@@ -821,7 +815,6 @@ pub struct ToneSuggestionView {
 /// `prefix.map` が覆う C-1〜G9 の 128 半音（`DEC-RCL-019`）。
 /// 画面に MIDI 番号を出さないので、名前を添えて返す。
 #[tauri::command]
-#[specta::specta]
 pub fn tone_options() -> Vec<ToneOptionView> {
     (koeru_core::tone::PREFIX_MAP_LOW..=koeru_core::tone::PREFIX_MAP_HIGH)
         .map(|midi| ToneOptionView {
@@ -886,7 +879,6 @@ fn reading_of(
 /// `presamp` は本人が選んだ `presamp.ini` の中身（`DEC-SYN-013`）。 選ばなければ
 /// `null` で、同梱の既定になる。ここで固定し、あとから変える道は無い。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn create_project(
     state: State<'_, AppState>,
     display_name: String,
@@ -903,28 +895,24 @@ pub fn create_project(
 ///
 /// 戻していなければ `null`。 本人が閉じるまで同じ名前を返す。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn presamp_notice(state: State<'_, AppState>) -> Result<Option<String>> {
     lock(&state)?.presamp_notice()
 }
 
 /// 戻したことを知らせる札を下ろす（`DEC-SYN-013`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn dismiss_presamp_notice(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.dismiss_presamp_notice()
 }
 
 /// プロジェクトを開く。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn open_project(state: State<'_, AppState>, id: String) -> Result<ProgressView> {
     state.open_project(id.parse().map_err(|_| bad_id())?)
 }
 
 /// いまの進み具合。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn progress(state: State<'_, AppState>) -> Result<ProgressView> {
     Ok(lock(&state)?.progress()?.into())
 }
@@ -933,7 +921,6 @@ pub fn progress(state: State<'_, AppState>) -> Result<ProgressView> {
 ///
 /// 開いたあとに呼ぶ。 台帳から引くので、音源が開いていないと読めない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn chosen_device(state: State<'_, AppState>) -> Result<ChosenDeviceView> {
     let (id, armed, recording) = lock(&state)?.chosen_device()?;
     Ok(ChosenDeviceView {
@@ -947,7 +934,6 @@ pub fn chosen_device(state: State<'_, AppState>) -> Result<ChosenDeviceView> {
 ///
 /// 返るのは、OS 側の音声加工が残っているかどうか（`TR-REC-11`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn arm_device(state: State<'_, AppState>, device_id: String) -> Result<MicModeView> {
     let (mode, envelope, watch) = {
         let mut s = lock(&state)?;
@@ -1213,7 +1199,6 @@ impl From<Preflight> for PreflightView {
 /// 「録音終了 → 試唱ボタン活性化」の間に、無言の待ち時間を作らない。
 /// 画面はこれを見て、進んでいることを出す。
 #[tauri::command]
-#[specta::specta]
 pub fn pending_work(state: State<'_, AppState>) -> Result<u32> {
     Ok(state.pending_count())
 }
@@ -1235,7 +1220,6 @@ pub struct LatencyView {
 
 /// 試唱の待ち時間を返す（`TR-SYN-33`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn latency_report(state: State<'_, AppState>) -> Result<Vec<LatencyView>> {
     Ok(lock(&state)?
         .latency_report()
@@ -1254,7 +1238,6 @@ pub fn latency_report(state: State<'_, AppState>) -> Result<Vec<LatencyView>> {
 ///
 /// 上下の組を画素数ぶん返す。 読む量は画素数に比例し、範囲の広さには比例しない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn waveform_window(
     state: State<'_, AppState>,
     take_id: i32,
@@ -1284,7 +1267,6 @@ pub struct SpectrogramView {
 ///
 /// 素材ファイル全体を先に計算しない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn spectrogram_window(
     state: State<'_, AppState>,
     take_id: i32,
@@ -1340,7 +1322,6 @@ pub struct SubbankSwitchView {
 ///
 /// 先頭フレーズができた時点で鳴りはじめる。 曲全体の合成を待たない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn sing_song(state: State<'_, AppState>, id: String) -> Result<SungSongView> {
     let s = lock(&state)?.sing_song(&id)?;
     Ok(SungSongView {
@@ -1362,7 +1343,6 @@ pub fn sing_song(state: State<'_, AppState>, id: String) -> Result<SungSongView>
 
 /// 書き出す前の関門（`TR-REC-16`, `TR-REC-32`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn preflight(state: State<'_, AppState>) -> Result<PreflightView> {
     Ok(lock(&state)?.preflight()?.into())
 }
@@ -1424,7 +1404,6 @@ pub struct ReviewItemView {
 
 /// 確認の進み具合を読む。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn review_summary(state: State<'_, AppState>) -> Result<ReviewSummaryView> {
     let s = lock(&state)?.review_summary()?;
     Ok(ReviewSummaryView {
@@ -1449,7 +1428,6 @@ pub fn review_summary(state: State<'_, AppState>) -> Result<ReviewSummaryView> {
 /// 確認待ちが先、済んだものが後ろ。 確定したものも返すのは、固定が
 /// そのあとも残るため（`REQ-ALN-007`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn review_queue(state: State<'_, AppState>) -> Result<Vec<ReviewItemView>> {
     Ok(lock(&state)?
         .review_queue()?
@@ -1480,14 +1458,12 @@ pub fn review_queue(state: State<'_, AppState>) -> Result<Vec<ReviewItemView>> {
 
 /// 1件ずつ確認して確定させる（`REQ-ALN-008`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn confirm_entry(state: State<'_, AppState>, key: String) -> Result<()> {
     lock(&state)?.confirm_entry(&key)
 }
 
 /// まとめて確認する（`REQ-ALN-010`）。返るのは確定させた件数。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn confirm_all_entries(state: State<'_, AppState>) -> Result<u32> {
     Ok(count(lock(&state)?.confirm_all_entries()?))
 }
@@ -1496,7 +1472,6 @@ pub fn confirm_all_entries(state: State<'_, AppState>) -> Result<u32> {
 ///
 /// `mode` は `batch` か `suggest_rerecord`。上限を超えていなければ通らない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn switch_review_mode(state: State<'_, AppState>, mode: String) -> Result<()> {
     lock(&state)?.switch_review_mode(&mode)
 }
@@ -1505,7 +1480,6 @@ pub fn switch_review_mode(state: State<'_, AppState>, mode: String) -> Result<()
 ///
 /// `slot` は `offset` / `consonant` / `cutoff` / `preutterance` / `overlap`。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn edit_oto_value(
     state: State<'_, AppState>,
     key: String,
@@ -1519,14 +1493,12 @@ pub fn edit_oto_value(
 
 /// 固定を解いて自動へ戻す（`REQ-ALN-006`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn revert_oto_value(state: State<'_, AppState>, key: String, slot: String) -> Result<()> {
     lock(&state)?.revert_oto_value(&key, &slot)
 }
 
 /// oto を直すのではなく録り直す（`REQ-ALN-009`, `TR-ALN-27`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn rerecord_entry(state: State<'_, AppState>, key: String) -> Result<()> {
     lock(&state)?.rerecord_entry(&key)
 }
@@ -1535,7 +1507,6 @@ pub fn rerecord_entry(state: State<'_, AppState>, key: String) -> Result<()> {
 ///
 /// 返るのは `(直した件数, 止まっているエイリアス)`。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn validate_otos(state: State<'_, AppState>) -> Result<(u32, Vec<String>)> {
     let (fixed, blocked) = lock(&state)?.validate_otos()?;
     Ok((count(fixed), blocked))
@@ -1548,7 +1519,6 @@ pub fn validate_otos(state: State<'_, AppState>) -> Result<(u32, Vec<String>)> {
 /// `encoding` は `cp932`（既定）か `utf8`。 知らない名前は既定へ倒す
 /// ——書き出しを止めるほどのことではなく、既定が UTAU 互換だから。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn export_otos(state: State<'_, AppState>, encoding: String) -> Result<String> {
     let enc = koeru_core::text::TextEncoding::parse(&encoding).unwrap_or_default();
     Ok(lock(&state)?
@@ -1559,14 +1529,12 @@ pub fn export_otos(state: State<'_, AppState>, encoding: String) -> Result<Strin
 
 /// モデルが変わったせいで古くなった推定（`TR-ALN-29`）。返るのは行 ID。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn stale_takes(state: State<'_, AppState>) -> Result<Vec<String>> {
     lock(&state)?.stale_takes()
 }
 
 /// 同梱しているモデルのライセンス表記（`TR-ALN-31`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn model_notice() -> Result<String> {
     Studio::model_notice()
 }
@@ -1575,14 +1543,12 @@ pub fn model_notice() -> Result<String> {
 ///
 /// 全チャンネルに有意な信号があるときだけ選べる。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn use_mixed_channels(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.use_mixed_channels()
 }
 
 /// 曲ごとの状態を、手が届く順に返す（`TR-RCL-17`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn song_status(state: State<'_, AppState>) -> Result<Vec<SongView>> {
     Ok(lock(&state)?
         .song_status()?
@@ -1637,7 +1603,6 @@ pub struct SongPlanView {
 ///
 /// 曲から、その行の収録へ直接入るための口（`DEC-PLT-024` の横移動）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn song_plan(state: State<'_, AppState>, id: String) -> Result<SongPlanView> {
     let plan = lock(&state)?.song_plan(&id)?;
     Ok(SongPlanView {
@@ -1661,7 +1626,6 @@ pub fn song_plan(state: State<'_, AppState>, id: String) -> Result<SongPlanView>
 /// **題は本人が決める。** `titles` は [`song_file_preview`] が返した並びと
 /// 同じ長さで、同じ順。空の題は受け取らない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn import_songs(
     state: State<'_, AppState>,
     bytes: Vec<u8>,
@@ -1696,7 +1660,6 @@ pub struct ImportedSongView {
 /// 題を決めさせるために要る。 ファイル名から採った候補を返し、
 /// 本人が打ち直してから [`import_songs`] が確定させる。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn song_file_preview(
     state: State<'_, AppState>,
     bytes: Vec<u8>,
@@ -1731,14 +1694,12 @@ pub struct SongDraftView {
 
 /// 曲の題を変える（`TR-RCL-12`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn rename_song(state: State<'_, AppState>, id: String, title: String) -> Result<()> {
     lock(&state)?.rename_song(&id, &title)
 }
 
 /// 曲のノート列（`TR-RCL-12`）。範囲を選ぶ画面が読む。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn song_notes(state: State<'_, AppState>, id: String) -> Result<Vec<NoteView>> {
     Ok(lock(&state)?
         .song_notes(&id)?
@@ -1766,7 +1727,6 @@ pub struct NoteView {
 ///
 /// 複数の曲から範囲を選べる。 返すのは足した行の数。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn repack_for_selection(
     state: State<'_, AppState>,
     selections: Vec<SongSelection>,
@@ -1805,7 +1765,6 @@ pub struct NoteRange {
 ///
 /// 歌える曲の一覧（[`song_status`]）とは別。 あちらはバンクの中だけを見せる。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn all_songs(state: State<'_, AppState>) -> Result<Vec<BankSongView>> {
     Ok(lock(&state)?
         .all_songs()?
@@ -1840,14 +1799,12 @@ pub struct BankSongView {
 ///
 /// **自動では動かさない。** 勧めはするが、当てるのは本人の操作だけ。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn set_song_transpose(state: State<'_, AppState>, id: String, semitones: i32) -> Result<()> {
     lock(&state)?.set_song_transpose(&id, semitones)
 }
 
 /// 曲をバンクから外す／戻す（`TR-RCL-12`）。曲そのものは消さない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn set_song_in_bank(state: State<'_, AppState>, id: String, in_bank: bool) -> Result<()> {
     lock(&state)?.set_song_in_bank(&id, in_bank)
 }
@@ -1856,7 +1813,6 @@ pub fn set_song_in_bank(state: State<'_, AppState>, id: String, in_bank: bool) -
 ///
 /// 単独音はガイドを使わないので固定長。 発話の検出結果を条件にしない。
 #[tauri::command]
-#[specta::specta]
 pub const fn auto_advance_ms() -> Finite {
     Finite(koeru_core::guide::AUTO_ADVANCE_MS)
 }
@@ -1866,7 +1822,6 @@ pub const fn auto_advance_ms() -> Finite {
 /// 一次の足切りでしかない。 ドライバの自己申告なので、
 /// 実際の回り込みは [`check_guide_leak`] が録った音で確かめる。
 #[tauri::command]
-#[specta::specta]
 pub fn output_kind() -> Result<OutputKindView> {
     Ok(OutputKindView::parse(Studio::output_kind().as_str()))
 }
@@ -1875,7 +1830,6 @@ pub fn output_kind() -> Result<OutputKindView> {
 ///
 /// これを置かないと、全テイクにガイドが混入した音源が完成に到達しうる。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn check_guide_leak(state: State<'_, AppState>, midi: i32) -> Result<LeakView> {
     let c = lock(&state)?.check_guide_leak(midi)?;
     Ok(LeakView {
@@ -1889,7 +1843,6 @@ pub fn check_guide_leak(state: State<'_, AppState>, midi: i32) -> Result<LeakVie
 ///
 /// 回り込みが確かめられていなければ鳴らさない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn play_pitch(state: State<'_, AppState>, midi: i32) -> Result<()> {
     lock(&state)?.play_pitch(midi)
 }
@@ -1909,7 +1862,6 @@ pub struct LeakView {
 
 /// 残量を見積もる（`TR-REC-41`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn estimate_space(state: State<'_, AppState>) -> Result<SpaceView> {
     Ok(lock(&state)?.estimate_space()?.into())
 }
@@ -1918,7 +1870,6 @@ pub fn estimate_space(state: State<'_, AppState>) -> Result<SpaceView> {
 ///
 /// 関門にしない。 収束しなくても収録に進める。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn calibrate(state: State<'_, AppState>, seconds: Finite) -> Result<CalibrationView> {
     let c = lock(&state)?.calibrate(seconds.0)?;
     Ok(CalibrationView {
@@ -1933,7 +1884,6 @@ pub fn calibrate(state: State<'_, AppState>, seconds: Finite) -> Result<Calibrat
 ///
 /// 勝手に戻さない。 差があることを返すだけ。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn gain_drift(state: State<'_, AppState>) -> Result<Option<(Finite, Finite)>> {
     Ok(lock(&state)?
         .gain_drift()?
@@ -1942,7 +1892,6 @@ pub fn gain_drift(state: State<'_, AppState>) -> Result<Option<(Finite, Finite)>
 
 /// 保存してあるゲインへ戻す（`TR-REC-15`）。本人が選んだときだけ呼ぶ。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.restore_saved_gain()
 }
@@ -1951,7 +1900,6 @@ pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
 ///
 /// 権限が無いと macOS は無音を返す。 成否ではなくピークを見る。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn probe_input(state: State<'_, AppState>, ms: u32) -> Result<Finite> {
     lock(&state)?.probe_input(u64::from(ms)).map(Finite::from)
 }
@@ -1961,7 +1909,6 @@ pub fn probe_input(state: State<'_, AppState>, ms: u32) -> Result<Finite> {
 /// `subbank` を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭
 /// （SDL の `StartTakeInput`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn start_take(state: State<'_, AppState>, subbank: Option<String>) -> Result<String> {
     let subbank = subbank.as_deref().map(known_subbank).transpose()?;
     lock(&state)?.start_take_in(subbank)
@@ -1982,7 +1929,6 @@ fn known_subbank(s: &str) -> Result<koeru_model::id::SubbankId> {
 ///
 /// 既存のテイクを消さない。 世代を1つ足して積み、採用を新しい方へ切り替える。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn start_retake(state: State<'_, AppState>, row_id: String) -> Result<String> {
     lock(&state)?.start_take_for(&row_id)
 }
@@ -2003,7 +1949,6 @@ pub struct RecordingOrderView {
 ///
 /// `subbank` を指すと、その枠の行だけ。 先頭が、その枠で次に録る行。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn recording_order(
     state: State<'_, AppState>,
     subbank: Option<String>,
@@ -2018,7 +1963,6 @@ pub fn recording_order(
 
 /// 録る順を切り替える（`TR-SYN-19` の (b)）。可逆。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn set_recording_order(state: State<'_, AppState>, mode: String) -> Result<()> {
     let m = match mode.as_str() {
         "CoverageEfficiency" => koeru_core::order::Mode::CoverageEfficiency,
@@ -2037,7 +1981,6 @@ pub fn set_recording_order(state: State<'_, AppState>, mode: String) -> Result<(
 }
 
 #[tauri::command(async)]
-#[specta::specta]
 pub fn rows_with_takes(state: State<'_, AppState>) -> Result<Vec<RowTakesView>> {
     Ok(lock(&state)?
         .rows_with_takes()?
@@ -2050,14 +1993,12 @@ pub fn rows_with_takes(state: State<'_, AppState>) -> Result<Vec<RowTakesView>> 
 ///
 /// カバレッジは変わらない。 変わるのは原音設定の値だけ。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn adopt_take(state: State<'_, AppState>, row_id: String, take_id: i32) -> Result<()> {
     lock(&state)?.adopt_take(&row_id, take_id)
 }
 
 /// そのテイクの原音設定を、エイリアスごとに引く（`TR-ALN-33`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn otos_of_take(state: State<'_, AppState>, take_id: i32) -> Result<Vec<OtoView>> {
     Ok(lock(&state)?
         .otos_of_take(take_id)?
@@ -2081,7 +2022,6 @@ pub fn otos_of_take(state: State<'_, AppState>, take_id: i32) -> Result<Vec<OtoV
 /// テイクの確定（アライメントを含む）のあいだも波形が止まらない。
 /// 進んでいないフレームは送らないので、同じ絵を描き直させない。
 #[tauri::command]
-#[specta::specta]
 pub fn stream_envelope(state: State<'_, AppState>, on_frame: Channel<EnvelopeView>) -> u32 {
     // 世代を1つ進める。 前の流れは次の目覚めで自分から止まる。
     let generation = state.stream.fetch_add(1, Ordering::SeqCst) + 1;
@@ -2130,7 +2070,6 @@ pub fn stream_envelope(state: State<'_, AppState>, on_frame: Channel<EnvelopeVie
 /// 「古いのを止める」と「新しいのを始める」は非同期に飛ぶので、
 /// 後者が先に着くことがある。そのときに数を進めると、生きているほうが止まる。
 #[tauri::command]
-#[specta::specta]
 pub fn stop_envelope_stream(state: State<'_, AppState>, generation: u32) {
     let _ = state.stream.compare_exchange(
         generation,
@@ -2144,21 +2083,18 @@ pub fn stop_envelope_stream(state: State<'_, AppState>, generation: u32) {
 ///
 /// 返すのは長さ（ミリ秒）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn play_take(state: State<'_, AppState>, take_id: i32) -> Result<Finite> {
     lock(&state)?.play_take(take_id).map(Finite::from)
 }
 
 /// 収録を止めて、テイクを確定させる。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn finish_take(state: State<'_, AppState>) -> Result<TakeView> {
     Ok(lock(&state)?.finish_take()?.into())
 }
 
 /// 収録済みのテイクを、指定した音高で鳴らす。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn preview(
     state: State<'_, AppState>,
     take_id: i32,
@@ -2170,14 +2106,12 @@ pub fn preview(
 
 /// プリロールがどれだけ溜まっているか（ミリ秒、`TR-REC-19`）。
 #[tauri::command]
-#[specta::specta]
 pub fn preroll_ms(state: State<'_, AppState>) -> Result<u32> {
     Ok(count64(lock(&state)?.preroll_ms()))
 }
 
 /// 鳴らしている音を止める。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn stop_preview(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.stop_preview();
     Ok(())
@@ -2408,7 +2342,6 @@ pub struct ReleaseView {
 
 /// 配布に出す値を読む。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn package_settings(state: State<'_, AppState>) -> Result<PackageSettingsView> {
     Ok(PackageSettingsView::of(&lock(&state)?.package_settings()?))
 }
@@ -2417,7 +2350,6 @@ pub fn package_settings(state: State<'_, AppState>) -> Result<PackageSettingsVie
 ///
 /// 画像は触らない。 別の口で入れたものを、ここで消してしまわない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn set_package_settings(state: State<'_, AppState>, input: PackageSettingsView) -> Result<()> {
     // 外から入る文字列は境界で NFC へ揃える（`TR-PKG-11`）。
     // 貼り付けで分解形が入ると、受け手の環境で別の文字列として突き合わされる。
@@ -2454,7 +2386,6 @@ pub fn set_package_settings(state: State<'_, AppState>, input: PackageSettingsVi
 /// 受け取った時点で 100×100 の BMP にできるかを確かめる。 書き出しまで
 /// 黙っていると、選んだ画像が使えないことに最後の一歩で気づく。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn set_package_icon(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> Result<()> {
     if let Some(b) = &bytes {
         koeru_package::icon::to_bmp(b).map_err(AppError::from_failure)?;
@@ -2471,7 +2402,6 @@ pub fn set_package_icon(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> R
 /// 固定してあるので、JPEG をそのまま持つと中身と拡張子が食い違う。
 /// 読めない画像もここで断る——書き出しまで黙っていると、最後の一歩で気づく。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn set_package_portrait(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> Result<()> {
     let converted = bytes
         .as_deref()
@@ -2491,21 +2421,18 @@ pub fn set_package_portrait(state: State<'_, AppState>, bytes: Option<Vec<u8>>) 
 
 /// 音源アイコンの元画像を返す。選んでいなければ `None`。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn package_icon(state: State<'_, AppState>) -> Result<Option<Vec<u8>>> {
     Ok(lock(&state)?.package_settings()?.icon)
 }
 
 /// 立ち絵を返す。選んでいなければ `None`。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn package_portrait(state: State<'_, AppState>) -> Result<Option<Vec<u8>>> {
     Ok(lock(&state)?.package_settings()?.portrait)
 }
 
 /// いま書き出せるか（`TR-PKG-49`, `TR-PKG-51`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn package_state(state: State<'_, AppState>) -> Result<PackageStateView> {
     let st = lock(&state)?.package_state()?;
     let row_of = |file: &str| st.rows_by_file.get(file).cloned();
@@ -2593,7 +2520,6 @@ fn finding_detail(p: &koeru_package::validate::Problem) -> Option<String> {
 
 /// 配布物に入るファイルの一覧（`TR-PKG-28` の同梱物）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn package_contents(state: State<'_, AppState>) -> Result<Vec<PackageFileView>> {
     Ok(lock(&state)?
         .package_contents()?
@@ -2609,7 +2535,6 @@ pub fn package_contents(state: State<'_, AppState>) -> Result<Vec<PackageFileVie
 ///
 /// 版の札は受け取らない。 配布に出す値として保存してあるものを使う。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn export_package(state: State<'_, AppState>) -> Result<ExportedView> {
     let e = lock(&state)?.export_package()?;
     Ok(ExportedView {
@@ -2628,7 +2553,6 @@ pub fn export_package(state: State<'_, AppState>) -> Result<ExportedView> {
 /// 受け取るのは作り方の識別子だけ。 出せるかどうかは Rust が被覆から判定する
 /// ——画面の関門を通らずに叩かれても素通りさせない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn export_downgrade(state: State<'_, AppState>, method: String) -> Result<ExportedView> {
     // 画面から来た識別子なので、manifest が壊れているときの `project.unknown_method` とは分ける。
     let m = koeru_core::project::Method::parse(&method).map_err(|_| {
@@ -2651,14 +2575,12 @@ pub fn export_downgrade(state: State<'_, AppState>, method: String) -> Result<Ex
 ///
 /// 渡すのは連番だけ。 在り処は Rust が台帳から引く。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn reveal_release(state: State<'_, AppState>, seq: i32) -> Result<()> {
     lock(&state)?.reveal_release(seq)
 }
 
 /// 書き出しの履歴（`TR-PKG-44`）。新しい順。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn releases(state: State<'_, AppState>) -> Result<Vec<ReleaseView>> {
     let mut out: Vec<ReleaseView> = lock(&state)?
         .releases()?
