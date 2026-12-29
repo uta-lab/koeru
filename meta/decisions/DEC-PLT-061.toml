@@ -3,7 +3,8 @@ id = 'DEC-PLT-061'
 constraint_label = '画面の刷新で足す操作の運び方'
 constraint = '刷新の画面が要る操作を GraphQL の経路より先に出しつつ、契約の正本が SDL から動かず、あとで GraphQL へ移すときに1本も取りこぼさないこと（DEC-PLT-035）'
 title = '刷新のあいだは、新しい操作を SDL に先に書き、運ぶのは tauri-specta にする。リアーキテクトは T09 以降を止める'
-status = 'accepted'
+status = 'superseded'
+superseded_by = 'DEC-PLT-063'
 owner = 'dino3616'
 options = [
   'GraphQL の経路（T09〜T11）を先に作り、新しい操作はそこへ足す',

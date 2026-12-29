@@ -1,0 +1,63 @@
+schema = 'decision'
+id = 'DEC-PLT-063'
+constraint_label = '画面とデータのつなぎと、リアーキテクトの順番'
+constraint = '移行で同じ画面をもう一度つなぎ替えることがなく、契約の正本が SDL から動かないこと（DEC-PLT-035）'
+title = 'リアーキテクトとデザインシステムを先に終え、画面とデータのつなぎは後にする'
+status = 'accepted'
+owner = 'dino3616'
+supersedes = ['DEC-PLT-061']
+options = [
+  'リアーキテクトとデザインシステムを先に終え、画面とデータのつなぎは後にする',
+  '画面の刷新を先に終え、そのあいだリアーキテクトを止める（DEC-PLT-061 のまま）',
+  '画面のつなぎとリアーキテクトを並行して進める',
+]
+selected = 'リアーキテクトとデザインシステムを先に終え、画面とデータのつなぎは後にする'
+rationale = '''
+`DEC-PLT-061` は画面の刷新を先にし、T09 以降の着手を止めていた。 画面を先に作ると、
+移行で同じ画面をもう一度つなぎ替えることになる。 順番を逆にし、T09 以降は再開する。
+
+## 順番
+
+先に終えるのは次の2つ。
+
+- リアーキテクト: `docs/reports/architecture/03-task-dag.md` の T08 の残り（T08e-3。書き出しの
+  ファイル処理を `koeru-runtime` へ移す）と、T09〜T17
+- デザインシステム: `docs/reports/design-system/implementation-plan.md` の D08、D10、D03、D04、
+  D05、D09
+
+後にする「画面とデータのつなぎ」は、刷新でまだ終わっていないつなぎを指す。 今ある操作を
+GraphQL へ移し、画面をつなぎ替える作業はこれに含まない。 そちらは移行そのもので、
+先に行うリアーキテクトの一部にあたる。
+
+## tauri-specta の例外
+
+`DEC-PLT-061` の「SDL に先に書き、tauri-specta で運ぶ」例外は、残っている画面のためには
+使わない。 tauri-specta に新しい操作を足さない（`DEC-PLT-035`）。 GraphQL の経路ができる前に
+足す必要が出たら、`DEC-PLT-035` へ戻って判断する。
+
+既にあるコマンドは、T16 で tauri-specta を外すまで残る。 そのあいだは SDL の欄か Mutation と
+1対1のままにする。 移すときの一覧は、`specs/application/README.md` の「旧コマンドからの移行」
+の表。
+
+本判断より前に書かれ、まだ main に入っていない音源のページ（S06、Issue #450〜#452）の変更が
+この例外で足しているイメージカラーの保存のコマンド `choose_image_color` も、既にあるものに含める。
+
+## 引き受けること
+
+刷新でまだつないでいない画面がデータにつながるのは、移行とデザインシステムが終わったあとになる。
+'''
+review_triggers = [
+  'GraphQL の経路（T09〜T11）が組めず、移行の方式を決め直すことになったとき。 つなぎを後にする理由が変わる',
+  '経路ができる前に、tauri-specta に新しいコマンドを足さないと進められない作業が出たとき',
+  'tauri-specta の登録（crates/koeru-app/src/lib.rs）に、choose_image_color のほかに新しいコマンドが増えたとき',
+  'T17 と D09 まで終わり、後にしたつなぎを始めるとき。 順番の制約はそこで役目を終える',
+]
+affects_requirements = [
+  'TR-PLT-03',
+]
+affects_decisions = [
+  'DEC-PLT-035',
+  'DEC-PLT-036',
+  'DEC-PLT-037',
+  'DEC-PLT-061',
+]
