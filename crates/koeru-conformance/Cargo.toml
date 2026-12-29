@@ -1,0 +1,27 @@
+[package]
+name = "koeru-conformance"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "KOERU の実装を FSL の仕様につなぎ、ずれを試験で見る（DEC-PLT-066）"
+
+[lints]
+workspace = true
+
+# 試験のための crate。 製品の crate からここへは依存させない（DEC-PLT-066）。
+[dependencies]
+fsl-testgen-rust = { path = "../fsl-testgen-rust" }
+koeru-app = { path = "../koeru-app" }
+koeru-audio = { path = "../koeru-audio" }
+koeru-core = { path = "../koeru-core" }
+koeru-model = { path = "../koeru-model" }
+koeru-runtime = { path = "../koeru-runtime" }
+serde_json.workspace = true
+
+# `fslc drive` の入口。 中身は lib が持ち、件数は `drive` が自分で数える。
+[[bin]]
+name = "koeru-conformance"
+test = false

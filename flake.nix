@@ -174,6 +174,50 @@
               meta.mainProgram = "fslc";
             };
 
+          # 仕様から試験を作る（`DEC-PLT-066`）。 形は fslc と同じ。
+          fslTestgenVersion = "v0.3.0";
+          fslTestgenAssets = {
+            aarch64-darwin = {
+              name = "fsl-testgen-macos-arm64";
+              hash = "sha256-XDxF5oOoXC2WccBJ31PEUxUN8Iv0+AJ4M3HuKekbdlg=";
+            };
+            x86_64-linux = {
+              name = "fsl-testgen-linux-x64";
+              hash = "sha256-MkeIuFc5AQy140UaLbqUo9zJXj7xWGo87wh9sPQ18ao=";
+            };
+            aarch64-linux = {
+              name = "fsl-testgen-linux-arm64";
+              hash = "sha256-8LhF08ynh63nwCmBY38teIdgxQ55waVWL+l1W9LN3r8=";
+            };
+          };
+          fslTestgen =
+            let
+              asset = fslTestgenAssets.${system};
+            in
+            pkgs.stdenv.mkDerivation {
+              pname = "fsl-testgen";
+              version = lib.removePrefix "v" fslTestgenVersion;
+              src = pkgs.fetchurl {
+                # 版を名前に入れる理由は bun と同じ。
+                name = "fsl-testgen-${fslTestgenVersion}-${asset.name}";
+                url = "https://github.com/ymm-oss/fsl-testgen/releases/download/${fslTestgenVersion}/${asset.name}";
+                inherit (asset) hash;
+              };
+              dontUnpack = true;
+              dontConfigure = true;
+              dontBuild = true;
+              nativeBuildInputs = lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+                pkgs.autoPatchelfHook
+              ];
+              buildInputs = lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.stdenv.cc.cc.lib ];
+              installPhase = ''
+                runHook preInstall
+                install -Dm755 "$src" "$out/bin/fsl-testgen"
+                runHook postInstall
+              '';
+              meta.mainProgram = "fsl-testgen";
+            };
+
           # story を実ブラウザで描いて axe を当てる（`TR-PLT-25`、`DEC-PLT-022`）。
           # npm 側の版と nixpkgs 側の版が揃っていないと、Playwright が
           # 入っていないブラウザを探して落ちる。整合は CI が検査する。
@@ -184,6 +228,7 @@
           ciPackages = [
             (pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml)
             fslc
+            fslTestgen
             pkgs.cargo-deny
             pkgs.git
             # モデルの実体は LFS にある（`DEC-ALN-012`）。これが無いと

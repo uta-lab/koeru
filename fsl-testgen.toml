@@ -1,0 +1,15 @@
+# `fsl-testgen` の生成先（`DEC-PLT-066`）。 仕様1本ごとの生成は
+# `crates/koeru-conformance/generate.sh` が行う。
+[targets.rust]
+command = [
+  "cargo",
+  "run",
+  "--quiet",
+  "--locked",
+  "--package",
+  "fsl-testgen-rust",
+  "--bin",
+  "fsl-testgen-target-rust",
+]
+# 初回はプラグインの組み立てを含む。
+timeout_seconds = 600
