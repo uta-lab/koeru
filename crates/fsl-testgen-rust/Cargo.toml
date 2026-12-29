@@ -11,9 +11,13 @@ description = "fsl-testgen の Rust 用の生成先と、生成した試験・fs
 [lints]
 workspace = true
 
-# 標準入出力の口だけを持つ。 中身は lib の試験と `fsl-testgen plugin-check` が見る。
+# どちらも入出力の口だけを持つ。 中身は lib の試験と `fsl-testgen plugin-check` が見る。
 [[bin]]
 name = "fsl-testgen-target-rust"
+test = false
+
+[[bin]]
+name = "fsl-testgen-witness"
 test = false
 
 # KOERU の crate を1つも引かない。 この crate は仕様も製品も知らない。

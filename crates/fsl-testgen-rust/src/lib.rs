@@ -7,6 +7,7 @@
 //!
 //! [`drive`] は `fslc drive` の結果と、除いた場面の一覧を突き合わせる。
 //! [`render`] は試験の生成で、`fsl-testgen-target-rust` が呼ぶ。
+//! [`witness`] は生成の前に到達例を固定する。 `fsl-testgen-witness` が呼ぶ。
 
 mod adapter;
 pub mod drive;
@@ -14,6 +15,7 @@ mod json;
 pub mod render;
 pub mod suite;
 pub mod wire;
+pub mod witness;
 
 pub use adapter::{Adapter, AdapterError, Object, Outcome, Rejection, Unwired};
 
