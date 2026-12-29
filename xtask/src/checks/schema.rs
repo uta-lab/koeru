@@ -1,7 +1,7 @@
 //! canonical SDL と operation の検査（`DEC-PLT-035`, `DEC-PLT-040`）。
 //!
-//! `specs/application/` だけを読む。 Rust の実装も画面も組み立てずに、契約を契約として
-//! 検査するため。 GraphQL の仕様どおりかは apollo-compiler が見て、ここはその上に
+//! `specs/application/`（移したあとは `meta/specs/application/`）だけを読む。 Rust の実装も
+//! 画面も組み立てずに、契約を契約として検査するため。 GraphQL の仕様どおりかは apollo-compiler が見て、ここはその上に
 //! 仕様が言わない規則を足す。 規則はどれも判断記録か
 //! `docs/reports/architecture/08-graphql-application-contract.md` に根がある。
 //! このファイルの「§」はその文書の節。
@@ -25,11 +25,27 @@ use apollo_compiler::{Name, Schema};
 use super::CheckContext;
 use crate::diagnostic::{Location, Report};
 use crate::knowledge::{list_of, str_of};
+use crate::repo::{RepoView, spec_dir};
 
-/// 契約は領域ごとのファイルに分かれていて、この下の `*.graphql` すべてで1つになる。
-const SCHEMA: &str = "specs/application/schema";
-const OPERATIONS: &str = "specs/application/operations";
-const CAPABILITIES: &str = "specs/application/capabilities.toml";
+/// 契約のファイルの場所。 `specs/` は `meta/specs/` へ移る（`DEC-PLT-050`）ので、
+/// 作業ツリーを見て決める。
+struct Places {
+    /// 契約は領域ごとのファイルに分かれていて、この下の `*.graphql` すべてで1つになる。
+    schema: String,
+    operations: String,
+    capabilities: String,
+}
+
+impl Places {
+    fn of(root: &Path) -> Self {
+        let dir = spec_dir(&RepoView::working_tree(root));
+        Self {
+            schema: format!("{dir}/application/schema"),
+            operations: format!("{dir}/application/operations"),
+            capabilities: format!("{dir}/application/capabilities.toml"),
+        }
+    }
+}
 
 /// 古くなりうる入力と、そのとき返す結果。
 ///
@@ -118,14 +134,15 @@ fn report_parse_errors(
 /// `cargo xtask check-schema`
 pub(crate) fn check_schema(ctx: &CheckContext<'_>, rep: &mut Report) {
     let root = ctx.root;
-    let sources = match read_graphql(root, SCHEMA) {
+    let places = Places::of(root);
+    let sources = match read_graphql(root, &places.schema) {
         Ok(s) => s,
         Err(e) => {
             rep.error_code("schema.unreadable", e);
             return;
         }
     };
-    let schema = match parse_schema(&sources) {
+    let schema = match parse_schema(&places.schema, &sources) {
         Ok(s) => s,
         Err(errors) => {
             report_parse_errors(
@@ -140,14 +157,14 @@ pub(crate) fn check_schema(ctx: &CheckContext<'_>, rep: &mut Report) {
     };
     report_findings(rep, lint_schema(&schema));
 
-    let docs = match read_graphql(root, OPERATIONS) {
+    let docs = match read_graphql(root, &places.operations) {
         Ok(d) => d,
         Err(e) => {
             rep.error_code("operations.unreadable", e);
             return;
         }
     };
-    match parse_documents(&schema, &docs) {
+    match parse_documents(&places.operations, &schema, &docs) {
         Ok(doc) => {
             report_findings(rep, lint_documents(&doc));
             let count = |kind| {
@@ -189,17 +206,18 @@ pub(crate) fn check_schema(ctx: &CheckContext<'_>, rep: &mut Report) {
         ),
     }
 
-    match fs::read_to_string(root.join(CAPABILITIES)).map(|t| t.parse::<toml::Table>()) {
-        Ok(Ok(table)) => report_findings(rep, check_capabilities(&schema, &table)),
+    let at = &places.capabilities;
+    match fs::read_to_string(root.join(at)).map(|t| t.parse::<toml::Table>()) {
+        Ok(Ok(table)) => report_findings(rep, check_capabilities(at, &schema, &table)),
         Ok(Err(e)) => rep.error_at(
             "capabilities.invalid-toml",
-            Some(Location::new(CAPABILITIES, None)),
-            format!("{CAPABILITIES} を TOML として読めない: {e}"),
+            Some(Location::new(at, None)),
+            format!("{at} を TOML として読めない: {e}"),
         ),
         Err(e) => rep.error_at(
             "capabilities.unreadable",
-            Some(Location::new(CAPABILITIES, None)),
-            format!("{CAPABILITIES} を読めない: {e}"),
+            Some(Location::new(at, None)),
+            format!("{at} を読めない: {e}"),
         ),
     }
 
@@ -214,14 +232,15 @@ pub(crate) fn check_schema(ctx: &CheckContext<'_>, rep: &mut Report) {
 }
 
 /// SDL のファイルをすべて1つの schema に組み、GraphQL の仕様どおりかを確かめる。
+/// `dir` は読んだ場所で、文言にだけ使う。
 ///
 /// root の型は1つのファイルが定義し、ほかの領域は `extend type` で欄を足す。 extension が
 /// 定義より前のファイルにあっても、apollo-compiler は定義を読んだ時点で付け直す。 どの
 /// 定義も読んだファイルの場所を持つので、診断と規則の違反はファイルを名指す。
-fn parse_schema(sources: &[(String, String)]) -> Result<Valid<Schema>, Vec<String>> {
+fn parse_schema(dir: &str, sources: &[(String, String)]) -> Result<Valid<Schema>, Vec<String>> {
     // 1本も無いまま組むと、組み込みの型だけの空の契約を検査して通る。
     if sources.is_empty() {
-        return Err(vec![format!("{SCHEMA} に SDL のファイルが1本も無い")]);
+        return Err(vec![format!("{dir} に SDL のファイルが1本も無い")]);
     }
     let mut builder = Schema::builder();
     for (path, src) in sources {
@@ -239,12 +258,13 @@ fn parse_schema(sources: &[(String, String)]) -> Result<Valid<Schema>, Vec<Strin
 /// fragment は部品の近くに置き、経路が operation に束ねる（`DEC-PLT-037`）。 文書を
 /// 1本ずつ検証すると、別の文書の fragment を使ったものが全部落ちる。
 fn parse_documents(
+    dir: &str,
     schema: &Valid<Schema>,
     docs: &[(String, String)],
 ) -> Result<Valid<ExecutableDocument>, Vec<String>> {
     // 見本が1件も無いまま通すと、検査が何も見ていないことに誰も気づかない（§17）。
     if docs.is_empty() {
-        return Err(vec![format!("{OPERATIONS} に operation の文書が1本も無い")]);
+        return Err(vec![format!("{dir} に operation の文書が1本も無い")]);
     }
     let mut errors = DiagnosticList::new(SourceMap::default());
     let mut builder = ExecutableDocument::builder(Some(schema), &mut errors);
@@ -927,13 +947,13 @@ fn unexercised(schema: &Schema, doc: &ExecutableDocument) -> Vec<String> {
 ///
 /// root の欄はどれも能力と費用を1つずつ持つ。 表の座標は SDL に実在し、能力と費用は
 /// 表の語彙から選ぶ。 語彙に使われないものを残さない——残すと、どの欄にも付かない
-/// 能力を consumer に許すかどうかが、何も言わないまま決まる。
-fn check_capabilities(schema: &Schema, table: &toml::Table) -> Vec<Finding> {
+/// 能力を consumer に許すかどうかが、何も言わないまま決まる。 `at` は表の場所。
+fn check_capabilities(at: &str, schema: &Schema, table: &toml::Table) -> Vec<Finding> {
     let mut out = Findings::default();
     if str_of(table, "schema") != Some("capability-map") {
         out.push(
             "capabilities.schema-undeclared",
-            format!("{CAPABILITIES}: 先頭で `schema = 'capability-map'` を名乗る"),
+            format!("{at}: 先頭で `schema = 'capability-map'` を名乗る"),
         );
     }
     let vocabulary = table.get("vocabulary").and_then(toml::Value::as_table);
@@ -943,14 +963,14 @@ fn check_capabilities(schema: &Schema, table: &toml::Table) -> Vec<Finding> {
         if list.is_empty() {
             out.push(
                 "capabilities.empty-vocabulary",
-                format!("{CAPABILITIES}: `vocabulary.{key}` が空"),
+                format!("{at}: `vocabulary.{key}` が空"),
             );
         }
         let unique: BTreeSet<&String> = list.iter().collect();
         if unique.len() != list.len() {
             out.push(
                 "capabilities.duplicate-vocabulary",
-                format!("{CAPABILITIES}: `vocabulary.{key}` に重複がある"),
+                format!("{at}: `vocabulary.{key}` に重複がある"),
             );
         }
     }
@@ -974,13 +994,13 @@ fn check_capabilities(schema: &Schema, table: &toml::Table) -> Vec<Finding> {
         if !exists {
             out.push(
                 "capabilities.unknown-field",
-                format!("{CAPABILITIES}: `{coordinate}` という欄は SDL に無い"),
+                format!("{at}: `{coordinate}` という欄は SDL に無い"),
             );
         }
         let Some(entry) = v.as_table() else {
             out.push(
                 "capabilities.entry-not-table",
-                format!("{CAPABILITIES}: `{coordinate}` は表にする"),
+                format!("{at}: `{coordinate}` は表にする"),
             );
             continue;
         };
@@ -990,11 +1010,11 @@ fn check_capabilities(schema: &Schema, table: &toml::Table) -> Vec<Finding> {
             }
             Some(c) => out.push(
                 "capabilities.unknown-capability",
-                format!("{CAPABILITIES}: `{coordinate}` の能力 `{c}` は語彙に無い"),
+                format!("{at}: `{coordinate}` の能力 `{c}` は語彙に無い"),
             ),
             None => out.push(
                 "capabilities.missing-capability",
-                format!("{CAPABILITIES}: `{coordinate}` に capability が無い"),
+                format!("{at}: `{coordinate}` に capability が無い"),
             ),
         }
         match str_of(entry, "cost") {
@@ -1003,11 +1023,11 @@ fn check_capabilities(schema: &Schema, table: &toml::Table) -> Vec<Finding> {
             }
             Some(c) => out.push(
                 "capabilities.unknown-cost",
-                format!("{CAPABILITIES}: `{coordinate}` の費用 `{c}` は語彙に無い"),
+                format!("{at}: `{coordinate}` の費用 `{c}` は語彙に無い"),
             ),
             None => out.push(
                 "capabilities.missing-cost",
-                format!("{CAPABILITIES}: `{coordinate}` に cost が無い"),
+                format!("{at}: `{coordinate}` に cost が無い"),
             ),
         }
     }
@@ -1018,7 +1038,7 @@ fn check_capabilities(schema: &Schema, table: &toml::Table) -> Vec<Finding> {
                 if !fields.contains_key(&c) {
                     out.push(
                         "capabilities.root-field-without-capability",
-                        format!("{CAPABILITIES}: root の欄 `{c}` に能力が無い"),
+                        format!("{at}: root の欄 `{c}` に能力が無い"),
                     );
                 }
             }
@@ -1030,13 +1050,13 @@ fn check_capabilities(schema: &Schema, table: &toml::Table) -> Vec<Finding> {
     {
         out.push(
             "capabilities.unused-capability",
-            format!("{CAPABILITIES}: 能力 `{c}` を使う欄が無い"),
+            format!("{at}: 能力 `{c}` を使う欄が無い"),
         );
     }
     for c in costs.iter().filter(|c| !used_costs.contains(*c)) {
         out.push(
             "capabilities.unused-cost",
-            format!("{CAPABILITIES}: 費用 `{c}` を使う欄が無い"),
+            format!("{at}: 費用 `{c}` を使う欄が無い"),
         );
     }
     out.0
@@ -1060,7 +1080,22 @@ mod tests {
     }
 
     fn check_capabilities(schema: &Schema, table: &toml::Table) -> Vec<String> {
-        messages(super::check_capabilities(schema, table))
+        messages(super::check_capabilities(
+            "capabilities.toml",
+            schema,
+            table,
+        ))
+    }
+
+    fn parse_schema(sources: &[(String, String)]) -> Result<Valid<Schema>, Vec<String>> {
+        super::parse_schema("schema", sources)
+    }
+
+    fn parse_documents(
+        schema: &Valid<Schema>,
+        docs: &[(String, String)],
+    ) -> Result<Valid<ExecutableDocument>, Vec<String>> {
+        super::parse_documents("operations", schema, docs)
     }
 
     /// 規則を1つも破らない、最小の契約。 各試験はここから1箇所だけ変える。
@@ -1239,17 +1274,21 @@ union OtherResult = Other | ProjectLeaseExpired
         // 試験のプロセスごとに場所を分ける。 前に落ちた回の残りは先に消す。
         let root = std::env::temp_dir().join(format!("koeru-xtask-schema-{}", std::process::id()));
         fs::remove_dir_all(&root).ok();
-        let dir = root.join(SCHEMA);
+        // 移したあとの場所で読む。 移す前の場所は `xtask/tests/commands.rs` の fixture が使う。
+        let at = "meta/specs/application/schema";
+        let dir = root.join(at);
         fs::create_dir_all(dir.join("nested")).expect("作れる");
         fs::write(dir.join("project.graphql"), BASE).expect("書ける");
         fs::write(dir.join("nested").join("area.graphql"), AREA).expect("書ける");
         fs::write(dir.join("notes.md"), "SDL ではない").expect("書ける");
-        let read = read_graphql(&root, SCHEMA);
+        let places = Places::of(&root);
+        let read = read_graphql(&root, &places.schema);
         fs::remove_dir_all(&root).expect("消せる");
 
         let sources = read.expect("読める");
         let paths: Vec<std::path::PathBuf> = sources.iter().map(|(p, _)| p.into()).collect();
-        let base = Path::new(SCHEMA);
+        assert_eq!(places.schema, at);
+        let base = Path::new(at);
         assert_eq!(
             paths,
             [
@@ -1603,7 +1642,7 @@ union OtherResult = Other | ProjectLeaseExpired
             .replace("'thing.modify']", "'thing.modify', 'thing.export']")
             .parse()
             .expect("TOML");
-        let found = super::check_capabilities(&schema, &map);
+        let found = super::check_capabilities("capabilities.toml", &schema, &map);
         assert!(
             found
                 .iter()

@@ -192,7 +192,7 @@ mod tests {
 
     fn passed() -> Receipt {
         Receipt {
-            probe: "SUITE-X-001".into(),
+            probe: "SUITE-fix-001".into(),
             package: "p".into(),
             target: "lib".into(),
             applies: true,
@@ -213,7 +213,7 @@ mod tests {
     #[test]
     fn 書いた受領証を読み戻せる() {
         let mut gap = passed();
-        gap.probe = "SUITE-X-002".into();
+        gap.probe = "SUITE-fix-002".into();
         gap.missing_prerequisites = vec!["fixtures/voice.wav".into()];
         let value = render("cargo", &ctx(), &[passed(), gap.clone()]);
         let back = parse(&value.to_string()).expect("読める");
@@ -249,7 +249,7 @@ mod tests {
 
     #[test]
     fn 環境の欄が無い古い形は環境不明として読む() {
-        let old = r#"{"suites":[{"suite":"SUITE-X-001","package":"p","target":"lib",
+        let old = r#"{"suites":[{"suite":"SUITE-fix-001","package":"p","target":"lib",
             "applies":true,"discovered":2,"passed":2,"failed":0,"ignored":0,
             "result":"passed","problems":[]}]}"#;
         let doc = parse(old).expect("読める");

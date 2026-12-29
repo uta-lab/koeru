@@ -7,8 +7,8 @@ use std::path::Path;
 use super::*;
 use crate::diagnostic::Report;
 use crate::graph::{Direction, RelationClass, RelationRule};
-use crate::knowledge::design::{Standing, TARGET_SHAPES, registry};
-use crate::knowledge::{KnowledgeSnapshot, load_view_with};
+use crate::knowledge::design::{Standing, registry};
+use crate::knowledge::{KnowledgeSnapshot, load_view};
 use crate::repo::RepoView;
 
 /// fixture の meta を組み立てる。 各記録を1件1ファイルで足す。
@@ -680,7 +680,7 @@ fn mentions_だけの関係では候補を作らない() {
         let view = fx.view();
         let design = Design::load(&view);
         let mut rep = Report::default();
-        let entries = load_view_with(&view, TARGET_SHAPES, &mut rep);
+        let entries = load_view(&view, &mut rep);
         let (snapshot, _) = KnowledgeSnapshot::from_entries(&entries);
         let mut registry = registry();
         registry.relations.push(RelationRule {

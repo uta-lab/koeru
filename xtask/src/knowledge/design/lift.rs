@@ -25,12 +25,11 @@ use std::path::Path;
 use super::identity::{IdentityError, TargetId};
 use super::legacy::{Adoption, CONTRACT_SCHEMA, Object, Role, SourceFile, spec};
 use super::ontology::{Kind, relation};
-use super::shapes::{TARGET_SHAPES, is_one_per_file, is_target_only};
 use crate::diagnostic::{Report, Severity};
 use crate::graph::{GraphIssue, NodeKey, Relation, RelationClass, SemanticGraph};
 use crate::knowledge::fsl::fsl_sites_view;
-use crate::knowledge::model::{Entry, Shape, list_of, str_of};
-use crate::knowledge::{Id, KnowledgeSnapshot, load_view_with};
+use crate::knowledge::model::{Entry, Shape, is_one_per_file, is_target_only, list_of, str_of};
+use crate::knowledge::{Id, KnowledgeSnapshot, load_view};
 use crate::repo::{Rename, RepoView, RevisionRef, ViewError};
 
 /// 組み立てる contract の形。 meta のファイルではないので、読み込みは通らない。
@@ -117,8 +116,7 @@ impl Design {
     /// `view` の版を読む。 作業ツリーも、任意の版も同じ。
     pub(crate) fn load(view: &RepoView) -> Self {
         let mut rep = Report::default();
-        // 目標の schema（`TARGET_SHAPES`）も読む。 今の meta には無いので、読む結果は変わらない。
-        let entries = load_view_with(view, TARGET_SHAPES, &mut rep);
+        let entries = load_view(view, &mut rep);
         let issues = rep
             .diagnostics()
             .iter()

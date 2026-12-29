@@ -146,7 +146,7 @@ fn 見つけた試験が_0_件でも登録の下限が_0_なら通す() {
     fx.cargo_crate("fx", "fx", LIB_EMPTY);
     fx.write(
         "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-FX-101", "fx", "lib", "min_cases = 0")]),
+        &portfolio(&[suite("SUITE-fix-101", "fx", "lib", "min_cases = 0")]),
     );
     let run = fx.run(&["test-receipt"]);
     assert_eq!(run.code, 0, "{}", run.stdout);
@@ -171,7 +171,7 @@ fn 前提を欠いた試験は_min_cases_の下限で落ちる() {
     fx.cargo_crate("fx", "fx", LIB_TWO_TESTS);
     fx.write(
         "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-FX-102", "fx", "lib", "min_cases = 3")]),
+        &portfolio(&[suite("SUITE-fix-102", "fx", "lib", "min_cases = 3")]),
     );
     let run = fx.run(&["test-receipt"]);
     assert_eq!(run.code, 1, "{}", run.stdout);
@@ -198,13 +198,13 @@ fn 組み立たない_suite_は通過にならず受領証にも載らない() {
     fx.cargo_crate("fx", "fx", LIB_TWO_TESTS);
     fx.write(
         "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-FX-103", "fx", "ghost", "min_cases = 1")]),
+        &portfolio(&[suite("SUITE-fix-103", "fx", "ghost", "min_cases = 1")]),
     );
     let run = fx.run(&["test-receipt"]);
     assert_eq!(run.code, 1, "{}", run.stdout);
     assert!(
         run.stdout
-            .contains("SUITE-FX-103: fx の ghost の試験 binary が組み立たなかった"),
+            .contains("SUITE-fix-103: fx の ghost の試験 binary が組み立たなかった"),
         "{}",
         run.stdout
     );
@@ -229,7 +229,7 @@ fn native_限定の_suite_は_unsupported_backend_で対象外になる() {
     fx.cargo_crate("fx", "fx", LIB_TWO_TESTS);
     fx.write(
         "meta/suites/cargo.toml",
-        "schema = 'test-portfolio'\n\n[[suite]]\nid = 'SUITE-FX-104'\ntitle = 'SUITE-FX-104'\nrunner = 'cargo'\npackage = 'fx'\ntarget = 'lib'\nplatforms = ['macos', 'linux', 'windows']\nbackends = ['native']\nmin_cases = 2\n",
+        "schema = 'test-portfolio'\n\n[[suite]]\nid = 'SUITE-fix-104'\ntitle = 'SUITE-fix-104'\nrunner = 'cargo'\npackage = 'fx'\ntarget = 'lib'\nplatforms = ['macos', 'linux', 'windows']\nbackends = ['native']\nmin_cases = 2\n",
     );
     let run = fx.run_with_env(
         &["test-receipt"],
@@ -254,7 +254,7 @@ fn 知らない_runner_は_1件も数えない() {
     fx.cargo_crate("fx", "fx", LIB_TWO_TESTS);
     fx.write(
         "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-FX-105", "fx", "lib", "min_cases = 2")]),
+        &portfolio(&[suite("SUITE-fix-105", "fx", "lib", "min_cases = 2")]),
     );
     let run = fx.run(&["test-receipt", "--runner", "nope"]);
     assert_eq!(run.code, 1, "{}", run.stdout);
@@ -288,7 +288,7 @@ fn ディレクトリ名と_package_名が違っても_test_receipt_は_binary_�
     fx.cargo_crate("fixture-dir", "fx", LIB_TWO_TESTS);
     fx.write(
         "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-FX-106", "fx", "lib", "min_cases = 2")]),
+        &portfolio(&[suite("SUITE-fix-106", "fx", "lib", "min_cases = 2")]),
     );
     let run = fx.run(&["test-receipt"]);
     assert!(
@@ -299,6 +299,6 @@ fn ディレクトリ名と_package_名が違っても_test_receipt_は_binary_�
     assert_eq!(run.code, 0, "{}", run.stdout);
     let (platform, backend) = platform_and_backend();
     let receipt = fx.receipt("cargo", platform, backend);
-    assert_eq!(receipt["suites"][0]["suite"], "SUITE-FX-106");
+    assert_eq!(receipt["suites"][0]["suite"], "SUITE-fix-106");
     assert_eq!(receipt["suites"][0]["result"], "passed");
 }

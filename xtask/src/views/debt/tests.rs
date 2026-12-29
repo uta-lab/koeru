@@ -72,17 +72,17 @@ fn 人の観察が要る仮説と実行の不足が種類ごとに分かれて�
     // X-001 は linux で通り、windows は受領証が無い。 X-002 は linux で 0 件を開いて通り、
     // windows は走らせなかった。
     let portfolio = Portfolio::build(
-        &[definition("SUITE-X-001"), definition("SUITE-X-002")],
+        &[definition("SUITE-fix-001"), definition("SUITE-fix-002")],
         &[
-            receipt("SUITE-X-001", "linux", Status::Passed, 3),
-            receipt("SUITE-X-002", "linux", Status::Passed, 0),
-            receipt("SUITE-X-002", "windows", Status::Skipped, 0),
+            receipt("SUITE-fix-001", "linux", Status::Passed, 3),
+            receipt("SUITE-fix-002", "linux", Status::Passed, 0),
+            receipt("SUITE-fix-002", "windows", Status::Skipped, 0),
             // 環境不明。
             Observed {
                 source: "old.json".into(),
                 receipt: Receipt {
                     environment: None,
-                    ..receipt("SUITE-X-001", "windows", Status::Passed, 3).receipt
+                    ..receipt("SUITE-fix-001", "windows", Status::Passed, 3).receipt
                 },
             },
         ],
@@ -94,9 +94,9 @@ fn 人の観察が要る仮説と実行の不足が種類ごとに分かれて�
             .map(|c| format!("{}:{}", c.probe, c.cell.platform))
             .collect()
     };
-    assert_eq!(ids(&debt.missing), ["SUITE-X-001:windows"]);
-    assert_eq!(ids(&debt.skipped), ["SUITE-X-002:windows"]);
-    assert_eq!(ids(&debt.false_green), ["SUITE-X-002:linux"]);
+    assert_eq!(ids(&debt.missing), ["SUITE-fix-001:windows"]);
+    assert_eq!(ids(&debt.skipped), ["SUITE-fix-002:windows"]);
+    assert_eq!(ids(&debt.false_green), ["SUITE-fix-002:linux"]);
     assert_eq!(debt.unplaced.len(), 1);
     assert_eq!(debt.len(), 5);
     // 通ったセルは債務ではない。
@@ -105,17 +105,17 @@ fn 人の観察が要る仮説と実行の不足が種類ごとに分かれて�
             .iter()
             .chain(&debt.skipped)
             .chain(&debt.false_green)
-            .all(|c| c.probe != "SUITE-X-001" || c.cell.platform != "linux")
+            .all(|c| c.probe != "SUITE-fix-001" || c.cell.platform != "linux")
     );
 }
 
 #[test]
 fn 落ちたセルは債務に入れない() {
     let portfolio = Portfolio::build(
-        &[definition("SUITE-X-001")],
+        &[definition("SUITE-fix-001")],
         &[
-            receipt("SUITE-X-001", "linux", Status::Failed, 3),
-            receipt("SUITE-X-001", "windows", Status::Passed, 3),
+            receipt("SUITE-fix-001", "linux", Status::Failed, 3),
+            receipt("SUITE-fix-001", "windows", Status::Passed, 3),
         ],
     );
     let debt = Debt::build(Vec::new(), &portfolio);
@@ -153,8 +153,8 @@ fn 債務は仮説の欄のうち記録にあるものだけを出し_優先度�
 #[test]
 fn 一覧の出力は種類ごとの節に分かれる() {
     let portfolio = Portfolio::build(
-        &[definition("SUITE-X-001")],
-        &[receipt("SUITE-X-001", "linux", Status::Passed, 0)],
+        &[definition("SUITE-fix-001")],
+        &[receipt("SUITE-fix-001", "linux", Status::Passed, 0)],
     );
     let debt = Debt::build(vec![human("HYP-A00001")], &portfolio);
     let text = debt.render_human();

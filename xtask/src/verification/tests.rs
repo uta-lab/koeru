@@ -7,8 +7,8 @@ use std::path::Path;
 use super::*;
 use crate::diagnostic::Report;
 use crate::graph::NodeKey;
-use crate::knowledge::design::{Design, TARGET_SHAPES};
-use crate::knowledge::{Id, KnowledgeSnapshot, load, load_view_with};
+use crate::knowledge::design::Design;
+use crate::knowledge::{Id, KnowledgeSnapshot, load, load_view};
 use crate::probe::{Counts, ExecutionContext, NotRunReason, Receipt, Status};
 use crate::repo::RepoView;
 
@@ -90,7 +90,7 @@ impl Fx {
 
     fn snapshot(&self) -> KnowledgeSnapshot {
         let mut rep = Report::default();
-        let entries = load_view_with(&self.view(), TARGET_SHAPES, &mut rep);
+        let entries = load_view(&self.view(), &mut rep);
         assert!(!rep.has_errors(), "{:?}", rep.diagnostics());
         KnowledgeSnapshot::from_entries(&entries).0
     }
@@ -294,7 +294,7 @@ fn 食い違う重複は支持にならない側に倒す() {
 fn 資格の表を別の場所に置くと落ちる() {
     let fx = Fx::bare().put("meta/capabilities.toml", REGISTRY);
     let mut rep = Report::default();
-    let entries = load_view_with(&fx.view(), TARGET_SHAPES, &mut rep);
+    let entries = load_view(&fx.view(), &mut rep);
     assert!(entries.is_empty());
     assert!(
         rep.diagnostics()
@@ -511,7 +511,7 @@ fn 仮説に種類が無ければ_読み込みが落とす() {
     let body = "schema = 'design-hypothesis'\nid = 'HYP-S00009'\nstatement = '予測'\n";
     let fx = Fx::new().put("meta/hypotheses/HYP-S00009.toml", body);
     let mut rep = Report::default();
-    load_view_with(&fx.view(), TARGET_SHAPES, &mut rep);
+    load_view(&fx.view(), &mut rep);
     assert!(
         rep.diagnostics()
             .iter()
@@ -645,7 +645,7 @@ fn probe_は_targets_と_method_を欠くと落ちる() {
         "schema = 'probe'\nid = 'PROBE-P00001'\n",
     );
     let mut rep = Report::default();
-    load_view_with(&fx.view(), TARGET_SHAPES, &mut rep);
+    load_view(&fx.view(), &mut rep);
     let messages: Vec<&str> = rep
         .diagnostics()
         .iter()

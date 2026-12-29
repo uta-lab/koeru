@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::repo::{RepoView, SPEC_DIR};
+use crate::repo::{RepoView, spec_dir};
 
 /// FSL 仕様が所有している要求 ID を集める。
 /// `fslc` に依存せず原文から拾う。ID 規約そのものの検査は `fslc lint --project` が担当する。
@@ -24,7 +24,7 @@ pub(crate) fn fsl_sites(root: &Path) -> BTreeMap<String, String> {
 pub(crate) fn fsl_sites_view(view: &RepoView) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let mut rels: Vec<String> = view
-        .walk(SPEC_DIR)
+        .walk(spec_dir(view))
         .into_iter()
         .filter(|rel| rel.ends_with(".fsl"))
         .collect();

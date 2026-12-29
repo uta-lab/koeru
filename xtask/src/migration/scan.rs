@@ -14,16 +14,8 @@
 use std::path::Path;
 
 use super::mapping::Mapping;
-use crate::knowledge::Id;
-use crate::repo::{META_DIR, RepoView, SPEC_DIR};
-
-/// ID を引きうる本文の拡張子。
-///
-/// `checks::references::SCANNED_EXT` と同じ集合。 あちらは非公開で、`checks/` は
-/// X07 の持ち物なので触らず、値を写している。 ずれると、`check-references` が
-/// 見るファイルと、ここで書き換えるファイルが食い違う——食い違っても検査は
-/// 落ちないので、下の試験が原文と突き合わせて固定する。
-pub(crate) const SCANNED_EXT: &[&str] = &["md", "rs", "ts", "tsx", "nix", "graphql"];
+use crate::knowledge::{Id, IdForms, is_scanned};
+use crate::repo::{META_DIR, MOVED_SPEC_DIR, RepoView, SPEC_DIR};
 
 /// 書き換える場所の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,26 +66,18 @@ enum FileClass {
 }
 
 fn classify(rel: &str) -> FileClass {
+    let in_specs = [SPEC_DIR, MOVED_SPEC_DIR]
+        .iter()
+        .any(|dir| rel.starts_with(&format!("{dir}/")));
     if rel.starts_with(&format!("{META_DIR}/")) && rel.ends_with(".toml") {
         FileClass::MetaToml
-    } else if rel.starts_with(&format!("{SPEC_DIR}/")) && rel.ends_with(".fsl") {
+    } else if in_specs && rel.ends_with(".fsl") {
         FileClass::Fsl
-    } else if is_scanned_ext(rel) {
+    } else if is_scanned(Path::new(rel), IdForms::Legacy) {
         FileClass::Scanned
     } else {
         FileClass::Unclassified
     }
-}
-
-/// `check-references` と同じ規則。 生成物（`.gen.ts`）は書き換えない。
-fn is_scanned_ext(rel: &str) -> bool {
-    if rel.ends_with(".gen.ts") {
-        return false;
-    }
-    Path::new(rel)
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| SCANNED_EXT.contains(&e))
 }
 
 /// symlink は辿らない。 `CLAUDE.md` は `AGENTS.md` を指しているので、辿ると同じ行を
@@ -278,23 +262,17 @@ fn substitute_line(line: &str, mapping: &Mapping) -> String {
 mod tests {
     use super::*;
 
-    /// 拡張子の集合が `checks::references::SCANNED_EXT` と揃っている。
-    ///
-    /// 非公開の定数は import できないので、原文と突き合わせる。
+    /// `specs/` は `meta/specs/` へ移る。 移したあとも FSL の宣言の行を見分ける。
     #[test]
-    fn 拡張子の集合は_check_references_と揃っている() {
-        let src = include_str!("../checks/references.rs");
-        let declared = src
-            .split("const SCANNED_EXT: &[&str] = &[")
-            .nth(1)
-            .and_then(|rest| rest.split(']').next())
-            .expect("references.rs に SCANNED_EXT の宣言がある");
-        let theirs: Vec<&str> = declared
-            .split(',')
-            .map(|s| s.trim().trim_matches('"'))
-            .filter(|s| !s.is_empty())
-            .collect();
-        assert_eq!(theirs, SCANNED_EXT);
+    fn fsl_は移す前と後のどちらの置き場所でも見分ける() {
+        for rel in ["specs/a.fsl", "meta/specs/design/a.fsl"] {
+            assert!(matches!(classify(rel), FileClass::Fsl), "{rel}");
+        }
+        assert!(matches!(classify("docs/a.fsl"), FileClass::Unclassified));
+        assert!(matches!(
+            classify("meta/specs/fsl-project.toml"),
+            FileClass::MetaToml
+        ));
     }
 
     #[test]
