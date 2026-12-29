@@ -20,8 +20,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// このファイルの中の書き方（`TR-fix-01`）を、fixture の ID（領域が `FIX`）に直す。
+/// 付け直したあとの ID は `DEC-tgt011` のように書き、opaque を大文字に直す。
 fn ids(text: &str) -> String {
-    text.replace("-fix", "-FIX")
+    text.replace("-fix", "-FIX").replace("-tgt", "-TGT")
 }
 
 /// 一時ディレクトリに組んだリポジトリ。
@@ -2686,5 +2687,544 @@ fn design_debt_は_human_が無ければ全種類を種類ごとに出す() {
     assert_eq!(
         v["design_debt"]["missing"].as_array().map(Vec::len),
         Some(3)
+    );
+}
+
+// ## 置き場所の移動と ID の付け直しの途中（D08）
+//
+// `VALID` と同じ中身を、切り替えの段ごとの形にして読ませる。 どの段でも、正しいものは全検査を
+// 通り、壊したものは落ちる。
+
+/// 切り替えの段。 後ろの段は、前の段の変化を含む。
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
+enum Stage {
+    /// 置き場所だけが新しい。
+    Moved,
+    /// ID が opaque になった。 技術要件はまだ収集ファイルの中。
+    Renumbered,
+    /// 技術要件が1件1ファイルになった。
+    Split,
+}
+
+/// 付け直しの対応。 FSL の `REQ` を先に置く——技術要件の移り先と同じ接頭辞なので。
+const RENUMBERED: &[(&str, &str)] = &[
+    ("REQ-fix-001", "OBL-tgt021"),
+    ("AC-fix-001", "ACC-tgt031"),
+    ("TR-fix-01", "REQ-tgt001"),
+    ("TR-fix-02", "REQ-tgt002"),
+    ("DEC-fix-001", "DEC-tgt011"),
+    ("DEC-fix-002", "DEC-tgt012"),
+    ("DEC-fix-003", "DEC-tgt013"),
+    ("Q-fix-001", "Q-tgt041"),
+];
+
+const SPLIT_1: &str = r"schema = 'requirement'
+id = 'REQ-tgt001'
+title = 'マスターを 44100 Hz で保つ'
+confidence = 'Fact'
+statement = 'マスターは 44100 Hz で保存する。'
+formalized_as = ['OBL-tgt021']
+";
+
+const SPLIT_2: &str = r"schema = 'requirement'
+id = 'REQ-tgt002'
+title = '名前を正規化する'
+confidence = 'Assumption'
+statement = '名前は REQ-tgt001 のあとで正規化する。'
+depends_on = ['REQ-tgt001']
+";
+
+impl Stage {
+    fn text(self, text: &str) -> String {
+        if self < Self::Renumbered {
+            return text.to_owned();
+        }
+        RENUMBERED
+            .iter()
+            .fold(text.to_owned(), |t, (old, new)| t.replace(old, new))
+    }
+
+    fn rel(self, rel: &str) -> String {
+        let moved = ["requirements", "decisions", "questions", "evidence"]
+            .iter()
+            .find_map(|dir| {
+                rel.strip_prefix(&format!("meta/{dir}/"))
+                    .map(|name| format!("meta/knowledge/{dir}/{name}"))
+            })
+            .or_else(|| {
+                rel.strip_prefix("specs/")
+                    .map(|name| format!("meta/specs/{name}"))
+            });
+        self.text(&moved.unwrap_or_else(|| rel.to_owned()))
+    }
+
+    /// この段の形の、検査が全部通る fixture。 `specs/` は持たない。
+    fn fixture(self, name: &str) -> Fixture {
+        let fx = Fixture::empty(name);
+        fs::remove_dir(fx.root.join("specs")).expect("空の specs を消せる");
+        for (rel, text) in VALID {
+            fx.write(&self.rel(rel), &self.text(text));
+        }
+        for (rel, text) in [
+            // `schema` を名乗らない。 `fslc` が読む。
+            ("specs/fsl-project.toml", "[project]\nname = 'fixture'\n"),
+            ("specs/application/schema/shared.graphql", SCHEMA),
+            ("specs/application/operations/read.graphql", OPERATION),
+            ("specs/application/capabilities.toml", CAPABILITY_MAP),
+        ] {
+            fx.write(&self.rel(rel), &self.text(text));
+        }
+        if self == Self::Split {
+            fx.remove("meta/knowledge/requirements/core.toml")
+                .write("meta/knowledge/requirements/REQ-tgt001.toml", SPLIT_1)
+                .write("meta/knowledge/requirements/REQ-tgt002.toml", SPLIT_2);
+        }
+        let run = fx.run(&["index-decisions"]);
+        assert_eq!(run.code, 0, "{run:?}");
+        fx
+    }
+}
+
+#[test]
+fn 切り替えのどの段でも正しい_meta_は全検査を通る() {
+    for (stage, name) in [
+        (Stage::Moved, "stage-moved"),
+        (Stage::Renumbered, "stage-renumbered"),
+        (Stage::Split, "stage-split"),
+    ] {
+        let fx = stage.fixture(name);
+        for args in [
+            &["check-meta"][..],
+            &["check-budgets"],
+            &["check-coverage"],
+            &["check-references"],
+            &["check-schema"],
+            &["check-profile", "PROFILE-fix-1"],
+            &["index-decisions", "--check"],
+        ] {
+            // 分けると `needs_component` が無くなり、`check-coverage` は部品の要らない要件を
+            // 見分けられない。 合否の無い一覧に置き換わるまで（`DEC-PLT-058`）、ここでは見ない。
+            if stage == Stage::Split && args == ["check-coverage"] {
+                continue;
+            }
+            let run = fx.run(args);
+            assert_eq!(run.code, 0, "{name} {args:?}: {run:?}");
+        }
+        // 通ったのは、読めなかったからではない。
+        let run = fx.run(&["check-meta"]);
+        assert_has_line(
+            &run,
+            "FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 0 件",
+        );
+        let run = fx.run(&["check-profile", "PROFILE-fix-1"]);
+        assert_has_line(&run, "FSL の要求 1 件 / 決定 1 件 / 予算 1 件");
+        let run = fx.run(&["check-references"]);
+        assert_has_line(&run, "引用 1 件");
+        // 索引は、判断と同じ場所に作る。
+        let index = fx.read("meta/knowledge/decisions/README.md");
+        assert!(
+            index.contains("`meta/knowledge/decisions/*.toml`")
+                && index.contains("(../../README.md)"),
+            "{index}"
+        );
+        assert!(!fx.root.join("meta/decisions").exists());
+    }
+}
+
+/// fixture を `edit` で壊すと、`args` が落ちて、`needle` を言う。
+#[track_caller]
+fn assert_breaks(
+    stage: Stage,
+    name: &str,
+    args: &[&str],
+    needle: &str,
+    edit: impl FnOnce(&Fixture),
+) {
+    let fx = stage.fixture(name);
+    edit(&fx);
+    let run = fx.run(args);
+    assert_eq!(run.code, 1, "{name} が落ちない: {run:?}");
+    assert_has_line(&run, needle);
+}
+
+#[test]
+fn 移したあとの置き場所の誤りは落ちる() {
+    let at = Stage::Moved;
+    let meta = &["check-meta"][..];
+    // 移し残した記録。
+    assert_breaks(
+        at,
+        "moved-left-behind",
+        meta,
+        "<root>/meta/questions/Q-fix-002.toml: schema `question` は meta/knowledge/questions/ に置く",
+        |fx| {
+            fx.write(
+                "meta/questions/Q-fix-002.toml",
+                &QUESTION.replace("Q-fix-001", "Q-fix-002"),
+            );
+        },
+    );
+    // 直上のディレクトリ名は合っているが、途中が違う。
+    assert_breaks(
+        at,
+        "moved-nested",
+        meta,
+        "meta/knowledge/old/questions/Q-fix-002.toml: schema `question` は meta/knowledge/questions/ に置く",
+        |fx| {
+            fx.write(
+                "meta/knowledge/old/questions/Q-fix-002.toml",
+                &QUESTION.replace("Q-fix-001", "Q-fix-002"),
+            );
+        },
+    );
+    // `schema` を名乗らないファイル。 `meta/specs/` でも、`fslc` の manifest のほかは許さない。
+    for (name, rel) in [
+        (
+            "moved-no-schema",
+            "meta/knowledge/decisions/DEC-fix-009.toml",
+        ),
+        ("moved-no-schema-specs", "meta/specs/notes.toml"),
+        (
+            "moved-no-schema-verification",
+            "meta/verification/probes/PROBE-tgt051.toml",
+        ),
+    ] {
+        assert_breaks(
+            at,
+            name,
+            meta,
+            &format!("<root>/{rel}: `schema` が無い"),
+            |fx| {
+                fx.write(rel, "id = 'DEC-fix-009'\n");
+            },
+        );
+    }
+    // 移し残した仕様。 片方しか読まないので、残ったほうの要求が消える。
+    assert_breaks(
+        at,
+        "moved-two-specs",
+        meta,
+        "specs/ と meta/specs/ の両方に仕様がある",
+        |fx| {
+            fx.write("specs/old.fsl", "acceptance AC-fix-009 {\n}\n");
+        },
+    );
+    // 判断も FSL も、新しい場所から消えれば参照が切れる。
+    assert_breaks(
+        at,
+        "moved-fsl-gone",
+        meta,
+        "formalized_as の `REQ-fix-001` は FSL に存在しない",
+        |fx| {
+            fx.write("meta/specs/fixture.fsl", "// 空\n");
+        },
+    );
+    assert_breaks(
+        at,
+        "moved-capabilities",
+        &["check-schema"],
+        "meta/specs/application/capabilities.toml を読めない",
+        |fx| {
+            fx.remove("meta/specs/application/capabilities.toml");
+        },
+    );
+}
+
+#[test]
+fn 付け直したあとの引用の誤りは落ちる() {
+    let at = Stage::Renumbered;
+    let refs = &["check-references"][..];
+    for (name, rel, text, needle) in [
+        // 実体の無い ID。
+        (
+            "renumbered-unknown",
+            "docs/extra.md",
+            "`REQ-tgt099` に従う。\n",
+            "REQ-tgt099 の実体が無い（docs/extra.md:1）",
+        ),
+        // 接頭辞だけを取り違えた ID。
+        (
+            "renumbered-wrong-prefix",
+            "docs/extra.md",
+            "`REQ-tgt021` に従う。\n",
+            "REQ-tgt021 の実体が無い",
+        ),
+        // 字数の違う ID。
+        (
+            "renumbered-typo",
+            "docs/extra.md",
+            "`REQ-tgt01` に従う。\n",
+            "REQ-tgt01 の実体が無い",
+        ),
+        // 書き残した今の形。 付け直す前は見ていなかった種類のファイルでも。
+        (
+            "renumbered-legacy-md",
+            "docs/extra.md",
+            "`TR-fix-01` に従う。\n",
+            "TR-fix-01 の実体が無い（docs/extra.md:1）",
+        ),
+        (
+            "renumbered-legacy-sql",
+            "crates/x/migrations/up.sql",
+            "-- DEC-fix-001\n",
+            "DEC-fix-001 の実体が無い（crates/x/migrations/up.sql:1）",
+        ),
+        (
+            "renumbered-legacy-yml",
+            ".github/workflows/ci.yml",
+            "# DEC-fix-001\n",
+            "DEC-fix-001 の実体が無い（.github/workflows/ci.yml:1）",
+        ),
+        (
+            "renumbered-legacy-fsl",
+            "meta/specs/other.fsl",
+            "// TR-fix-01\n",
+            "TR-fix-01 の実体が無い（meta/specs/other.fsl:1）",
+        ),
+        // 番号の並びに頼った略記。
+        (
+            "renumbered-range",
+            "docs/extra.md",
+            "`REQ-tgt001`〜`02` に従う。\n",
+            "docs/extra.md:1: `REQ-tgt001`〜`02` は略記",
+        ),
+        // 逐語でない引用。
+        (
+            "renumbered-stale",
+            "docs/extra.md",
+            "`REQ-tgt001` の「48000 Hz で保存する」。\n",
+            "REQ-tgt001 に「48000 Hz で保存する」という文字列が無い",
+        ),
+    ] {
+        assert_breaks(at, name, refs, needle, |fx| {
+            fx.write(rel, text);
+        });
+    }
+}
+
+/// 例示は実体が無くてよい。 数だけを出す。
+#[test]
+fn 付け直したあとも例示の_id_は通る() {
+    let fx = Stage::Renumbered.fixture("renumbered-samples");
+    fx.write("docs/extra.md", "例: `DEC-A00001` と `HYP-91MTWX`。\n")
+        .write(
+            "docs/reports/design-system/implementation-plan.md",
+            "旧い採番は `TR-fix-01`。\n",
+        );
+    let run = fx.run(&["check-references"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "例示の ID 3 件");
+
+    // 今の形を例示として許すのは、決めた文書の中だけ。 目標の形の誤りは、そこでも落ちる。
+    fx.write(
+        "docs/reports/design-system/implementation-plan.md",
+        "`DEC-tgt099`\n",
+    );
+    assert_has_line(&fx.run(&["check-references"]), "DEC-tgt099 の実体が無い");
+}
+
+/// 付け直しの途中で残った記録は、互いを今の形で引き合っていても落ちる。
+#[test]
+fn 付け直されずに残った記録は落ちる() {
+    let at = Stage::Renumbered;
+    let meta = &["check-meta"][..];
+    assert_breaks(
+        at,
+        "remains-decision",
+        meta,
+        "meta/knowledge/decisions/DEC-fix-001.toml: `DEC-fix-001` が付け直されずに残っている",
+        |fx| {
+            // 引用の側も今の形のまま揃っているので、参照は切れない。
+            for (rel, text) in VALID {
+                let keep = |s: &str| at.text(s).replace("DEC-tgt011", "DEC-fix-001");
+                let path = keep(&at.rel(rel));
+                fx.write(&path, &keep(text));
+            }
+            fx.remove("meta/knowledge/decisions/DEC-tgt011.toml");
+        },
+    );
+    assert_breaks(
+        at,
+        "remains-fsl",
+        meta,
+        "FSL の要求 `REQ-fix-009` が付け直されずに残っている",
+        |fx| {
+            fx.write(
+                "meta/specs/other.fsl",
+                "@requirement(\"REQ-fix-009\")\n@requirement(\"MODEL-fix-001\")\n",
+            );
+        },
+    );
+    // FSL の要求が、技術要件の接頭辞を名乗ったまま opaque になった。
+    assert_breaks(
+        at,
+        "remains-fsl-prefix",
+        meta,
+        "FSL の要求 `REQ-tgt021` が付け直されずに残っている",
+        |fx| {
+            fx.write("meta/specs/other.fsl", "@requirement(\"REQ-tgt021\")\n");
+        },
+    );
+    // 収集ファイルに残った技術要件。
+    assert_breaks(
+        at,
+        "remains-requirement",
+        meta,
+        "`TR-fix-02` が付け直されずに残っている",
+        |fx| {
+            fx.write(
+                "meta/knowledge/requirements/core.toml",
+                &at.text(REQUIREMENTS).replace("REQ-tgt002", "TR-fix-02"),
+            );
+        },
+    );
+    // 本文の中の参照。 欄だけでなく文章も見る。
+    assert_breaks(
+        at,
+        "remains-text",
+        meta,
+        "REQ-tgt002 が参照する `REQ-tgt099` は登録簿に存在しない",
+        |fx| {
+            fx.write(
+                "meta/knowledge/requirements/core.toml",
+                &at.text(REQUIREMENTS)
+                    .replace("名前は REQ-tgt001 の", "名前は REQ-tgt099 の"),
+            );
+        },
+    );
+}
+
+#[test]
+fn 重複した_id_はどの段でも落ちる() {
+    let meta = &["check-meta"][..];
+    // 1件1ファイルに分けたのに、収集ファイルにも残っている。
+    assert_breaks(
+        Stage::Split,
+        "duplicate-split",
+        meta,
+        "id `REQ-tgt001` が重複している",
+        |fx| {
+            fx.write(
+                "meta/knowledge/requirements/core.toml",
+                &Stage::Renumbered.text(REQUIREMENTS),
+            );
+        },
+    );
+    assert_breaks(
+        Stage::Renumbered,
+        "duplicate-renumbered",
+        meta,
+        "id `REQ-tgt001` が重複している",
+        |fx| {
+            fx.write(
+                "meta/knowledge/requirements/more.toml",
+                &Stage::Renumbered.text(REQUIREMENTS),
+            );
+        },
+    );
+}
+
+#[test]
+fn 分けた技術要件の誤りは落ちる() {
+    let meta = &["check-meta"][..];
+    assert_breaks(
+        Stage::Split,
+        "split-file-name",
+        meta,
+        "ファイル名が id `REQ-tgt002` と一致しない",
+        |fx| {
+            fx.remove("meta/knowledge/requirements/REQ-tgt002.toml")
+                .write("meta/knowledge/requirements/REQ-tgt003.toml", SPLIT_2);
+        },
+    );
+    assert_breaks(
+        Stage::Split,
+        "split-empty",
+        meta,
+        "REQ-tgt002: 本文が空",
+        |fx| {
+            fx.write(
+                "meta/knowledge/requirements/REQ-tgt002.toml",
+                "schema = 'requirement'\nid = 'REQ-tgt002'\nstatement = ''\n",
+            );
+        },
+    );
+    assert_breaks(
+        Stage::Split,
+        "split-gone",
+        meta,
+        "affects_requirements の `REQ-tgt001` は技術要件に存在しない",
+        |fx| {
+            fx.remove("meta/knowledge/requirements/REQ-tgt001.toml");
+        },
+    );
+}
+
+/// 置き場所の移動は、ID も採用済みの判断も変えない。 移す前の版を基準に比べて通る。
+#[test]
+fn 置き場所の移動は前の版との比較を通る() {
+    let fx = compared_fixture("moved-from-flat");
+    let moved = Stage::Moved.fixture("moved-from-flat-new");
+    for dir in ["meta", "specs"] {
+        fs::remove_dir_all(fx.root.join(dir)).expect("消せる");
+    }
+    fs::rename(moved.root.join("meta"), fx.root.join("meta")).expect("移せる");
+    fx.commit("move");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert!(baseline_line(&run).contains("merge-base"), "{run:?}");
+
+    // 移したうえで採用済みの判断を書き換えれば、移動に紛れずに落ちる。
+    fx.write(
+        "meta/knowledge/decisions/DEC-fix-001.toml",
+        &DECISION_1.replace("selected = 'WAV'", "selected = 'FLAC'"),
+    );
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "採用済みの判断 `DEC-fix-001` の selected が書き換わった",
+    );
+
+    // 版ごとに置き場所を決めて読む。 移す前の版も空にならない。
+    let run = fx.run(&[
+        "context",
+        "--root",
+        "TR-fix-01",
+        "--from",
+        "main",
+        "--format",
+        "json",
+    ]);
+    assert_eq!(run.code, 0, "{run:?}");
+    let v: serde_json::Value = serde_json::from_str(&run.stdout).expect("JSON");
+    assert_eq!(
+        v["context"]["changes"]["added"].as_array().map(Vec::len),
+        Some(0),
+        "{run:?}"
+    );
+}
+
+#[test]
+fn 付け直したあとの_touched_と_context_は_opaque_の引用を引く() {
+    let fx = Stage::Renumbered.fixture("renumbered-touched");
+    fx.git_init();
+    fx.write(".gitignore", "target/\n");
+    fx.commit("base");
+    fx.write("docs/extra.md", "`REQ-tgt001` と `OBL-tgt021` に従う。\n");
+    let run = fx.run(&["touched", "HEAD"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "## REQ-tgt001 — マスターを 44100 Hz で保つ");
+    assert_has_line(&run, "正本: `meta/specs/fixture.fsl:2`（FSL）");
+    // 索引は人が書いた引用ではない。
+    assert!(!run.stdout.contains("decisions/README.md"), "{run:?}");
+
+    let run = fx.run(&["context", "--root", "docs/extra.md", "--format", "json"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    let v: serde_json::Value = serde_json::from_str(&run.stdout).expect("JSON");
+    let items = v["context"]["items"].as_array().expect("配列");
+    assert!(
+        items.iter().any(|i| i["id"] == ids("REQ-tgt001")),
+        "{run:?}"
     );
 }

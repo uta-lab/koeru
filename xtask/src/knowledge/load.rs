@@ -2,9 +2,10 @@
 
 use std::path::Path;
 
-use super::model::{Entry, SHAPES, Shape, str_of};
+use super::ids::Id;
+use super::model::{Entry, Layout, shape_of, str_of};
 use crate::diagnostic::Report;
-use crate::repo::{META_DIR, RepoView};
+use crate::repo::{META_DIR, MOVED_SPEC_DIR, RepoView, SPEC_DIR, has_spec_sources, is_meta_record};
 
 /// meta を読む。 作業ツリーだけを読む、[`load_view`] への薄い包み。
 ///
@@ -24,28 +25,24 @@ pub(crate) fn load(root: &Path, rep: &mut Report) -> Vec<Entry> {
 /// 出会うことがある。 それも「知らない schema」として診断へ積むだけで、
 /// 読み込み全体は止めない——`SemanticGraph::build`（X05）が旧い版を graph に
 /// することを諦めずに済むように。
-pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
-    load_view_with(view, &[], rep)
-}
-
-/// [`load_view`] に、追加の形（`extra`）を渡す。
 ///
-/// 読むときの形は `SHAPES` に `extra` を続けたもの。 **足すだけで、置き換えない**——同じ schema を
-/// `SHAPES` が名乗っていれば、そちらが勝つ（`extra` で今の schema の必須項目を緩められない）。
-/// `extra` を空にすれば [`load_view`] と1バイトも変わらない。 置き場所（`dir`）・必須項目・
-/// ファイル名と ID の一致の検査は、`extra` の形にも同じように掛かる。
-pub(crate) fn load_view_with(
-    view: &RepoView,
-    extra: &'static [Shape],
-    rep: &mut Report,
-) -> Vec<Entry> {
+/// 置き場所は、移す前と移した後（`DEC-PLT-050`）の両方を読む。 1つの版の中で混ざっていれば
+/// 落とす。
+pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
     let root = view.root();
     let mut rels: Vec<String> = view
         .walk(META_DIR)
         .into_iter()
-        .filter(|rel| rel.ends_with(".toml"))
+        .filter(|rel| is_meta_record(rel))
         .collect();
     rels.sort();
+    let layout = Layout::of(&rels);
+    // 片方しか読まないので、残ったほうの契約が黙って消える。
+    if has_spec_sources(view, SPEC_DIR) && has_spec_sources(view, MOVED_SPEC_DIR) {
+        rep.error(format!(
+            "{SPEC_DIR}/ と {MOVED_SPEC_DIR}/ の両方に仕様がある。 どちらか1つに置く"
+        ));
+    }
 
     // 版から読むと、1件ずつでは `git` をファイルの数だけ起動する。 まとめて読む。
     let texts = view.read_many(&rels);
@@ -76,20 +73,13 @@ pub(crate) fn load_view_with(
             ));
             continue;
         };
-        let Some(shape) = SHAPES.iter().chain(extra).find(|s| s.schema == schema) else {
+        let Some(shape) = shape_of(schema) else {
             rep.error(format!("{file}: 知らない schema `{schema}`"));
             continue;
         };
-        let dir = Path::new(&rel)
-            .parent()
-            .and_then(Path::file_name)
-            .and_then(|s| s.to_str())
-            .unwrap_or_default();
-        if dir != shape.dir {
-            rep.error(format!(
-                "{file}: schema `{schema}` は meta/{}/ に置く",
-                shape.dir
-            ));
+        let expected = format!("{META_DIR}/{}", shape.dir_in(layout));
+        if rel.rsplit_once('/').map(|(dir, _)| dir) != Some(expected.as_str()) {
+            rep.error(format!("{file}: schema `{schema}` は {expected}/ に置く"));
             continue;
         }
         out.push(Entry {
@@ -104,6 +94,16 @@ pub(crate) fn load_view_with(
         check_shape(e, rep);
     }
     out
+}
+
+/// 技術要件の収集ファイルにある、付け直したあとの ID（`REQ-<opaque>`）か。 ID の付け直しと、
+/// 1件1ファイルへの分割は別の変更なので、そのあいだだけ収集ファイルが目標の形を持つ
+/// （`DEC-PLT-058`）。 接頭辞が変わるのは技術要件だけ。
+fn is_renumbered_requirement(prefix: &str, id: &str) -> bool {
+    prefix == "TR-"
+        && id
+            .parse::<Id>()
+            .is_ok_and(|id| id.is_target() && id.prefix() == "REQ")
 }
 
 /// 名乗った形どおりの中身になっているか。
@@ -206,6 +206,7 @@ fn check_shape(e: &Entry, rep: &mut Report) {
                 }
                 if let Some(id) = t.get("id").and_then(toml::Value::as_str)
                     && !id.starts_with(prefix)
+                    && !is_renumbered_requirement(prefix, id)
                 {
                     rep.error(format!(
                         "{file}: [[{key}]] の id `{id}` は `{prefix}` で始まる必要がある"
