@@ -37,6 +37,11 @@ pub(crate) fn index_decisions(
         rows.push((id, g("constraint_label"), g("title"), g("status")));
     }
     rows.sort();
+    // 空の索引で上書きしない。
+    if rows.is_empty() {
+        rep.error("判断記録が1件も無い。 置き場所を確かめる");
+        return rep.finish("index-decisions");
+    }
     let dir = record_dir(root, entries, "decision").unwrap_or_else(|| "meta/decisions".to_owned());
     // 規律は `meta/README.md` が持つ。 索引から見た段の数は、置き場所の深さで決まる。
     let readme = format!("{}README.md", "../".repeat(dir.matches('/').count()));

@@ -5,8 +5,9 @@
 //! [`crate::views::portfolio`]、ここは受領証のディレクトリを読むことと出力の封筒だけを持つ。
 //!
 //! **検査ではない。** 不足があっても終了コードは 0。 合否は `test-receipt` が持つ
-//! （`DEC-PLT-039`）。 落とすのは、受領証のディレクトリや受領証が読めないとき——読めない受領証を
-//! 黙って飛ばすと、そのセルは missing に見えて、読めなかったことが消える。
+//! （`DEC-PLT-039`）。 落とすのは、受領証のディレクトリや受領証が読めないときと、要る Probe が
+//! 1件も無いとき——読めない受領証を黙って飛ばすと、そのセルは missing に見えて、読めなかった
+//! ことが消える。
 //!
 //! `--receipts` は何度でも付けられる。 CI の macOS・Linux・Windows の artifact を並べて渡す。
 //! 省略すると、`test-receipt` が書く `target/receipts/`。 省略したときにそれが無ければ、
@@ -22,7 +23,7 @@ use serde_json::Value;
 
 use crate::diagnostic::{OutputFormat, Report, render_json};
 use crate::knowledge::{Entry, KnowledgeSnapshot};
-use crate::probe::parse_receipt_document;
+use crate::probe::{ProbeDefinition, parse_receipt_document};
 use crate::views::portfolio::{self, Observed, Portfolio};
 
 const USAGE: &str = "使い方: cargo xtask portfolio [--receipts <dir>]... [--format human|json]";
@@ -127,6 +128,19 @@ fn read_dir(
     }
 }
 
+/// 要る Probe。 1件も無ければ落とす——不足が0件なのと、登録を読めなかったのは区別が付かない。
+pub(super) fn definitions(
+    entries: &[Entry],
+    snapshot: &KnowledgeSnapshot,
+    rep: &mut Report,
+) -> Vec<ProbeDefinition> {
+    let probes = portfolio::definitions(entries, snapshot, rep);
+    if probes.is_empty() {
+        rep.error("要る Probe の登録が1件も無い。 `meta/suites/` を確かめる");
+    }
+    probes
+}
+
 pub(crate) fn portfolio(
     root: &Path,
     entries: &[Entry],
@@ -143,7 +157,7 @@ pub(crate) fn portfolio(
         }
     };
     let observed = load_receipts(root, &dirs, &mut rep);
-    let probes = portfolio::definitions(entries, snapshot, &mut rep);
+    let probes = definitions(entries, snapshot, &mut rep);
     let view = Portfolio::build(&probes, &observed);
     finish(
         "portfolio",
