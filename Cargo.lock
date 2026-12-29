@@ -2325,6 +2325,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "koeru-conformance"
+version = "0.0.0"
+dependencies = [
+ "fsl-testgen-rust",
+ "koeru-app",
+ "koeru-audio",
+ "koeru-core",
+ "koeru-model",
+ "koeru-runtime",
+ "serde_json",
+]
+
+[[package]]
 name = "koeru-core"
 version = "0.0.0"
 dependencies = [
