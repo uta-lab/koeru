@@ -1,5 +1,5 @@
 schema = 'decision'
-id = 'DEC-PLT-063'
+id = 'DEC-PLT-065'
 constraint_label = 'イメージカラーの持ち方'
 constraint = '本人が S06 で選んだイメージカラー（DEC-PLT-062）が、音源を開き直しても、開いていない音源の顔にも残ること。 選ばなかった状態と、声から作る色へ戻した状態を区別しなくてよいこと'
 title = 'イメージカラーは音源の台帳に1つの値で持ち、選んでいなければ空。 選んでいる色をもう一度押すと空へ戻す'
@@ -49,7 +49,7 @@ affects_requirements = [
 ]
 affects_decisions = [
   'DEC-PLT-027',
-  'DEC-PLT-061',
+  'DEC-PLT-063',
   'DEC-PLT-062',
 ]
 supersedes = []

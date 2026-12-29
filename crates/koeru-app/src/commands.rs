@@ -323,7 +323,7 @@ pub struct VoiceStateView {
     pub rings: Vec<RingView>,
     /// 声の色。1つも録れていなければ `None`——空いた席に色を付けない。
     pub color: Option<VoiceView>,
-    /// 本人が選んだイメージカラー（`DEC-PLT-063`）。 `None` は選んでいない。
+    /// 本人が選んだイメージカラー（`DEC-PLT-065`）。 `None` は選んでいない。
     /// 選んでいれば `color` に勝つ。 一覧でも、開いていない音源の値が載る。
     pub image_color: Option<image_color::ImageColor>,
 }

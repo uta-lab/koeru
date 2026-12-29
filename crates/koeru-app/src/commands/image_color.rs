@@ -1,5 +1,5 @@
 //! イメージカラーの口。 SDL の `VoiceSummary.imageColor` と `Mutation.chooseImageColor` を、
-//! 刷新のあいだ tauri-specta で運ぶ（`DEC-PLT-061`、`DEC-PLT-063`）。
+//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-PLT-063`、`DEC-PLT-065`）。
 //!
 //! 型と欄の名前は SDL（`specs/application/schema/project.graphql`）に合わせる。 入力の
 //! `lease` と `operationId` は運ばない。 貸与と操作の照合はまだこの経路に無く、照合しない値を

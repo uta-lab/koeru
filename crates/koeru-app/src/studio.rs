@@ -697,7 +697,7 @@ pub struct VoiceState {
     pub rings: Vec<(u32, u32)>,
     /// 声から作った色。1つも録れていなければ `None`（`DEC-PLT-027`）。
     pub color: Option<VoiceTint>,
-    /// 本人が選んだイメージカラー。 選んでいなければ `None`（`DEC-PLT-063`）。
+    /// 本人が選んだイメージカラー。 選んでいなければ `None`（`DEC-PLT-065`）。
     /// 選んでいれば、声から作った色に勝つ。
     pub image_color: Option<ImageColor>,
 }
@@ -1157,7 +1157,7 @@ impl Studio {
         Ok(state)
     }
 
-    /// イメージカラーを選ぶ。 `None` は選んでいない状態へ戻す（`DEC-PLT-063`）。
+    /// イメージカラーを選ぶ。 `None` は選んでいない状態へ戻す（`DEC-PLT-065`）。
     ///
     /// 選んだあとの色を返す。 録ったものにも収録セッションにも触らない。 `open_project` を
     /// 呼ばないので、録っている途中でも変えられる。
@@ -7621,7 +7621,7 @@ mod guide_tempo_tests {
     }
 }
 
-/// イメージカラー（`DEC-PLT-063`）が、開いている音源にも、開いていない音源の一覧にも届く。
+/// イメージカラー（`DEC-PLT-065`）が、開いている音源にも、開いていない音源の一覧にも届く。
 ///
 /// `Studio::open` はアライナを読むので、Kaldi を組んである OS だけで走る。
 #[cfg(all(test, target_os = "macos", not(koeru_force_unsupported_backend)))]

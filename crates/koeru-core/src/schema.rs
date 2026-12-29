@@ -398,7 +398,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 本人が選んだイメージカラー（`DEC-PLT-063`）。 音源に1行。 無ければ選んでいない。
+    /// 本人が選んだイメージカラー（`DEC-PLT-065`）。 音源に1行。 無ければ選んでいない。
     image_color_settings (id) {
         id -> Integer,
         color -> Text,

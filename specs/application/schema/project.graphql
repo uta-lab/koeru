@@ -80,7 +80,7 @@ type VoiceSummary {
   "声から作った色。 1つも録れていなければ null。"
   color: VoiceTint
   """
-  本人が選んだイメージカラー（`DEC-PLT-062`, `DEC-PLT-063`）。 null は選んでいない。 選んでいれば
+  本人が選んだイメージカラー（`DEC-PLT-062`, `DEC-PLT-065`）。 null は選んでいない。 選んでいれば
   声から作った色に勝ち、選んでいなければ `color` で塗る。
   """
   imageColor: ImageColor
@@ -215,7 +215,7 @@ type Mutation {
   openProject(input: OpenProjectInput!): OpenProjectPayload!
   closeProject(input: CloseProjectInput!): CloseProjectPayload!
   dismissProjectNotice(input: DismissProjectNoticeInput!): DismissProjectNoticePayload!
-  "イメージカラーを選ぶ。 選んでいなければ空で、`null` で空へ戻す（`DEC-PLT-063`）。 録ったものは変えない。"
+  "イメージカラーを選ぶ。 選んでいなければ空で、`null` で空へ戻す（`DEC-PLT-065`）。 録ったものは変えない。"
   chooseImageColor(input: ChooseImageColorInput!): ChooseImageColorPayload!
 }
 

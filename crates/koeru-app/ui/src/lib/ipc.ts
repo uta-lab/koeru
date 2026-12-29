@@ -74,7 +74,7 @@ export type {
   StorageProblem,
 } from "~/lib/bindings.gen";
 
-/* サブバンクの枠。 刷新のあいだ SDL の型名のまま運ぶ（`DEC-PLT-061`、`DEC-RCL-018`）。 */
+/* サブバンクの枠。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`、`DEC-RCL-018`）。 */
 export type {
   AddSubbankInput,
   AddSubbankOutcome,
@@ -428,7 +428,7 @@ export const api = {
   guideTempo: () => unwrap(commands.guideTempo()),
   /** ガイドのテンポを変える（`DEC-REC-012`）。 選べない値と録っている途中は結果の枝で返る。 */
   setGuideTempo: (input: SetGuideTempoInput) => unwrap(commands.setGuideTempo(input)),
-  /** イメージカラーを選ぶ（`DEC-PLT-063`）。 `null` で声から作る色へ戻す。 */
+  /** イメージカラーを選ぶ（`DEC-PLT-065`）。 `null` で声から作る色へ戻す。 */
   chooseImageColor: (input: ChooseImageColorInput) => unwrap(commands.chooseImageColor(input)),
   /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
   revealProject: () => unwrap(commands.revealProject()),
@@ -470,7 +470,7 @@ export type {
   SetGuideTempoPayload,
 } from "~/lib/bindings.gen";
 
-/* イメージカラー。 刷新のあいだ SDL の型名のまま運ぶ（`DEC-PLT-061`、`DEC-PLT-063`）。 */
+/* イメージカラー。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`、`DEC-PLT-065`）。 */
 export type {
   ChooseImageColorInput,
   ChooseImageColorOutcome,

@@ -1934,7 +1934,7 @@ export type VoiceStateView = {
 	/**  声の色。1つも録れていなければ `None`——空いた席に色を付けない。 */
 	color: VoiceView | null,
 	/**
-	 *  本人が選んだイメージカラー（`DEC-PLT-063`）。 `None` は選んでいない。
+	 *  本人が選んだイメージカラー（`DEC-PLT-065`）。 `None` は選んでいない。
 	 *  選んでいれば `color` に勝つ。 一覧でも、開いていない音源の値が載る。
 	 */
 	image_color: ImageColor | null,

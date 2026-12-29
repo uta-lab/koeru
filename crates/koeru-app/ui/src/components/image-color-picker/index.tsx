@@ -4,7 +4,7 @@ import { IMAGE_COLORS, IMAGE_COLOR_NAMES, type ImageColor, voiceStyle } from "~/
 type ImageColorPickerProps = {
   /** 選んでいる色。 `null` なら選んでいない——声から作る色で塗っている。 */
   value: ImageColor | null;
-  /** 押したとき。 選んでいる色をもう一度押すと `null`（`DEC-PLT-063`）。 */
+  /** 押したとき。 選んでいる色をもう一度押すと `null`（`DEC-PLT-065`）。 */
   onValueChange: (value: ImageColor | null) => void;
   /** 保存を待っているあいだ。 押し直しを受けない。 */
   disabled?: boolean;
@@ -14,7 +14,7 @@ type ImageColorPickerProps = {
  * 音源のイメージカラーを11色から選ぶ（`DEC-PLT-062`）。 名前の下にいつも並べ、開く操作を持たない。
  *
  * radio ではなく押下状態のボタンにする。 選んでいる色をもう一度押すと声から作る色へ
- * 戻すので、選んだものを外せない radio とは合わない（`DEC-PLT-063`）。 そのぶん、
+ * 戻すので、選んだものを外せない radio とは合わない（`DEC-PLT-065`）。 そのぶん、
  * 選んでいる色の名前に「もう一度押すと声の色に戻す」と足す。
  *
  * 各色に名前を付ける（`TR-PLT-28`）。 名前は読み上げ専用の字で持ち、`aria-label` に
