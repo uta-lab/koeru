@@ -76,7 +76,7 @@ Unity の Build Profiles、Godot の Export presets、itch.io の channel は、
 
 SDL は `distribution.graphql` に先に書いた。 `DistributionSettings` の `distributionName` と
 `version` は配布物ごとの値へ移したので非推奨にした（`DEC-PLT-035` の改名の手順）。 運ぶのは
-刷新のあいだ tauri-specta（`DEC-PLT-061`）。 配布物が1つのとき（刷新の P0）は今の
+GraphQL へ移すまで tauri-specta（`DEC-PLT-063`）。 配布物が1つのとき（刷新の P0）は今の
 `package_settings` のままで作れる。
 
 ## 変えた条文
