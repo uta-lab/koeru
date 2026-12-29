@@ -277,7 +277,6 @@ fn lease_expired(e: AppError, phase: &'static str) -> Result<Problem> {
 
 /// 配布物を足した順で（`DistributionFacet.distributions`）。 少なくとも1つ。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn distributions(state: State<'_, AppState>) -> Result<Vec<Distribution>> {
     Ok(lock(&state)?
         .distributions()?
@@ -316,7 +315,6 @@ pub struct DistributionAdded {
 
 /// 配布物を写して足す（`Mutation.duplicateDistribution`、`TR-PKG-58`）。 名前は「〇〇 のコピー」。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn duplicate_distribution(
     state: State<'_, AppState>,
     input: DuplicateDistributionInput,
@@ -400,7 +398,6 @@ pub struct DistributionRevised {
 ///
 /// 担当音域を直しても、枠の担当音域は変わらない（`TR-PKG-59`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn revise_distribution(
     state: State<'_, AppState>,
     input: ReviseDistributionInput,
@@ -498,7 +495,6 @@ pub struct DistributionRemoved {
 /// 配布物を消す（`Mutation.removeDistribution`、`TR-PKG-58`）。 書き出しの記録と ZIP は残す
 /// （`TR-PKG-44`）。 最後の1つは消せない。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn remove_distribution(
     state: State<'_, AppState>,
     input: RemoveDistributionInput,
@@ -568,7 +564,6 @@ pub struct ReleasePublished {
 /// 書き出し済みの番号を選ぶと、同じ番号で記録を1件足す。 前の ZIP は消さない
 /// （`DEC-PKG-018`、`TR-PKG-44`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn export_distribution(
     state: State<'_, AppState>,
     input: ExportDistributionInput,

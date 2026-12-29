@@ -150,6 +150,9 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。
         // 画面の型名は Rust の型名と1対1に保つ（`DEC-PLT-019`）。
         .disable_serde_phases()
+        // コマンドの失敗は `{ status: "error" }` の値で返す。 既定の `Throw` は reject になり、
+        // 画面の呼び方が全部変わる。
+        .error_handling(tauri_specta::ErrorHandlingMode::Result)
 }
 
 /// 利用状況とクラッシュ報告の同意を置くファイル（`koeru_runtime::privacy`）。

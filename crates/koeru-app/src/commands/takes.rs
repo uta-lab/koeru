@@ -68,7 +68,6 @@ impl ReferenceNotFound {
 ///
 /// `label` を `null` か空にすると消え、画面は既定の表示へ戻る。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn rename_take(
     state: State<'_, AppState>,
     input: RenameTakeInput,
@@ -109,7 +108,6 @@ impl From<crate::studio::TakePitch> for PitchTrack {
 ///
 /// 解析がまだ置いていなければ `null`。 録っている途中には引かない（`DEC-PLT-036`）。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn take_pitch(state: State<'_, AppState>, take: i32) -> Result<Option<PitchTrack>> {
     Ok(lock(&state)?.take_pitch(take)?.map(Into::into))
 }
