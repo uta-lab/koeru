@@ -80,12 +80,12 @@
   ],
   "customManagers": [
     {
-      "description": "fslc は GitHub Release のバイナリ。flake.nix の版を追う。SHA-256 は nix-hash-fix ワークフローが当てる（DEC-PLT-033）。",
+      "description": "fslc は GitLab の release のバイナリ。flake.nix の版を追う。SHA-256 は nix-hash-fix ワークフローが当てる（DEC-PLT-033）。",
       "customType": "regex",
       "managerFilePatterns": ["/^flake\\.nix$/"],
       "matchStrings": ["fslcVersion\\s*=\\s*\"(?<currentValue>v[0-9][0-9.]*)\""],
-      "datasourceTemplate": "github-releases",
-      "depNameTemplate": "ymm-oss/fsl"
+      "datasourceTemplate": "gitlab-releases",
+      "depNameTemplate": "fsl-lang/fsl"
     },
     {
       "description": "OpenUtau は綴りの突合相手（DEC-SYN-010）。チャンネルごとに1件。SHA-256 は nix-hash-fix ワークフローが当てる。",

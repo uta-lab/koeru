@@ -43,8 +43,8 @@ unimplemented = "warn"
 
 [workspace.dependencies]
 # Tauri のコマンド境界で使う。ドメイン層には入れない（型は Rust 側が正本）。
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 thiserror = "2.0.20"
 # 画面へ渡す型と、コマンドの呼び出し口を TS へ書き出す（`DEC-PLT-019`）。
 # rc が取れていないが、これは上流の版付けの都合で、更新は続いている。
@@ -75,15 +75,15 @@ cc = { version = "1.4.6", features = ["parallel"] }
 # プロジェクトの永続化。SQLite を bundled で同梱し、OS の libsqlite3 に依存しない
 # （TR-PLT-20 のオフライン完結、TR-PLT-07 の外部インストール禁止）。
 # diesel-rs は Organization、Apache-2.0。
-diesel = { version = "2.3.13", default-features = false, features = [
+diesel = { version = "2.4.1", default-features = false, features = [
   "sqlite",
   "returning_clauses_for_sqlite_3_35",
   # 既定は1表 16 列まで。`oto_values` が確信度の4成分（TR-ALN-24）で超える。
   # 成分を別表へ逃がすと、エントリを引くたびに外部結合が1本増える。
   "32-column-tables",
 ] }
-diesel_migrations = { version = "2.3.2", default-features = false, features = ["sqlite"] }
-libsqlite3-sys = { version = "0.38.2", features = ["bundled"] }
+diesel_migrations = { version = "2.4.0", default-features = false, features = ["sqlite"] }
+libsqlite3-sys = { version = "0.40.0", features = ["bundled"] }
 
 # プロジェクトディレクトリ名（TR-PKG-37）。uuid-rs は Organization、Apache-2.0/MIT。
 uuid = { version = "1.26.1", default-features = false, features = ["v4", "std"] }

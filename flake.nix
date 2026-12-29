@@ -128,19 +128,19 @@
           # hash は `.github/scripts/update-hashes.sh` が上流の `.sha256` から作り直す。
           # 手で書き換えない（`DEC-PLT-033`）。
           # ---------------------------------------------------------------
-          fslcVersion = "v4.12.0";
+          fslcVersion = "v5.5.0";
           fslcAssets = {
             aarch64-darwin = {
               name = "fslc-macos-arm64";
-              hash = "sha256-LUAW+Gw/+Nzhg1xOigDrdvda9t5GeqFr2LMtOOtayYw=";
+              hash = "sha256-29F585ZsQGi3d7lmutB7ASMZSyk6kH0y/zwGGwA/gyo=";
             };
             x86_64-linux = {
               name = "fslc-linux-x64";
-              hash = "sha256-zoxyK+ZzJn/h78gK40ct/UeuxdcQdwx7L+hzUmCb6eo=";
+              hash = "sha256-0gjNlRcKWmOguKDFDuWrNsG56IbswaM1jks2CzEFZzw=";
             };
             aarch64-linux = {
               name = "fslc-linux-arm64";
-              hash = "sha256-/QP4eqqeaaCNL0qwZP4eaB0thXtduQ3KrPbfqMwsty8=";
+              hash = "sha256-73+RcoVJCtiRUc7XJp+ny/uIaUMpval9fkuIJtc6TBs=";
             };
           };
           # system を足して資産を足し忘れたら、ここで評価が落ちる。
@@ -156,7 +156,7 @@
               src = pkgs.fetchurl {
                 # 版を名前に入れる理由は bun と同じ。
                 name = "fslc-${fslcVersion}-${asset.name}";
-                url = "https://github.com/ymm-oss/fsl/releases/download/${fslcVersion}/${asset.name}";
+                url = "https://gitlab.com/fsl-lang/fsl/-/releases/${fslcVersion}/downloads/${asset.name}";
                 inherit (asset) hash;
               };
               dontUnpack = true;
