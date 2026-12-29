@@ -1,6 +1,6 @@
 //! サブバンクの枠の口（`DEC-RCL-018`）。 SDL の `RecordingFacet.subbanks`・`voiceColors` と、
-//! 枠を足す・付け替える・並べ替える・担当音域を直す・消す Mutation を、刷新のあいだ
-//! tauri-specta で運ぶ（`DEC-PLT-061`）。
+//! 枠を足す・付け替える・並べ替える・担当音域を直す・消す Mutation を、GraphQL へ移すまで
+//! tauri-specta で運ぶ（`DEC-PLT-063`）。
 //!
 //! 型と欄の名前は SDL（`specs/application/schema/recording.graphql`）に合わせる。 入力の
 //! `lease`・`operationId`・`baseRevision` と payload の `receipt` は運ばない。 ここには
