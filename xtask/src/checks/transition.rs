@@ -10,8 +10,8 @@ use std::path::Path;
 
 use crate::diagnostic::{Location, Report, Severity};
 use crate::knowledge::{
-    Entry, IdForms, Renames, fsl_sites_view, id_tokens, is_renumbered, is_requirement, is_scanned,
-    keeps_legacy_samples, list_of, load_view, squash, str_of, with_schema,
+    Entry, IdForms, Renames, ScanScope, fsl_sites_view, id_tokens, is_renumbered, is_requirement,
+    keeps_legacy_samples, list_of, load_view, scanned_files, squash, str_of, with_schema,
 };
 use crate::repo::{META_DIR, RENAMES_PATH, RepoView, SPEC_DIR, spec_dir};
 
@@ -461,11 +461,8 @@ fn check_citations(
         .into_iter()
         .map(|rel| (flatten_paths(&rel), rel))
         .collect();
-    let rels: Vec<String> = old
-        .view
-        .walk("")
+    let rels: Vec<String> = scanned_files(old.view, ScanScope::All)
         .into_iter()
-        .filter(|rel| is_scanned(Path::new(rel), IdForms::Both))
         // 索引は作り直す。 例示を持つ文書は書き換えない。
         .filter(|rel| !rel.ends_with("/decisions/README.md") && !keeps_legacy_samples(rel))
         .collect();

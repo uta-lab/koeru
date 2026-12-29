@@ -23,8 +23,8 @@ pub(crate) use model::{
     requirements, str_of, with_schema,
 };
 pub(crate) use refs::{
-    IdForms, abbreviations, checks_quotes, citations, find_tr, id_tokens, is_scanned,
-    keeps_legacy_samples, squash,
+    Abbreviation, IdForms, ScanScope, abbreviations, checks_quotes, citations, find_tr, id_tokens,
+    keeps_legacy_samples, legacy_abbreviations, scanned_files, squash,
 };
 pub(crate) use renames::Renames;
 // `Fields` と `Provenance` はまだここでは要らない。 `Record::tables` /
