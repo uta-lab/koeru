@@ -3418,8 +3418,22 @@ fn 置き場所を移す変更に紛れた消失と書き換えは落ちる() {
     assert_switch_breaks(
         MOVE,
         "switch-move-fsl-changed",
-        "meta/specs/fixture.fsl:4: FSL の本文が切り替えの前（specs/fixture.fsl）と違う",
+        "meta/specs/fixture.fsl:4: 本文が切り替えの前（specs/fixture.fsl）と違う",
         |fx| edit(fx, "meta/specs/fixture.fsl", "{\n}\n", "{\n  x\n}\n"),
+    );
+    // 収集ファイルの直下の欄は、どの項目にも属さない。
+    assert_switch_breaks(
+        MOVE,
+        "switch-move-own-field",
+        "ファイル直下の domain_title が切り替えの前と違う",
+        |fx| {
+            edit(
+                fx,
+                core,
+                "schema = 'requirement-set'\n",
+                "schema = 'requirement-set'\ndomain_title = '別の領域'\n",
+            )
+        },
     );
     assert_switch_breaks(
         MOVE,
@@ -4004,29 +4018,54 @@ fn new_id_は使える接頭辞だけに_opaque_を払い出す() {
     assert_has_line(&run, "`DEC` の付け直しはまだ済んでいない");
 }
 
-/// 同じファイルの中で引用が入れ替わると、件数は変わらない。 記録と FSL の外では、違うことだけを言う。
+/// 同じファイルの中で引用が入れ替わると、件数は変わらない。
 #[test]
-fn 切り替えに紛れた引用の入れ替わりは一覧に出て_消えたファイルは落ちる() {
+fn 切り替えに紛れた引用の入れ替わりと消えたファイルは落ちる() {
     let fx = switched(
         "switch-swapped",
         Some(Stage::Moved),
         Stage::Renumbered,
         |fx| {
             fx.write("src/a.rs", "// DEC-fix-001 に従う\n// DEC-fix-002 は古い\n")
-                .write("src/b.rs", "// 引用は無い\n");
+                .write("src/b.rs", "// 引用は無い\n")
+                .write("src/c.rs", "// DEC-fix-003 と\n// DEC-fix-003\n");
         },
     );
-    fx.write("src/a.rs", "// DEC-tgt011 に従う\n// DEC-tgt012 は古い\n");
+    let twice = "// DEC-tgt013 と\n// DEC-tgt013\n";
+    fx.write("src/a.rs", "// DEC-tgt011 に従う\n// DEC-tgt012 は古い\n")
+        .write("src/c.rs", twice);
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 0, "{run:?}");
     assert!(!run.stdout.contains("説明できない差"), "{run:?}");
 
+    // 同じ ID への引用が2件あれば、1件残っていても足りない。
+    fx.write("src/c.rs", "// DEC-tgt013 と\n// もう1件\n");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "src/c.rs: `DEC-tgt013` への引用が 2 件あるはずなのに 1 件しか無い",
+    );
+    fx.write("src/c.rs", twice);
+
     fx.write("src/a.rs", "// DEC-tgt012 に従う\n// DEC-tgt011 は古い\n");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "src/a.rs: 引用の並びが切り替えの前と違う。 `DEC-tgt012` への引用が、前と同じ順では見つからない（本文が最初に違うのは 1 行目）",
+    );
+
+    // 足された引用は許す。 本文が違うことは言う。
+    fx.write(
+        "src/a.rs",
+        "// DEC-tgt011 に従う\n// DEC-tgt013 も見る\n// DEC-tgt012 は古い\n",
+    );
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 0, "{run:?}");
     assert_has_line(
         &run,
-        "説明できない差があるファイル 1 個（最初に違う行）。 人が読む: src/a.rs:1",
+        "説明できない差があるファイル 1 個（最初に違う行）。 人が読む: src/a.rs:2",
     );
 
     // 引用を持たないファイルは、消えても引用は減らない。
@@ -4036,6 +4075,72 @@ fn 切り替えに紛れた引用の入れ替わりは一覧に出て_消えた�
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(&run, "引用を持つ src/a.rs が切り替えで消えた");
+}
+
+/// `fslc` と `check-schema` が読むファイルは、どの記録の検査も中身を見ていない。
+#[test]
+fn 切り替えに紛れた仕様のファイルの書き換えは落ちる() {
+    for ((from, to), name) in [
+        (MOVE, "switch-spec-move"),
+        (RENUMBER, "switch-spec-renumber"),
+    ] {
+        // 移す前の形の fixture は、これらを持たない。
+        let sources = [
+            ("fsl-project.toml", "[project]\nname = 'fixture'\n"),
+            ("application/schema/shared.graphql", SCHEMA),
+            ("application/operations/read.graphql", OPERATION),
+            ("application/capabilities.toml", CAPABILITY_MAP),
+        ];
+        let fx = switched(name, from, to, |fx| {
+            if from.is_none() {
+                for (rel, text) in sources {
+                    fx.write(&format!("specs/{rel}"), text);
+                }
+            }
+        });
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 0, "{name}: {run:?}");
+        for (rel, old, new) in [
+            (sources[0].0, "[project]\n", "[project]\ndepth = 1\n"),
+            (sources[1].0, "scalar ThingId\n", ""),
+            (sources[3].0, "'capability-map'", "'other'"),
+        ] {
+            let path = format!("meta/specs/{rel}");
+            let was = fx.read(&path);
+            edit(&fx, &path, old, new);
+            let run = fx.run(&["check-meta"]);
+            assert_eq!(run.code, 1, "{name} {rel}: {run:?}");
+            assert_has_line(&run, "本文が切り替えの前（");
+            fx.write(&path, &was);
+        }
+    }
+}
+
+/// 比べる側が欠けていれば、消えたものを見逃す。 比べたふりをしない。
+#[test]
+fn 切り替えの基準を読み切れないか空なら落ちる() {
+    let broken = "meta/knowledge/decisions/DEC-fix-077.toml";
+    for (name, needle, before) in [
+        (
+            "switch-base-broken",
+            "比較の基準を読み切れない: ",
+            &(|fx: &Fixture| {
+                fx.write(broken, "schema = \n");
+            }) as &dyn Fn(&Fixture),
+        ),
+        (
+            "switch-base-empty",
+            "比較の基準に、記録か FSL の要求が1件も無い",
+            &|fx| {
+                fx.remove("meta/specs/fixture.fsl");
+            },
+        ),
+    ] {
+        let fx = switched(name, RENUMBER.0, RENUMBER.1, before);
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 1, "{name}: {run:?}");
+        assert_has_line(&run, needle);
+    }
 }
 
 // ## migrate: 切り替えの書き換え（D08）

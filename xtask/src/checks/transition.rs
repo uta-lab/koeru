@@ -2,7 +2,7 @@
 //!
 //! 切り替え（`DEC-PLT-058`: 置き場所の移動、ID の付け直し、技術要件の分割）は機械の書き換えで、
 //! 記録の意味を1つも変えない。 そのため切り替えの PR では、置き場所と ID だけを読み替えて、
-//! 記録・FSL・引用が前の版と同じかを確かめる。 ふだんの PR では、消してはならない記録が
+//! 記録・仕様・引用が前の版と同じかを確かめる。 ふだんの PR では、消してはならない記録が
 //! 消えたことだけを見る。
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,11 +10,13 @@ use std::path::Path;
 
 use crate::diagnostic::{Location, Report, Severity};
 use crate::knowledge::{
-    Entry, IdForms, Renames, ScanScope, UNREADABLE, fsl_sites_view, id_tokens, is_renumbered,
-    is_requirement, keeps_legacy_samples, list_of, load_view, scanned_files, squash, str_of,
-    with_schema,
+    Entry, ID_POLICY_FILE, IdForms, Renames, ScanScope, UNREADABLE, fsl_sites_view, id_tokens,
+    is_renumbered, is_requirement, keeps_legacy_samples, list_of, load_view, scanned_files, squash,
+    str_of, with_schema,
 };
-use crate::repo::{META_DIR, RENAMES_PATH, RepoView, SPEC_DIR, spec_dir};
+use crate::repo::{
+    META_DIR, MOVED_SPEC_DIR, RENAMES_PATH, RepoView, SPEC_DIR, ViewError, spec_dir,
+};
 
 /// 消さずに、置き換えか決着を書いて残す記録。
 const KEPT_SCHEMAS: &[&str] = &["decision", "question", "evidence", "design-hypothesis"];
@@ -321,7 +323,25 @@ fn check_records(
     }
 }
 
-/// meta と FSL のファイルが残っているか。 FSL の本文と、収集ファイルの直下の欄も突き合わせる。
+/// meta と仕様のファイルのうち、本文を突き合わせないもの。 残っていることだけを見る。
+///
+/// - 文書（`.md`）: 置き場所が変わると相対リンクの深さが変わり、説明は人が直す。 引用の並びと、
+///   違うファイルの一覧は [`check_citations`] が出す
+/// - ID 規約: FSL の宣言から作る。 宣言が増えれば正しく変わる。 合っているかは
+///   `meta.id-policy-stale` が見る
+fn is_uncompared(rel: &str) -> bool {
+    rel.ends_with(".md") || rel == format!("{MOVED_SPEC_DIR}/{ID_POLICY_FILE}")
+}
+
+/// meta と仕様のファイルか。
+fn is_contract(rel: &str) -> bool {
+    [META_DIR, SPEC_DIR]
+        .iter()
+        .any(|dir| rel.strip_prefix(dir).is_some_and(|r| r.starts_with('/')))
+}
+
+/// meta と仕様のファイルが残っているか。 記録でないものの本文と、収集ファイルの直下の欄も
+/// 突き合わせる。
 fn check_files(
     old: &Version<'_>,
     new: &Version<'_>,
@@ -384,7 +404,7 @@ fn check_files(
             rep.error_code("meta.file-lost", format!("{rel} が切り替えで消えた"));
             continue;
         };
-        if !rel.ends_with(".fsl") {
+        if is_uncompared(&rel) {
             continue;
         }
         let read = |v: &Version<'_>, rel: &str| v.view.read(rel).ok().flatten();
@@ -394,9 +414,9 @@ fn check_files(
         };
         if let Some(line) = first_difference(&same(&a), &flatten_paths(&b)) {
             rep.error_at(
-                "meta.fsl-changed",
+                "meta.spec-changed",
                 Some(Location::new(to, Some(line))),
-                format!("{to}:{line}: FSL の本文が切り替えの前（{rel}）と違う"),
+                format!("{to}:{line}: 本文が切り替えの前（{rel}）と違う"),
             );
         }
     }
@@ -456,9 +476,11 @@ fn collect_strings(v: &toml::Value, out: &mut Vec<String>) {
 
 /// 本文の引用が、付け直したあとの同じ記録を指しているか。 突き合わせた引用とファイルの数を返す。
 ///
-/// 実在する別の ID に化けた引用は、参照の検査を通ってしまう。 前の版の引用の数だけ、写した先の
-/// ID が同じファイルにあることを確かめる。 記録でも FSL でもないファイルは、本文も突き合わせて、
-/// 違うものを知らせる。 落とさないのは、略記の展開や、人の言い換えが混ざりうるため。
+/// 実在する別の ID に化けた引用は、参照の検査を通ってしまう。 前の版の引用が、写した先の ID で、
+/// 同じファイルに同じ順で残っていることを確かめる。 足された引用は許す。
+///
+/// 本文を突き合わせていないファイルは、違うものを知らせる。 落とさないのは、生成物の作り直しや、
+/// 人の言い換えが混ざりうるため。
 fn check_citations(
     old: &Version<'_>,
     new: &Version<'_>,
@@ -474,20 +496,33 @@ fn check_citations(
         .collect();
     let rels: Vec<String> = scanned_files(old.view, ScanScope::All)
         .into_iter()
-        // 索引は作り直す。 例示を持つ文書は書き換えない。
+        // 索引は ID の順に並ぶので、付け直すと並びが変わる。 作り直したものと合うかは
+        // `index-decisions --check` が見る。 例示を持つ文書は書き換えない。
         .filter(|rel| !rel.ends_with("/decisions/README.md") && !keeps_legacy_samples(rel))
         .collect();
-    // `check_records` と `check_files` が、本文か欄を突き合わせたもの。
-    let compared: BTreeSet<String> = old.entries.iter().map(|e| old.rel(&e.path)).collect();
     let mut cited = 0;
     let mut documents = 0;
     let mut differing: Vec<String> = Vec::new();
     for (rel, text) in rels.iter().zip(old.view.read_many(&rels)) {
-        let Ok(Some(text)) = text else { continue };
-        let want = count_ids(&text, |id| map.follow(id).to_owned());
+        let text = match text {
+            Ok(Some(text)) => text,
+            // 本文として読めないものは、ID を引いていない。
+            Err(ViewError::NotUtf8(_)) => continue,
+            Ok(None) | Err(_) => {
+                rep.error_code(
+                    "meta.baseline-unavailable",
+                    format!("比較の基準を読み切れない: {rel}: 読めない"),
+                );
+                continue;
+            }
+        };
+        let want: Vec<String> = cited_ids(&text)
+            .into_iter()
+            .map(|id| map.follow(&id).to_owned())
+            .collect();
         let Some(to) = after.get(&same(rel)) else {
-            // meta と FSL のファイルは `check_files` が見る。
-            if !want.is_empty() && !rel.starts_with("meta/") && !rel.starts_with("specs/") {
+            // meta と仕様のファイルは `check_files` が見る。
+            if !want.is_empty() && !is_contract(rel) {
                 rep.error_code(
                     "meta.file-lost",
                     format!("引用を持つ {rel} が切り替えで消えた。 切り替えの PR では消さない"),
@@ -496,10 +531,9 @@ fn check_citations(
             continue;
         };
         let now = new.view.read(to).ok().flatten().unwrap_or_default();
-        // 同じファイルの中で引用が入れ替わると、件数では見えない。
-        if !compared.contains(rel)
-            && !rel.ends_with(".fsl")
-            && let Some(line) = first_difference(&same(&text), &flatten_paths(&now))
+        let differs = first_difference(&same(&text), &flatten_paths(&now));
+        if let Some(line) = differs
+            && (!is_contract(rel) || is_uncompared(rel))
         {
             differing.push(format!("{to}:{line}"));
         }
@@ -507,17 +541,30 @@ fn check_citations(
             continue;
         }
         documents += 1;
-        let have = count_ids(&now, str::to_owned);
-        for (id, n) in want {
-            cited += n;
-            let found = have.get(&id).copied().unwrap_or(0);
+        cited += want.len();
+        let have = cited_ids(&now);
+        let mut lost = false;
+        for (id, n) in count(&want) {
+            let found = have.iter().filter(|h| *h == id).count();
             if found < n {
+                lost = true;
                 rep.error_at(
                     "meta.citation-lost",
                     Some(Location::new(to, None)),
                     format!("{to}: `{id}` への引用が {n} 件あるはずなのに {found} 件しか無い"),
                 );
             }
+        }
+        // 同じファイルの中で引用が入れ替わると、件数では見えない。
+        if !lost && let Some(id) = first_out_of_order(&want, &have) {
+            rep.error_at(
+                "meta.citation-moved",
+                Some(Location::new(to, differs)),
+                format!(
+                    "{to}: 引用の並びが切り替えの前と違う。 `{id}` への引用が、前と同じ順では見つからない（本文が最初に違うのは {} 行目）",
+                    differs.unwrap_or(1)
+                ),
+            );
         }
     }
     if !differing.is_empty() {
@@ -542,10 +589,25 @@ fn first_difference(a: &str, b: &str) -> Option<usize> {
     Some(same + 1)
 }
 
-fn count_ids(text: &str, to: impl Fn(&str) -> String) -> BTreeMap<String, usize> {
+/// 本文が引く ID を、書かれた順に。
+fn cited_ids(text: &str) -> Vec<String> {
+    text.lines()
+        .flat_map(|l| id_tokens(l, IdForms::Both))
+        .collect()
+}
+
+fn count(ids: &[String]) -> BTreeMap<&str, usize> {
     let mut out = BTreeMap::new();
-    for id in text.lines().flat_map(|l| id_tokens(l, IdForms::Both)) {
-        *out.entry(to(&id)).or_default() += 1;
+    for id in ids {
+        *out.entry(id.as_str()).or_default() += 1;
     }
     out
+}
+
+/// `want` を、間に別のものが挟まるのは許して、`have` の中に順にたどる。 最初に見つからないもの。
+fn first_out_of_order<'w>(want: &'w [String], have: &[String]) -> Option<&'w str> {
+    let mut rest = have.iter();
+    want.iter()
+        .find(|id| !rest.any(|h| h == *id))
+        .map(String::as_str)
 }
