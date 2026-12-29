@@ -1,5 +1,5 @@
 //! 同意の口。 SDL の `Query.privacy` と `Mutation.choosePrivacyConsent` を、
-//! 刷新のあいだ tauri-specta で運ぶ（`DEC-PLT-061`）。
+//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-PLT-063`）。
 //!
 //! 型と欄の名前は SDL（`specs/application/schema/privacy.graphql`）に合わせる。
 //! 画面の型名が SDL の型名になり、GraphQL へ移すときに画面の側を書き換えずに済む。
