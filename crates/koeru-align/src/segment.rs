@@ -223,19 +223,16 @@ pub fn detect_single(
         .fold(0.0_f64, f64::max)
         .max(f64::MIN_POSITIVE);
     let end_floor = vowel_peak * cfg.vowel_end_ratio;
-    let mut end_idx = f.power.len() - 1;
     // ピークを過ぎてから探す
     let peak_idx = f.power[vowel_idx..]
         .iter()
         .enumerate()
         .max_by(|a, b| a.1.partial_cmp(b.1).unwrap_or(std::cmp::Ordering::Equal))
         .map_or(vowel_idx, |(i, _)| vowel_idx + i);
-    for i in peak_idx..f.power.len() {
-        if f.power[i] < end_floor {
-            end_idx = i;
-            break;
-        }
-    }
+    let end_idx = f.power[peak_idx..]
+        .iter()
+        .position(|&p| p < end_floor)
+        .map_or(f.power.len() - 1, |i| peak_idx + i);
     let vowel_end_ms = end_idx as f64 * f.hop_ms;
 
     Some(Boundaries {
