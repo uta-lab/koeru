@@ -8,7 +8,9 @@ use std::process::ExitCode;
 use super::index_decisions::DECISION_INDEXES;
 use crate::diagnostic::Report;
 use crate::knowledge::{Entry, IdForms, fsl_sites, id_index, id_tokens, list_of, str_of};
-use crate::repo::{RepoView, SKIPPED_DIRS, diff_files, git, is_meta_record, nul_paths};
+use crate::repo::{
+    RENAMES_PATH, RepoView, SKIPPED_DIRS, diff_files, git, is_meta_record, nul_paths,
+};
 
 /// `touched` が本文として読む拡張子。
 ///
@@ -323,6 +325,7 @@ fn readable(path: &str) -> Option<String> {
     // ここでは読まない（`touched` が別に引き当てる）。
     if is_meta_record(path)
         || DECISION_INDEXES.contains(&path)
+        || path == RENAMES_PATH
         || p.components()
             .any(|c| SKIPPED_DIRS.contains(&c.as_os_str().to_string_lossy().as_ref()))
         || p.file_name()

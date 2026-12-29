@@ -16,6 +16,8 @@ pub(crate) const META_DIR: &str = "meta";
 pub(crate) const SPEC_DIR: &str = "specs";
 /// D08 で `specs/` が移る先（`DEC-PLT-050`）。
 pub(crate) const MOVED_SPEC_DIR: &str = "meta/specs";
+/// 付け直した ID の一覧。 付け直しの PR にだけある（`knowledge::Renames`）。
+pub(crate) const RENAMES_PATH: &str = "meta/id-renames.toml";
 
 /// この版の FSL と SDL の置き場所。 移す前の版と移した後の版を比べるので、版ごとに決める。
 ///
@@ -40,17 +42,17 @@ pub(crate) fn has_spec_sources(view: &RepoView, dir: &str) -> bool {
 
 /// `rel` が meta の記録のファイルか。
 ///
-/// `meta/specs/` へ移った FSL の manifest（`fsl-*.toml`）と能力の表（`application/`）は、
-/// meta の `schema` を名乗らない。 それ以外の TOML が `meta/specs/` にあれば記録として読む
-/// ——置き間違えた記録を、読まないまま通さないため。
+/// `meta/specs/` へ移った FSL の manifest（`fsl-*.toml`）と能力の表は、meta の記録ではない。
+/// それ以外の TOML が `meta/specs/` にあれば記録として読む——置き間違えた記録を、
+/// 読まないまま通さないため。
 pub(crate) fn is_meta_record(rel: &str) -> bool {
     let Some(inside) = rel.strip_prefix("meta/") else {
         return false;
     };
     let is_manifest = inside.strip_prefix("specs/").is_some_and(|name| {
-        name.starts_with("application/") || (name.starts_with("fsl-") && !name.contains('/'))
+        name == "application/capabilities.toml" || (name.starts_with("fsl-") && !name.contains('/'))
     });
-    rel.ends_with(".toml") && !is_manifest
+    rel.ends_with(".toml") && !is_manifest && rel != RENAMES_PATH
 }
 
 /// ID の正本が無いディレクトリ。走査からも変更の集計からも外す。
