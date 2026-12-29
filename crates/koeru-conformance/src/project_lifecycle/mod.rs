@@ -32,7 +32,12 @@
 //!
 //! 録っていないのに確定する、候補が無いのに採る、のような手には、実在する別の相手を渡す。
 //! 実在しない識別子を渡すと、実装の断りがどれだけ壊れていても「知らない」と断られて通る。
-//! 実在しない識別子を使うのは、台帳に渡せるものが1つも無いときだけ。
+//!
+//! | 手 | 渡す相手 | 実在しない識別子を使うとき |
+//! |---|---|---|
+//! | 録っていないときの確定と破棄 | 復旧候補でも録音中でもない予定すべて | そういう予定がどの行にも無い |
+//! | 復旧候補が無い行の `recover_take` と `discard_recoverable` | その行の、復旧候補でも録音中でもない予定すべて | そういう予定がその行に無い |
+//! | 戻す先が無い行の `readopt_earlier_take` | 別の行のテイク | テイクがどの行にも無い |
 
 pub mod exclusions;
 mod spec;
@@ -565,19 +570,22 @@ impl Live {
     fn readopt(&mut self, i: usize) -> Result<Outcome> {
         let row_id = &self.rows[i];
         let mut ledger = self.ledger()?;
-        let earlier = ledger
-            .rows_with_takes()
-            .map_err(fault("行を読む"))?
-            .into_iter()
-            .find(|r| &r.row_id == row_id)
-            .and_then(|r| {
-                r.takes
-                    .into_iter()
-                    .filter(|t| Some(t.id) != r.adopted)
-                    .min_by_key(|t| t.invalid)
-            });
-        // 採用中でないテイクが1つも無ければ、どの行も持たないテイクを指す。
-        let take = earlier.map_or(0, |t| t.id);
+        let rows = ledger.rows_with_takes().map_err(fault("行を読む"))?;
+        let earlier = rows.iter().find(|r| &r.row_id == row_id).and_then(|r| {
+            r.takes
+                .iter()
+                .filter(|t| Some(t.id) != r.adopted)
+                .min_by_key(|t| t.invalid)
+        });
+        // 戻す先が無ければ別の行のテイクを指す。 0 はどの行も持たない。
+        let take = earlier
+            .or_else(|| {
+                rows.iter()
+                    .filter(|r| &r.row_id != row_id)
+                    .flat_map(|r| &r.takes)
+                    .next()
+            })
+            .map_or(0, |t| t.id);
         if let Err(e) = ledger.adopt_take(row_id, take) {
             return refused("採用を戻す", e);
         }
