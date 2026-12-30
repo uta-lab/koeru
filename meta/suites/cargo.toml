@@ -534,8 +534,8 @@ package = 'koeru-app'
 target = 'device_loss'
 platforms = ['macos']
 backends = ['native']
-min_cases = 7
-manual = 1
+min_cases = 9
+manual = 2
 contracts = ['REQ-6N8YEM', 'OBL-EJS1H4', 'INV-AQ1W32', 'DEC-7E2BE7']
 
 [[suite]]
