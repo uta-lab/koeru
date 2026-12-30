@@ -57,7 +57,7 @@ M4（配布）、M5（方式拡張）、M6（原音設定エディタ）のオ�
 | 観察できた事実 | `meta/knowledge/evidence/EVID-*` |
 | 選んだこと | `meta/knowledge/decisions/DEC-*` |
 | 決まっていないこと | `meta/knowledge/questions/Q-*` |
-| 満たさないと成立しない条件 | `meta/knowledge/requirements/platform.toml` の `REQ-*` |
+| 満たさないと成立しない条件 | `meta/knowledge/requirements/REQ-*` |
 | 背景・意図・調査の説明 | `docs/reports/ux/` |
 
 ID の取り方と meta の作法は `meta/README.md`。

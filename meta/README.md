@@ -4,7 +4,7 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 
 | 何の正本か | 場所 | ID |
 |---|---|---|
-| 満たさなければ製品が成立しない条件 | `knowledge/requirements/{領域}.toml` | `REQ-{乱数6字}` |
+| 満たさなければ製品が成立しない条件 | `knowledge/requirements/REQ-*.toml` | `REQ-{乱数6字}` |
 | 何を選び、なぜ選び、何が起きたら覆すか | `knowledge/decisions/DEC-*.toml` | `DEC-{乱数6字}` |
 | まだ決まっていないこと | `knowledge/questions/Q-*.toml` | `Q-{乱数6字}` |
 | 判断の根拠。調査資料、実測 | `knowledge/evidence/EVID-*.toml` | `EVID-{乱数6字}` |
@@ -26,7 +26,7 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 
 | schema | 置き場所 | 形 |
 |---|---|---|
-| `requirement-set` | `knowledge/requirements/` | `[[requirement]]` の配列 |
+| `requirement` | `knowledge/requirements/` | 1件1ファイル。`REQ-*` |
 | `decision` | `knowledge/decisions/` | 1件1ファイル。`DEC-*` |
 | `question` | `knowledge/questions/` | 1件1ファイル。`Q-*` |
 | `evidence` | `knowledge/evidence/` | 1件1ファイル。`EVID-*` |
