@@ -374,7 +374,7 @@ runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 12
+min_cases = 15
 contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS']
 
 # ## koeru-app
@@ -546,8 +546,8 @@ package = 'koeru-app'
 target = 'project_lifecycle'
 platforms = ['macos']
 backends = ['native']
-min_cases = 7
-contracts = ['DEC-PN82FW', 'DEC-J1GMM7']
+min_cases = 9
+contracts = ['DEC-PN82FW', 'DEC-J1GMM7', 'DEC-NWRM7M', 'DEC-582HQC']
 
 [[suite]]
 id = 'SUITE-APP-017'

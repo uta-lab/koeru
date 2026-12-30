@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { AppShell } from "~/components/app-shell";
-import { openProjectQuery, projectsQuery, subbanksQuery } from "~/lib/queries";
+import { useProjectLease } from "~/components/project-gate";
+import { projectsQuery, subbanksQuery } from "~/lib/queries";
 import { imageColorFromWire } from "~/lib/voice-color";
 
 /**
@@ -13,16 +14,11 @@ import { imageColorFromWire } from "~/lib/voice-color";
  * 場の画面も出られなくなる。 待ちと失敗は外枠が自分で描く。
  *
  * **枠は音源を開いたあとでなければ読めない**（`REQ-RJ3JMN`）。 開くのは
- * `ProjectGate` だけで、ここでは開かない。 同じ鍵を `enabled: false` で
- * 見るだけにして、開き終わったら読む。 `useSuspenseQuery(openProjectQuery)` で
- * 見ると、この観測者が付くたびに（サイドバーを開き直すたびに）取り直しが走り、
- * 収録セッションが始め直しになる。 あの問い合わせは `staleTime: 0`。
+ * 上の `ProjectSession` だけで、ここでは開かない。 貸与が届いたら読む。
  */
 export const StudioShell = ({ id, children }: { id: string | undefined; children: ReactNode }) => {
   const projects = useQuery(projectsQuery());
-  // `id` が無いときは鍵に何も入れない。 開かない音源の鍵を作らせない。
-  const opened =
-    useQuery({ ...openProjectQuery(id ?? ""), enabled: false }).isSuccess && id !== undefined;
+  const opened = useProjectLease() !== null;
   const subbanks = useQuery({ ...subbanksQuery(id ?? ""), enabled: opened });
 
   return (

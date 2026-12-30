@@ -5,9 +5,10 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use koeru_core::project::{Library, Manifest, Method};
+use koeru_core::project::{Library, Manifest, Method, ProjectError};
 use koeru_graphql::{
-    ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, Services,
+    ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
+    Services,
 };
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::importing;
@@ -71,6 +72,17 @@ mutation ChooseBoth($a: OperationId!, $b: OperationId!) {
 
 const WATCH: &str = "subscription Watch { anything }";
 
+const OPEN: &str = "
+mutation Open($project: ProjectId!) {
+  openProject(input: { project: $project }) {
+    outcome {
+      __typename
+      ... on ProjectOpened { lease project { id lease } }
+      ... on Problem { code class commit actions }
+    }
+  }
+}";
+
 /// 開いている project の枠。 試験が入れ替える。
 #[derive(Default)]
 struct Slot(Mutex<Option<Arc<ProjectRuntime>>>);
@@ -81,9 +93,31 @@ impl OpenProjects for Slot {
     }
 }
 
+/// 開く口の代わり。 `refuse` に入れた理由が先にあれば、開かずにそれを返す。
+struct Opener {
+    library: PathBuf,
+    slot: Arc<Slot>,
+    refuse: Arc<Mutex<Option<Refusal>>>,
+}
+
+impl ProjectLifecycle for Opener {
+    fn open(&self, project: uuid::Uuid) -> Result<Arc<ProjectRuntime>, Refusal> {
+        if let Some(refusal) = self.refuse.lock().expect("毒されていないこと").take() {
+            return Err(refusal);
+        }
+        let dir = Library::open(self.library.clone())
+            .and_then(|l| l.open_project(project))
+            .map_err(|e| Box::new(e) as Refusal)?;
+        let runtime = ProjectRuntime::open(dir).map_err(|e| Box::new(e) as Refusal)?;
+        *self.slot.0.lock().expect("毒されていないこと") = Some(Arc::clone(&runtime));
+        Ok(runtime)
+    }
+}
+
 struct Fixture {
     root: PathBuf,
     slot: Arc<Slot>,
+    refuse: Arc<Mutex<Option<Refusal>>>,
     executor: Executor,
 }
 
@@ -96,7 +130,9 @@ impl Fixture {
         ));
         std::fs::create_dir_all(&root).expect("作れること");
         let slot = Arc::new(Slot::default());
+        let refuse = Arc::new(Mutex::new(None));
         let operations = json!({
+            "open": OPEN,
             "privacy": PRIVACY,
             "choose": CHOOSE,
             "choose_default": CHOOSE_DEFAULT,
@@ -109,12 +145,18 @@ impl Fixture {
             Services {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
                 projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
+                lifecycle: Arc::new(Opener {
+                    library: root.join("library"),
+                    slot: Arc::clone(&slot),
+                    refuse: Arc::clone(&refuse),
+                }),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
         );
         Self {
             root,
             slot,
+            refuse,
             executor,
         }
     }
@@ -442,4 +484,89 @@ fn 変数の形が違う要求は_何も書かずに断る() {
         assert!(!response.to_string().contains(VALUE), "{response}");
     }
     assert!(!f.root.join("privacy.json").exists());
+}
+
+#[test]
+fn 開いた_project_の貸与で_読みが通る() {
+    let f = Fixture::new("open");
+    let id = f.open_project().project_id().to_string();
+    *f.slot.0.lock().expect("毒されていないこと") = None;
+
+    let response = f.run("open", json!({ "project": id }));
+    assert_eq!(response.get("errors"), None, "{response}");
+    let outcome = &response["data"]["openProject"]["outcome"];
+    assert_eq!(outcome["__typename"], "ProjectOpened");
+    let lease = f
+        .slot
+        .current()
+        .expect("開いていること")
+        .lease()
+        .to_string();
+    assert_eq!(outcome["lease"], json!(lease));
+    assert_eq!(outcome["project"], json!({ "id": id, "lease": lease }));
+    let songs = f.run("songs", json!({ "lease": lease }));
+    assert_eq!(songs["data"]["project"]["__typename"], "Project", "{songs}");
+}
+
+#[test]
+fn 指した_project_が無ければ_参照先なしになる() {
+    let f = Fixture::new("open-unknown");
+    f.open_project();
+    for project in [operation_id(), "not-a-project".to_owned()] {
+        let response = f.run("open", json!({ "project": project }));
+        assert_eq!(
+            response["data"]["openProject"]["outcome"],
+            json!({
+                "__typename": "ReferenceNotFound",
+                "code": "project.unknown",
+                "class": "CONFLICT",
+                "commit": "NOT_COMMITTED",
+                "actions": ["REFRESH"],
+            }),
+            "{response}"
+        );
+    }
+}
+
+#[test]
+fn 開けない理由は_分類で契約の枝に分かれる() {
+    let f = Fixture::new("open-refused");
+    let id = operation_id();
+    let open = |refusal: ProjectError| {
+        *f.refuse.lock().expect("毒されていないこと") = Some(Box::new(refusal));
+        f.run("open", json!({ "project": id }))
+    };
+    for (refusal, branch, code) in [
+        (
+            ProjectError::MigrationWalRemains,
+            "ResourceBusy",
+            "project.migration_wal_remains",
+        ),
+        (
+            ProjectError::ManifestField { field: "version" },
+            "RecoveryRequired",
+            "project.manifest_field",
+        ),
+        (
+            ProjectError::MigrationNewer,
+            "CapabilityUnavailable",
+            "project.migration_newer",
+        ),
+    ] {
+        let response = open(refusal);
+        assert_eq!(response.get("errors"), None, "{response}");
+        let outcome = &response["data"]["openProject"]["outcome"];
+        assert_eq!(outcome["__typename"], branch, "{response}");
+        assert_eq!(outcome["code"], code);
+        assert_eq!(outcome["commit"], "NOT_COMMITTED");
+    }
+    // 契約に枝の無い理由は、`errors[]` に出る。
+    let response = open(ProjectError::Io(std::io::Error::from(
+        std::io::ErrorKind::PermissionDenied,
+    )));
+    assert_eq!(response["data"], Value::Null);
+    let error = &response["errors"][0];
+    assert_eq!(error["extensions"]["code"], "project.io");
+    assert_eq!(error["extensions"]["outcome"], "not_committed");
+    assert_eq!(error["message"], "想定外の失敗が起きた");
 }

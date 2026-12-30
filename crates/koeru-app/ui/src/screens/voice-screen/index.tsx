@@ -1,4 +1,9 @@
-import { useMutation, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueryClient,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -20,6 +25,7 @@ import { PackagePanel } from "~/components/package-panel";
 import { ReviewPanel } from "~/components/review-panel";
 import { PendingWork } from "~/components/pending-work";
 import { PresampNotice } from "~/components/presamp-notice";
+import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { ReleaseList } from "~/components/release-list";
 import { SongDetail } from "~/components/song-detail";
 import { RecordingOrder } from "~/components/recording-order";
@@ -38,7 +44,6 @@ import {
   chosenDeviceQuery,
   devicesQuery,
   ledgerKey,
-  openProjectQuery,
   progressQuery,
   reviewQueueQuery,
   recordingOrderQuery,
@@ -59,10 +64,9 @@ const GUIDE_MIDI = 60;
  *
  * パスを画面に出さない（`REQ-KW0AR4`）。保存先も、ファイル名も見せない。
  *
- * 開くまでと開いたあとを別の部品に分ける。 `open_project` を先に
- * 済ませないと、台帳を読む子が `app.no_project` を受ける。順番を
- * フックの並び順に頼らない——並べ替えても型は通り、`app.no_project` が
- * 出て初めて分かる。境界で分けておけば、順序が木の形として残る。
+ * 開くまでと開いたあとを別の部品に分ける。 開き終わる前に台帳を読む子が
+ * 走ると `app.no_project` を受けるので、`ProjectGate` の中だけが読む。
+ * 順序が木の形として残る。
  */
 export const VoiceScreen = () => {
   const navigate = useNavigate();
@@ -81,33 +85,25 @@ export const VoiceScreen = () => {
     );
   }
 
-  return (
-    <Suspense
-      fallback={
-        <main
-          role="status"
-          className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-3 p-8 text-slate-11"
-        >
-          <Breath />
-          <p className="text-sm text-slate-11">開いています</p>
-        </main>
-      }
+  const opening = (
+    <main
+      role="status"
+      className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-3 p-8 text-slate-11"
     >
-      <OpenVoice id={id} tab={tab} retakeRow={retakeRow} />
-    </Suspense>
+      <Breath />
+      <p className="text-sm text-slate-11">開いています</p>
+    </main>
+  );
+  return (
+    <ProjectSession id={id}>
+      <ProjectGate fallback={opening}>
+        <OpenVoice id={id} tab={tab} retakeRow={retakeRow} />
+      </ProjectGate>
+    </ProjectSession>
   );
 };
 
-/**
- * 音源を開くところまで。
- *
- * 子を返すだけの層に見えるが、中断が解けるまで子は描かれない——React は
- * 親が中断した時点で降りるのをやめる。これが「開いてから読む」の保証になっている。
- *
- * 1フレーズの長さはここで一緒に取る。 開くのとは関係が無いので、
- * `useSuspenseQueries` で束ねて並行に投げる。`useSuspenseQuery` を2つ並べると
- * 順に取りに行く（`EVID-M9YWQK` で実測）。
- */
+/** 開いたあとに、1フレーズの長さを取ってから面を組む。 */
 const OpenVoice = ({
   id,
   tab,
@@ -117,10 +113,8 @@ const OpenVoice = ({
   tab: VoiceTab;
   retakeRow: string | undefined;
 }) => {
-  const [, advance] = useSuspenseQueries({
-    queries: [openProjectQuery(id), autoAdvanceQuery()],
-  });
-  return <VoiceBody id={id} tab={tab} advanceMs={advance.data} retakeRow={retakeRow} />;
+  const { data: advanceMs } = useSuspenseQuery(autoAdvanceQuery());
+  return <VoiceBody id={id} tab={tab} advanceMs={advanceMs} retakeRow={retakeRow} />;
 };
 
 /** 開いたあとの音源の面。 */

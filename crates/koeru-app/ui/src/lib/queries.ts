@@ -34,31 +34,10 @@ export const projectsQuery = () =>
   queryOptions({ queryKey: [LEDGER, "projects"], queryFn: () => api.listProjects() });
 
 /**
- * プロジェクトを開く。
- *
- * 台帳の鍵の下に置かない。 `open_project` は収録セッションを1つ
- * 始め直す（`REQ-RJ3JMN`）ので、テイクが確定するたびに呼ぶと
- * セッションが録音の途中で切り替わる。開くのは画面が出るとき1回だけ。
- *
- * **画面が出るたびに必ず走らせる。** Rust 側は「いま開いている音源」を
- * 1つだけ持っているので、A を開いて B を開いて A へ戻ったとき、
- * ここを飛ばすと **Rust は B を開いたまま A の画面が台帳を読む。**
- * `gcTime: 0` で画面を離れた時点で捨て、次のマウントで必ず取り直す
- * ——これが「開いてから読む」の保証になっている。
- */
-export const openProjectQuery = (id: string) =>
-  queryOptions({
-    queryKey: ["project", id],
-    queryFn: () => api.openProject(id),
-    staleTime: 0,
-    gcTime: 0,
-  });
-
-/**
  * いまの進み具合。
  *
  * 開いたあとでなければ読めない（開く前に呼ぶと `app.no_project`）。
- * 呼ぶ側は [`openProjectQuery`] を解決した内側に置くこと。
+ * 呼ぶ側は `ProjectGate` の中に置くこと。
  */
 export const progressQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "progress"], queryFn: () => api.progress() });
@@ -67,7 +46,7 @@ export const progressQuery = (id: string) =>
  * 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
  *
  * 台帳の鍵の下に置かない。 テイクを録っても変わらず、変わるのは本人が閉じたときだけ。
- * 開いたあとでなければ読めない（[`openProjectQuery`] の内側に置く）。
+ * 開いたあとでなければ読めない（`ProjectGate` の中に置く）。
  */
 export const presampNoticeQuery = (id: string) =>
   queryOptions({ queryKey: ["presamp-notice", id], queryFn: () => api.presampNotice() });
@@ -84,8 +63,8 @@ export const voiceStateQuery = (id: string) =>
 /**
  * 開いている音源の枠（`REQ-TWR4K4`）。サイドバーの木とパンくずが読む。
  *
- * 開いたあとでなければ読めない。 呼ぶ側は [`openProjectQuery`] が済んだことを
- * 自分で確かめること——あれを読みに行く側にならない（`REQ-RJ3JMN`）。
+ * 開いたあとでなければ読めない。 呼ぶ側は貸与（`useProjectLease`）が届いたことを
+ * 確かめること。
  * 枠を足す・付け替える・並べ替える・消すと変わるので、台帳の鍵の下に置く。
  */
 export const subbanksQuery = (id: string) =>
