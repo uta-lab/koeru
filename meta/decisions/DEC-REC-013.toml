@@ -51,6 +51,6 @@ affects_requirements = [
   'TR-REC-43',
 ]
 affects_decisions = [
-  'DEC-PLT-062',
+  'DEC-PLT-069',
 ]
 supersedes = []
