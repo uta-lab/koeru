@@ -3909,6 +3909,26 @@ fn 切り替える前の版でも_部品と_fsl_の要求の削除は知らせ�
     assert_has_line(&run, "基準から消えた ID 2 件: CMP-002, AC-fix-001");
 }
 
+/// 出どころには PR やパスも書く。 それを、無い記録の ID とは読まない。
+#[test]
+fn 出どころに書いた_pr_とパスは_check_meta_を通る() {
+    let fx = Fixture::valid("provenance-locators");
+    let locators = "['github:pr/123@0123abc', 'crates/x/src/lib.rs']";
+    fx.write(
+        "meta/decisions/DEC-fix-001.toml",
+        &format!("{DECISION_1}provenance = {locators}\n"),
+    );
+    fx.write(
+        "meta/evidence/EVID-fix-001.toml",
+        &format!(
+            "{}derived_from = {locators}\n",
+            EVIDENCE.replace("EVID-tgt061", "EVID-fix-001")
+        ),
+    );
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+}
+
 /// 追跡している全ファイルの `from` を `to` にし、名前が `from` のファイルは改名してコミットする。
 /// 引用も一緒に書き換わるので、残った引用の検査には当たらない。
 fn rename_everywhere(fx: &Fixture, from: &str, to: &str) {
