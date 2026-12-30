@@ -1,0 +1,20 @@
+schema = 'evidence'
+id = 'EVID-94RN14'
+title = 'GAKUYA（音源を配る形にまとめる既存の道具）の画面と、配り直すときの流れ'
+kind = 'competitive_survey'
+source = 'https://github.com/delta-kimigatame/GakuyaWeb の画面の文言（`src/i18n/ja.ts`）とエディタの構成（`EditorView.tsx`）'
+provenance = 'ソースの文言と構成を読んだ。 観察の全体は `docs/reports/ux/redesign-canvas/boards/P4h-Distribute.dc.html` にある。 実際に音源を通して動かした記録は無い'
+confidence = 'Assumption'
+supports_decisions = [
+  'DEC-XA52CJ',
+]
+note = '''
+- 入り口は既存の音源の ZIP。 `character.txt` のあるフォルダを、音源のルートとして探す
+- 画面はファイルごとの8つのタブ。 各タブに「作成・更新する」のチェックがある
+- 出口は ZIP の生成とダウンロードの1本
+- 設定はブラウザの中だけにあり、残らない。 配り直すたびに、全部のタブを確かめ直すことになる
+- 同じ音源から、形の違う配布物を並べて出すことはできない
+
+license は、以前の C# 版（https://github.com/delta-kimigatame/Gakuya ）が MIT。 今の Web 版は
+LICENSE のファイルが無く、`package.json` の欄が MIT になっている。 コードは取り込んでいない。
+'''

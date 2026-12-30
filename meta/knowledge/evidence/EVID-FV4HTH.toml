@@ -1,0 +1,25 @@
+schema = 'evidence'
+id = 'EVID-FV4HTH'
+title = 'OREMO での単独音1単位の収録周期（8.3 秒）'
+kind = 'component_survey'
+source = 'OREMO のガイド BGM の制御ファイル1つ'
+provenance = '以前の部品の台帳と `REQ-859NB4` に残っていた値を写した。 元のファイルを読み直してはいない'
+confidence = 'Unknown'
+supports_requirements = [
+  'REQ-859NB4',
+]
+supports_decisions = []
+open_items = [
+  'どの制御ファイルから取った値か、8.3 秒の内訳は何か。 記録が無い',
+]
+note = '''
+単独音の1単位を録る周期が 8.3 秒。 単独音の所要時間の式（`REQ-859NB4`）と、`koeru-model` の
+`SECONDS_PER_UNIT` がこの値を使っている。
+
+# 読むときの注意
+
+ファイル1つから取った値で、KOERU の録音画面で測ったものではない。 行読み上げの式については、
+同じ出どころの値が反証されたと `DEC-83ZKM3` が書いている。 KOERU で録って測ったら、そちらに置き換える。
+
+OREMO は GPL-2.0。 ファイルの形式と値を参照しただけで、ファイルは同梱も再配布もしない。
+'''
