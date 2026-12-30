@@ -19,6 +19,7 @@ use fsl_testgen_rust::drive::Exclusion;
 
 use procedure::Procedure;
 
+pub mod align_review;
 pub mod procedure;
 pub mod project_lifecycle;
 
@@ -40,7 +41,7 @@ pub struct Conformance {
 }
 
 /// つないだ仕様のすべて。
-pub const ALL: &[Conformance] = &[project_lifecycle::CONFORMANCE];
+pub const ALL: &[Conformance] = &[align_review::CONFORMANCE, project_lifecycle::CONFORMANCE];
 
 #[cfg(test)]
 mod tests {

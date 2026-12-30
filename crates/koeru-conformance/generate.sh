@@ -46,4 +46,5 @@ generate() {
 }
 
 # つないだ仕様。 `src/lib.rs` の `ALL` と揃える。
+generate meta/specs/requirements/align-review.fsl align_review
 generate meta/specs/requirements/project-lifecycle.fsl project_lifecycle
