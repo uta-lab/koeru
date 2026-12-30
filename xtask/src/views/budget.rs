@@ -1317,9 +1317,10 @@ measured = false
         assert!(has(ValueBasis::Pending));
     }
 
-    /// 予算を写した要件は、旧い予算と同じ上限、同じ配分、同じ合計を持つ。
+    /// 予算を写した要件は、旧い予算と同じ上限と配分を持つ。 違ってよいのは、
+    /// 旧い値が要件と合っていなかった「解析、強制アライメント、oto の5値」の 3000 → 300 だけ。
     #[test]
-    fn 実在する_meta_で予算を写した要件は旧い予算と同じ数になる() {
+    fn 実在する_meta_で予算を写した要件は直した1行のほか旧い予算と同じ数になる() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("リポジトリの根");
@@ -1334,22 +1335,34 @@ measured = false
                 .map(|s| (s.value, s.mode.clone(), s.measured))
                 .collect()
         };
-        for (old, new, workload) in [
+        for (old, new, workload, corrected, peaks) in [
             (
                 "BUDGET-LATENCY-001",
                 "REQ-FE43WT",
                 "workload:single-core-1pitch",
+                vec![(Some(3000), Some(300))],
+                (5710, 3010),
             ),
             (
                 "BUDGET-MEMORY-001",
                 "REQ-KZEH30",
                 "workload:continuous-8mora-3pitch",
+                vec![],
+                (1456, 1456),
             ),
         ] {
             let (old, new) = (budget(old), budget(new));
             assert_eq!((new.limit, &new.unit), (old.limit, &old.unit));
-            assert_eq!(shares(new), shares(old), "{}", new.id);
-            assert_eq!(new.tally, old.tally, "{}", new.id);
+            let (before, after) = (shares(old), shares(new));
+            assert_eq!(after.len(), before.len(), "{}", new.id);
+            let changed: Vec<(Option<i64>, Option<i64>)> = before
+                .iter()
+                .zip(&after)
+                .filter(|(b, a)| b != a)
+                .map(|(b, a)| (b.0, a.0))
+                .collect();
+            assert_eq!(changed, corrected, "{}", new.id);
+            assert_eq!((old.peak().total, new.peak().total), peaks, "{}", new.id);
             assert_eq!(new.derives_from, vec![id(workload)]);
             assert!(view.workload(&id(workload)).is_some(), "{workload}");
         }
@@ -1358,7 +1371,7 @@ measured = false
             .iter()
             .map(|g| (g.group.as_str(), g.tally.peak.total))
             .collect();
-        assert_eq!(groups, vec![("録音1件の前処理", 4780), ("押したあと", 730)]);
+        assert_eq!(groups, vec![("録音1件の前処理", 2080), ("押したあと", 730)]);
     }
 
     /// 実在する meta の上限を山ちょうど・山の 1 下へ書き換えても、今の検査と同じ判定になる。

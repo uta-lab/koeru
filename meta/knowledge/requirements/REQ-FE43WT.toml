@@ -35,9 +35,9 @@ note = '既定で切ってあり、初回の試唱の経路には載らない（
 [[allocations]]
 name = '解析、強制アライメント、oto の5値'
 group = '録音1件の前処理'
-value = 3000
+value = 300
 measured = false
-note = '旧い予算から写した値。 この工程の要件は 300 ms で、合わせると 3,000 は大きすぎる'
+note = 'MFA の2パスでの実測は無い'
 
 [[allocations]]
 name = '周波数表（`.frq`）の生成'

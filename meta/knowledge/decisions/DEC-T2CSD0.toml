@@ -32,9 +32,9 @@ WebView の 400MB は実測ではなく枠。 Tauri のフロントは OS の We
 `check-budgets` に `mode` の集計を足し、モードごとの合計の最大値を上限と比べるようにした。
 '''
 review_triggers = [
-  'WebView の常駐分が実測で 400MB を超えたとき。そのときは editor の 512MB をディスクキャッシュ前提で削る（Q-WJT9B0）',
+  'WebView の常駐分が実測で 400MB を超えたとき。そのときは editor の枠をディスクキャッシュ前提で削る（Q-WJT9B0）',
   '収録中に editor を前面に出す導線が要ると分かったとき（モードの前提が崩れる）',
-  'SCALE-REF-001 の代表プロジェクトの規模が実測で変わったとき',
+  '代表プロジェクトの規模（`workload:continuous-8mora-3pitch`）が実測で変わったとき',
 ]
 establishes_requirements = [
   'REQ-KZEH30',
