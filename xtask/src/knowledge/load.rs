@@ -7,6 +7,9 @@ use super::model::{Entry, Layout, shape_of, str_of};
 use crate::diagnostic::Report;
 use crate::repo::{META_DIR, MOVED_SPEC_DIR, RepoView, SPEC_DIR, has_spec_sources, is_meta_record};
 
+/// 本文を取り出せなかった記録の診断。 形の誤りと違って、中に何があったかを誰も言えない。
+pub(crate) const UNREADABLE: &str = "meta.unreadable";
+
 /// meta を読む。 作業ツリーだけを読む、[`load_view`] への薄い包み。
 ///
 /// 版を選ばず読めれば足りる既存の消費者は、ここだけを呼べばよい。 出す診断・
@@ -56,7 +59,7 @@ pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
         let text = match text {
             Ok(Some(text)) => text,
             Ok(None) | Err(_) => {
-                rep.error(format!("{file}: 読めない"));
+                rep.error_code(UNREADABLE, format!("{file}: 読めない"));
                 continue;
             }
         };

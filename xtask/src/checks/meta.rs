@@ -21,9 +21,10 @@ use crate::diagnostic::{Location, Report};
 use crate::graph::SemanticGraph;
 use crate::knowledge::design::Design;
 use crate::knowledge::{
-    Id, IdForms, KnowledgeSnapshot, Record, find_tr, fsl_ids, fsl_sites, id_tokens, is_renumbered,
-    is_requirement, is_sample_opaque, is_target_only,
+    ID_POLICY_FILE, Id, IdForms, KnowledgeSnapshot, Record, find_tr, fsl_ids, fsl_sites, id_policy,
+    id_tokens, is_renumbered, is_requirement, is_sample_opaque, is_target_only,
 };
+use crate::repo::{RepoView, spec_dir};
 
 const CONFIDENCE: &[&str] = &["Fact", "Assumption", "Unknown", "Risk"];
 
@@ -510,6 +511,19 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
             .collect::<Vec<_>>()
             .join(" / "),
     );
+
+    // 無いことは落とさない。 `fslc lint` が、渡されたファイルが無ければ自分で落ちる。
+    let view = RepoView::working_tree(ctx.root);
+    let policy = format!("{}/{ID_POLICY_FILE}", spec_dir(&view));
+    if let Ok(Some(written)) = view.read(&policy)
+        && id_policy(&view).is_none_or(|(_, text)| text != written)
+    {
+        rep.error_at(
+            "meta.id-policy-stale",
+            Some(Location::new(&policy, None)),
+            format!("{policy} が FSL の宣言と合わない。 `cargo xtask index-fsl-ids` で作り直す"),
+        );
+    }
 
     // 前の版と比べる。 採用済みの判断の上書きと、ID の付け直し。
     super::continuity::check_continuity(ctx, rep);

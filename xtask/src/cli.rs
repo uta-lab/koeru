@@ -18,11 +18,12 @@ use std::process::ExitCode;
 use crate::checks::{self, CheckContext};
 use crate::diagnostic::{OutputFormat, Report};
 use crate::knowledge::{self, Entry, KnowledgeSnapshot};
-use crate::{commands, context, probe, repo};
+use crate::{commands, context, migration, probe, repo};
 
 const USAGE: &str = "使い方: cargo xtask <check-meta|check-budgets|check-coverage
   check-references|check-profile <ID>
-  index-decisions|next-id <接頭辞>|new-id <接頭辞>|dump-requirements
+  index-decisions|index-fsl-ids|next-id <接頭辞>|new-id <接頭辞>|dump-requirements
+  migrate <expand|move|renumber|split> [--apply]
   touched [<base>]
   context --root <ID|パス>... [--at <rev>] [--from <rev>] [--format md|json] [--budget <n>]
   check-portfolio|test-receipt [--runner cargo|bun]
@@ -213,6 +214,8 @@ fn dispatch_other(root: &Path, entries: &[Entry], args: &[String], rep: Report) 
                 ExitCode::FAILURE
             }
         },
+        Some("index-fsl-ids") => commands::index_fsl_ids(root, rep),
+        Some("migrate") => migration::migrate(root, &args[1..], rep),
         Some("dump-requirements") => commands::dump_requirements(entries),
         _ => {
             println!("{USAGE}");
