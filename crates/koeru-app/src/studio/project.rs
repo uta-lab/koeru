@@ -5,23 +5,20 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use koeru_audio::Session;
-use koeru_core::db::Ledger;
 use koeru_core::project::{HandoffState, Library, Manifest};
-use koeru_core::{song, ust};
-use koeru_failure::Class;
+use koeru_core::song;
 use koeru_model::image_color::ImageColor;
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::jobs::{JobConfig, JobRuntime};
+use koeru_runtime::library::{self, NewProject};
 use koeru_runtime::opening;
-use koeru_runtime::time::now_rfc3339;
 use uuid::Uuid;
 
 use super::{
-    LibraryEntry, LibraryMigrationState, Open, Progress, ProjectCaches, Studio, VoiceState,
-    already_recording, count_rows, library_migration_state, manifest_method, preset_of, rules_of,
-    voice_state,
+    LibraryEntry, Open, Progress, ProjectCaches, Studio, VoiceState, already_recording, count_rows,
+    preset_of, voice_state,
 };
-use crate::error::{AppError, Result};
+use crate::error::Result;
 use crate::playback_lease::PlaybackLease;
 
 impl Studio {
@@ -137,71 +134,18 @@ impl Studio {
         tones: &[i32],
         presamp: Option<&[u8]>,
     ) -> Result<Uuid> {
-        // 画面から来た識別子を文言へ差し込まない（`DEC-F4THVT`）。
-        let preset = koeru_core::preset::by_id(preset_id).ok_or_else(|| {
-            AppError::new(
-                "preset.unknown",
-                Class::InvalidInput,
-                "知らない方式プリセット",
-            )
-        })?;
-        // 本数も音高も本人が決める（`REQ-QSVF0D`）。弾くのは鳴らせないものだけ。
-        let tones = koeru_core::tone::normalize(tones)?;
-        // 綴りの表（`REQ-7JKQW6`）。 書いていない節は既定で埋める——テンプレート
-        // だけ差し替えた表でも、所属表が空のまま録音リストを作らない。
-        let rules = match presamp {
-            None => koeru_core::presamp::Rules::builtin(preset.set),
-            Some(bytes) => {
-                let text = koeru_core::text::decode(bytes, koeru_core::text::TextEncoding::Utf8)
-                    .or_else(|_| {
-                        koeru_core::text::decode(bytes, koeru_core::text::TextEncoding::Cp932)
-                    })
-                    .map_err(|_| {
-                        AppError::new(
-                            "presamp.unreadable",
-                            Class::InvalidInput,
-                            "presamp.ini を読めない。UTF-8 か Shift_JIS で保存してほしい",
-                        )
-                    })?;
-                koeru_core::presamp::parse(&text).or_builtin(preset.set)
-            }
-        };
-        // 写しは表そのものではなく、書き直した形で持つ。 開いたときに突き合わせる
-        // 控え（`ProjectDir::restore_presamp`）と同じ文字列になる。改行は配布する
-        // `presamp.ini` と揃える——控えを開いた人が見比べられる。
-        let snapshot = koeru_core::presamp::write(&rules, koeru_package::profile::NEWLINE);
-        let list = preset.reclist(&rules)?;
-        let dir = self.library.create(&Manifest {
-            // 外から入る文字列は境界で NFC へ（`REQ-N4GQGY`）。
-            // 分解形のまま持つと、配布物の全ファイルがそれを引き継ぐ。
-            display_name: koeru_core::text::to_nfc(display_name),
-            method: manifest_method(&preset, tones.len() > 1),
-            item_count: u32::try_from(list.len() * tones.len()).unwrap_or(0),
-            derived_from: None,
-            preset_id: Some(preset.id.to_owned()),
-            inventory_version: Some(preset.inventory_version),
-        })?;
-
-        // 音高ごとのサブディレクトリ（`REQ-8KSMYN`）。ASCII の英語音名。
-        // 収録後に移す処理は持たないので、ここで全部作っておく。
-        if tones.len() > 1 {
-            for t in &tones {
-                std::fs::create_dir_all(dir.audio_dir().join(koeru_core::tone::name(*t)))?;
-            }
-        }
-
-        let mut ledger = Ledger::open(dir.db_path())?;
-        ledger.put_presamp_snapshot(&snapshot)?;
-        dir.write_presamp(&snapshot)?;
-        ledger.install_reclist_for_tones(&list, &rules, preset.method, Some(preset.id), &tones)?;
-
-        // 初回のとっかかりに要る最小限だけ入れる（`REQ-HY9FJS`）。
-        // 曲バンクではない。本人が外せる。
-        let at = now_rfc3339();
-        for (i, song) in ust::bundled_songs().iter().enumerate() {
-            ledger.put_song(&format!("bundled-{i}"), song, true, &at)?;
-        }
-        Ok(dir.id())
+        let id = Uuid::new_v4();
+        library::create(
+            &self.library,
+            id,
+            NewProject {
+                display_name,
+                preset_id,
+                tones,
+                presamp,
+            },
+        )?;
+        Ok(id)
     }
 
     /// ライブラリを、環と色まで含めて挙げる（`Q-N5K70M`）。
@@ -223,40 +167,7 @@ impl Studio {
     /// ライブラリのディレクトリを読めないとき。個々の音源の失敗では返らない。
     #[tracing::instrument(skip(self))]
     pub fn library(&self) -> Result<Vec<LibraryEntry>> {
-        Ok(self
-            .library
-            .list()?
-            .into_iter()
-            .map(|(dir, manifest)| {
-                let manifest = manifest.ok();
-                // manifest が読めなければ作り方も分からない。 単独音として読む
-                // ——一覧に出す数が少し違うだけで、台帳は書き換えない。
-                let preset = manifest.as_ref().map_or_else(
-                    || {
-                        koeru_core::preset::by_id("single")
-                            .unwrap_or_else(|| unreachable!("同梱プリセットに single がある"))
-                    },
-                    preset_of,
-                );
-                let migration = library_migration_state(&dir);
-                // 今の版のときだけ、開いていない音源でも綴りはその音源のものを使う
-                // （`REQ-7JKQW6`）。 台帳の写しから読む（`DEC-99N2X1`）。 フォルダの控えは
-                // 読まない——書き換えられたままの表で数えると、開いたときと数が変わる。
-                let state = matches!(migration, LibraryMigrationState::Current)
-                    .then(|| Ledger::open(dir.db_path()).ok())
-                    .flatten()
-                    .and_then(|mut l| {
-                        let rules = rules_of(&mut l, preset.set).ok()?;
-                        voice_state(&mut l, &rules, preset).ok()
-                    });
-                LibraryEntry {
-                    id: dir.id(),
-                    manifest,
-                    state,
-                    migration,
-                }
-            })
-            .collect())
+        Ok(library::entries(&self.library)?)
     }
 
     /// 表示名を変える（`DEC-DC5MGR`）。
@@ -272,21 +183,7 @@ impl Studio {
     /// 名前が空のとき、音源が無いとき、manifest を書けないとき。
     #[tracing::instrument(skip(self, display_name))]
     pub fn rename_project(&mut self, id: Uuid, display_name: &str) -> Result<()> {
-        let name = display_name.trim();
-        if name.is_empty() {
-            return Err(AppError::new(
-                "app.empty_name",
-                Class::InvalidInput,
-                "名前を空にはできない。1文字以上入れてほしい",
-            ));
-        }
-        let dir = self.library.open_project(id)?;
-        let manifest = Manifest {
-            display_name: koeru_core::text::to_nfc(name),
-            ..dir.read_manifest()?
-        };
-        dir.write_manifest(&manifest)?;
-        Ok(())
+        Ok(library::rename(&self.library, id, display_name)?)
     }
 
     /// 開いている音源のいまの姿（`DEC-ZKQGJ0`、`DEC-V1HS9G`）。
@@ -304,8 +201,7 @@ impl Studio {
         let preset = preset_of(&manifest);
         let open = self.opened_mut()?;
         let rules = open.rules.clone();
-        let mut state = voice_state(&mut *open.writer()?, &rules, preset)?;
-        state.display_name = manifest.display_name;
+        let mut state = voice_state(&mut *open.writer()?, &rules, preset, &manifest.display_name)?;
         state.method = manifest.method.as_str().to_owned();
         state.rows = count_rows(&mut *open.writer()?)?;
         Ok(state)

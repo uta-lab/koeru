@@ -51,12 +51,14 @@ pub mod exporting;
 pub mod importing;
 pub mod jobs;
 pub mod lease;
+pub mod library;
 pub mod opening;
 pub mod privacy;
 pub mod review;
 pub mod runtime;
 pub mod session;
 pub mod time;
+pub mod voice;
 
 pub use error::RuntimeError;
 /// 確定を伴う意図の識別子。 台帳に書くものも書かないもの（[`privacy`]）も同じ型で受ける。

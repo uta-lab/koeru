@@ -172,6 +172,7 @@ from_failure!(
     koeru_package::icon::IconError,
     koeru_package::tree::BuildError,
     koeru_runtime::RuntimeError,
+    koeru_runtime::library::LibraryError,
     koeru_runtime::exporting::ExportError,
     koeru_runtime::importing::ImportError,
     // 背後の仕事の失敗（`DEC-F4THVT`、`DEC-BB77KC`）。 投入・待ち・公開の断りが

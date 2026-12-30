@@ -1058,6 +1058,14 @@ type TakeColumns = (
 /// 音高の中では、採用テイクを持つ行の単位の和集合として導出する
 /// （`REQ-63528B`。二重に保持しない）。 音高を跨いでは積を取る——
 /// 被覆は（エイリアス, 収録音高）の組で持つ（`REQ-M5YW6F`）。
+fn has_been_exported(conn: &mut SqliteConnection) -> Result<bool> {
+    let n: i64 = releases::table
+        .count()
+        .get_result(conn)
+        .map_err(db("has_been_exported"))?;
+    Ok(n > 0)
+}
+
 fn covered_units(conn: &mut SqliteConnection) -> Result<BTreeSet<String>> {
     let rows: Vec<(i32, String)> = row_units::table
         .inner_join(rows::table.on(rows::id.eq(row_units::row_id)))
@@ -1693,6 +1701,31 @@ pub trait LedgerRead {
     ///
     /// 台帳を読めないとき。
     fn presamp_snapshot(&mut self) -> Result<Option<String>>;
+
+    /// # Errors
+    ///
+    /// 台帳を読めないとき。
+    fn covered_units(&mut self) -> Result<BTreeSet<String>>;
+
+    /// # Errors
+    ///
+    /// 台帳を読めないとき。
+    fn has_been_exported(&mut self) -> Result<bool>;
+
+    /// # Errors
+    ///
+    /// 台帳を読めないとき。
+    fn cells(&mut self) -> Result<koeru_model::subbank::Cells>;
+
+    /// # Errors
+    ///
+    /// 台帳を読めないとき。
+    fn subbanks(&mut self) -> Result<Vec<subbank::SubbankRecord>>;
+
+    /// # Errors
+    ///
+    /// 台帳を読めないとき。
+    fn image_color(&mut self) -> Result<Option<koeru_model::image_color::ImageColor>>;
 }
 
 /// プロジェクトの台帳。
@@ -2819,11 +2852,7 @@ impl Ledger {
     /// 完成判定はこれを参照しない。
     #[tracing::instrument(skip(self))]
     pub fn has_been_exported(&mut self) -> Result<bool> {
-        let n: i64 = releases::table
-            .count()
-            .get_result(&mut self.conn)
-            .map_err(db("has_been_exported"))?;
-        Ok(n > 0)
+        has_been_exported(&mut self.conn)
     }
 
     /// まだ採用テイクが無い行の数。残量の見積もりに使う（`OBL-ZD1SGQ`）。
@@ -3838,6 +3867,26 @@ impl LedgerRead for Ledger {
     fn presamp_snapshot(&mut self) -> Result<Option<String>> {
         presamp_snapshot(&mut self.conn)
     }
+
+    fn covered_units(&mut self) -> Result<BTreeSet<String>> {
+        Self::covered_units(self)
+    }
+
+    fn has_been_exported(&mut self) -> Result<bool> {
+        Self::has_been_exported(self)
+    }
+
+    fn cells(&mut self) -> Result<koeru_model::subbank::Cells> {
+        Self::cells(self)
+    }
+
+    fn subbanks(&mut self) -> Result<Vec<subbank::SubbankRecord>> {
+        Self::subbanks(self)
+    }
+
+    fn image_color(&mut self) -> Result<Option<koeru_model::image_color::ImageColor>> {
+        Self::image_color(self)
+    }
 }
 
 /// 書き手とは別の、読み取り専用の SQLite 接続（`DEC-N1VRYK`）。
@@ -4011,6 +4060,16 @@ impl LedgerSnapshot {
         presamp_snapshot(self.conn())
     }
 
+    /// 収録済みの単位。 [`Ledger::covered_units`] と同じ版。
+    pub fn covered_units(&mut self) -> Result<BTreeSet<String>> {
+        covered_units(self.conn())
+    }
+
+    /// 一度でも書き出したか。 [`Ledger::has_been_exported`] と同じ版。
+    pub fn has_been_exported(&mut self) -> Result<bool> {
+        has_been_exported(self.conn())
+    }
+
     /// 素材の解決に要る事実。 [`Ledger::material_facts`] と同じ版。
     pub fn material_facts(&mut self) -> Result<MaterialFacts> {
         material_facts(self.conn())
@@ -4065,6 +4124,26 @@ impl LedgerRead for LedgerSnapshot {
 
     fn presamp_snapshot(&mut self) -> Result<Option<String>> {
         presamp_snapshot(self.conn())
+    }
+
+    fn covered_units(&mut self) -> Result<BTreeSet<String>> {
+        Self::covered_units(self)
+    }
+
+    fn has_been_exported(&mut self) -> Result<bool> {
+        Self::has_been_exported(self)
+    }
+
+    fn cells(&mut self) -> Result<koeru_model::subbank::Cells> {
+        Self::cells(self)
+    }
+
+    fn subbanks(&mut self) -> Result<Vec<subbank::SubbankRecord>> {
+        Self::subbanks(self)
+    }
+
+    fn image_color(&mut self) -> Result<Option<koeru_model::image_color::ImageColor>> {
+        Self::image_color(self)
     }
 }
 
