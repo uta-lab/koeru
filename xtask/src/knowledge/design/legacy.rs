@@ -481,17 +481,22 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         file_fields: &[],
     },
     // 繰り返し使う検証方法の定義（提案書 10.0、D02）。 `meta/verification/probes/PROBE-<opaque>.toml`。
-    // 実行の契約（runner から fixtures まで）は、今の試験の登録（`test-portfolio`）から写せる
-    // ように任意の欄で持つ。 実行したかは持たない。 それは Receipt が言う。
+    // 実行の契約（runner から fixtures まで）は、試験の登録になる Probe だけが持つ任意の欄。
+    // 実行したかは持たない。 それは Receipt が言う。
     SchemaSpec {
         schema: "probe",
         kind: Kind::Probe,
         meaning: Meaning::Direct,
-        title: None,
+        title: Some("title"),
         fields: &[
+            data("title"),
             data("kind"),
             // 観測する仮説と要件。 行き先で観測の資格が決まる（`capabilities.toml`）。
             edge("targets", "targets"),
+            // `targets` を空にした理由。
+            data("untargeted_reason"),
+            // `targets` のうち、この Probe では確かめられない範囲。
+            data("limitations"),
             data("method"),
             data("requires_human"),
             data("requires_native"),
@@ -504,6 +509,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("platforms"),
             data("backends"),
             data("min_cases"),
+            data("manual"),
             data("fixtures"),
         ],
         open: false,

@@ -281,6 +281,8 @@ pub(crate) const TARGET_SHAPES: &[Shape] = &[
     },
     // 繰り返し使う検証方法（D02）。 必須にしたのは、何を（`targets`）どの方法で（`method`）
     // 観測するかだけ。 資格（`capabilities.toml`）はこの2つから決まる。 実行の契約は任意。
+    // `targets` は、空にした理由（`untargeted_reason`）を書けば空でよい。 見るのは
+    // `probe::registrations`。
     Shape {
         schema: "probe",
         dir: "verification/probes",
