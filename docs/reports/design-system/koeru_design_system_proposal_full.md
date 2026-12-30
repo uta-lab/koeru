@@ -50,8 +50,8 @@
 | 観察したもの | 継承すべき強み | 次に解くべき問題 |
 |---|---|---|
 | `meta/README.md`、`specs/README.md` | 要件・判断・未知・証拠・形式契約を分離している。FSL の整合性が製品意図の正しさを保証しないことも明記している。 | 参照が解決することと、その参照が現在の判断に十分であることは別。 |
-| `DEC-PLT-025`、`Q-PLT-005` | 選択肢、失敗案、残存リスク、撤回条件が残されている。 | 撤回条件を誰が、どの活動で観測するかが、記録そのものほど強く実装されていない。 |
-| UX reports、`EVID-UX-004` | 調査の不足を隠さず `Assumption` としている。 | 外部事例の観察から、KOERU の利用者の意味理解・愛着・楽しさへ進む橋が必要。 |
+| `DEC-ZKQGJ0`、`Q-5AGZP4` | 選択肢、失敗案、残存リスク、撤回条件が残されている。 | 撤回条件を誰が、どの活動で観測するかが、記録そのものほど強く実装されていない。 |
+| UX reports、`EVID-KSNFA6` | 調査の不足を隠さず `Assumption` としている。 | 外部事例の観察から、KOERU の利用者の意味理解・愛着・楽しさへ進む橋が必要。 |
 | `verify-koeru`、Storybook、CI | 機械で検査できるものを自動化し、実音声でしか分からないことも区別している。 | 実行されなかった検証、mock 上の検証、実機での観察を、判断時にさらに明確に分離する必要がある。 |
 | `cargo xtask touched` | 変更が引用する契約と撤回条件をレビュー前に出す。参照のない変更も明示する。 | 変更箇所の引用抽出から、反証・後継判断・関連する未知まで辿れる文脈取得へ拡張できる。 |
 
@@ -68,7 +68,7 @@
 `competitive-structure.md` の重要な発見は、工程ごとに画面を分けてもオブジェクトを分断しないことにある。したがって「同じ音源・テイク・oto を保ったまま、作業目的に応じて異なる入口を持つ」という設計も探索対象にできる。オブジェクト中心設計を採ることと、すべての工程的なナビゲーションを排除することは同義ではない。後半は、この資料からの私の設計上の推論である。
 
 **第三に、視覚的な比喩が、作業の条件を逆に規定しうる。**  
-`DEC-PLT-025` は「育っていく声」を中心に置き、環の閉じ方を被覆と結び付ける。その一方で、外径の違いが優劣に見えるリスクや、「環が閉じること」と完成条件を一致させるための判断も記録している。ここでは、比喩が体験を助けているのか、比喩を成立させるために体験を組み替えているのかを、区別して問える必要がある。現時点で、後者だから悪いと断定はしない。
+`DEC-ZKQGJ0` は「育っていく声」を中心に置き、環の閉じ方を被覆と結び付ける。その一方で、外径の違いが優劣に見えるリスクや、「環が閉じること」と完成条件を一致させるための判断も記録している。ここでは、比喩が体験を助けているのか、比喩を成立させるために体験を組み替えているのかを、区別して問える必要がある。現時点で、後者だから悪いと断定はしない。
 
 したがって必要なのは、さらに強い統一規則ではない。
 
@@ -1132,20 +1132,20 @@ cargo xtask touched origin/main
 
 # current Context
 cargo xtask context \
-  --root DEC-PLT-025 \
+  --root DEC-ZKQGJ0 \
   --at HEAD \
   --format md
 
 # comparative Context: current state + semantic changes
 cargo xtask context \
-  --root DEC-PLT-025 \
+  --root DEC-ZKQGJ0 \
   --from origin/main \
   --at HEAD \
   --format md
 
 # Agent / tooling 向けも同じ計算モデル
 cargo xtask context \
-  --root DEC-PLT-025 \
+  --root DEC-ZKQGJ0 \
   --from "$BASELINE_SHA" \
   --at HEAD \
   --format json
@@ -1471,7 +1471,7 @@ Gap があること自体を失敗とはしない。作者の Intent が利用�
 
 まで、artifact と予測へ戻す。
 
-一方で、すべての taste を実験仮説へ翻訳する必要はない。`Q-PLT-005` が扱うロゴのように、作者・maintainer が作品として選ぶ判断は成立する。その場合は「作者としてこの形を選ぶ」と記録し、「利用者が声の気配を感じることを検証した」とは書かない。
+一方で、すべての taste を実験仮説へ翻訳する必要はない。`Q-5AGZP4` が扱うロゴのように、作者・maintainer が作品として選ぶ判断は成立する。その場合は「作者としてこの形を選ぶ」と記録し、「利用者が声の気配を感じることを検証した」とは書かない。
 
 ### 9.2.1 Studio の参加 role を分離し、輪番できるようにする
 
@@ -1808,7 +1808,7 @@ Decision には、従来の項目に加え、次を読み取れるようにす�
 
 ### 11.2 再検討条件を、観測可能にする
 
-`DEC-REC-008` には、意図的に割れた音・小さい音を使う制作者が存在しないと分かった場合、という再検討条件がある。しかし、存在しないことの確認は、実務上かなり難しい。
+`DEC-9RGPBB` には、意図的に割れた音・小さい音を使う制作者が存在しないと分かった場合、という再検討条件がある。しかし、存在しないことの確認は、実務上かなり難しい。
 
 この条件は、次のように分解する。
 
@@ -2079,7 +2079,7 @@ rollback / migration / 再検討条件:
 ```json
 {
   "baseline_commit": "<full-sha>",
-  "roots": ["DEC-PLT-025", "TR-RCL-19"],
+  "roots": ["DEC-ZKQGJ0", "REQ-TX88WX"],
   "work_item": "Q-4K7DP2",
   "artifact": "github:pr/201#voice-workbench@<full-sha>"
 }
@@ -2109,7 +2109,7 @@ Baseline がない場合は、「以前あなたが理解していたこと」�
 ```bash
 # C2 と同じ command を comparative view として使う
 cargo xtask context \
-  --root DEC-PLT-025 \
+  --root DEC-ZKQGJ0 \
   --from "$BASELINE_SHA" \
   --at HEAD \
   --format md
@@ -2421,10 +2421,10 @@ Q-4K7DP2：
 ### Context acquisition
 
 ```bash
-cargo xtask context --root DEC-PLT-025 --at HEAD --format md
+cargo xtask context --root DEC-ZKQGJ0 --at HEAD --format md
 ```
 
-`TR-RCL-19`、`TR-SYN-20`、関連 story、Hypothesis、残存リスクを取得する。
+`REQ-TX88WX`、`REQ-0G4YNG`、関連 story、Hypothesis、残存リスクを取得する。
 
 ### Exploration
 
@@ -2480,11 +2480,11 @@ Issue `#102` に、
 
 > 制作者の望む音を製品が決めずに、本人が避けたかった収録条件へ早く気づけるようにできるか。
 
-現在の `DEC-REC-008` は、技術的に測れないから知らせないのではなく、「不備」を製品が決めないという選択をしている。出発点はこの区別である。
+現在の `DEC-9RGPBB` は、技術的に測れないから知らせないのではなく、「不備」を製品が決めないという選択をしている。出発点はこの区別である。
 
 ### Context acquisition
 
-`DEC-REC-008`、`TR-REC-16`、現在の meter、既存の書き出し直前の関門、creator traces を取得する。
+`DEC-9RGPBB`、`REQ-XBTGR5`、現在の meter、既存の書き出し直前の関門、creator traces を取得する。
 
 なお、過去の判断記録に残る評価的な meter 表現を、現在も残っている不具合として扱わない。現在の CSS はその区分を外した理由を記録している。
 
@@ -2558,7 +2558,7 @@ C：本人が選んだ条件に達したときだけ、非評価的に知らせ�
 
 ```bash
 cargo xtask context \
-  --root DEC-ALN-017 \
+  --root DEC-P4KK0K \
   --from "$SAVED_SHA" \
   --at HEAD \
   --format md

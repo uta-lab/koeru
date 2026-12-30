@@ -10,9 +10,9 @@ main `fb331897…` と唯一の Open PR #16 head `af9a808…` を区別して、
 
 ### 1.1 Documentation は三面の正本
 
-FSL は状態・遷移・不変条件の正本、meta は TR/DEC/Q/EVID/budget/profile の正本、Markdown は背景・意図の説明である。product vision は確定方針である。FSL が証明するのはモデルであり、SQLite、OS の flush、callback、React の実行がそのモデルを実現していることではない。[R01]
+FSL は状態・遷移・不変条件の正本、meta は REQ/DEC/Q/EVID/budget/profile の正本、Markdown は背景・意図の説明である。product vision は確定方針である。FSL が証明するのはモデルであり、SQLite、OS の flush、callback、React の実行がそのモデルを実現していることではない。[R01]
 
-今回の architecture を採用するときは、新しい decision を `cargo xtask next-id` で確保して meta に記録し、必要な FSL refinement を human review する。handbook が FSL や meta の命題を新たに二重定義してはいけない。さらに canonical `schema.graphql` を consumer-facing application contract の正本として置く。ただし SDL は FSL/meta の上位ではない。FSL/meta が product semantics、SDL が consumer に約束する vocabulary/capability/projection を所有する。本調査文書は履歴を含む外部 report であり、そのまま evergreen docs 全体へコピーすることを推奨しない。
+今回の architecture を採用するときは、新しい decision の ID を `cargo xtask new-id` で確保して meta に記録し、必要な FSL refinement を human review する。handbook が FSL や meta の命題を新たに二重定義してはいけない。さらに canonical `schema.graphql` を consumer-facing application contract の正本として置く。ただし SDL は FSL/meta の上位ではない。FSL/meta が product semantics、SDL が consumer に約束する vocabulary/capability/projection を所有する。本調査文書は履歴を含む外部 report であり、そのまま evergreen docs 全体へコピーすることを推奨しない。
 
 ### 1.2 実際の architecture
 

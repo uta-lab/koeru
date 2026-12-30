@@ -72,7 +72,7 @@ pub use subbank::{
     Violation,
 };
 
-/// 単独音の収録音高。A3 を既定にする（`TR-RCL` の音階既定）。
+/// 単独音の収録音高。A3 を既定にする。
 pub const DEFAULT_TONE_MIDI: i32 = 57;
 
 /// 試唱の前処理をまとめる鍵（`OverflowPolicy::Coalesce`）。 待っている前処理は1つだけ。

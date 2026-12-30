@@ -968,7 +968,7 @@ fn next_id_は既にある番号の次を桁を揃えて出す() {
     fx.run(&["next-id"]).expect(
         1,
         &[],
-        &["使い方: cargo xtask next-id <接頭辞>   例: DEC-PLT"],
+        &["使い方: cargo xtask next-id <接頭辞>   例: SUITE-ALIGN"],
     );
     // 抜けは言うが、埋めない。
     fx.write(

@@ -385,7 +385,7 @@ fn spans(line: &str, forms: IdForms, ranges: bool) -> Vec<(String, usize, usize)
         let end = i + p.len() + 1 + len;
         // 末尾もハイフンで切らない。
         //
-        // 英数字だけを見ていると `TR-REC-02-extra` が `REQ-GV2THK` として通り、
+        // 英数字だけを見ていると `REQ-GV2THK-extra` が `REQ-GV2THK` として通り、
         // 打ち間違いが実在する ID に化ける。前後で同じ規則にする。
         if b.get(end)
             .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'-')

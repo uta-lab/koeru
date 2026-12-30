@@ -16,7 +16,7 @@ Cheapest test that would detect a wrong implementation:
 Caller action + diagnostic signal + required human evidence:
 ```
 
-最初に `AGENTS.md`、architecture index、canonical `schema.graphql`、`cargo xtask touched`、関連TR/FSL/DEC/Qを読む。仕様が無いところを directory naming から埋めない。新しい番号は `cargo xtask next-id`。Skillの文章を仕様として引用しない。
+最初に `AGENTS.md`、architecture index、canonical `schema.graphql`、`cargo xtask touched`、関連REQ/FSL/DEC/Qを読む。仕様が無いところを directory naming から埋めない。新しい ID は `cargo xtask new-id`。Skillの文章を仕様として引用しない。
 
 ## 1. Placement decision tree
 

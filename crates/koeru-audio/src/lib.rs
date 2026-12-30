@@ -89,7 +89,7 @@ mod contract_tests {
 
     /// `ACC-AA2MKR` 選んで、開いて、効果を無効化し、校正し、生死と残量を確かめて録る
     #[test]
-    fn ac_rec_101_一連の手順でテイクが1つ確定しストリームは開いたまま() {
+    fn acc_aa2mkr_一連の手順でテイクが1つ確定しストリームは開いたまま() {
         let mut s = ready();
         s.start_take().expect("収録を始められる");
         s.finish_take().expect("テイクを確定できる");
@@ -99,7 +99,7 @@ mod contract_tests {
 
     /// FB-4BVYZ6 デバイスが消失したまま収録を始められない
     #[test]
-    fn fb_rec_101_デバイス消失後は収録を始められない() {
+    fn fb_4bvyz6_デバイス消失後は収録を始められない() {
         let mut s = ready();
         s.device_lost().expect("消失を記録できる");
         assert!(s.start_take().is_err());
@@ -107,7 +107,7 @@ mod contract_tests {
 
     /// FB-4H2CG0 入力が届いていないまま収録を始められない
     #[test]
-    fn fb_rec_102_入力が死んでいると収録を始められない() {
+    fn fb_4h2cg0_入力が死んでいると収録を始められない() {
         let mut s = Session::new();
         s.select_device(dev()).expect("デバイスを選べる");
         s.open_stream().expect("ストリームを開ける");
@@ -121,7 +121,7 @@ mod contract_tests {
 
     /// FB-FSQJ8N 校正しないまま収録を始められない
     #[test]
-    fn fb_rec_103_校正していないと収録を始められない() {
+    fn fb_fsqj8n_校正していないと収録を始められない() {
         let mut s = Session::new();
         s.select_device(dev()).expect("デバイスを選べる");
         s.open_stream().expect("ストリームを開ける");
@@ -136,7 +136,7 @@ mod contract_tests {
 
     /// FB-DN5DNR 収録中に手順の提示を出せない
     #[test]
-    fn fb_rec_104_収録中は手順を提示できない() {
+    fn fb_dn5dnr_収録中は手順を提示できない() {
         let mut s = Session::new();
         s.select_device(dev()).expect("デバイスを選べる");
         s.open_stream().expect("ストリームを開ける");
@@ -153,7 +153,7 @@ mod contract_tests {
 
     /// FB-DZQ8D3 回り込みを確認しないままガイドを鳴らせない
     #[test]
-    fn fb_rec_105_回り込み未確認ではガイドを鳴らせない() {
+    fn fb_dzq8d3_回り込み未確認ではガイドを鳴らせない() {
         let mut s = Session::new();
         s.select_device(dev()).expect("デバイスを選べる");
         s.open_stream().expect("ストリームを開ける");
@@ -165,7 +165,7 @@ mod contract_tests {
 
     /// FB-N8V1WB 残量が足りないまま収録を始められない
     #[test]
-    fn fb_rec_106_残量不足では収録を始められない() {
+    fn fb_n8v1wb_残量不足では収録を始められない() {
         let mut s = Session::new();
         s.select_device(dev()).expect("デバイスを選べる");
         s.open_stream().expect("ストリームを開ける");
@@ -178,7 +178,7 @@ mod contract_tests {
 
     /// FB-Y1MDNM 残量を見積もらないまま収録を始められない
     #[test]
-    fn fb_rec_107_未見積もりでは収録を始められない() {
+    fn fb_y1mdnm_未見積もりでは収録を始められない() {
         let mut s = Session::new();
         s.select_device(dev()).expect("デバイスを選べる");
         s.open_stream().expect("ストリームを開ける");
@@ -190,7 +190,7 @@ mod contract_tests {
 
     /// INV-N0VJX3 手順の提示は多くとも一度しか出ない
     #[test]
-    fn inv_rec_108_手順は二度提示できない() {
+    fn inv_n0vjx3_手順は二度提示できない() {
         let mut s = Session::new();
         s.select_device(dev()).expect("デバイスを選べる");
         s.open_stream().expect("ストリームを開ける");
@@ -205,7 +205,7 @@ mod contract_tests {
 
     /// `OBL-EJS1H4` 復帰は同一識別子のデバイスが戻ったときだけ
     #[test]
-    fn req_rec_109_別のデバイスでは復帰しない() {
+    fn obl_ejs1h4_別のデバイスでは復帰しない() {
         let mut s = ready();
         s.device_lost().expect("消失を記録できる");
         assert!(
@@ -255,7 +255,7 @@ mod contract_tests {
 
     /// INV-EYS6TR アプリが OS 側のゲインを変えたなら、終了時に必ず戻している
     #[test]
-    fn inv_rec_107_変えたゲインは終了時に戻す() {
+    fn inv_eys6tr_変えたゲインは終了時に戻す() {
         let mut s = ready();
         s.exit().expect("終了できる");
         assert!(s.os_gain_restored());
@@ -263,7 +263,7 @@ mod contract_tests {
 
     /// `OBL-K891S4` 収録中にゲインを変えない
     #[test]
-    fn req_rec_105_収録中は校正できない() {
+    fn obl_k891s4_収録中は校正できない() {
         let mut s = ready();
         s.start_take().expect("収録を始められる");
         // 収録中の校正は前提で弾かれる

@@ -275,13 +275,15 @@ cargo xtask touched origin/dev # base は変えられる
 cargo xtask touched > /tmp/brief.md
 ```
 
-記録を足すときは番号を `next-id` で取る。 検査ではないが、ここに置いておく。
+記録を足すときは ID を `new-id` で取る。 検査ではないが、ここに置いておく。
 
 ```bash
-cargo xtask next-id DEC-PLT     # その接頭辞で、まだ使われていない番号
+cargo xtask new-id DEC            # まだ使われていない ID
+cargo xtask next-id SUITE-ALIGN   # 番号で数える種類だけは、次の番号
+cargo xtask index-fsl-ids         # FSL に ID を足すか消したら。 fslc lint の規約を作り直す
 ```
 
-ディレクトリを見て決めない。 既にある ID へ上書きすると、そこにあった判断が
+自分で決めない。 既にある ID へ上書きすると、そこにあった判断が
 消え、それを引用していた記録だけが別のことを指す。形も参照先も壊れないので、
 上の検査は全部通る。**踏んだ**（`meta/README.md`）。
 

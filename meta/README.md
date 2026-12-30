@@ -4,10 +4,10 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 
 | 何の正本か | 場所 | ID |
 |---|---|---|
-| 満たさなければ製品が成立しない条件 | `knowledge/requirements/{領域}.toml` | `TR-{領域}-{番号}` |
-| 何を選び、なぜ選び、何が起きたら覆すか | `knowledge/decisions/DEC-*.toml` | `DEC-{領域}-{番号}` |
-| まだ決まっていないこと | `knowledge/questions/Q-*.toml` | `Q-{領域}-{番号}` |
-| 判断の根拠。調査資料、実測 | `knowledge/evidence/EVID-*.toml` | `EVID-{種別}-{番号}` |
+| 満たさなければ製品が成立しない条件 | `knowledge/requirements/{領域}.toml` | `REQ-{乱数6字}` |
+| 何を選び、なぜ選び、何が起きたら覆すか | `knowledge/decisions/DEC-*.toml` | `DEC-{乱数6字}` |
+| まだ決まっていないこと | `knowledge/questions/Q-*.toml` | `Q-{乱数6字}` |
+| 判断の根拠。調査資料、実測 | `knowledge/evidence/EVID-*.toml` | `EVID-{乱数6字}` |
 | 部品台帳。1部品1行 | `knowledge/evidence/components.toml` | `CMP-{番号}` |
 | 上限と配分。合計を検査する | `budgets/BUDGET-*.toml` | `BUDGET-{種別}-{番号}` |
 | 領域ごとの性能目標。上限は無い | `budgets/{領域}.toml` | `TGT-{領域}-{番号}` |
@@ -87,17 +87,20 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 
 論点（`knowledge/questions/`）では判断はしない。選択肢と帰結だけを並べる。 決めたら判断を `knowledge/decisions/` に新しく書き、論点は `status` を `resolved` か `closed` にして決着を書くか、ファイルごと消す。
 
-要らなくなった記録は、種類を問わず消してよい（`DEC-2Y18YQ`）。 経緯は git の履歴で辿る。 **消す PR で、その ID を引いている所を全部直し**、何をなぜ消したかを PR の本文に書く。 ID の付け直しが `main` に入るまでは消さない。 判断・問い・調査・仮説・技術要件の記録は、消すと `check-meta` が落とす（`removes_requirements` に書いた技術要件を除く）。
+要らなくなった記録は、種類を問わず消してよい（`DEC-2Y18YQ`）。 経緯は git の履歴で辿る。 **消す PR で、その ID を引いている所を全部直し**、何をなぜ消したかを PR の本文に書く。
 
 確度は下げる方向にしか動かない。 [Fact] と書いたものは一次情報で確認済みという意味で、推測を [Fact] にしない。
 
-**記録を足すときは、番号を `next-id` で取る。**
+**記録を足すときは、ID を `new-id` で取る。** FSL の要求の ID（`OBL-*` など）も同じ。
 
 ```bash
-cargo xtask next-id DEC-PLT   # その接頭辞で、まだ使われていない番号を出す
+cargo xtask new-id DEC            # まだ使われていない ID を1つ出す
+cargo xtask next-id SUITE-ALIGN   # 番号で数える種類（SUITE、TGT、CMP など）だけは、次の番号を出す
 ```
 
-ディレクトリを見て「たぶん次はこれ」と決めない。 既にあるファイルへ上書きすると、そのファイルが持っていた判断が消え、それを引用していた記録（`decided_by`）だけが残って別のことを指す。検査は素通りする——形も参照先も壊れていないので。**踏んだ。** `DEC-QM0QGJ`（署名配布と dlopen）を SPDX の判断で上書きし、`CMP-081` が挙げていた「ALSA へは dlopen 経由でのみ到達する」の根拠が消えた。
+FSL に ID を足すか消したら `cargo xtask index-fsl-ids` を走らせる。 `fslc lint` に渡す規約（`specs/id-policy.toml`）を作り直すもので、忘れると `check-meta` が落ちる。
+
+ID を自分で決めない。 既にあるファイルへ上書きすると、そのファイルが持っていた判断が消え、それを引用していた記録（`decided_by`）だけが残って別のことを指す。検査は素通りする——形も参照先も壊れていないので。**踏んだ。** `DEC-QM0QGJ`（署名配布と dlopen）を SPDX の判断で上書きし、`CMP-081` が挙げていた「ALSA へは dlopen 経由でのみ到達する」の根拠が消えた。
 
 変更が触れた契約は `touched` が出す。 レビューの前に読む。
 
@@ -116,7 +119,7 @@ cargo xtask check-portfolio  # 試験の target がどれも suite に登録さ�
 cargo xtask test-receipt     # 試験を走らせ、件数を suite と突き合わせて受領証を書く
 ```
 
-`check-meta` は、要件が参照する `TR-*` が登録簿に実在すること、`formalized_as` が FSL に実在すること、`depends_on` が解決することを検査する。本文の無い ID を参照する状態には戻れない。 suite の `contracts` も同じく実在を見る。
+`check-meta` は、要件が参照する `REQ-*` が登録簿に実在すること、`formalized_as` が FSL に実在すること、`depends_on` が解決することを検査する。本文の無い ID を参照する状態には戻れない。 suite の `contracts` も同じく実在を見る。
 
 `check-meta` は前の版とも比べる（`DEC-FDA2XB`）。 落とすのは次の3つ。
 

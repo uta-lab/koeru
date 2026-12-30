@@ -403,7 +403,7 @@ xtask/src/
 - **Canonical relations:** `resolved_by`, `relies_on_hypotheses`, `targets`, `derived_from`, `assesses`, `considers`, `establishes/revises/removes`, `constrains`, `formalizes`, `provenance`, `implements`, `context_for`。
 - **Legacy read:** TR / FSL REQ / BUDGET / TGT / SCALE / CMP / SUITE を target meaning へ lossless に expose する compatibility adapter。
 - **Acceptance:** downstream consumer は legacy prefix / raw TOML layout を知らない。
-- **写し方の判断:** `DEC-PLT-048`。
+- **写し方の判断:** `DEC-FDA2XB`。
 
 ## D01 — Current / Comparative Context
 
@@ -425,7 +425,7 @@ xtask/src/
 
 - **Objective:** reusable Probe が何を証言できるかを HYP / REQ と接続し、false evidence を防ぐ。
 - **Prerequisites:** X04 + D00。graph integration は X05。
-- **Owned:** `meta/verification/**`, `meta/verification/probes/**` schema（置き場所は `DEC-PLT-050`。実ファイルが移るのは D08）。
+- **Owned:** `meta/verification/**`, `meta/verification/probes/**` schema（置き場所は `DEC-5S5M91`。実ファイルが移るのは D08）。
 - **Must not change:** HYP truth、REQ acceptance、human judgement。
 - **Work:**
   - Probe target / capability
@@ -486,7 +486,7 @@ D07 は同じ shared graph を読むが、file ownership を分けて並列化�
 
 - **Prerequisites:** D00 + X05。
 - **Owned:** `views/coverage.rs`。
-- **Migration source:** `needs_component` と CMP の `supports_requirements`（`DEC-PLT-049`: Component Inventory は作らない）。
+- **Migration source:** `needs_component` と CMP の `supports_requirements`（`DEC-3E0Q1W`: Component Inventory は作らない）。
 - **Acceptance:**
   - Requirement coverage を `needs_component` boolean で表さない
   - `formalizes / implements / Probe targets` の coverage を別々に出す
@@ -513,16 +513,16 @@ D07 は同じ shared graph を読むが、file ownership を分けて並列化�
   - BUDGET → quantitative REQ + allocation data/view。小計は各 step が属する group を明示した欄から出す。位置で束ねない（D07a は小計を数えずに置いている）
   - TGT → REQ/HYP/EVID/DEC
   - SCALE → workload + DEC/EVID + calculation。導出式は入力と係数の構造化した欄で持ち、D07a が再計算する（D07a は文章の式を読まず、由来と導出値の分離だけを置いている）
-  - CMP → DEC/EVID; ledger removal（`DEC-PLT-049`）
+  - CMP → DEC/EVID; ledger removal（`DEC-3E0Q1W`）
   - SUITE → reusable PROBE definitions; receipts remain generated
-  - 置き場所: `meta/{requirements,decisions,questions,evidence}` → `meta/knowledge/`、`specs/` → `meta/specs/`、probe・workload → `meta/verification/`。移動だけのコミットにし、意味の変更・ID の付け直しと混ぜない。`meta/budgets` と `meta/profiles` は D08 まで直下に残し、profiles の行き先はここで決める（`DEC-PLT-050`）
+  - 置き場所: `meta/{requirements,decisions,questions,evidence}` → `meta/knowledge/`、`specs/` → `meta/specs/`、probe・workload → `meta/verification/`。移動だけのコミットにし、意味の変更・ID の付け直しと混ぜない。`meta/budgets` と `meta/profiles` は D08 まで直下に残し、profiles の行き先はここで決める（`DEC-5S5M91`）
 - **Verification:** before/after Context, current check behavior, budget totals, required test/probe coverage、all inbound refs。
 - **Acceptance:**
   - legacy adapter を無効にした target fixture でも全 deterministic checks が成立する
   - CMP の採否理由は DEC に戻る
   - CMP の license / measurement は EVID に戻る
 - **Human review:** ambiguous TGT/CMP item の type assignment。意味を機械的に推測しない。
-- **進め方と写し方:** `DEC-PLT-058`。 xtask の準備（a1 読みと ID の認識、a2 検査を目標の形へ、a3 移行エンジンの拡張）を先に並行で進め、c0 事前の整理 → b 移動だけ → c1 ID の付け直し → c2 要件の分割を、止める期間の中で1人が通す。 その後に d1〜d4 分解、e 台帳の削除、f README と旧い口の削除。 `implements` の供給元、Human Verification Debt の欄、`dir` のパス全体の検査、workload と `derived_from`・`runs_with` の規則もここで決めた
+- **進め方と写し方:** `DEC-GR0QPN`。 xtask の準備（a1 読みと ID の認識、a2 検査を目標の形へ、a3 移行エンジンの拡張）を先に並行で進め、c0 事前の整理 → b 移動だけ → c1 ID の付け直し → c2 要件の分割を、止める期間の中で1人が通す。 その後に d1〜d4 分解、e 台帳の削除、f README と旧い口の削除。 `implements` の供給元、Human Verification Debt の欄、`dir` のパス全体の検査、workload と `derived_from`・`runs_with` の規則もここで決めた
 
 ## D09 — Design System C9 Agent capabilities
 
@@ -637,12 +637,12 @@ choice of target    -> DEC
 
 representative workload の選択根拠は DEC。
 測定済み basis は EVID。
-再利用する workload definition は `meta/verification/workloads/`（`DEC-PLT-050`）。
+再利用する workload definition は `meta/verification/workloads/`（`DEC-5S5M91`）。
 式で出る値は generated calculation。
 
 ## 9.4 CMP
 
-CMP は DEC と EVID だけに分解し、部品の inventory は作らない（`DEC-PLT-049`）。
+CMP は DEC と EVID だけに分解し、部品の inventory は作らない（`DEC-3E0Q1W`）。
 package の存在と version は lock ファイルそのものが正本で、repository から引き直す view を持たない。
 採用 / 不採用は DEC。
 license / benchmark / upstream fact は EVID。
