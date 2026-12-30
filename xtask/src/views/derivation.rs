@@ -35,7 +35,12 @@ pub(crate) enum DerivationError {
         written: f64,
         computed: f64,
     },
+    /// 行の `unit` が、入力の単位から決まる単位と違う。
+    UnitMismatch,
 }
+
+/// 上の行の、計算した値と単位。
+type Known<'a> = BTreeMap<&'a str, (Option<f64>, Option<&'a str>)>;
 
 /// 1行を計算した結果。
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -47,12 +52,12 @@ pub(crate) struct Evaluated {
 
 /// 行を上から順に計算する。 結果の並びは `rows` と同じ。
 pub(crate) fn evaluate(rows: &[Calculation<'_>]) -> Vec<Evaluated> {
-    let mut known: BTreeMap<&str, Option<f64>> = BTreeMap::new();
+    let mut known = Known::new();
     rows.iter()
         .map(|row| {
             let mut out = evaluate_row(row, &known);
             if let Some(name) = row.name()
-                && known.insert(name, out.value).is_some()
+                && known.insert(name, (out.value, row.unit())).is_some()
             {
                 out.errors.push(DerivationError::DuplicateName);
             }
@@ -61,24 +66,30 @@ pub(crate) fn evaluate(rows: &[Calculation<'_>]) -> Vec<Evaluated> {
         .collect()
 }
 
-fn evaluate_row(row: &Calculation<'_>, known: &BTreeMap<&str, Option<f64>>) -> Evaluated {
+fn evaluate_row(row: &Calculation<'_>, known: &Known<'_>) -> Evaluated {
     let mut errors = Vec::new();
     let mut inputs: Vec<Option<f64>> = Vec::new();
+    let mut units: Vec<Option<&str>> = Vec::new();
     if !row.has_readable_inputs() {
         errors.push(DerivationError::UnreadableInputs);
     }
-    for input in row.inputs() {
+    let written = row.inputs();
+    for input in &written {
         if !input.is_well_formed() {
             errors.push(DerivationError::UnreadableInputs);
         } else if let Some(name) = input.reference() {
             match known.get(name) {
-                Some(value) => inputs.push(*value),
+                Some((value, unit)) => {
+                    inputs.push(*value);
+                    units.push(*unit);
+                }
                 None => errors.push(DerivationError::UnknownReference {
                     name: name.to_owned(),
                 }),
             }
         } else {
             inputs.push(input.value());
+            units.push(input.unit());
         }
     }
     let inputs: Option<Vec<f64>> = inputs.into_iter().collect();
@@ -108,14 +119,59 @@ fn evaluate_row(row: &Calculation<'_>, known: &BTreeMap<&str, Option<f64>>) -> E
         }
         _ => {}
     }
+    if !units_agree(row, &units) {
+        errors.push(DerivationError::UnitMismatch);
+    }
     Evaluated {
         value: computed,
         errors,
     }
 }
 
-fn is_close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= TOLERANCE * a.abs().max(b.abs())
+/// `computed` があふれて無限大になると、許す差も無限大になり、どんな値とも合ってしまう。
+fn is_close(written: f64, computed: f64) -> bool {
+    computed.is_finite()
+        && (written - computed).abs() <= TOLERANCE * written.abs().max(computed.abs())
+}
+
+/// 和は、入力の単位が全部、行と同じこと。 積は、約分した単位が行と同じこと。
+/// 単位の書いていない行は、読み込みの側が落とす。
+fn units_agree(row: &Calculation<'_>, inputs: &[Option<&str>]) -> bool {
+    let (Some(unit), Some(inputs)) = (
+        row.unit(),
+        inputs.iter().copied().collect::<Option<Vec<&str>>>(),
+    ) else {
+        return true;
+    };
+    if row.op() == Some("sum") {
+        inputs.iter().all(|input| *input == unit)
+    } else {
+        reduced(inputs) == reduced([unit])
+    }
+}
+
+/// 掛け合わせた単位を約分した、分子と分母。 `倍` は単位を変えない。
+fn reduced<'a>(units: impl IntoIterator<Item = &'a str>) -> (Vec<&'a str>, Vec<&'a str>) {
+    let (mut over, mut under) = (Vec::new(), Vec::new());
+    for unit in units {
+        let (numerator, denominator) = unit
+            .split_once('/')
+            .map_or((unit, None), |(n, d)| (n, Some(d)));
+        if numerator != "倍" {
+            over.push(numerator);
+        }
+        under.extend(denominator);
+    }
+    under.retain(|d| match over.iter().position(|n| n == d) {
+        Some(at) => {
+            over.swap_remove(at);
+            false
+        }
+        None => true,
+    });
+    over.sort_unstable();
+    under.sort_unstable();
+    (over, under)
 }
 
 #[cfg(test)]
@@ -192,7 +248,7 @@ mod tests {
     #[test]
     fn 測っていない係数を含む行に値を書くと落ちる() {
         let pending = "name = '時間'\nunit = '秒'\nop = 'product'\ninputs = [{ ref = '行' }, { name = 'c', unit = '秒/行' }]";
-        let after = "name = '容量'\nunit = 'MB'\nop = 'product'\ninputs = [{ ref = '時間' }]";
+        let after = "name = '合計'\nunit = '秒'\nop = 'product'\ninputs = [{ ref = '時間' }]";
         let out = evaluated(&[LINES, pending, after]);
         assert_eq!(out[1], Evaluated::default());
         assert_eq!(out[2], Evaluated::default());
@@ -203,6 +259,56 @@ mod tests {
         ] {
             assert_eq!(errors_of(&rows), vec![DerivationError::ValueWithoutBasis]);
         }
+    }
+
+    /// 入力の単位から決まる単位と違う `unit` は、値が合っていても落ちる。
+    #[test]
+    fn 単位が入力と合わない行は落ちる() {
+        let row = |op: &str, unit: &str, input: &str| {
+            format!(
+                "name = 'x'\nunit = '{unit}'\nop = '{op}'\ninputs = [{{ ref = '行' }}, {{ name = 'c', unit = '{input}' }}]"
+            )
+        };
+        for (op, unit, input) in [
+            ("product", "秒", "秒/行"),
+            ("product", "行", "倍"),
+            ("product", "行/日", "倍/日"),
+            ("sum", "行", "行"),
+        ] {
+            let row = row(op, unit, input);
+            assert_eq!(errors_of(&[LINES, &row]), Vec::new(), "{row}");
+        }
+        for (op, unit, input) in [
+            ("product", "MB", "秒/行"),
+            ("product", "行", "秒/行"),
+            ("product", "秒", "秒/音階"),
+            ("sum", "行", "モーラ"),
+            ("sum", "秒", "行"),
+        ] {
+            let row = row(op, unit, input);
+            assert_eq!(
+                errors_of(&[LINES, &row]),
+                vec![DerivationError::UnitMismatch],
+                "{row}"
+            );
+        }
+        assert_eq!(
+            errors_of(&[&LINES.replacen("unit = '行'", "unit = 'MB'", 1)]),
+            vec![DerivationError::UnitMismatch],
+            "値が合っていても落ちる"
+        );
+    }
+
+    #[test]
+    fn 積があふれた行は_どの値とも合わない() {
+        let row = "name = 'x'\nunit = '行'\nop = 'product'\nvalue = 1\ninputs = [{ name = 'a', value = 1e308, unit = '行' }, { name = 'b', value = 10, unit = '倍' }]";
+        assert_eq!(
+            errors_of(&[row]),
+            vec![DerivationError::Mismatch {
+                written: 1.0,
+                computed: f64::INFINITY
+            }]
+        );
     }
 
     /// 上の行だけを指せるので、自分を指す行も、互いを指す行も、ここで落ちる。
