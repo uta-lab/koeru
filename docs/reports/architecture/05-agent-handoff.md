@@ -16,7 +16,7 @@ dirty working treeを保存する。無断のgit reset/clean、ユーザーデ�
 
 最初にroot `AGENTS.md`、`README.md`、`CONTRIBUTING.md`を読む。次にそこからarchitecture index/contributor guide/ownership rule/test portfolio/**canonical GraphQL SDL**/operation manifest/error/diagnostic schemaの**実際のpath**を解決する。
 
-KOERUでは、FSL `specs/` が状態・遷移・不変条件の正本、`meta/` がtechnical requirements、accepted decisions、open questions、profiles/milestones、budgets、evidenceの正本である。canonical `schema.graphql` は consumer-facing application vocabulary/capability の正本であり、FSL/metaの意味論を上書きしない。Markdownは背景/判断ガイド。生成文書は手で編集しない。product visionの確定方針を尊重する。Skill本文はarchitectureの正本ではない。
+KOERUでは、FSL `meta/specs/` が状態・遷移・不変条件の正本、`meta/` がtechnical requirements、accepted decisions、open questions、profiles/milestones、budgets、evidenceの正本である。canonical `schema.graphql` は consumer-facing application vocabulary/capability の正本であり、FSL/metaの意味論を上書きしない。Markdownは背景/判断ガイド。生成文書は手で編集しない。product visionの確定方針を尊重する。Skill本文はarchitectureの正本ではない。
 
 現実のindexがこの説明と矛盾する場合、具体箇所と採択記録を照合する。最新accepted decisionが更新しているならそれを使う。説明不能な矛盾があればblockedとし、独自のarchitecture規則を発明しない。
 

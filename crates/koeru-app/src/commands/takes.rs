@@ -1,8 +1,8 @@
 //! テイクの名前と音高の記録の口。 SDL の `Mutation.renameTake` と `Take.pitch` を、
 //! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-PLT-063`）。
 //!
-//! 型と欄の名前は SDL（`specs/application/schema/recording.graphql`）に合わせる。
-//! `lease`・`operationId` は取らない。 落とした入力と枝は `specs/application/README.md` の
+//! 型と欄の名前は SDL（`meta/specs/application/schema/recording.graphql`）に合わせる。
+//! `lease`・`operationId` は取らない。 落とした入力と枝は `meta/specs/application/README.md` の
 //! 移行の表にある。
 
 use serde::{Deserialize, Serialize};

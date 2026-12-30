@@ -1,4 +1,4 @@
-//! `specs/requirements/project-lifecycle.fsl` と、録音から書き出しまでの実装。
+//! `meta/specs/requirements/project-lifecycle.fsl` と、録音から書き出しまでの実装。
 //!
 //! 項目 `i` は、収録音階で見分ける枠1つに当てる。 枠の録音リストは、必要な音をすべて
 //! 1行に並べた自作のもの——1テイクで枠の被覆が満ち、仕様の「採用テイクがある」と
@@ -70,7 +70,7 @@ use serde_json::{Value, json};
 use exclusions::{Call, Procedure};
 
 /// この仕様の場所。 リポジトリの根からの相対。
-pub const SPEC_PATH: &str = "specs/requirements/project-lifecycle.fsl";
+pub const SPEC_PATH: &str = "meta/specs/requirements/project-lifecycle.fsl";
 /// 除いた場面の記録の場所。 リポジトリの根からの相対。
 pub const EXCLUDED_PATH: &str = "crates/koeru-conformance/src/project_lifecycle/excluded.txt";
 

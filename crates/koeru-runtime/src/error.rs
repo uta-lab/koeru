@@ -11,7 +11,7 @@ use koeru_failure::{Class, Failure};
 #[derive(Debug, thiserror::Error)]
 pub enum RuntimeError {
     /// 貸与がこの実行時のものと違う、または閉じたあとに使われた
-    /// （`specs/application/schema/project.graphql` の `ProjectLeaseExpired`）。
+    /// （`meta/specs/application/schema/project.graphql` の `ProjectLeaseExpired`）。
     #[error("project への貸与がもう生きていない")]
     LeaseExpired,
 

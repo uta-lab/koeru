@@ -294,7 +294,7 @@ type Result<T> = std::result::Result<T, LedgerError>;
 /// 全表への AFTER トリガーが進める（`project_revision` の migration）。 1回の
 /// 書き込みトランザクションが複数の行を触ると2以上進むことがあるので、
 /// **大小や差分を比較には使わない。** 等しいかだけを比べる
-/// （`specs/application/schema/shared.graphql` の `Revision`、「等しいかだけを比べ、
+/// （`meta/specs/application/schema/shared.graphql` の `Revision`、「等しいかだけを比べ、
 /// 大小を比べない」）。`Ord` / `PartialOrd` を実装しないことでこれを型に強制する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Revision(i64);

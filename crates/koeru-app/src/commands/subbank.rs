@@ -2,9 +2,9 @@
 //! 枠を足す・付け替える・並べ替える・担当音域を直す・消す Mutation を、GraphQL へ移すまで
 //! tauri-specta で運ぶ（`DEC-PLT-063`）。
 //!
-//! 型と欄の名前は SDL（`specs/application/schema/recording.graphql`）に合わせる。 入力の
+//! 型と欄の名前は SDL（`meta/specs/application/schema/recording.graphql`）に合わせる。 入力の
 //! `lease`・`operationId`・`baseRevision` と payload の `receipt` は運ばない。 ここには
-//! 貸与も受領証も無い。 落とした欄は `specs/application/README.md` の移行の表が挙げる。
+//! 貸与も受領証も無い。 落とした欄は `meta/specs/application/README.md` の移行の表が挙げる。
 //!
 //! **どれも `open_project` を呼ばない**（`TR-REC-30`）。 開いている収録セッションは続く。
 

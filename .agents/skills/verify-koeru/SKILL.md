@@ -236,8 +236,8 @@ cd crates/koeru-app/ui && bun run tauri dev
 ## 仕様側
 
 ```bash
-fslc lint specs/ --project specs/fsl-project.toml   # ID 規約
-fslc chain specs/fsl-project.toml                   # 各層の検証と、層の継ぎ目の refine
+fslc lint meta/specs/ --project meta/specs/fsl-project.toml   # ID 規約
+fslc chain meta/specs/fsl-project.toml                   # 各層の検証と、層の継ぎ目の refine
 cargo xtask check-meta          # meta の参照先が実在するか
 cargo xtask check-budgets       # 配分の合計が上限を超えていないか
 cargo xtask check-coverage      # 全要件に技術が当たっているか
@@ -247,8 +247,8 @@ cargo xtask check-schema        # canonical SDL と見本の operation と能力
 cargo xtask check-profile <ID>  # 未決の論点がリリースを塞いでいないか
 ```
 
-`check-schema` は `specs/application/` だけを読み、Rust の実装も画面も組み立てない。
-何を落とすかは [specs/application/README.md](../../../specs/application/README.md)。
+`check-schema` は `meta/specs/application/` だけを読み、Rust の実装も画面も組み立てない。
+何を落とすかは [meta/specs/application/README.md](../../../meta/specs/application/README.md)。
 
 ## レビューに入る前に、触れた契約を出す
 
@@ -293,7 +293,7 @@ cargo xtask next-id DEC-PLT     # その接頭辞で、まだ使われていな�
 生き残りは失敗ではなく、レビュー待ちの列として扱う。
 
 ```bash
-fslc mutate specs/requirements/project-lifecycle.fsl --depth 8
+fslc mutate meta/specs/requirements/project-lifecycle.fsl --depth 8
 ```
 
 仕様か `fslc` の版を変えたら、生成した試験を作り直す（`DEC-PLT-066`）。 忘れると CI が落ちる。

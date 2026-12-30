@@ -47,7 +47,7 @@ use crate::error::RuntimeError;
 use crate::lease::ProjectLease;
 use crate::runtime::ProjectRuntime;
 
-/// 収録 facet（`specs/application/schema/recording.graphql` の
+/// 収録 facet（`meta/specs/application/schema/recording.graphql` の
 /// `RecordingFacet` の下敷き）。
 ///
 /// [`LedgerSnapshot::rows_with_takes`] が返す、この版の全部の行とテイク。
@@ -83,7 +83,7 @@ impl RecordingFacet {
     }
 }
 
-/// 確認 facet（`specs/application/schema/review.graphql` の `ReviewFacet` の
+/// 確認 facet（`meta/specs/application/schema/review.graphql` の `ReviewFacet` の
 /// 下敷き）。
 ///
 /// [`crate::review::load`] が台帳（ここではスナップショット）から組み直した
@@ -94,7 +94,7 @@ pub struct ReviewFacet {
     pub takes: std::collections::HashMap<String, i32>,
 }
 
-/// 曲目 facet（`specs/application/schema/repertoire.graphql` の
+/// 曲目 facet（`meta/specs/application/schema/repertoire.graphql` の
 /// `RepertoireFacet` の下敷き）。
 #[derive(Debug)]
 pub struct RepertoireFacet {

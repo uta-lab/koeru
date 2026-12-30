@@ -1,6 +1,6 @@
 //! 利用状況とクラッシュ報告の同意（`TR-PKG-54`, `TR-PKG-57`）。
 //!
-//! 状態と遷移は `specs/requirements/telemetry-consent.fsl` が持つ。 同意は製品全体で
+//! 状態と遷移は `meta/specs/requirements/telemetry-consent.fsl` が持つ。 同意は製品全体で
 //! 1つで、project には属さない。
 //!
 //! 「訊いたかどうか」（FSL の `asked`）はまだ持たない。 同意を求める画面が無く、

@@ -98,7 +98,7 @@ PR16 の alias claim は head の実コードと一致する。方式別 parity 
 **B を推奨する。** Clean/Hexagonal/CQRS の名称で規則を決めず、下記 ownership を契約にする。read projection と mutation intention は分けるが、別DB・event sourcing・CQRS framework は導入しない。consumer boundary は schema-first GraphQL とし、Tauri/Specta の Rust command surface を application contract の正本にしない。
 
 ```text
-                     specs/ + meta/
+                     meta/specs/ + meta/
                  product semantics/invariants
                            |
                            v

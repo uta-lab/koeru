@@ -1,4 +1,4 @@
-//! project への貸与（`specs/application/schema/shared.graphql` の `ProjectLease` scalar）。
+//! project への貸与（`meta/specs/application/schema/shared.graphql` の `ProjectLease` scalar）。
 //!
 //! **貸与そのものが世代（epoch）。** 閉じて開き直すと別の値になり、同じ値を
 //! 二度と振らない（`docs/reports/architecture/00-architecture-report.md` §14）。

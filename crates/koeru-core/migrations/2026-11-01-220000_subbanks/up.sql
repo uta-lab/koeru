@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS migration_manifest (
 
 CREATE TABLE subbanks (
     -- 声色・方式・収録音階を付け替えても変わらない。 消して足し直した枠は別の値になる
-    -- （specs/application/schema/shared.graphql の SubbankId）。 AUTOINCREMENT は消した値を使い直さない。
+    -- （meta/specs/application/schema/shared.graphql の SubbankId）。 AUTOINCREMENT は消した値を使い直さない。
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     -- 声色の名前。 NULL は声色なし。 空文字は持たない。
     voice_color TEXT    CHECK (voice_color IS NULL OR voice_color <> ''),

@@ -29,11 +29,11 @@ GraphQL の採用理由は CRUD、HTTP、distributed system、network efficiency
 ## 2. 正本の階層
 
 ```text
-specs/ (FSL) + meta/
+meta/specs/ (FSL) + meta/
   product state/transitions/invariants/requirements/decisions
                     |
                     v
-specs/application/schema.graphql   <- canonical consumer contract
+meta/specs/application/schema.graphql   <- canonical consumer contract
                     |
         +-----------+-----------+
         |           |           |

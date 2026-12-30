@@ -1,6 +1,6 @@
 //! 確認キューと、人の編集の扱い（`TR-ALN-25`、`TR-ALN-26`、`TR-ALN-27`, `TR-ALN-30`）。
 //!
-//! [`specs/requirements/align-review.fsl`] の写し。 状態・遷移・不変条件は
+//! [`meta/specs/requirements/align-review.fsl`] の写し。 状態・遷移・不変条件は
 //! あちらが正本で、ここはその Rust 実装。片方だけ直さない。
 //!
 //! # 何を守っているか
@@ -20,7 +20,7 @@
 //! 1件あたりの確認時間は未実測（`TGT-ALN-007` の note）。[`ReviewQueue::new`] に
 //! 見積もりを渡す形にして、実測が出たら呼び出し側だけ直せばよいようにしてある。
 //!
-//! [`specs/requirements/align-review.fsl`]: https://github.com/uta-lab/koeru/blob/main/specs/requirements/align-review.fsl
+//! [`meta/specs/requirements/align-review.fsl`]: https://github.com/uta-lab/koeru/blob/main/meta/specs/requirements/align-review.fsl
 
 use std::collections::BTreeMap;
 use std::time::Duration;

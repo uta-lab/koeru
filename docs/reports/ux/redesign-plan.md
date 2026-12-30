@@ -2,7 +2,7 @@
 
 ジャーニーマップとユースケースを洗い直し、OOUI で情報構造を組み直し、雰囲気をリブランドしたうえで、画面をゼロから作り直す。その順序と分担を決める。
 
-このファイルは作業中だけ存在する。 Phase 6 の差し替えが済んだら消す。ここで決めたことのうち残すべきものは、その時点で `meta/decisions/` と `docs/reports/ux/` の常設文書へ移っている。
+このファイルは作業中だけ存在する。 Phase 6 の差し替えが済んだら消す。ここで決めたことのうち残すべきものは、その時点で `meta/knowledge/decisions/` と `docs/reports/ux/` の常設文書へ移っている。
 
 **まだ消していないのは、宿題が残っているから。** シンボルの形（`Q-PLT-005`）と一覧の表示時間の実測（`DEC-RCL-006`）がそれで、どちらも他に置き場所が無い。**それが片付いたら、この文書は消す。**
 
@@ -54,10 +54,10 @@ M4（配布）、M5（方式拡張）、M6（原音設定エディタ）のオ�
 
 | 出てくるもの | 置き場所 |
 |---|---|
-| 観察できた事実 | `meta/evidence/EVID-UX-*` |
-| 選んだこと | `meta/decisions/DEC-PLT-*` |
-| 決まっていないこと | `meta/questions/Q-*` |
-| 満たさないと成立しない条件 | `meta/requirements/platform.toml` の `TR-PLT-*` |
+| 観察できた事実 | `meta/knowledge/evidence/EVID-UX-*` |
+| 選んだこと | `meta/knowledge/decisions/DEC-PLT-*` |
+| 決まっていないこと | `meta/knowledge/questions/Q-*` |
+| 満たさないと成立しない条件 | `meta/knowledge/requirements/platform.toml` の `TR-PLT-*` |
 | 背景・意図・調査の説明 | `docs/reports/ux/` |
 
 番号の取り方と meta の作法は `meta/README.md`。
@@ -132,7 +132,7 @@ Phase 4 に残っていた余白とリズム、モーションの規定はここ
 画面と部品は作り直した。 `ui/src/` を空にしてから、`docs/reports/ux/canvas` のアートボードと
 [direction.md](direction.md) に従って組み直してある。部品 36 件、すべてに story がある。
 
-**FSL は据え置いた。** 画面構造の変更は `specs/` の状態機械に触っていない——
+**FSL は据え置いた。** 画面構造の変更は `meta/specs/` の状態機械に触っていない——
 縦切り（録音 → テイク確定 → 完成 → ZIP）の状態も遷移も変えておらず、変わったのは
 それをどの面で見せるかだけ。`fslc chain` は通ったまま。
 

@@ -4,7 +4,7 @@
 -- 孤児はこの予定を持つので、どの行・どの収録セッションの録音かを推し量らずに示せる。
 CREATE TABLE capture_intents (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- 録音1回の識別子。 画面へ返す CaptureId（specs/application/schema/shared.graphql）。
+    -- 録音1回の識別子。 画面へ返す CaptureId（meta/specs/application/schema/shared.graphql）。
     capture_id  TEXT    NOT NULL UNIQUE,
     -- 行への外部キーを張らない。 張ると、ファイルを持たずに閉じた予定が残っている行を
     -- 組み直し（DEC-RCL-016）で消せなくなる。 開いている予定の行は、組み直しの側が

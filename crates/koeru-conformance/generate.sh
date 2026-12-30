@@ -45,4 +45,4 @@ generate() {
   return "$differs"
 }
 
-generate specs/requirements/project-lifecycle.fsl project_lifecycle
+generate meta/specs/requirements/project-lifecycle.fsl project_lifecycle

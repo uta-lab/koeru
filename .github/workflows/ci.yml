@@ -219,13 +219,13 @@ jobs:
         run: fslc --version
       # ID 規約と edition の診断。仕様そのものの検査ではない。
       - name: fslc lint
-        run: fslc lint specs/ --project specs/fsl-project.toml
+        run: fslc lint meta/specs/ --project meta/specs/fsl-project.toml
       # manifest 1つにつき層ごと1仕様なので、スコープごとに chain を回す。
       # 層が1つでも落ちれば exit 1 になる（実際に落ちることを確認済み）。
       - name: fslc chain
         run: |
           set -euo pipefail
-          for m in specs/fsl-*.toml; do
+          for m in meta/specs/fsl-*.toml; do
             echo "== $m"
             fslc chain "$m"
           done
