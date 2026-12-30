@@ -12,7 +12,7 @@ crates/koeru-app/ui/*.tsbuildinfo
 # Tauri が生成する
 crates/koeru-app/gen/
 
-# Nix / direnv（`DEC-PLT-033`）
+# Nix / direnv（`DEC-EPMMM5`）
 .direnv/
 result
 result-*

@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-3BS0RX'
+title = '再自動推定に対する手動編集の保護'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-3JFQPK',
+  'REQ-9MW87V',
+]
+formalized_as = [
+  'INV-7GK2P2',
+]
+statement = '自動推定を再実行したとき、由来が「手動編集」または確認状態が「確認済み」の境界は上書きしない。上書きするかを実行前に選べるが既定は保護する。保護した件数と上書きした件数を実行後に表示する'

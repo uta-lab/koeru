@@ -13,7 +13,7 @@ type CardSkeletonProps = {
  * 待っている間に画面が飛ばない（`async-suspense-boundaries`）。
  *
  * 待ちは `role="status"` で伝える。 [`Breath`] 自身は `aria-hidden` なので、
- * 画面を見ていない人にはここの文言だけが届く（`TR-PLT-29`）。
+ * 画面を見ていない人にはここの文言だけが届く（`REQ-E65GR8`）。
  */
 export const CardSkeleton = ({ title }: CardSkeletonProps) => (
   <Card title={title}>

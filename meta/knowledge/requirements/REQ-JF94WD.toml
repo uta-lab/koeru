@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-JF94WD'
+title = 'prefix.map の生成と編集'
+confidence = 'Fact'
+depends_on = [
+  'REQ-HE7ZJ4',
+]
+statement = 'prefix.map を KOERU が生成し編集できる。書式は「音階名 TAB 接頭辞 TAB 接尾辞」のタブ区切りで1行1音階、G9 から C-1 までの 128 音階（MIDI 0〜127、DEC-Q5WJYJ）すべての行を出力する（空の音階も空欄で行を出す）。編集 UI は音階の範囲を指定してまとめて割り当てられる。文字コードは音源の他のテキストファイルと同一にする'
+notes = [
+  '全音階の行を出すのが必須かどうかは、OpenUtau のテストデータからの推定。UTAU 本体が不足行をどう扱うかは未確認',
+  'OpenUtau は C1〜B7（MIDI 24〜107）の外の行を読まない。 UTAU 本体が 84 行の外をどう扱うかは未確認（DEC-Q5WJYJ）',
+]

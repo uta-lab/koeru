@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-E923SW'
+title = '合成のキャンセル'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-A6W13F',
+]
+formalized_as = [
+  'OBL-F0BXNV',
+  'ACC-M53CYX',
+]
+statement = '試唱の停止操作、課題曲の切り替え、次の録音の開始のいずれかで、進行中の合成を 200 ms 以内に中断できる。中断済みフレーズの部分結果は破棄し、キャッシュへ書き込まない。'

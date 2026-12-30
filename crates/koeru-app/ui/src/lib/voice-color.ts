@@ -3,13 +3,13 @@ import type { CSSProperties } from "react";
 import type { VoiceView, ImageColor as WireImageColor } from "~/lib/ipc";
 
 /*
- * 声の色を、面ごとに組み立てて CSS へ渡す（`DEC-PLT-027`）。
+ * 声の色を、面ごとに組み立てて CSS へ渡す（`DEC-V1HS9G`）。
  *
  * # Rust が返すのは位置だけ
  *
  * 色相（度）と、彩度・明度の 0〜1 の位置。 幅は面が決める——暗い面と明るい面で
  * 同じ明度を使うと片方で地に沈むし（環は非テキストの図なので 3:1 が要る、
- * `TR-PLT-28`）、明るい面で sRGB に収まる彩度は暗い面より狭い。
+ * `REQ-5AXVRG`）、明るい面で sRGB に収まる彩度は暗い面より狭い。
  *
  * # 幅をここに置く理由
  *
@@ -21,9 +21,9 @@ import type { VoiceView, ImageColor as WireImageColor } from "~/lib/ipc";
  * 以前は全色相で一律の上限（明 0.072 / 暗 0.10）だった。 いちばん狭い色相
  * （210 度付近）に合わせた値なので、そこは正しい——**明るい面では
  * それが灰色に見える彩度で、6音源を並べても色の違いがほとんど読めなかった**
- * （`EVID-PLT-002`）。
+ * （`EVID-H06NNJ`）。
  *
- * 彩度の下端も上限への比で持つ（`DEC-PLT-069`）。 絶対値で持っていたときは、
+ * 彩度の下端も上限への比で持つ（`DEC-W0WJQA`）。 絶対値で持っていたときは、
  * 位置が低い声だけ灰色へ寄り、イメージカラーの隣でくすんで見えた。
  *
  * # 両方の面ぶんを渡す
@@ -39,7 +39,7 @@ import type { VoiceView, ImageColor as WireImageColor } from "~/lib/ipc";
  *
  * # 本人が選んだイメージカラーが勝つ
  *
- * 11色の対応は `DEC-PLT-069`。 値は `globals.css` が明暗2つで持ち、帯は通らない。
+ * 11色の対応は `DEC-W0WJQA`。 値は `globals.css` が明暗2つで持ち、帯は通らない。
  */
 
 /** 明度の幅。 */
@@ -49,7 +49,7 @@ type Band = { lightnessLo: number; lightnessHi: number };
  * 面ごとの明度の幅。
  *
  * イメージカラーの11色と並べて同じ強さに見え、同じ色で環も塗りも字も描ける幅
- * （`DEC-PLT-069`）。 `surface-2` までの面に字として載せても、`voice-ink` を
+ * （`DEC-W0WJQA`）。 `surface-2` までの面に字として載せても、`voice-ink` を
  * 載せても 4.5:1 に届く。測っているのは `styles/palette.story.tsx`。
  */
 const BANDS = {
@@ -85,7 +85,7 @@ export const imageColorFromWire = (wire: WireImageColor | null): ImageColor | nu
 export const imageColorToWire = (color: ImageColor | null): WireImageColor | null =>
   color === null ? null : (color.toUpperCase() as Uppercase<ImageColor>);
 
-/** 11色の名前（`DEC-PLT-069` の表）。 色だけで言わない（`TR-PLT-28`）。 */
+/** 11色の名前（`DEC-W0WJQA` の表）。 色だけで言わない（`REQ-5AXVRG`）。 */
 export const IMAGE_COLOR_NAMES: Record<ImageColor, string> = {
   lime: "グリーン",
   green: "エメラルド",

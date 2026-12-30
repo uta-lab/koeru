@@ -4,7 +4,7 @@ import { Icon } from "~/components/icon";
 import type { RowStatus } from "~/components/status-mark";
 import { tv } from "~/lib/tv";
 
-/** 曲の状態（`TR-RCL-19`）。 「あと N 行」の N は `rows` が持つ。 */
+/** 曲の状態（`REQ-TX88WX`）。 「あと N 行」の N は `rows` が持つ。 */
 export type SidebarSongState =
   | { status: "ready" }
   | { status: "fallback" }

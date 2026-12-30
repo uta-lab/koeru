@@ -11,7 +11,7 @@ description = "KOERU の意味の kernel。素材と要求の解決、録音リ�
 [lints]
 workspace = true
 
-# 入出力・SQLite・画面・native を持ち込まない（DEC-PLT-034）。 M6 では同じ規則を
+# 入出力・SQLite・画面・native を持ち込まない（DEC-PN82FW）。 M6 では同じ規則を
 # WASM でも呼ぶので、足す依存はその両方で組み立つものに限る。 `tests/purity.rs` が見る。
 [dependencies]
 koeru-failure = { path = "../koeru-failure" }
@@ -19,5 +19,5 @@ koeru-failure = { path = "../koeru-failure" }
 sha2.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-# 綴りを比べる前に NFC へ揃える（TR-PKG-48）。
+# 綴りを比べる前に NFC へ揃える（REQ-KDPNQ7）。
 unicode-normalization.workspace = true

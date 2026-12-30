@@ -1,4 +1,4 @@
-//! 自動原音設定の実行時ランタイム境界を確かめる（`TR-ALN-01`）。
+//! 自動原音設定の実行時ランタイム境界を確かめる（`REQ-VX9NCN`）。
 //!
 //! > 自動原音設定の実行経路に Python インタプリタ、conda 環境、外部データベースサーバ、
 //! > 常駐する別プロセス、ユーザーによる追加インストールを一切含めない。
@@ -14,7 +14,7 @@
 //!
 //! MFA 3.0 は Kaldi のバイナリを呼ぶ方式をやめ、共有ライブラリを直接呼ぶ形になった。
 //! KOERU が使うのはモデル（CC BY 4.0）と Kaldi（Apache-2.0）だけで、
-//! MFA というアプリケーションは同梱しない（`TR-ALN-05`, `DEC-ALN-008`）。
+//! MFA というアプリケーションは同梱しない（`REQ-BD6SHY`, `DEC-5G2CEN`）。
 
 // 実機ハーネスなので `println!` を通す。 ここは人が読む出力で、
 // 走らせた本人が数値を見て判断する。`tracing` へ出すと、
@@ -23,7 +23,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// 実行経路に含めてはいけないもの（`TR-ALN-01`）。
+/// 実行経路に含めてはいけないもの（`REQ-VX9NCN`）。
 const FORBIDDEN_RUNTIME: [(&str, &str); 6] = [
     ("python", "Python インタプリタ"),
     ("conda", "conda 環境"),
@@ -40,19 +40,19 @@ fn crate_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// 依存に Python バインディングも HTTP クライアントも無い（`TR-ALN-01`）。
+/// 依存に Python バインディングも HTTP クライアントも無い（`REQ-VX9NCN`）。
 #[test]
 fn 依存に外部ランタイムが無い() {
     let text = std::fs::read_to_string(crate_root().join("Cargo.toml")).expect("読めること");
     for name in FORBIDDEN_CRATES {
         assert!(
             !text.contains(name),
-            "koeru-align が `{name}` を引いている（TR-ALN-01）"
+            "koeru-align が `{name}` を引いている（REQ-VX9NCN）"
         );
     }
 }
 
-/// 自前のコードが外部プロセスを起動しない（`TR-ALN-01`）。
+/// 自前のコードが外部プロセスを起動しない（`REQ-VX9NCN`）。
 ///
 /// `vendor/` は見ない——上流の Kaldi には使わないツールも入っている。
 /// 見るのは KOERU が書いた部分（`src/`、`shim/`、`build.rs`）。
@@ -70,7 +70,7 @@ fn 自前のコードが外部プロセスを起動しない() {
             ] {
                 assert!(
                     !text.contains(pat),
-                    "{} が `{pat}` を含む（TR-ALN-01）",
+                    "{} が `{pat}` を含む（REQ-VX9NCN）",
                     path.display()
                 );
             }
@@ -78,7 +78,7 @@ fn 自前のコードが外部プロセスを起動しない() {
             for pat in ["system(", "popen(", "fork(", "execv"] {
                 assert!(
                     !text.contains(pat),
-                    "{} が `{pat}` を含む（TR-ALN-01）",
+                    "{} が `{pat}` を含む（REQ-VX9NCN）",
                     path.display()
                 );
             }
@@ -88,7 +88,7 @@ fn 自前のコードが外部プロセスを起動しない() {
     println!("  {checked} ファイルを見た");
 }
 
-/// 同梱物の名前に Python / conda / DB サーバが出てこない（`TR-ALN-01`）。
+/// 同梱物の名前に Python / conda / DB サーバが出てこない（`REQ-VX9NCN`）。
 ///
 /// `build.rs` が何を組むかは `MODULES` に列挙してある。
 /// そこへ外部ランタイムが紛れ込んだら落ちる。
@@ -99,12 +99,12 @@ fn ビルドが外部ランタイムを引かない() {
     for (needle, what) in FORBIDDEN_RUNTIME {
         assert!(
             !lower.contains(needle),
-            "build.rs が {what}（`{needle}`）に触れている（TR-ALN-01）"
+            "build.rs が {what}（`{needle}`）に触れている（REQ-VX9NCN）"
         );
     }
 }
 
-/// モデルと辞書は同梱物から読む。実行時に取りに行かない（`TR-ALN-01`, `TR-PLT-19`）。
+/// モデルと辞書は同梱物から読む。実行時に取りに行かない（`REQ-VX9NCN`, `REQ-RW7E51`）。
 ///
 /// 音素セットと仮名辞書は `include_str!` でコンパイル時に埋め込んである。
 /// URL を組み立ててどこかへ取りに行く経路が無いことを見る。
@@ -119,7 +119,7 @@ fn 実行時に何も取りに行かない() {
                     line.trim_start().starts_with("//") || line.trim_start().starts_with("/*");
                 assert!(
                     is_doc || !line.contains(pat),
-                    "{} のコードに URL がある: {line}（TR-ALN-01）",
+                    "{} のコードに URL がある: {line}（REQ-VX9NCN）",
                     path.display()
                 );
             }
@@ -127,7 +127,7 @@ fn 実行時に何も取りに行かない() {
     });
 }
 
-/// 同梱のリソースが揃っている（`TR-ALN-01` の「追加取得なしに全方式の推定が動作する」）。
+/// 同梱のリソースが揃っている（`REQ-VX9NCN` の「追加取得なしに全方式の推定が動作する」）。
 #[test]
 fn 同梱のリソースが揃っている() {
     let res = crate_root().join("resources");
@@ -137,14 +137,14 @@ fn 同梱のリソースが揃っている() {
         "presets.toml",
         "models.toml",
     ] {
-        assert!(res.join(name).is_file(), "{name} が無い（TR-ALN-01）");
+        assert!(res.join(name).is_file(), "{name} が無い（REQ-VX9NCN）");
     }
 
-    // 辞書は音素セットの中だけを使う（`TR-ALN-07`）。
+    // 辞書は音素セットの中だけを使う（`REQ-0B3MRE`）。
     assert_eq!(koeru_align::phoneme::phone_count(), 86);
     assert_eq!(koeru_align::phoneme::reading_count(), 144);
 
-    // 規約プリセットが方式ごとに揃っている（`TR-ALN-23`）。
+    // 規約プリセットが方式ごとに揃っている（`REQ-FRFKX4`）。
     for m in [
         koeru_model::alias::Method::Single,
         koeru_model::alias::Method::Sequential,
@@ -153,7 +153,7 @@ fn 同梱のリソースが揃っている() {
         assert!(koeru_align::preset::Preset::default_for(m).is_ok());
     }
 
-    // モデルの台帳が規律を満たしている（`TR-ALN-31`）。
+    // モデルの台帳が規律を満たしている（`REQ-PK0Y62`）。
     let models = koeru_align::ledger::models().expect("読める");
     koeru_align::ledger::check(&models).expect("規律を満たす");
 }

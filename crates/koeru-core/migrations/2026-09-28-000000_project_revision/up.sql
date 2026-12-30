@@ -1,11 +1,11 @@
--- project の版（DEC-PLT-043）。
+-- project の版（DEC-N1VRYK）。
 --
 -- 1行だけの表に、単調に増える整数を持つ。 書き手が呼び出しのたびに明示的に
 -- 進めるのではなく、既存の全表への AFTER トリガーが進める——書く場所を
 -- 足したときに進め忘れても、「全表にトリガーがある」ことを機械で確かめられる
 -- （crates/koeru-core/tests/read_snapshot.rs）。トリガーは1回の書き込みトランザクションの
 -- 中で複数の行を触りうるので、1回の操作で2以上進むことがある。値は等しいかだけを
--- 比べ、大小や差分を比較には使わない（specs/application/schema/shared.graphql の
+-- 比べ、大小や差分を比較には使わない（meta/specs/application/schema/shared.graphql の
 -- `Revision`）。
 CREATE TABLE project_revision (
   id    INTEGER PRIMARY KEY CHECK (id = 1),

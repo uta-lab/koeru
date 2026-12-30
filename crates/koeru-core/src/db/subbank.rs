@@ -1,10 +1,10 @@
-//! サブバンクの枠（`DEC-RCL-018`）。 行はちょうど1つの枠に属する。
+//! サブバンクの枠（`DEC-SN979J`）。 行はちょうど1つの枠に属する。
 //!
 //! 枠を足す・付け替える・並べ替える・担当音域を直す・消す手がここにある。 FSL の手との対応は
-//! `specs/requirements/project-lifecycle.fsl` の `add_subbank` / `remove_subbank`。
+//! `meta/specs/requirements/project-lifecycle.fsl` の `add_subbank` / `remove_subbank`。
 //!
 //! 予期できる断り（同じ組の枠がある、録ってある枠の方式を変えようとした、など）は失敗にせず
-//! [`SubbankRefusal`] の値で返す（`DEC-PLT-038`）。 断るときは何も書いていない。
+//! [`SubbankRefusal`] の値で返す（`DEC-F4THVT`）。 断るときは何も書いていない。
 
 use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
@@ -60,7 +60,7 @@ pub struct SubbankRecord {
     pub takes: usize,
 }
 
-/// 足す枠（`TR-RCL-28`）。 方式はプリセットが決める。
+/// 足す枠（`REQ-TWR4K4`）。 方式はプリセットが決める。
 #[derive(Debug, Clone, Copy)]
 pub struct NewSubbank<'a> {
     pub voice_color: Option<&'a VoiceColor>,
@@ -73,7 +73,7 @@ pub struct NewSubbank<'a> {
     pub rules: &'a crate::presamp::Rules,
 }
 
-/// 付け替え（`TR-RCL-30`）。 `None` の欄は変えない。
+/// 付け替え（`REQ-8HS7D5`）。 `None` の欄は変えない。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SubbankRevision<'a> {
     /// `Some(None)` で声色なしへ戻す。
@@ -94,17 +94,17 @@ pub struct PresetChange<'a> {
 /// 枠の手を断った理由。 断ったときは何も書いていない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SubbankRefusal {
-    /// 同じ声色・方式・収録音階の枠がもうある（`TR-RCL-28`）。
+    /// 同じ声色・方式・収録音階の枠がもうある（`REQ-TWR4K4`）。
     Conflict { existing: SubbankId },
     /// 指した枠が無い。
     UnknownSubbank,
-    /// 録ってある枠の方式は変えない（`TR-RCL-30`）。
+    /// 録ってある枠の方式は変えない（`REQ-8HS7D5`）。
     MethodLocked,
     /// その枠の行を録っている途中。
     Recording,
-    /// その枠の行に、本人がまだ採るか捨てるか決めていない復旧候補がある（`REQ-REC-007`）。
+    /// その枠の行に、本人がまだ採るか捨てるか決めていない復旧候補がある（`OBL-QS42WG`）。
     RecoveryPending,
-    /// 本人に示した、消えるテイクの数が今の数と違う（`TR-RCL-29`）。
+    /// 本人に示した、消えるテイクの数が今の数と違う（`REQ-H6WX9Q`）。
     TakesChanged { actual: usize },
     /// 並びが、すべての枠をちょうど1回ずつ持っていない。
     BadOrder,
@@ -166,12 +166,12 @@ fn insert_subbank(
         .order(subbanks::id.desc())
         .first(c)
         .map(SubbankId::new)?;
-    // 枠をすべて入れている配布物は、増えた枠も入れる（`TR-PKG-58`）。
+    // 枠をすべて入れている配布物は、増えた枠も入れる（`REQ-J4D5M9`）。
     super::shelf::join_covering(c, id)?;
     Ok(id)
 }
 
-/// 同じ声色・方式・収録音階の枠（`TR-RCL-28`）。 `except` は自分を除くため。
+/// 同じ声色・方式・収録音階の枠（`REQ-TWR4K4`）。 `except` は自分を除くため。
 fn find_same(
     c: &mut SqliteConnection,
     voice_color: Option<&VoiceColor>,
@@ -290,7 +290,7 @@ fn load(c: &mut SqliteConnection) -> Result<Vec<SubbankRecord>> {
         .collect()
 }
 
-/// 素材を探すときに見る枠の並び（`TR-RCL-20`, `DEC-RCL-018`）。 並びの順で。
+/// 素材を探すときに見る枠の並び（`REQ-MH6FCN`, `DEC-SN979J`）。 並びの順で。
 ///
 /// 件数は数えない。 解決の入口は枠の属性だけを要る。
 pub(super) fn cells(c: &mut SqliteConnection) -> Result<Cells> {
@@ -420,7 +420,7 @@ fn revise(
 }
 
 impl Ledger {
-    /// 枠を並びの順で（`TR-RCL-28`）。
+    /// 枠を並びの順で（`REQ-TWR4K4`）。
     ///
     /// # Errors
     ///
@@ -429,7 +429,7 @@ impl Ledger {
         load(&mut self.conn)
     }
 
-    /// 素材を探すときに見る枠の並び（`TR-RCL-20`）。 カバレッジ・歌えるか・試唱・書き出しが
+    /// 素材を探すときに見る枠の並び（`REQ-MH6FCN`）。 カバレッジ・歌えるか・試唱・書き出しが
     /// 同じこれを通る。
     ///
     /// # Errors
@@ -455,7 +455,7 @@ impl Ledger {
             .ok_or(LedgerError::UnknownRow)
     }
 
-    /// 枠の中で次に録る行（`TR-REC-18`）。 未録音のうち並び順が最も早いもの。
+    /// 枠の中で次に録る行（`REQ-VCSD03`）。 未録音のうち並び順が最も早いもの。
     ///
     /// [`Ledger::next_row`] の枠を絞った形で、同じく正準順の退避経路。
     /// 提示順は `Studio` が持つ。
@@ -476,7 +476,7 @@ impl Ledger {
 
     /// その音階を持つ枠のうち、並びの先頭のもの。 無ければ `None`。
     ///
-    /// 被覆を音階で数える手（詰め直し、`DEC-RCL-016`）が、行を入れる枠を選ぶのに使う。
+    /// 被覆を音階で数える手（詰め直し、`DEC-V4M7BS`）が、行を入れる枠を選ぶのに使う。
     /// 声色の違う枠が同じ音階を持つと、後ろの枠には入らない（被覆の鍵を枠へ移すまで）。
     ///
     /// # Errors
@@ -493,7 +493,7 @@ impl Ledger {
             .map_err(db("subbank_for_tone"))
     }
 
-    /// 枠の、まだ採用テイクの無い行を、録音リストの行の形で（`TR-RCL-09` の残り）。
+    /// 枠の、まだ採用テイクの無い行を、録音リストの行の形で（`REQ-859NB4` の残り）。
     /// 除外した行は入らない。
     ///
     /// # Errors
@@ -527,7 +527,7 @@ impl Ledger {
             .collect())
     }
 
-    /// 枠を足す（`TR-RCL-28`、FSL の `add_subbank`）。 足した枠は未収録から始まる。
+    /// 枠を足す（`REQ-TWR4K4`、FSL の `add_subbank`）。 足した枠は未収録から始まる。
     ///
     /// 枠と、その枠の録音リストの行を1つのトランザクションで入れる。
     ///
@@ -580,7 +580,7 @@ impl Ledger {
             .map_err(db("add_subbank"))
     }
 
-    /// 枠の声色・収録音階・方式プリセットを付け替える（`TR-RCL-30`）。
+    /// 枠の声色・収録音階・方式プリセットを付け替える（`REQ-8HS7D5`）。
     ///
     /// 収録音階を付け替えると、枠の行の音高も同じトランザクションで書き換える。 テイクも
     /// 音声も変えない。 方式プリセットを変えた未収録の枠は、録音リストを作り直す。
@@ -600,7 +600,7 @@ impl Ledger {
             .map_err(db("revise_subbank"))?
     }
 
-    /// 枠を並べ替える（`TR-RCL-28`）。 `order` はすべての枠を、ちょうど1回ずつ。
+    /// 枠を並べ替える（`REQ-TWR4K4`）。 `order` はすべての枠を、ちょうど1回ずつ。
     ///
     /// # Errors
     ///
@@ -628,9 +628,9 @@ impl Ledger {
             .map_err(db("reorder_subbanks"))
     }
 
-    /// 枠の担当音域を直す（`TR-RCL-31`）。 `None` で既定へ戻す。
+    /// 枠の担当音域を直す（`REQ-9TS7B7`）。 `None` で既定へ戻す。
     ///
-    /// 重なりも隙間も弾かない。 どの枠が歌うかの規則がまだ無い（`Q-RCL-005`）。
+    /// 重なりも隙間も弾かない。 どの枠が歌うかの規則がまだ無い（`Q-JE4KDK`）。
     ///
     /// # Errors
     ///
@@ -658,12 +658,12 @@ impl Ledger {
             .map_err(db("set_subbank_tone_range"))
     }
 
-    /// 枠を消す（`TR-RCL-29`、FSL の `remove_subbank`）。 その枠の行とテイクも消え、
-    /// ほかの枠は変わらない（`INV-RCL-102`）。
+    /// 枠を消す（`REQ-H6WX9Q`、FSL の `remove_subbank`）。 その枠の行とテイクも消え、
+    /// ほかの枠は変わらない（`INV-SS117D`）。
     ///
     /// `acknowledged_takes` は本人に示した、消えるテイクの数。 今の数と違えば断る。 その枠の
     /// 行を録っている途中か、復旧候補が残っていれば断る——候補を消したことにすると、
-    /// 本人が選んでいない候補が消える（`REQ-REC-007`）。
+    /// 本人が選んでいない候補が消える（`OBL-QS42WG`）。
     ///
     /// WAV は消さない。 [`RemovedSubbank::files`] を呼び出し側が消す。
     ///
@@ -839,7 +839,7 @@ mod tests {
         assert_eq!(subbanks[0].rows, list.len());
     }
 
-    /// 声色が違えば同じ音階・方式でも別の枠（`TR-RCL-28`）。 同じ組は断り、もうある枠を返す。
+    /// 声色が違えば同じ音階・方式でも別の枠（`REQ-TWR4K4`）。 同じ組は断り、もうある枠を返す。
     #[test]
     fn 同じ組の枠は足せず_声色が違えば足せる() {
         let (mut l, list, ids) = ledger();
@@ -896,7 +896,7 @@ mod tests {
         );
     }
 
-    /// 収録音階の付け替えは行の音高も一緒に変える。 テイクは残る（`TR-RCL-30`）。
+    /// 収録音階の付け替えは行の音高も一緒に変える。 テイクは残る（`REQ-8HS7D5`）。
     #[test]
     fn 音階を付け替えると行の音高も同じく変わる() {
         let (mut l, _, ids) = ledger();
@@ -929,7 +929,7 @@ mod tests {
         );
     }
 
-    /// 録ってある枠の方式は変えない。 未収録の枠は変えられ、録音リストを作り直す（`TR-RCL-30`）。
+    /// 録ってある枠の方式は変えない。 未収録の枠は変えられ、録音リストを作り直す（`REQ-8HS7D5`）。
     #[test]
     fn 録ってある枠の方式は変えられず_未収録なら作り直す() {
         let (mut l, _, ids) = ledger();
@@ -1008,8 +1008,8 @@ mod tests {
         );
     }
 
-    /// 消すと、その枠の行とテイクが消え、ほかの枠は変わらない（`INV-RCL-102`）。
-    /// 示したテイクの数が違えば断る（`TR-RCL-29`）。
+    /// 消すと、その枠の行とテイクが消え、ほかの枠は変わらない（`INV-SS117D`）。
+    /// 示したテイクの数が違えば断る（`REQ-H6WX9Q`）。
     #[test]
     fn 枠を消すとその枠の行とテイクだけが消える() {
         let (mut l, _, ids) = ledger();
@@ -1041,7 +1041,7 @@ mod tests {
         );
     }
 
-    /// 録っている途中の枠と、復旧候補が残る枠は消せない（`REQ-REC-007`）。
+    /// 録っている途中の枠と、復旧候補が残る枠は消せない（`OBL-QS42WG`）。
     #[test]
     fn 録音中と復旧候補の残る枠は消せない() {
         let (mut l, _, ids) = ledger();

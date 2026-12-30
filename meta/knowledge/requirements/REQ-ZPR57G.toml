@@ -1,0 +1,14 @@
+schema = 'requirement'
+id = 'REQ-ZPR57G'
+title = '生成した ZIP を読み戻して検証する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-ZX1AJV',
+  'REQ-B5ZJ2X',
+]
+formalized_as = [
+  'OBL-1MTJD6',
+  'INV-A8G31S',
+  'ACC-33TBZB',
+]
+statement = 'ZIP 生成の直後に生成した ZIP を自前で読み戻し、(1) エントリ名の符号化が指定どおりか、(2) EFS フラグの状態が指定どおりか、(3) 階層が単層構造か、(4) 必須ファイルが存在するか、(5) テキストが指定符号化で再デコードできて内部モデルと一致するか、を検査する。1つでも不一致なら書き出しを失敗として扱い ZIP を残さない'

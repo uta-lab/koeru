@@ -1,4 +1,4 @@
-//! 取り込んだ `oto.ini` を無損失で持つ（`TR-EDT-39`）。
+//! 取り込んだ `oto.ini` を無損失で持つ（`REQ-HAKV06`）。
 //!
 //! 行ごとに原文のバイト列を持ち、編集していない行はそのバイト列のまま書き戻す。
 //! 文字列から作り直さない。 **CP932 には同じ字に2つの符号がある**（NEC 特殊文字の
@@ -6,10 +6,10 @@
 //! 書き直すと、字は同じでもバイトが変わる。
 //!
 //! 行の終わり（CRLF / LF / CR）も行ごとに持つ。 最後の行が改行で終わっていないこと、
-//! UTF-8 の BOM、`#Charset:` の宣言の行（`TR-EDT-38`）もそのまま残る。
+//! UTF-8 の BOM、`#Charset:` の宣言の行（`REQ-HE7ZJ4`）もそのまま残る。
 //!
 //! 編集した行も、触っていない欄は原文の綴りのまま書く。 `80` を `80.000` に揃えない。
-//! 変えた欄だけを小数第3位までで書く（`TR-ALN-21`）。 ただし編集した行は文字列から
+//! 変えた欄だけを小数第3位までで書く（`REQ-6H4HS6`）。 ただし編集した行は文字列から
 //! 符号化し直すので、その行に限っては同じ字の別の符号が正規の符号に変わる。
 
 use super::{IniError, num};
@@ -101,7 +101,7 @@ impl Entry {
         &self.alias
     }
 
-    /// 欄の値。 空欄は `None` で、`0` の欄とは区別する（`TR-EDT-39`）。
+    /// 欄の値。 空欄は `None` で、`0` の欄とは区別する（`REQ-HAKV06`）。
     #[must_use]
     pub fn get(&self, field: Field) -> Option<f64> {
         self.slots[field.index()].value
@@ -220,7 +220,7 @@ pub enum LineKind {
     /// 5つの欄の原文を持つぶん、ほかの変種より1桁大きい。 空行やコメントが同じ大きさを
     /// 取らないよう箱に入れる。
     Entry(Box<Entry>),
-    /// 解釈できない行。 原文のまま持ち、同じ位置へ書き戻す（`TR-EDT-39`）。
+    /// 解釈できない行。 原文のまま持ち、同じ位置へ書き戻す（`REQ-HAKV06`）。
     Uninterpretable(String),
 }
 
@@ -250,7 +250,7 @@ impl Line {
     }
 }
 
-/// 取り込んだ `oto.ini` の全体（`TR-EDT-39`）。
+/// 取り込んだ `oto.ini` の全体（`REQ-HAKV06`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
     encoding: TextEncoding,
@@ -259,11 +259,11 @@ pub struct Document {
 }
 
 impl Document {
-    /// バイト列を読む。 符号化は呼び出し側が決める（`TR-EDT-38` は判定を本人が
+    /// バイト列を読む。 符号化は呼び出し側が決める（`REQ-HE7ZJ4` は判定を本人が
     /// 上書きできることを求めている）。
     ///
     /// 1行でも指定した符号化で読めなければ失敗させる。 その行だけを原文のまま
-    /// 残すと、符号化の判定を誤ったまま黙って読み進める（`TR-EDT-38`）。
+    /// 残すと、符号化の判定を誤ったまま黙って読み進める（`REQ-HE7ZJ4`）。
     ///
     /// # Errors
     ///
@@ -327,7 +327,7 @@ impl Document {
         self.bom
     }
 
-    /// 1行目の `#Charset:` が宣言している名前（`TR-EDT-38`）。
+    /// 1行目の `#Charset:` が宣言している名前（`REQ-HE7ZJ4`）。
     #[must_use]
     pub fn charset_declaration(&self) -> Option<&str> {
         match &self.lines.first()?.kind {
@@ -429,7 +429,7 @@ mod tests {
         }
     }
 
-    /// 空欄と `0` を区別する（`TR-EDT-39`）。 空白だけの欄も空欄。
+    /// 空欄と `0` を区別する（`REQ-HAKV06`）。 空白だけの欄も空欄。
     #[test]
     fn 空欄と_0_を区別する() {
         let e = Entry::parse("a.wav=,0,, ,-0,").expect("読める");

@@ -5,20 +5,20 @@ import type { NoteView } from "~/lib/ipc";
 import { cx } from "~/lib/tv";
 
 type SongRangeProps = {
-  /** 曲のノート列（`TR-RCL-12`）。 */
+  /** 曲のノート列（`REQ-HY9FJS`）。 */
   notes: readonly NoteView[];
-  /** 選んだ範囲で録音リストを詰め直す（`TR-RCL-16`）。 */
+  /** 選んだ範囲で録音リストを詰め直す（`REQ-3C7JZY`）。 */
   onRepack: (ranges: { from: number; to: number }[]) => void;
   /** 詰め直している最中か。 */
   building: boolean;
 };
 
 /**
- * 歌いたいところを選ぶ（`TR-RCL-12`, `TR-RCL-16`）。
+ * 歌いたいところを選ぶ（`REQ-HY9FJS`, `REQ-3C7JZY`）。
  *
  * > ファイル全体だけでなく、任意のノート群を選んで目標にできる（サビだけ、など）
  *
- * 選んだところを歌えるようにする行を、その場で組み直す（`DEC-RCL-011`）。
+ * 選んだところを歌えるようにする行を、その場で組み直す（`DEC-1PBZ93`）。
  * **フルリストから行を選ぶのではない。** 行の途中でやめられないので、
  * 部分集合だと読む量が跳ね上がる。
  *

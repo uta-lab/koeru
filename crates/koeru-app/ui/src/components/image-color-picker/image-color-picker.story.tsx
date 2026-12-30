@@ -43,7 +43,7 @@ export const 声から: Story = {
   },
 };
 
-/** 選んでいる色をもう一度押すと、声から作る色へ戻る（`DEC-PLT-065`）。 */
+/** 選んでいる色をもう一度押すと、声から作る色へ戻る（`DEC-DE1SN0`）。 */
 export const 選んで戻す: Story = {
   args: { value: "teal" },
   play: async ({ args, canvasElement }) => {

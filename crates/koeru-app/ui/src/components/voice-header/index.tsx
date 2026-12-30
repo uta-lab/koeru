@@ -2,7 +2,7 @@ import { Button } from "~/components/button";
 import { methodLabel } from "~/lib/labels";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
-/** 音源の面の切り替え。工程の動詞にしない（`DEC-PLT-024`）。 */
+/** 音源の面の切り替え。工程の動詞にしない（`DEC-M2SG2E`）。 */
 export const VOICE_TABS = [
   { id: "sound", label: "音" },
   { id: "songs", label: "曲" },
@@ -15,7 +15,7 @@ export type VoiceTab = (typeof VOICE_TABS)[number]["id"];
 type VoiceHeaderProps = {
   name: string;
   method: string | null;
-  /** いま何で録っているか。1行だけ（`DEC-PLT-024`）。 */
+  /** いま何で録っているか。1行だけ（`DEC-M2SG2E`）。 */
   deviceName: string | null;
   tab: VoiceTab;
   onTab: (tab: VoiceTab) => void;
@@ -25,7 +25,7 @@ type VoiceHeaderProps = {
 /**
  * 音源の面の帯。
  *
- * 面はオブジェクトで切る（`DEC-PLT-024`）。 「収録 / 整える / 手渡す」に
+ * 面はオブジェクトで切る（`DEC-M2SG2E`）。 「収録 / 整える / 手渡す」に
  * しない——工程で切ると、対象は同じでも「3つの段階を通過する」という
  * 読み方が残り、既存ツールの分断を製品の内側で作り直すことになる。
  *

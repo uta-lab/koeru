@@ -1,4 +1,4 @@
-//! phonemizer の綴りを固定する（`TR-SYN-12`, `DEC-SYN-010` の層A）。
+//! phonemizer の綴りを固定する（`REQ-AQPB3Q`, `DEC-34S7W5` の層A）。
 //!
 //! # 何を固定するのか
 //!
@@ -22,11 +22,11 @@
 //! **1つの音源に3方式ぶんの綴りを入れて、3方式ぶんの答えを期待していた。**
 //! 同じ音符を3度食わせて3つの違う答えを待つ形で、**原理的に埋まらない。**
 //! 方式ごとに音源を分けて、その方式の oto だけを置けば、あちらの候補落としが
-//! その方式の綴りへ収束する（`DEC-SYN-010`）。
+//! その方式の綴りへ収束する（`DEC-34S7W5`）。
 //!
 //! # なぜ固定するのか
 //!
-//! 綴りは3箇所を通る——カバレッジ判定、書き出し、試唱（`TR-SYN-36`）。
+//! 綴りは3箇所を通る——カバレッジ判定、書き出し、試唱（`REQ-7JKQW6`）。
 //! 定義が1つでも、出る綴りが変わったことに気づける形が別に要る。
 //! **ここが変わる差分は、配布した音源の互換性が変わる差分。**
 
@@ -36,7 +36,7 @@ use koeru_core::alias::Method;
 use koeru_core::inventory::UnitSet;
 use koeru_core::presamp;
 
-/// 固定する音符の並び（`TR-SYN-12`）。
+/// 固定する音符の並び（`REQ-AQPB3Q`）。
 ///
 /// 網羅ではない。 層A の全数検査は `presamp` の単体試験が持つ。
 /// ここは**層B が実際に OpenUtau へ食わせる入力**なので、音素クラスを
@@ -71,7 +71,7 @@ fn fixture_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/phonemizer-parity")
 }
 
-/// その方式の期待値（`TR-SYN-12`）。
+/// その方式の期待値（`REQ-AQPB3Q`）。
 ///
 /// タブ区切り。 直前の歌詞・歌詞・綴り。 空欄は `-`——
 /// 空文字のままだと、列がずれているのか空なのかが目で読めない。
@@ -117,7 +117,7 @@ fn fixed_bytes(rel: &str, body: &[u8]) {
     );
 }
 
-/// oto が指す WAV（`DEC-SYN-010` の層B）。
+/// oto が指す WAV（`DEC-34S7W5` の層B）。
 ///
 /// **無いと oto が1件も残らない。** OpenUtau は音源を読むときに各 oto の
 /// WAV の在処を確かめ、無いものを「Sound file missing」として落とす
@@ -125,7 +125,7 @@ fn fixed_bytes(rel: &str, body: &[u8]) {
 /// **踏んだ。**
 ///
 /// 中身は見られない。 綴りを決めるのに波形は要らないので、
-/// 44100 Hz / 16 bit / 1ch（`TR-PKG-20`）の最小の1本を置く。
+/// 44100 Hz / 16 bit / 1ch（`REQ-EN4WFF`）の最小の1本を置く。
 fn parity_wav() -> Vec<u8> {
     // 1標本だけ。無音。
     const DATA: [u8; 2] = [0, 0];
@@ -147,7 +147,7 @@ fn parity_wav() -> Vec<u8> {
     out
 }
 
-/// その方式の音源が持つ `oto.ini`（`DEC-SYN-010` の層B）。
+/// その方式の音源が持つ `oto.ini`（`DEC-34S7W5` の層B）。
 ///
 /// **その方式が出しうる候補を全部置く。** OpenUtau は「その綴りの oto があるか」で
 /// 候補を落としていくので、先頭の候補だけを置くと、あちらは選ぶ余地を持たない
@@ -168,7 +168,7 @@ fn oto_ini(rules: &presamp::Rules, method: Method) -> String {
             aliases.extend(rules.candidates(method, u.kana, Some(v)));
         }
     }
-    // 渡りと語尾は CVVC だけが持つ（`TR-RCL-05`）。
+    // 渡りと語尾は CVVC だけが持つ（`REQ-2THZ3S`）。
     if method == Method::Cvvc {
         for c in koeru_core::inventory::consonants(UnitSet::Core) {
             for v in &vowels {
@@ -188,16 +188,16 @@ fn oto_ini(rules: &presamp::Rules, method: Method) -> String {
     out
 }
 
-/// 方式ごとに音源一式を固定する（`DEC-SYN-010` の層B）。
+/// 方式ごとに音源一式を固定する（`DEC-34S7W5` の層B）。
 ///
 /// CI がこのディレクトリをそのまま OpenUtau へ渡す。 `character.txt` は
 /// `VoicebankLoader` が音源として認めるために要る最小限。
 ///
-/// `presamp.ini` は3つとも同じ中身。 表は方式で変わらない（`TR-RCL-24`）が、
+/// `presamp.ini` は3つとも同じ中身。 表は方式で変わらない（`REQ-VTHXG3`）が、
 /// **音源はそれぞれ自分の表を持っていなければならない**——OpenUtau が読むのは
 /// 開いた音源の中の1枚で、隣の音源を見には行かない。
 ///
-/// `character.yaml` は文字コードを名乗るために要る（`TR-PKG-13`）。
+/// `character.yaml` は文字コードを名乗るために要る（`REQ-AHWPJ5`）。
 /// **無いと classic の既定（Shift-JIS）で読まれる。** ここの綴りは UTF-8 で
 /// 置いてあるので、名乗らないと全部の綴りが化けて1つも当たらない。
 #[test]
@@ -220,7 +220,7 @@ fn 方式ごとの突合用音源を固定する() {
     }
 }
 
-/// 方式ごとの音源が、綴りを混ぜていない（`DEC-SYN-010`）。
+/// 方式ごとの音源が、綴りを混ぜていない（`DEC-34S7W5`）。
 ///
 /// **混ぜていた。** 1つの音源に3方式ぶんの綴りを入れて、同じ音符から
 /// 3つの違う答えを待っていた。ここが崩れると、層B は「何を確かめているのか」を
@@ -246,7 +246,7 @@ fn 方式ごとの音源は他の方式の綴りを持たない() {
     // 連続音の音源は、語頭と渡り先の両方を持つ。
     assert!(sequential.contains("- か"));
     assert!(sequential.contains("a か"));
-    // 渡りと語尾は CVVC だけ（`TR-RCL-05`）。
+    // 渡りと語尾は CVVC だけ（`REQ-2THZ3S`）。
     assert!(
         !sequential.iter().any(|a| a == "a k"),
         "連続音に VC は要らない"
@@ -254,7 +254,7 @@ fn 方式ごとの音源は他の方式の綴りを持たない() {
     assert!(mine(Method::Cvvc).contains("a k"), "CVVC は VC を持つ");
 }
 
-/// 書き出した表から同じ綴りが出る（`DEC-SYN-010` の層A）。
+/// 書き出した表から同じ綴りが出る（`DEC-34S7W5` の層A）。
 ///
 /// **往復を見る。** 表を書けても、その表から同じ綴りが出なければ、
 /// 受け取った側（OpenUtau）は別の綴りを作る。

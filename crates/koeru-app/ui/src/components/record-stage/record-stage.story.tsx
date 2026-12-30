@@ -140,7 +140,7 @@ export const 録音中: Story = {
   },
 };
 
-/** 確定させている。 録る的は押させない（`TR-REC-42`）。 */
+/** 確定させている。 録る的は押させない（`REQ-F5HF3B`）。 */
 export const 確かめている: Story = {
   args: { phase: "settling" },
   play: async ({ canvasElement }) => {
@@ -158,7 +158,7 @@ export const 確定後: Story = {
   play: async ({ canvasElement, args }) => {
     const c = within(canvasElement);
     await expect(await c.findByRole("img", { name: "入力の波形。ちょい弱め" })).toBeVisible();
-    // F0 の名前は音名で言う（`TR-REC-25`）。 Hz を出さない。
+    // F0 の名前は音名で言う（`REQ-RBX08S`）。 Hz を出さない。
     await expect(c.getByRole("img", { name: "音高の記録。 中央は A3" })).toBeVisible();
     await userEvent.click(c.getByRole("button", { name: "再生" }));
     await expect(args.onPlay).toHaveBeenCalledOnce();

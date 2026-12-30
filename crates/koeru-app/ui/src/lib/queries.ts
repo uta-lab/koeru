@@ -37,7 +37,7 @@ export const projectsQuery = () =>
  * プロジェクトを開く。
  *
  * 台帳の鍵の下に置かない。 `open_project` は収録セッションを1つ
- * 始め直す（`TR-REC-30`）ので、テイクが確定するたびに呼ぶと
+ * 始め直す（`REQ-RJ3JMN`）ので、テイクが確定するたびに呼ぶと
  * セッションが録音の途中で切り替わる。開くのは画面が出るとき1回だけ。
  *
  * **画面が出るたびに必ず走らせる。** Rust 側は「いま開いている音源」を
@@ -64,7 +64,7 @@ export const progressQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "progress"], queryFn: () => api.progress() });
 
 /**
- * 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-SYN-013`）。
+ * 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
  *
  * 台帳の鍵の下に置かない。 テイクを録っても変わらず、変わるのは本人が閉じたときだけ。
  * 開いたあとでなければ読めない（[`openProjectQuery`] の内側に置く）。
@@ -73,19 +73,19 @@ export const presampNoticeQuery = (id: string) =>
   queryOptions({ queryKey: ["presamp-notice", id], queryFn: () => api.presampNotice() });
 
 /**
- * 開いている音源の環と色（`DEC-PLT-025`、`DEC-PLT-027`）。
+ * 開いている音源の環と色（`DEC-ZKQGJ0`、`DEC-V1HS9G`）。
  *
  * 台帳の鍵の下に置く。 テイクが確定すると環が伸び、色も動く——
- * 採用テイクの観測から作っているので、切り替えても変わる（`TR-RCL-25`）。
+ * 採用テイクの観測から作っているので、切り替えても変わる（`REQ-XZ0PTZ`）。
  */
 export const voiceStateQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "voice"], queryFn: () => api.voiceState() });
 
 /**
- * 開いている音源の枠（`TR-RCL-28`）。サイドバーの木とパンくずが読む。
+ * 開いている音源の枠（`REQ-TWR4K4`）。サイドバーの木とパンくずが読む。
  *
  * 開いたあとでなければ読めない。 呼ぶ側は [`openProjectQuery`] が済んだことを
- * 自分で確かめること——あれを読みに行く側にならない（`TR-REC-30`）。
+ * 自分で確かめること——あれを読みに行く側にならない（`REQ-RJ3JMN`）。
  * 枠を足す・付け替える・並べ替える・消すと変わるので、台帳の鍵の下に置く。
  */
 export const subbanksQuery = (id: string) =>
@@ -95,7 +95,7 @@ export const songStatusQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "songs"], queryFn: () => api.songStatus() });
 
 /**
- * 取り込んだ曲すべて（`TR-RCL-12`）。曲バンクを組み替える画面が読む。
+ * 取り込んだ曲すべて（`REQ-HY9FJS`）。曲バンクを組み替える画面が読む。
  *
  * `songStatusQuery` とは別の鍵にする。 あちらはバンクの中だけで、
  * 外した曲が出てこない——同じ鍵に載せると、外した瞬間に戻す的も消える。
@@ -104,7 +104,7 @@ export const allSongsQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "all-songs"], queryFn: () => api.allSongs() });
 
 /**
- * その曲を歌うために、あと録る行（`TR-RCL-17`）。
+ * その曲を歌うために、あと録る行（`REQ-WP18MC`）。
  *
  * 曲ごとに引く。 収録済み単位が増えるたびに変わるので、台帳の鍵の下に置く。
  */
@@ -117,7 +117,7 @@ export const songPlanQuery = (id: string, songId: string) =>
 export const rowsWithTakesQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "rows"], queryFn: () => api.rowsWithTakes() });
 
-/** 曲のノート列（`TR-RCL-12`）。範囲を選ぶ画面が読む。 */
+/** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶ画面が読む。 */
 export const songNotesQuery = (id: string, songId: string) =>
   queryOptions({
     queryKey: [LEDGER, id, "song-notes", songId],
@@ -125,9 +125,9 @@ export const songNotesQuery = (id: string, songId: string) =>
   });
 
 /**
- * いまの録る順（`TR-SYN-19`）。台帳が変われば並びも変わる。
+ * いまの録る順（`REQ-H7KYYF`）。台帳が変われば並びも変わる。
  *
- * 枠を指すと、その枠の行だけ（`DEC-RCL-018`）。 先頭が、その枠で次に録る行。
+ * 枠を指すと、その枠の行だけ（`DEC-SN979J`）。 先頭が、その枠で次に録る行。
  * 枠ごとに別の答えなので鍵に混ぜる。
  */
 export const recordingOrderQuery = (id: string, subbank: string | null = null) =>
@@ -137,7 +137,7 @@ export const recordingOrderQuery = (id: string, subbank: string | null = null) =
   });
 
 /**
- * ガイドのテンポ（`TR-REC-23`、`DEC-REC-012`）。
+ * ガイドのテンポ（`REQ-XED0WY`、`DEC-0XVAY6`）。
  *
  * 台帳の鍵の下に置かない。 テイクを確定しても変わらず、変わるのは本人が
  * 変えたときだけで、そのときは返ってきた値をそのまま入れる。
@@ -148,7 +148,7 @@ export const guideTempoQuery = (id: string) =>
 /**
  * 確定したテイクの F0（`Take.pitch`）。 解析がまだなら `null`。
  *
- * 録っている途中には引かない（`DEC-PLT-036`）。 テイクの識別子は台帳の中で
+ * 録っている途中には引かない（`DEC-RM0QCP`）。 テイクの識別子は台帳の中で
  * 一意なので、[`otosQuery`] と同じ形にする。
  */
 export const takePitchQuery = (id: string, takeId: number) =>
@@ -170,7 +170,7 @@ export const takeBarsQuery = (id: string, takeId: number, durationMs: number, ba
   });
 
 /**
- * 書き出す前の関門（`TR-REC-16`, `TR-REC-32`）。
+ * 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。
  *
  * 台帳の鍵の下に置く。 録るたびに結果が変わる——割れたテイクも
  * 名前も、採用しているテイクから数えている。
@@ -190,7 +190,7 @@ export const packageSettingsQuery = (id: string) =>
   });
 
 /**
- * いま書き出せるか（`TR-PKG-49`）。
+ * いま書き出せるか（`REQ-PE3VX3`）。
  *
  * 台帳の鍵の下に置く。 録るたびにも、設定を書き換えるたびにも変わる。
  * WAV を全部開くので軽くない——取り直しは無効化でだけ起こる。
@@ -199,7 +199,7 @@ export const packageStateQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "package-state"], queryFn: () => api.packageState() });
 
 /**
- * 音源アイコンと立ち絵の元画像（`TR-PKG-07`）。
+ * 音源アイコンと立ち絵の元画像（`REQ-350GRR`）。
  *
  * 設定と分ける。 設定は打つたびに読み直すが、画像は数 MB あるので、
  * 同じ口に載せると入力のたびに運ぶことになる。
@@ -210,19 +210,19 @@ export const packageImageQuery = (id: string, slot: "icon" | "portrait") =>
     queryFn: () => (slot === "icon" ? api.packageIcon() : api.packagePortrait()),
   });
 
-/** 配り物に入るもの（`TR-PKG-28` の同梱物）。 */
+/** 配り物に入るもの（`REQ-JM685Q` の同梱物）。 */
 export const packageContentsQuery = (id: string) =>
   queryOptions({
     queryKey: [LEDGER, id, "package-contents"],
     queryFn: () => api.packageContents(),
   });
 
-/** 書き出しの履歴（`TR-PKG-44`）。書き出すと1つ増える。 */
+/** 書き出しの履歴（`REQ-DVG4ZR`）。書き出すと1つ増える。 */
 export const releasesQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "releases"], queryFn: () => api.releases() });
 
 /**
- * そのテイクの原音設定（`TR-ALN-33`）。
+ * そのテイクの原音設定（`REQ-N1HMCP`）。
  *
  * テイクの識別子は台帳の中で一意なので、音源の識別子を混ぜない。
  * 混ぜても間違いではないが、同じものが音源の数だけ積み上がる。
@@ -234,7 +234,7 @@ export const otosQuery = (id: string, takeId: number) =>
   });
 
 /**
- * 確認の進み具合（`TR-ALN-25`）。
+ * 確認の進み具合（`REQ-585TAP`）。
  *
  * 台帳の鍵の下に置く。 録るたびにキューが伸び、確認するたびに縮む。
  */
@@ -242,10 +242,10 @@ export const reviewSummaryQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "review"], queryFn: () => api.reviewSummary() });
 
 /**
- * 採用テイクのエントリ全部（`TR-ALN-26`）。確認待ちが先。
+ * 採用テイクのエントリ全部（`REQ-2MGP75`）。確認待ちが先。
  *
  * 一覧の絞り込みもここを読む。 どの行が確認待ちかは、
- * エントリの状態からしか分からない（`DEC-PLT-024`）。
+ * エントリの状態からしか分からない（`DEC-M2SG2E`）。
  *
  * 確定したものも入っている。 固定は確認が済んだあとも残るので、
  * 確認待ちだけにすると「自動に戻す」が消える。
@@ -254,7 +254,7 @@ export const reviewQueueQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "review-queue"], queryFn: () => api.reviewQueue() });
 
 /**
- * モデルが変わって古くなった推定（`TR-ALN-29`）。
+ * モデルが変わって古くなった推定（`REQ-75FAYQ`）。
  *
  * 台帳の鍵の下に置く。 録り直すと指紋が今のモデルで書き直されるので、
  * テイクが確定するたびに変わる。
@@ -263,7 +263,7 @@ export const staleTakesQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "stale"], queryFn: () => api.staleTakes() });
 
 /**
- * 同梱しているモデルのライセンス表記（`TR-ALN-31`）。
+ * 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。
  *
  * 台帳ではない。 実行ファイルに焼き込んだ台帳から作るので、起動中は変わらない。
  */
@@ -275,7 +275,7 @@ export const modelNoticeQuery = () =>
   });
 
 /**
- * 選べる作り方（`TR-RCL-11`）。
+ * 選べる作り方（`REQ-2X53XQ`）。
  *
  * 台帳ではない。 録音リストの定義から作るので、起動中は変わらない。
  */
@@ -287,7 +287,7 @@ export const methodPresetsQuery = (tones: number) =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** 選べる収録音高（`TR-RCL-06`）。C-1〜G9 の 128 半音（`DEC-RCL-019`）。起動中は変わらない。 */
+/** 選べる収録音高（`REQ-4RW96S`）。C-1〜G9 の 128 半音（`DEC-Q5WJYJ`）。起動中は変わらない。 */
 export const toneOptionsQuery = () =>
   queryOptions({
     queryKey: ["tone-options"],
@@ -295,7 +295,7 @@ export const toneOptionsQuery = () =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** 収録音高の推奨値（`TR-RCL-06`）。推奨であって制約ではない。 */
+/** 収録音高の推奨値（`REQ-4RW96S`）。推奨であって制約ではない。 */
 export const toneSuggestionsQuery = () =>
   queryOptions({
     queryKey: ["tone-suggestions"],
@@ -308,7 +308,7 @@ export const devicesQuery = () =>
   queryOptions({ queryKey: ["devices"], queryFn: () => api.listDevices() });
 
 /**
- * この音源で選ばれているマイク（`TR-REC-03`）。
+ * この音源で選ばれているマイク（`REQ-4GQKKD`）。
  *
  * 台帳の鍵の下に置かない。 テイクが確定しても選択は変わらないので、
  * 確定ごとに取り直す理由が無い。
@@ -338,16 +338,6 @@ export const autoAdvanceQuery = () =>
     queryFn: () => api.autoAdvanceMs(),
     staleTime: Number.POSITIVE_INFINITY,
   });
-
-/**
- * 利用計測の同意と、最後に送った日時（`TR-PKG-54`）。
- *
- * 台帳の鍵の下に置かない。 音源ではなくアプリに付く値で、project を開かずに
- * 読める。 テイクを確定しても変わらないので、確定ごとに取り直す理由が無い。
- * 切り替えたら、返ってきた値をそのまま入れる。
- */
-export const privacyQuery = () =>
-  queryOptions({ queryKey: ["privacy"], queryFn: () => api.privacy() });
 
 /** 台帳から読むものを全部取り直させる。テイクを確定させたら呼ぶ。 */
 export const ledgerKey = [LEDGER] as const;

@@ -1,6 +1,6 @@
-//! 同梱する伝承曲（`TR-RCL-12`）。
+//! 同梱する伝承曲（`REQ-HY9FJS`）。
 //!
-//! UST / USTX の構文は `koeru_formats::ust` へ移した（`DEC-PLT-034`）。 下の再輸出は
+//! UST / USTX の構文は `koeru_formats::ust` へ移した（`DEC-PN82FW`）。 下の再輸出は
 //! 既存の `koeru_core::ust` の経路を通すためだけにある。 **移行中。**
 //! 同梱曲は構文ではなく曲のデータなので、ここに残っている。
 
@@ -8,7 +8,7 @@ pub use koeru_formats::ust::{Format, UstError, parse_file, parse_ust, title_hint
 
 use crate::song::{Note, Provenance, Song};
 
-/// 同梱する伝承曲（`TR-RCL-12`）。
+/// 同梱する伝承曲（`REQ-HY9FJS`）。
 ///
 /// 同梱はパブリックドメインの伝承曲に限る。 第三者の楽曲の旋律・歌詞は含めない。
 /// これは初回のとっかかりで、曲バンクではない。 本人が外せる。
@@ -25,7 +25,7 @@ fn sakura_sakura() -> Song {
       (歌詞, 半音, 拍数)。A3（57）を基準にした都節音階。
 
       **既定の収録音高で書く**（`preset::DEFAULT_TONE_MIDI`）。 KOERU は曲を
-      勝手に移調しない（`DEC-SYN-012`）ので、A4 で書くと1本目を録り終えても
+      勝手に移調しない（`DEC-0578FF`）ので、A4 で書くと1本目を録り終えても
       「録った高さから遠い」まま出ることになる。**同梱曲の調はこちらが決める
       ものなので、移調ではなく記譜で合わせる。**
 
@@ -66,7 +66,7 @@ fn sakura_sakura() -> Song {
         },
         tempo_bpm: crate::guide::DEFAULT_TEMPO_BPM,
         default_portamento_ms: 0.0,
-        // 本人が指定するまで動かさない（`DEC-SYN-012`）。
+        // 本人が指定するまで動かさない（`DEC-0578FF`）。
         transpose: 0,
     }
 }
@@ -77,12 +77,12 @@ mod tests {
     use crate::alias::Method;
     use crate::inventory::UnitSet;
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn builtin_rules() -> crate::presamp::Rules {
         crate::presamp::Rules::builtin(UnitSet::Core)
     }
 
-    /// 同梱はパブリックドメインの伝承曲だけ（`TR-RCL-12`）。
+    /// 同梱はパブリックドメインの伝承曲だけ（`REQ-HY9FJS`）。
     #[test]
     fn 同梱曲はパブリックドメイン() {
         let songs = bundled_songs();
@@ -104,7 +104,7 @@ mod tests {
         assert!(need.contains("さ"));
         assert!(!need.contains("ー"));
 
-        // 既定の収録音高（A3 = 57）のまま届く（`DEC-SYN-012`）。
+        // 既定の収録音高（A3 = 57）のまま届く（`DEC-0578FF`）。
         let (lo, hi) = s.range().expect("音域");
         assert_eq!(lo, 57, "1本目の収録音高から始まる");
         assert!(
@@ -121,19 +121,19 @@ mod tests {
         }
     }
 
-    /// 内部形式はテンポと既定ピッチベンドを持つ（`TR-SYN-30`）。
+    /// 内部形式はテンポと既定ピッチベンドを持つ（`REQ-MJYN12`）。
     ///
     /// UST / USTX は読み込みの入口であって内部形式ではない。 テンポを
     /// 落とすと、読み込んだ曲がどれも同じ速さで鳴る。
     #[test]
     fn 内部形式はテンポを持つ() {
         let s = bundled_songs();
-        assert_eq!(s.len(), 1, "同梱は最小限（`TR-RCL-12`）");
+        assert_eq!(s.len(), 1, "同梱は最小限（`REQ-HY9FJS`）");
         assert!(s[0].tempo_bpm > 0.0);
         assert!(s[0].default_portamento_ms >= 0.0);
     }
 
-    /// 同梱曲はパブリックドメイン（`TR-SYN-30`）。
+    /// 同梱曲はパブリックドメイン（`REQ-MJYN12`）。
     ///
     /// > 同梱する課題曲は、権利処理済みのオリジナル、またはパブリックドメインの
     /// > 旋律に限り、最小限（1〜2曲）にとどめる

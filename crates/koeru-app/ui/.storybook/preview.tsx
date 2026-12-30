@@ -12,7 +12,7 @@ import "../src/styles/globals.css";
 /*
  * すべての story に掛かる前提。
  *
- * 配色は明暗の両方で見る（`TR-PLT-25`）。 `globals.css` は明るい面を `:root, .light`、
+ * 配色は明暗の両方で見る（`REQ-2G2CY3`）。 `globals.css` は明るい面を `:root, .light`、
  * 暗い面を `.dark` に定義するので、`<html>` のクラスで切り替える。
  * 片方だけ見ると、もう片方で 4.5:1 を割っていることに気づけない。
  */

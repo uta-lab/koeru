@@ -18,7 +18,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** どちらでいるかを常に表示する（`TR-SYN-19`）。 */
+/** どちらでいるかを常に表示する（`REQ-H7KYYF`）。 */
 export const 曲バンク優先: Story = {
   args: { mode: "SongBankFirst" },
   play: async ({ canvasElement }) => {
@@ -33,7 +33,7 @@ export const 被覆効率: Story = {
   },
 };
 
-/** 切り替えは可逆（`TR-SYN-19` の (b)）。 */
+/** 切り替えは可逆（`REQ-H7KYYF` の (b)）。 */
 export const 切り替えられる: Story = {
   args: { mode: "CoverageEfficiency" },
   play: async ({ canvasElement, args }) => {
@@ -58,10 +58,10 @@ export const 曲が無い: Story = {
 export const 切り替え中: Story = { args: { mode: "SongBankFirst", switching: true } };
 
 /**
- * 残りは時間と件数の両方で出す（`TR-RCL-09`、`DEC-RCL-013`）。
+ * 残りは時間と件数の両方で出す（`REQ-859NB4`、`DEC-7GMPAZ`）。
  *
  * **時間だけにしない。** 時間は固定の見積もりで桁しか合っていない
- * （`DEC-RCL-008`）ので、数だけ出すと精度を騙ることになる。
+ * （`DEC-83ZKM3`）ので、数だけ出すと精度を騙ることになる。
  * 行数は数え上げなので正確。
  */
 export const 残りは時間と件数で出す: Story = {

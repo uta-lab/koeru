@@ -21,14 +21,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 何も選ばなければ曲ぜんぶ（`TR-RCL-12`）。 */
+/** 何も選ばなければ曲ぜんぶ（`REQ-HY9FJS`）。 */
 export const 選ぶ前: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.textContent).toContain("曲ぜんぶ");
   },
 };
 
-/** 連続した拍は1つの範囲に畳む。飛びは別の範囲になる（`TR-RCL-12`）。 */
+/** 連続した拍は1つの範囲に畳む。飛びは別の範囲になる（`REQ-HY9FJS`）。 */
 export const 飛んだ範囲を選ぶ: Story = {
   play: async ({ canvasElement, args }) => {
     const c = within(canvasElement);

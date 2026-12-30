@@ -36,25 +36,25 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        # 開発環境は flake が持つ（`DEC-PLT-033`）。 Rust も Linux の
+        # 開発環境は flake が持つ（`DEC-EPMMM5`）。 Rust も Linux の
         # WebKitGTK 一式も devShell から出るので、apt は要らない。
         # `ci` はブラウザと編集機の道具を持たない devShell で、取りに行く量が 1 GiB 余り減る。
         shell: nix develop .#ci --command bash -eo pipefail {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # C / C++ とモデルは submodule で調達している（DEC-PLT-016, DEC-ALN-012）。
+          # C / C++ とモデルは submodule で調達している（DEC-NZY5W7, DEC-M49HDJ）。
           # 取らないと build.rs が手順を出して止まる。
           submodules: recursive
-          # MFA のモデルは HuggingFace の LFS に入っている（DEC-ALN-012）。
+          # MFA のモデルは HuggingFace の LFS に入っている（DEC-M49HDJ）。
           # これが無いと clone が `git-lfs: command not found` で途中で死ぬ。
           lfs: true
       # Nix は daemon を立てない単一ユーザーで入れる。 macOS で導入が約 1 分から数秒になる。
       # ストアは cache.nixos.org から引く。 magic-nix-cache は置かない。
-      # ストアパスごとに1件ずつ書き、Actions のキャッシュの枠を埋めていた（`DEC-PLT-059`）。
+      # ストアパスごとに1件ずつ書き、Actions のキャッシュの枠を埋めていた（`DEC-FBV5BE`）。
       - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       # Rust の組み立ては OS ごとに1つの鍵で持つ。 保存は main だけで、PR は main のものを読む。
-      # PR で保存したものはその PR からしか読めず、10 GB の枠を食い合う（`DEC-PLT-059`）。
+      # PR で保存したものはその PR からしか読めず、10 GB の枠を食い合う（`DEC-FBV5BE`）。
       # 鍵に入れる rustc の版は devShell のものを読む。
       #
       # `flake.lock` は鍵の先頭に入れる。 build.rs の実行ファイルは nixpkgs の glibc の
@@ -117,11 +117,11 @@ jobs:
           n=$(wc -c < "$f")
           test "$n" -gt 1000000 || { echo "LFS のポインタのまま: $f ($n バイト)"; exit 1; }
       # 試験 binary を1本ずつ走らせ、件数を `meta/suites/` の登録と突き合わせる
-      # （`DEC-PLT-039`）。 0 件で通った・登録の無い試験・黙って外した試験で落ちる。
+      # （`DEC-60V7MK`）。 0 件で通った・登録の無い試験・黙って外した試験で落ちる。
       # マイクや実音声が要るハーネスは `#[ignore]` で、ここでは無視として数える。
       # 一度は自分で戻っていて、マイクの無いランナーで「通過」と数えられていた。
       - run: cargo xtask test-receipt
-      # 仕様が拒む手を、実装も拒むか（`DEC-PLT-066`）。 上の段の試験と同じアダプタを
+      # 仕様が拒む手を、実装も拒むか（`DEC-3Q4MW2`）。 上の段の試験と同じアダプタを
       # `fslc drive` に載せる。 組み方を上の段と揃えて、依存を組み直さない。
       - name: fslc drive
         run: |
@@ -130,7 +130,7 @@ jobs:
       # 「書いていない OS の席」を macOS で強制して組む。 Linux では自然に選ばれるが、
       # `target_os = "macos"` の下で cfg を書き忘れると、ここでしか分からない。**一度やった。**
       # 試験は走らせない。 席の振る舞いは ubuntu と Windows が見ていて、ここでしか
-      # 赤くならないのは「組み立たない」ことだけ（`DEC-PLT-059`）。
+      # 赤くならないのは「組み立たない」ことだけ（`DEC-FBV5BE`）。
       #
       # 最後に置く。 `RUSTFLAGS` を変えると build.rs も組み直されて走り直し、
       # koeru-align が Kaldi を最初からコンパイルし直す。 試験より前に置くと、
@@ -150,10 +150,10 @@ jobs:
     name: test (windows)
     # Nix は Windows をネイティブに支えない。公式経路は WSL2 で、
     # WSL 上の Nix は Linux 環境なので Windows ネイティブの検証にならない。
-    # `TR-PLT-01` は Windows を第一級の対象としているので、ここが唯一の
-    # 検証経路として残る——devShell では覆えない（`DEC-PLT-033`）。
+    # `REQ-AC7FP7` は Windows を第一級の対象としているので、ここが唯一の
+    # 検証経路として残る——devShell では覆えない（`DEC-EPMMM5`）。
     #
-    # **いま Windows では KOERU が起動しない**（`DEC-ALN-016`）。Kaldi を
+    # **いま Windows では KOERU が起動しない**（`DEC-281C1R`）。Kaldi を
     # macOS にしか組んでいないので、`Studio::open` が名指しで失敗する。
     # ここが見ているのは、Windows ネイティブで組み立つことと、
     # アライナを要さないドメイン層が通ること。`Studio` を要する試験は
@@ -178,7 +178,7 @@ jobs:
         with:
           shared-key: windows
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # 件数の突き合わせは他の OS と同じ（`DEC-PLT-039`）。
+      # 件数の突き合わせは他の OS と同じ（`DEC-60V7MK`）。
       - run: cargo xtask test-receipt
       # 理由は test ジョブの同じ段。
       - name: 試験の作業場所を消す
@@ -199,7 +199,7 @@ jobs:
       # 全履歴を取る。 `check-meta` が前の版と比べる（採用済みの判断の上書き、ID の付け直し）。
       # PR は `origin/main` との merge-base、main への push は親コミットが基準で、浅い clone
       # （既定の `fetch-depth: 1`）ではどちらも引けず、`check-meta` は比べずに通さず落ちる
-      # （`DEC-PLT-039`）。
+      # （`DEC-60V7MK`）。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -214,22 +214,22 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # fslc は版と SHA-256 の両方で `flake.nix` が固定している。
       # Renovate が追うのは版だけで、hash は `nix-hash-fix` が PR の中で当てる
-      # （`DEC-PLT-033`）。
+      # （`DEC-EPMMM5`）。
       - name: Show fslc
         run: fslc --version
       # ID 規約と edition の診断。仕様そのものの検査ではない。
       - name: fslc lint
-        run: fslc lint specs/ --project specs/fsl-project.toml
+        run: fslc lint meta/specs/ --project meta/specs/id-policy.toml
       # manifest 1つにつき層ごと1仕様なので、スコープごとに chain を回す。
       # 層が1つでも落ちれば exit 1 になる（実際に落ちることを確認済み）。
       - name: fslc chain
         run: |
           set -euo pipefail
-          for m in specs/fsl-*.toml; do
+          for m in meta/specs/fsl-*.toml; do
             echo "== $m"
             fslc chain "$m"
           done
-      # 仕様から生成した試験が、いまの仕様と fslc で作り直しても同じか（`DEC-PLT-066`）。
+      # 仕様から生成した試験が、いまの仕様と fslc で作り直しても同じか（`DEC-3Q4MW2`）。
       # 生成器は koeru-* を引かないので、submodule の無いこのジョブで組める。
       - name: generated tests
         run: |
@@ -248,11 +248,11 @@ jobs:
           cargo xtask check-references
           # 判断記録の索引は生成物。手で足すと片方だけが古くなる。
           cargo xtask index-decisions --check
-          # 試験 binary がどれも `meta/suites/` に登録されているか（`DEC-PLT-039`）。
+          # 試験 binary がどれも `meta/suites/` に登録されているか（`DEC-60V7MK`）。
           # 組み立てずに `cargo metadata` だけで見る。
           cargo xtask check-portfolio
-      # consumer への契約（`DEC-PLT-035`）。 Rust の実装も画面も組み立てずに、
-      # canonical SDL と見本の operation と能力の表を検査する（`DEC-PLT-040`）。
+      # consumer への契約（`DEC-NWRM7M`）。 Rust の実装も画面も組み立てずに、
+      # canonical SDL と見本の operation と能力の表を検査する（`DEC-4X2A9Q`）。
       - name: application contract
         run: cargo xtask check-schema
       # AGPL-3.0-or-later に取り込めないライセンスを持つ依存が入ったら落とす。
@@ -284,7 +284,7 @@ jobs:
           shared-key: xtask
           cmd-format: nix develop -c {0}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # story は実ブラウザに描いて axe を当てる（TR-PLT-25、DEC-PLT-022）。
+      # story は実ブラウザに描いて axe を当てる（REQ-2G2CY3、DEC-0YHGND）。
       # ブラウザは nixpkgs の playwright-driver から出す。 npm の版と
       # nixpkgs の版が揃っていないと、入っていないブラウザを探して落ちる。
       # npm 側は nixpkgs が上がった PR の中で `playwright-follow` が揃える。
@@ -302,7 +302,7 @@ jobs:
       # --fix を付けない。CI は直す場所ではない。
       - name: vp check
         run: bun run check:static
-      # story の axe と play。 件数を `meta/suites/ui.toml` と突き合わせる（`DEC-PLT-039`）。
+      # story の axe と play。 件数を `meta/suites/ui.toml` と突き合わせる（`DEC-60V7MK`）。
       # 手元の `bun run check:ci` は上と合わせて同じものを走らせる。
       - name: story（受領証つき）
         run: cargo xtask test-receipt --runner bun
@@ -340,7 +340,7 @@ jobs:
   phonemizer-parity:
     name: phonemizer parity (${{ matrix.channel }})
     # Windows は要らない。 綴りを決めるのは managed なコードで、
-    # Linux 向け配布物に入っているアセンブリと同じ IL（`DEC-SYN-010` の層B）。
+    # Linux 向け配布物に入っているアセンブリと同じ IL（`DEC-34S7W5` の層B）。
     # pwsh は GitHub のランナーに最初から入っている。
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -412,7 +412,7 @@ jobs:
             *)        echo "知らない形式: $ASSET" >&2; exit 1 ;;
           esac
           printf '%s\n%s\n%s\n' "${{ matrix.channel }}" "$VERSION" "$WANT" > .openutau/source.txt
-          # **方式ごとに1つの音源**（`DEC-SYN-010`）。 presamp phonemizer は
+          # **方式ごとに1つの音源**（`DEC-34S7W5`）。 presamp phonemizer は
           # 音符1つに綴り1つしか返さないので、1つの音源から3方式ぶんは出ない。
           for m in single sequential cvvc; do
             pwsh -NoProfile -File .github/scripts/openutau-parity.ps1 \
@@ -440,6 +440,6 @@ jobs:
                     ".openutau/openutau-$m.tsv" || bad="$bad $m"
           done
           if [ -n "$bad" ]; then
-            echo "綴りが OpenUtau と食い違っている（DEC-SYN-010 の層B）:$bad"
+            echo "綴りが OpenUtau と食い違っている（DEC-34S7W5 の層B）:$bad"
             exit 1
           fi

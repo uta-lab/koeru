@@ -6,7 +6,7 @@ import type { OriginStatus, RowStatus } from ".";
 import { voiceStyle } from "~/lib/voice-color";
 
 /*
- * 3系統の全状態を出す（`DEC-PLT-022`）。
+ * 3系統の全状態を出す（`DEC-0YHGND`）。
  *
  * 1つだけ出すと、残りの配色は axe に一度も当たらない。 明暗の両方を入れ子で並べて
  * 1つの story で測る（`palette.story.tsx` と同じ形）。 声の色は祖先から届くので、

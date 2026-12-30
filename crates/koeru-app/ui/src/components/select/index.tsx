@@ -7,7 +7,7 @@ import { type VariantProps, tv } from "~/lib/tv";
 /*
  * 一覧から1つ選ぶ。
  *
- * Radix Primitives のまま出す（`DEC-PLT-015`）。 フォーカス管理と
+ * Radix Primitives のまま出す（`DEC-1ASN8V`）。 フォーカス管理と
  * 型入力での移動、`aria-*` の付け外しはあちらが持っている。
  *
  * どれも `className` を受け取らない。 見た目は部品が持つ（`~/lib/tv` の冒頭）。
@@ -17,7 +17,7 @@ import { type VariantProps, tv } from "~/lib/tv";
  * `Root` と `Value` も包む。
  *
  * そのまま再輸出すると Radix の `className` が props に出て、
- * 「どれも `className` を受け取らない」（`DEC-PLT-020`）に反する。
+ * 「どれも `className` を受け取らない」（`DEC-9TNYZ4`）に反する。
  * 見た目を持たない部品でも、口が開いていれば差し込まれる。
  */
 export const Select = (props: Omit<ComponentProps<typeof SelectPrimitive.Root>, "className">) => (
@@ -36,8 +36,8 @@ export const SelectValue = (
  * - `crumb` — パンくずの中の選択（「ナギ › Normal A3 CVVC ⌄ › 収録」）。 高さ 26px で、
  *   地は透けたまま輪郭だけ引く。 パンくずの字と同じ大きさで並ぶ
  *
- * 寸法は S04 のボードのまま（`DEC-PLT-069`）。 `sm` と `crumb` は指の的としては小さいが、
- * `TR-PLT-31` の 24px は満たす。 既定は `md`。 呼び出し側の見た目を変えない。
+ * 寸法は S04 のボードのまま（`DEC-W0WJQA`）。 `sm` と `crumb` は指の的としては小さいが、
+ * `REQ-JCWB6W` の 24px は満たす。 既定は `md`。 呼び出し側の見た目を変えない。
  *
  * 中に印を置ける（マイクの札）。 `SelectValue` の前に並べれば、▾ との間と同じだけ空く。
  */

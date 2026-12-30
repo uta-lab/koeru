@@ -31,7 +31,7 @@ impl Studio {
             library: Library::open(library_root)?,
             boot: crate::LibraryBoot::default(),
             // 起動時に1度だけ選ぶ（`TGT-ALN-004`。テイクごとに 96MiB を読み直さない）。
-            // モデルが無いのはビルドの失敗（`DEC-ALN-016`）。ここで止める。
+            // モデルが無いのはビルドの失敗（`DEC-281C1R`）。ここで止める。
             aligner: crate::align::Chosen::detect()?,
             open: None,
             lease: None,
@@ -55,7 +55,7 @@ impl Studio {
         })
     }
 
-    /// 起動時にライブラリの置き場所について分かったこと（`DEC-PKG-016`）。
+    /// 起動時にライブラリの置き場所について分かったこと（`DEC-2Q60RX`）。
     ///
     /// 画面への表示はまだ持たない（表示は T09 の notices）。 ここは検出と結果の
     /// 保持まで。
@@ -91,12 +91,12 @@ impl Studio {
         )
     }
 
-    /// 方式プリセットを選んでプロジェクトを作る（`TR-RCL-01`）。
+    /// 方式プリセットを選んでプロジェクトを作る（`REQ-QSVF0D`）。
     ///
     /// リスト生成まで一度に済ませる。 空のプロジェクトを作って
     /// 別の操作でリストを入れさせると、その間の状態が意味を持たない。
     ///
-    /// 多音階では音高ごとにサブディレクトリを作る（`TR-REC-36`）。
+    /// 多音階では音高ごとにサブディレクトリを作る（`REQ-8KSMYN`）。
     /// 収録開始の時点で構成を確定させ、あとからファイルを移さない。
     ///
     /// # Errors
@@ -113,7 +113,7 @@ impl Studio {
         self.create_project_with_presamp(display_name, preset_id, tones, None)
     }
 
-    /// 綴りの表を選んでプロジェクトを作る（`TR-SYN-36`, `DEC-SYN-013`）。
+    /// 綴りの表を選んでプロジェクトを作る（`REQ-7JKQW6`, `DEC-99N2X1`）。
     ///
     /// `presamp` は本人が選んだ `presamp.ini` の中身。 `None` なら同梱の既定。
     /// 選んだ表はここで固定し、台帳に写しを持つ——あとから変える道は無い。
@@ -136,7 +136,7 @@ impl Studio {
         tones: &[i32],
         presamp: Option<&[u8]>,
     ) -> Result<Uuid> {
-        // 画面から来た識別子を文言へ差し込まない（`DEC-PLT-038`）。
+        // 画面から来た識別子を文言へ差し込まない（`DEC-F4THVT`）。
         let preset = koeru_core::preset::by_id(preset_id).ok_or_else(|| {
             AppError::new(
                 "preset.unknown",
@@ -144,9 +144,9 @@ impl Studio {
                 "知らない方式プリセット",
             )
         })?;
-        // 本数も音高も本人が決める（`TR-RCL-01`）。弾くのは鳴らせないものだけ。
+        // 本数も音高も本人が決める（`REQ-QSVF0D`）。弾くのは鳴らせないものだけ。
         let tones = koeru_core::tone::normalize(tones)?;
-        // 綴りの表（`TR-SYN-36`）。 書いていない節は既定で埋める——テンプレート
+        // 綴りの表（`REQ-7JKQW6`）。 書いていない節は既定で埋める——テンプレート
         // だけ差し替えた表でも、所属表が空のまま録音リストを作らない。
         let rules = match presamp {
             None => koeru_core::presamp::Rules::builtin(preset.set),
@@ -171,7 +171,7 @@ impl Studio {
         let snapshot = koeru_core::presamp::write(&rules, koeru_package::profile::NEWLINE);
         let list = preset.reclist(&rules)?;
         let dir = self.library.create(&Manifest {
-            // 外から入る文字列は境界で NFC へ（`TR-PKG-11`）。
+            // 外から入る文字列は境界で NFC へ（`REQ-N4GQGY`）。
             // 分解形のまま持つと、配布物の全ファイルがそれを引き継ぐ。
             display_name: koeru_core::text::to_nfc(display_name),
             method: manifest_method(&preset, tones.len() > 1),
@@ -181,7 +181,7 @@ impl Studio {
             inventory_version: Some(preset.inventory_version),
         })?;
 
-        // 音高ごとのサブディレクトリ（`TR-REC-36`）。ASCII の英語音名。
+        // 音高ごとのサブディレクトリ（`REQ-8KSMYN`）。ASCII の英語音名。
         // 収録後に移す処理は持たないので、ここで全部作っておく。
         if tones.len() > 1 {
             for t in &tones {
@@ -194,7 +194,7 @@ impl Studio {
         dir.write_presamp(&snapshot)?;
         ledger.install_reclist_for_tones(&list, &rules, preset.method, Some(preset.id), &tones)?;
 
-        // 初回のとっかかりに要る最小限だけ入れる（`TR-RCL-12`）。
+        // 初回のとっかかりに要る最小限だけ入れる（`REQ-HY9FJS`）。
         // 曲バンクではない。本人が外せる。
         let at = now_rfc3339();
         for (i, song) in ust::bundled_songs().iter().enumerate() {
@@ -203,9 +203,9 @@ impl Studio {
         Ok(dir.id())
     }
 
-    /// ライブラリを、環と色まで含めて挙げる（`Q-RCL-004`）。
+    /// ライブラリを、環と色まで含めて挙げる（`Q-N5K70M`）。
     ///
-    /// 音源ごとに台帳を**読み取り専用で**開く（`DEC-PLT-041`）。 [`Self::projects`] は
+    /// 音源ごとに台帳を**読み取り専用で**開く（`DEC-32RA06`）。 [`Self::projects`] は
     /// manifest しか読まないので、到達度も環も出せない——名前と数字の行になる。
     /// 開いている音源の台帳とは別に、ここで一時的に開いて読み、閉じる。
     ///
@@ -239,7 +239,7 @@ impl Studio {
                 );
                 let migration = library_migration_state(&dir);
                 // 今の版のときだけ、開いていない音源でも綴りはその音源のものを使う
-                // （`TR-SYN-36`）。 台帳の写しから読む（`DEC-SYN-013`）。 フォルダの控えは
+                // （`REQ-7JKQW6`）。 台帳の写しから読む（`DEC-99N2X1`）。 フォルダの控えは
                 // 読まない——書き換えられたままの表で数えると、開いたときと数が変わる。
                 let state = matches!(migration, LibraryMigrationState::Current)
                     .then(|| Ledger::open(dir.db_path()).ok())
@@ -258,12 +258,12 @@ impl Studio {
             .collect())
     }
 
-    /// 表示名を変える（`DEC-PKG-007`）。
+    /// 表示名を変える（`DEC-DC5MGR`）。
     ///
-    /// 動くのは表示名だけ。 ディレクトリ名は不変の UUID なので（`TR-PKG-37`）、
+    /// 動くのは表示名だけ。 ディレクトリ名は不変の UUID なので（`REQ-KBGD0X`）、
     /// 改名でパスは動かず、録れたものも原音設定も触らない。
     ///
-    /// 空にはできない。 表示名は完成の条件（`TR-PKG-34`）なので、
+    /// 空にはできない。 表示名は完成の条件（`REQ-993MGY`）なので、
     /// 空へ改名できると、完成していた音源を後から未完成に落とせてしまう。
     ///
     /// # Errors
@@ -288,7 +288,7 @@ impl Studio {
         Ok(())
     }
 
-    /// 開いている音源のいまの姿（`DEC-PLT-025`、`DEC-PLT-027`）。
+    /// 開いている音源のいまの姿（`DEC-ZKQGJ0`、`DEC-V1HS9G`）。
     ///
     /// 名前と作り方も一緒に返す。 画面の帯にも設定の面にも要るので、
     /// 分けると同じ音源のために2回往復することになる。改名で変わるが、
@@ -310,7 +310,7 @@ impl Studio {
         Ok(state)
     }
 
-    /// イメージカラーを選ぶ。 `None` は選んでいない状態へ戻す（`DEC-PLT-065`）。
+    /// イメージカラーを選ぶ。 `None` は選んでいない状態へ戻す（`DEC-DE1SN0`）。
     ///
     /// 選んだあとの色を返す。 録ったものにも収録セッションにも触らない。 `open_project` を
     /// 呼ばないので、録っている途中でも変えられる。
@@ -324,7 +324,7 @@ impl Studio {
         Ok(color)
     }
 
-    /// プロジェクトを開く。収録セッションを1つ始める（`TR-REC-30`）。
+    /// プロジェクトを開く。収録セッションを1つ始める（`REQ-RJ3JMN`）。
     ///
     /// **同じ音源を開き直すときは、何もしない。** 画面は経路を移るたびに
     /// ここを通る（`queries.ts` の `openProjectQuery` は `gcTime: 0`）。
@@ -335,7 +335,7 @@ impl Studio {
     /// 音・曲・テイクの面を行き来するだけで起きる。**踏んだ。**
     ///
     /// **別の音源へ移るときは、開いているストリームを落とす。**
-    /// セッションは音源ごとの台帳に属する（`TR-REC-30`）ので、前の音源の
+    /// セッションは音源ごとの台帳に属する（`REQ-RJ3JMN`）ので、前の音源の
     /// ストリームを残したままだと、`chosen_device` がそれを「開いている」と
     /// 答えて `arm_device` を飛ばさせ、同じ外部キーに当たる。
     ///
@@ -347,11 +347,11 @@ impl Studio {
     /// 孤児は予定と突き合わせて [`Self::capture_report`] に並べるだけで、採りも消しもしない。
     ///
     /// **移行はここで走らせる。** 一覧（[`Self::library`]）は読み取り専用で状態を
-    /// 出すだけで、台帳を書き換えない（`DEC-PLT-041`）。 移行できない・新しい版の
+    /// 出すだけで、台帳を書き換えない（`DEC-32RA06`）。 移行できない・新しい版の
     /// 台帳は、型のついた失敗で断って開かない。
     ///
     /// **台帳を開く・移行する・検証する部分は [`ProjectRuntime::open`] が持つ**
-    /// （`DEC-PLT-034`）。 ここは、その書き手を使う綴りの表の確認と確認キューの
+    /// （`DEC-PN82FW`）。 ここは、その書き手を使う綴りの表の確認と確認キューの
     /// 組み直しだけを足す。
     ///
     /// **別の音源へ移るときは、次が開けると分かってから前を閉じる。** 失敗しうる
@@ -412,7 +412,7 @@ impl Studio {
         // 遷移をやり直すのではなく、書いてあった状態をそのまま載せる。
         let (review, review_takes) = crate::review::load(&mut *runtime.writer(&lease)?)?;
         let set = preset_of(&dir.read_manifest()?).set;
-        // 綴りの表は台帳の写し（`DEC-SYN-013`）。 写しを持たない古いプロジェクトは、
+        // 綴りの表は台帳の写し（`DEC-99N2X1`）。 写しを持たない古いプロジェクトは、
         // 作ったときの台帳が既定の表で書かれているので、既定を写しにする。
         let stored = runtime.writer(&lease)?.presamp_snapshot()?;
         let snapshot = if let Some(t) = stored {
@@ -425,7 +425,7 @@ impl Studio {
             runtime.writer(&lease)?.put_presamp_snapshot(&t)?;
             t
         };
-        // 配布物のフォルダ名の既定は表示名から作る（`DEC-PKG-008`）。 SQL の移行では作れないので、
+        // 配布物のフォルダ名の既定は表示名から作る（`DEC-S4WCKF`）。 SQL の移行では作れないので、
         // まだ決まっていない配布物へここで入れる。 決まっているものには触れない。
         let display_name = dir.read_manifest()?.display_name;
         runtime.writer(&lease)?.fill_default_archive_name(
@@ -458,7 +458,7 @@ impl Studio {
     /// 閉じたあとはプロジェクトが要る操作が `app.no_project` で断られ、
     /// 開き直せば新しい貸与が振られる（同じ値は二度と出ない）。
     ///
-    /// **tauri-specta の操作にしない**（`DEC-PLT-035`）。 Rust の呼び出し側と
+    /// **tauri-specta の操作にしない**（`DEC-NWRM7M`）。 Rust の呼び出し側と
     /// 試験が使い、画面からは T09 の GraphQL `closeProject` が呼ぶ。
     ///
     /// # Errors
@@ -505,16 +505,16 @@ impl Studio {
     /// 背後の仕事の実行域。 アプリの寿命で1つ。
     ///
     /// **`Studio` の状態ロックの外から使うための持ち手。** `AppState` が組み立てのときに
-    /// 写しを取り、待ち数（`TR-SYN-33`）をロックの外から読む。 テイクの確定は解析を待つので、
+    /// 写しを取り、待ち数（`REQ-JB00FB`）をロックの外から読む。 テイクの確定は解析を待つので、
     /// 待ち数がいちばん動くときに状態ロックが握られている。
     #[must_use]
     pub fn jobs(&self) -> Arc<JobRuntime> {
         Arc::clone(&self.jobs)
     }
 
-    /// 背後で待っている仕事の数（`TR-SYN-33`）。
+    /// 背後で待っている仕事の数（`REQ-JB00FB`）。
     ///
-    /// 「録音終了 → 試唱ボタン活性化」の間に、無言の待ち時間を作らない（`TR-SYN-33`）。
+    /// 「録音終了 → 試唱ボタン活性化」の間に、無言の待ち時間を作らない（`REQ-JB00FB`）。
     /// 画面はこれを見て、進んでいることを出す。
     ///
     /// 状態ロックの外から読むときは [`Self::jobs`] の写しから [`JobRuntime::counts`] を引く。
@@ -537,10 +537,10 @@ impl Studio {
         self.open.as_ref().map(|o| Arc::clone(&o.runtime))
     }
 
-    /// 開いたときの検証が見つけた、落ちたあとに残った録音（`TR-REC-28`）。
+    /// 開いたときの検証が見つけた、落ちたあとに残った録音（`REQ-SBRJ8T`）。
     ///
     /// 孤児はどの行・どの収録セッションの録音かを予定から示す。 画面へはまだ出していない
-    /// ——新しい操作を tauri-specta に足さず（`DEC-PLT-035`）、consumer の契約の経路で出す。
+    /// ——新しい操作を tauri-specta に足さず（`DEC-NWRM7M`）、consumer の契約の経路で出す。
     ///
     /// # Errors
     ///
@@ -549,7 +549,7 @@ impl Studio {
         Ok((*self.opened()?.runtime.open_report()).clone())
     }
 
-    /// 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-SYN-013`）。
+    /// 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
     ///
     /// 戻していなければ `None`。
     ///
@@ -560,7 +560,7 @@ impl Studio {
         Ok(self.opened()?.presamp_restored.clone())
     }
 
-    /// 戻したことを本人が読んだので、知らせを下ろす（`DEC-SYN-013`）。
+    /// 戻したことを本人が読んだので、知らせを下ろす（`DEC-99N2X1`）。
     ///
     /// # Errors
     ///
@@ -575,7 +575,7 @@ impl Studio {
     pub fn progress(&mut self) -> Result<Progress> {
         let name = self.display_name()?;
         let preset = self.current_preset()?;
-        // 提示順の先頭（`TR-SYN-19`）。 正準順で引くと、モードを切り替えても
+        // 提示順の先頭（`REQ-H7KYYF`）。 正準順で引くと、モードを切り替えても
         // 次のフレーズが変わらない。
         let next_row = self.next_presented_row()?;
         let open = self.opened_mut()?;
@@ -594,10 +594,10 @@ impl Studio {
         // oto の検証はまだ通していない。 全部録れても AwaitingOto で止まる。
         let coverage = koeru_core::project::coverage_state(&required, &covered, false, &name);
 
-        // いま歌える曲の数（`TR-RCL-19`）。曲が1本も無くても進捗は読める。
+        // いま歌える曲の数（`REQ-TX88WX`）。曲が1本も無くても進捗は読める。
         let status = self.song_status()?;
 
-        // 音高ごとの消化率は詳細表示へ（`TR-RCL-26`）。跨いで足さない。
+        // 音高ごとの消化率は詳細表示へ（`REQ-M5YW6F`）。跨いで足さない。
         let by_tone: Vec<(i32, usize, usize)> = self
             .writer()?
             .progress_by_tone()?
@@ -605,10 +605,10 @@ impl Studio {
             .map(|(tone, (done, total))| (tone, done, total))
             .collect();
 
-        // 残り（`TR-RCL-09`）。固定の見積もりで出す——実測は採らない（`DEC-RCL-013`）。
+        // 残り（`REQ-859NB4`）。固定の見積もりで出す——実測は採らない（`DEC-7GMPAZ`）。
         //
         // 枠ごとに、台帳にある行のうち採用の無いものを、その枠の方式で数える
-        // （`TR-RCL-01`, `TR-RCL-28`, `DEC-RCL-018`）。 **作ったときの方式で数える**
+        // （`REQ-QSVF0D`, `REQ-TWR4K4`, `DEC-SN979J`）。 **作ったときの方式で数える**
         // ——方式の違う枠が並ぶと、音源に1つの方式で全部の枠を数えた残りは、どの枠の残りでも
         // なくなる。 台帳の行そのもので数えるので、行の ID の形（`s001@G3`、枠の番号つき）
         // に依らず、録った行は減り、詰め直した行は数に入る。
@@ -639,7 +639,7 @@ impl Studio {
         })
     }
 
-    /// いま開いているプロジェクトの方式プリセット（`TR-RCL-01`）。
+    /// いま開いているプロジェクトの方式プリセット（`REQ-QSVF0D`）。
     ///
     /// manifest が持つのは識別子だけ。 古いプロジェクトは識別子を持たないので、
     /// 方式から引く（`Manifest::preset_id` は後から足した）。
@@ -650,7 +650,7 @@ impl Studio {
         Ok(preset_of(&self.opened()?.dir().read_manifest()?))
     }
 
-    /// いま開いている音源のエイリアス規則（`TR-SYN-36`）。
+    /// いま開いている音源のエイリアス規則（`REQ-7JKQW6`）。
     ///
     /// 写しを返す。 借りたまま台帳へ書きに行く箇所が多く、借用では通らない。
     /// 表は数百の文字列なので、経路あたり1回なら写しで足りる。

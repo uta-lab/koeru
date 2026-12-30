@@ -1,0 +1,15 @@
+schema = 'requirement'
+id = 'REQ-QFXNT9'
+title = '入力チェーンの全条件をテイクから遡って復元できるようにする'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-BS19BB',
+  'REQ-YJTNG5',
+  'REQ-6TJV2S',
+  'REQ-8CAXSF',
+  'REQ-RJ3JMN',
+]
+statement = '各テイクから、次の情報を一意に参照できること: デバイス識別子と表示名、ネイティブフォーマット、実際に開いた共有モードとフォーマット、RAW 要求の成否、列挙された効果とその状態、macOS のマイクモード、Linux の接続経路、入力ゲイン値、選択チャンネル、リサンプラ識別子、OS とアプリのバージョン。これらは録音時に確定し、後から推測で埋めない。'
+notes = [
+  '記録量が増え、プロジェクトの可搬性（ZIP 化）に影響する',
+]

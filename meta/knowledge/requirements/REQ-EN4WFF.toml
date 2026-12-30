@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-EN4WFF'
+title = 'WAV フォーマットと大文字小文字の規則'
+confidence = 'Fact'
+depends_on = []
+statement = '配布する WAV を 44100 Hz / 16 bit / 1ch に固定する。同一フォルダ内で小文字化すると衝突する WAV 名を作らない。oto.ini の <wav> 欄は実ファイル名と大文字小文字まで完全一致させる。character.txt / character.yaml / prefix.map / oto.ini のファイル名も規定どおりの小文字で生成する。'
+notes = [
+  '大小不一致と小文字化衝突は macOS / Windows のいずれでも再現せず、受け手が Linux で使ったときだけ壊れる',
+]

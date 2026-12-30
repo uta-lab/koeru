@@ -1,4 +1,4 @@
-//! WAV の符号化と復号（`DEC-SYN-005`、`DEC-PLT-034`）。
+//! WAV の符号化と復号（`DEC-4T4ESC`、`DEC-PN82FW`）。
 //!
 //! KOERU が要る形式は2つだけ。
 //!
@@ -8,11 +8,11 @@
 //! | 配布用 | 44100 Hz | 16 bit PCM | 1 |
 //!
 //! 汎用の読み書きが要らないので自前で持つ。`hound` も `dr_wav` も個人のリポジトリで、
-//! 束ねる相手を組織メンテのものに限るという方針（`DEC-REC-001`）に対して、
+//! 束ねる相手を組織メンテのものに限るという方針（`DEC-8AYKHJ`）に対して、
 //! この規模のものに例外を作らない。
 //!
 //! 受け取るのはバイト列と `Read` / `Write` で、ファイルは開かない。
-//! `.wav.part` への書き込みと rename（`TR-REC-28`）は `koeru-audio` が持つ。
+//! `.wav.part` への書き込みと rename（`REQ-SBRJ8T`）は `koeru-audio` が持つ。
 //!
 //! # ヘッダだけを読む
 //!
@@ -72,15 +72,15 @@ fn io(op: &'static str) -> impl FnOnce(std::io::Error) -> WavError {
     move |source| WavError::Io { op, source }
 }
 
-/// マスターの標本化周波数（`TR-REC-02`）。
+/// マスターの標本化周波数（`REQ-GV2THK`）。
 ///
 /// キャプチャはデバイスのネイティブレートで受け、pump が1回だけここへ変換する
-/// （`DEC-REC-006`）。 そこから下流はレートを持ち回らず、この値を使う。
+/// （`DEC-XW9FX7`）。 そこから下流はレートを持ち回らず、この値を使う。
 ///
 /// [`distribution_bytes`] はヘッダに 44100 と書くだけでサンプルを変換しない。
 /// 44100 でないものを渡すと、44100 と名乗る別のレートの音が配られる。踏んだ。
 pub const MASTER_RATE_HZ: u32 = 44_100;
-/// 配布用の標本化周波数（`TR-REC-01`）。
+/// 配布用の標本化周波数（`REQ-988SS4`）。
 pub const DISTRIBUTION_RATE_HZ: u32 = 44_100;
 
 /// 形式の番号（`fmt ` チャンクの先頭）。
@@ -126,7 +126,7 @@ impl WavInfo {
         }
     }
 
-    /// 配布用（44100 Hz / 16 bit PCM / モノラル）か（`TR-PKG-20`）。
+    /// 配布用（44100 Hz / 16 bit PCM / モノラル）か（`REQ-EN4WFF`）。
     #[must_use]
     pub const fn is_distribution(&self) -> bool {
         self.fmt == FMT_PCM
@@ -223,7 +223,7 @@ pub fn read<R: Read>(r: &mut R) -> Result<Wav> {
     let mut header = [0_u8; HEADER_LEN];
     r.read_exact(&mut header).map_err(io("read_header"))?;
     let info = parse_header(&header)?;
-    // KOERU が扱うのは2形式だけ（`DEC-SYN-005`）。
+    // KOERU が扱うのは2形式だけ（`DEC-4T4ESC`）。
     info.ensure_supported()?;
 
     // 長さはヘッダの申告で、信じて先に確保しない。 壊れたヘッダが数 GB を要求できてしまう。
@@ -267,17 +267,17 @@ pub fn decode(bytes: &[u8]) -> Result<Wav> {
     read(&mut &*bytes)
 }
 
-/// 配布用 WAV をバイト列で組み立てる（`TR-REC-01`）。
+/// 配布用 WAV をバイト列で組み立てる（`REQ-988SS4`）。
 ///
 /// 配布パッケージは ZIP を組み立てながら作るので、WAV を一度ファイルへ
 /// 書いてから読み直さない。
 ///
 /// **レートは常に [`DISTRIBUTION_RATE_HZ`]。** 呼び出し側のレートを
 /// 引き取らないのは、マスターが 44100 でないまま配ると「44100 と名乗る
-/// 別のレートの音」になるため（`TR-REC-02`, `DEC-REC-006`）。
+/// 別のレートの音」になるため（`REQ-GV2THK`, `DEC-XW9FX7`）。
 ///
-/// TPDF ディザのみを適用する（`TR-REC-37`）。音色を変える処理は行わない。
-/// 乱数は固定の種から始めるので、同じ入力からは同じバイト列が出る（`TR-EDT-41`）。
+/// TPDF ディザのみを適用する（`REQ-BSEF8W`）。音色を変える処理は行わない。
+/// 乱数は固定の種から始めるので、同じ入力からは同じバイト列が出る（`REQ-E87SAD`）。
 #[must_use]
 pub fn distribution_bytes(samples: &[f32], dither: bool) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN + samples.len() * 2);
@@ -326,7 +326,7 @@ pub fn write_distribution<W: Write>(w: &mut W, samples: &[f32], dither: bool) ->
 /// マスター（32 bit float / モノラル）のヘッダを書く。
 ///
 /// `data_bytes` は書き始めの時点では分からないので、0 で置いて最後に埋め直す
-/// （`TR-REC-28`）。
+/// （`REQ-SBRJ8T`）。
 ///
 /// # Errors
 ///
@@ -414,7 +414,7 @@ mod tests {
         assert!((w.samples[1] - 0.5).abs() < 0.001, "0.5 が復元される");
     }
 
-    /// ディザは値を1 LSB ぶんしか動かさない（`TR-REC-37`）。
+    /// ディザは値を1 LSB ぶんしか動かさない（`REQ-BSEF8W`）。
     #[test]
     fn ディザは最下位ビット一つぶんに収まる() {
         let src: Vec<f32> = (0..1000).map(|i| (i as f32 / 1000.0) - 0.5).collect();
@@ -425,7 +425,7 @@ mod tests {
         }
     }
 
-    /// 同じ入力からは同じバイト列が出る（`TR-EDT-41`）。 種が固定でなくなると、
+    /// 同じ入力からは同じバイト列が出る（`REQ-E87SAD`）。 種が固定でなくなると、
     /// 同じ音源を2度書き出した ZIP が一致しなくなる。
     #[test]
     fn 配布用のバイト列は何度作っても同じ() {
@@ -439,7 +439,7 @@ mod tests {
         );
     }
 
-    /// 配布 WAV のバイト列を固定する（`TR-PKG-20`、`TR-REC-37`）。 符号化を移しても
+    /// 配布 WAV のバイト列を固定する（`REQ-EN4WFF`、`REQ-BSEF8W`）。 符号化を移しても
     /// 配られる音が1ビットも変わらないことを、数1つで見る。
     ///
     /// 変えるときは、ディザの種か量子化を意図して変えたということ。 配布済みの音源と

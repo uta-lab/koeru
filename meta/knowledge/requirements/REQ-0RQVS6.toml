@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-0RQVS6'
+title = '5値へのキー割り当て（カーソル位置への設定）'
+confidence = 'Fact'
+depends_on = [
+  'REQ-R9WZ4Y',
+]
+statement = '上級モードで、5値それぞれに「カーソル位置へその境界を移動する」キーを割り当てる。既定は setParam に合わせ F1=左ブランク / F2=オーバーラップ / F3=先行発声 / F4=子音部 / F5=右ブランクとし、vLabeler 流の英字キー割り当てもプリセットとして選べること。既定プリセットを起動時に選ばせず、あとから切り替えられること。'
+notes = [
+  'macOS では F1〜F5 が OS の輝度・Mission Control に既定で占有されており、setParam 互換の既定キーがそのまま使えない。setParam 自体が Windows 専用（setParam.exe）なので、macOS ユーザには互換の意味も薄い',
+]

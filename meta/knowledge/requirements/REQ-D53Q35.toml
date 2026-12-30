@@ -1,0 +1,13 @@
+schema = 'requirement'
+id = 'REQ-D53Q35'
+title = '破壊的操作の直前に自動スナップショットを取る'
+confidence = 'Fact'
+depends_on = [
+  'REQ-G2ZAEP',
+]
+formalized_as = [
+  'OBL-81SX01',
+  'INV-6E1ZNQ',
+  'ACC-7Y4RH3',
+]
+statement = '自動原音設定の再実行、方式ダウングレード書き出し、一括エイリアス置換、項目削除、方式変更の直前に自動スナップショットを取り、1操作単位で元に戻せるようにする。スナップショットは WAV を複製せず、DB とメタデータのみを複製して WAV を参照する。'

@@ -68,7 +68,7 @@ export const テンポ: Story = {
   },
 };
 
-/** 範囲の端では、その向きへは押せない（`DEC-REC-012`）。 */
+/** 範囲の端では、その向きへは押せない（`DEC-0XVAY6`）。 */
 export const テンポの端: Story = {
   args: { tempo: { ...tempo, bpm: 180, beatMs: 60_000 / 180 } },
   play: async ({ canvasElement }) => {
@@ -78,7 +78,7 @@ export const テンポの端: Story = {
   },
 };
 
-/** 録っているあいだは、どれも変えさせない（`TR-REC-30`）。 */
+/** 録っているあいだは、どれも変えさせない（`REQ-RJ3JMN`）。 */
 export const 録音中: Story = {
   args: { locked: true },
   play: async ({ canvasElement }) => {

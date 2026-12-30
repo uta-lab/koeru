@@ -8,7 +8,7 @@ use koeru_failure::{Action, Class, Failure, Outcome};
 use super::ids::{Attempt, CoalesceKey, JobId, Receipt};
 use crate::lease::ProjectLease;
 
-/// 仕事の種類（`specs/application/schema/jobs.graphql` の `JobKind`）。
+/// 仕事の種類（`meta/specs/application/schema/jobs.graphql` の `JobKind`）。
 ///
 /// `JobRuntime` は種類によって振る舞いを変えない。 優先度と lane を決めるのは
 /// [`Priority`] で、種類は観測と画面の見せ方のためにある。
@@ -31,11 +31,11 @@ impl JobKind {
     }
 }
 
-/// 仕事の優先度（`TR-SYN-34`）。
+/// 仕事の優先度（`REQ-2BNB31`）。
 ///
 /// 録音直後の前処理 > 試唱の要求 > 全件再推定 > チャート事前計算。
 /// 数が大きいほど先に回る。 **並びは `crates/koeru-app/src/workers.rs` の
-/// `Priority` から変えていない**——変えるなら根拠を `TR-SYN-34` の側に残してから。
+/// `Priority` から変えていない**——変えるなら根拠を `REQ-2BNB31` の側に残してから。
 ///
 /// この順にする理由は、待っている人がいるかどうか。
 /// 録音直後の前処理は「次に試唱を押す人」を待たせる。試唱の要求は「いま押した人」。
@@ -92,7 +92,7 @@ impl Priority {
 ///
 /// **project 全体の版だけを比べない。** そうすると、無関係な編集でも全部の仕事が
 /// 捨てられる（`docs/reports/architecture/00-architecture-report.md` §7、
-/// `DEC-PLT-034`）。 計算が読んでいないものを入れると、同じ理由で無駄に捨てる。
+/// `DEC-PN82FW`）。 計算が読んでいないものを入れると、同じ理由で無駄に捨てる。
 ///
 /// 突き合わせは、仕事の側の項目が全部、`current` に同じ値で在ること。
 /// `current` に余分な項目が在っても構わない（その仕事が読んでいない入力は、
@@ -148,7 +148,7 @@ impl fmt::Debug for BasedOn {
     }
 }
 
-/// 仕事が失敗した理由。 code と分類と確定の状態だけ（`DEC-PLT-038`）。
+/// 仕事が失敗した理由。 code と分類と確定の状態だけ（`DEC-F4THVT`）。
 ///
 /// 表示文も source も持たない。 状態に載せて画面へ渡す語彙で、
 /// 画面は code と分類で分岐する。
@@ -177,7 +177,7 @@ impl JobFailure {
     }
 }
 
-/// 仕事の今の状態（`specs/application/schema/jobs.graphql` の `JobStatus`）。
+/// 仕事の今の状態（`meta/specs/application/schema/jobs.graphql` の `JobStatus`）。
 ///
 /// 時刻は RFC 3339（`crate::time::now_rfc3339`）。
 ///
@@ -231,7 +231,7 @@ pub struct JobSnapshot {
     pub status: JobStatus,
 }
 
-/// 待っている仕事と走っている仕事の数（`TR-SYN-33`）。
+/// 待っている仕事と走っている仕事の数（`REQ-JB00FB`）。
 ///
 /// `pending` は、上限に当たって脇に置いた仕事（`OverflowPolicy::Defer`）も含む
 /// ——待っていることに変わりがない。
@@ -258,7 +258,7 @@ pub struct LaneStats {
     pub threads: usize,
 }
 
-/// 上限に当たったときの扱い（`specs/application/schema/jobs.graphql` の
+/// 上限に当たったときの扱い（`meta/specs/application/schema/jobs.graphql` の
 /// `ResourceBusy` を返すか、まとめるか、脇に置くか）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OverflowPolicy {
@@ -276,7 +276,7 @@ pub enum OverflowPolicy {
 
 /// [`crate::jobs::JobRuntime::cancel`] の結果。
 ///
-/// `specs/application/schema/jobs.graphql` の `CancelJobOutcome` に写る:
+/// `meta/specs/application/schema/jobs.graphql` の `CancelJobOutcome` に写る:
 /// `Cancelled` / `Requested` / `Publishing` は `JobCancelRequested`、
 /// `AlreadyCommitted` / `AlreadyFinished` は `JobAlreadyFinished`、
 /// `NotFound` は `ReferenceNotFound`。

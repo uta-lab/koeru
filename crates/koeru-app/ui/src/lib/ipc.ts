@@ -2,7 +2,7 @@
  * Rust との境界。
  *
  * 型と呼び出し口は `bindings.gen.ts` が正本で、Rust のコマンド定義から
- * 生成している（`DEC-PLT-019`）。ここはその上に薄く被せる層で、
+ * 生成している（`DEC-91E294`）。ここはその上に薄く被せる層で、
  * 持っているのは3つだけ。
  *
  * 1. 生成物の `{ status: "ok" | "error" }` を、投げる形へ剥がす
@@ -63,18 +63,8 @@ export type {
   VoiceStateView,
   VoiceView,
 } from "~/lib/bindings.gen";
-/* GraphQL へ移すまで SDL の型名のまま運ぶもの（`DEC-PLT-063`）。 */
-export type {
-  ChoosePrivacyConsentInput,
-  ChoosePrivacyConsentOutcome,
-  ChoosePrivacyConsentPayload,
-  ConsentState,
-  ConsentSubject,
-  PrivacySettings,
-  StorageProblem,
-} from "~/lib/bindings.gen";
 
-/* サブバンクの枠。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`、`DEC-RCL-018`）。 */
+/* サブバンクの枠。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-SN979J`）。 */
 export type {
   AddSubbankInput,
   AddSubbankOutcome,
@@ -91,7 +81,6 @@ import type {
   AddSubbankInput,
   AppError,
   ChooseImageColorInput,
-  ChoosePrivacyConsentInput,
   DuplicateDistributionInput,
   EnvelopeView,
   ExportDistributionInput,
@@ -106,7 +95,7 @@ import type {
 } from "~/lib/bindings.gen";
 import type { RenameTakeInput } from "~/lib/bindings.gen";
 
-/* 配布物と版。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`、`DEC-PKG-018`）。 */
+/* 配布物と版。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-XA52CJ`）。 */
 export type {
   Distribution,
   DistributionAdded,
@@ -133,7 +122,7 @@ export type {
   UncoveredRange,
 } from "~/lib/bindings.gen";
 
-/* テイクの名前と音高の記録。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`）。 */
+/* テイクの名前と音高の記録。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`）。 */
 export type {
   PitchTrack,
   ReferenceNotFound,
@@ -145,7 +134,7 @@ export type {
 /**
  * Rust 側の失敗かどうか。
  *
- * 分岐は `class` と `action` で行い、`message` を解析しない（`DEC-PLT-038`）。
+ * 分岐は `class` と `action` で行い、`message` を解析しない（`DEC-F4THVT`）。
  */
 export const isAppError = (e: unknown): e is AppError =>
   typeof e === "object" &&
@@ -194,18 +183,18 @@ export const api = {
 
   listDevices: () => unwrap(commands.listDevices()),
   listProjects: () => unwrap(commands.listProjects()),
-  /** 選べる作り方（`TR-RCL-11`）。いまは単独音だけ。 */
-  /** 選べる作り方（`TR-RCL-11`）。`tones` は収録音高の本数。 */
+  /** 選べる作り方（`REQ-2X53XQ`）。いまは単独音だけ。 */
+  /** 選べる作り方（`REQ-2X53XQ`）。`tones` は収録音高の本数。 */
   methodPresets: (tones: number) => unwrap(commands.methodPresets(tones)),
-  /** 選べる収録音高（`TR-RCL-06`）。C-1〜G9（`DEC-RCL-019`）。 */
+  /** 選べる収録音高（`REQ-4RW96S`）。C-1〜G9（`DEC-Q5WJYJ`）。 */
   toneOptions: () => commands.toneOptions(),
-  /** 収録音高の推奨値（`TR-RCL-06`）。推奨であって制約ではない。 */
+  /** 収録音高の推奨値（`REQ-4RW96S`）。推奨であって制約ではない。 */
   toneSuggestions: () => commands.toneSuggestions(),
   /**
-   * 方式プリセットを選んで作る（`TR-RCL-01`）。
+   * 方式プリセットを選んで作る（`REQ-QSVF0D`）。
    *
    * `presamp` は本人が選んだ `presamp.ini` の中身。 選ばなければ同梱の既定。
-   * 作るときに固定し、あとから変える道は無い（`DEC-SYN-013`）。
+   * 作るときに固定し、あとから変える道は無い（`DEC-99N2X1`）。
    */
   createProject: ({
     displayName,
@@ -218,50 +207,50 @@ export const api = {
     tones: number[];
     presamp: number[] | null;
   }) => unwrap(commands.createProject(displayName, presetId, tones, presamp)),
-  /** 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-SYN-013`）。 */
+  /** 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。 */
   presampNotice: () => unwrap(commands.presampNotice()),
   /** 戻したことを知らせる札を下ろす。 */
   dismissPresampNotice: () => unwrap(commands.dismissPresampNotice()),
-  /** 表示名を変える（`DEC-PKG-007`）。空にはできない。 */
+  /** 表示名を変える（`DEC-DC5MGR`）。空にはできない。 */
   renameProject: (id: string, displayName: string) =>
     unwrap(commands.renameProject(id, displayName)),
   openProject: (id: string) => unwrap(commands.openProject(id)),
-  /** 開いている音源の枠を並びの順で（`TR-RCL-28`）。開いたあとでなければ読めない。 */
+  /** 開いている音源の枠を並びの順で（`REQ-TWR4K4`）。開いたあとでなければ読めない。 */
   subbanks: () => unwrap(commands.subbanks()),
-  /** 枠を足す（`TR-RCL-28`）。 同じ組がもうあれば結果の枝で返る。 */
+  /** 枠を足す（`REQ-TWR4K4`）。 同じ組がもうあれば結果の枝で返る。 */
   addSubbank: (input: AddSubbankInput) => unwrap(commands.addSubbank(input)),
-  /** 枠の声色・音階・方式を付け替える（`TR-RCL-30`）。 録った枠の方式は断られる。 */
+  /** 枠の声色・音階・方式を付け替える（`REQ-8HS7D5`）。 録った枠の方式は断られる。 */
   reviseSubbank: (input: ReviseSubbankInput) => unwrap(commands.reviseSubbank(input)),
-  /** 枠を消す（`TR-RCL-29`）。 テイクも消える。 消える数は本人に見せた数を渡す。 */
+  /** 枠を消す（`REQ-H6WX9Q`）。 テイクも消える。 消える数は本人に見せた数を渡す。 */
   removeSubbank: (input: RemoveSubbankInput) => unwrap(commands.removeSubbank(input)),
-  /** 開いている音源の環と色（`DEC-PLT-025`）。 */
+  /** 開いている音源の環と色（`DEC-ZKQGJ0`）。 */
   voiceState: () => unwrap(commands.voiceState()),
   progress: () => unwrap(commands.progress()),
-  /** この音源で選ばれているマイク（`TR-REC-03`）。選択の持ち主は Rust 側。 */
+  /** この音源で選ばれているマイク（`REQ-4GQKKD`）。選択の持ち主は Rust 側。 */
   chosenDevice: () => unwrap(commands.chosenDevice()),
-  /** OS 側の音声加工の状態（`TR-REC-11`）。`Standard` 以外は録った音が本人の声でなくなる。 */
+  /** OS 側の音声加工の状態（`REQ-6TJV2S`）。`Standard` 以外は録った音が本人の声でなくなる。 */
   armDevice: (deviceId: string) => unwrap(commands.armDevice(deviceId)),
   probeInput: (ms: number) => unwrap(commands.probeInput(ms)),
-  /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-RCL-018`）。 */
+  /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-SN979J`）。 */
   startTake: (subbank: string | null = null) => unwrap(commands.startTake(subbank)),
-  /** 行を指定して録り直す（`TR-REC-21`）。既存のテイクは消えない。 */
+  /** 行を指定して録り直す（`REQ-TZ67WK`）。既存のテイクは消えない。 */
   startRetake: (rowId: string) => unwrap(commands.startRetake(rowId)),
   rowsWithTakes: () => unwrap(commands.rowsWithTakes()),
-  /** いまの録る順と、その並び（`TR-SYN-19`）。 枠を指すと、その枠の行だけで、先頭が次に録る行。 */
+  /** いまの録る順と、その並び（`REQ-H7KYYF`）。 枠を指すと、その枠の行だけで、先頭が次に録る行。 */
   recordingOrder: (subbank: string | null = null) => unwrap(commands.recordingOrder(subbank)),
-  /** 録る順を切り替える（`TR-SYN-19` の (b)）。可逆。 */
+  /** 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。 */
   setRecordingOrder: (mode: string) => unwrap(commands.setRecordingOrder(mode)),
-  /** 採用テイクを切り替える（`TR-RCL-25`）。カバレッジは変わらない。 */
+  /** 採用テイクを切り替える（`REQ-XZ0PTZ`）。カバレッジは変わらない。 */
   adoptTake: (rowId: string, takeId: number) => unwrap(commands.adoptTake(rowId, takeId)),
   finishTake: () => unwrap(commands.finishTake()),
   stopPreview: () => unwrap(commands.stopPreview()),
-  /** そのテイクの原音設定を、エイリアスごとに引く（`TR-ALN-33`）。 */
+  /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
   otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),
   /** テイクに名前を付ける・変える・消す。 無いテイクは結果の枝で返る。 */
   renameTake: (input: RenameTakeInput) => unwrap(commands.renameTake(input)),
   /** 確定したテイクの音高の記録。 解析がまだ置いていなければ `null`。 */
   takePitch: (take: number) => unwrap(commands.takePitch(take)),
-  /** 録れたものをそのまま鳴らす（`TR-REC-43`）。合成を通さない。 */
+  /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。 */
   playTake: (takeId: number) => unwrap(commands.playTake(takeId)),
   prerollMs: () => unwrap(commands.prerollMs()),
   estimateSpace: () => unwrap(commands.estimateSpace()),
@@ -273,7 +262,7 @@ export const api = {
    * `unwrap` に通すと、包まれていないものを剥がそうとして型が合わない。
    */
   autoAdvanceMs: () => commands.autoAdvanceMs(),
-  /** いま入ってきている音の包絡を送らせる（`TR-REC-43`）。Channel を使う理由は `DEC-PLT-017`。 */
+  /** いま入ってきている音の包絡を送らせる（`REQ-H6C037`）。Channel を使う理由は `DEC-3A2BDH`。 */
   streamEnvelope: (onFrame: Channel<EnvelopeView>) => commands.streamEnvelope(onFrame),
   /** 止める相手を名指しする。 番号を渡さないと、新しい流れを殺しうる。 */
   stopEnvelopeStream: (generation: number) => commands.stopEnvelopeStream(generation),
@@ -281,62 +270,62 @@ export const api = {
   checkGuideLeak: (midi: number) => unwrap(commands.checkGuideLeak(midi)),
   playPitch: (midi: number) => unwrap(commands.playPitch(midi)),
   songStatus: () => unwrap(commands.songStatus()),
-  /** その曲を歌うために、あと録る行（`TR-RCL-17`）。 */
+  /** その曲を歌うために、あと録る行（`REQ-WP18MC`）。 */
   songPlan: (id: string) => unwrap(commands.songPlan(id)),
   singSong: (id: string) => unwrap(commands.singSong(id)),
   pendingWork: () => unwrap(commands.pendingWork()),
   latencyReport: () => unwrap(commands.latencyReport()),
   preflight: () => unwrap(commands.preflight()),
-  /** 確認の進み具合（`TR-ALN-25`）。 */
+  /** 確認の進み具合（`REQ-585TAP`）。 */
   reviewSummary: () => unwrap(commands.reviewSummary()),
-  /** 採用テイクのエントリ全部を、確認待ちが先の順に（`TR-ALN-26`）。 */
+  /** 採用テイクのエントリ全部を、確認待ちが先の順に（`REQ-2MGP75`）。 */
   reviewQueue: () => unwrap(commands.reviewQueue()),
-  /** 1件ずつ確認して確定させる（`REQ-ALN-008`）。 */
+  /** 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。 */
   confirmEntry: (key: string) => unwrap(commands.confirmEntry(key)),
-  /** まとめて確認する（`REQ-ALN-010`）。個別確認をやめたあとだけ通る。 */
+  /** まとめて確認する（`OBL-2D74VR`）。個別確認をやめたあとだけ通る。 */
   confirmAllEntries: () => unwrap(commands.confirmAllEntries()),
-  /** 録り直しに回す（`REQ-ALN-009`）。エントリを未推定へ戻すだけ。 */
+  /** 録り直しに回す（`OBL-8XMT2S`）。エントリを未推定へ戻すだけ。 */
   rerecordEntry: (key: string) => unwrap(commands.rerecordEntry(key)),
-  /** 書き出し前の検証（`TR-ALN-20`）。直せるものを直す。 */
+  /** 書き出し前の検証（`REQ-JM8TNV`）。直せるものを直す。 */
   validateOtos: () => unwrap(commands.validateOtos()),
   /**
-   * `oto.ini` を書き出す（`TR-ALN-21`）。確認が残っている間は通らない。
+   * `oto.ini` を書き出す（`REQ-6H4HS6`）。確認が残っている間は通らない。
    *
    * 文字コードを選べる。 既定の CP932 は UTAU 本体互換、UTF-8 は
    * OpenUtau など対応している受け手向け。
    */
   exportOtos: (encoding: OtoEncoding) => unwrap(commands.exportOtos(encoding)),
-  /** モデルが変わって古くなった推定（`TR-ALN-29`）。 */
+  /** モデルが変わって古くなった推定（`REQ-75FAYQ`）。 */
   staleTakes: () => unwrap(commands.staleTakes()),
-  /** 同梱しているモデルのライセンス表記（`TR-ALN-31`）。 */
+  /** 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。 */
   modelNotice: () => unwrap(commands.modelNotice()),
   /** 配布に出す値（`PROFILE-M4`）。画像は別の口で取る。 */
   packageSettings: () => unwrap(commands.packageSettings()),
   setPackageSettings: (input: PackageSettingsView) => unwrap(commands.setPackageSettings(input)),
-  /** 音源アイコンの元画像（`TR-PKG-07`）。`null` で外す。 */
+  /** 音源アイコンの元画像（`REQ-350GRR`）。`null` で外す。 */
   setPackageIcon: (bytes: number[] | null) => unwrap(commands.setPackageIcon(bytes)),
   setPackagePortrait: (bytes: number[] | null) => unwrap(commands.setPackagePortrait(bytes)),
   packageIcon: () => unwrap(commands.packageIcon()),
   packagePortrait: () => unwrap(commands.packagePortrait()),
-  /** いま書き出せるか（`TR-PKG-49`）。 */
+  /** いま書き出せるか（`REQ-PE3VX3`）。 */
   packageState: () => unwrap(commands.packageState()),
-  /** 配り物に入るもの（`TR-PKG-28` の同梱物）。 */
+  /** 配り物に入るもの（`REQ-JM685Q` の同梱物）。 */
   packageContents: () => unwrap(commands.packageContents()),
-  /** 書き出す（`REQ-PKG-105`）。ZIP と UAR の2つが出る（`DEC-PKG-010`）。 */
+  /** 書き出す（`OBL-7ZW7JC`）。ZIP と UAR の2つが出る（`DEC-7VG621`）。 */
   exportPackage: () => unwrap(commands.exportPackage()),
   /**
-   * 下位方式へ書き出す（`TR-PKG-24`, `TR-PKG-25`）。
+   * 下位方式へ書き出す（`REQ-Z29XFW`, `REQ-T5MVAR`）。
    *
    * 独立した音源ルート・独立した ZIP。 同じ ZIP には入らない。
    */
   exportDowngrade: (method: string) => unwrap(commands.exportDowngrade(method)),
-  /** 書き出しの履歴（`TR-PKG-44`）。新しい順。 */
+  /** 書き出しの履歴（`REQ-DVG4ZR`）。新しい順。 */
   releases: () => unwrap(commands.releases()),
-  /** 書き出したものを、OS のファイルマネージャで見せる（`TR-PKG-45`）。 */
+  /** 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
   revealRelease: (seq: number) => unwrap(commands.revealRelease(seq)),
-  /** 名前を付けて残す配布物を、足した順に（`TR-PKG-58`）。 少なくとも1つ。 版は `releases` と `draftVersion`。 */
+  /** 名前を付けて残す配布物を、足した順に（`REQ-J4D5M9`）。 少なくとも1つ。 版は `releases` と `draftVersion`。 */
   distributions: () => unwrap(commands.distributions()),
-  /** 配布物を写して足す（`TR-PKG-58`）。 */
+  /** 配布物を写して足す（`REQ-J4D5M9`）。 */
   duplicateDistribution: (input: DuplicateDistributionInput) =>
     unwrap(commands.duplicateDistribution(input)),
   /** 名前・入れる枠・担当音域・規約・下書きの番号を直す。 渡したものだけ変わる。 */
@@ -345,35 +334,31 @@ export const api = {
   /** 配布物を消す。 書き出しの記録と ZIP は残る。 最後の1つは結果の枝で断られる。 */
   removeDistribution: (input: RemoveDistributionInput) =>
     unwrap(commands.removeDistribution(input)),
-  /** 配布物と版を選んで書き出す。 書き出し済みの番号なら、同じ番号で記録が1件増える（`TR-PKG-60`）。 */
+  /** 配布物と版を選んで書き出す。 書き出し済みの番号なら、同じ番号で記録が1件増える（`REQ-X1F7AX`）。 */
   exportDistribution: (input: ExportDistributionInput) =>
     unwrap(commands.exportDistribution(input)),
-  /** 同意と送った記録（`TR-PKG-54`）。 project を開かずに読める。 */
-  privacy: () => unwrap(commands.privacy()),
-  /** 1つの同意を選ぶ（`TR-PKG-57`）。 保存できなかったことは結果の枝で返る。 */
-  choosePrivacyConsent: (input: ChoosePrivacyConsentInput) => commands.choosePrivacyConsent(input),
   useMixedChannels: () => unwrap(commands.useMixedChannels()),
-  /** 取り込む前に中身を見る（`TR-RCL-12`）。台帳へ入れない。 */
+  /** 取り込む前に中身を見る（`REQ-HY9FJS`）。台帳へ入れない。 */
   songFilePreview: (bytes: number[], fileName: string) =>
     unwrap(commands.songFilePreview(bytes, fileName)),
   /**
-   * UST / USTX を取り込む（`TR-RCL-12`）。USTX は1トラックが1曲になる。
+   * UST / USTX を取り込む（`REQ-HY9FJS`）。USTX は1トラックが1曲になる。
    *
    * `titles` は `songFilePreview` が返した並びと同じ長さで、同じ順。
    */
   importSongs: (bytes: number[], fileName: string, titles: string[]) =>
     unwrap(commands.importSongs(bytes, fileName, titles)),
-  /** 曲の題を変える（`TR-RCL-12`）。 */
+  /** 曲の題を変える（`REQ-HY9FJS`）。 */
   renameSong: (id: string, title: string) => unwrap(commands.renameSong(id, title)),
-  /** 曲のノート列（`TR-RCL-12`）。範囲を選ぶのに要る。 */
+  /** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶのに要る。 */
   songNotes: (id: string) => unwrap(commands.songNotes(id)),
-  /** 選んだノート群から録音リストを詰め直す（`TR-RCL-16`）。 */
+  /** 選んだノート群から録音リストを詰め直す（`REQ-3C7JZY`）。 */
   repackForSelection: (selections: SongSelection[]) =>
     unwrap(commands.repackForSelection(selections)),
-  /** 取り込んだ曲すべて（`TR-RCL-12`）。外した曲も並ぶ。 */
+  /** 取り込んだ曲すべて（`REQ-HY9FJS`）。外した曲も並ぶ。 */
   allSongs: () => unwrap(commands.allSongs()),
-  /** 曲をバンクから外す／戻す（`TR-RCL-12`）。曲そのものは消さない。 */
-  /** 曲のキーを決める（`TR-SYN-15`）。自動では動かない。 */
+  /** 曲をバンクから外す／戻す（`REQ-HY9FJS`）。曲そのものは消さない。 */
+  /** 曲のキーを決める（`REQ-111XHB`）。自動では動かない。 */
   setSongTranspose: (id: string, semitones: number) =>
     unwrap(commands.setSongTranspose(id, semitones)),
   setSongInBank: (id: string, inBank: boolean) => unwrap(commands.setSongInBank(id, inBank)),
@@ -383,18 +368,18 @@ export const api = {
    * `takeId` / `midi` / `lengthMs` はどれも `number` で、並べ替えても気づけない。
    */
 
-  /** そのテイクを、指定の音高で鳴らす（`TR-SYN-18`）。 */
+  /** そのテイクを、指定の音高で鳴らす（`REQ-0QA00K`）。 */
   preview: ({ takeId, midi, lengthMs }: { takeId: number; midi: number; lengthMs: number }) =>
     unwrap(commands.preview(takeId, midi, lengthMs)),
 
-  /** 個別確認をやめる（`REQ-ALN-010`）。上限を超えていなければ通らない。 */
+  /** 個別確認をやめる（`OBL-2D74VR`）。上限を超えていなければ通らない。 */
   switchReviewMode: (mode: "batch" | "suggest_rerecord") => unwrap(commands.switchReviewMode(mode)),
 
-  /** 5値のどれかを人が直す。その値だけを固定する（`TR-ALN-30`）。 */
+  /** 5値のどれかを人が直す。その値だけを固定する（`REQ-SPXC84`）。 */
   editOtoValue: ({ key, slot, value }: { key: string; slot: OtoSlot; value: number }) =>
     unwrap(commands.editOtoValue(key, slot, value)),
 
-  /** 固定を解いて自動へ戻す（`REQ-ALN-006`）。 */
+  /** 固定を解いて自動へ戻す（`OBL-1KF4J4`）。 */
   revertOtoValue: ({ key, slot }: { key: string; slot: OtoSlot }) =>
     unwrap(commands.revertOtoValue(key, slot)),
 
@@ -424,18 +409,18 @@ export const api = {
     rows: number;
   }) => unwrap(commands.spectrogramWindow(takeId, fromMs, toMs, columns, rows)),
 
-  /** ガイドのテンポ（`TR-REC-23`）。 範囲と刻みも返る（`DEC-REC-012`）。 */
+  /** ガイドのテンポ（`REQ-XED0WY`）。 範囲と刻みも返る（`DEC-0XVAY6`）。 */
   guideTempo: () => unwrap(commands.guideTempo()),
-  /** ガイドのテンポを変える（`DEC-REC-012`）。 選べない値と録っている途中は結果の枝で返る。 */
+  /** ガイドのテンポを変える（`DEC-0XVAY6`）。 選べない値と録っている途中は結果の枝で返る。 */
   setGuideTempo: (input: SetGuideTempoInput) => unwrap(commands.setGuideTempo(input)),
-  /** イメージカラーを選ぶ（`DEC-PLT-065`）。 `null` で声から作る色へ戻す。 */
+  /** イメージカラーを選ぶ（`DEC-DE1SN0`）。 `null` で声から作る色へ戻す。 */
   chooseImageColor: (input: ChooseImageColorInput) => unwrap(commands.chooseImageColor(input)),
   /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
   revealProject: () => unwrap(commands.revealProject()),
 };
 
 /**
- * 5値のどれか（`TR-ALN-30`）。
+ * 5値のどれか（`REQ-SPXC84`）。
  *
  * 綴りは Rust 側の `Slot` に合わせる。 生成物に出てこないのは、
  * コマンドが文字列で受けているため——ここで型を絞って、
@@ -444,7 +429,7 @@ export const api = {
 export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "overlap";
 
 /**
- * `oto.ini` の文字コード（`TR-ALN-21`）。
+ * `oto.ini` の文字コード（`REQ-6H4HS6`）。
  *
  * 綴りは Rust 側の `TextEncoding::as_str` に合わせる。
  */
@@ -459,7 +444,7 @@ export const micModeLabel = (m: MicModeView): string =>
     Unknown: "判定できません",
   })[m];
 
-/* ガイドのテンポ。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`）。 */
+/* ガイドのテンポ。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`）。 */
 export type {
   GuideTempo,
   InputViolation,
@@ -470,7 +455,7 @@ export type {
   SetGuideTempoPayload,
 } from "~/lib/bindings.gen";
 
-/* イメージカラー。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-PLT-063`、`DEC-PLT-065`）。 */
+/* イメージカラー。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-DE1SN0`）。 */
 export type {
   ChooseImageColorInput,
   ChooseImageColorOutcome,

@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-EDR6KC'
+title = '録音とガイド再生の時刻対応を記録し、ガイド時刻を切り出しの根拠にしない'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-XED0WY',
+]
+statement = 'ガイド再生の開始時刻と録音の開始時刻の対応を、レンダ側とキャプチャ側それぞれのハードウェア位置（Windows: IAudioClock::GetPosition / IAudioClock2::GetDevicePosition、macOS: AudioTimeStamp.mHostTime と mSampleTime）から算出し、テイクのメタデータに「ガイドのフレーズ開始が録音の何サンプル目に相当するか」として記録する。誤差目標は ±10 ms とする。この対応情報は参考値としてのみ用い、音素境界の切り出しやトリミングの根拠にしてはならない。入力デバイスと出力デバイスが別デバイスの場合はクロックドリフトが生じるため、テイクをまたいだ累積補正は行わない。'
+notes = [
+  '±10 ms が別デバイス構成で達成できるかは未検証',
+]

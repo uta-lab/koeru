@@ -1,4 +1,4 @@
-//! 録る順（`TR-SYN-19`）。
+//! 録る順（`REQ-H7KYYF`）。
 //!
 //! 提示順を2つ持つ。
 //!
@@ -7,12 +7,12 @@
 //!
 //! # リストそのものは書き換えない
 //!
-//! > どちらのモードも、録音リストの正準順（`TR-RCL-27`）とカバレッジ台帳の
-//! > 行集合（`TR-RCL-18`）を書き換えない
+//! > どちらのモードも、録音リストの正準順（`REQ-5TQH1Z`）とカバレッジ台帳の
+//! > 行集合（`REQ-63528B`）を書き換えない
 //!
 //! 変わるのは「次に何を録るか」の並びだけ。 並べる行は台帳の行で、収録済みの行が
 //! 提示から外れても台帳からは消えない。台帳の未収録の行を組み直すのは録った綴り
-//! （`DEC-RCL-016`）で、モードではない。
+//! （`DEC-V4M7BS`）で、モードではない。
 //!
 //! # 近い単位を離して録らない
 //!
@@ -26,7 +26,7 @@ use crate::alias::Method;
 use crate::presamp::Rules;
 use crate::reclist::{Row, row_aliases};
 
-/// 提示順のモード（`TR-SYN-19`）。
+/// 提示順のモード（`REQ-H7KYYF`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     /// 曲バンクの未収録単位を先に埋める。
@@ -49,7 +49,7 @@ impl Mode {
     }
 }
 
-/// 曲バンク優先から被覆効率へ自動で移ってよいか（`TR-SYN-19` (a)）。
+/// 曲バンク優先から被覆効率へ自動で移ってよいか（`REQ-H7KYYF` (a)）。
 ///
 /// > 曲バンクの全曲が「完全」になったとき。バンクが空なら初めから被覆効率で始まる
 ///
@@ -59,14 +59,14 @@ pub const fn auto_switches(song_bank_empty: bool, song_bank_complete: bool) -> b
     song_bank_empty || song_bank_complete
 }
 
-/// 提示順を作る（`TR-SYN-19`）。
+/// 提示順を作る（`REQ-H7KYYF`）。
 ///
 /// 返すのは行 ID の並び。 収録済みの行は落とす——次に録るものの並びなので。
 /// 台帳からは消えない。
 ///
 /// `covered` は収録済みのエイリアス、`wanted` はそのモードが狙う未収録エイリアス。
 ///
-/// 綴りは `rules` から引く（`TR-SYN-36`）。 台帳の収録済みエイリアスと
+/// 綴りは `rules` から引く（`REQ-7JKQW6`）。 台帳の収録済みエイリアスと
 /// 突き合わせるので、**ここだけ既定の綴りを使うと噛み合わない。**
 #[must_use]
 pub fn present(
@@ -109,12 +109,12 @@ pub fn present(
                     .into_iter()
                     .filter(|a| left.contains(a))
                     .count();
-                // 被覆効率では、直前の行と近いものを先に出す（`TR-SYN-19`）。
+                // 被覆効率では、直前の行と近いものを先に出す（`REQ-H7KYYF`）。
                 let nearness = match mode {
                     Mode::CoverageEfficiency => last.map_or(0, |p| nearness(p, r)),
                     Mode::SongBankFirst => 0,
                 };
-                // 同点は正準順で裁く。 並びを決定的にする（`TR-RCL-27`）。
+                // 同点は正準順で裁く。 並びを決定的にする（`REQ-5TQH1Z`）。
                 (gain, nearness, std::cmp::Reverse(*i))
             })
             .map(|(i, _)| i);
@@ -129,7 +129,7 @@ pub fn present(
     out
 }
 
-/// 2つの行がどれだけ近いか（`TR-SYN-19`）。
+/// 2つの行がどれだけ近いか（`REQ-H7KYYF`）。
 ///
 /// 子音行が揃う、母音環境が続く。 大きいほど近い。
 fn nearness(a: &Row, b: &Row) -> usize {
@@ -148,7 +148,7 @@ fn nearness(a: &Row, b: &Row) -> usize {
 #[cfg(test)]
 mod tests {
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn builtin_rules() -> crate::presamp::Rules {
         crate::presamp::Rules::builtin(UnitSet::Core)
     }
@@ -164,7 +164,7 @@ mod tests {
         xs.iter().map(|s| (*s).to_owned()).collect()
     }
 
-    /// 曲が要る単位を持つ行が先に来る（`TR-SYN-19` (1)）。
+    /// 曲が要る単位を持つ行が先に来る（`REQ-H7KYYF` (1)）。
     #[test]
     fn 曲バンク優先は曲の行を先に出す() {
         let rows = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -187,7 +187,7 @@ mod tests {
         );
     }
 
-    /// 収録済みの行は提示から外れる。台帳からは消えない（`TR-SYN-19`）。
+    /// 収録済みの行は提示から外れる。台帳からは消えない（`REQ-H7KYYF`）。
     #[test]
     fn 収録済みの行は提示から外れる() {
         let rows = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -227,7 +227,7 @@ mod tests {
         }
     }
 
-    /// 並びが決定的（`TR-RCL-27`）。
+    /// 並びが決定的（`REQ-5TQH1Z`）。
     #[test]
     fn 提示順は決定的() {
         let rows = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -252,7 +252,7 @@ mod tests {
         assert_eq!(a, b);
     }
 
-    /// 近い単位を離して録らない（`TR-SYN-19`）。
+    /// 近い単位を離して録らない（`REQ-H7KYYF`）。
     ///
     /// 被覆効率では、連続する行の子音行が揃いやすい。
     #[test]
@@ -279,7 +279,7 @@ mod tests {
         );
     }
 
-    /// 曲バンクが空なら初めから被覆効率（`TR-SYN-19` (a)）。
+    /// 曲バンクが空なら初めから被覆効率（`REQ-H7KYYF` (a)）。
     #[test]
     fn 曲バンクが空なら被覆効率から始まる() {
         assert!(auto_switches(true, false));

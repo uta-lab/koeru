@@ -4,9 +4,9 @@ import { recordingOrderLabel } from "~/lib/labels";
 type RecordingOrderProps = {
   /** いまのモード。`SongBankFirst` か `CoverageEfficiency`。 */
   mode: string;
-  /** 残り所要時間（秒、`TR-RCL-09`）。固定の見積もり。 */
+  /** 残り所要時間（秒、`REQ-859NB4`）。固定の見積もり。 */
   remainingSeconds: number;
-  /** 残りの行数（`TR-RCL-09`）。多音階では音高の本数を掛けた数。 */
+  /** 残りの行数（`REQ-859NB4`）。多音階では音高の本数を掛けた数。 */
   remainingRows: number;
   /** 曲バンクに曲があるか。無ければ切り替える先が無い。 */
   hasSongs: boolean;
@@ -32,12 +32,12 @@ const labelOf = (mode: string) =>
   mode === "CoverageEfficiency" ? LABEL.CoverageEfficiency : LABEL.SongBankFirst;
 
 /**
- * 録る順（`TR-SYN-19`）。
+ * 録る順（`REQ-H7KYYF`）。
  *
  * **どちらでいるかを常に表示する。** モードが2つあるのに表示が無いと、
  * 「次に何を録るか」が理由もなく変わったように見える。
  *
- * 切り替えは可逆（`TR-SYN-19` の (b)）。 被覆効率から曲バンク優先へも戻せる。
+ * 切り替えは可逆（`REQ-H7KYYF` の (b)）。 被覆効率から曲バンク優先へも戻せる。
  *
  * リストそのものは変わらない。 変わるのは並びだけで、録音リストの正準順も
  * カバレッジ台帳の行集合も動かない。そう1行で書いておく——
@@ -70,10 +70,10 @@ export const RecordingOrder = ({
         <span className="text-sm font-semibold text-slate-12">{current.name}</span>
       </div>
       {/*
-        残りを時間と件数の両方で出す（`TR-RCL-09`、`DEC-RCL-013`）。
+        残りを時間と件数の両方で出す（`REQ-859NB4`、`DEC-7GMPAZ`）。
 
         **時間だけにしない。** 時間は固定の見積もりで、桁が合っているだけ
-        （`DEC-RCL-008`）。数だけ出すと精度を騙ることになる。
+        （`DEC-83ZKM3`）。数だけ出すと精度を騙ることになる。
         行数は数え上げなので正確で、本人が自分のペースを当てはめられる。
       */}
       <div className="flex items-baseline justify-between gap-3">

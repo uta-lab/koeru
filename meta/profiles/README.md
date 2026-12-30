@@ -31,6 +31,6 @@ cargo xtask check-profile PROFILE-M2
 
 ## 未決が閉じたら
 
-判断が付いたなら `meta/decisions/` に新しく書き、論点は `status` を `resolved` か `closed` に
-して決着を書く。ID の付け直しのあとは、引用ごと消してもよい（`DEC-PLT-068`）。要件が足りなかったなら
-`meta/requirements/` へ書き足す。どちらでもないなら、それはまだ閉じていない。
+判断が付いたなら `meta/knowledge/decisions/` に新しく書き、論点は `status` を `resolved` か `closed` に
+して決着を書く。ID の付け直しのあとは、引用ごと消してもよい（`DEC-2Y18YQ`）。要件が足りなかったなら
+`meta/knowledge/requirements/` へ書き足す。どちらでもないなら、それはまだ閉じていない。

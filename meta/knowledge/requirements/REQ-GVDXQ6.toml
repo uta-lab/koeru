@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-GVDXQ6'
+title = '収録音高の自動決定'
+confidence = 'Fact'
+depends_on = [
+  'REQ-6P2SDA',
+  'REQ-FR0HET',
+]
+statement = '各サンプルの収録音高は (1) 割り当てられた subbank の音域から決まる代表音高、(2) 周波数表の平均 F0 から推定した音高、の順で決める。ユーザーに収録音高の入力を求めない。'

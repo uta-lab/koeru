@@ -14,7 +14,7 @@ import { type VariantProps, cn, tv } from "~/lib/tv";
  * 塗りと輪郭の有無で言う。
  *
  * - `primary` — 主。 1画面に1つ。 その面でいちばん強い `text-1` で塗り、字は `ink`
- *   （`DEC-PLT-069`）。 声の色では塗らない——声の色は、押せるものではなく声を指す
+ *   （`DEC-W0WJQA`）。 声の色では塗らない——声の色は、押せるものではなく声を指す
  * - `secondary` — 副。 `surface-1` の面と `line` の輪郭
  * - `ghost` — 小。 地に溶けて、hover で面が出るだけ
  * - `quiet` — `ghost` の字を `text-3` に落としたもの。 ツールバーの開閉や履歴のように、
@@ -42,7 +42,7 @@ const button = tv({
       danger: "bg-red-11 font-semibold text-slate-1 hover:bg-red-12",
     },
     size: {
-      // 高さは 44px 以上を既定にする（`TR-PLT-31` の操作対象の大きさ）。
+      // 高さは 44px 以上を既定にする（`REQ-JCWB6W` の操作対象の大きさ）。
       // 収録中は画面を見ずに押すことがあるので、小さい的にしない。
       md: "h-11 px-5 text-sm",
       /*
@@ -59,9 +59,9 @@ const button = tv({
        */
       icon: "h-11 w-11",
       /*
-       * 印だけのボタンの小さいもの。 寸法は S04 のボードのまま（`DEC-PLT-069`）。
+       * 印だけのボタンの小さいもの。 寸法は S04 のボードのまま（`DEC-W0WJQA`）。
        *
-       * どれも `TR-PLT-31` の 24px を的の大きさか間隔で満たす。 20px の `icon-2xs` は、
+       * どれも `REQ-JCWB6W` の 24px を的の大きさか間隔で満たす。 20px の `icon-2xs` は、
        * テイクの切り替えの ⋮ のように、隣の的から中心が 24px 以上離れる所にだけ置く。
        */
       "icon-lg": "h-13 w-13 rounded-full",
@@ -82,12 +82,12 @@ type ButtonProps = ComponentProps<"button"> &
 /**
  * 押せるもの。
  *
- * キーボードだけで到達でき、閉じ込められない（`TR-PLT-26`）。
+ * キーボードだけで到達でき、閉じ込められない（`REQ-15PZAJ`）。
  * 素の `<button>` のまま出すので、Tab の順序も Enter / Space も既定のまま効く。
  *
  * `className` で入れてよいのは、置く側が決めるもの（幅と、flex の中での
  * 振る舞い）だけ。 大きさと配色は `variant` / `size` で選ぶ——高さを
- * 差し込めるようにすると、`TR-PLT-31` の操作対象の大きさを呼び出し側が壊せる。
+ * 差し込めるようにすると、`REQ-JCWB6W` の操作対象の大きさを呼び出し側が壊せる。
  * 何を通すかは `shadcn/no-restyle` の contract が持つ（`vite.config.ts`）。
  *
  * 色の遷移を持たない。 道具側は動かない（`docs/reports/ux/direction.md`）ので、

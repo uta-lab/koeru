@@ -23,7 +23,7 @@ impl Studio {
     /// 収録済みのテイクを、指定した音高で合成する。鳴らさない。
     ///
     /// 周波数表は台帳から取る。 書き出しのためだけでなく、試唱もここを使う
-    /// （`TR-PKG-05` の「再推定を要しない」）。
+    /// （`REQ-BZ2WHV` の「再推定を要しない」）。
     ///
     /// 返るのは `(サンプル, サンプルレート)`。
     #[tracing::instrument(skip(self))]
@@ -35,10 +35,10 @@ impl Studio {
     ) -> Result<(Vec<f32>, u32)> {
         let root = self.opened()?.dir().root().to_path_buf();
         let take = self.writer()?.take(take_id)?.ok_or_else(unknown_take)?;
-        // 1テイクに複数のエントリがある（`DEC-ALN-013`）。試聴は先頭の1つで鳴らす。
-        // 並びはエイリアス順で常に同じ（`TR-ALN-29`）。
+        // 1テイクに複数のエントリがある（`DEC-5X407T`）。試聴は先頭の1つで鳴らす。
+        // 並びはエイリアス順で常に同じ（`REQ-75FAYQ`）。
         //
-        // **素材の解決（`DEC-PLT-052`）を通していない。** 引き数が綴りではなくテイクで、
+        // **素材の解決（`DEC-A8ZMX9`）を通していない。** 引き数が綴りではなくテイクで、
         // 「このテイクを聴く」入口だから。 どの綴りを鳴らすかを決める経路ではないので、
         // 持ち主の規則は掛からない。 先頭の1つを選ぶ決め方を解決へ寄せるなら、
         // 候補に「テイクの代表」という用途を足す判断が要る（T08c の後続、未決）。
@@ -74,7 +74,7 @@ impl Studio {
             modulation: 0.0,
             tempo: 120.0,
             pitch_bend_cents: &[],
-            // 表はファイル全体・hop=256 の `.frq`（`TR-PKG-05`）。
+            // 表はファイル全体・hop=256 の `.frq`（`REQ-BZ2WHV`）。
             // 切り出しと 5ms 格子への載せ替えは合成器がする。
             frequency_table: (!table.is_empty()).then_some(FrequencyTable {
                 f0: &table,
@@ -96,16 +96,16 @@ impl Studio {
         let (pcm, rate) = self.render_take(take_id, midi, length_ms)?;
         let n = pcm.len();
 
-        // 前の出力は止める。 重ねると何を聴いているか分からなくなる（`DEC-REC-011`）。
+        // 前の出力は止める。 重ねると何を聴いているか分からなくなる（`DEC-7E2BE7`）。
         self.output.stop();
         self.output.set_clip(mac::play(pcm, rate)?);
         Ok(n)
     }
 
-    /// いま録ったものを含む曲のフレーズを、背後で合成しておく（`TR-SYN-04`）。
+    /// いま録ったものを含む曲のフレーズを、背後で合成しておく（`REQ-A6W13F`）。
     ///
     /// ユーザー操作を待たない。 押されたときには、もう出来ている。
-    /// 録音入力より低い優先度で回す（`TR-SYN-34`）ので、収録の邪魔にならない。
+    /// 録音入力より低い優先度で回す（`REQ-2BNB31`）ので、収録の邪魔にならない。
     pub(super) fn prerender_songs(&mut self) {
         // どの曲がいま歌えるかだけ見て、歌えるものの先頭フレーズを温めておく。
         let Ok(status) = self.song_status() else {
@@ -156,7 +156,7 @@ impl Studio {
         }
     }
 
-    /// 見えている範囲の波形（`TR-PLT-04`）。
+    /// 見えている範囲の波形（`REQ-BV92MN`）。
     ///
     /// 読む量は画素数に比例する。 範囲の広さには比例しない。
     /// 段はテイクごとに一度だけ積んで持ち回す。
@@ -185,7 +185,7 @@ impl Studio {
             .collect())
     }
 
-    /// 見えている範囲のスペクトログラム（`TR-PLT-04`）。
+    /// 見えている範囲のスペクトログラム（`REQ-BV92MN`）。
     ///
     /// 素材ファイル全体の STFT を一括で先行計算しない。
     #[tracing::instrument(skip(self), fields(take_id, columns, rows))]
@@ -240,7 +240,7 @@ impl Studio {
         Ok((w.samples, w.rate_hz))
     }
 
-    /// 録れたものをそのまま鳴らす（`TR-REC-43`）。
+    /// 録れたものをそのまま鳴らす（`REQ-H6C037`）。
     ///
     /// 合成を通さない。 `preview` は oto で切り出して目標音高へ寄せた音で、
     /// 「録れているか」を確かめるための音ではない。
@@ -260,13 +260,13 @@ impl Studio {
         )]
         let ms = w.samples.len() as f64 * 1000.0 / f64::from(w.rate_hz);
 
-        // 前の出力は止める。 重ねると何を聴いているか分からなくなる（`DEC-REC-011`）。
+        // 前の出力は止める。 重ねると何を聴いているか分からなくなる（`DEC-7E2BE7`）。
         self.output.stop();
         self.output.set_clip(mac::play(w.samples, w.rate_hz)?);
         Ok(ms)
     }
 
-    /// 鳴らしている音を止める（`TR-SYN-27`）。
+    /// 鳴らしている音を止める（`REQ-E923SW`）。
     ///
     /// 進行中の合成も止める。 200ms 以内に抜ける。 合図 → 再生 → 合成の
     /// 待ち合わせの順は `PlaybackLease`（`crate::playback_lease`）が持つ。
@@ -275,7 +275,7 @@ impl Studio {
     /// 積まれる前に取り消される。
     pub fn stop_preview(&mut self) {
         self.output.stop();
-        // 積んである前処理も捨てる（`TR-SYN-27`）。曲を切り替えたときに、
+        // 積んである前処理も捨てる（`REQ-E923SW`）。曲を切り替えたときに、
         // 前の曲のための前処理を回し続ける意味は無い。 これは出力の資源ではなく
         // 前景の仕事の後始末なので、`PlaybackLease` の外、ここで行う。
         //
@@ -288,13 +288,13 @@ impl Studio {
         }
     }
 
-    /// 曲を歌わせる（`TR-SYN-01`、`TR-SYN-02`、`TR-SYN-03`、`TR-SYN-04`, `TR-SYN-18`）。
+    /// 曲を歌わせる（`REQ-Q7K7RG`、`REQ-0QA9JC`、`REQ-XY15X1`、`REQ-A6W13F`, `REQ-0QA00K`）。
     ///
-    /// 先頭フレーズができた時点で鳴らしはじめ、残りは並行して作る（`TR-SYN-03`）。
+    /// 先頭フレーズができた時点で鳴らしはじめ、残りは並行して作る（`REQ-XY15X1`）。
     ///
-    /// 鳴らせない音符があるフレーズは、フレーズごと落とす（`TR-SYN-18` (2)）。
+    /// 鳴らせない音符があるフレーズは、フレーズごと落とす（`REQ-0QA00K` (2)）。
     /// 落とした位置に無音・別音・代替音を挿入しない。
-    /// 残りが短すぎれば、そもそも鳴らさない（`TR-SYN-18` (3)）。
+    /// 残りが短すぎれば、そもそも鳴らさない（`REQ-0QA00K` (3)）。
     ///
     /// 返るのは（フレーズ数, 落としたフレーズ数, 鳴らす長さ ms）。
     #[tracing::instrument(skip(self, id))]
@@ -303,7 +303,7 @@ impl Studio {
         // 先に止める。 重ねると何を聴いているか分からなくなる。
         self.stop_preview();
 
-        // この音源の作り方（`TR-RCL-01`）。 どの綴りを引くかがこれで決まる。
+        // この音源の作り方（`REQ-QSVF0D`）。 どの綴りを引くかがこれで決まる。
         let preset = self.current_preset()?;
         let rules = self.current_rules()?;
 
@@ -317,20 +317,20 @@ impl Studio {
             .map(|(_, s)| s)
             .ok_or_else(no_song)?;
 
-        // ## キー（`TR-SYN-15`, `DEC-SYN-012`）
+        // ## キー（`REQ-111XHB`, `DEC-0578FF`）
         //
         // **本人が指定した調で鳴らす。** 自動では動かさない——本人が
         // 「この曲でこの声はどう聴こえるか」を確かめるために入れた曲を
         // 黙って別の調にすると、確かめた結果が別の曲のものになる。
         //
         // 遠くても止めない。 ±7 半音・二乗平均 4 半音という線に実測の裏付けが
-        // 無い（`reclist.toml` の領域リスク）ので、その線で鳴らすことを禁じない。
+        // 無い（`HYP-7P7205`）ので、その線で鳴らすことを禁じない。
         // どうなるかは画面が先に出していて、押したのは本人。
         //
         // ## 素材を集める
         //
         // 採用テイクだけを使う。 無効にしたテイク（取りこぼし）は入らない。
-        // 枠ごとの素材（`TR-SYN-16`, `DEC-RCL-018`）。 鍵は枠。 同じ高さに、声色や方式の
+        // 枠ごとの素材（`REQ-1MVSM3`, `DEC-SN979J`）。 鍵は枠。 同じ高さに、声色や方式の
         // 違う枠も並ぶので、高さでは素材の持ち主が決まらない。
         let (by_cell, cells) = self.materials_by_cell(&root, &rules, preset)?;
         // 歌わせる声色は、声色を選ぶ口が画面に無い間は、並びの先頭の枠のもの。
@@ -340,7 +340,7 @@ impl Studio {
         if fit.transpose != 0 {
             tracing::info!(semitones = fit.transpose, "指定されたキーで鳴らす");
         }
-        // 解決はノートごとに、そのノートが使える枠だけで、その枠の方式で行う（`DEC-SYN-014`）。
+        // 解決はノートごとに、そのノートが使える枠だけで、その枠の方式で行う（`DEC-9VVVG0`）。
         //
         // **全体の和集合で綴りを選んでいた。** 選んだ綴りがそのノートの区画に
         // 無いと、素材を引く段で落ちて黙って鳴らなかった——代用の綴りが
@@ -353,10 +353,10 @@ impl Studio {
             .map(|(c, m)| (*c, m.paths.keys().cloned().collect()))
             .collect();
         /*
-          周波数表は素材のパスで引く（`TR-SYN-25`）。
+          周波数表は素材のパスで引く（`REQ-S2YZD7`）。
 
           **エイリアスで引かない。** 多音階では音高ごとに同じエイリアスがあるので
-          （`TR-RCL-26`）、エイリアスの表へ畳むと1音高ぶんしか残らない。
+          （`REQ-M5YW6F`）、エイリアスの表へ畳むと1音高ぶんしか残らない。
           そのまま渡すと、下の `pick` が選んだ音高と違う素材の表が当たって、
           **選んだ音高の素材に別の音高の f0 が乗る。**
         */
@@ -371,11 +371,11 @@ impl Studio {
 
         // ## フレーズに割る
         //
-        // この音源の作り方で解決する（`TR-SYN-36`）。 単独音で解決すると、
+        // この音源の作り方で解決する（`REQ-7JKQW6`）。 単独音で解決すると、
         // 連続音の音源が持っている `a か` を一度も引かない。
-        // 休符で綴りの文脈を切る（`TR-RCL-12`）。 繋げて解決すると、
+        // 休符で綴りの文脈を切る（`REQ-HY9FJS`）。 繋げて解決すると、
         // 休符のあとの音符が語頭形ではなく継続に解決される。
-        // 曲の状態と同じ入口を通る（`TR-RCL-20`）。
+        // 曲の状態と同じ入口を通る（`REQ-MH6FCN`）。
         let resolved = song
             .resolve_by_cell(&rules, preset.set, &cells, color, &have)
             .ok_or_else(|| {
@@ -387,17 +387,17 @@ impl Studio {
             })?;
 
         let mut phrases: Vec<(koeru_synth::phrase::Phrase, bool)> = Vec::new();
-        // フレーズの手前に置く無音（`TR-RCL-12` の休符）。`phrases` と同じ並び。
+        // フレーズの手前に置く無音（`REQ-HY9FJS` の休符）。`phrases` と同じ並び。
         let mut leads: Vec<f64> = Vec::new();
         let mut lead_ms = 0.0_f64;
         let mut current: Vec<koeru_synth::phrase::NoteSpec> = Vec::new();
         let mut playable = true;
-        // 区画が切り替わった位置（`TR-SYN-16`）。原音設定側の確認対象になる。
+        // 区画が切り替わった位置（`REQ-1MVSM3`）。原音設定側の確認対象になる。
         let mut switches: Vec<(usize, Option<i32>, Option<i32>)> = Vec::new();
         let mut last_cell: Option<koeru_model::id::SubbankId> = None;
         let tone_of = |cell: koeru_model::id::SubbankId| cells.get(cell).map(|c| c.tone);
 
-        // UST の 480 ティック = 4分音符。曲のテンポで長さを出す（`TR-SYN-30`）。
+        // UST の 480 ティック = 4分音符。曲のテンポで長さを出す（`REQ-MJYN12`）。
         // **120 BPM を決め打っていた。** 読み込んだ UST のテンポが落ちていて、
         // どの曲も同じ速さで鳴っていた。
         let beat_ms = 60_000.0 / song.tempo_bpm.max(1.0);
@@ -406,7 +406,7 @@ impl Studio {
             // 添字では音符を引けない。 CVVC は渡りを挟むので数が合わない
             // （`alias::PhraseEntry::mora`）。
             let i = e.mora;
-            // 移調を当てた音高で鳴らす（`TR-SYN-15`）。
+            // 移調を当てた音高で鳴らす（`REQ-111XHB`）。
             let midi = song.notes.get(i).map_or(DEFAULT_TONE_MIDI, |n| n.midi) + fit.transpose;
             let ticks = song.notes.get(i).map_or(480, |n| n.ticks);
             // 合成器は長さから出力の標本数を決めて確保する。 取り込んだ曲の
@@ -416,7 +416,7 @@ impl Studio {
                 (f64::from(ticks) / 480.0 * beat_ms).min(crate::preview::MAX_SEGMENT_MS);
 
             /*
-              休符（`TR-RCL-12`）。
+              休符（`REQ-HY9FJS`）。
 
               **鳴らさない時間もそのまま流す。** 詰めると、取り込んだ曲が
               元と違うリズムで鳴る。フレーズを切って、手前の無音として持つ
@@ -452,14 +452,14 @@ impl Studio {
                     {
                         continue;
                     }
-                    // 解決した区画から素材を引く（`TR-SYN-13`, `TR-SYN-16`）。
-                    // どの区画かは解決が決めている（`DEC-SYN-014`）。 **ここで
+                    // 解決した区画から素材を引く（`REQ-6P2SDA`, `REQ-1MVSM3`）。
+                    // どの区画かは解決が決めている（`DEC-9VVVG0`）。 **ここで
                     // 引き直さない**——別の順で引くと、判定と違う素材で鳴る。
                     let Some(m) = res.cell.and_then(|c| by_cell.get(&c)) else {
                         playable = false;
                         continue;
                     };
-                    // 切り替わった位置を記録する（`TR-SYN-16`）。
+                    // 切り替わった位置を記録する（`REQ-1MVSM3`）。
                     // 切り替えは音符境界でのみ——1音符の途中では変わらない。
                     if let (Some(prev), Some(now)) = (last_cell, res.cell)
                         && prev != now
@@ -474,7 +474,7 @@ impl Studio {
                     };
 
                     /*
-                      渡り（CVVC の VC）は直前の音符の尾に乗る（`TR-SYN-12`）。
+                      渡り（CVVC の VC）は直前の音符の尾に乗る（`REQ-AQPB3Q`）。
 
                       長さは**次の CV の先行発声**から決まる（`oto::transition_ms`）。
                       その時間は直前の音符から取る——足すのではない。足すと曲が伸びる。
@@ -525,7 +525,7 @@ impl Studio {
                     }
                 }
                 koeru_core::alias::PhraseUnit::Missing(_) => {
-                    // 鳴らせない音符が出たら、そこでフレーズを切る（`TR-SYN-18`）。
+                    // 鳴らせない音符が出たら、そこでフレーズを切る（`REQ-0QA00K`）。
                     if !current.is_empty() {
                         phrases.push((
                             koeru_synth::phrase::Phrase::new(std::mem::take(&mut current)),
@@ -571,7 +571,7 @@ impl Studio {
         // ## 鳴らす
         //
         // 素材の場所は渡さない。 `NoteSpec` が実際のパスを持っていて、
-        // `WavSamples` はそれをそのまま読む（`TR-SYN-16`）。
+        // `WavSamples` はそれをそのまま読む（`REQ-1MVSM3`）。
         let samples: Arc<dyn koeru_synth::phrase::Samples + Send + Sync> =
             Arc::new(WavSamples { tables });
 
@@ -600,7 +600,7 @@ impl Studio {
 
         self.output.set_song(stream, running);
 
-        // ## 押してから鳴るまでを測る（`TR-SYN-33`）
+        // ## 押してから鳴るまでを測る（`REQ-JB00FB`）
         //
         // 場面ごとに分けて溜める。 同じ目標でひとくくりにすると、
         // 初回の重さと2回目以降の軽さのどちらかが説明できなくなる。
@@ -635,7 +635,7 @@ impl Studio {
         })
     }
 
-    /// 試唱の待ち時間の実測（`TR-SYN-33`）。
+    /// 試唱の待ち時間の実測（`REQ-JB00FB`）。
     ///
     /// 回数が少ないうちは判定しない。
     #[must_use]
@@ -655,15 +655,15 @@ impl Studio {
         out
     }
 
-    /// 枠ごとの、鳴らす素材・周波数表・oto（`TR-SYN-16`, `DEC-RCL-018`）。 あわせて、
+    /// 枠ごとの、鳴らす素材・周波数表・oto（`REQ-1MVSM3`, `DEC-SN979J`）。 あわせて、
     /// 同じ版の枠の並びを返す。
     ///
     /// 鍵は枠。 **音高を跨いで拾わない**——高音階の素材を低音階の音符に当てると、
     /// 1音だけ別人の声になる。 同じ高さの別の枠（声色や方式が違う）も混ぜない。
     /// 1テイクも録っていない枠も、空の素材として持つ（解決が枠を数える）。
     ///
-    /// どの素材を使うかは、書き出しと同じ解決が決める（`DEC-PLT-052`）。 綴りの持ち主の
-    /// 行（`DEC-RCL-016`）の採用テイクで、5値があるものだけ。 **並びが前の行のテイクを
+    /// どの素材を使うかは、書き出しと同じ解決が決める（`DEC-A8ZMX9`）。 綴りの持ち主の
+    /// 行（`DEC-V4M7BS`）の採用テイクで、5値があるものだけ。 **並びが前の行のテイクを
     /// 引いていた。** 先に録ったのが並びの後ろの行だと、5値の無いテイクを引いて、
     /// 持ち主の素材があるのに綴りが黙って鳴らなかった。
     ///

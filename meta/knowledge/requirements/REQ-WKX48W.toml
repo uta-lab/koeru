@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-WKX48W'
+title = '.frc / .llsm / .pmk / .vs4ufrq / desc.mrq を生成しない'
+confidence = 'Fact'
+depends_on = [
+  'REQ-BZ2WHV',
+]
+statement = '`.frc` / `.llsm` / `.pmk` / `.vs4ufrq` / `desc.mrq` を生成・同梱しない。周波数表が無い形式については「受け手のリサンプラーが初回再生時に自動生成する」旨を readme.txt に明記する'
+notes = [
+  '生成しないことで、特定リサンプラー利用者の初回再生が遅くなる',
+]

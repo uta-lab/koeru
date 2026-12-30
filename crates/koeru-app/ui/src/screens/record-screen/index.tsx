@@ -32,7 +32,7 @@ import { useScreenFocus } from "~/lib/use-screen-focus";
  * 収録の画面（S04）。 左に曲と行、中央に録る行と波形と F0、ツールバーの右に
  * カバレッジ・録る順・テンポ・マイク。
  *
- * 音源を開くのは外枠（`ProjectGate`）で、ここでは開かない（`TR-REC-30`）。
+ * 音源を開くのは外枠（`ProjectGate`）で、ここでは開かない（`REQ-RJ3JMN`）。
  * 開き直すと収録セッションが始め直しになる。
  *
  * 見出しは読み上げのためだけに置く。 どこにいるかはツールバーのパンくずが見せている。
@@ -77,7 +77,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
   const queryClient = useQueryClient();
 
   /*
-   * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-PLT-001`）。
+   * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
    */
   const [
     { data: progress },
@@ -115,7 +115,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
   /** 目標にしている曲。 */
   const [songId, setSongId] = useState<string | null>(null);
   /**
-   * 選んでいるマイク（`TR-REC-03`）。 初期値は Rust から取る。 画面だけで持つと、
+   * 選んでいるマイク（`REQ-4GQKKD`）。 初期値は Rust から取る。 画面だけで持つと、
    * 別の場から戻るたびに選択が消える。
    */
   const [deviceId, setDeviceId] = useState<string | undefined>(chosen.id ?? undefined);
@@ -123,10 +123,10 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
   const fail = (e: unknown) => setError(errorMessage(e));
 
   /**
-   * 録る前にマイクを開き直す（`TR-REC-03`）。 手順は音源の面と同じ。
+   * 録る前にマイクを開き直す（`REQ-4GQKKD`）。 手順は音源の面と同じ。
    *
    * 開いただけでは録れない。 `probe_input` が通るまで `start_take` を受け付けない
-   * （`REQ-REC-106`）ので、開いたら確かめる。
+   * （`OBL-RVQ1MV`）ので、開いたら確かめる。
    */
   const ensureArmed = async () => {
     const now = await api.chosenDevice();
@@ -179,7 +179,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
   /** 枠の行だけ。 並びは台帳のまま。 */
   const rows = subbank === null ? allRows : allRows.filter((r) => r.subbank === subbank);
   /*
-   * 目標の曲に要る行（`TR-RCL-17`）。 その曲を歌うために、あと録る行。 一覧は絞らず、
+   * 目標の曲に要る行（`REQ-WP18MC`）。 その曲を歌うために、あと録る行。 一覧は絞らず、
    * 印を付ける——並びと位置が変わらないので、録っている場所を見失わない（S04）。
    *
    * 読めなくても一覧は成り立つので `useQuery`。 読んでいるあいだは印を付けない。
@@ -204,7 +204,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ledgerKey });
 
-  /** 採用を切り替える（`TR-REC-21`）。 前のテイクへいつでも戻せる。 */
+  /** 採用を切り替える（`REQ-TZ67WK`）。 前のテイクへいつでも戻せる。 */
   const adopt = useMutation({
     mutationFn: ({ rowId, takeId }: { rowId: string; takeId: number }) =>
       api.adoptTake(rowId, takeId),
@@ -223,7 +223,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
     },
   });
 
-  /** 録る順を切り替える（`TR-SYN-19` の (b)）。可逆。 */
+  /** 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。 */
   const switchOrder = useMutation({
     mutationFn: (mode: string) => api.setRecordingOrder(mode),
     onMutate: () => setError(null),
@@ -231,7 +231,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
     onSuccess: invalidate,
   });
 
-  /** テンポを変える（`DEC-REC-012`）。 返ってきた値をそのまま入れる。 */
+  /** テンポを変える（`DEC-0XVAY6`）。 返ってきた値をそのまま入れる。 */
   const changeTempo = useMutation({
     mutationFn: (bpm: number) => api.setGuideTempo({ bpm }),
     onMutate: () => setError(null),
@@ -245,7 +245,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
     },
   });
 
-  /** マイクを替える。 開いて、届いているかを確かめるところまで（`TR-REC-03`）。 */
+  /** マイクを替える。 開いて、届いているかを確かめるところまで（`REQ-4GQKKD`）。 */
   const switchDevice = useMutation({
     mutationFn: async (next: string) => {
       await api.armDevice(next);
@@ -265,7 +265,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
     onError: fail,
   });
 
-  /** 曲を歌わせる（`TR-SYN-18`）。 */
+  /** 曲を歌わせる（`REQ-0QA00K`）。 */
   const sing = useMutation({
     mutationFn: (song: string) => api.singSong(song),
     onMutate: () => setError(null),
@@ -305,7 +305,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
         />
       </ShellToolbarEnd>
 
-      {/* 状態の変化を支援技術へ通知する（`TR-PLT-29`）。 */}
+      {/* 状態の変化を支援技術へ通知する（`REQ-E65GR8`）。 */}
       <p aria-live="polite" aria-atomic="true" className="sr-only">
         {status}
       </p>

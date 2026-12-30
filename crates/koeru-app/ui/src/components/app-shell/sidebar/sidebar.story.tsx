@@ -9,7 +9,7 @@ import { Sidebar } from ".";
 
 /*
  * 左の外枠だけを出す。 窓の最小の高さ（640）で、棚と木と場の5つが収まるかを見る。
- * 畳んだ形も出す——絵だけの列でも、押せるものに名前が要る（`TR-PLT-28`）。
+ * 畳んだ形も出す——絵だけの列でも、押せるものに名前が要る（`REQ-5AXVRG`）。
  */
 const framed = (args: ComponentProps<typeof Sidebar>, path: string) => (
   // 窓の最小の高さ。 収まらなければ中でスクロールする。

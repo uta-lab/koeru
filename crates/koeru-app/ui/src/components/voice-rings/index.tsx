@@ -4,12 +4,12 @@ import type { RingView, VoiceView } from "~/lib/ipc";
 import { voiceStyle } from "~/lib/voice-color";
 
 type VoiceRingsProps = {
-  /** 内側から順の環。五十音の行ごとの被覆（`DEC-PLT-025`）。 */
+  /** 内側から順の環。五十音の行ごとの被覆（`DEC-ZKQGJ0`）。 */
   rings: readonly RingView[];
   /** 声から作った色。1つも録れていなければ `null`。 */
   color: VoiceView | null;
   /**
-   * 図が何を表しているか。数と単位を含める（`TR-PLT-28`）。
+   * 図が何を表しているか。数と単位を含める（`REQ-5AXVRG`）。
    *
    * 渡さなければ図として読ませない。 同じ数を字で並べて置く場所では、
    * 名前を付けると的の名前が数を二度読む。
@@ -57,10 +57,10 @@ const OUTER_R = 214;
 const MAX_STEP = 13;
 
 /**
- * 声の形（`DEC-PLT-025`）。
+ * 声の形（`DEC-ZKQGJ0`）。
  *
  * 五十音の行ごとの同心の環で、閉じ具合が被覆。 単独音の録音リストは子音行が
- * 揃うように生成される（`TR-RCL-03`）ので、**声の形と音の地図が同じ図になる。**
+ * 揃うように生成される（`REQ-QX54CN`）ので、**声の形と音の地図が同じ図になる。**
  *
  * SVG で描く。canvas では描かない。 強制カラーモードでは OS が CSS の色だけを
  * 差し替え、canvas へ描いたピクセルには触らない——図が元の色のまま取り残される。

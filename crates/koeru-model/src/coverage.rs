@@ -1,16 +1,16 @@
-//! どの方式を書き出せるか（`TR-PKG-23`, `TR-RCL-21`, `DEC-PKG-005`）。
+//! どの方式を書き出せるか（`REQ-D0H2D5`, `REQ-KCSH19`, `DEC-SYN7DP`）。
 //!
 //! 上下関係のグラフを宣言しない。 方式が要求するエイリアス表を素材が
-//! すべて含むかどうか、それだけが判定基準（`INV-PKG-105`）。逆方向
+//! すべて含むかどうか、それだけが判定基準（`INV-HBF0FS`）。逆方向
 //! （単独音の素材から連続音）は、要求表を満たしようが無いので出てこない。
 //!
-//! 形式的な契約は `specs/requirements/method-coverage.fsl` が持つ。
+//! 形式的な契約は `meta/specs/requirements/method-coverage.fsl` が持つ。
 //!
 //! # M4 が出せるのは、そのまま満たしている方式だけ
 //!
 //! 連続音の素材から単独音を出すには、語頭 CV を切り直して5値を再導出する
 //! 必要がある。M4 は [`downgradable`] で「構成上は出せる」と答えるところまでにした
-//! （`PROFILE-M4` の excludes）。再導出そのものは `koeru-align` が持つ（`TR-ALN-34`）。
+//! （`PROFILE-M4` の excludes）。再導出そのものは `koeru-align` が持つ（`REQ-B7E6YV`）。
 
 use std::collections::BTreeSet;
 
@@ -18,12 +18,12 @@ use crate::alias::{self, Method, Request};
 use crate::inventory::{UnitSet, transition_vowels, units, vc_units};
 use crate::presamp::Rules;
 
-/// その方式が要求するエイリアス表（`TR-PKG-23`）。
+/// その方式が要求するエイリアス表（`REQ-D0H2D5`）。
 ///
 /// 綴りは [`alias::candidates`] から取る。 ここで組み立て直すと、
 /// 解決側と綴りが分かれて「歌えると出たのに書き出せない」が起きる。
 ///
-/// 先行母音は実在する単位が持つものだけを回す（`DEC-RCL-009`）。
+/// 先行母音は実在する単位が持つものだけを回す（`DEC-2SV5BE`）。
 /// presamp の体系が持つ `N` を混ぜると、どの単位も作れない `N か` を要求し、
 /// 連続音が 100% 被覆に到達できなくなる。**踏んだ。**
 ///
@@ -47,7 +47,7 @@ pub fn required(rules: &Rules, method: Method, set: UnitSet) -> Option<BTreeSet<
         }
         Method::Sequential => {
             for u in &table {
-                // 語頭 CV。`TR-RCL-21` が全 CV について必ず含めることを求めている。
+                // 語頭 CV。`REQ-KCSH19` が全 CV について必ず含めることを求めている。
                 if let Some(a) = first(&Request {
                     lyric: u.kana,
                     previous_vowel: None,
@@ -64,10 +64,10 @@ pub fn required(rules: &Rules, method: Method, set: UnitSet) -> Option<BTreeSet<
                 }
             }
         }
-        // CV・VC・語尾の3種（`TR-RCL-05`）。CV の綴りは `candidates` から取り、
+        // CV・VC・語尾の3種（`REQ-2THZ3S`）。CV の綴りは `candidates` から取り、
         // VC と語尾は音符に対応しないので専用の綴りを使う。
         //
-        // CV は2綴り要る（`DEC-SYN-011`）。 語頭形と素の CV で立ち上がりが違い、
+        // CV は2綴り要る（`DEC-AA2QMS`）。 語頭形と素の CV で立ち上がりが違い、
         // 候補順が文脈で分かれるので、どちらが欠けても第一候補を落とす。
         Method::Cvvc => {
             for u in &table {
@@ -91,7 +91,7 @@ pub fn required(rules: &Rules, method: Method, set: UnitSet) -> Option<BTreeSet<
     Some(out)
 }
 
-/// 被覆の状態（`TR-PKG-23`）。
+/// 被覆の状態（`REQ-D0H2D5`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Coverage {
     /// 要求するエイリアスの数。
@@ -103,14 +103,14 @@ pub struct Coverage {
 }
 
 impl Coverage {
-    /// 100% 被覆しているか（`REQ-PKG-102`）。
+    /// 100% 被覆しているか（`OBL-DR0VW6`）。
     #[must_use]
     pub const fn is_complete(&self) -> bool {
         self.missing.is_empty()
     }
 }
 
-/// 素材が方式をどれだけ覆っているか（`TR-PKG-23`）。
+/// 素材が方式をどれだけ覆っているか（`REQ-D0H2D5`）。
 ///
 /// 要求表を持たない方式には `None`。
 #[must_use]
@@ -129,7 +129,7 @@ pub fn coverage(
     })
 }
 
-/// そのまま書き出せる方式（`INV-PKG-105`）。
+/// そのまま書き出せる方式（`INV-HBF0FS`）。
 ///
 /// 素材が要求表を全部持っているものだけ。M4 が実際に出せるのはこれ。
 #[must_use]
@@ -140,14 +140,14 @@ pub fn exportable(rules: &Rules, set: UnitSet, provided: &BTreeSet<String>) -> V
         .collect()
 }
 
-/// 構成上は出せるが、5値の再導出が要る方式（`TR-RCL-21`）。
+/// 構成上は出せるが、5値の再導出が要る方式（`REQ-KCSH19`）。
 ///
 /// 連続音の素材は語頭 CV（`- CV`）を全 CV について持つので、切り直せば
 /// 単独音になる。**値の流用はしない。** `- CV` を素の `CV` として複製すると、
 /// 語頭の子音区間を持ったままの oto が単独音として配られる。
 ///
 /// **ここは経路を用意しない。** 返すのは方式の一覧だけで、
-/// 5値の再導出は `koeru-align` が持つ（`TR-ALN-34`）。
+/// 5値の再導出は `koeru-align` が持つ（`REQ-B7E6YV`）。
 #[must_use]
 pub fn downgradable(rules: &Rules, set: UnitSet, provided: &BTreeSet<String>) -> Vec<Method> {
     if missing_head_cv(rules, set, provided).is_empty()
@@ -159,11 +159,11 @@ pub fn downgradable(rules: &Rules, set: UnitSet, provided: &BTreeSet<String>) ->
     }
 }
 
-/// 足りない語頭 CV（`TR-RCL-21`）。
+/// 足りない語頭 CV（`REQ-KCSH19`）。
 ///
 /// 連続音のリストが「単独音を出せる構成」になっているかは、これが空かどうか。
 ///
-/// 綴りは `rules` から引く（`TR-SYN-36`）。 **`- か` と書き込んでいた。**
+/// 綴りは `rules` から引く（`REQ-7JKQW6`）。 **`- か` と書き込んでいた。**
 /// `presamp.ini` で語頭形を `-%CV%` のように差し替えると、全部録った連続音でも
 /// 語頭 CV が1つも無いことになり、単独音へ降りる道が出なかった——被覆も
 /// 再導出も差し替えた綴りで動くのに、ここだけ既定の綴りを見ていた。
@@ -187,7 +187,7 @@ pub fn missing_head_cv(rules: &Rules, set: UnitSet, provided: &BTreeSet<String>)
 mod tests {
     use super::*;
 
-    /// 既定の綴り（`TR-SYN-36`）。 差し替えていない音源はこれを通る。
+    /// 既定の綴り（`REQ-7JKQW6`）。 差し替えていない音源はこれを通る。
     fn core() -> Rules {
         Rules::builtin(UnitSet::Core)
     }
@@ -218,7 +218,7 @@ mod tests {
         assert!(r.contains("あ"));
     }
 
-    /// `TR-RCL-21`。連続音の要求表は語頭 CV を全 CV について含む。
+    /// `REQ-KCSH19`。連続音の要求表は語頭 CV を全 CV について含む。
     #[test]
     fn 連続音の要求表は語頭_cv_を全部含む() {
         let r = sequential_full();
@@ -228,7 +228,7 @@ mod tests {
         assert!(r.contains("a か"));
     }
 
-    /// `TR-RCL-05`。CVVC は CV・VC・語尾の3種。拡張セットで 144 + 180 + 6 = 330。
+    /// `REQ-2THZ3S`。CVVC は CV・VC・語尾の3種。拡張セットで 144 + 180 + 6 = 330。
     #[test]
     fn cvvc_の要求表は三種の合計() {
         let r = required(&ext(), Method::Cvvc, UnitSet::Extended).expect("表があること");
@@ -236,7 +236,7 @@ mod tests {
         let vc = crate::inventory::vc_units(UnitSet::Extended).len();
         let ending = transition_vowels(UnitSet::Extended).len();
         assert_eq!((units, vc, ending), (144, 180, 6));
-        // CV は語頭形と素の2綴り（`DEC-SYN-011`）。
+        // CV は語頭形と素の2綴り（`DEC-AA2QMS`）。
         assert_eq!(r.len(), units * 2 + vc + ending);
         assert!(r.contains("- か"), "語頭 CV");
         assert!(r.contains("か"), "素の CV");
@@ -244,7 +244,7 @@ mod tests {
         assert!(r.contains("a -"), "語尾");
     }
 
-    /// `DEC-RCL-009`。要求表に、録音では作れないエイリアスを入れない。
+    /// `DEC-2SV5BE`。要求表に、録音では作れないエイリアスを入れない。
     ///
     /// 母音クラス `N` はどの単位も持たない。 要求表に `N か` が入っていると、
     /// 全部録っても連続音が 100% に届かず、書き出せる方式に入らない。**踏んだ。**
@@ -312,7 +312,7 @@ mod tests {
         assert!(downgradable(&core(), UnitSet::Core, &single_full()).is_empty());
     }
 
-    /// `TR-RCL-21`。連続音の素材は、構成上は単独音を出せる。
+    /// `REQ-KCSH19`。連続音の素材は、構成上は単独音を出せる。
     #[test]
     fn 連続音の素材は単独音へ降りられる() {
         let p = sequential_full();
@@ -329,7 +329,7 @@ mod tests {
         assert!(downgradable(&core(), UnitSet::Core, &p).is_empty());
     }
 
-    /// 語頭形を差し替えた音源でも降りられる（`TR-SYN-36`）。
+    /// 語頭形を差し替えた音源でも降りられる（`REQ-7JKQW6`）。
     ///
     /// **`- か` と書き込んでいた。** `-%CV%` に差し替えると、全部録っても
     /// 語頭 CV が1つも無いことになり、降りる道が出なかった。

@@ -1,0 +1,6 @@
+schema = 'requirement'
+id = 'REQ-FZZJ2J'
+title = '$read を生成しない'
+confidence = 'Assumption'
+depends_on = []
+statement = '$read ファイルを生成・同梱しない。'

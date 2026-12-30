@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-96JNRE'
+title = '検証結果から編集画面へ直接遷移できる'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-PE3VX3',
+]
+statement = '検証結果は「どのエイリアスの、どの数値が、どの WAV に対して、どう不正か」まで特定して提示し、該当箇所の編集画面へ1操作で遷移できるようにする。ファイルパスと行番号だけを提示して終わらない。'

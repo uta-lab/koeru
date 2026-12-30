@@ -1,12 +1,12 @@
 //! 実時間の経路が数えたものを、実時間の外で読む口。
 //!
 //! コールバックが触るのはアトミックの `fetch_add` と `store` だけで、確保もロックもログも
-//! しない（`TR-REC-40`）。 読む側は [`CaptureStats`] / [`PlaybackStats`] の写しを取り、
+//! しない（`REQ-9PAPR3`）。 読む側は [`CaptureStats`] / [`PlaybackStats`] の写しを取り、
 //! 差分や判定は写しの上で行う。
 //!
 //! 入力の取りこぼし、タイムスタンプの不連続、レンダの失敗、出力の枯渇は、別々に数える。
 //! 1つの「xrun」に畳むと、どこで何が起きたかが後から分からない。
-//! どれをテイクの無効化に数えるかは呼び出し側が決める（`TR-REC-07`）。ここは数えるだけ。
+//! どれをテイクの無効化に数えるかは呼び出し側が決める（`REQ-H70YXC`）。ここは数えるだけ。
 //!
 //! 欄ごとに別々に読むので、写しは一瞬の断面ではない。 読む間にコールバックが進めば、
 //! 欄どうしの間にその分のずれが入る。 どの欄も単調に増えるので、差分は負にならない。
@@ -45,7 +45,7 @@ pub struct CaptureStats {
     pub frames: u64,
     /// リングが満杯で捨てたサンプル数（[`crate::ring::Consumer::dropped`] と同じ値）。
     pub dropped: usize,
-    /// タイムスタンプが飛んだ回数。 デバイス側での取りこぼし（`TR-REC-07`）。
+    /// タイムスタンプが飛んだ回数。 デバイス側での取りこぼし（`REQ-H70YXC`）。
     pub discontinuities: usize,
     /// `AudioUnitRender` が失敗した、または1回で来たフレーム数が事前確保を超えた回数。
     /// その周の音はリングへ入っていない。
@@ -77,7 +77,7 @@ impl CaptureStats {
 pub struct PlaybackStats {
     /// リングから写して流したフレーム数。 無音で埋めたぶんは入らない。
     pub played: usize,
-    /// 継ぎ足しが間に合わず、無音を出したコールバックの回数（`TR-SYN-03`）。
+    /// 継ぎ足しが間に合わず、無音を出したコールバックの回数（`REQ-XY15X1`）。
     /// 末尾まで流し終えたあとの無音は入らない。
     pub underruns: usize,
 }
@@ -107,7 +107,7 @@ mod gap_log {
     #[cfg(not(all(loom, test)))]
     use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
-    /// 欠落の種類（`TR-REC-07` の「欠落の発生数と位置をメタデータに記録する」）。
+    /// 欠落の種類（`REQ-H70YXC` の「欠落の発生数と位置をメタデータに記録する」）。
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum GapKind {
         /// リングが満杯で捨てた（取りこぼし）。
@@ -320,7 +320,7 @@ pub(crate) struct CaptureCounters {
     render_errors: AtomicUsize,
     /// このストリームの世代（[`next_epoch`]）。 開くたびに変わる、ただの識別子。
     epoch: u64,
-    /// 欠落の位置（`TR-REC-07`）。
+    /// 欠落の位置（`REQ-H70YXC`）。
     gaps: GapLog,
 }
 
@@ -542,7 +542,7 @@ mod tests {
     }
 
     /// 不連続とレンダの失敗の位置が、ストリームの先頭からのフレーム数で残る
-    /// （`TR-REC-07` の「欠落の発生数と位置をメタデータに記録する」）。
+    /// （`REQ-H70YXC` の「欠落の発生数と位置をメタデータに記録する」）。
     #[test]
     fn 欠落の位置が種類つきで残る() {
         let c = CaptureCounters::default();
@@ -584,7 +584,7 @@ mod tests {
         assert_eq!(gaps.overflowed, 5);
     }
 
-    /// コールバックの経路は確保しない（`TR-REC-40`）。
+    /// コールバックの経路は確保しない（`REQ-9PAPR3`）。
     #[test]
     fn 数える経路は確保しない() {
         let c = CaptureCounters::default();

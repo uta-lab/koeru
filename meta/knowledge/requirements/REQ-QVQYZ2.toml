@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-QVQYZ2'
+title = 'oto.ini のインポートを持つ'
+confidence = 'Fact'
+depends_on = [
+  'REQ-A90CFX',
+  'REQ-HE7ZJ4',
+]
+statement = '既存の oto.ini（単一ファイル、および複数音階のフォルダ構成）をインポートして編集できる。KOERU で録っていない wav に対しても編集できる。インポートしたプロジェクトも通常モード・上級モードの両方から扱える。[Fact] インポート時に wav ファイル数ぶんのヘッダ読み（エントリ数ではない）が発生する'
+notes = [
+  'インポートで正の右ブランクを絶対位置へ変換するには全 wav の長さを読む必要があり、大規模音源でインポートが遅くなる',
+]

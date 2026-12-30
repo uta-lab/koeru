@@ -1,13 +1,13 @@
-//! 音階の名前と、多音階の割り当て（`TR-RCL-06`, `TR-REC-25`, `TR-REC-36`, `TR-PKG-04`, `TR-PKG-29`）。
+//! 音階の名前と、多音階の割り当て（`REQ-4RW96S`, `REQ-RBX08S`, `REQ-8KSMYN`, `REQ-49912V`, `REQ-Z3XAW6`）。
 //!
 //! `prefix.map` は1行1音階で音階名を書き、`character.yaml` の
 //! `subbanks.tone_ranges` は `"C3-C4"` か `"C5"` の形で書く。
-//! 音高ごとのディレクトリ名も同じ（`TR-REC-36`）。どれも同じ割り当てを表すので、
+//! 音高ごとのディレクトリ名も同じ（`REQ-8KSMYN`）。どれも同じ割り当てを表すので、
 //! 名前の作り方はここ1箇所が持つ。
 //!
 //! # 内部は MIDI、外は英語音名
 //!
-//! `TR-REC-25` がそう定めている。 表示・ディレクトリ名・`prefix.map` の tone は
+//! `REQ-RBX08S` がそう定めている。 表示・ディレクトリ名・`prefix.map` の tone は
 //! 英語音名で、計算はすべて MIDI ノート番号で行う。
 //!
 //! # C4 = 60
@@ -55,7 +55,7 @@ pub fn parse(s: &str) -> Option<i32> {
     Some(MIDI_C4 + (octave - 4) * 12 + index)
 }
 
-/// 連続する音階を `"C3-C4"` へ、単独を `"C5"` へ畳む（`TR-PKG-04`）。
+/// 連続する音階を `"C3-C4"` へ、単独を `"C5"` へ畳む（`REQ-49912V`）。
 ///
 /// 並びが飛んでいたら区間を分ける。 飛びを潰して1区間にすると、
 /// 録っていない音階まで「その prefix で鳴る」と宣言することになる。
@@ -91,19 +91,19 @@ fn render_range(start: i32, last: i32) -> String {
     }
 }
 
-/// `prefix.map` が覆う最低音（C-1、`TR-RCL-06`）。 MIDI の標準と同じ（`DEC-RCL-019`）。
+/// `prefix.map` が覆う最低音（C-1、`REQ-4RW96S`）。 MIDI の標準と同じ（`DEC-Q5WJYJ`）。
 pub const PREFIX_MAP_LOW: i32 = 0;
 /// `prefix.map` が覆う最高音（G9）。
 ///
-/// OpenUtau は C1〜B7（24〜107）の外の行を読まない。 それでも切らない（`DEC-RCL-019`）。
+/// OpenUtau は C1〜B7（24〜107）の外の行を読まない。 それでも切らない（`DEC-Q5WJYJ`）。
 pub const PREFIX_MAP_HIGH: i32 = 127;
 
-/// 多音階の推奨値、女声（G3 / D4 / A4、`TR-RCL-06`）。
+/// 多音階の推奨値、女声（G3 / D4 / A4、`REQ-4RW96S`）。
 pub const DEFAULT_TONES_FEMALE: [i32; 3] = [55, 62, 69];
 /// 男声の推奨値（C3 / A3 / E4）。
 pub const DEFAULT_TONES_MALE: [i32; 3] = [48, 57, 64];
 
-/// 収録音高として受け取れる並びか見て、揃えて返す（`TR-RCL-01`）。
+/// 収録音高として受け取れる並びか見て、揃えて返す（`REQ-QSVF0D`）。
 ///
 /// **本数も音高も本人が決める。** ここが弾くのは、そもそも鳴らせないものだけ
 /// ——空、`prefix.map` が覆う範囲（C-1〜G9）の外、重複。
@@ -168,13 +168,13 @@ impl koeru_failure::Failure for ToneError {
   収録音高の間隔に警告を出さない。
 
   以前は 5〜9 半音を外れたら警告していた。 **数字の出どころが無かった。**
-  `reclist.toml` の領域リスクが「resampler ごとの劣化量を測定した公開データは
-  見つからなかった」と書いているとおりで、確認できているのは既存音源の
-  prefix.map が 7〜9 半音で切り替わっていることだけ。下限の 5 は何にも
-  基づいていない。**根拠の無い数字で本人の選択を咎めない。**
+  何半音まで使えるかは確かめていない（`HYP-7P7205`）。
+  分かっているのは、既存音源の prefix.map が 7〜9 半音で切り替わっている
+  ことだけ。下限の 5 は何にも基づいていない。
+  **根拠の無い数字で本人の選択を咎めない。**
 */
 
-/// その音を鳴らすのに使う収録音高（floor 割り当て、`TR-RCL-06`）。
+/// その音を鳴らすのに使う収録音高（floor 割り当て、`REQ-4RW96S`）。
 ///
 /// 「その音以下で最も高い収録音高」。 最低音高は自分より下の全音域も担当する
 /// ——下に素材が無いので、上へ伸ばすしかない。
@@ -193,7 +193,7 @@ pub fn floor_tone(tones: &[i32], midi: i32) -> Option<i32> {
         .or_else(|| sorted.first().copied())
 }
 
-/// その音を鳴らすときに素材を探す収録音高の順（`TR-RCL-20`, `DEC-SYN-014`）。
+/// その音を鳴らすときに素材を探す収録音高の順（`REQ-MH6FCN`, `DEC-9VVVG0`）。
 ///
 /// floor から始めて、下へ1段ずつ。 **上へは登らない。** 低い素材を上へ伸ばすほうが、
 /// 高い素材を下げるより声が保つ。
@@ -210,7 +210,7 @@ pub fn chain(tones: &[i32], midi: i32) -> Vec<i32> {
     sorted.into_iter().rev().filter(|t| *t <= floor).collect()
 }
 
-/// 鳴らすのに要るピッチシフト量（半音、`TR-RCL-22`）。
+/// 鳴らすのに要るピッチシフト量（半音、`REQ-65MQPB`）。
 ///
 /// 正なら上へ、負なら下へ。floor 割り当ての帰結として、
 /// 最低収録音高より下を鳴らすときだけ負になる。
@@ -219,7 +219,7 @@ pub fn shift_for(tones: &[i32], midi: i32) -> Option<i32> {
     floor_tone(tones, midi).map(|t| midi - t)
 }
 
-/// 半音ごとの割り当て（`TR-RCL-06`）。
+/// 半音ごとの割り当て（`REQ-4RW96S`）。
 ///
 /// C-1 から G9 の 128 組を、`(その半音, 担う収録音高)` で返す。
 /// 綴りは持たない——`prefix.map` の prefix / suffix は区画が決める。
@@ -230,13 +230,13 @@ pub fn prefix_map_rows(tones: &[i32]) -> Vec<(i32, i32)> {
         .collect()
 }
 
-/// 収録音高に対する既定の綴り。prefix は空、suffix は音名（`TR-REC-25`）。
+/// 収録音高に対する既定の綴り。prefix は空、suffix は音名（`REQ-RBX08S`）。
 #[must_use]
 pub fn default_affix(recorded: i32) -> (String, String) {
     (String::new(), name(recorded))
 }
 
-/// `prefix.map` の本文（`TR-RCL-06`）。
+/// `prefix.map` の本文（`REQ-4RW96S`）。
 ///
 /// C-1 から G9 の 128 半音すべてに1行を持つ。 行は `音名 \t prefix \t suffix` で、
 /// 綴りは `affix` が収録音高から決める。
@@ -259,7 +259,7 @@ pub fn prefix_map_body(
     out
 }
 
-/// 収録音高ごとに、その音高が担う半音の並び（`TR-PKG-04` の `tone_ranges`）。
+/// 収録音高ごとに、その音高が担う半音の並び（`REQ-49912V` の `tone_ranges`）。
 ///
 /// `prefix.map` と同じ floor 割り当てから作る。 2箇所で別々に割り当てると、
 /// `prefix.map` が指す音高と `character.yaml` が宣言する範囲がずれる。
@@ -284,7 +284,7 @@ mod tests {
     use super::*;
     use koeru_failure::Failure;
 
-    /// floor から下へ降りる。 上へは登らない（`TR-RCL-20`, `DEC-SYN-014`）。
+    /// floor から下へ降りる。 上へは登らない（`REQ-MH6FCN`, `DEC-9VVVG0`）。
     #[test]
     fn 素材を探す順は_floor_から下へ() {
         let tones = [69, 55, 62];
@@ -295,7 +295,7 @@ mod tests {
         assert!(chain(&[], 60).is_empty());
     }
 
-    /// 最低音高より下は、その最低音高が担う（`TR-RCL-06`）。
+    /// 最低音高より下は、その最低音高が担う（`REQ-4RW96S`）。
     #[test]
     fn 最低音高は自分より下も担う() {
         let tones = DEFAULT_TONES_FEMALE;
@@ -304,7 +304,7 @@ mod tests {
         assert_eq!(floor_tone(&tones, PREFIX_MAP_LOW), Some(55));
     }
 
-    /// その音以下で最も高い収録音高（`TR-RCL-06`）。
+    /// その音以下で最も高い収録音高（`REQ-4RW96S`）。
     #[test]
     fn floor_割り当ては直下の収録音高を選ぶ() {
         let tones = DEFAULT_TONES_FEMALE;
@@ -316,7 +316,7 @@ mod tests {
         assert_eq!(floor_tone(&[], 60), None);
     }
 
-    /// シフト量は floor 割り当ての差（`TR-RCL-22`）。
+    /// シフト量は floor 割り当ての差（`REQ-65MQPB`）。
     #[test]
     fn シフト量は収録音高との差() {
         let tones = DEFAULT_TONES_FEMALE;
@@ -325,7 +325,7 @@ mod tests {
         assert_eq!(shift_for(&tones, 50), Some(-5), "最低音高より下は負");
     }
 
-    /// prefix.map は 128 行あり、抜けが無い（`TR-RCL-06`, `DEC-RCL-019`）。
+    /// prefix.map は 128 行あり、抜けが無い（`REQ-4RW96S`, `DEC-Q5WJYJ`）。
     #[test]
     fn prefix_map_は百二十八行で抜けが無い() {
         let body = prefix_map_body(&DEFAULT_TONES_FEMALE, default_affix, "\n");
@@ -340,7 +340,7 @@ mod tests {
         }
     }
 
-    /// 本数も音高も本人が決める（`TR-RCL-01`）。弾くのは鳴らせないものだけ。
+    /// 本数も音高も本人が決める（`REQ-QSVF0D`）。弾くのは鳴らせないものだけ。
     #[test]
     fn 収録音高は本人が決める() {
         // 間隔は問わない。 2 半音差でも 24 半音差でも通す。
@@ -369,7 +369,7 @@ mod tests {
         );
     }
 
-    /// 割り当てた範囲を合わせると 128 半音になる（`TR-PKG-04`）。
+    /// 割り当てた範囲を合わせると 128 半音になる（`REQ-49912V`）。
     #[test]
     fn 割り当ては重ならず抜けない() {
         let ranges = assigned_ranges(&DEFAULT_TONES_FEMALE);

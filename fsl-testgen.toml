@@ -1,4 +1,4 @@
-# `fsl-testgen` の生成先（`DEC-PLT-066`）。 仕様1本ごとの生成は
+# `fsl-testgen` の生成先（`DEC-3Q4MW2`）。 仕様1本ごとの生成は
 # `crates/koeru-conformance/generate.sh` が行う。
 [targets.rust]
 command = [

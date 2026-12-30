@@ -3,7 +3,7 @@
 //! # なぜ `configure` と `make` を使わないのか
 //!
 //! Kaldi の完全ビルドは 30〜60 分かかり、CI でも毎回それを払うことになる
-//! （`DEC-PLT-016` の review_trigger「CI の submodule 取得がビルド時間の支配項に
+//! （`DEC-NZY5W7` の review_trigger「CI の submodule 取得がビルド時間の支配項に
 //! なったとき」に直ちに当たる）。KOERU が使うのは強制アライメントだけなので、
 //! 必要な8モジュールを `cc` で直接組む。
 //!
@@ -59,12 +59,12 @@ fn main() {
     println!("cargo:rerun-if-changed=vendor/kaldi");
     println!("cargo:rerun-if-changed=shim");
 
-    // submodule が未初期化のときは、C++ のエラーではなく手順を出す（`DEC-PLT-016`）。
+    // submodule が未初期化のときは、C++ のエラーではなく手順を出す（`DEC-NZY5W7`）。
     assert!(
         vendor.join("base/kaldi-error.cc").is_file(),
         "Kaldi の submodule が初期化されていない。\n    \
          git submodule update --init --recursive\n\
-         を実行すること（DEC-PLT-016）。"
+         を実行すること（DEC-NZY5W7）。"
     );
 
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR がある"));
@@ -142,7 +142,7 @@ fn sources(dir: &Path, skip: &[&str]) -> Vec<PathBuf> {
         })
         .collect();
     // 並びを固定する。 `read_dir` の順は環境で変わり、
-    // リンク順が変われば再現性が落ちる（`TR-ALN-29`）。
+    // リンク順が変われば再現性が落ちる（`REQ-75FAYQ`）。
     v.sort();
     v
 }

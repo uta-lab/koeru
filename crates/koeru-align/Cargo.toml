@@ -21,7 +21,7 @@ workspace = true
 koeru-failure = { path = "../koeru-failure" }
 koeru-formats = { path = "../koeru-formats" }
 koeru-model = { path = "../koeru-model" }
-# 同梱モデルの `meta.json` から版を読む（TR-ALN-29 の指紋）。
+# 同梱モデルの `meta.json` から版を読む（REQ-75FAYQ の指紋）。
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true

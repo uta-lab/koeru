@@ -4,7 +4,7 @@
 //! **第二の `Studio` にしない**（`docs/reports/architecture/03-task-dag.md` の
 //! T05 Architecture contract）。 ここが持つのは貸与・書き手・読み手プールの
 //! 3つだけで、重い DSP・native の待ち・GraphQL / Tauri の処理は持たない
-//! （`DEC-PLT-034` の実行域の表）。
+//! （`DEC-PN82FW` の実行域の表）。
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -22,7 +22,7 @@ use crate::time::now_rfc3339;
 ///
 /// **仮の数。** GraphQL の並行 query が実際に何本重なるかを実測していない
 /// （T05 の「メモリ予算に触るものは実装着手前に数値を積み直す」対象。
-/// `meta/questions/` へ論点を積む前段として、ここでは小さく倒してある）。
+/// `meta/knowledge/questions/` へ論点を積む前段として、ここでは小さく倒してある）。
 const READER_POOL_CAP: usize = 2;
 
 /// project の実行時。
@@ -35,7 +35,7 @@ pub struct ProjectRuntime {
     lease: ProjectLease,
     /// 開いたときの検証の結果（`koeru_core::capture::verify`）。 台帳には無い
     /// 値なので、書き手が版として持たず、開いた瞬間の不変な値として持ち回す
-    /// （`DEC-PLT-044`。免れない不変の `Arc` は台帳に無いものだけに限ると決めた）。
+    /// （`DEC-J1GMM7`。免れない不変の `Arc` は台帳に無いものだけに限ると決めた）。
     open_report: Arc<capture::Report>,
     writer: Mutex<Ledger>,
     readers: Mutex<Vec<LedgerReader>>,
@@ -57,7 +57,7 @@ impl ProjectRuntime {
     /// 新しい貸与を1つ振る。
     ///
     /// 検証（[`capture::verify`]）が失敗しても開く——`Studio::open_project`
-    /// （`crates/koeru-app/src/studio.rs`）と同じ縮退で、読めるものまで
+    /// （`crates/koeru-app/src/studio/project.rs`）と同じ縮退で、読めるものまで
     /// 読めなくしない。 失敗はその場で記録し、空の `Report` を持つ。
     ///
     /// **綴りの表の確認（presamp snapshot の ensure）はここではしない。**

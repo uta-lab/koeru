@@ -2,13 +2,13 @@
 //!
 //! ドメイン層と GUI の間の細い層。 判断はここに置かない。
 //!
-//! 単一のアプリケーションとして完結する（`TR-PLT-21`, `TR-PLT-07`）。
+//! 単一のアプリケーションとして完結する（`REQ-N4XM6G`, `REQ-4VGVSG`）。
 //! 常駐する別プロセスも、外部のサービスも持たない。
-//! スクリプト言語ランタイムを配布物に含めない（`TR-PLT-07`）——
+//! スクリプト言語ランタイムを配布物に含めない（`REQ-4VGVSG`）——
 //! それを `tests/offline.rs` が検査する。
 //!
-//! GUI の基盤は Tauri（`TR-PLT-03`, `DEC-PLT-015`）。
-//! vLabeler / RecStar からは部品を取らない（`TR-PLT-11`）。
+//! GUI の基盤は Tauri（`REQ-1HEZ11`, `DEC-1ASN8V`）。
+//! vLabeler / RecStar からは部品を取らない（`REQ-HYAT18`）。
 //! [`studio`] が筋を組み立て、[`commands`] は Tauri へ渡すだけ。
 
 pub mod align;
@@ -16,6 +16,7 @@ pub mod capture_lease;
 pub mod commands;
 pub mod error;
 pub mod external;
+pub mod graphql;
 pub mod latency;
 pub mod packaging;
 pub mod playback_lease;
@@ -29,7 +30,7 @@ mod take_analysis;
 pub use error::{AppError, Result};
 pub use studio::Studio;
 
-/// 起動時にライブラリの置き場所について分かったこと（`DEC-PKG-016`）。
+/// 起動時にライブラリの置き場所について分かったこと（`DEC-2Q60RX`）。
 ///
 /// [`Studio`] が保持し、[`Studio::boot`] で読める。 画面への表示はまだ持たない
 /// （表示は T09 の notices）。ここは検出と結果の保持まで。
@@ -41,7 +42,7 @@ pub struct LibraryBoot {
 
 /// 画面へ渡すコマンドの一覧。
 ///
-/// `tauri::generate_handler!` ではなくこちらを通す（`DEC-PLT-019`）。
+/// `tauri::generate_handler!` ではなくこちらを通す（`DEC-91E294`）。
 /// ここが TS 側の呼び出し口と型の正本になり、`bindings.gen.ts` が生成される。
 /// 手で両方に足すのをやめるための層なので、コマンドの追加はここだけに書く。
 #[must_use]
@@ -144,12 +145,10 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::guide_tempo::guide_tempo,
             commands::guide_tempo::set_guide_tempo,
             commands::image_color::choose_image_color,
-            commands::privacy::privacy,
-            commands::privacy::choose_privacy_consent,
         ])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。
-        // 画面の型名は Rust の型名と1対1に保つ（`DEC-PLT-019`）。
+        // 画面の型名は Rust の型名と1対1に保つ（`DEC-91E294`）。
         .disable_serde_phases()
         // コマンドの失敗は `{ status: "error" }` の値で返す。 既定の `Throw` は reject になり、
         // 画面の呼び方が全部変わる。
@@ -159,13 +158,13 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
 /// 利用状況とクラッシュ報告の同意を置くファイル（`koeru_runtime::privacy`）。
 const PRIVACY_FILE: &str = "privacy.json";
 
-/// デバイスの見張りスレッドが、一覧の変化を確かめに行く間隔（ミリ秒、`TR-REC-04`）。
+/// デバイスの見張りスレッドが、一覧の変化を確かめに行く間隔（ミリ秒、`REQ-6N8YEM`）。
 ///
 /// RT コールバックではないので、多少の遅れは構わない。 短すぎると起こさなくてよい
 /// スレッドを起こし続け、長すぎると消失に気づくのが遅れる。
 const DEVICE_WATCH_POLL_MS: u64 = 220;
 
-/// デバイス一覧が変わったときだけ `Studio::check_device` を呼ぶ（`TR-REC-04`）。
+/// デバイス一覧が変わったときだけ `Studio::check_device` を呼ぶ（`REQ-6N8YEM`）。
 ///
 /// `finish_take` が `AppState` の `studio` を数秒握ることがあるので、
 /// 変化が無い間は毎周期そこを取りに行かない——読むのはカウンタのアトミックな
@@ -196,7 +195,7 @@ fn watch_devices(handle: &tauri::AppHandle, stop: &std::sync::Arc<std::sync::ato
             Ok(mut studio) => {
                 if let Err(e) = studio.check_device() {
                     // 自動の見張りが断られただけ。 画面へは渡さず、その場で記録する
-                    // （持ち主がその場で決めて縮退する経路。`DEC-PLT-038`）。
+                    // （持ち主がその場で決めて縮退する経路。`DEC-F4THVT`）。
                     e.record("device_watch.check");
                 }
             }
@@ -207,10 +206,10 @@ fn watch_devices(handle: &tauri::AppHandle, stop: &std::sync::Arc<std::sync::ato
 
 /// アプリを起動する。
 ///
-/// ライブラリはアプリ管理のデータディレクトリ配下に置く（`TR-PKG-37`）。
-/// 利用者に保存先を選ばせない（`TR-PKG-45`）。
+/// ライブラリはアプリ管理のデータディレクトリ配下に置く（`REQ-KBGD0X`）。
+/// 利用者に保存先を選ばせない（`REQ-KW0AR4`）。
 ///
-/// 置き場所は `app_local_data_dir`（`DEC-PKG-016`）。 Windows で `app_data_dir` は
+/// 置き場所は `app_local_data_dir`（`DEC-2Q60RX`）。 Windows で `app_data_dir` は
 /// Roaming を指し、ネットワーク上に置かれうる。 macOS と Linux は2つが同じパスを指す。
 ///
 /// # Panics
@@ -227,7 +226,7 @@ pub fn run() {
 
     let specta_builder = builder();
 
-    // デバイスの見張りスレッドへの停止合図（`TR-REC-04`）。 アプリの終了で立てる。
+    // デバイスの見張りスレッドへの停止合図（`REQ-6N8YEM`）。 アプリの終了で立てる。
     let device_watch_stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
     let app = tauri::Builder::default()
@@ -242,13 +241,18 @@ pub fn run() {
                 let root = data.join("library");
 
                 // 同意は製品全体で1つ。 ライブラリの外に置く（`koeru_runtime::privacy`）。
-                app.manage(koeru_runtime::privacy::PrivacyStore::at(
+                let privacy = std::sync::Arc::new(koeru_runtime::privacy::PrivacyStore::at(
                     data.join(PRIVACY_FILE),
                 ));
+                graphql::manage(
+                    app.handle(),
+                    privacy,
+                    graphql::operations().expect("operation の一覧を読めること"),
+                );
 
                 let fs_kind = storage::filesystem_kind(&root);
                 if !fs_kind.is_promised() {
-                    // 起動時に、約束の外にいることを知らせる（`DEC-PKG-016`）。
+                    // 起動時に、約束の外にいることを知らせる（`DEC-2Q60RX`）。
                     // 画面への表示はまだ無い（T09 の notices）。
                     tracing::warn!(
                         fs_kind = fs_kind.as_str(),
@@ -259,7 +263,7 @@ pub fn run() {
                 studio.boot = LibraryBoot { fs_kind };
                 app.manage(commands::AppState::new(studio));
 
-                // デバイスの着脱を見張る（`TR-REC-04`）。 `AppHandle` は
+                // デバイスの着脱を見張る（`REQ-6N8YEM`）。 `AppHandle` は
                 // `Clone` + `'static` で、スレッドから `try_state` で
                 // 引き直せる——`Studio` を直に持ち回さない。
                 let handle = app.handle().clone();
@@ -267,7 +271,7 @@ pub fn run() {
                 Ok(())
             }
         })
-        .invoke_handler(specta_builder.invoke_handler())
+        .invoke_handler(graphql::invoke_handler(specta_builder.invoke_handler()))
         .build(tauri::generate_context!())
         .expect("Tauri を起動できること");
 

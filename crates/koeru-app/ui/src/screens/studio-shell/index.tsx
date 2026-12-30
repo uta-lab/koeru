@@ -12,7 +12,7 @@ import { imageColorFromWire } from "~/lib/voice-color";
  * ——`useSuspenseQuery` にすると、棚を待つあいだ外枠ごと消えて、
  * 場の画面も出られなくなる。 待ちと失敗は外枠が自分で描く。
  *
- * **枠は音源を開いたあとでなければ読めない**（`TR-REC-30`）。 開くのは
+ * **枠は音源を開いたあとでなければ読めない**（`REQ-RJ3JMN`）。 開くのは
  * `ProjectGate` だけで、ここでは開かない。 同じ鍵を `enabled: false` で
  * 見るだけにして、開き終わったら読む。 `useSuspenseQuery(openProjectQuery)` で
  * 見ると、この観測者が付くたびに（サイドバーを開き直すたびに）取り直しが走り、

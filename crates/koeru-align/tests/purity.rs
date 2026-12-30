@@ -1,5 +1,5 @@
 //! `koeru-align` が計算だけを持ち、旧ドメイン層・DB・外部形式の入出力を
-//! 引き込まないことを確かめる（`DEC-PLT-034`）。
+//! 引き込まないことを確かめる（`DEC-PN82FW`）。
 //!
 //! 型では言えない。 `koeru-core` を1行足しても組み立ては通り、SQLite と圧縮と YAML が
 //! エンジンの依存に混ざる。 エンジンを WASM や別プロセスへ寄せる日に初めて落ちる。
@@ -49,7 +49,7 @@ const DEPENDENCIES_FORBIDDEN: [&str; 14] = [
 /// 環境という入力が混ざる。
 ///
 /// 時計も入れる。 同じ入力から同じ決定を返す計算が現在時刻を読むと、
-/// 再実行で答えが割れる（`TR-ALN-29`）。 `std::path` は名前の組み替えだけなので通す
+/// 再実行で答えが割れる（`REQ-75FAYQ`）。 `std::path` は名前の組み替えだけなので通す
 /// （`MfaAligner::open` が `&Path` を受ける）。
 const STD_FORBIDDEN: [&str; 8] = [
     "std::fs",
@@ -85,7 +85,7 @@ fn 禁じた_crate_を引かない() {
         .collect();
     assert!(
         bad.is_empty(),
-        "引いてはいけない依存: {bad:?}（`DEC-PLT-034` の crate 表を見る）"
+        "引いてはいけない依存: {bad:?}（`DEC-PN82FW` の crate 表を見る）"
     );
 }
 
@@ -110,7 +110,7 @@ fn 本体のコードが外へ出る口と時計に触らない() {
     assert!(found.is_empty(), "外へ出る口か時計に触っている: {found:?}");
 }
 
-/// 検査そのものを検査する（`DEC-PLT-039`）。 読み方が壊れると、上の検査は黙って通る。
+/// 検査そのものを検査する（`DEC-60V7MK`）。 読み方が壊れると、上の検査は黙って通る。
 #[test]
 fn 依存とソースの読み方が壊れていない() {
     let manifest = "[package]\nname = \"x\"\n\n[dependencies]\n# 注記\nsha2.workspace = true\nkoeru-failure = { path = \"../koeru-failure\" }\n\n[dev-dependencies]\nkoeru-audio = { path = \"../koeru-audio\" }\n\n[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\n";

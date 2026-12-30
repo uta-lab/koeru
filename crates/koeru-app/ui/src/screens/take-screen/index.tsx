@@ -47,7 +47,7 @@ const BASE_MIDI = 60;
 const PREVIEW_LENGTH_MS = 800;
 
 /**
- * 録った回（`DEC-PLT-024`）。
+ * 録った回（`DEC-M2SG2E`）。
  *
  * 詳細の主語はテイク。 収録は行、原音設定は音、進捗も音と、3つの面が
  * 違う単位で同じ音源を語る。テイクを主語に置くと、**1回の録音から取れた音が
@@ -210,12 +210,12 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
   const activeAlias = selected ?? otos[0]?.alias ?? null;
 
   /**
-   * いま見ている音の確認エントリ（`TR-ALN-26`, `TR-ALN-30`）。
+   * いま見ている音の確認エントリ（`REQ-2MGP75`, `REQ-SPXC84`）。
    *
    * 確認が済んだものも引ける。 `reviewQueue` は採用テイクのエントリを全部返す
    * ——確認待ちだけにすると、確定した瞬間に固定の印と「自動に戻す」が消える。
    *
-   * **綴りだけで引かない。** 多音階は同じ綴りを音高の数だけ持つ（`TR-ALN-22`）
+   * **綴りだけで引かない。** 多音階は同じ綴りを音高の数だけ持つ（`REQ-7PAXA8`）
    * ので、行でも絞らないと別の音階のエントリが当たる。確認も録り直しも、
    * そこから取った `key` に効かせる。
    */
@@ -281,7 +281,7 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
           <p className="font-mono text-xs text-slate-11 tabular-nums">
             {/*
               採用が無い行がある。 取りこぼしで無効になったテイクは
-              `takes` に残るが採用されない（`TR-REC-07`）。番号を数えると
+              `takes` に残るが採用されない（`REQ-H70YXC`）。番号を数えると
               **「1 回のうち 0 回目を使っています」**になっていた。
             */}
             {row.takes.length === 0
@@ -368,7 +368,7 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
               <hr className="h-px border-0 bg-slate-6" />
 
               {/*
-                原音設定に独立した面を与えない（`DEC-PLT-024`）。
+                原音設定に独立した面を与えない（`DEC-M2SG2E`）。
                 確認はここ、テイクを開いたところにある。
               */}
               <ReviewEntry
@@ -422,8 +422,8 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
 
           {/*
             まだ決めていないところを、そのまま穴として置く。
-            `Q-PLT-004` が閉じるまで、寄る／引くの段と、境界をつかんでいる
-            あいだの描き直しは決めない（`DEC-PLT-024`）。
+            `Q-S4JC9D` が閉じるまで、寄る／引くの段と、境界をつかんでいる
+            あいだの描き直しは決めない（`DEC-M2SG2E`）。
             実測前の推測を構造に焼き付けない。
           */}
           <div className="flex flex-col gap-2 rounded-lg border border-slate-11 border-dashed p-5">

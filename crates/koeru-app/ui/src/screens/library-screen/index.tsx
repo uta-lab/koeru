@@ -12,16 +12,16 @@ import { projectsQuery } from "~/lib/queries";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
 /**
- * 声の並び（`DEC-PLT-024`）。
+ * 声の並び（`DEC-M2SG2E`）。
  *
  * 一覧ではなく並び。 UTAU の音源はキャラクターとして記憶されている
- * （`EVID-UX-004`）。名前と数字の行に畳むと、その位置に何も座らない。
+ * （`EVID-KSNFA6`）。名前と数字の行に畳むと、その位置に何も座らない。
  *
  * 「作りかけ」の見出しを置かない。 完成しているかどうかは環が言う
- * （`DEC-PLT-025`、`DEC-PKG-007`）——被覆が満ちた瞬間には必ず完成しているので、
+ * （`DEC-ZKQGJ0`、`DEC-DC5MGR`）——被覆が満ちた瞬間には必ず完成しているので、
  * 別の印も、完成／未完成で分けた見出しも要らない。
  *
- * 書き出し・公開・作者の語を出さない（`TR-PKG-35`）。
+ * 書き出し・公開・作者の語を出さない（`REQ-CWYFK3`）。
  */
 export const LibraryScreen = () => {
   const heading = useScreenFocus();

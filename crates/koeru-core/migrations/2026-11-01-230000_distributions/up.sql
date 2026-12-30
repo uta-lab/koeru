@@ -1,4 +1,4 @@
--- 名前を付けて残す配布物と、配布物ごとの版（DEC-PKG-018、TR-PKG-58、TR-PKG-59、TR-PKG-60、TR-PKG-61）。
+-- 名前を付けて残す配布物と、配布物ごとの版（DEC-XA52CJ、REQ-J4D5M9、REQ-VN9RZ3、REQ-X1F7AX、REQ-F0PM6D）。
 --
 -- 既存の project は、いまの配布の設定をそのまま「すべて」という配布物1つへ移す。
 -- 音源に1つの値（画像・名義・声の提供者・web・サンプル音声・規約）は `distribution` に残り、
@@ -10,13 +10,13 @@ CREATE TABLE distributions (
     -- （書き出しの記録が、消した配布物の番号を持ったまま残る）。
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     name          TEXT    NOT NULL CHECK (name <> ''),
-    -- 音源ルートフォルダ名（DEC-PKG-008）。 配布物のあいだで重ならない。
+    -- 音源ルートフォルダ名（DEC-S4WCKF）。 配布物のあいだで重ならない。
     -- NULL は「まだ決めていない」。 既定は表示名から作るので SQL からは作れず、
     -- 開くときに決めて入れる（`Ledger::fill_default_archive_name`）。
     archive_name  TEXT    CHECK (archive_name IS NULL OR archive_name <> ''),
     -- この配布物だけの利用規約。 NULL なら音源の規約（`distribution.terms`）。
     terms         TEXT,
-    -- 次に書き出す版の番号（TR-PKG-60）。 NULL は下書きが無いこと。
+    -- 次に書き出す版の番号（REQ-X1F7AX）。 NULL は下書きが無いこと。
     draft_version TEXT    CHECK (draft_version IS NULL OR draft_version <> ''),
     -- 配布物の並び。 足した順。
     ordinal       INTEGER NOT NULL
@@ -24,7 +24,7 @@ CREATE TABLE distributions (
 
 CREATE UNIQUE INDEX distributions_archive_name ON distributions(archive_name);
 
--- 配布物が入れる枠と、その配布物の書き出しに限った担当音域（TR-PKG-59）。
+-- 配布物が入れる枠と、その配布物の書き出しに限った担当音域（REQ-VN9RZ3）。
 -- 枠の担当音域（subbanks.range_low / range_high）は変えない。
 CREATE TABLE distribution_subbanks (
     distribution_id INTEGER NOT NULL REFERENCES distributions(id) ON DELETE CASCADE,
@@ -38,12 +38,12 @@ CREATE TABLE distribution_subbanks (
     CHECK (range_low IS NULL OR (0 <= range_low AND range_low <= range_high AND range_high <= 127))
 ) STRICT;
 
--- 書き出しの記録がどの配布物のものか（TR-PKG-44）。
+-- 書き出しの記録がどの配布物のものか（REQ-DVG4ZR）。
 -- 配布物を消しても記録は残るので、外部キーにしない。 既存の記録は「すべて」のもの。
 -- 記録は不変（releases_reject_update）なので、UPDATE で埋めずに既定値で埋める。
 ALTER TABLE releases ADD COLUMN distribution_id INTEGER NOT NULL DEFAULT 1;
 
--- 書き出した時点の採用テイク（TR-PKG-61）。 「最後に書き出したあとで採用が変わった行」の基準。
+-- 書き出した時点の採用テイク（REQ-F0PM6D）。 「最後に書き出したあとで採用が変わった行」の基準。
 -- 行やテイクを消しても残るので、外部キーにしない。 移行より前の記録は持たない。
 CREATE TABLE release_adoptions (
     release_seq INTEGER NOT NULL,
@@ -87,11 +87,11 @@ VALUES (
     0
 );
 
--- 「すべて」は、いまある枠をすべて入れる（TR-PKG-58）。
+-- 「すべて」は、いまある枠をすべて入れる（REQ-J4D5M9）。
 INSERT INTO distribution_subbanks (distribution_id, subbank_id)
 SELECT (SELECT MIN(id) FROM distributions), id FROM subbanks;
 
--- 版（DEC-PLT-043）。 全表にトリガーを置く規則に従う。 移行の挿入では動かさないよう、最後に張る。
+-- 版（DEC-N1VRYK）。 全表にトリガーを置く規則に従う。 移行の挿入では動かさないよう、最後に張る。
 CREATE TRIGGER rev_distributions_ins AFTER INSERT ON distributions BEGIN
   UPDATE project_revision SET value = value + 1 WHERE id = 1;
 END;

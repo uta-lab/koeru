@@ -28,7 +28,7 @@ export const 拍を選ぶ: Story = {
   },
 };
 
-/** 選んだ範囲を渡して、足した行数を返す（`TR-RCL-16`）。 */
+/** 選んだ範囲を渡して、足した行数を返す（`REQ-3C7JZY`）。 */
 export const 歌えるようにする: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);

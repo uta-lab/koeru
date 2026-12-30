@@ -19,7 +19,7 @@ pub const EXCLUSIONS: &[Exclusion] = &[
     Exclusion {
         id: "FINITE_TAKES",
         cause: Cause::Finite,
-        reason: "MAX_TAKES は検証用の上限（ASSUME-3）。 録り直しに上限は無い（DEC-REC-005）",
+        reason: "MAX_TAKES は検証用の上限（ASSUME-3）。 録り直しに上限は無い（DEC-7K3K46）",
         covers: |c| {
             idle(c)
                 && present(c)

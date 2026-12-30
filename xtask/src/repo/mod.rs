@@ -14,7 +14,7 @@ pub(crate) use view::{Rename, RepoView, RevisionRef, ViewError, diff_files};
 
 pub(crate) const META_DIR: &str = "meta";
 pub(crate) const SPEC_DIR: &str = "specs";
-/// D08 で `specs/` が移る先（`DEC-PLT-050`）。
+/// D08 で `specs/` が移る先（`DEC-5S5M91`）。
 pub(crate) const MOVED_SPEC_DIR: &str = "meta/specs";
 /// 付け直した ID の一覧。 付け直しの PR にだけある（`knowledge::Renames`）。
 pub(crate) const RENAMES_PATH: &str = "meta/id-renames.toml";
@@ -69,7 +69,7 @@ pub(crate) fn is_meta_record(rel: &str) -> bool {
 pub(crate) const SKIPPED_DIRS: &[&str] = &[
     ".git",
     ".claude",
-    // nix-direnv が張る store への symlink 置き場（`DEC-PLT-033`）。
+    // nix-direnv が張る store への symlink 置き場（`DEC-EPMMM5`）。
     ".direnv",
     "target",
     "node_modules",

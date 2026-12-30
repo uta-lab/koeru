@@ -13,7 +13,7 @@ type ReviewPanelProps = {
   voiceId: string;
 };
 
-/** 秒を「何分何秒」へ。上限も見積もりも分の単位で語られる（`DEC-ALN-003`）。 */
+/** 秒を「何分何秒」へ。上限も見積もりも分の単位で語られる（`DEC-KQJG7M`）。 */
 const duration = (seconds: number): string => {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -22,16 +22,16 @@ const duration = (seconds: number): string => {
 };
 
 /**
- * 確認の進み具合と、原音設定の書き出し（`TR-ALN-25`, `TR-ALN-28`, `TR-ALN-21`）。
+ * 確認の進み具合と、原音設定の書き出し（`REQ-585TAP`, `REQ-V30392`, `REQ-6H4HS6`）。
  *
- * 件数ではなく時間で言う。 上限は合計所要時間で切っていて（`DEC-ALN-003`）、
+ * 件数ではなく時間で言う。 上限は合計所要時間で切っていて（`DEC-KQJG7M`）、
  * 何件あるかより「あとどれだけ見ることになるか」のほうが決め手になる。
  * 件数も並べるのは、量だけで伝えないため。
  *
  * **上限を超えるまで、まとめて確認は出さない。** 個別確認をやめられるのは
- * 超えたときだけで（`INV-ALN-004`）、先に出すと押せない的が常駐する。
+ * 超えたときだけで（`INV-PA4P17`）、先に出すと押せない的が常駐する。
  *
- * 品質の良し悪しを言わない（`TR-SYN-20`、`DEC-REC-008`）。 確認待ちが
+ * 品質の良し悪しを言わない（`REQ-0G4YNG`、`DEC-9RGPBB`）。 確認待ちが
  * 多いことを失敗として描かない——「まだ見ていないものがこれだけある」と書く。
  */
 export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
@@ -40,14 +40,14 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
   const [error, setError] = useState<string | null>(null);
   const [exported, setExported] = useState<string | null>(null);
   /*
-    文字コードの選択（`TR-ALN-21`）。 既定は CP932 で UTAU 本体互換。
+    文字コードの選択（`REQ-6H4HS6`）。 既定は CP932 で UTAU 本体互換。
     固定にすると、CP932 で表せない名前が1つあるだけで書き出す手段が無くなる。
   */
   const [encoding, setEncoding] = useState<OtoEncoding>("cp932");
 
   /*
     書き出してよいかは Rust に訊く。 件数から組み立て直さない——関門の条件は
-    `ReviewQueue::may_export` が持っていて（`INV-ALN-003`）、同じ規則をここにも
+    `ReviewQueue::may_export` が持っていて（`INV-4Q5G7H`）、同じ規則をここにも
     書くと片方だけが古くなる。**実際にずれた**: `pending` は未推定を数えないので、
     録り直しに回した音が残っていても「確認は済みました」と出して的を押させ、
     押すと必ず断られていた。
@@ -159,7 +159,7 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
 
       <div className="flex flex-wrap gap-2">
         {/*
-          超えたときにだけ出す。 `INV-ALN-004` が「個別確認をやめるのは
+          超えたときにだけ出す。 `INV-PA4P17` が「個別確認をやめるのは
           上限を超えたときだけ」と定めていて、Rust 側も超えていなければ断る。
         */}
         {summary.exceeds_budget && summary.mode === "individual" && (
@@ -187,7 +187,7 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
           type="button"
           variant="primary"
           onClick={() => exportOtos.mutate()}
-          // 関門の答えをそのまま使う（`INV-ALN-003`）。
+          // 関門の答えをそのまま使う（`INV-4Q5G7H`）。
           disabled={busy || !summary.may_export}
         >
           {summary.exported ? "書き出し済み" : "原音設定を書き出す"}
@@ -195,7 +195,7 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
       </div>
 
       {/*
-        飛ばせる方式では、飛ばす経路を必ず出す（`TR-ALN-28`）。
+        飛ばせる方式では、飛ばす経路を必ず出す（`REQ-V30392`）。
         単独音は到達水準が保留なので、ここには出ない。
       */}
       {summary.allows_skipping && (

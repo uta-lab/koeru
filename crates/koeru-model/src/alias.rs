@@ -1,21 +1,21 @@
-//! エイリアスの解決（`TR-SYN-12`, `TR-RCL-15`, `TR-RCL-20`）。
+//! エイリアスの解決（`REQ-AQPB3Q`, `REQ-VQ3NW7`, `REQ-MH6FCN`）。
 //!
 //! これが単一の定義。 カバレッジ判定・書き出し・試唱が同じコードパスを通る
-//! （`TR-SYN-12`, `TR-RCL-20`）。3箇所で別々に解くと、
+//! （`REQ-AQPB3Q`, `REQ-MH6FCN`）。3箇所で別々に解くと、
 //! 「歌えると出たのに書き出したら鳴らない」が起きる。
 //!
-//! OpenUtau の公開された振る舞いを仕様として参照し、自前実装する（`TR-SYN-11`）。
-//! コードは移植しない（`TR-PLT-10`）。
+//! OpenUtau の公開された振る舞いを仕様として参照し、自前実装する（`REQ-F5473X`）。
+//! コードは移植しない（`REQ-4N4GA8`）。
 //!
 //! # 抽象の形を保つ
 //!
 //! 「直前・直後の音符を参照して、音素列とエイリアス候補列を返す」という形を保つ
-//! （`TR-SYN-11`）。同じ入力に同じ出力を返すことを検証できるようにするためであり、
-//! 利用者が別の phonemizer を接続する差し替え点にもなる（`TR-SYN-35`）。
+//! （`REQ-F5473X`）。同じ入力に同じ出力を返すことを検証できるようにするためであり、
+//! 利用者が別の phonemizer を接続する差し替え点にもなる（`REQ-K9XWSQ`）。
 //!
 //! # 綴りは持たない
 //!
-//! 綴りの表は [`crate::presamp::Rules`] が持つ（`TR-SYN-36`、`DEC-SYN-010`）。
+//! 綴りの表は [`crate::presamp::Rules`] が持つ（`REQ-7JKQW6`、`DEC-34S7W5`）。
 //! ここが持つのは、どの文脈でどの節を引くか・どこに渡りを挟むかという
 //! 構造だけ。**綴りをここにも書いていた。** 利用者が音源に置いた
 //! `presamp.ini` は `Rules` にしか入らないので、解決は既定の綴りのまま走り、
@@ -55,39 +55,39 @@ pub struct Resolved {
     pub alias: String,
     /// 候補の何番目で当たったか。 0 が第一候補。
     ///
-    /// 0 より大きければ「代替」として台帳に記録する（`TR-RCL-20`）。
+    /// 0 より大きければ「代替」として台帳に記録する（`REQ-MH6FCN`）。
     pub rank: usize,
     /// どの収録音高の素材で当たったか。 区画を分けない解決では `None`。
     pub tone: Option<i32>,
-    /// どの枠の素材で当たったか（`DEC-RCL-018`）。 枠を分けない解決では `None`。
+    /// どの枠の素材で当たったか（`DEC-SN979J`）。 枠を分けない解決では `None`。
     ///
     /// 同じ高さに、方式の違う枠も声色の違う枠も並ぶので、高さだけでは素材の持ち主が決まらない。
     pub cell: Option<SubbankId>,
-    /// floor の収録音高から何段降りたか。 0 が floor（`DEC-SYN-014`）。
+    /// floor の収録音高から何段降りたか。 0 が floor（`DEC-9VVVG0`）。
     ///
-    /// 0 より大きければ、第一候補でも「代替」（`TR-RCL-20`）。
+    /// 0 より大きければ、第一候補でも「代替」（`REQ-MH6FCN`）。
     pub step: usize,
 }
 
 impl Resolved {
-    /// 本来の素材か。 floor の区画の第一候補だけが真（`DEC-SYN-014`）。
+    /// 本来の素材か。 floor の区画の第一候補だけが真（`DEC-9VVVG0`）。
     #[must_use]
     pub const fn is_exact(&self) -> bool {
         self.rank == 0 && self.step == 0
     }
 }
 
-/// 1音符が素材を探す区画の並び（`DEC-SYN-014`）。
+/// 1音符が素材を探す区画の並び（`DEC-9VVVG0`）。
 ///
 /// 先頭が floor の区画で、そこから下へ降りる。 区画を分けない解決では
 /// `(None, 持っている集合)` の1つだけ。 方式は並び全体で1つ。
 /// 枠ごとに方式が違うときは [`Lane`] の並びで解く。
 pub type Chain<'a> = Vec<(Option<i32>, &'a BTreeSet<String>)>;
 
-/// 1音符が素材を探す枠1つ（`DEC-RCL-018`, `DEC-SYN-014`）。
+/// 1音符が素材を探す枠1つ（`DEC-SN979J`, `DEC-9VVVG0`）。
 ///
-/// 候補の順（`TR-SYN-12`）は方式で決まり、方式は枠が持つ。 枠ごとに方式が違う音源でも、
-/// 解決はこの1つの定義を通る（`TR-RCL-20`）。
+/// 候補の順（`REQ-AQPB3Q`）は方式で決まり、方式は枠が持つ。 枠ごとに方式が違う音源でも、
+/// 解決はこの1つの定義を通る（`REQ-MH6FCN`）。
 #[derive(Debug, Clone, Copy)]
 pub struct Lane<'a> {
     /// 収録音高。 枠を分けない解決では `None`。
@@ -100,7 +100,7 @@ pub struct Lane<'a> {
     pub available: &'a BTreeSet<String>,
 }
 
-/// 1音符が素材を探す枠の並び。 先頭が floor の枠で、そこから下へ降りる（`DEC-SYN-014`）。
+/// 1音符が素材を探す枠の並び。 先頭が floor の枠で、そこから下へ降りる（`DEC-9VVVG0`）。
 pub type Lanes<'a> = Vec<Lane<'a>>;
 
 /// 方式が並び全体で1つの [`Chain`] を、枠の並びへ写す。
@@ -123,18 +123,18 @@ pub struct Missing {
     pub tried: Vec<String>,
 }
 
-/// 音符1つのエイリアス候補列を作る（`TR-SYN-12`）。
+/// 音符1つのエイリアス候補列を作る（`REQ-AQPB3Q`）。
 ///
 /// 順序がそのまま優先順位。 先頭から順に、持っているものを探す。
 ///
-/// 綴りは `rules` が決める（`TR-SYN-36`）。 ここが決めるのは、
+/// 綴りは `rules` が決める（`REQ-7JKQW6`）。 ここが決めるのは、
 /// 直前の母音の有無でどの節をどの順に引くかだけ。
 #[must_use]
 pub fn candidates(rules: &Rules, method: Method, req: &Request<'_>) -> Vec<String> {
     rules.candidates(method, req.lyric, req.previous_vowel)
 }
 
-/// 持っているエイリアスの集合から、1音符を解決する（`TR-SYN-12`）。
+/// 持っているエイリアスの集合から、1音符を解決する（`REQ-AQPB3Q`）。
 pub fn resolve(
     rules: &Rules,
     method: Method,
@@ -144,7 +144,7 @@ pub fn resolve(
     resolve_in(rules, method, req, &vec![(None, available)])
 }
 
-/// 区画の並びから、1音符を解決する（`TR-RCL-20`, `DEC-SYN-014`）。
+/// 区画の並びから、1音符を解決する（`REQ-MH6FCN`, `DEC-9VVVG0`）。
 ///
 /// **1つの区画の中で候補を尽くしてから、下の区画へ降りる。** OpenUtau は
 /// ノートの音高を含む区画の中で候補を試し、下の区画へは降りない。
@@ -161,7 +161,7 @@ pub fn resolve_in(
     resolve_lanes(rules, req, &lanes_of(method, chain))
 }
 
-/// 枠の並びから、1音符を解決する（`TR-RCL-20`, `DEC-RCL-018`, `DEC-SYN-014`）。
+/// 枠の並びから、1音符を解決する（`REQ-MH6FCN`, `DEC-SN979J`, `DEC-9VVVG0`）。
 ///
 /// 解決の本体。 [`resolve_in`] は方式が1つの並びをここへ写すだけ。
 ///
@@ -202,7 +202,7 @@ pub fn resolve_lanes(
     })
 }
 
-/// モーラ列から、方式ごとの必要エイリアス集合を作る（`TR-RCL-15`）。
+/// モーラ列から、方式ごとの必要エイリアス集合を作る（`REQ-VQ3NW7`）。
 ///
 /// 第一候補だけを数える。 「フォールバックすれば足りる」ものを必要集合に入れると、
 /// 何を録れば完全になるのかが分からなくなる。
@@ -220,7 +220,7 @@ pub fn required_aliases(
         .collect()
 }
 
-/// 必要エイリアスを、それを鳴らすモーラと組にして返す（`TR-RCL-15`）。
+/// 必要エイリアスを、それを鳴らすモーラと組にして返す（`REQ-VQ3NW7`）。
 ///
 /// 多音階では必要単位が（エイリアス, 収録音高）の組になる。 音高はモーラの
 /// ノートから決まるので、どのモーラが要求したかを残す。
@@ -237,10 +237,10 @@ pub fn required_entries(
     required_entries_with(rules, |_| method, moras, breaks)
 }
 
-/// 方式がモーラごとに違うときの [`required_entries`]（`DEC-RCL-018`）。
+/// 方式がモーラごとに違うときの [`required_entries`]（`DEC-SN979J`）。
 ///
 /// `method_of(i)` はモーラ `i` のノートを受け持つ枠の方式。 CV の綴りはその枠の方式で
-/// 決まる。 渡りは直前のモーラの尾に乗るので（`TR-SYN-12`）、直前のモーラを受け持つ枠が
+/// 決まる。 渡りは直前のモーラの尾に乗るので（`REQ-AQPB3Q`）、直前のモーラを受け持つ枠が
 /// CVVC のときだけ要る。
 #[must_use]
 pub fn required_entries_with(
@@ -253,7 +253,7 @@ pub fn required_entries_with(
     let mut prev_vowel: Option<String> = None;
 
     for (i, m) in moras.iter().enumerate() {
-        // 休符で綴りの文脈が切れる（`TR-RCL-12`）。 直前の母音を落とすと、
+        // 休符で綴りの文脈が切れる（`REQ-HY9FJS`）。 直前の母音を落とすと、
         // ここからは語頭形を要求する。
         if breaks.contains(&i) {
             prev_vowel = None;
@@ -276,10 +276,10 @@ pub fn required_entries_with(
             out.insert((i, first.clone()));
         }
         /*
-          CVVC は渡りも要る（`TR-RCL-05`）。
+          CVVC は渡りも要る（`REQ-2THZ3S`）。
 
           **CV だけを数えていた。** そうすると、曲から詰め直したリスト
-          （`TR-RCL-16`）に VC が1つも入らず、**録っても渡りが鳴らない音源**が
+          （`REQ-3C7JZY`）に VC が1つも入らず、**録っても渡りが鳴らない音源**が
           できる。CVVC を選んだ意味が無くなる。
         */
         // 直前の母音があるなら、直前のモーラがある。
@@ -306,11 +306,11 @@ fn non_empty(s: &str) -> Option<&str> {
     (!s.is_empty()).then_some(s)
 }
 
-/// フレーズの1拍（`TR-SYN-18`）。
+/// フレーズの1拍（`REQ-0QA00K`）。
 ///
 /// モーラと1対1で並ぶ。 呼び出し側は結果の添字で音符を引くので、
 /// 拍を落とすと、それ以降の音符の音高と長さが1つずつずれる。
-/// 長音と促音を落としていて、実際にずれた（`DEC-SYN-009`）。
+/// 長音と促音を落としていて、実際にずれた（`DEC-V4SRN2`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PhraseUnit {
     /// 素材を鳴らす。
@@ -344,7 +344,7 @@ impl PhraseEntry {
     }
 }
 
-/// フレーズの1要素が、音符の本体か渡りか（`TR-SYN-12`）。
+/// フレーズの1要素が、音符の本体か渡りか（`REQ-AQPB3Q`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     /// その音符そのもの。
@@ -359,7 +359,7 @@ pub enum Role {
     Transition,
 }
 
-/// フレーズの1要素（`TR-SYN-12`）。
+/// フレーズの1要素（`REQ-AQPB3Q`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PhraseEntry {
     pub unit: PhraseUnit,
@@ -371,7 +371,7 @@ pub struct PhraseEntry {
 /// フレーズ全体を解決する。
 ///
 /// 解決できた音符と、できなかった音符の両方を返す。
-/// できなかったものを黙って飛ばすと、短縮版（`TR-SYN-18`）が作れない。
+/// できなかったものを黙って飛ばすと、短縮版（`REQ-0QA00K`）が作れない。
 ///
 /// # モーラと1対1ではない
 ///
@@ -379,7 +379,7 @@ pub struct PhraseEntry {
 /// 要素の数はモーラの数より多くなりうる。だから添字では音符を引けない
 /// ——どのモーラのものかは [`PhraseEntry::mora`] が持つ。
 ///
-/// 添字で引いていた。 長音と促音を落として音高と長さがずれ（`DEC-SYN-009`）、
+/// 添字で引いていた。 長音と促音を落として音高と長さがずれ（`DEC-V4SRN2`）、
 /// そのとき「モーラの数だけ返す」に直した。**今度は渡りで壊れる形だった**ので、
 /// 数を合わせるのではなく、要素が自分の出どころを名乗るようにした。
 ///
@@ -387,14 +387,14 @@ pub struct PhraseEntry {
 ///   その母音の単独単位（あ/い/う/え/お）へ解決する。母音を伸ばすのが長音。
 /// - 促音（`っ`）は [`PhraseUnit::Rest`]。閉鎖なので素材が無い。
 ///
-/// # 渡りを挟む条件（`TR-SYN-12`）
+/// # 渡りを挟む条件（`REQ-AQPB3Q`）
 ///
 /// CVVC で、直前に母音があり、その音符が子音を持ち、VC の綴りを持っているとき。
 /// **無ければ挟まない**——「VC は該当エイリアスが無ければ VC 音素を出力せず
 /// CV のみで繋ぐ」。
 ///
 /// 語尾（`a -`）は挟まない。 OpenUtau の presamp phonemizer が挿さないので
-/// 揃える（`TR-SYN-11`）。録った語尾は配布物の素材として入り、
+/// 揃える（`REQ-F5473X`）。録った語尾は配布物の素材として入り、
 /// 受け取った側の presamp が使う。
 #[must_use]
 pub fn resolve_phrase(
@@ -415,13 +415,13 @@ pub fn resolve_phrase(
     )
 }
 
-/// フレーズ全体を、モーラごとの区画の並びで解決する（`TR-RCL-20`, `DEC-SYN-014`）。
+/// フレーズ全体を、モーラごとの区画の並びで解決する（`REQ-MH6FCN`, `DEC-9VVVG0`）。
 ///
 /// `chain_of(i)` はモーラ `i` のノートが使える区画を、floor から下へ並べたもの。
 /// 方式は並び全体で1つ。 枠ごとに方式が違うときは [`resolve_phrase_lanes`]。
 ///
 /// 渡りは、その尾に乗る直前のモーラの区画から引く。 同じ順で探し、
-/// どこにも無ければ挟まない（`TR-SYN-12`）。
+/// どこにも無ければ挟まない（`REQ-AQPB3Q`）。
 #[must_use]
 pub fn resolve_phrase_in<'a, F>(
     rules: &Rules,
@@ -443,13 +443,13 @@ where
     )
 }
 
-/// フレーズ全体を、モーラごとの枠の並びで解決する（`TR-RCL-20`, `DEC-RCL-018`, `DEC-SYN-014`）。
+/// フレーズ全体を、モーラごとの枠の並びで解決する（`REQ-MH6FCN`, `DEC-SN979J`, `DEC-9VVVG0`）。
 ///
 /// 解決の本体。 `lanes_of(i)` はモーラ `i` のノートが使える枠を、floor から下へ並べたもの。
 /// 枠ごとに方式が違ってよい。 候補の順は [`resolve_lanes`]。
 ///
 /// 渡りは、その尾に乗る直前のモーラの枠から引く。 同じ順で探し、どこにも無ければ挟まない
-/// （`TR-SYN-12`）。 渡りを持つのは CVVC の枠だけなので、探すのもその枠に限る。
+/// （`REQ-AQPB3Q`）。 渡りを持つのは CVVC の枠だけなので、探すのもその枠に限る。
 #[must_use]
 pub fn resolve_phrase_lanes<'a, F>(
     rules: &Rules,
@@ -466,7 +466,7 @@ where
     let mut prev_vowel: Option<String> = None;
 
     for (i, m) in moras.iter().enumerate() {
-        // 休符で綴りの文脈が切れる（`TR-RCL-12`）。 渡りも挟まない
+        // 休符で綴りの文脈が切れる（`REQ-HY9FJS`）。 渡りも挟まない
         // ——間があるのだから、繋ぐ音は要らない。
         if breaks.contains(&i) {
             prev_vowel = None;
@@ -520,7 +520,7 @@ where
           属するのは直前の要素——その尾に乗るから（OpenUtau の
           `position = totalDuration - vcLength`）。
 
-          綴りが無ければ挟まない（`TR-SYN-12`）。
+          綴りが無ければ挟まない（`REQ-AQPB3Q`）。
         */
         if let Some(prev) = prev_vowel.as_deref()
             && let Some(consonant) = non_empty(rules.consonant_of(unit))
@@ -571,7 +571,7 @@ fn vowel_unit<'a>(table: &'a [Unit], vowel: &str) -> Option<&'a str> {
 mod tests {
     use super::*;
 
-    /// 既定の綴り（`TR-SYN-36`）。 差し替えていない音源はこれを通る。
+    /// 既定の綴り（`REQ-7JKQW6`）。 差し替えていない音源はこれを通る。
     fn builtin_rules() -> Rules {
         Rules::builtin(UnitSet::Core)
     }
@@ -582,7 +582,7 @@ mod tests {
         xs.iter().map(|s| (*s).to_owned()).collect()
     }
 
-    /// 単独音は「{歌詞}」だけ。 見つからなければ欠損（`TR-SYN-12`）。
+    /// 単独音は「{歌詞}」だけ。 見つからなければ欠損（`REQ-AQPB3Q`）。
     #[test]
     fn 単独音の候補は一つだけ() {
         let req = Request {
@@ -600,7 +600,7 @@ mod tests {
         );
     }
 
-    /// 連続音は直前の母音を見る（`TR-SYN-12`）。
+    /// 連続音は直前の母音を見る（`REQ-AQPB3Q`）。
     #[test]
     fn 連続音の候補は要件どおりの順序() {
         let with_prev = Request {
@@ -622,7 +622,7 @@ mod tests {
         );
     }
 
-    /// 順に落ちる。 何番目で当たったかを返す（`TR-RCL-20` の「代替」）。
+    /// 順に落ちる。 何番目で当たったかを返す（`REQ-MH6FCN` の「代替」）。
     #[test]
     fn 連続音は順に落ちる() {
         let req = Request {
@@ -656,7 +656,7 @@ mod tests {
         );
     }
 
-    /// CVVC も直前を見る（`DEC-SYN-011`）。 語頭形は語頭でだけ先に来る。
+    /// CVVC も直前を見る（`DEC-AA2QMS`）。 語頭形は語頭でだけ先に来る。
     #[test]
     fn cvvc_の_cv_は文脈で順序が変わる() {
         let mid = Request {
@@ -678,14 +678,14 @@ mod tests {
         );
     }
 
-    /// VC と語尾の綴りは1箇所（`TR-RCL-05`）。
+    /// VC と語尾の綴りは1箇所（`REQ-2THZ3S`）。
     #[test]
     fn vc_と語尾の綴り() {
         assert_eq!(builtin_rules().vc("a", "k"), "a k");
         assert_eq!(builtin_rules().ending("a"), "a -");
     }
 
-    /// 必要集合は第一候補だけ（`TR-RCL-15`）。
+    /// 必要集合は第一候補だけ（`REQ-VQ3NW7`）。
     #[test]
     fn 必要集合は第一候補で作る() {
         let m = parse("さくら", UnitSet::Core).expect("読める");
@@ -697,7 +697,7 @@ mod tests {
         assert_eq!(seq, have(&["- さ", "a く", "u ら"]));
     }
 
-    /// 長音と促音は必要集合に入らない（`TR-RCL-13` (b)(c)）。
+    /// 長音と促音は必要集合に入らない（`REQ-F508AH` (b)(c)）。
     #[test]
     fn 長音と促音は必要集合に入らない() {
         let m = parse("かーきって", UnitSet::Core).expect("読める");
@@ -705,7 +705,7 @@ mod tests {
         assert_eq!(single, have(&["か", "き", "て"]));
     }
 
-    /// 解決できたものとできなかったものを両方返す（`TR-SYN-18` の短縮版に要る）。
+    /// 解決できたものとできなかったものを両方返す（`REQ-0QA00K` の短縮版に要る）。
     #[test]
     fn フレーズの欠損を数えられる() {
         let m = parse("さくら", UnitSet::Core).expect("読める");
@@ -729,7 +729,7 @@ mod tests {
         assert_eq!(missing.tried, ["く"]);
     }
 
-    /// 長音は直前母音を伸ばす。落とさない（`DEC-SYN-009`）。
+    /// 長音は直前母音を伸ばす。落とさない（`DEC-V4SRN2`）。
     ///
     /// 落とすと、呼び出し側が結果の添字で音符を引くので、
     /// それ以降の音高と長さが1つずつずれる。
@@ -831,7 +831,7 @@ mod tests {
         assert!(got[1].is_playable());
     }
 
-    /// カバレッジ判定と試唱が同じコードパスを通る（`TR-SYN-12`, `TR-RCL-20`）。
+    /// カバレッジ判定と試唱が同じコードパスを通る（`REQ-AQPB3Q`, `REQ-MH6FCN`）。
     #[test]
     fn 必要集合を全部持っていればフレーズが解決する() {
         let m = parse("さくらさくら", UnitSet::Core).expect("読める");
@@ -852,7 +852,7 @@ mod tests {
         }
     }
 
-    /// CVVC は音符のあいだに渡り（VC）を挟む（`TR-SYN-12`, `TR-RCL-05`）。
+    /// CVVC は音符のあいだに渡り（VC）を挟む（`REQ-AQPB3Q`, `REQ-2THZ3S`）。
     ///
     /// **挟んでいなかった。** VC を 180 個録っても歌唱で一度も鳴らず、
     /// 単独音と同じ鳴り方になっていた。
@@ -888,7 +888,7 @@ mod tests {
         );
     }
 
-    /// 渡りの綴りが無ければ挟まない（`TR-SYN-12`）。
+    /// 渡りの綴りが無ければ挟まない（`REQ-AQPB3Q`）。
     ///
     /// > VC は該当エイリアスが無ければ VC 音素を出力せず CV のみで繋ぐ
     #[test]
@@ -910,7 +910,7 @@ mod tests {
         assert_eq!(got.len(), 2);
     }
 
-    /// ノートが使えない区画の綴りを選ばない（`DEC-SYN-014`）。
+    /// ノートが使えない区画の綴りを選ばない（`DEC-9VVVG0`）。
     ///
     /// G3 と D4 の2音階で、D4 だけに `a か` がある。A3 のノートは G3 以下しか
     /// 使えないので、G3 の代用の `か` で鳴る。**和集合で選ぶと `a か` に決まり、
@@ -938,7 +938,7 @@ mod tests {
         assert!(d4.contains("a か"), "D4 には本来の綴りがあるが使わない");
     }
 
-    /// 同じ区画の中の代用を、下の区画の本来の綴りより先に試す（`DEC-SYN-014`）。
+    /// 同じ区画の中の代用を、下の区画の本来の綴りより先に試す（`DEC-9VVVG0`）。
     ///
     /// E4 のノート。floor の D4 には代用の `か` しか無く、G3 には `a か` がある。
     /// 高さを守る——OpenUtau は区画の中で候補を試し、下の区画へは降りない。
@@ -996,7 +996,7 @@ mod tests {
         }
     }
 
-    /// 枠ごとに方式が違うとき、候補の順は探している枠の方式で決まる（`DEC-RCL-018`）。
+    /// 枠ごとに方式が違うとき、候補の順は探している枠の方式で決まる（`DEC-SN979J`）。
     ///
     /// 上の枠は単独音で何も持たず、下の枠が連続音。 下の枠では連続音の綴り（`a か`）で探す。
     /// **方式を並び全体で1つにしていた**ときは、下の枠も単独音の綴りで探し、`a か` を
@@ -1036,7 +1036,7 @@ mod tests {
         assert_eq!((ka.tone, ka.step), (Some(55), 1));
     }
 
-    /// 渡りは CVVC の枠からだけ引く（`TR-SYN-12`, `DEC-RCL-018`）。
+    /// 渡りは CVVC の枠からだけ引く（`REQ-AQPB3Q`, `DEC-SN979J`）。
     ///
     /// 単独音の枠が渡りと同じ綴りを持っていても、渡りは挟まない。
     #[test]
@@ -1068,7 +1068,7 @@ mod tests {
         assert_eq!(transitions(&run(Method::Single, &single)), 0);
     }
 
-    /// 要る綴りは、そのノートを受け持つ枠の方式で決まる（`TR-RCL-15`, `DEC-RCL-018`）。
+    /// 要る綴りは、そのノートを受け持つ枠の方式で決まる（`REQ-VQ3NW7`, `DEC-SN979J`）。
     #[test]
     fn 必要な綴りはモーラごとの方式で決まる() {
         let rules = builtin_rules();

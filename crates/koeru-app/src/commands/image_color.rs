@@ -1,13 +1,13 @@
 //! イメージカラーの口。 SDL の `VoiceSummary.imageColor` と `Mutation.chooseImageColor` を、
-//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-PLT-063`、`DEC-PLT-065`）。
+//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-R9D5SA`、`DEC-DE1SN0`）。
 //!
-//! 型と欄の名前は SDL（`specs/application/schema/project.graphql`）に合わせる。 入力の
+//! 型と欄の名前は SDL（`meta/specs/application/schema/project.graphql`）に合わせる。 入力の
 //! `lease` と `operationId` は運ばない。 貸与と操作の照合はまだこの経路に無く、照合しない値を
-//! 受け取ると、照合したように見える。 落とした欄は `specs/application/README.md` の移行の表が挙げる。
+//! 受け取ると、照合したように見える。 落とした欄は `meta/specs/application/README.md` の移行の表が挙げる。
 //!
 //! 読みの口は無い。 `imageColor` は `VoiceStateView` が運ぶ（`voice_state` と `list_projects`）。
 //!
-//! **`open_project` を呼ばない**（`TR-REC-30`）。 開いている収録セッションは続く。
+//! **`open_project` を呼ばない**（`REQ-RJ3JMN`）。 開いている収録セッションは続く。
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -142,7 +142,7 @@ mod tests {
     fn sdl_values() -> Vec<String> {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../specs/application/schema/project.graphql"
+            "/../../meta/specs/application/schema/project.graphql"
         );
         let text = std::fs::read_to_string(path).expect("SDL を読める");
         let body = text

@@ -10,7 +10,7 @@ type LastTakeProps = {
   /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
   voiceId: string;
   take: TakeView;
-  /** その行の読み上げ文字列。行 ID は出さない（`TR-REC-18`）。 */
+  /** その行の読み上げ文字列。行 ID は出さない（`REQ-VCSD03`）。 */
   rowText: string;
   /** この行から取れた音の数。 */
   units: number;
@@ -24,12 +24,12 @@ type LastTakeProps = {
 /**
  * いま録れたもの。
  *
- * 測った値をそのまま出す（`TR-REC-16`、`DEC-REC-008`）。
+ * 測った値をそのまま出す（`REQ-XBTGR5`、`DEC-9RGPBB`）。
  * 「小さすぎます」「歪んでいます」「うまくなりました」を書かない。
  *
  * 単位を省かない（`docs/reports/ux/direction.md`）。 数字だけを置かない。
  *
- * 取りこぼしは事実として出す（`TR-REC-07`）。 勧めるのではなく、
+ * 取りこぼしは事実として出す（`REQ-H70YXC`）。 勧めるのではなく、
  * もう一度同じ行が出てくることを書く。
  *
  * 波形は録った回の面と同じものを描く。 サムネイル（512 バケットのピーク）で
@@ -47,7 +47,7 @@ export const LastTake = ({
   onOpen,
 }: LastTakeProps) => {
   /*
-   * 自動で決めた切り出し（`TR-ALN-33`）。
+   * 自動で決めた切り出し（`REQ-N1HMCP`）。
    *
    * `useSuspenseQuery` にしない。 波形に重ねる目盛りで、取れなくても
    * 波形は読める。中断させると、これを待つあいだ波形が消える。

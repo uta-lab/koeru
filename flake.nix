@@ -1,13 +1,13 @@
-# KOERU の開発環境。 Nix を第一級の前提とする（`DEC-PLT-033`）。
+# KOERU の開発環境。 Nix を第一級の前提とする（`DEC-EPMMM5`）。
 #
 # ここが供給するのは「OS 固有の SDK 以外の開発ツール」。 Xcode Command Line Tools
 # （macOS）と Windows の Build Tools はホスト側に残る——Tauri 自身が要求しており、
 # Nix では置き換えられない。Windows は Nix の対象外なので、CI の windows ジョブが
-# 唯一の検証経路として残る（`TR-PLT-01` は Windows を第一級の対象としている）。
+# 唯一の検証経路として残る（`REQ-AC7FP7` は Windows を第一級の対象としている）。
 #
 # `inputs.self.submodules` は立てない。 立てると Kaldi（約123MB）と MFA の
 # 音響モデルまで store へ複製される。ここは devShell であって、KOERU 自身を
-# ビルドしない——submodule と LFS の正本は git のまま（`DEC-PLT-016`、`DEC-ALN-012`）。
+# ビルドしない——submodule と LFS の正本は git のまま（`DEC-NZY5W7`、`DEC-M49HDJ`）。
 {
   description = "KOERU の開発環境";
 
@@ -26,9 +26,9 @@
       # 評価そのものが throw する（26.05 なら通るが、そのために input を
       # 二重に持つ価値は無い）。fslc も macOS x64 のバイナリを出していない。
       #
-      # `TR-PLT-02` は osx-x64 を配布対象に挙げているので、非対称が残る
+      # `REQ-12135S` は osx-x64 を配布対象に挙げているので、非対称が残る
       # ——Intel Mac 向けには配るが、Intel Mac は開発機として支えない。
-      # Intel Mac の貢献者が現れたら判断を見直す（`DEC-PLT-033`）。
+      # Intel Mac の貢献者が現れたら判断を見直す（`DEC-EPMMM5`）。
       systems = [
         "aarch64-darwin"
         "x86_64-linux"
@@ -68,7 +68,7 @@
           #
           # hash は `.github/scripts/update-hashes.sh` が上流の `SHASUMS256.txt` から作り直す。
           # 手で書き換えない。 版上げのたびに必ず必要な機械的な更新なので、
-          # `nix-hash-fix` ワークフローが PR の中で当てる（`DEC-PLT-033`）。
+          # `nix-hash-fix` ワークフローが PR の中で当てる（`DEC-EPMMM5`）。
           #
           # Renovate は `packageManager` を触らない（`bun` manager が `npm` manager の
           # 更新を無効にする）ので、bun の版上げは人から始まる。
@@ -126,7 +126,7 @@
           #
           # 版と SHA-256 の両方で固定する。 Renovate が追うのは版だけなので、
           # hash は `.github/scripts/update-hashes.sh` が上流の `.sha256` から作り直す。
-          # 手で書き換えない（`DEC-PLT-033`）。
+          # 手で書き換えない（`DEC-EPMMM5`）。
           # ---------------------------------------------------------------
           fslcVersion = "v5.5.0";
           fslcAssets = {
@@ -174,7 +174,7 @@
               meta.mainProgram = "fslc";
             };
 
-          # 仕様から試験を作る（`DEC-PLT-066`）。 形は fslc と同じ。
+          # 仕様から試験を作る（`DEC-3Q4MW2`）。 形は fslc と同じ。
           fslTestgenVersion = "v0.3.0";
           fslTestgenAssets = {
             aarch64-darwin = {
@@ -218,20 +218,20 @@
               meta.mainProgram = "fsl-testgen";
             };
 
-          # story を実ブラウザで描いて axe を当てる（`TR-PLT-25`、`DEC-PLT-022`）。
+          # story を実ブラウザで描いて axe を当てる（`REQ-2G2CY3`、`DEC-0YHGND`）。
           # npm 側の版と nixpkgs 側の版が揃っていないと、Playwright が
           # 入っていないブラウザを探して落ちる。整合は CI が検査する。
           playwrightVersion = ui.devDependencies.playwright;
 
           # Rust を組んで検査するのに要るもの。 CI の Rust と仕様のジョブはこれだけで閉じる
-          # ——ブラウザ（1 GiB 余り）と編集機の道具を、ジョブのたびに取りに行かない（`DEC-PLT-059`）。
+          # ——ブラウザ（1 GiB 余り）と編集機の道具を、ジョブのたびに取りに行かない（`DEC-FBV5BE`）。
           ciPackages = [
             (pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml)
             fslc
             fslTestgen
             pkgs.cargo-deny
             pkgs.git
-            # モデルの実体は LFS にある（`DEC-ALN-012`）。これが無いと
+            # モデルの実体は LFS にある（`DEC-M49HDJ`）。これが無いと
             # submodule の取得が途中で死ぬ。
             pkgs.git-lfs
             pkgs.pkg-config
@@ -244,7 +244,7 @@
           # `framework=Accelerate` を引く。
           ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin pkgs.apple-sdk
           ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-            # Tauri が Linux で要る一式（`DEC-PLT-014`）。
+            # Tauri が Linux で要る一式（`DEC-EP3G20`）。
             # 以前は CI の composite action が apt で入れていた。ここが唯一の住所
             # ——2箇所に置くと、片方だけが古くなる（`AGENTS.md` の禁止事項6）。
             # 個別に削らない。 どれが要るかを自分で追うことになり、CI が1往復ずつ遅れる。

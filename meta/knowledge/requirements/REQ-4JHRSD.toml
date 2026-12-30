@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-4JHRSD'
+title = '入力モニタリングは既定で無効とし、有効化時のレイテンシ予算を定める'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-6BHMK8',
+]
+statement = '自分の声を出力へ返すモニタリングは既定で無効とする。有効化できる条件は、(a) 出力デバイスがヘッドホン／ヘッドセットと判定できる、かつ (b) 実測の入出力往復レイテンシが 25 ms 以下に収まる、の両方を満たす場合に限る。往復レイテンシの目標値は 15 ms 以下とする。Windows では IAudioClient3::GetSharedModeEnginePeriod で最小周期を取得して最小に近い周期で開き、macOS では kAudioDevicePropertyBufferFrameSize を 256 フレーム以下に設定する。25 ms を超える環境ではモニタリング機能を提示しない。'
+notes = [
+  '歌う行為に自己モニタリングが必要で、既定オフが音高の安定を損なう可能性がある',
+  '出力デバイスの種別判定が外れると、スピーカ出力でハウリングする',
+]

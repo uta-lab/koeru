@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-P4Q2K4'
+title = 'エイリアスの生成規則'
+confidence = 'Fact'
+depends_on = [
+  'REQ-N4GQGY',
+]
+statement = '生成するエイリアスに、先頭・末尾の半角スペース、2個以上の半角スペース、全角スペース U+3000、NFD 形を含めない。'

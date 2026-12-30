@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use uuid::Uuid;
 
-/// 仕事1件の識別子（`specs/application/schema/shared.graphql` の `JobId` scalar）。
+/// 仕事1件の識別子（`meta/specs/application/schema/shared.graphql` の `JobId` scalar）。
 ///
 /// ランダムな UUID v4。 同じ仕事をやり直しても（新しい [`Attempt`] を振っても）
 /// 変わらない。 変わるのは試行の番号だけ。

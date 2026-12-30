@@ -12,7 +12,7 @@ export const 既定: Story = {
   play: async ({ canvasElement }) => {
     /*
      * 名前に入れない。 押せるものの中に置くので、毎秒読み上げが
-     * 書き換わると追えなくなる（`TR-PLT-29`）。
+     * 書き換わると追えなくなる（`REQ-E65GR8`）。
      */
     await expect(canvasElement.querySelector("span")?.getAttribute("aria-hidden")).toBe("true");
   },

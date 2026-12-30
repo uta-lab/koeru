@@ -1,0 +1,21 @@
+schema = 'design-hypothesis'
+id = 'HYP-M752KJ'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+促音「っ」を含む歌詞と、母音が無声化しうる歌詞で、KOERU が選ぶエイリアスは
+OpenUtau の phonemizer が選ぶものと一致する。
+'''
+scope = '''
+単独音・連続音・CVVC の3方式。 KOERU の規則は `REQ-F508AH` の (b) と (f) が持つ。 促音は収録単位を
+要求せず、試唱では休符として扱う（`DEC-V4SRN2`）。 無声化母音は正規化しない。
+
+ずれると、「歌える」と出した曲が、OpenUtau では音を欠く。
+
+綴りの突き合わせ（`DEC-34S7W5`）は CI で走っているが、促音と無声化の例を持っていない。
+確かめるには、固定した音符の並びに例を足して、同じ突き合わせを通す。
+
+長音「ー」は含めない。 OpenUtau の側に対応する扱いが見当たらず、どう揃えるかを先に決める必要がある。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

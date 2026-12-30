@@ -6,7 +6,7 @@ Issue と Pull Request を歓迎します。
 
 ## 開発環境は Nix です
 
-**開発ツールは [`flake.nix`](flake.nix) が供給します**（`meta/decisions/DEC-PLT-033.toml`）。
+**開発ツールは [`flake.nix`](flake.nix) が供給します**（`meta/knowledge/decisions/DEC-EPMMM5.toml`）。
 Rust も bun も `fslc` も `cargo-deny` も `git-lfs` もそこに書いてあるので、
 rustup や Homebrew や apt で個別に入れる必要はありません。
 
@@ -29,10 +29,10 @@ git submodule update --init --recursive
 ```
 
 順序が逆だと死にます。 MFA の音響モデルは HuggingFace のリポジトリを submodule に
-していて（`meta/decisions/DEC-ALN-012.toml`）、実体が LFS に入っています。
+していて（`meta/knowledge/decisions/DEC-M49HDJ.toml`）、実体が LFS に入っています。
 `--recurse-submodules` を付けて clone すると `git-lfs filter-process: command not found`
 で途中で止まります。C / C++ の依存（WORLD と Kaldi）も submodule です
-（`meta/decisions/DEC-PLT-016.toml`）。
+（`meta/knowledge/decisions/DEC-NZY5W7.toml`）。
 
 取っていないと `build.rs` が止まります。C++ のコンパイルエラーではなく、この手順を出して落ちるようにしてあります。
 
@@ -62,16 +62,16 @@ KOERU は AGPL-3.0-or-later です。ここから2つの制約が出ます。
 
 依存を追加するとき、AGPL-3.0-or-later に取り込めるライセンスでなければ CI が落ちます。 許可リストは [`deny.toml`](deny.toml) にあり、`cargo deny check` が機械判定します。非商用限定（CC BY-NC 系）、再配布禁止、独自条項のものは通りません。 許可リストに追加が必要な場合は、PR の説明にライセンス種別と一次情報の URL を書いてください。
 
-既存の依存の版上げは、major 以外を自動でマージします（`meta/decisions/DEC-PLT-033.toml`）。
+既存の依存の版上げは、major 以外を自動でマージします（`meta/knowledge/decisions/DEC-EPMMM5.toml`）。
 ライセンスは `cargo deny check` が機械判定し、挙動は CI が見ます。**落ちた PR は人が直します**
 （例外が2つあります。`flake.nix` の SHA-256 は `nix-hash-fix` ワークフローが、
 npm の Playwright の版は `playwright-follow` ワークフローが nixpkgs に合わせて、機械的に当てます）。
 **major は PR になりません。** Dependency Dashboard に載るので、着手するものを選んでください。
 **submodule（WORLD・Kaldi・音響モデル）も自動でマージしません。**
-アライメントと合成の劣化は CI で捕まらないためです（`meta/evidence/EVID-ALN-001.toml`）。
+アライメントと合成の劣化は CI で捕まらないためです（`meta/knowledge/evidence/EVID-Q7BSV7.toml`）。
 **新しい依存の追加は、これとは別です。** 下のライセンス確認が必ず人の目を通ります。
 
-学習済みモデルやデータセットを追加するときは、より慎重に見ます。 モデル側の表示ライセンスが、学習に使われたコーパスの条件を上書きできるとは限りません。「モデルに CC BY と書いてあるから大丈夫」は根拠になりません。 学習データの出所とそれぞれの条件を示してください。この理由で候補をいくつか落としています（`meta/decisions/DEC-ALL-001.toml` 参照）。
+学習済みモデルやデータセットを追加するときは、より慎重に見ます。 モデル側の表示ライセンスが、学習に使われたコーパスの条件を上書きできるとは限りません。「モデルに CC BY と書いてあるから大丈夫」は根拠になりません。 学習データの出所とそれぞれの条件を示してください。この理由で候補をいくつか落としています（`meta/knowledge/decisions/DEC-E24D4Q.toml` 参照）。
 
 ## コードの規約
 
@@ -87,7 +87,7 @@ npm の Playwright の版は `playwright-follow` ワークフローが nixpkgs �
 
 特に次の3つは PR で必ず見ます。
 
-- ドメイン層で `anyhow::Error` を返さない。 `thiserror` の列挙体を返す。境界では分類・code・確定したかどうかを持つ失敗に写し、予期できる結果は値で返す（`meta/decisions/DEC-PLT-038.toml`）
+- ドメイン層で `anyhow::Error` を返さない。 `thiserror` の列挙体を返す。境界では分類・code・確定したかどうかを持つ失敗に写し、予期できる結果は値で返す（`meta/knowledge/decisions/DEC-F4THVT.toml`）
 - 失敗は、結果を決める持ち主が1回だけ型つきの event で記録する。`#[tracing::instrument(err)]` は使わない（同上。`crates/koeru-app/tests/offline.rs` が落とします）
 - `println!` / `eprintln!` / `dbg!` を使わない。 出力は `tracing` に統一する（例外は実機ハーネスだけ。下記）
 
@@ -139,7 +139,7 @@ RUSTFLAGS="$F" RUSTDOCFLAGS="$F" cargo test --workspace --all-features
 `RUSTDOCFLAGS` を忘れないでください。 `RUSTFLAGS` は rustdoc に届かないので、
 doctest だけが違う設定でコンパイルされます。
 
-consumer への契約の正本は canonical SDL です（`meta/decisions/DEC-PLT-035.toml`）。
+consumer への契約の正本は canonical SDL です（`meta/knowledge/decisions/DEC-NWRM7M.toml`）。
 移し終えるまで、今の画面は tauri-specta が Rust から生成した `bindings.gen.ts` で
 Rust を呼びます。新しい操作は tauri-specta に足さないでください。既存のコマンドの
 境界の型を変えたら作り直してください。`bindings.gen.ts` は手で直しません。

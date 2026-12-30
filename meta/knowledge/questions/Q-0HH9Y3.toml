@@ -1,0 +1,39 @@
+schema = 'question'
+id = 'Q-0HH9Y3'
+title = '長音「ー」の扱いを、OpenUtau とどう揃えるか'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+KOERU は「ー」を直前の母音の続きとして扱い、その母音の単位で鳴らす（`REQ-F508AH` の (c)、`DEC-V4SRN2`）。
+カバレッジも、試唱も、この扱いで数える。
+
+OpenUtau のソースには、同じ扱いが見当たらない。 `presamp.ini` の `LONG_V` は読むが使っておらず、
+`JapanesePresampPhonemizer` も「ー」を特別に扱わない。 [Unknown] 「ー」の音符は無音になる可能性がある。
+ソースを読んだだけで、動かして確かめてはいない。
+
+そのとおりなら、KOERU で歌えた曲が、配った先の OpenUtau で音を欠く。 OpenUtau で同じ音が鳴ることを
+求めている `DEC-KRY7CZ` が、長音では守れない。
+'''
+how_to_close = '''
+まず、「ー」を含む短い曲を、固定した版の OpenUtau で鳴らす。 綴りの突き合わせ（`DEC-34S7W5`）に
+例を足しても見られる。
+
+鳴るなら、選ばれた綴りが KOERU と同じかを見て閉じる。 鳴らないなら、どれかを選ぶ。
+
+- KOERU の扱いを変えず、OpenUtau では「ー」を母音に書き換える必要があることを知らせる
+- 書き出す音源に、「ー」で引けるエイリアスを足す。 「ー」は直前の母音で音が変わるので、
+  1つのエイリアスで足りるかから確かめる
+- 試唱でも鳴らさない。 OpenUtau と揃うが、伸ばした音が消える
+'''
+blocks_profiles = []
+affects_requirements = [
+  'REQ-F508AH',
+  'REQ-MH6FCN',
+  'REQ-AQPB3Q',
+]
+affects_questions = []
+affects_decisions = [
+  'DEC-KRY7CZ',
+  'DEC-V4SRN2',
+  'DEC-34S7W5',
+]

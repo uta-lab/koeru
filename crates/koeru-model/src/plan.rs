@@ -1,6 +1,6 @@
-//! 「あと何行録れば歌えるか」（`TR-RCL-16`, `TR-RCL-17`, `TR-RCL-09`）。
+//! 「あと何行録れば歌えるか」（`REQ-3C7JZY`, `REQ-WP18MC`, `REQ-859NB4`）。
 //!
-//! 曲先行のミニ音源は、フルリストの行の部分集合として選ぶ（`TR-RCL-16`）。
+//! 曲先行のミニ音源は、フルリストの行の部分集合として選ぶ（`REQ-3C7JZY`）。
 //! 詰め直し——必要単位専用の行を作り直すこと——は採らない。
 //!
 //! 単独音は1項目＝1モーラなので、部分集合で無条件に最小になる。
@@ -15,10 +15,10 @@ use crate::alias::Method;
 use crate::pace;
 use crate::reclist::Row;
 
-/// 追加で録る計画（`TR-RCL-17`）。
+/// 追加で録る計画（`REQ-WP18MC`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
-    /// 録る行（フルリストの部分集合、`TR-RCL-16`）。
+    /// 録る行（フルリストの部分集合、`REQ-3C7JZY`）。
     pub rows: Vec<Row>,
     /// これで埋まる単位の数。
     pub covers: usize,
@@ -26,11 +26,11 @@ pub struct Plan {
     ///
     /// 空でないなら、その方式では歌えない。
     pub unreachable: BTreeSet<String>,
-    /// 推定所要時間（秒、`TR-RCL-09`）。
+    /// 推定所要時間（秒、`REQ-859NB4`）。
     pub seconds: f64,
 }
 
-/// 未収録の単位を埋める行を、フルリストから選ぶ（`TR-RCL-16`, `TR-RCL-17`）。
+/// 未収録の単位を埋める行を、フルリストから選ぶ（`REQ-3C7JZY`, `REQ-WP18MC`）。
 ///
 /// 詰め直さない。 選ぶのはフルリストの行そのもの。
 ///
@@ -47,7 +47,7 @@ pub fn rows_to_cover(
     let mut left: BTreeSet<String> = missing.clone();
     let mut chosen: Vec<Row> = Vec::new();
 
-    // 行が生む綴りで突き合わせる（`TR-RCL-18`）。
+    // 行が生む綴りで突き合わせる（`REQ-63528B`）。
     //
     // **仮名で突き合わせていた。** `missing` は方式ごとの綴りで来るので、
     // 連続音や CVVC では1つも一致せず、あと何行かが常に 0 行になっていた。
@@ -92,7 +92,7 @@ pub fn rows_to_cover(
     }
 }
 
-/// 行を録るのに掛かる時間（秒、`TR-RCL-09`）。
+/// 行を録るのに掛かる時間（秒、`REQ-859NB4`）。
 ///
 /// 式は [`crate::pace`] が持つ。 ここは単音階の場合の入口。
 #[must_use]
@@ -103,7 +103,7 @@ pub fn estimate_seconds(method: Method, rows: &[Row]) -> f64 {
 #[cfg(test)]
 mod tests {
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn builtin_rules() -> crate::presamp::Rules {
         crate::presamp::Rules::builtin(UnitSet::Core)
     }
@@ -116,7 +116,7 @@ mod tests {
         xs.iter().map(|s| (*s).to_owned()).collect()
     }
 
-    /// 連続音でも、埋めた綴りを外してから次を選ぶ（`TR-RCL-16`）。
+    /// 連続音でも、埋めた綴りを外してから次を選ぶ（`REQ-3C7JZY`）。
     ///
     /// **仮名を外していた。** 連続音の綴り（`- か`、`a か`）は仮名と一致しないので
     /// 何も外れず、`left` に触れる行を全部選んでいた。単独音は綴りが仮名
@@ -135,7 +135,7 @@ mod tests {
         assert_eq!(plan.covers, missing.len(), "全部埋まる");
     }
 
-    /// 選ぶのはフルリストの行そのもの（`TR-RCL-16`）。詰め直さない。
+    /// 選ぶのはフルリストの行そのもの（`REQ-3C7JZY`）。詰め直さない。
     #[test]
     fn 選ぶ行はフルリストの行と同じ() {
         let list = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -202,7 +202,7 @@ mod tests {
         assert_eq!(plan.covers, 1, "届く分だけ数える");
     }
 
-    /// 同じ入力からは同じ計画が出る（`TR-RCL-27` の決定性）。
+    /// 同じ入力からは同じ計画が出る（`REQ-5TQH1Z` の決定性）。
     #[test]
     fn 決定的に選ぶ() {
         let list = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -212,7 +212,7 @@ mod tests {
         assert_eq!(a, b);
     }
 
-    /// 式は方式で選ぶ（`TR-RCL-09`）。
+    /// 式は方式で選ぶ（`REQ-859NB4`）。
     ///
     /// **行の長さで選んでいた。** 単独音の生成器は1行に5単位まで詰めるので、
     /// ほとんどの行が「行読み上げ」の枝へ落ち、1行 12 秒で数えられていた
@@ -237,7 +237,7 @@ mod tests {
         assert!((all - units as f64 * SECONDS_PER_UNIT).abs() < 1e-6);
     }
 
-    /// 行読み上げは1行あたりで数え、6モーラを超えたら超過分を足す（`TR-RCL-09`）。
+    /// 行読み上げは1行あたりで数え、6モーラを超えたら超過分を足す（`REQ-859NB4`）。
     #[test]
     fn 行読み上げは行ごとに数える() {
         let all = crate::inventory::units(UnitSet::Core);

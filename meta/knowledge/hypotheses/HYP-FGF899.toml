@@ -1,0 +1,20 @@
+schema = 'design-hypothesis'
+id = 'HYP-FGF899'
+hypothesis_kind = 'workflow-fit'
+statement = '''
+外部のツールで直した `oto.ini` を取り込んだとき、未確認へ戻った件数を見せると、
+本人は KOERU に戻って確認を続ける。
+'''
+scope = '''
+上級モードを使い、setParam や vLabeler と行き来する人。 失われるものの設計は `REQ-6HKDC4` が持つ。
+由来・確認の状態・信頼度は `oto.ini` に書かないので、値が変わったエントリは取り込みで未確認へ戻る。
+
+逆に働く可能性がある。 未確認へ戻ることが罰に見えると、外部で直したことを KOERU に伝えないまま
+作業を続ける。
+
+確かめるには、外部のツールと実際に行き来してもらい、取り込みのあとに確認へ進むか、
+取り込み自体を避けるかを見る。 件数の表示を好むかどうかを尋ねても、確かめたことにはならない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

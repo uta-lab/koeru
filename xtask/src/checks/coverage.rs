@@ -10,7 +10,7 @@ use crate::views::coverage::Coverage;
 
 /// 要件が、何に支えられているかを出す。
 ///
-/// 技術要件を1件1ファイルに分けた版では、合否の無い一覧（[`list_coverage`]、`DEC-PLT-058` の
+/// 技術要件を1件1ファイルに分けた版では、合否の無い一覧（[`list_coverage`]、`DEC-GR0QPN` の
 /// 写し方の8）。 収集ファイルが1つでも残っていれば、台帳を読む互換 view が合否を持つ
 /// ——分ける途中で、合否が黙って消えないように。
 pub(crate) fn check_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {

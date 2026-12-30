@@ -1,0 +1,10 @@
+schema = 'requirement'
+id = 'REQ-988SS4'
+title = '配布用 WAV の仕様を 44100 Hz / 16 bit / モノラルに固定する'
+confidence = 'Fact'
+depends_on = []
+statement = '音源として書き出す WAV は 44100 Hz / 16 bit 整数 PCM / 1ch。fmt チャンクは WAVE_FORMAT_PCM とし、RIFF には fmt と data 以外のチャンク（LIST/INFO、fact、id3、cue、bext 等）を書かない。この3値のいずれも設定として可変にしない'
+notes = [
+  '16 bit 固定のため、静かな声のダイナミックレンジ余裕が小さい（ただし小声収録は前提外）',
+  '将来 NNSVS 等へ書き出す場合はこの仕様では足りないが、初期スコープ外なので衝突しない',
+]

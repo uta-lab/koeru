@@ -1,14 +1,14 @@
-//! 再生（macOS、`TR-SYN-28`）。試唱を鳴らすためだけの経路。
+//! 再生（macOS、`REQ-AP7V9X`）。試唱を鳴らすためだけの経路。
 //!
-//! 入力モニタリングは持たない（`TR-REC-22` の「既定で無効」）。
+//! 入力モニタリングは持たない（`REQ-4JHRSD` の「既定で無効」）。
 //! 鳴らすのは試唱とガイドだけで、録っている音をそのまま返さない。
 //!
 //! 収録の入力は `kAudioUnitSubType_HALOutput` でデバイスを名指しする
-//! （`DEC-REC-001` の「OS 側の音声加工を無効化する経路へ到達できること」を満たすため）。
+//! （`DEC-8AYKHJ` の「OS 側の音声加工を無効化する経路へ到達できること」を満たすため）。
 //! 再生側にその要求は無いので、`kAudioUnitSubType_DefaultOutput` で
 //! OS の既定出力へ流す。名指しの分だけコードが減る。
 //!
-//! # コールバックの規律（`TR-REC-40`）
+//! # コールバックの規律（`REQ-9PAPR3`）
 //!
 //! レンダーコールバックの中で確保も解放もロックもしない。
 //! やるのは、リングから書き出す複製だけ。 リングの読み出し側はコールバックだけが持ち、
@@ -35,7 +35,7 @@ use crate::stats::PlaybackStats;
 
 /// 継ぎ足す再生のリングが持てる長さ（ミリ秒）。
 ///
-/// 要るのは先行（`TR-SYN-03` の「2秒以上先行」）を保てる長さで、それより長くしても
+/// 要るのは先行（`REQ-XY15X1` の「2秒以上先行」）を保てる長さで、それより長くしても
 /// 鳴り方は変わらない。 4倍にしてあるのは、満杯まで書けていれば、次のフレーズの
 /// 合成が数秒詰まっても先行を割らないため。 44100 Hz で約 1.4MB。
 ///
@@ -44,7 +44,7 @@ const STREAM_RING_MS: u64 = 8000;
 
 /// 満杯のときに継ぎ足しが空きを見に行く間隔。
 ///
-/// コールバックから起こさない。 起こすのはシステムコールで、`TR-REC-40` の外になる。
+/// コールバックから起こさない。 起こすのはシステムコールで、`REQ-9PAPR3` の外になる。
 /// 止めたあと待ちが抜けるまでの遅れも、これで決まる。
 const PUSH_WAIT: Duration = Duration::from_millis(10);
 
@@ -93,7 +93,7 @@ fn check(op: &'static str, status: sys::OSStatus) -> Result<()> {
 /// アトミックと、継ぎ足す側だけが握るロック。 コールバックはロックに触らない。
 #[derive(Debug)]
 struct Shared {
-    /// 継ぎ足す側（`TR-SYN-03`）。 **コールバックはこのロックに触らない。**
+    /// 継ぎ足す側（`REQ-XY15X1`）。 **コールバックはこのロックに触らない。**
     ///
     /// ロックは `Feed` の複製どうしで書く順序を揃えるためだけにある。
     producer: Mutex<ring::Producer>,
@@ -105,7 +105,7 @@ struct Shared {
     sealed: AtomicBool,
     /// 末尾まで流し終えたか。
     done: AtomicBool,
-    /// 継ぎ足しが間に合わず、無音を出した回数。枯渇の記録（`TR-SYN-03`）。
+    /// 継ぎ足しが間に合わず、無音を出した回数。枯渇の記録（`REQ-XY15X1`）。
     starved: AtomicUsize,
     /// 止めた、または落とした。 満杯で待っている継ぎ足しを抜けさせる。
     closed: AtomicBool,
@@ -125,7 +125,7 @@ struct Render {
 impl Render {
     /// コールバックの本体。 `out` を埋め、進み具合を `shared` へ書く。
     ///
-    /// 確保も解放もロックもしない（`TR-REC-40`）。
+    /// 確保も解放もロックもしない（`REQ-9PAPR3`）。
     fn render(&mut self, out: &mut [f32]) {
         // リングより先に読む（`fill` の `sealed`）。
         let sealed = self.shared.sealed.load(Ordering::Acquire);
@@ -165,7 +165,7 @@ impl Playback {
         self.shared.done.load(Ordering::Acquire)
     }
 
-    /// 別のスレッドから継ぎ足すための口（`TR-SYN-03`）。
+    /// 別のスレッドから継ぎ足すための口（`REQ-XY15X1`）。
     ///
     /// `Playback` そのものはスレッド間で共有しない。
     /// `AudioUnit` のハンドルを持っているので、共有すると停止と破棄が絡む。
@@ -177,7 +177,7 @@ impl Playback {
         }
     }
 
-    /// 続きを継ぎ足す（`TR-SYN-03`）。 満杯なら空くまで待つ（[`Feed::push`]）。
+    /// 続きを継ぎ足す（`REQ-XY15X1`）。 満杯なら空くまで待つ（[`Feed::push`]）。
     ///
     /// 鳴らしながら足せる。 先頭フレーズができた時点で鳴らしはじめ、
     /// 残りは並行して作る。
@@ -192,7 +192,7 @@ impl Playback {
 
     /// まだ鳴らしていない長さ（サンプル）。
     ///
-    /// これが先行の余裕（`TR-SYN-03` の「2秒以上先行」）。
+    /// これが先行の余裕（`REQ-XY15X1` の「2秒以上先行」）。
     #[must_use]
     pub fn buffered(&self) -> usize {
         self.shared.buffered()
@@ -241,7 +241,7 @@ impl Shared {
     }
 }
 
-/// 継ぎ足す口（`TR-SYN-03`）。
+/// 継ぎ足す口（`REQ-XY15X1`）。
 ///
 /// 合成スレッドが持つのはこれだけ。 `AudioUnit` には触らない。
 #[derive(Debug, Clone)]
@@ -250,7 +250,7 @@ pub struct Feed {
 }
 
 impl Feed {
-    /// 続きを継ぎ足す（`TR-SYN-03`）。
+    /// 続きを継ぎ足す（`REQ-XY15X1`）。
     ///
     /// **満杯なら空くまで待つ。** 空くのは鳴らしたぶんだけなので、
     /// リングの長さ（`STREAM_RING_MS`）を超えて先へは書けない。
@@ -335,7 +335,7 @@ pub fn play(samples: Vec<f32>, rate_hz: u32) -> Result<Playback> {
     start(samples, capacity, rate_hz, true)
 }
 
-/// 継ぎ足せる再生を始める（`TR-SYN-03`）。
+/// 継ぎ足せる再生を始める（`REQ-XY15X1`）。
 ///
 /// 先頭フレーズができた時点で鳴らしはじめ、残りは並行して作る。
 /// 足し終わったら [`Playback::seal`] を呼ぶ。
@@ -498,7 +498,7 @@ fn build(
 
 /// レンダーコールバック。
 ///
-/// 確保も解放もロックもしない（`TR-REC-40`）。リングから複製するだけ（[`fill`]）。
+/// 確保も解放もロックもしない（`REQ-9PAPR3`）。リングから複製するだけ（[`fill`]）。
 unsafe extern "C" fn render(
     in_ref_con: *mut std::ffi::c_void,
     _flags: *mut sys::AudioUnitRenderActionFlags,
@@ -583,7 +583,7 @@ mod tests {
         );
     }
 
-    /// コールバックの本体は、進み具合を書くところまで含めて確保しない（`TR-REC-40`）。
+    /// コールバックの本体は、進み具合を書くところまで含めて確保しない（`REQ-9PAPR3`）。
     /// 数えたものは写しで読める。
     #[test]
     fn コールバックの本体は確保せず数えたものは写しで読める() {
@@ -682,7 +682,7 @@ mod tests {
         assert_eq!(queued.load(Ordering::Acquire), 0);
     }
 
-    /// 合成スレッドへ渡して複製できる口のまま（`TR-SYN-03`）。
+    /// 合成スレッドへ渡して複製できる口のまま（`REQ-XY15X1`）。
     #[test]
     fn 継ぎ足す口はスレッドをまたいで複製できる() {
         fn shareable<T: Clone + Send + Sync>() {}

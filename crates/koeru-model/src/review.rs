@@ -1,26 +1,26 @@
-//! 確認キューと、人の編集の扱い（`TR-ALN-25`、`TR-ALN-26`、`TR-ALN-27`, `TR-ALN-30`）。
+//! 確認キューと、人の編集の扱い（`REQ-585TAP`、`REQ-2MGP75`、`REQ-1ZH3EF`, `REQ-SPXC84`）。
 //!
-//! [`specs/requirements/align-review.fsl`] の写し。 状態・遷移・不変条件は
+//! [`meta/specs/requirements/align-review.fsl`] の写し。 状態・遷移・不変条件は
 //! あちらが正本で、ここはその Rust 実装。片方だけ直さない。
 //!
 //! # 何を守っているか
 //!
-//! - 人が直した値を、自動が上書きしない（`INV-ALN-001`）。固定は
-//!   エントリ単位ではなく値単位（`TR-ALN-30`）——「オフセットだけ直した」が表せる
-//! - 固定されている値は、人が入れた値である（`INV-ALN-002`）
-//! - 確認が残っているうちは書き出せない（`INV-ALN-003`, `REQ-PKG-003`）
-//! - 個別確認をやめるのは、上限を超えたときだけ（`INV-ALN-004`）
+//! - 人が直した値を、自動が上書きしない（`INV-7GK2P2`）。固定は
+//!   エントリ単位ではなく値単位（`REQ-SPXC84`）——「オフセットだけ直した」が表せる
+//! - 固定されている値は、人が入れた値である（`INV-A5TE05`）
+//! - 確認が残っているうちは書き出せない（`INV-4Q5G7H`, `OBL-0XZ1G3`）
+//! - 個別確認をやめるのは、上限を超えたときだけ（`INV-PA4P17`）
 //!
 //! # 上限は件数ではなく時間
 //!
-//! `TR-ALN-25` が「切り方を件数から確認の合計所要時間の上限に変える」と定め、
-//! `DEC-ALN-003` が通常モードを合計5分とした。方式ごとに件数を持たずに済み、
+//! `REQ-585TAP` が「切り方を件数から確認の合計所要時間の上限に変える」と定め、
+//! `DEC-KQJG7M` が通常モードを合計5分とした。方式ごとに件数を持たずに済み、
 //! 多音階で上限が膨らむ問題が消える。
 //!
 //! 1件あたりの確認時間は未実測（`TGT-ALN-007` の note）。[`ReviewQueue::new`] に
 //! 見積もりを渡す形にして、実測が出たら呼び出し側だけ直せばよいようにしてある。
 //!
-//! [`specs/requirements/align-review.fsl`]: https://github.com/uta-lab/koeru/blob/main/specs/requirements/align-review.fsl
+//! [`meta/specs/requirements/align-review.fsl`]: https://github.com/uta-lab/koeru/blob/main/meta/specs/requirements/align-review.fsl
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -29,10 +29,10 @@ use crate::oto::Oto;
 
 use crate::confidence::{Cause, Confidence};
 
-/// 通常モードで人に確認させる合計時間の上限（`DEC-ALN-003`, `TGT-ALN-008`）。
+/// 通常モードで人に確認させる合計時間の上限（`DEC-KQJG7M`, `TGT-ALN-008`）。
 pub const REVIEW_BUDGET: Duration = Duration::from_secs(5 * 60);
 
-/// 5値のどれか。固定は値単位で持つ（`TR-ALN-30`）。
+/// 5値のどれか。固定は値単位で持つ（`REQ-SPXC84`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Slot {
     /// 左ブランク。
@@ -48,7 +48,7 @@ pub enum Slot {
 }
 
 impl Slot {
-    /// 5値すべて。並びは常に同じ（`TR-ALN-29` の決定性）。
+    /// 5値すべて。並びは常に同じ（`REQ-75FAYQ` の決定性）。
     pub const ALL: [Self; 5] = [
         Self::Offset,
         Self::Consonant,
@@ -102,7 +102,7 @@ pub enum EntryState {
     AutoConfirmed,
     /// 確認キューに入っている。
     InQueue,
-    /// 書き出しを塞いでいる。検証で修復できない違反があった（`TR-ALN-20`）。
+    /// 書き出しを塞いでいる。検証で修復できない違反があった（`REQ-JM8TNV`）。
     Blocked,
 }
 
@@ -121,7 +121,7 @@ impl EntryState {
     /// 台帳から戻す。 知らない値は確認待ちに倒す。
     ///
     /// 自動確定へ倒さない。 読めなかった状態を「確認済み」と読むと、
-    /// 誰も見ていないものが `INV-ALN-003` をすり抜けて書き出される。
+    /// 誰も見ていないものが `INV-4Q5G7H` をすり抜けて書き出される。
     #[must_use]
     pub fn parse(s: &str) -> Self {
         match s {
@@ -157,7 +157,7 @@ impl ReviewMode {
 
     /// 台帳から戻す。 知らない値は個別確認に倒す。
     ///
-    /// 個別確認が既定で、そこから離れるには上限超過が要る（`INV-ALN-004`）。
+    /// 個別確認が既定で、そこから離れるには上限超過が要る（`INV-PA4P17`）。
     /// 読めなかった値を `Batch` と読むと、超えていない上限を超えたことにできる。
     #[must_use]
     pub fn parse(s: &str) -> Self {
@@ -174,11 +174,11 @@ impl ReviewMode {
 pub struct Entry {
     pub state: EntryState,
     pub oto: Oto,
-    /// 値ごとの固定（`TR-ALN-30`）。`Slot::ALL` と同じ並び。
+    /// 値ごとの固定（`REQ-SPXC84`）。`Slot::ALL` と同じ並び。
     pinned: [bool; 5],
     /// 確信度。推定していなければ `None`。
     pub confidence: Option<Confidence>,
-    /// 無声破裂音の分岐不一致（`TR-ALN-16`, `TR-ALN-17`, `DEC-ALN-018`）。
+    /// 無声破裂音の分岐不一致（`REQ-6J5W2S`, `REQ-5AMRFW`, `DEC-TBV1Q1`）。
     ///
     /// 状態ではない。 推定の結果として台帳が持ち、キューは並べ方にだけ使う
     /// （[`ReviewQueue::queued`]）。`align-review.fsl` の遷移は変えない。
@@ -220,20 +220,20 @@ impl Entry {
         }
     }
 
-    /// 分岐不一致の印を載せる（`DEC-ALN-018`）。 台帳から組み直すときに使う。
+    /// 分岐不一致の印を載せる（`DEC-TBV1Q1`）。 台帳から組み直すときに使う。
     #[must_use]
     pub const fn with_branch_mismatch(mut self, mismatch: bool) -> Self {
         self.branch_mismatch = mismatch;
         self
     }
 
-    /// 値ごとの固定（`TR-ALN-30`）。並びは `Slot::ALL` と同じ。
+    /// 値ごとの固定（`REQ-SPXC84`）。並びは `Slot::ALL` と同じ。
     #[must_use]
     pub const fn pins(&self) -> [bool; 5] {
         self.pinned
     }
 
-    /// その値が固定されているか（`TR-ALN-30`）。
+    /// その値が固定されているか（`REQ-SPXC84`）。
     #[must_use]
     pub fn is_pinned(&self, s: Slot) -> bool {
         self.pinned[Self::index(s)]
@@ -268,19 +268,19 @@ pub enum ReviewError {
     #[error("いまの状態からは行えない")]
     WrongState,
 
-    /// 個別確認モードでないのに、1件ずつ確認しようとした（`REQ-ALN-008`）。
+    /// 個別確認モードでないのに、1件ずつ確認しようとした（`OBL-ACQ1GX`）。
     #[error("個別確認モードではない")]
     NotIndividualMode,
 
-    /// 上限を超えていないのに、個別確認をやめようとした（`INV-ALN-004`）。
+    /// 上限を超えていないのに、個別確認をやめようとした（`INV-PA4P17`）。
     #[error("確認の上限を超えていない")]
     BudgetNotExceeded,
 
-    /// 確認が残っているのに書き出そうとした（`INV-ALN-003`）。
+    /// 確認が残っているのに書き出そうとした（`INV-4Q5G7H`）。
     #[error("確認が残っている")]
     ReviewPending,
 
-    /// 固定されていない値の固定を解こうとした（`REQ-ALN-006`）。
+    /// 固定されていない値の固定を解こうとした（`OBL-1KF4J4`）。
     #[error("固定されていない")]
     NotPinned,
 }
@@ -325,7 +325,7 @@ pub struct ReviewQueue {
     exported: bool,
     /// 1件あたりの確認にかかる見積もり時間。未実測（`TGT-ALN-007`）。
     per_item: Duration,
-    /// 合計時間の上限（`DEC-ALN-003`）。
+    /// 合計時間の上限（`DEC-KQJG7M`）。
     budget: Duration,
 }
 
@@ -349,7 +349,7 @@ impl ReviewQueue {
     ///
     /// [`Self::new`] と違うのは、モードと上限超過と書き出し済みを受け取るところだけ。
     /// 個別確認をやめた事実は台帳にしか無く、開き直すたびに既定へ戻すと
-    /// `INV-ALN-004`（やめるのは上限を超えたときだけ）が回数制限を失う。
+    /// `INV-PA4P17`（やめるのは上限を超えたときだけ）が回数制限を失う。
     #[must_use]
     pub fn restored(
         per_item: Duration,
@@ -378,7 +378,7 @@ impl ReviewQueue {
         self.entries.get(id)
     }
 
-    /// 全エントリ。並びは鍵の順で常に同じ（`TR-ALN-29`）。
+    /// 全エントリ。並びは鍵の順で常に同じ（`REQ-75FAYQ`）。
     ///
     /// 書き出しはこれを読む。 [`Self::queued`] は確認待ちしか返さないので、
     /// 自動確定したものが `oto.ini` から落ちる。
@@ -407,13 +407,13 @@ impl ReviewQueue {
             .count()
     }
 
-    /// 確認にかかる見積もりの合計（`TR-ALN-25`）。
+    /// 確認にかかる見積もりの合計（`REQ-585TAP`）。
     #[must_use]
     pub fn estimated_review_time(&self) -> Duration {
         self.per_item * u32::try_from(self.pending_count()).unwrap_or(u32::MAX)
     }
 
-    /// 上限を超えているか（`TR-ALN-25`, `DEC-ALN-003`）。
+    /// 上限を超えているか（`REQ-585TAP`, `DEC-KQJG7M`）。
     #[must_use]
     pub fn exceeds_budget(&self) -> bool {
         self.estimated_review_time() > self.budget
@@ -425,14 +425,14 @@ impl ReviewQueue {
         self.pending_count() > 0
     }
 
-    /// 確認キューの中身を、手が届く順に返す（`TR-ALN-26`）。
+    /// 確認キューの中身を、手が届く順に返す（`REQ-2MGP75`）。
     ///
-    /// 分岐不一致（`DEC-ALN-018`）を先に、そのあと確信度の低い順。
-    /// 同点なら鍵の順で、並びは常に同じ（`TR-ALN-29`）。
+    /// 分岐不一致（`DEC-TBV1Q1`）を先に、そのあと確信度の低い順。
+    /// 同点なら鍵の順で、並びは常に同じ（`REQ-75FAYQ`）。
     ///
     /// 分岐不一致を確信度より前に置く。 閉鎖の無音を前提にした切り方が
     /// 声の途中で切れているので、確信度が高くても聴けば分かる誤りになる。
-    /// 確認は合計時間の上限で切る（`DEC-ALN-003`）ので、後ろに並ぶと見られない。
+    /// 確認は合計時間の上限で切る（`DEC-KQJG7M`）ので、後ろに並ぶと見られない。
     #[must_use]
     pub fn queued(&self) -> Vec<(&str, &Entry)> {
         let mut v: Vec<(&str, &Entry)> = self
@@ -452,7 +452,7 @@ impl ReviewQueue {
         v
     }
 
-    /// 確信度が足りていたので、自動で確定させる（`REQ-ALN-001`）。
+    /// 確信度が足りていたので、自動で確定させる（`OBL-WD7MQG`）。
     ///
     /// # Errors
     ///
@@ -461,7 +461,7 @@ impl ReviewQueue {
         self.estimate(id, c, EntryState::AutoConfirmed)
     }
 
-    /// 確信度が足りないので、確認キューへ回す（`REQ-ALN-002`）。
+    /// 確信度が足りないので、確認キューへ回す（`OBL-SC0NM9`）。
     ///
     /// # Errors
     ///
@@ -470,7 +470,7 @@ impl ReviewQueue {
         self.estimate(id, c, EntryState::InQueue)
     }
 
-    /// テキスト逸脱なので、oto を自動確定させず確認キューへ回す（`REQ-ALN-003`, `TR-ALN-09`）。
+    /// テキスト逸脱なので、oto を自動確定させず確認キューへ回す（`OBL-JCJA18`, `REQ-5T4R8Q`）。
     ///
     /// # Errors
     ///
@@ -494,7 +494,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 検証で修復できない違反があったので、書き出しを止める（`REQ-ALN-004`, `TR-ALN-20`）。
+    /// 検証で修復できない違反があったので、書き出しを止める（`OBL-5YMBRK`, `REQ-JM8TNV`）。
     ///
     /// # Errors
     ///
@@ -508,7 +508,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 人が値を編集した。その値だけを固定する（`REQ-ALN-005`, `TR-ALN-30`）。
+    /// 人が値を編集した。その値だけを固定する（`OBL-53EWQ2`, `REQ-SPXC84`）。
     ///
     /// # Errors
     ///
@@ -523,7 +523,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 外部ツールで変わった値を、固定として取り込む（`REQ-ALN-005`, `TR-ALN-30`）。
+    /// 外部ツールで変わった値を、固定として取り込む（`OBL-53EWQ2`, `REQ-SPXC84`）。
     ///
     /// # Errors
     ///
@@ -535,7 +535,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 固定を解く。本人が明示的に「自動に戻す」を選んだときだけ（`REQ-ALN-006`）。
+    /// 固定を解く。本人が明示的に「自動に戻す」を選んだときだけ（`OBL-1KF4J4`）。
     ///
     /// # Errors
     ///
@@ -549,7 +549,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 再推定する。固定されていない値だけを書き換える（`REQ-ALN-007`, `INV-ALN-001`）。
+    /// 再推定する。固定されていない値だけを書き換える（`OBL-Y26XVS`, `INV-7GK2P2`）。
     ///
     /// # Errors
     ///
@@ -568,7 +568,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 1件ずつ確認して確定させる（`REQ-ALN-008`）。
+    /// 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。
     ///
     /// # Errors
     ///
@@ -585,7 +585,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// まとめて確認する。個別確認をやめたあとだけ（`REQ-ALN-010`）。
+    /// まとめて確認する。個別確認をやめたあとだけ（`OBL-2D74VR`）。
     ///
     /// # Errors
     ///
@@ -607,9 +607,9 @@ impl ReviewQueue {
         Ok(n)
     }
 
-    /// oto を直すのではなく録り直す（`REQ-ALN-009`, `TR-ALN-27`）。
+    /// oto を直すのではなく録り直す（`OBL-8XMT2S`, `REQ-1ZH3EF`）。
     ///
-    /// 固定した値は残る（`REQ-ALN-007`）。録り直しても、人が決めた値は人のもの。
+    /// 固定した値は残る（`OBL-Y26XVS`）。録り直しても、人が決めた値は人のもの。
     ///
     /// # Errors
     ///
@@ -624,7 +624,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 上限を超えたので、個別確認をやめてまとめて確認へ切り替える（`REQ-ALN-010`）。
+    /// 上限を超えたので、個別確認をやめてまとめて確認へ切り替える（`OBL-2D74VR`）。
     ///
     /// # Errors
     ///
@@ -633,7 +633,7 @@ impl ReviewQueue {
         self.switch(ReviewMode::Batch)
     }
 
-    /// 上限を超えたので、録り直し提案へ切り替える（`REQ-ALN-010`）。
+    /// 上限を超えたので、録り直し提案へ切り替える（`OBL-2D74VR`）。
     ///
     /// # Errors
     ///
@@ -649,7 +649,7 @@ impl ReviewQueue {
         if self.over_budget || !self.needs_review() {
             return Err(ReviewError::WrongState);
         }
-        // 個別確認をやめるのは、上限を超えたときだけ（INV-ALN-004）。
+        // 個別確認をやめるのは、上限を超えたときだけ（INV-PA4P17）。
         if !self.exceeds_budget() {
             return Err(ReviewError::BudgetNotExceeded);
         }
@@ -658,11 +658,11 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 書き出してよいか（`REQ-PKG-003`, `INV-ALN-003`）。状態は動かさない。
+    /// 書き出してよいか（`OBL-0XZ1G3`, `INV-4Q5G7H`）。状態は動かさない。
     ///
     /// [`Self::export`] の前半をそのまま切り出したもの。 **呼び出し側が
     /// 件数を数え直さないためにある**——関門を2箇所に書くと、片方だけが
-    /// `INV-ALN-003` を守る形になる（`AGENTS.md` の禁止事項6）。
+    /// `INV-4Q5G7H` を守る形になる（`AGENTS.md` の禁止事項6）。
     ///
     /// 書き出しは、失敗しうる用意（符号化・ファイル書き込み）を挟む。
     /// 先に [`Self::export`] を呼ぶと、書けなかったのに書き出し済みになる。
@@ -680,7 +680,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 確認が1件も残っていないか（`INV-ALN-003`）。
+    /// 確認が1件も残っていないか（`INV-4Q5G7H`）。
     ///
     /// **「もう書き出したか」は見ない。** `oto.ini` を一度出したことは、
     /// 配布パッケージを出せない理由にならない——あちらは音源ルート一式を
@@ -692,7 +692,7 @@ impl ReviewQueue {
             .all(|e| e.state == EntryState::AutoConfirmed)
     }
 
-    /// 書き出す。確認が残っている間は通らない（`REQ-PKG-003`, `INV-ALN-003`）。
+    /// 書き出す。確認が残っている間は通らない（`OBL-0XZ1G3`, `INV-4Q5G7H`）。
     ///
     /// # Errors
     ///
@@ -703,7 +703,7 @@ impl ReviewQueue {
         Ok(())
     }
 
-    /// 低確信度の主因（`TR-ALN-26` (3)）。
+    /// 低確信度の主因（`REQ-2MGP75` (3)）。
     #[must_use]
     pub fn cause(&self, id: &str, threshold: f64) -> Option<Cause> {
         self.entries.get(id)?.confidence?.cause(threshold)
@@ -761,7 +761,7 @@ mod tests {
         assert!(q.needs_review());
     }
 
-    /// テキスト逸脱は oto を自動確定させない（`REQ-ALN-003`, `TR-ALN-09`）。
+    /// テキスト逸脱は oto を自動確定させない（`OBL-JCJA18`, `REQ-5T4R8Q`）。
     #[test]
     fn テキスト逸脱は確認キューへ回る() {
         let mut q = queue(1);
@@ -769,7 +769,7 @@ mod tests {
         assert_eq!(q.get("e000").unwrap().state, EntryState::InQueue);
     }
 
-    /// INV-ALN-001。 ここが破れると、人が直した値が自動で消える。
+    /// INV-7GK2P2。 ここが破れると、人が直した値が自動で消える。
     #[test]
     fn 再推定は固定した値に触れない() {
         let mut q = queue(1);
@@ -783,7 +783,7 @@ mod tests {
         assert_eq!(e.oto.consonant_ms, 9.0, "固定していない値は書き換わる");
     }
 
-    /// 固定は値単位（`TR-ALN-30`）。エントリ単位だと、
+    /// 固定は値単位（`REQ-SPXC84`）。エントリ単位だと、
     /// オフセットを直しただけで他の4値も自動から外れてしまう。
     #[test]
     fn 固定は値ごとに持つ() {
@@ -797,7 +797,7 @@ mod tests {
         assert_eq!(e.pinned_count(), 1);
     }
 
-    /// `REQ-ALN-006`。 固定が解けるのは明示的な操作だけ。
+    /// `OBL-1KF4J4`。 固定が解けるのは明示的な操作だけ。
     #[test]
     fn 自動に戻すまで固定は解けない() {
         let mut q = queue(1);
@@ -815,7 +815,7 @@ mod tests {
         assert_eq!(q.get("e000").unwrap().oto.offset_ms, 9.0);
     }
 
-    /// 外部ツールの変更は固定として取り込む（`TR-ALN-30`）。
+    /// 外部ツールの変更は固定として取り込む（`REQ-SPXC84`）。
     #[test]
     fn 外部の編集も固定になる() {
         let mut q = queue(1);
@@ -827,7 +827,7 @@ mod tests {
         assert_eq!(q.get("e000").unwrap().oto.cutoff_ms, -700.0);
     }
 
-    /// 録り直しても固定した値は残る（`REQ-ALN-007`, `REQ-ALN-009`）。
+    /// 録り直しても固定した値は残る（`OBL-Y26XVS`, `OBL-8XMT2S`）。
     #[test]
     fn 録り直しても固定は残る() {
         let mut q = queue(1);
@@ -842,7 +842,7 @@ mod tests {
         assert_eq!(e.oto.offset_ms, 42.0);
     }
 
-    /// INV-ALN-004。 上限を超えていないのに個別確認をやめられない。
+    /// INV-PA4P17。 上限を超えていないのに個別確認をやめられない。
     #[test]
     fn 上限を超えるまで個別確認をやめられない() {
         let mut q = queue(2);
@@ -856,7 +856,7 @@ mod tests {
         assert_eq!(q.mode(), ReviewMode::Individual);
     }
 
-    /// 上限を超えたら、まとめて確認か録り直し提案へ切り替えられる（`TR-ALN-25`）。
+    /// 上限を超えたら、まとめて確認か録り直し提案へ切り替えられる（`REQ-585TAP`）。
     #[test]
     fn 上限を超えたらまとめて確認へ切り替わる() {
         let mut q = queue(11); // 30秒 × 11件 = 5分30秒 > 5分
@@ -866,7 +866,7 @@ mod tests {
         }
         assert!(q.exceeds_budget());
 
-        // 個別確認は、切り替える前しかできない（`REQ-ALN-008`）。
+        // 個別確認は、切り替える前しかできない（`OBL-ACQ1GX`）。
         q.switch_to_batch().unwrap();
         assert_eq!(q.mode(), ReviewMode::Batch);
         assert_eq!(q.confirm("e000"), Err(ReviewError::NotIndividualMode));
@@ -886,7 +886,7 @@ mod tests {
         assert_eq!(q.mode(), ReviewMode::SuggestRerecord);
     }
 
-    /// INV-ALN-003 / `REQ-PKG-003`。 確認が残っている間は書き出せない。
+    /// INV-4Q5G7H / `OBL-0XZ1G3`。 確認が残っている間は書き出せない。
     #[test]
     fn 確認が残っているうちは書き出せない() {
         let mut q = queue(2);
@@ -901,7 +901,7 @@ mod tests {
         assert!(q.is_exported());
     }
 
-    /// 修復できない違反は書き出しを塞ぐ（`REQ-ALN-004`, `TR-ALN-20`）。
+    /// 修復できない違反は書き出しを塞ぐ（`OBL-5YMBRK`, `REQ-JM8TNV`）。
     #[test]
     fn 修復できない違反は書き出しを塞ぐ() {
         let mut q = queue(1);
@@ -929,7 +929,7 @@ mod tests {
         assert_eq!(q.export(), Err(ReviewError::AlreadyExported));
     }
 
-    /// 並びは常に同じ（`TR-ALN-29`）。確信度の低い順、同点なら鍵の順。
+    /// 並びは常に同じ（`REQ-75FAYQ`）。確信度の低い順、同点なら鍵の順。
     #[test]
     fn 確認キューは確信度の低い順に並ぶ() {
         let mut q = queue(3);
@@ -945,7 +945,7 @@ mod tests {
         assert_eq!(ids, ["e001", "e002", "e000"]);
     }
 
-    /// 分岐不一致は確信度より先に並ぶ（`DEC-ALN-018`）。
+    /// 分岐不一致は確信度より先に並ぶ（`DEC-TBV1Q1`）。
     #[test]
     fn 分岐不一致は確認キューの先頭に並ぶ() {
         let mut q = queue(0);

@@ -1,4 +1,4 @@
-//! `oto.ini` の書式・文字コード・数値精度（`TR-ALN-21`）。
+//! `oto.ini` の書式・文字コード・数値精度（`REQ-6H4HS6`）。
 //!
 //! ```text
 //! ファイル名.wav=エイリアス名,オフセット,子音部,ブランク,先行発声,オーバーラップ
@@ -10,22 +10,22 @@
 //!
 //! # 数値は小数第3位まで
 //!
-//! `TR-ALN-21` が定めている。丸めは書き出しのときだけ行い、内部の値は丸めない——
-//! 丸めた値を読み戻して再計算すると、再推定のたびに値が動く（`TR-ALN-29` の決定性）。
+//! `REQ-6H4HS6` が定めている。丸めは書き出しのときだけ行い、内部の値は丸めない——
+//! 丸めた値を読み戻して再計算すると、再推定のたびに値が動く（`REQ-75FAYQ` の決定性）。
 //!
 //! # 文字コード
 //!
 //! 既定は Shift-JIS（CP932）。UTF-8（BOM なし）を選べる。読み込みは両方受け付ける。
-//! 判定と変換は [`crate::text`] が持っている（`TR-PLT-08`, `DEC-PLT-013`）。
+//! 判定と変換は [`crate::text`] が持っている（`REQ-26D5TW`, `DEC-GAY6PX`）。
 //!
-//! `oto.ini` は作業ファイルにしない（`TR-PKG-40`）。DB を正とし、
+//! `oto.ini` は作業ファイルにしない（`REQ-KRMEA8`）。DB を正とし、
 //! ここが作るのは書き出し時の派生物。
 //!
 //! # 2つの口
 //!
 //! [`IniEntry`] の [`read`] / [`write`] は KOERU が書き出すための口で、値を丸め、
 //! 空欄を読めず、コメントと改行の形を捨てる。 外で作られた `oto.ini` を取り込んで
-//! 書き戻すときは [`Document`] を使う（`TR-EDT-39`）。 行ごとに原文を持ち、
+//! 書き戻すときは [`Document`] を使う（`REQ-HAKV06`）。 行ごとに原文を持ち、
 //! 編集していない行は原文のバイト列のまま書き戻す。
 
 use crate::text::{self, TextEncoding};
@@ -35,7 +35,7 @@ mod document;
 
 pub use document::{Document, Entry, Field, Line, LineEnding, LineKind};
 
-/// 書き出す数値の小数点以下の桁数（`TR-ALN-21`）。
+/// 書き出す数値の小数点以下の桁数（`REQ-6H4HS6`）。
 pub const DECIMALS: usize = 3;
 
 /// `oto.ini` の1エントリ。
@@ -105,7 +105,7 @@ fn num(v: f64) -> String {
     format!("{v:.DECIMALS$}")
 }
 
-/// 1エントリを1行に書く（`TR-ALN-21`）。
+/// 1エントリを1行に書く（`REQ-6H4HS6`）。
 #[must_use]
 pub fn write_line(e: &IniEntry) -> String {
     format!(
@@ -120,7 +120,7 @@ pub fn write_line(e: &IniEntry) -> String {
     )
 }
 
-/// 1行を読む（`TR-ALN-21`）。
+/// 1行を読む（`REQ-6H4HS6`）。
 ///
 /// # Errors
 ///
@@ -147,7 +147,7 @@ pub fn read_line(line: &str) -> Result<IniEntry> {
     })
 }
 
-/// エントリ列を `oto.ini` のバイト列にする（`TR-ALN-21`）。
+/// エントリ列を `oto.ini` のバイト列にする（`REQ-6H4HS6`）。
 ///
 /// 改行は CRLF。 UTAU 本体と既存ツールが Windows 育ちで、
 /// LF だけだと行末にゴミが見える実装がある。
@@ -164,7 +164,7 @@ pub fn write(entries: &[IniEntry], enc: TextEncoding) -> Result<Vec<u8>> {
     Ok(text::encode(&s, enc)?)
 }
 
-/// `oto.ini` のバイト列を読む（`TR-ALN-21`）。
+/// `oto.ini` のバイト列を読む（`REQ-6H4HS6`）。
 ///
 /// Shift-JIS と UTF-8 の両方を受け付ける。 空行と `#` で始まる行は飛ばす。
 ///
@@ -208,7 +208,7 @@ mod tests {
         );
     }
 
-    /// 小数第3位まで（`TR-ALN-21`）。
+    /// 小数第3位まで（`REQ-6H4HS6`）。
     #[test]
     fn 数値は小数第三位まで() {
         let mut e = entry();
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(back.alias, e.alias);
         assert!((back.oto.offset_ms - e.oto.offset_ms).abs() < 1e-9);
         assert!((back.oto.cutoff_ms - e.oto.cutoff_ms).abs() < 1e-9);
-        // 丸めたぶんだけずれる。 内部の値は丸めない（`TR-ALN-29`）。
+        // 丸めたぶんだけずれる。 内部の値は丸めない（`REQ-75FAYQ`）。
         assert!((back.oto.overlap_ms - e.oto.overlap_ms).abs() < 1e-3);
     }
 
@@ -253,7 +253,7 @@ mod tests {
         ));
     }
 
-    /// 既定は Shift-JIS（`TR-ALN-21`, `TR-PLT-08`）。
+    /// 既定は Shift-JIS（`REQ-6H4HS6`, `REQ-26D5TW`）。
     #[test]
     fn 既定の文字コードで往復できる() {
         let v = vec![entry()];
@@ -289,7 +289,7 @@ mod tests {
         assert_eq!(v.len(), 1);
     }
 
-    /// CP932 で表現できない文字は書き出しで落とす（`TR-PLT-08`）。
+    /// CP932 で表現できない文字は書き出しで落とす（`REQ-26D5TW`）。
     /// 黙って `?` に潰すと、配った先で名前が壊れる。
     #[test]
     fn cp932で書けない文字は失敗する() {

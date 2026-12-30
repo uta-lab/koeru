@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-4GQKKD'
+title = '入力デバイスをユーザーが明示的に選択し、プロジェクトに固定する'
+confidence = 'Fact'
+depends_on = []
+formalized_as = [
+  'OBL-92PDHY',
+]
+statement = '収録開始前に、入力デバイスの一覧（表示名、既定デバイスかどうか、ネイティブレート、チャンネル数）を提示し、選択結果をプロジェクトに永続化する。永続化する識別子は表示名ではなく、Windows はエンドポイント ID 文字列、macOS は kAudioDevicePropertyDeviceUID、Linux は ALSA/PipeWire のノード名とする。デバイス一覧の取得は 1 秒以内に完了させ、取得中も UI をブロックしない。'
+notes = [
+  'USB デバイスは接続ポートによって識別子が変わる実装があり、同一デバイスと判定できない場合がある',
+]

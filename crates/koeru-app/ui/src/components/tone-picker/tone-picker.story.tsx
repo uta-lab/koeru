@@ -4,7 +4,7 @@ import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
 import { TonePicker } from ".";
 import { api } from "~/lib/ipc";
 
-/** C-1〜G9 の 128 半音（`TR-RCL-06`）。story では要るところだけ。 */
+/** C-1〜G9 の 128 半音（`REQ-4RW96S`）。story では要るところだけ。 */
 const NAMES = ["C3", "E3", "G3", "A3", "C4", "D4", "E4", "A4"] as const;
 const MIDI = [48, 52, 55, 57, 60, 62, 64, 69] as const;
 
@@ -41,7 +41,7 @@ type Story = StoryObj<typeof meta>;
 export const 一本から始める: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("A3"));
-    // MIDI 番号を画面に出さない（`TR-REC-25`）。
+    // MIDI 番号を画面に出さない（`REQ-RBX08S`）。
     await expect(canvasElement.textContent).not.toContain("57");
     // 最後の1本は外させない。0 本のプロジェクトは作れない。
     await expect(
@@ -54,12 +54,12 @@ export const 三本選んでいる: Story = {
   args: { tones: [55, 62, 69] },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("G3"));
-    // 録る量が本数に比例することを1行で言う（`TR-RCL-26`）。
+    // 録る量が本数に比例することを1行で言う（`REQ-M5YW6F`）。
     await expect(canvasElement.textContent).toContain("3 本なら 3 周");
   },
 };
 
-/** 本数も音高も本人が決める（`TR-RCL-01`）。間隔で咎めない。 */
+/** 本数も音高も本人が決める（`REQ-QSVF0D`）。間隔で咎めない。 */
 export const 狭い間隔でも咎めない: Story = {
   args: { tones: [60, 62] },
   play: async ({ canvasElement }) => {
@@ -69,7 +69,7 @@ export const 狭い間隔でも咎めない: Story = {
   },
 };
 
-/** 推奨は出すが、選択は止めない（`TR-RCL-06`）。 */
+/** 推奨は出すが、選択は止めない（`REQ-4RW96S`）。 */
 export const 推奨から始められる: Story = {
   play: async ({ canvasElement, args }) => {
     const c = within(canvasElement);

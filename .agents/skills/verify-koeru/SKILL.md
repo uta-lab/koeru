@@ -12,7 +12,7 @@ description: KOERU の検証手順。手元で何をどの順に走らせるか�
 
 ## devShell の中で走らせる
 
-ツールは `flake.nix` が供給する（`DEC-PLT-033`）。 direnv を入れていれば
+ツールは `flake.nix` が供給する（`DEC-EPMMM5`）。 direnv を入れていれば
 ディレクトリに入った時点で揃っている。入れていないなら明示的に包む。
 
 ```bash
@@ -23,7 +23,7 @@ nix develop --command cargo test --workspace  # 1つだけ走らせる
 以下のコマンドは、すべてこのシェルの中で走らせる。
 
 CI の Rust と仕様のジョブは `nix develop .#ci` で走る。 `ci` は bun・Playwright の
-ブラウザ・nixd を持たない devShell で、それ以外は `default` と同じ（`DEC-PLT-059`）。
+ブラウザ・nixd を持たない devShell で、それ以外は `default` と同じ（`DEC-FBV5BE`）。
 Rust の組み立てに要るものを足すときは `flake.nix` の `ciPackages` に足す——`default` にだけ
 足すと、手元では通って CI でだけ見つからない。
 
@@ -39,7 +39,7 @@ cargo deny check
 ## 実行した件数を見る
 
 `cargo test` の緑は「実行した」ではない。 CI が判定に使うのは受領証で、試験 binary を
-1本ずつ走らせて件数を `meta/suites/` の登録と突き合わせる（`DEC-PLT-039`）。
+1本ずつ走らせて件数を `meta/suites/` の登録と突き合わせる（`DEC-60V7MK`）。
 
 ```bash
 cargo xtask test-receipt               # 組み立てて走らせ、登録と突き合わせる
@@ -113,10 +113,10 @@ doctest だけが本物と違う設定でコンパイルされ、存在しない
 組んだ Kaldi が動くことは `kaldi_build` が見る。 モデルを開いて特徴の次数と
 フレーム数を突き合わせるので、C++ の組み方が壊れれば落ちる。
 **精度は見ていない。** ツールチェーンを変えたときに気づくためのもので、
-境界が合っているかとは別（`DEC-PLT-033`）。
+境界が合っているかとは別（`DEC-EPMMM5`）。
 
 アライメントは実音声で見る。 合成音の試験は構造しか見ておらず、
-**位置が全部ずれていても1つも落ちない**（CMVN の分散正規化で踏んだ。`EVID-ALN-001`）。
+**位置が全部ずれていても1つも落ちない**（CMVN の分散正規化で踏んだ。`EVID-Q7BSV7`）。
 録音を1つ通して、パワーで見た発声区間と重なるかを確かめる。回帰テストではないので
 `#[ignore]` にしてあり、環境変数を指して `--ignored` で走らせる。指していなければ落ちる。
 
@@ -127,7 +127,7 @@ KOERU_ALIGN_SAMPLE_READING='ぎ ぎゃ ぎゅ ぎょ' \
 ```
 
 **歌わせるところも実音声で見る。** 周波数表の当て方を間違えると、
-単体試験は全部通ったままアプリだけが雑音を出す（`DEC-SYN-008`）。
+単体試験は全部通ったままアプリだけが雑音を出す（`DEC-5RXFBS`）。
 指定した音高で鳴るかと、雑音になっていないかを見る。これも回帰テストではない。
 
 ```bash
@@ -150,12 +150,12 @@ bun run build           # ビルド ＋ 型 ＋ npm のライセンス
 ```
 
 試験は story だけ。 実ブラウザに描いて axe を当て、`play` で
-axe に規則が無い性質を見る（`TR-PLT-25`、`DEC-PLT-022`）。
+axe に規則が無い性質を見る（`REQ-2G2CY3`、`DEC-0YHGND`）。
 試験ファイルを別に置いていないので、`src/__tests__/` は無い。
 
 `check:ipc` は `api` の呼び方を見る。 `api.…()` に `.then` / `.catch` /
 `.finally` を繋いでいたら落ちる——その場で状態を持ち直している合図で、
-押して走るものは `useMutation`、読みは `~/lib/queries` へ寄せる（移行中の形。`DEC-PLT-037`）。
+押して走るものは `useMutation`、読みは `~/lib/queries` へ寄せる（移行中の形。`DEC-582HQC`）。
 
 検査範囲は story の範囲そのもの。 部品に story が無ければ一度も検査されない。
 色の組み合わせも `src/styles/palette.story.tsx` に並べたものだけが測られる。
@@ -166,7 +166,7 @@ nixpkgs の `playwright-driver.browsers` を指しているので、
 
 `package.json` の版と nixpkgs の版が揃っていないと、入っていないブラウザを探して落ちる。
 CI が突き合わせて落とす。npm 側を単独で上げない——nixpkgs が上がった PR の中で
-`playwright-follow` ワークフローが揃える（`DEC-PLT-033`）。
+`playwright-follow` ワークフローが揃える（`DEC-EPMMM5`）。
 
 ```bash
 echo "$KOERU_PLAYWRIGHT_FROM_PACKAGE_JSON / $KOERU_PLAYWRIGHT_FROM_NIXPKGS"
@@ -188,15 +188,36 @@ story の axe が見るのは明るい面だけ（既定の `theme`）。 暗い
 `vp` の範囲を `ui/` の外へ広げない。 外すと `meta/` の TOML を畳み直して差分を濁らせる。**一度やった。**
 
 生成物は整形と lint から外してある（`vite.config.ts` の `GENERATED`）。
-`src/routeTree.gen.ts` は TanStack Router、`src/lib/bindings.gen.ts` は Rust から出る。
+`src/routeTree.gen.ts` は TanStack Router、`src/lib/bindings.gen.ts` は Rust、`src/gql/` は
+graphql-codegen から出る。
 
 lint の規則は、`lint.plugins` に載っているプラグインのぶんだけ効く。
 規則名だけ書いてもプラグインを挙げていなければ黙って無視される。 一度そうなった
 （`typescript/no-explicit-any` を書いたのに `oxlint` を直接叩いたときだけ落ちた）。
 
+### GraphQL の契約と生成物
+
+```bash
+# 画面の `graphql(…)` か SDL を直したら、整形してから作り直す（ui の中で）
+bun run check && bun run codegen
+# 古くないか見るだけ。 `check:static` に入っている
+bun run check:codegen
+
+# Rust の実装と SDL のずれ。 未実装の欄は `crates/koeru-graphql/pending.txt` にある
+cargo test -p koeru-graphql --test contract
+# 欄を実装したら、一覧を作り直す
+KOERU_WRITE_PENDING=1 cargo test -p koeru-graphql --test contract
+```
+
+`src/gql/persisted-documents.json` はアプリに埋め込まれ、ここに無い operation は実行されない。
+作り直したら、アプリも組み立て直す。
+
+画面が一覧にある欄を選んでも型検査は通るが、`--test contract` が operation の名前と欄を言って
+落ちる。
+
 ### 画面へ渡す型（生成物）
 
-移行中の生成物で、Rust のコマンド定義から作る（契約の正本は canonical SDL、`DEC-PLT-035`）。 `bindings.gen.ts` を手で直さない。
+移行中の生成物で、Rust のコマンド定義から作る（契約の正本は canonical SDL、`DEC-NWRM7M`）。 `bindings.gen.ts` を手で直さない。
 
 ```bash
 # コマンドや境界の型を足したら作り直す
@@ -236,19 +257,19 @@ cd crates/koeru-app/ui && bun run tauri dev
 ## 仕様側
 
 ```bash
-fslc lint specs/ --project specs/fsl-project.toml   # ID 規約
-fslc chain specs/fsl-project.toml                   # 各層の検証と、層の継ぎ目の refine
+fslc lint meta/specs/ --project meta/specs/id-policy.toml   # ID 規約
+fslc chain meta/specs/fsl-project.toml                   # 各層の検証と、層の継ぎ目の refine
 cargo xtask check-meta          # meta の参照先が実在するか
 cargo xtask check-budgets       # 配分の合計が上限を超えていないか
-cargo xtask check-coverage      # 全要件に技術が当たっているか
+cargo xtask check-coverage      # 要件ごとに、何が覆うかを並べる。 覆われない要件があっても落とさない
 cargo xtask check-references          # 文書とコメントの ID 参照が実体に解決するか
 cargo xtask index-decisions --check   # 判断記録の索引が古くないか
-cargo xtask check-schema        # canonical SDL と見本の operation と能力の表（DEC-PLT-035）
+cargo xtask check-schema        # canonical SDL と見本の operation と能力の表（DEC-NWRM7M）
 cargo xtask check-profile <ID>  # 未決の論点がリリースを塞いでいないか
 ```
 
-`check-schema` は `specs/application/` だけを読み、Rust の実装も画面も組み立てない。
-何を落とすかは [specs/application/README.md](../../../specs/application/README.md)。
+`check-schema` は `meta/specs/application/` だけを読み、Rust の実装も画面も組み立てない。
+何を落とすかは [meta/specs/application/README.md](../../../meta/specs/application/README.md)。
 
 ## レビューに入る前に、触れた契約を出す
 
@@ -275,13 +296,15 @@ cargo xtask touched origin/dev # base は変えられる
 cargo xtask touched > /tmp/brief.md
 ```
 
-記録を足すときは番号を `next-id` で取る。 検査ではないが、ここに置いておく。
+記録を足すときは ID を `new-id` で取る。 検査ではないが、ここに置いておく。
 
 ```bash
-cargo xtask next-id DEC-PLT     # その接頭辞で、まだ使われていない番号
+cargo xtask new-id DEC            # まだ使われていない ID
+cargo xtask next-id SUITE-ALIGN   # 番号で数える種類だけは、次の番号
+cargo xtask index-fsl-ids         # FSL に ID を足すか消したら。 fslc lint の規約を作り直す
 ```
 
-ディレクトリを見て決めない。 既にある ID へ上書きすると、そこにあった判断が
+自分で決めない。 既にある ID へ上書きすると、そこにあった判断が
 消え、それを引用していた記録だけが別のことを指す。形も参照先も壊れないので、
 上の検査は全部通る。**踏んだ**（`meta/README.md`）。
 
@@ -293,10 +316,10 @@ cargo xtask next-id DEC-PLT     # その接頭辞で、まだ使われていな�
 生き残りは失敗ではなく、レビュー待ちの列として扱う。
 
 ```bash
-fslc mutate specs/requirements/project-lifecycle.fsl --depth 8
+fslc mutate meta/specs/requirements/project-lifecycle.fsl --depth 8
 ```
 
-仕様か `fslc` の版を変えたら、生成した試験を作り直す（`DEC-PLT-066`）。 忘れると CI が落ちる。
+仕様か `fslc` の版を変えたら、生成した試験を作り直す（`DEC-3Q4MW2`）。 忘れると CI が落ちる。
 
 ```bash
 crates/koeru-conformance/generate.sh                      # 作り直す。 --check は比べるだけ
@@ -327,20 +350,20 @@ cargo run -p koeru-conformance -- drive project-lifecycle --update # excluded.tx
 bash .github/scripts/update-hashes.sh   # 上流の公開 digest からすべてを作り直す
 ```
 
-CI では `nix-hash-fix` が PR の中で同じものを当てる（`DEC-PLT-033`）。
+CI では `nix-hash-fix` が PR の中で同じものを当てる（`DEC-EPMMM5`）。
 FSL 内部の crate を直接 import せず、CLI の JSON 出力だけに依存する。
 
 ## 判断の文脈を出す
 
 `touched` が「差分が引く ID」なら、`context` は「その判断を読むのに要るもの」。 root の
 判断・要件・問いから、必須の closure（要件、後継、前提の仮説と反証する調査、未解決の問い、
-読むべき contract・実装）を辿る。 検査ではなく、読む前の準備（`DEC-PLT-048` の語彙で読む）。
+読むべき contract・実装）を辿る。 検査ではなく、読む前の準備（`DEC-FDA2XB` の語彙で読む）。
 
 ```bash
-cargo xtask context --root DEC-PLT-047                  # 作業ツリーの現在の文脈（md）
-cargo xtask context --root DEC-PLT-047 --root xtask/src/cli.rs --format json
-cargo xtask context --root DEC-PLT-047 --from origin/main --at HEAD   # 現在 + 比較元からの変化
-cargo xtask context --root DEC-PLT-047 --budget 30      # 必須の外の周辺を 30 項目までに絞る
+cargo xtask context --root DEC-BB77KC                  # 作業ツリーの現在の文脈（md）
+cargo xtask context --root DEC-BB77KC --root xtask/src/cli.rs --format json
+cargo xtask context --root DEC-BB77KC --from origin/main --at HEAD   # 現在 + 比較元からの変化
+cargo xtask context --root DEC-BB77KC --budget 30      # 必須の外の周辺を 30 項目までに絞る
 ```
 
 - **`--from` があっても現在の状態は省かない。** 比べる範囲は旧・新の closure の和集合で、

@@ -1,4 +1,4 @@
-# `bun run` から起動したものは、PATH に Node があっても bun で走らせる（`DEC-PLT-060`）。
+# `bun run` から起動したものは、PATH に Node があっても bun で走らせる（`DEC-E9JE7J`）。
 #
 # 既定の bun は、PATH に `node` が無いときだけ自分を差し込む。 手元の proto や
 # CI の runner に Node があると、`#!/usr/bin/env node` の `vp` はそちらで走り、

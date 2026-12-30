@@ -1,6 +1,6 @@
 //! `ProjectRuntime` / `ProjectReadSession` を、本物のプロジェクト（tempdir +
-//! 本物の SQLite・WAL）で確かめる（T05b-1、`DEC-PLT-044`、`DEC-PLT-043`、
-//! `DEC-PLT-034`）。
+//! 本物の SQLite・WAL）で確かめる（T05b-1、`DEC-J1GMM7`、`DEC-N1VRYK`、
+//! `DEC-PN82FW`）。
 //!
 //! `crates/koeru-core/tests/read_snapshot.rs`（T05a）と同じ道具立てを、
 //! `ProjectRuntime` の貸与・単一の書き手・facet 越しに確かめる。
@@ -390,7 +390,7 @@ fn review_facet_は書き手から組んだキューと一致する() {
     assert!(via_writer.get(&key).is_some());
 }
 
-// ## 素材 facet（`DEC-PLT-052`）
+// ## 素材 facet（`DEC-A8ZMX9`）
 
 /// 同じ音高で同じ綴り（`- い`）を生む2つの行（並びが前, 並びが後ろ）を持つ連続音の
 /// 録音リストを入れる。 返るのは `(並びが前の行, 並びが後ろの行, セッション ID)`。
@@ -563,7 +563,7 @@ fn materials_facet_は版を固定し_無効になれば次の行へ移る() {
     );
 }
 
-// ## サブバンクの枠（`DEC-RCL-018`）
+// ## サブバンクの枠（`DEC-SN979J`）
 
 /// 枠の一覧も読みの版に固定される。 読みを開いたあとに枠を足しても、その読みからは
 /// 見えない——試唱の途中に解いた素材と枠の一覧がずれない。 枠はプリセットと方式を持つ。

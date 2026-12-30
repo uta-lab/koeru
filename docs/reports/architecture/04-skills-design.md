@@ -14,8 +14,8 @@ placement、test planning、error/observability reviewを別Skillへ分断する
 
 | 情報 | 正本の候補 | Skillがすること |
 |---|---|---|
-| product transitions/invariants | `specs/` | 関連FSLとfinite-model assumptionsを読む |
-| TR/acceptedDEC/Q/profile/budget/EVID | `meta/` | confidence、supersedes、blocking question、測定条件を確認 |
+| product transitions/invariants | `meta/specs/` | 関連FSLとfinite-model assumptionsを読む |
+| REQ/acceptedDEC/Q/profile/budget/EVID | `meta/` | confidence、supersedes、blocking question、測定条件を確認 |
 | owner/dependency placement | architecture index＋machine ownership config | pathからownerを解決し、変更理由との一致を確認 |
 | operational contributor rules | contributor architecture guide | decision treeを現在の変更へ適用 |
 | application contract | canonical GraphQL SDL + persisted-operation/capability manifest | Query/Mutation/Subscription、public shape、evolution、capabilityを確認 |
@@ -32,13 +32,13 @@ Skillに持つのはworkflow、出力template、小さいeval fixture、canonica
 
 **Trigger description:** KOERUの機能追加・不具合修正・設計変更について、owner、配置、lifetime、contract、test/error/observabilityを決めるとき。M6/M7仕様からimplementation taskを作るとき、cross-boundary変更のreviewを依頼されたとき。一般のRust/React質問や純粋な文章校正だけでは起動しない。
 
-**Intended input:** 自然言語の変更要求、TR/DEC/Q ID、issue/PR URL、diff/base SHA、制約。codeがまだ無くてもよい。
+**Intended input:** 自然言語の変更要求、REQ/DEC/Q ID、issue/PR URL、diff/base SHA、制約。codeがまだ無くてもよい。
 
 **Expected output:** Change Design Card。読んだ正本とrevision、requirement/ambiguity、owner/placement、deps/public API、**Query/Mutation/Subscription/host/internal classification**、affected SDL/operations/fragments、identity/lifetime/execution、durable/derived、stale/duplicate/fault/unsubscribe scenarios、risk-test-signal matrix、human decisions、実装taskを含む。未確定specはblockedとして残す。
 
 **Repository context it must inspect:** AGENTS、currentHEAD/status、architecture index、touched IDs、canonical GraphQL SDL、affected operations/fragments、runtime schema parity tooling、related code/direct callers、data schema、history/reviews、CI/test portfolio。branch名やfile名だけでownerを決めない。
 
-**Canonical files it must read:** AGENTS、index、contributor guide、owner/dependency rules、関連TR/FSL/acceptedDEC/Q、canonical SDL、operation/capability manifest、該当portfolio/budget。exactpathはindexから解決。
+**Canonical files it must read:** AGENTS、index、contributor guide、owner/dependency rules、関連REQ/FSL/acceptedDEC/Q、canonical SDL、operation/capability manifest、該当portfolio/budget。exactpathはindexから解決。
 
 **Optional references:** 当該PR review、実測EVID、nativevendor docs、approvedmigrationfixtures、既存workedexample。外部調査は不明な技術事実が判断を変える場合だけ。
 
@@ -58,7 +58,7 @@ Skillに持つのはworkflow、出力template、小さいeval fixture、canonica
 
 ```text
 Change: 曲別rowからmaterialを供給できるようにする
-Contracts: current TR/FSL IDs resolved from repository
+Contracts: current REQ/FSL IDs resolved from repository
 Owner: model::materials (equivalence), project writer (candidate/selection)
 Placement: existing modules; new crateなし
 Not an identity: alias/display row text
@@ -81,7 +81,7 @@ Blocked: custom rules変更時のequivalence policyが未決定ならQを提示
 
 **Repository context it must inspect:** AGENTS、index、diff/direct callers、canonical SDL、runtime-exported SDL、GraphQL operations/fragments/codegen、persisted-operation manifest、Tauri generic transport、schema/migrations、native cfg/features、CI scripts、testsのearlyreturn/env/fixtures、canonical decisions。
 
-**Canonical files it must read:** contributor guide、portfolio manifest、canonical SDL、operation/capability manifest、該当FSL/TR/DEC、owner/dependency rules、budget/evidence scope、diagnostic/error/privacy catalog、setup docs/lockfiles。
+**Canonical files it must read:** contributor guide、portfolio manifest、canonical SDL、operation/capability manifest、該当FSL/REQ/DEC、owner/dependency rules、budget/evidence scope、diagnostic/error/privacy catalog、setup docs/lockfiles。
 
 **Optional references:** CI job logs、review history、previousreleasefixture、nativebackend docs、human verificationrecords。PR checkboxを実行証明として採用しない。
 

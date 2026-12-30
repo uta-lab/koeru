@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Chip } from "~/components/chip";
 import type { RowTakesView } from "~/lib/ipc";
 
-/** 絞り込みの軸（`DEC-PLT-024`）。確認待ちは面ではなく、ここに畳む。 */
+/** 絞り込みの軸（`DEC-M2SG2E`）。確認待ちは面ではなく、ここに畳む。 */
 const FILTERS = [
   { id: "all", label: "すべて" },
   { id: "unrecorded", label: "まだ録っていない" },
@@ -18,9 +18,9 @@ type ItemListProps = {
   /** 次に読む行。ここだけ印を付ける。 */
   nextRowId: string | null;
   /**
-   * 確認待ちの行（`TR-ALN-25`）。
+   * 確認待ちの行（`REQ-585TAP`）。
    *
-   * 行ではなくエイリアスに付いた状態を畳んだもの（`TR-EDT-02`）。
+   * 行ではなくエイリアスに付いた状態を畳んだもの（`REQ-3JFQPK`）。
    * 1行から複数の音が取れるので、1つでも確認待ちならその行は確認待ち。
    */
   pendingRowIds: readonly string[];
@@ -36,13 +36,13 @@ const matches = (row: RowTakesView, filter: Filter, pending: ReadonlySet<string>
 };
 
 /**
- * 録るものの一覧（`DEC-PLT-024`）。
+ * 録るものの一覧（`DEC-M2SG2E`）。
  *
- * 録る単位は行で、1音ではない（`TR-RCL-03`）。 「か き く け こ」の1行から
+ * 録る単位は行で、1音ではない（`REQ-QX54CN`）。 「か き く け こ」の1行から
  * CV のエイリアスが5つ出るので、行ごとに「そこから何音取れるか」を書く。
- * 被覆は音で数え、行の消化率では数えない（`TR-RCL-19`）。
+ * 被覆は音で数え、行の消化率では数えない（`REQ-TX88WX`）。
  *
- * 行 ID を出さない（`Q-REC-003`、`TR-REC-18`）。 読み上げにも入れない。
+ * 行 ID を出さない（`Q-GF7EWF`、`REQ-VCSD03`）。 読み上げにも入れない。
  * 行を指すのはテキストと並び順で、内部の識別子は経路の引数として持つだけ。
  *
  * まだ録っていない行を薄くしない（`docs/reports/ux/direction.md`）。

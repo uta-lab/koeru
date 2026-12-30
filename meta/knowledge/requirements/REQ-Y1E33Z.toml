@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-Y1E33Z'
+title = 'キャラクター情報の置き場'
+confidence = 'Fact'
+depends_on = [
+  'REQ-8JNXM3',
+]
+statement = 'キャラクター設定（一人称、年齢、身長、性格など）は readme.txt の自由文と character.yaml の localized_names のみに出す。character.txt に独自キーを追加しない。'

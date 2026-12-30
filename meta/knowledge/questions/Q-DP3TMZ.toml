@@ -1,0 +1,37 @@
+schema = 'question'
+id = 'Q-DP3TMZ'
+title = 'ほかのツールで作った音源の取り込みで、どこまで直すか'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+既存の音源の取り込みは、製品の範囲に入る。 `oto.ini` の取り込みは `REQ-QVQYZ2`、
+書き出したあとに外部で編集されたものの取り込みは `REQ-KDPNQ7` が持つ。
+
+入力の側をどこまで受け入れて直すかは、どの要件にも無い。 直さないと決めたものは、取り込みで断るか、
+壊れたまま持つことになる。 すでに音源を持っている人が、次の音源をゼロから始めずに済むかが、ここで決まる。
+'''
+how_to_close = '''
+次の項目ごとに、直す・そのまま受け取って知らせる・断る、のどれにするかを決める。
+
+- アーカイブの展開。 フォルダだけを受け取るか、ZIP なども受け取るか
+- 分解形（NFD）のファイル名。 KOERU が作るファイルは NFC に直すと決まっている（`REQ-BF3CAC`）
+- `oto.ini` の WAV 名と、実際のファイル名の、大文字と小文字の食い違い
+- WAV の形式。 ステレオ、48 kHz、24 bit など。 KOERU の内部は 44100 Hz（`DEC-XW9FX7`）
+- DC 成分の除去と、WAV のトリミング。 setParam は持つが、`REQ-C7SGHD` の必須の集合には無い
+
+WAV を変えるものは、元のファイルを残すかも決める。 長さを変えると、正の右ブランクと周波数表が指す位置もずれる。
+
+文字の符号化の判定は含めない。 順序は `REQ-KDPNQ7` が決めている。
+'''
+blocks_profiles = []
+affects_requirements = [
+  'REQ-C7SGHD',
+  'REQ-QVQYZ2',
+  'REQ-7ZF6WT',
+  'REQ-KDPNQ7',
+  'REQ-BF3CAC',
+]
+affects_questions = []
+affects_decisions = [
+  'DEC-XW9FX7',
+]

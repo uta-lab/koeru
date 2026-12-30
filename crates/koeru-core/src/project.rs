@@ -1,12 +1,12 @@
-//! プロジェクトのディレクトリ（`TR-PKG-37`, `TR-PKG-38`, `TR-PLT-23`, `TR-PKG-40`）。
+//! プロジェクトのディレクトリ（`REQ-KBGD0X`, `REQ-PNC59S`, `REQ-9KCCX1`, `REQ-KRMEA8`）。
 //!
-//! oto.ini を作業ファイルとして置かない（`TR-PKG-40`）。
+//! oto.ini を作業ファイルとして置かない（`REQ-KRMEA8`）。
 //! タイミング5値とエイリアスは DB を正とし、oto.ini は書き出し時に作る派生物。
 //! ここに置くと、DB と食い違ったまま外部ツールに編集される。
 //!
 //! プロジェクトはディレクトリで、名前は不変の UUID。 表示名を変えても
 //! ディレクトリ名は動かない。表示名に FS 上不正な文字や CP932 で表現できない
-//! 文字が入っても、保存と再開は壊れない（`TR-PKG-37`）。
+//! 文字が入っても、保存と再開は壊れない（`REQ-KBGD0X`）。
 //!
 //! 副作用として、ライブラリ配下を人が見ても中身が判別できない。
 //! だから各プロジェクトの直下に人間可読な manifest を平文で置く。
@@ -17,10 +17,10 @@
 //!   0193f0c4-.../          ← 不変の UUID
 //!     manifest.toml        ← 人間可読。表示名・方式・項目数
 //!     project.db           ← 構造化データ（crate::db）
-//!     audio/               ← 録音 WAV。不変資産（`TR-PKG-39`）
+//!     audio/               ← 録音 WAV。不変資産（`REQ-G2ZAEP`）
 //!     renders/             ← 試唱キャッシュ。捨ててよい
 //!     exports/             ← 生成済みパッケージ
-//!     snapshots/           ← 破壊的操作の直前の DB と manifest（`TR-PKG-43`）
+//!     snapshots/           ← 破壊的操作の直前の DB と manifest（`REQ-D53Q35`）
 //! ```
 
 use std::fs;
@@ -33,7 +33,7 @@ use uuid::Uuid;
 /// manifest の書式版。**読めない版を黙って読まない。**
 pub const MANIFEST_VERSION: i64 = 1;
 
-/// 1プロジェクトに残すスナップショットの数（`DEC-PKG-017`）。 超えたぶんは古い順に消す。
+/// 1プロジェクトに残すスナップショットの数（`DEC-V5BG41`）。 超えたぶんは古い順に消す。
 ///
 /// **仮の数。** 録り終えたプロジェクトの台帳の大きさを測っていない。見直す条件もそこにある。
 pub const SNAPSHOTS_KEPT: usize = 20;
@@ -92,7 +92,7 @@ pub enum ProjectError {
     #[error("台帳の移行操作が失敗した")]
     MigrationDb(#[source] crate::db::LedgerError),
 
-    /// バイナリの知らない版が当たっている台帳（`DEC-PLT-041`）。 何も書かずに断る。
+    /// バイナリの知らない版が当たっている台帳（`DEC-32RA06`）。 何も書かずに断る。
     ///
     /// 壊れてはいない——新しいビルドが書いたものをこのビルドが読めないだけ
     /// （[`ProjectError::ManifestVersion`] と同じ扱い）。
@@ -189,7 +189,7 @@ impl Method {
 
     /// manifest の名前から戻す。
     ///
-    /// 画面から作り方を受け取る口（下位方式の書き出し、`TR-PKG-24`）が要る。
+    /// 画面から作り方を受け取る口（下位方式の書き出し、`REQ-Z29XFW`）が要る。
     ///
     /// # Errors
     ///
@@ -207,7 +207,7 @@ impl Method {
     }
 }
 
-/// 手渡しの状態（`TR-PKG-33`）。完成判定はこれを参照しない。
+/// 手渡しの状態（`REQ-7Z970N`）。完成判定はこれを参照しない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HandoffState {
     /// 一度も書き出していない。
@@ -231,10 +231,10 @@ impl HandoffState {
     }
 }
 
-/// カバレッジ側の状態（`TR-PKG-33`, `TR-PKG-34`）。
+/// カバレッジ側の状態（`REQ-7Z970N`, `REQ-993MGY`）。
 ///
 /// 完成 = 必須エイリアス表を 100% 被覆し、全 oto が検証を通り、表示名がある状態。
-/// 制作者名義・利用規約・アイコンは条件に入らない（`TR-PKG-34`）。
+/// 制作者名義・利用規約・アイコンは条件に入らない（`REQ-993MGY`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverageState {
     /// 必須単位に未収録が残っている。
@@ -261,7 +261,7 @@ impl CoverageState {
     }
 }
 
-/// プロジェクトの状態。2軸は直交する（`TR-PKG-33`）。
+/// プロジェクトの状態。2軸は直交する（`REQ-7Z970N`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProjectState {
     /// 録音と原音設定から機械的に決まる。
@@ -273,15 +273,15 @@ pub struct ProjectState {
 impl ProjectState {
     /// 完成しているか。
     ///
-    /// `handoff` を一切見ない（`TR-PKG-33`）。ZIP を1度も作っていなくても
-    /// 完成は完成（`TR-PKG-36`）。
+    /// `handoff` を一切見ない（`REQ-7Z970N`）。ZIP を1度も作っていなくても
+    /// 完成は完成（`REQ-0NZ93M`）。
     #[must_use]
     pub const fn is_complete(&self) -> bool {
         matches!(self.coverage, CoverageState::Complete)
     }
 }
 
-/// 完成状態を決める（`TR-PKG-34`）。
+/// 完成状態を決める（`REQ-993MGY`）。
 ///
 /// 引数は3つとも呼び出し側が DB から引く。ここでは合成規則だけを持つ。
 #[must_use]
@@ -301,7 +301,7 @@ pub fn coverage_state(
     }
 }
 
-/// 人間可読な manifest（`TR-PKG-37`）。
+/// 人間可読な manifest（`REQ-KBGD0X`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
     /// 表示名。FS 上不正な文字や CP932 外の文字が入ってよい。
@@ -309,19 +309,19 @@ pub struct Manifest {
     pub method: Method,
     /// 録音リストの項目数。
     pub item_count: u32,
-    /// 複製元（`TR-PKG-46`）。
+    /// 複製元（`REQ-WS5XTK`）。
     ///
     /// 複製は「派生」として親子関係を残す。 同名・同内容の別プロジェクトが
     /// 並ぶと、どちらが後のものか分からなくなる。
     pub derived_from: Option<Uuid>,
-    /// 作ったときの方式プリセット（`TR-RCL-01`）。
+    /// 作ったときの方式プリセット（`REQ-QSVF0D`）。
     ///
     /// 方式名では足りない。 同じ VCV でも音高が1本か3本かで別のプリセットになる。
     ///
     /// 古いプロジェクトは持っていない。 版を上げて読めなくするより、
     /// 無いことを表せるほうがよい。
     pub preset_id: Option<String>,
-    /// 作ったときの音素インベントリの版（`TR-RCL-02`）。
+    /// 作ったときの音素インベントリの版（`REQ-MGBR8R`）。
     pub inventory_version: Option<u32>,
 }
 
@@ -416,7 +416,7 @@ impl Manifest {
     }
 }
 
-/// 台帳の移行（`ProjectDir::migrate_ledger`）の結果（`DEC-PLT-041`）。
+/// 台帳の移行（`ProjectDir::migrate_ledger`）の結果（`DEC-32RA06`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MigrationOutcome {
     /// 既に今の版だった、または台帳がまだ無い新規だった。 何もしていない。
@@ -427,7 +427,7 @@ pub enum MigrationOutcome {
 
 /// 前回の移行が失敗した記録（`<project>/migration-failed.toml`）。
 ///
-/// パスも名前も持たない——載せてよいのは code と移行前後の版だけ（`DEC-PLT-041`）。
+/// パスも名前も持たない——載せてよいのは code と移行前後の版だけ（`DEC-32RA06`）。
 /// 次に移行が成功したら消す。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MigrationFailureRecord {
@@ -465,17 +465,17 @@ impl ProjectDir {
         self.root.join("manifest.toml")
     }
 
-    /// この音源の綴りの表（`TR-SYN-36`, `DEC-SYN-010`）。 書き出す `presamp.ini`
-    /// （`TR-RCL-24`）と同じ形式。
+    /// この音源の綴りの表（`REQ-7JKQW6`, `DEC-34S7W5`）。 書き出す `presamp.ini`
+    /// （`REQ-VTHXG3`）と同じ形式。
     ///
-    /// **正本ではない。** 正本は台帳の写しで（`DEC-SYN-013`）、ここは本人が
+    /// **正本ではない。** 正本は台帳の写しで（`DEC-99N2X1`）、ここは本人が
     /// 中身を見られるように置く控え。解決はここを読まない。
     #[must_use]
     pub fn presamp_path(&self) -> PathBuf {
         self.root.join("presamp.ini")
     }
 
-    /// 綴りの表を音源フォルダへ書く（`DEC-SYN-013`）。 作るときに1度だけ。
+    /// 綴りの表を音源フォルダへ書く（`DEC-99N2X1`）。 作るときに1度だけ。
     ///
     /// # Errors
     ///
@@ -485,7 +485,7 @@ impl ProjectDir {
         write_atomically(&self.presamp_path(), text.as_bytes())
     }
 
-    /// 音源フォルダの `presamp.ini` を、台帳の写しへ揃える（`DEC-SYN-013`）。
+    /// 音源フォルダの `presamp.ini` を、台帳の写しへ揃える（`DEC-99N2X1`）。
     ///
     /// 写しと違えば、書き換えられた中身を `presamp-{SHA-256 の先頭8桁}.ini` として
     /// 同じフォルダに残し、`presamp.ini` を写しの中身へ戻す。返るのは残した
@@ -541,7 +541,7 @@ impl ProjectDir {
         self.root.join("project.db")
     }
 
-    /// 録音 WAV。不変資産（`TR-PKG-39`）。
+    /// 録音 WAV。不変資産（`REQ-G2ZAEP`）。
     #[must_use]
     pub fn audio_dir(&self) -> PathBuf {
         self.root.join("audio")
@@ -553,13 +553,13 @@ impl ProjectDir {
         self.root.join("renders")
     }
 
-    /// 生成済みパッケージ。過去のものを上書きしない（`TR-PKG-44`）。
+    /// 生成済みパッケージ。過去のものを上書きしない（`REQ-DVG4ZR`）。
     #[must_use]
     pub fn exports_dir(&self) -> PathBuf {
         self.root.join("exports")
     }
 
-    /// 破壊的操作の直前の控え（`TR-PKG-43`）。
+    /// 破壊的操作の直前の控え（`REQ-D53Q35`）。
     #[must_use]
     pub fn snapshots_dir(&self) -> PathBuf {
         self.root.join("snapshots")
@@ -569,7 +569,7 @@ impl ProjectDir {
     #[tracing::instrument(skip(self))]
     pub fn read_manifest(&self) -> Result<Manifest> {
         let mut m = Manifest::from_toml(&fs::read_to_string(self.manifest_path())?)?;
-        // ファイル読み込みも外から文字列が入る境界（`TR-PKG-11`）。
+        // ファイル読み込みも外から文字列が入る境界（`REQ-N4GQGY`）。
         //
         // **書くときに揃えるだけでは足りない。** 分解形のまま書かれた
         // manifest が既にあると、そこから作った配布物の `character.txt` も
@@ -578,7 +578,7 @@ impl ProjectDir {
         Ok(m)
     }
 
-    /// manifest を書く。一時ファイル → fsync → rename（`TR-PKG-41`）。
+    /// manifest を書く。一時ファイル → fsync → rename（`REQ-VMD52F`）。
     ///
     /// 途中で落ちても、部分的に書かれた manifest は残らない。
     #[tracing::instrument(skip(self, m))]
@@ -586,7 +586,7 @@ impl ProjectDir {
         write_atomically(&self.manifest_path(), m.to_toml().as_bytes())
     }
 
-    /// 破壊的操作の直前に控えを取る（`TR-PKG-43`）。
+    /// 破壊的操作の直前に控えを取る（`REQ-D53Q35`）。
     ///
     /// WAV は複製しない。 DB と manifest だけを複製し、WAV は元を参照する。
     /// 3時間の録音を操作のたびに二重化したら、ディスクがいくつあっても足りない。
@@ -759,7 +759,7 @@ impl ProjectDir {
         Some(MigrationFailureRecord { code, from, to })
     }
 
-    /// 失敗の code と移行前後の版だけを残す。 パスも名前も書かない（`DEC-PLT-041`）。
+    /// 失敗の code と移行前後の版だけを残す。 パスも名前も書かない（`DEC-32RA06`）。
     fn write_migration_failure(&self, code: &str, from: Option<&str>, to: &str) -> Result<()> {
         let mut doc = DocumentMut::new();
         doc["code"] = value(code);
@@ -770,7 +770,7 @@ impl ProjectDir {
         write_atomically(&self.migration_failed_path(), doc.to_string().as_bytes())
     }
 
-    /// 移行が成功したら消す（`DEC-PLT-041`）。 無ければ何もしない。
+    /// 移行が成功したら消す（`DEC-32RA06`）。 無ければ何もしない。
     fn clear_migration_failure(&self) -> Result<()> {
         remove_file_if_present(&self.migration_failed_path())
     }
@@ -789,7 +789,7 @@ impl ProjectDir {
     }
 
     /// 台帳を「控え → 別の世代へ写す → 確かめる → 切り替える」の手順で移行する
-    /// （`DEC-PLT-041`）。
+    /// （`DEC-32RA06`）。
     ///
     /// 呼ぶたびに、前回の途中の残りを先に片付ける（[`Self::cleanup_migration_leftovers`]）。
     /// `Current`（またはまだ台帳が無い新規）なら何もしない。`Newer`（バイナリの知らない版）は
@@ -836,7 +836,7 @@ impl ProjectDir {
 
     /// [`Self::migrate_ledger`] が状態を `Pending` と確かめたあとに呼ぶ実際の手順。
     fn migrate_ledger_steps(&self) -> Result<()> {
-        // 枠を作る migration が方式とプリセットを読む（`DEC-RCL-018`）。 何かを書く前に読む
+        // 枠を作る migration が方式とプリセットを読む（`DEC-SN979J`）。 何かを書く前に読む
         // ——読めない manifest で控えや写しを作っても、当てる段で落ちるだけ。
         let manifest = self.read_manifest()?;
         let seed = crate::db::MigrationManifest {
@@ -851,7 +851,7 @@ impl ProjectDir {
         }
 
         // 控え。 まだ前の控えは消さない——別の世代への切り替えが済んでから消す
-        // （控えは常に1つ、`DEC-PKG-017`）。
+        // （控えは常に1つ、`DEC-V5BG41`）。
         let backup_staging = self.migration_backup_staging_dir();
         remove_dir_if_present(&backup_staging)?;
         fs::create_dir(&backup_staging)?;
@@ -900,9 +900,9 @@ fn is_snapshot_label(label: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-/// アプリが管理するライブラリ（`TR-PKG-37`）。
+/// アプリが管理するライブラリ（`REQ-KBGD0X`）。
 ///
-/// 利用者にフォルダ操作を要求しない（`TR-PKG-45`）。保存先の選択も、
+/// 利用者にフォルダ操作を要求しない（`REQ-KW0AR4`）。保存先の選択も、
 /// WAV のリネームも、バックアップフォルダ作りもここが引き受ける。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Library {
@@ -918,7 +918,7 @@ impl Library {
         Ok(Self { root })
     }
 
-    /// ライブラリの根。通常モードの画面には出さない（`TR-PKG-45`）。
+    /// ライブラリの根。通常モードの画面には出さない（`REQ-KW0AR4`）。
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
@@ -938,13 +938,13 @@ impl Library {
         Ok(dir)
     }
 
-    /// プロジェクトを複製して派生を作る（`TR-PKG-46`）。
+    /// プロジェクトを複製して派生を作る（`REQ-WS5XTK`）。
     ///
     /// 親子関係を manifest に残す。 同じライブラリに同名・同内容のものが
     /// 並んでも、どちらから出たかは辿れる。
     ///
     /// WAV は複製する。元は不変資産なので参照でも足りるが、片方を消したときに
-    /// もう片方の音が消えるのは説明がつかない（`TR-PKG-39`）。
+    /// もう片方の音が消えるのは説明がつかない（`REQ-G2ZAEP`）。
     ///
     /// 派生は `{uuid}.part/` で組み立て、写し終えてから UUID の名前へ付け替える。
     /// 途中で落ちても、台帳が指す WAV を欠いたプロジェクトが一覧に出ない。
@@ -1013,7 +1013,7 @@ impl Library {
     }
 }
 
-/// プロジェクトのディレクトリ一式を作る（`TR-PKG-38`）。
+/// プロジェクトのディレクトリ一式を作る（`REQ-PNC59S`）。
 fn lay_out(dir: &ProjectDir) -> Result<()> {
     for d in [
         dir.root.clone(),
@@ -1032,7 +1032,7 @@ fn stage_derived(parent: &ProjectDir, staging: &ProjectDir, m: &Manifest) -> Res
     lay_out(staging)?;
     staging.write_manifest(m)?;
     // 台帳を先に写す（録音も原音設定も引き継ぐのが「複製」）。 WAV は確定（rename）して
-    // から台帳へ載る（`DEC-REC-004`）ので、写した台帳が指す WAV は、このあと写す音声に
+    // から台帳へ載る（`DEC-HJJJT1`）ので、写した台帳が指す WAV は、このあと写す音声に
     // 必ずある。 逆の順だと、その間に確定したテイクの行だけが写る。
     if parent.db_path().is_file() {
         crate::db::write_consistent_copy(&parent.db_path(), &staging.db_path())
@@ -1045,8 +1045,8 @@ fn stage_derived(parent: &ProjectDir, staging: &ProjectDir, m: &Manifest) -> Res
 
 /// `src` の中身を入れ子ごと `dest` へ写す。 バイトは変えない。
 ///
-/// 多音階の WAV は音高ごとのディレクトリにある（`TR-REC-36`）。 直下だけを写すと、
-/// 多音階の派生から音声が全部落ちる（`EVID-PLT-004`）。
+/// 多音階の WAV は音高ごとのディレクトリにある（`REQ-8KSMYN`）。 直下だけを写すと、
+/// 多音階の派生から音声が全部落ちる（`EVID-X87JG4`）。
 ///
 /// 書きかけ（`.part` で終わるもの）は写さない。 確定していないので資産ではなく、
 /// 写した台帳もそれを指さない。 symlink も辿らない。 KOERU は作らない。
@@ -1125,7 +1125,7 @@ fn wal_has_content(db_path: &Path) -> Result<bool> {
     }
 }
 
-/// 一時ファイルへ書いて fsync し、アトミックな rename で置き換える（`TR-PKG-41`）。
+/// 一時ファイルへ書いて fsync し、アトミックな rename で置き換える（`REQ-VMD52F`）。
 ///
 /// rename が成功するまで、元のファイルはそのまま。 途中で落ちても、
 /// 半分書かれたファイルが正規の名前を名乗ることはない。
@@ -1196,7 +1196,7 @@ mod tests {
         }
     }
 
-    /// 書き換えられた `presamp.ini` は戻し、中身を別名で残す（`DEC-SYN-013`）。
+    /// 書き換えられた `presamp.ini` は戻し、中身を別名で残す（`DEC-99N2X1`）。
     #[test]
     fn 書き換えられた表は戻して残す() {
         let lib = Library::open(tmp("presamp")).expect("開けること");
@@ -1252,7 +1252,7 @@ mod tests {
         assert!(p.exports_dir().is_dir());
         assert!(p.snapshots_dir().is_dir());
 
-        // ディレクトリ名は UUID（`TR-PKG-37`）。
+        // ディレクトリ名は UUID（`REQ-KBGD0X`）。
         let name = p.root().file_name().and_then(|s| s.to_str()).expect("名前");
         assert_eq!(Uuid::parse_str(name).expect("UUID であること"), p.id());
     }
@@ -1264,7 +1264,7 @@ mod tests {
         assert_eq!(p.read_manifest().expect("読めること"), manifest());
     }
 
-    /// manifest は人が読めること（`TR-PKG-37`）。
+    /// manifest は人が読めること（`REQ-KBGD0X`）。
     /// UUID 名の代償を埋め合わせるために置いているので、表示名がそのまま見えないと意味がない。
     #[test]
     fn manifest_is_human_readable() {
@@ -1281,7 +1281,7 @@ mod tests {
         );
     }
 
-    /// 表示名に FS 上不正な文字や CP932 外の文字が入っても壊れない（`TR-PKG-37`）。
+    /// 表示名に FS 上不正な文字や CP932 外の文字が入っても壊れない（`REQ-KBGD0X`）。
     #[test]
     fn display_name_may_be_hostile() {
         let lib = Library::open(tmp("hostile")).expect("開けること");
@@ -1302,7 +1302,7 @@ mod tests {
         assert!(Uuid::parse_str(name).is_ok());
     }
 
-    /// 改名でディレクトリ名を変えない（`TR-PKG-37`）。
+    /// 改名でディレクトリ名を変えない（`REQ-KBGD0X`）。
     #[test]
     fn rename_does_not_move_the_directory() {
         let lib = Library::open(tmp("rename")).expect("開けること");
@@ -1320,7 +1320,7 @@ mod tests {
         );
     }
 
-    /// 部分的に書かれた manifest を残さない（`TR-PKG-41`）。
+    /// 部分的に書かれた manifest を残さない（`REQ-VMD52F`）。
     #[test]
     fn manifest_write_leaves_no_partial_file() {
         let lib = Library::open(tmp("atomic")).expect("開けること");
@@ -1424,7 +1424,7 @@ mod tests {
             .collect()
     }
 
-    /// 控えは WAV を複製しない（`TR-PKG-43`）。
+    /// 控えは WAV を複製しない（`REQ-D53Q35`）。
     #[test]
     fn snapshot_copies_the_db_but_not_the_audio() {
         let lib = Library::open(tmp("snap")).expect("開けること");
@@ -1449,7 +1449,7 @@ mod tests {
         assert!(p.audio_dir().join("a.wav").is_file());
     }
 
-    /// 控えは WAL に残ったコミット済みの中身ごと写す（`TR-PKG-43`、`EVID-PLT-004`）。
+    /// 控えは WAL に残ったコミット済みの中身ごと写す（`REQ-D53Q35`、`EVID-X87JG4`）。
     ///
     /// 台帳の本体を `fs::copy` していた頃は、チェックポイント前のコミットが控えから落ちていた。
     #[test]
@@ -1540,7 +1540,7 @@ mod tests {
         );
     }
 
-    /// 途中で落ちても、欠けた控えを出さず、今ある控えを消さない（`TR-PKG-43`）。
+    /// 途中で落ちても、欠けた控えを出さず、今ある控えを消さない（`REQ-D53Q35`）。
     #[test]
     fn failed_snapshot_is_not_published_and_keeps_the_old_ones() {
         let lib = Library::open(tmp("snapfail")).expect("開けること");
@@ -1643,7 +1643,7 @@ mod tests {
         assert_eq!(
             coverage_state(&req, &req, true, "   "),
             CoverageState::AwaitingOto,
-            "表示名は完成の必要条件（TR-PKG-34）"
+            "表示名は完成の必要条件（REQ-993MGY）"
         );
         assert_eq!(
             coverage_state(&req, &req, true, "名前"),
@@ -1651,7 +1651,7 @@ mod tests {
         );
     }
 
-    /// 完成判定は書き出し履歴を見ない（`TR-PKG-33`, `TR-PKG-36`）。
+    /// 完成判定は書き出し履歴を見ない（`REQ-7Z970N`, `REQ-0NZ93M`）。
     /// ZIP を1度も作っていなくても完成は完成。
     #[test]
     fn completeness_ignores_handoff() {
@@ -1669,7 +1669,7 @@ mod tests {
         };
         assert!(!s.is_complete());
     }
-    /// 複製は派生として親子関係を残す（`TR-PKG-46`）。
+    /// 複製は派生として親子関係を残す（`REQ-WS5XTK`）。
     #[test]
     fn derive_keeps_the_lineage() {
         let lib = Library::open(tmp("derive")).expect("開けること");
@@ -1698,7 +1698,7 @@ mod tests {
         Sha256::digest(fs::read(path).expect("読めること")).to_vec()
     }
 
-    /// 多音階の音声は音高ごとのディレクトリにある（`TR-REC-36`）。 入れ子ごと、
+    /// 多音階の音声は音高ごとのディレクトリにある（`REQ-8KSMYN`）。 入れ子ごと、
     /// バイトを変えずに写す。
     #[test]
     fn derive_copies_audio_per_tone() {
@@ -1761,7 +1761,7 @@ mod tests {
         );
     }
 
-    /// 片方を消しても、もう片方の音は残る（`TR-PKG-39`）。
+    /// 片方を消しても、もう片方の音は残る（`REQ-G2ZAEP`）。
     #[test]
     fn derived_audio_is_independent_of_the_parent() {
         let lib = Library::open(tmp("derive2")).expect("開けること");

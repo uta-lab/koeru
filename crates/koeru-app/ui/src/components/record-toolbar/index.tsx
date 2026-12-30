@@ -8,11 +8,11 @@ import { RECORDING_ORDERS, recordingOrderLabel } from "~/lib/labels";
 type RecordToolbarProps = {
   /** 録った数と、録る数。 枠を選んでいれば枠の行、選んでいなければ版全体の単位。 */
   coverage: { done: number; total: number };
-  /** いまの録る順（`TR-SYN-19`）。 */
+  /** いまの録る順（`REQ-H7KYYF`）。 */
   mode: string;
   onModeChange: (mode: string) => void;
   tempo: GuideTempo;
-  /** テンポを変えたとき。 範囲と刻みの中の値だけが来る（`DEC-REC-012`）。 */
+  /** テンポを変えたとき。 範囲と刻みの中の値だけが来る（`DEC-0XVAY6`）。 */
   onTempoChange: (bpm: number) => void;
   devices: readonly DeviceView[];
   /** 選んでいるマイク。 まだ選んでいなければ `undefined`。 */
@@ -21,7 +21,7 @@ type RecordToolbarProps = {
   /**
    * 録っているあいだ。 どれも変えさせない。
    *
-   * テンポを変えると開いている収録の区間を切って始め直す（`TR-REC-30`）ので、
+   * テンポを変えると開いている収録の区間を切って始め直す（`REQ-RJ3JMN`）ので、
    * 録音の途中で変えるとテイクがどのテンポかを言えなくなる。 マイクは Rust が
    * `app.already_recording` で断るが、押せる的として出さない。
    */
@@ -37,11 +37,11 @@ type RecordToolbarProps = {
  * 字の大きさと色はツールバーの帯（13px の `text-2`）から受ける。 ここで決めるのは
  * 値の字（`text-1`）と、札の中の 12px だけ。
  *
- * 録る順は常に見えるところに出す（`TR-SYN-19`）。 「次に何を録るか」が
+ * 録る順は常に見えるところに出す（`REQ-H7KYYF`）。 「次に何を録るか」が
  * 理由もなく変わったように見えないため。
  *
  * テンポは刻みの ± だけ。 打ち込ませない——範囲と刻みの外の値を作らせない
- * （`DEC-REC-012`）。 数は Rust から受け、画面で決めない。
+ * （`DEC-0XVAY6`）。 数は Rust から受け、画面で決めない。
  *
  * 並べすぎると、ツールバーの左のパンくずが先に縮む（`ShellToolbarEnd`）。
  */
@@ -153,7 +153,7 @@ export const RecordToolbar = ({
  * テンポの1刻み。 群の枠の内側に収まる 24×26 の的（S04）。
  *
  * `Button` を使わない。 群が枠と面を持ち、刻みは枠の中の区画として描くので、
- * 角丸も縁も要らない。 `TR-PLT-31` の 24px は満たす。
+ * 角丸も縁も要らない。 `REQ-JCWB6W` の 24px は満たす。
  */
 const Step = ({
   icon,

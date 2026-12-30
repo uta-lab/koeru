@@ -1,4 +1,4 @@
-//! KOERU の実装を、`specs/` の仕様につなぐ（`DEC-PLT-066`）。
+//! KOERU の実装を、`meta/specs/` の仕様につなぐ（`DEC-3Q4MW2`）。
 //!
 //! 仕様1本につきモジュールを1つ持つ。 中身はどれも同じ組で、
 //!
@@ -15,7 +15,7 @@ pub mod project_lifecycle;
 mod tests {
     use std::path::Path;
 
-    /// 試験のための crate を、製品が引かない（`DEC-PLT-066`）。
+    /// 試験のための crate を、製品が引かない（`DEC-3Q4MW2`）。
     #[test]
     fn no_product_crate_depends_on_the_test_crates() {
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");

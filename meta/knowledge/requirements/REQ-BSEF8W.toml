@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-BSEF8W'
+title = '16 bit 化ではディザのみを適用し、音色を変える処理を既定で行わない'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-988SS4',
+  'REQ-GV2THK',
+]
+statement = 'マスターから配布用 16bit PCM へ変換する際、TPDF ディザ（振幅 1 LSB）のみを適用する。適用範囲は「配布用 16bit 変換時の禁止事項」に限定する（録音直後のオフライン前処理は、変換前の派生生成として区別する）。DC オフセットは計測して記録するのみ、除去は既定で無効。無音区間のトリミングも既定で行わない'
+notes = [
+  'DC オフセットを残すと一部の resampler で不具合が出るという指摘があり（UTAU wav 最適化ツールが除去対象にしている）、既定無効が正しいかは要検証',
+]

@@ -1,11 +1,11 @@
-//! 同梱するモデルの台帳（`TR-ALN-31`）。
+//! 同梱するモデルの台帳（`REQ-PK0Y62`）。
 //!
 //! > 出所 URL、ライセンス、学習データの出所とそのライセンス、必要な帰属表示、
 //! > 商用配布の可否を台帳として持ちライセンス表記に反映する。
 //!
 //! # 空欄を作らない
 //!
-//! `TR-ALN-31` が「未確認の項目を空欄にせず未確認と書く」と定めている。
+//! `REQ-PK0Y62` が「未確認の項目を空欄にせず未確認と書く」と定めている。
 //! [`CorpusStatus::Unverified`] と [`Commercial::Unverified`] がその「未確認」で、
 //! 黙って通さないための型。
 //!
@@ -23,7 +23,7 @@
 /// 台帳の原文。
 const MODELS_TOML: &str = include_str!("../resources/models.toml");
 
-/// 学習コーパスの状態（`TR-ALN-31`）。
+/// 学習コーパスの状態（`REQ-PK0Y62`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CorpusStatus {
     /// 条件に問題がない。
@@ -41,7 +41,7 @@ pub enum Commercial {
     Yes,
     /// 不可。
     No,
-    /// 未確認。空欄にしない（`TR-ALN-31`）。
+    /// 未確認。空欄にしない（`REQ-PK0Y62`）。
     Unverified,
 }
 
@@ -68,7 +68,7 @@ pub struct ModelEntry {
 }
 
 impl ModelEntry {
-    /// 判断記録が要るか（`TR-ALN-31`）。
+    /// 判断記録が要るか（`REQ-PK0Y62`）。
     #[must_use]
     pub const fn needs_judgement(&self) -> bool {
         matches!(
@@ -77,14 +77,14 @@ impl ModelEntry {
         )
     }
 
-    /// 帰属表示が要るか。CC BY 系は義務（`DEC-ALN-008`）。
+    /// 帰属表示が要るか。CC BY 系は義務（`DEC-5G2CEN`）。
     #[must_use]
     pub fn needs_attribution(&self) -> bool {
         self.license.starts_with("CC-BY")
     }
 }
 
-/// 台帳の不備（`TR-ALN-31`）。
+/// 台帳の不備（`REQ-PK0Y62`）。
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LedgerError {
     /// TOML として読めない。
@@ -123,7 +123,7 @@ impl koeru_failure::Failure for LedgerError {
 
 type Result<T> = std::result::Result<T, LedgerError>;
 
-/// 同梱するモデルの一覧（`TR-ALN-31`）。
+/// 同梱するモデルの一覧（`REQ-PK0Y62`）。
 ///
 /// # Errors
 ///
@@ -169,7 +169,7 @@ fn entry(t: &toml_edit::Table) -> Result<ModelEntry> {
     })
 }
 
-/// 台帳の規律を検査する（`TR-ALN-31`）。
+/// 台帳の規律を検査する（`REQ-PK0Y62`）。
 ///
 /// 判断記録の無い未確認モデルと、帰属表示の抜けを落とす。
 /// 試験から呼ぶことで、台帳へ行を足すときに規律が効く。
@@ -189,7 +189,7 @@ pub fn check(models: &[ModelEntry]) -> Result<()> {
     Ok(())
 }
 
-/// アプリ内のライセンス表記の本文（`TR-ALN-31`, `DEC-ALN-008`）。
+/// アプリ内のライセンス表記の本文（`REQ-PK0Y62`, `DEC-5G2CEN`）。
 ///
 /// CC BY 系は帰属表示・ライセンス・変更の明示を必ず含める。
 #[must_use]
@@ -233,7 +233,7 @@ mod tests {
         assert!(m.iter().any(|e| e.id == "mfa-japanese-acoustic"));
     }
 
-    /// 判断記録の無い未確認モデルを載せられない（`TR-ALN-31`）。
+    /// 判断記録の無い未確認モデルを載せられない（`REQ-PK0Y62`）。
     /// 台帳へ行を足すときに、この試験が規律になる。
     #[test]
     fn 台帳の規律を満たしている() {
@@ -250,10 +250,10 @@ mod tests {
             .expect("ある");
         assert_eq!(mfa.corpus_status, CorpusStatus::Restricted);
         assert!(mfa.needs_judgement());
-        assert_eq!(mfa.judgement, "DEC-ALN-012");
+        assert_eq!(mfa.judgement, "DEC-5RKQW3");
     }
 
-    /// 未確認を空欄にしない（`TR-ALN-31`）。
+    /// 未確認を空欄にしない（`REQ-PK0Y62`）。
     #[test]
     fn 未確認は未確認と書いてある() {
         let m = models().expect("読める");
@@ -266,7 +266,7 @@ mod tests {
         assert_eq!(julius.commercial_ok, Commercial::Unverified);
     }
 
-    /// CC BY 系は帰属表示が要る（`DEC-ALN-008`）。
+    /// CC BY 系は帰属表示が要る（`DEC-5G2CEN`）。
     #[test]
     fn cc_by_のモデルは帰属表示を持つ() {
         for m in models().expect("読める") {
@@ -296,13 +296,13 @@ mod tests {
         assert_eq!(check(&m), Err(LedgerError::MissingAttribution));
     }
 
-    /// ライセンス表記に帰属表示と学習データの条件が出る（`TR-ALN-31`）。
+    /// ライセンス表記に帰属表示と学習データの条件が出る（`REQ-PK0Y62`）。
     #[test]
     fn ライセンス表記に必要なものが出る() {
         let n = notice(&models().expect("読める"));
         assert!(n.contains("CC-BY-4.0"));
         assert!(n.contains("Montreal Forced Aligner"));
-        assert!(n.contains("DEC-ALN-012"));
+        assert!(n.contains("DEC-5RKQW3"));
         assert!(n.contains("再配布禁止・非商用限定が含まれる"));
     }
 

@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-KDPNQ7'
+title = '外部編集された oto.ini の検出と取り込み'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-DVG4ZR',
+  'REQ-P17Y7Y',
+]
+statement = '書き出し時に生成した oto.ini の内容ハッシュをリリースレコードに保存する（REQ-DVG4ZR）。書き出し済みパッケージを再度取り込む導線を提供する場合、ハッシュの不一致から外部ツールでの編集を検出し、差分を DB へ取り込むか破棄するかをユーザーが選べるようにする。取り込み時は符号化の判定（character.yaml の text_file_encoding、oto.ini の #Charset:、既定 shift_jis の順）と NFC 正規化を行う。'
+notes = [
+  '再取り込みを実装すると、取り込み側で扱う符号化・NFD・大小の異常系が一気に増える',
+]

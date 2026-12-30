@@ -1,8 +1,8 @@
 //! UTAU 互換 resampler。
 //!
-//! `worldline` が OpenUtau のコードで取れないため、自前で書く（`DEC-SYN-005`）。
-//! 仕様は `TR-SYN-08` が引数一式として定義済みで、同梱コアと外部エンジンが
-//! 同じ引数で呼ばれることが、試唱と配布の音を一致させる前提（`TR-SYN-35`）。
+//! `worldline` が OpenUtau のコードで取れないため、自前で書く（`DEC-4T4ESC`）。
+//! 仕様は `REQ-BP2GAA` が引数一式として定義済みで、同梱コアと外部エンジンが
+//! 同じ引数で呼ばれることが、試唱と配布の音を一致させる前提（`REQ-K9XWSQ`）。
 //!
 //! ## 工程
 //!
@@ -21,12 +21,12 @@
 use crate::world;
 use koeru_model::oto::Oto;
 
-/// resampler の入力（`TR-SYN-08` の引数一式）。
+/// resampler の入力（`REQ-BP2GAA` の引数一式）。
 ///
 /// 外部 resampler の呼び出し規約でもある。 同梱コアと同じ引数で呼ぶ。
 #[derive(Debug, Clone)]
 pub struct RenderRequest<'a> {
-    /// 素材。44100 Hz の倍精度配列（`TR-SYN-08`）。
+    /// 素材。44100 Hz の倍精度配列（`REQ-BP2GAA`）。
     pub samples: &'a [f64],
     pub sample_rate_hz: u32,
     /// 鳴らしたい音高（MIDI ノート番号）。収録音高ではない。
@@ -49,7 +49,7 @@ pub struct RenderRequest<'a> {
     pub tempo: f64,
     /// ピッチベンド列（セント）。目標音高からの差分。
     pub pitch_bend_cents: &'a [f64],
-    /// 素材の周波数表。無ければ `None`（`TR-SYN-08`）。
+    /// 素材の周波数表。無ければ `None`（`REQ-BP2GAA`）。
     /// 無い場合は合成コア側が F0 を推定する。
     pub frequency_table: Option<FrequencyTable<'a>>,
 }
@@ -71,7 +71,7 @@ pub struct FrequencyTable<'a> {
     ///
     /// 先頭は素材ファイルの先頭。 oto の offset ではない。
     pub f0: &'a [f64],
-    /// 格子の間隔（サンプル）。`.frq` は 256（`TR-PKG-05`）。
+    /// 格子の間隔（サンプル）。`.frq` は 256（`REQ-BZ2WHV`）。
     pub hop_samples: u32,
 }
 
@@ -89,7 +89,7 @@ pub enum RenderError {
     #[error("素材を読めない")]
     SourceUnavailable,
 
-    /// 素材がマスターの形式で無い（`TR-SYN-31`）。
+    /// 素材がマスターの形式で無い（`REQ-SZ9TQ7`）。
     ///
     /// 試唱のために変換して通さないので、ここで止まる。
     /// `RegionOutOfRange` に畳まないこと——畳むと「oto の切り出し範囲が
@@ -129,18 +129,18 @@ const SOURCE_F0_FLOOR_HZ: f64 = 55.0;
 /// 素材の F0 を探す上限（Hz）。
 const SOURCE_F0_CEIL_HZ: f64 = 1100.0;
 
-/// 試唱で固定する音色フラグ（`TR-SYN-09`）。
+/// 試唱で固定する音色フラグ（`REQ-4RV2WG`）。
 ///
 /// UI に出さない。 試唱は「自分の声が歌になる」を確かめる場であって、
 /// 音を作り込む場ではない。ここを触れるようにすると、
 /// 本人の声そのものではないものを聴いて判断することになる。
 ///
-/// 試唱の設定値を oto や配布パッケージへ書き込むこともしない（`TR-SYN-09`）。
+/// 試唱の設定値を oto や配布パッケージへ書き込むこともしない（`REQ-4RV2WG`）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PreviewFlags {
     /// 子音速度。100 が等倍。
     pub consonant_velocity: f64,
-    /// 音量（%）。試唱では既定に固定する（`TR-SYN-29`）。
+    /// 音量（%）。試唱では既定に固定する（`REQ-00R2P0`）。
     pub volume: f64,
     /// モジュレーション（%）。0 は目標 F0 へ完全に倒す。
     pub modulation: f64,
@@ -192,7 +192,7 @@ pub fn render(req: &RenderRequest<'_>) -> Result<Vec<f64>> {
     // 探索範囲は目標音高から作らない。 素材は別の音高で録られている
     // ——それを別の音高で鳴らすのが resampler の役目なので、目標から範囲を引くと
     // 素材の基本周波数が範囲外に落ちる。実際に踏んだ。
-    // 歌声の音域を広く取る。周波数表があれば、そもそも推定しない（`TR-SYN-08`）。
+    // 歌声の音域を広く取る。周波数表があれば、そもそも推定しない（`REQ-BP2GAA`）。
     let (src_f0, time_axis) = match req.frequency_table {
         None => world::estimate_f0(
             region,
@@ -202,7 +202,7 @@ pub fn render(req: &RenderRequest<'_>) -> Result<Vec<f64>> {
             SOURCE_F0_CEIL_HZ,
             frame_ms,
         ),
-        // 周波数表があれば推定を省く（`TR-SYN-08`）。録音時に作ってある（`TR-SYN-21`）。
+        // 周波数表があれば推定を省く（`REQ-BP2GAA`）。録音時に作ってある（`REQ-FR0HET`）。
         // ただし格子も範囲も違うので、載せ替える（下の `resample_table`）。
         Some(t) => resample_table(&t, req.oto.offset_ms, region.len(), fs, frame_ms),
     };
@@ -277,11 +277,11 @@ pub fn render(req: &RenderRequest<'_>) -> Result<Vec<f64>> {
     Ok(y)
 }
 
-/// 周波数表を、切り出した区間の 5ms 格子へ載せ替える（`TR-SYN-08`, `TR-PKG-05`）。
+/// 周波数表を、切り出した区間の 5ms 格子へ載せ替える（`REQ-BP2GAA`, `REQ-BZ2WHV`）。
 ///
 /// # なぜ要るか
 ///
-/// `.frq` は ファイル全体を hop=256 サンプルの格子で持つ（`TR-PKG-05`）。
+/// `.frq` は ファイル全体を hop=256 サンプルの格子で持つ（`REQ-BZ2WHV`）。
 /// 44100 Hz では 5.805ms なので、5ms の格子とは1フレームあたり 16% ずれる。
 /// さらに先頭が違う——表はファイルの先頭から、区間は `offset_ms` から始まる。
 ///
@@ -383,7 +383,7 @@ mod tests {
 
     /// 素材の切り出し位置を、導出規約を通さずに直に置く。
     ///
-    /// `koeru-align` の `derive_cv` を呼ばない（`DEC-ALN-009` で crate が分かれた）。
+    /// `koeru-align` の `derive_cv` を呼ばない（`DEC-Q3ZEZM` で crate が分かれた）。
     /// resampler の試験は「この5値ならこう鳴る」を見るもので、
     /// 規約が変わるたびに落ちてはいけない。
     const fn oto(preutterance_ms: f64, usable_ms: f64) -> Oto {
@@ -498,7 +498,7 @@ mod tests {
         assert!(hi_hz > lo_hz * 1.8, "1オクターブぶん離れていること");
     }
 
-    /// 試唱のフラグは既定に固定する（`TR-SYN-09`）。
+    /// 試唱のフラグは既定に固定する（`REQ-4RV2WG`）。
     ///
     /// ここが動くと、聴いているのが本人の声そのものではなくなる。
     #[test]
@@ -569,7 +569,7 @@ mod tests {
         assert!((ph / pf - 0.5).abs() < 0.01, "半分になる: {:.3}", ph / pf);
     }
 
-    /// 周波数表があれば推定を省く（`TR-SYN-08`）。
+    /// 周波数表があれば推定を省く（`REQ-BP2GAA`）。
     #[test]
     fn 周波数表を渡すと推定を省く() {
         let src = voiced(220.0, 0.5, 44_100);

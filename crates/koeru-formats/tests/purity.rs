@@ -1,4 +1,4 @@
-//! `koeru-formats` がファイルにも方針にも触らないことを確かめる（`DEC-PLT-034`）。
+//! `koeru-formats` がファイルにも方針にも触らないことを確かめる（`DEC-PN82FW`）。
 //!
 //! 型では言えない。 `std::fs` を1行足しても組み立ては通り、構文の試験も通る。
 //! 呼び出し側がファイルを読んで渡す形が崩れると、同じ構文を GraphQL や WASM から
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// （`diesel`）・Tauri・GraphQL は外側の crate が持つ。
 ///
 /// `koeru-model` は UST / USTX が組む `Song` の型のためにも引く。 `yaml_serde` は USTX の
-/// 構文を読むためだけで、`DEC-RCL-012` が理由を持つ。
+/// 構文を読むためだけで、`DEC-A57FF2` が理由を持つ。
 const DEPENDENCIES_ALLOWED: [&str; 8] = [
     "encoding_rs",
     "koeru-failure",
@@ -30,7 +30,7 @@ const DEPENDENCIES_ALLOWED: [&str; 8] = [
 /// 受け取るのはバイト列・文字列、または呼び出し側が開いた `Read` / `Write` / `Seek`。
 /// `std::io` の trait と `std::io::Error` は通す（WAV と ZIP が使う）。 開く口（`std::fs`）
 /// と、標準入出力（`std::io::std…`）は通さない。 `std::path` は名前の綴りを組み替えるだけ
-/// なので通す（WAV 名から `.frq` 名を作る、`TR-PKG-05`）。
+/// なので通す（WAV 名から `.frq` 名を作る、`REQ-BZ2WHV`）。
 const STD_FORBIDDEN: [&str; 8] = [
     "std::fs",
     "std::io::std",
@@ -87,7 +87,7 @@ fn 組み立ての手順を持たない() {
     assert!(!crate_dir().join("build.rs").exists());
 }
 
-/// 検査そのものを検査する（`DEC-PLT-039`）。 読み方が壊れると、上の検査は黙って通る。
+/// 検査そのものを検査する（`DEC-60V7MK`）。 読み方が壊れると、上の検査は黙って通る。
 #[test]
 fn 依存とソースの読み方が壊れていない() {
     let manifest = "[package]\nname = \"x\"\n\n[dependencies]\n# 注記\nencoding_rs.workspace = true\nkoeru-failure = { path = \"../koeru-failure\" }\n\n[dev-dependencies]\nzip = \"1\"\n\n[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\n";

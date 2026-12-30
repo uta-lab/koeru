@@ -1,9 +1,9 @@
-//! 録音1回の保存の手順のうち、ファイルを見る側（`TR-REC-28`、`project-storage.fsl`）。
+//! 録音1回の保存の手順のうち、ファイルを見る側（`REQ-SBRJ8T`、`project-storage.fsl`）。
 //!
 //! 台帳の側の手は [`crate::db::intent`] にある。 WAV を書くのは `koeru-audio` で、
 //! ここは書く場所を決めることと、落ちたあとに残ったものを見て予定へ印を付けることだけを持つ。
 //!
-//! **自動で直さない**（`TR-REC-31` の「不整合は提示して自動修復しない」）。 孤児を採ることも
+//! **自動で直さない**（`REQ-BH5TQ4` の「不整合は提示して自動修復しない」）。 孤児を採ることも
 //! 消すこともしない。 印を付けるのは、落ちたときに録音に使っていた予定だけで、
 //! ファイルを持たないものは放棄の印を付けて残す（`project-storage.fsl` の ASSUME-8）。
 
@@ -153,7 +153,7 @@ pub fn settle(
     Ok(Some(mark))
 }
 
-/// 台帳に載っていない確定済みの WAV（`REQ-REC-006` の孤児）。
+/// 台帳に載っていない確定済みの WAV（`OBL-1Z8DAG` の孤児）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Orphan {
     /// プロジェクトの根からの相対パス。
@@ -164,7 +164,7 @@ pub struct Orphan {
     pub intent: Option<CaptureIntent>,
 }
 
-/// 起動時の検証の結果（`TR-REC-28`、`TR-REC-31`）。 提示するためのもので、何も直していない。
+/// 起動時の検証の結果（`REQ-SBRJ8T`、`REQ-BH5TQ4`）。 提示するためのもので、何も直していない。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Report {
     /// 本人に採るか捨てるかを選ばせるもの。
@@ -175,7 +175,7 @@ pub struct Report {
     pub abandoned: usize,
 }
 
-/// 開いたときに、落ちたあとに残ったものを見て回る（`TR-REC-28`、`TR-REC-31`）。
+/// 開いたときに、落ちたあとに残ったものを見て回る（`REQ-SBRJ8T`、`REQ-BH5TQ4`）。
 ///
 /// 1. 落ちたときに録音に使っていた予定に、場所を見て印を付ける（[`settle`]）
 /// 2. `audio_dir` の下で台帳に載っていない WAV を集め、同じ場所を持つ予定と突き合わせる

@@ -38,7 +38,7 @@ export const つくったものがある: Story = {
     ]);
   },
   play: async ({ canvasElement }) => {
-    // 場所は出さない（`TR-PKG-45`）。名前だけを出し、置き場所は的で開かせる。
+    // 場所は出さない（`REQ-KW0AR4`）。名前だけを出し、置き場所は的で開かせる。
     await expect(canvasElement.textContent).not.toContain("/");
     await expect(canvasElement.querySelectorAll("button").length).toBe(2);
     // 本人が付けた札を出す。空なら、空だと言う。

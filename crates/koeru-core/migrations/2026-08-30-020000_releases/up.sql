@@ -1,4 +1,4 @@
--- 書き出し単位のバージョン管理（TR-PKG-44）。
+-- 書き出し単位のバージョン管理（REQ-DVG4ZR）。
 --
 -- **リリースレコードは不変。** 書き換えられると「このバージョンで配ったもの」が
 -- 後から変わり、受け手の手元にあるパッケージと突き合わせられなくなる。
@@ -17,7 +17,7 @@ CREATE TABLE releases (
   validation   TEXT    NOT NULL,
 
   -- 生成した oto.ini の内容ハッシュ（SHA-256、小文字16進）。
-  -- 外部ツールでの編集をここから検出する（TR-PKG-48）。
+  -- 外部ツールでの編集をここから検出する（REQ-KDPNQ7）。
   oto_hash     TEXT    NOT NULL,
   -- 規約本文のハッシュ。同上。
   terms_hash   TEXT    NOT NULL,
@@ -29,7 +29,7 @@ CREATE TABLE releases (
 
 CREATE UNIQUE INDEX releases_archive_name ON releases (archive_name);
 
--- 過去のリリースを書き換えない・消さない（TR-PKG-44）。
+-- 過去のリリースを書き換えない・消さない（REQ-DVG4ZR）。
 CREATE TRIGGER releases_reject_update
 BEFORE UPDATE ON releases
 BEGIN

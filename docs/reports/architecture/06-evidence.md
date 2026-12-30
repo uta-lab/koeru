@@ -14,32 +14,32 @@ GitHub 接続経由で仕様、登録簿、コード、PR metadata・review、CI
 
 | ID | 読んだ場所 / 固定点 | 設計に使う事実・留保 |
 |---|---|---|
-| R01 | `AGENTS.md`、`meta/README.md`、`specs/README.md`、README、product vision | FSL は形式契約、meta は技術要件・決定・質問・evidence・budget・profile、Markdown は意図説明。生成文書を手で変更しない。Skill は既に5つ、`.agents/skills` が実体。 |
+| R01 | `AGENTS.md`、`meta/README.md`、`meta/specs/README.md`、README、product vision | FSL は形式契約、meta は技術要件・決定・質問・evidence・budget・profile、Markdown は意図説明。生成文書を手で変更しない。Skill は既に5つ、`.agents/skills` が実体。 |
 | R02 | PR #16 metadata、changed filenames、review threads、head `af9a808…` | 方式・多音階・曲取り込み・境界保存を同時に拡張。36 commits / 171 files。作者のチェックボックスは実行証明と同一視しない。 |
 | R03 | `Cargo.toml`、各 `crates/koeru-{core,audio,align,synth,package,app}/Cargo.toml` | 6 production crates と xtask。core に Diesel/SQLite・ZIP・YAML、package に audio/align 依存。crate 名は純粋性を保証しない。 |
-| R04 | `crates/koeru-app/src/commands.rs` 1–115、`studio.rs` の構成・open/finish | `AppState` は `Mutex<Studio>`。envelope/pending は長い確定操作を避けるため別 handle。command の async 指定だけでは業務操作の並列性は得られない。 |
+| R04 | `crates/koeru-app/src/commands.rs` 1–115、`studio.rs` の構成・open/finish（分割後の open は `studio/project.rs`、finish は `studio/recording.rs`） | `AppState` は `Mutex<Studio>`。envelope/pending は長い確定操作を避けるため別 handle。command の async 指定だけでは業務操作の並列性は得られない。 |
 | R05 | `crates/koeru-core/src/db.rs` 230–412、PR16 comment `4069534096` | 既存全行から tone 別 alias の claimed set を作り、新しい repacked row で重複 alias を保存しない。候補寄与と出力一意性を同じ所有権に押し込めている。コードとレビューを照合した静的 finding。 |
-| R06 | `crates/koeru-app/src/studio.rs` 1980–2445、特に2090–2180 | WAV の後に take を DB commit し、その後 F0/analysis/frq/alignment/oto が続く。後半失敗を「録音全体失敗」と返すと durable outcome が曖昧になる。 |
+| R06 | `crates/koeru-app/src/studio.rs` の `finish_take`（分割後は `studio/recording.rs` の `finish_take` と `finish_capture`） | WAV の後に take を DB commit し、その後 F0/analysis/frq/alignment/oto が続く。後半失敗を「録音全体失敗」と返すと durable outcome が曖昧になる。 |
 | R07 | `crates/koeru-app/src/workers.rs` 1–220 | unbounded BinaryHeap、単一実行 thread、Box<FnOnce>、global cancel flag、Drop join。優先順位は明示されているが running native work の強制中断ではない。 |
 | R08 | `crates/koeru-app/ui/src/lib/queries.ts` 1–250、`ipc.ts`、`use-recorder.ts`、voice screen | project ID 付き cache key と、project 引数なしの backend API が共存。`openProjectQuery` が open/session mutation を query として実行。gcTime=0 は causality の保証ではない。 |
 | R09 | `crates/koeru-core/src/project.rs` 430–560、`db.rs` WAL open | snapshot と derive は DB 本体を `fs::copy`。derive の音声 copy は直下の file のみ。WAL snapshot の一貫性、nested tone assets、途中生成物の扱いを再設計する必要。全 snapshot が実際に壊れたという実測ではない。 |
-| R10 | `crates/koeru-audio/src/wav.rs`、`specs/design/project-storage.fsl` | WAV は part→sync→rename→DB。ディレクトリ同期等を実際の durable contract に含める必要。FSL は orphan を本人が採用/破棄するまで保存し、自動修復しない。 |
+| R10 | `crates/koeru-audio/src/wav.rs`、`meta/specs/design/project-storage.fsl` | WAV は part→sync→rename→DB。ディレクトリ同期等を実際の durable contract に含める必要。FSL は orphan を本人が採用/破棄するまで保存し、自動修復しない。 |
 | R11 | `crates/koeru-audio/src/ring.rs` 1–225 | SPSC preallocation/atomic/drop counters は意図的。Producer/Consumer が自動 Sync、push/pop が &self であり、safe caller が複数 producer/consumer を作れて unsafe proof の前提を破れる。API soundness の静的 finding、race は今回未実行。 |
 | R12 | `crates/koeru-app/src/pump.rs` 1–260、`audio/backend/macos/capture.rs` | native rate を44100へ一度変換、preroll/tail を sample clock で管理。envelope・clip count は非RT側で集計。capture callback は preallocated scratch と atomics。 |
 | R13 | `audio/backend/macos/playback.rs` 1–205、320–end | writer が RwLock<Vec> を拡張し callback が try_read。待機はしないが、競合時に無音を出し starved を増やす。既再生 sample も Vec に残る。 |
 | R14 | `crates/koeru-app/src/error.rs` | AppError は kind/message。送信可能 kind と同端末表示 message は既に区別されている。一方 source chain と caller action は折り畳まれる。 |
-| R15 | `meta/requirements/editor.toml`、`meta/profiles/PROFILE-M6.toml` | absolute sample model、per-boundary provenance/confirmation、reversible commands、invalid numeric/import drafts、manual protection、non-destructive import、外部変更監視、bounded charts/undo。一括編集は12種に加えて13番目の条件選択＋制限されたフィールド式が記載されている。任意コード scripting とは別。 |
+| R15 | `meta/profiles/PROFILE-M6.toml` が挙げる `meta/knowledge/requirements/REQ-*`（原音設定エディタ） | absolute sample model、per-boundary provenance/confirmation、reversible commands、invalid numeric/import drafts、manual protection、non-destructive import、外部変更監視、bounded charts/undo。一括編集は12種に加えて13番目の条件選択＋制限されたフィールド式が記載されている。任意コード scripting とは別。 |
 | R16 | `meta/profiles/PROFILE-M7.toml`、platform requirements | 3 OS 配布・署名・自動更新・accessibility・performance・利用計測。profile が planned であることと実装済みを区別。 |
-| R17 | `meta/decisions/DEC-TEL-001.toml`、`meta/questions/Q-TEL-001.toml`、`specs/requirements/telemetry-consent.fsl` | accepted は既定オフ、SaaS、self-hosted server なし。local logs は consent と独立。telemetry/crash report は別同意、application scope、最初の録音後に訊く。SaaS 未選定は M7 blocker。 |
+| R17 | `meta/knowledge/decisions/DEC-SX20K7.toml`、`meta/knowledge/questions/Q-993ARZ.toml`、`meta/specs/requirements/telemetry-consent.fsl` | accepted は既定オフ、SaaS、self-hosted server なし。local logs は consent と独立。telemetry/crash report は別同意、application scope、最初の録音後に訊く。SaaS 未選定は M7 blocker。 |
 | R18 | `meta/budgets/BUDGET-MEMORY-001.toml`、`BUDGET-LATENCY-001.toml`、`SCALE-REF-001.toml` | peak1500MB、editor chart416MB/undo200MB 等は allocation で未実測。30s 初回試唱枠。latency に旧 miniaudio と古い align 見積もりが残る。数値の存在≠実証。 |
 | R19 | PR #3 description / review context | 0 tests green、CSS 未適用 axe、空 parent tsc、await 漏れ、trace scanner 漏れ、DEC ID 上書き、Suspense waterfall が記録される。修正済みの教訓を現在のバグ件数に加算しない。 |
 | R20 | PR #7 reviews: `4039646788`、`4039646791`、`4039646797`、retake flow 指摘 | aggregate score を偽の成分に復元、confirmed pins の read omission、historical take 表示に対して adopted take を mutation。レビュー時点の問題。全項目の現 head 再実行はしていない。 |
-| R21 | `meta/evidence/EVID-ALN-001.toml`、`align/tests/alignment_on_real_audio.rs` | CMVN variance normalization は synthetic structural tests 全通過のまま実音声を壊した記録。real-audio harness は macOS cfg、env/model 未設定で return。IoU sanity は境界精度ラベル評価ではない。 |
+| R21 | `meta/knowledge/evidence/EVID-Q7BSV7.toml`、`align/tests/alignment_on_real_audio.rs` | CMVN variance normalization は synthetic structural tests 全通過のまま実音声を壊した記録。real-audio harness は macOS cfg、env/model 未設定で return。IoU sanity は境界精度ラベル評価ではない。 |
 | R22 | `.github/workflows/ci.yml`、`release-gate.yml`、UI package/config、binding/offline tests | FSL/meta/generation/license/unsupported backend/Storybook guards。UI step 名 vp check だが実体は `bun run check:ci`。名前だけから story 未実行と判定しない。 |
 | R23 | CI run `35699288861`、Ubuntu job `106653212184` log | Sep22 の最新調査 run は failure。Ubuntu で offline trace whitelist test が packaging の `findings` field に反応。safe 件数であり内容漏洩そのものではない。cargo は途中で止まるため後続 crate 合格を推測しない。 |
 | R24 | CI phonemizer-parity job、PR16 旧 parity 指摘 | stable/alpha の固定 release/hash、方式ごとの3 voicebanks を使う。以前の「方式別でない」指摘は現コードでは修正された教訓として扱う。 |
 | R25 | PR16 custom presamp discussion `4066610267` / author `4066793493` | 外部 rules 変更時の detect/confirm/restrict/reindex の挙動は product decision を要する。architecture が黙って auto-reindex を選ばない。 |
-| R26 | `specs/requirements/editor-constraints.fsl` | 11制約をviolation booleanへ抽象化し、3msはモデル対象外、historyはfinite abstraction。modeが許可operationへ影響するためnormal/advancedは純React view stateではない。 |
+| R26 | `meta/specs/requirements/editor-constraints.fsl` | 11制約をviolation booleanへ抽象化し、3msはモデル対象外、historyはfinite abstraction。modeが許可operationへ影響するためnormal/advancedは純React view stateではない。 |
 
 固定 permalink の書式: `https://github.com/uta-lab/koeru/blob/af9a808bff296f35b38bb4049c2ffc43788bfe33/<path>`。main 固有の履歴は `fb331897f41166a3ec1a2a5c440ff38f773d00b6` を使う。
 

@@ -1,6 +1,6 @@
 schema = 'test-portfolio'
 
-# cargo の試験 binary の登録（`DEC-PLT-039`）。 欄の意味は `meta/README.md` の「試験の登録」。
+# cargo の試験 binary の登録（`DEC-60V7MK`）。 欄の意味は `meta/README.md` の「試験の登録」。
 #
 # `min_cases` は、件数を求めるどの環境でも下回らない数にしてある。 書いていない OS の席では
 # macOS の backend と Kaldi の試験が cfg で外れるので、lib の床はそちらの件数で決まる。
@@ -24,7 +24,7 @@ package = 'koeru-model'
 target = 'purity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['DEC-PLT-034']
+contracts = ['DEC-PN82FW']
 
 # ## koeru-formats
 
@@ -45,7 +45,7 @@ package = 'koeru-formats'
 target = 'purity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['DEC-PLT-034']
+contracts = ['DEC-PN82FW']
 
 [[suite]]
 id = 'SUITE-FMT-003'
@@ -55,7 +55,7 @@ package = 'koeru-formats'
 target = 'oto_ini_lossless'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 13
-contracts = ['TR-EDT-39', 'TR-EDT-38', 'TR-EDT-41']
+contracts = ['REQ-HAKV06', 'REQ-HE7ZJ4', 'REQ-E87SAD']
 
 # ## koeru-core
 
@@ -76,7 +76,7 @@ package = 'koeru-core'
 target = 'phonemizer_parity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 3
-contracts = ['TR-SYN-12', 'TR-SYN-36', 'DEC-SYN-010']
+contracts = ['REQ-AQPB3Q', 'REQ-7JKQW6', 'DEC-34S7W5']
 
 [[suite]]
 id = 'SUITE-CORE-003'
@@ -86,7 +86,7 @@ package = 'koeru-core'
 target = 'capture_storage'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 5
-contracts = ['DEC-REC-010', 'DEC-REC-004', 'TR-REC-28', 'DEC-PLT-035']
+contracts = ['DEC-D5XY1C', 'DEC-HJJJT1', 'REQ-SBRJ8T', 'DEC-NWRM7M']
 
 [[suite]]
 id = 'SUITE-CORE-004'
@@ -96,7 +96,7 @@ package = 'koeru-core'
 target = 'ledger_migration'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 22
-contracts = ['DEC-PLT-041', 'DEC-PKG-017', 'DEC-PLT-043', 'DEC-RCL-018', 'DEC-PKG-018']
+contracts = ['DEC-32RA06', 'DEC-V5BG41', 'DEC-N1VRYK', 'DEC-SN979J', 'DEC-XA52CJ']
 
 [[suite]]
 id = 'SUITE-CORE-005'
@@ -106,7 +106,7 @@ package = 'koeru-core'
 target = 'read_snapshot'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 9
-contracts = ['DEC-PLT-043', 'DEC-PLT-035', 'DEC-PLT-041']
+contracts = ['DEC-N1VRYK', 'DEC-NWRM7M', 'DEC-32RA06']
 
 # ## koeru-audio
 
@@ -118,7 +118,7 @@ package = 'koeru-audio'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 68
-contracts = ['DEC-REC-007', 'TR-REC-40']
+contracts = ['DEC-4D16GJ', 'REQ-9PAPR3']
 
 [[suite]]
 id = 'SUITE-AUDIO-002'
@@ -130,7 +130,7 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 0
 manual = 2
-contracts = ['DEC-REC-001']
+contracts = ['DEC-8AYKHJ']
 
 [[suite]]
 id = 'SUITE-AUDIO-003'
@@ -142,7 +142,7 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 0
 manual = 1
-contracts = ['DEC-REC-001', 'DEC-REC-004']
+contracts = ['DEC-8AYKHJ', 'DEC-HJJJT1']
 
 [[suite]]
 id = 'SUITE-AUDIO-004'
@@ -152,7 +152,7 @@ package = 'koeru-audio'
 target = 'doc'
 platforms = ['macos', 'linux']
 min_cases = 7
-contracts = ['DEC-REC-007']
+contracts = ['DEC-4D16GJ']
 
 # ## koeru-align
 
@@ -175,7 +175,7 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 0
 manual = 1
-contracts = ['EVID-ALN-001', 'DEC-ALN-007']
+contracts = ['EVID-Q7BSV7', 'DEC-H54VHF']
 
 [[suite]]
 id = 'SUITE-ALIGN-003'
@@ -186,7 +186,7 @@ target = 'kaldi_build'
 platforms = ['macos']
 backends = ['native']
 min_cases = 1
-contracts = ['DEC-ALN-012', 'EVID-ALN-001']
+contracts = ['DEC-M49HDJ', 'EVID-Q7BSV7']
 
 [[suite]]
 id = 'SUITE-ALIGN-004'
@@ -196,7 +196,7 @@ package = 'koeru-align'
 target = 'multi_mora_row'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['TR-ALN-11', 'TR-RCL-03', 'DEC-ALN-013']
+contracts = ['REQ-FJ1VPQ', 'REQ-QX54CN', 'DEC-5X407T']
 
 [[suite]]
 id = 'SUITE-ALIGN-005'
@@ -206,7 +206,7 @@ package = 'koeru-align'
 target = 'runtime_boundary'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 5
-contracts = ['TR-ALN-01', 'TR-ALN-05', 'DEC-ALN-008']
+contracts = ['REQ-VX9NCN', 'REQ-BD6SHY', 'DEC-5G2CEN']
 
 [[suite]]
 id = 'SUITE-ALIGN-006'
@@ -216,7 +216,7 @@ package = 'koeru-align'
 target = 'purity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['DEC-PLT-034']
+contracts = ['DEC-PN82FW']
 
 # ## koeru-synth
 
@@ -237,7 +237,7 @@ package = 'koeru-synth'
 target = 'frequency_table_grid'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 2
-contracts = ['TR-PKG-05', 'TR-SYN-08', 'DEC-SYN-008']
+contracts = ['REQ-BZ2WHV', 'REQ-BP2GAA', 'DEC-5RXFBS']
 
 [[suite]]
 id = 'SUITE-SYNTH-003'
@@ -248,7 +248,7 @@ target = 'preview_on_real_audio'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 0
 manual = 1
-contracts = ['TR-SYN-02', 'DEC-SYN-008']
+contracts = ['REQ-0QA9JC', 'DEC-5RXFBS']
 
 [[suite]]
 id = 'SUITE-SYNTH-004'
@@ -258,7 +258,7 @@ package = 'koeru-synth'
 target = 'purity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['DEC-PLT-034']
+contracts = ['DEC-PN82FW']
 
 # ## koeru-package
 
@@ -279,7 +279,7 @@ package = 'koeru-package'
 target = 'purity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['DEC-PLT-034']
+contracts = ['DEC-PN82FW']
 
 # ## koeru-failure
 
@@ -291,19 +291,19 @@ package = 'koeru-failure'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 3
-contracts = ['DEC-PLT-038']
+contracts = ['DEC-F4THVT']
 
 # ## koeru-runtime
 
 [[suite]]
 id = 'SUITE-RUNTIME-001'
-title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力）'
+title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力、同意の保存と受領証）'
 runner = 'cargo'
 package = 'koeru-runtime'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 71
-contracts = ['DEC-PLT-044', 'DEC-PLT-038', 'TR-PKG-44', 'TR-PKG-52']
+min_cases = 78
+contracts = ['DEC-J1GMM7', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-DVG4ZR', 'REQ-ZPR57G', 'REQ-3QBQDJ']
 
 [[suite]]
 id = 'SUITE-RUNTIME-002'
@@ -313,7 +313,7 @@ package = 'koeru-runtime'
 target = 'read_session'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 11
-contracts = ['DEC-PLT-044', 'DEC-PLT-043', 'DEC-PLT-034', 'DEC-RCL-018']
+contracts = ['DEC-J1GMM7', 'DEC-N1VRYK', 'DEC-PN82FW', 'DEC-SN979J']
 
 [[suite]]
 id = 'SUITE-RUNTIME-003'
@@ -323,7 +323,7 @@ package = 'koeru-runtime'
 target = 'purity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 2
-contracts = ['DEC-PLT-034']
+contracts = ['DEC-PN82FW']
 
 [[suite]]
 id = 'SUITE-RUNTIME-004'
@@ -333,7 +333,7 @@ package = 'koeru-runtime'
 target = 'jobs'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 47
-contracts = ['DEC-PLT-047', 'DEC-PLT-051', 'DEC-PLT-034']
+contracts = ['DEC-BB77KC', 'DEC-9A08DR', 'DEC-PN82FW']
 
 [[suite]]
 id = 'SUITE-RUNTIME-005'
@@ -343,7 +343,39 @@ package = 'koeru-runtime'
 target = 'importing'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 11
-contracts = ['DEC-PLT-054', 'DEC-PLT-035', 'DEC-PLT-038', 'TR-RCL-12']
+contracts = ['DEC-BGMMZ0', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-HY9FJS']
+
+# ## koeru-graphql
+
+[[suite]]
+id = 'SUITE-GQL-001'
+title = 'koeru-graphql の unit 試験（実行を許す operation の一覧の読み方、変数の形、想定外の失敗に付ける確定の状態）'
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 7
+contracts = ['DEC-NWRM7M', 'DEC-F4THVT']
+
+[[suite]]
+id = 'SUITE-GQL-002'
+title = '実行時の SDL が canonical SDL から未実装の一覧を引いた残りと一致し、画面の operation が実行時の schema で通る'
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'contract'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 6
+contracts = ['DEC-NWRM7M', 'DEC-TNRJ1G', 'DEC-4X2A9Q']
+
+[[suite]]
+id = 'SUITE-GQL-003'
+title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation）'
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'execute'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 12
+contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS']
 
 # ## koeru-app
 
@@ -364,7 +396,7 @@ package = 'koeru-app'
 target = 'bindings'
 platforms = ['macos', 'linux']
 min_cases = 1
-contracts = ['DEC-PLT-035']
+contracts = ['DEC-NWRM7M']
 
 [[suite]]
 id = 'SUITE-APP-003'
@@ -374,7 +406,7 @@ package = 'koeru-app'
 target = 'confidence_path'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['TR-ALN-24', 'TR-ALN-25', 'TR-ALN-26']
+contracts = ['REQ-K17FQ5', 'REQ-585TAP', 'REQ-2MGP75']
 
 [[suite]]
 id = 'SUITE-APP-004'
@@ -385,7 +417,7 @@ target = 'export_package'
 platforms = ['macos']
 backends = ['native']
 min_cases = 16
-contracts = ['TR-PKG-49', 'TR-PKG-44', 'TR-PKG-52', 'DEC-PKG-018', 'TR-PKG-58', 'TR-PKG-59', 'TR-PKG-60', 'TR-PKG-61']
+contracts = ['REQ-PE3VX3', 'REQ-DVG4ZR', 'REQ-ZPR57G', 'DEC-XA52CJ', 'REQ-J4D5M9', 'REQ-VN9RZ3', 'REQ-X1F7AX', 'REQ-F0PM6D']
 
 [[suite]]
 id = 'SUITE-APP-005'
@@ -395,7 +427,7 @@ package = 'koeru-app'
 target = 'failures'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 3
-contracts = ['DEC-PLT-038']
+contracts = ['DEC-F4THVT']
 
 [[suite]]
 id = 'SUITE-APP-006'
@@ -407,7 +439,7 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 1
 manual = 1
-contracts = ['TR-REC-14', 'TR-REC-15']
+contracts = ['REQ-XT9T78', 'REQ-8MDQTW']
 
 [[suite]]
 id = 'SUITE-APP-007'
@@ -419,7 +451,7 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 2
 manual = 1
-contracts = ['TR-REC-24', 'INV-REC-105']
+contracts = ['REQ-6BHMK8', 'INV-05B33B']
 
 [[suite]]
 id = 'SUITE-APP-008'
@@ -430,7 +462,7 @@ target = 'import_song'
 platforms = ['macos']
 backends = ['native']
 min_cases = 10
-contracts = ['TR-RCL-12', 'TR-RCL-16']
+contracts = ['REQ-HY9FJS', 'REQ-3C7JZY']
 
 [[suite]]
 id = 'SUITE-APP-009'
@@ -440,7 +472,7 @@ package = 'koeru-app'
 target = 'live_envelope'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 5
-contracts = ['TR-REC-43']
+contracts = ['REQ-H6C037']
 
 [[suite]]
 id = 'SUITE-APP-010'
@@ -450,7 +482,7 @@ package = 'koeru-app'
 target = 'master_is_44100'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 2
-contracts = ['TR-REC-01', 'TR-REC-02', 'DEC-REC-006']
+contracts = ['REQ-988SS4', 'REQ-GV2THK', 'DEC-XW9FX7']
 
 [[suite]]
 id = 'SUITE-APP-011'
@@ -461,7 +493,7 @@ target = 'methods'
 platforms = ['macos']
 backends = ['native']
 min_cases = 17
-contracts = ['TR-RCL-01', 'TR-RCL-26', 'TR-REC-36']
+contracts = ['REQ-QSVF0D', 'REQ-M5YW6F', 'REQ-8KSMYN']
 
 [[suite]]
 id = 'SUITE-APP-012'
@@ -471,7 +503,7 @@ package = 'koeru-app'
 target = 'offline'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 9
-contracts = ['TR-SYN-01', 'TR-SYN-32', 'TR-PLT-20', 'TR-PKG-53']
+contracts = ['REQ-Q7K7RG', 'REQ-2EM14Y', 'REQ-3WGS3C', 'REQ-J62SV0']
 
 [[suite]]
 id = 'SUITE-APP-013'
@@ -483,7 +515,7 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 2
 manual = 1
-contracts = ['DEC-REC-001']
+contracts = ['DEC-8AYKHJ']
 
 [[suite]]
 id = 'SUITE-APP-014'
@@ -504,7 +536,7 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 7
 manual = 1
-contracts = ['TR-REC-04', 'REQ-REC-109', 'INV-REC-101', 'DEC-REC-011']
+contracts = ['REQ-6N8YEM', 'OBL-EJS1H4', 'INV-AQ1W32', 'DEC-7E2BE7']
 
 [[suite]]
 id = 'SUITE-APP-016'
@@ -515,7 +547,7 @@ target = 'project_lifecycle'
 platforms = ['macos']
 backends = ['native']
 min_cases = 7
-contracts = ['DEC-PLT-034', 'DEC-PLT-044']
+contracts = ['DEC-PN82FW', 'DEC-J1GMM7']
 
 [[suite]]
 id = 'SUITE-APP-017'
@@ -526,7 +558,7 @@ target = 'analysis_jobs'
 platforms = ['macos']
 backends = ['native']
 min_cases = 8
-contracts = ['DEC-PLT-047', 'DEC-PLT-034', 'DEC-PLT-038', 'TR-SYN-33']
+contracts = ['DEC-BB77KC', 'DEC-PN82FW', 'DEC-F4THVT', 'REQ-JB00FB']
 
 [[suite]]
 id = 'SUITE-APP-018'
@@ -537,7 +569,7 @@ target = 'subbanks'
 platforms = ['macos']
 backends = ['native']
 min_cases = 6
-contracts = ['DEC-RCL-018', 'TR-RCL-28', 'TR-RCL-29', 'TR-RCL-30', 'TR-RCL-31', 'TR-REC-30', 'TR-SYN-19']
+contracts = ['DEC-SN979J', 'REQ-TWR4K4', 'REQ-H6WX9Q', 'REQ-8HS7D5', 'REQ-9TS7B7', 'REQ-RJ3JMN', 'REQ-H7KYYF']
 
 [[suite]]
 id = 'SUITE-APP-019'
@@ -548,7 +580,28 @@ target = 'mixed_methods'
 platforms = ['macos']
 backends = ['native']
 min_cases = 7
-contracts = ['DEC-RCL-018', 'TR-PKG-04', 'TR-PKG-19', 'TR-PKG-29', 'TR-RCL-20', 'TR-SYN-12']
+contracts = ['DEC-SN979J', 'REQ-49912V', 'REQ-NG55S8', 'REQ-Z3XAW6', 'REQ-MH6FCN', 'REQ-AQPB3Q']
+
+[[suite]]
+id = 'SUITE-APP-020'
+title = 'GraphQL の運び口が、IPC から契約の実行まで届く。 一覧に無い operation は実行しない'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'graphql_transport'
+platforms = ['macos', 'linux']
+min_cases = 3
+contracts = ['DEC-NWRM7M']
+
+[[suite]]
+id = 'SUITE-APP-021'
+title = 'Studio のロックを握ったままでも、曲の一覧を IPC から読める'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'graphql_lock'
+platforms = ['macos']
+backends = ['native']
+min_cases = 1
+contracts = ['DEC-NWRM7M', 'DEC-J1GMM7', 'REQ-HY9FJS']
 
 # ## fsl-testgen-rust、koeru-conformance
 
@@ -560,7 +613,7 @@ package = 'fsl-testgen-rust'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 30
-contracts = ['DEC-PLT-066']
+contracts = ['DEC-3Q4MW2']
 
 [[suite]]
 id = 'SUITE-CONF-001'
@@ -570,7 +623,7 @@ package = 'koeru-conformance'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 1
-contracts = ['DEC-PLT-066']
+contracts = ['DEC-3Q4MW2']
 
 # 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだずれていることの1件。
 [[suite]]
@@ -582,23 +635,23 @@ target = 'project_lifecycle'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 22
 contracts = [
-  'DEC-PLT-066',
-  'REQ-REC-001',
-  'REQ-REC-002',
-  'REQ-REC-003',
-  'REQ-REC-004',
-  'REQ-REC-005',
-  'REQ-REC-006',
-  'REQ-REC-007',
-  'REQ-PKG-001',
-  'REQ-PKG-002',
-  'REQ-RCL-101',
-  'REQ-RCL-102',
-  'REQ-VIS-001',
-  'REQ-SYN-001',
-  'FB-PKG-001',
-  'FB-REC-001',
-  'FB-RCL-101',
+  'DEC-3Q4MW2',
+  'OBL-MXJ8BB',
+  'OBL-GR7AME',
+  'OBL-FFEJF4',
+  'OBL-WNE3D7',
+  'OBL-4QY0YN',
+  'OBL-1Z8DAG',
+  'OBL-QS42WG',
+  'OBL-N9EXF1',
+  'OBL-0VD2KC',
+  'OBL-80E8VY',
+  'OBL-NH6355',
+  'OBL-VP6TRC',
+  'OBL-B9KNX0',
+  'FB-JJDM6F',
+  'FB-E30Q5E',
+  'FB-WAAFR6',
 ]
 
 # ## xtask
@@ -611,7 +664,7 @@ package = 'xtask'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 363
-contracts = ['DEC-PLT-039', 'DEC-PLT-035', 'DEC-PLT-040']
+contracts = ['DEC-60V7MK', 'DEC-NWRM7M', 'DEC-4X2A9Q']
 
 [[suite]]
 id = 'SUITE-XTASK-003'
@@ -634,7 +687,7 @@ package = 'xtask'
 target = 'repo_view'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 1
-contracts = ['DEC-PLT-039']
+contracts = ['DEC-60V7MK']
 
 # 一時ディレクトリに組んだ小さなリポジトリへ binary を叩き、各コマンドの出力と終了コードを
 # 固定する。 `test-receipt` と `check-portfolio` は fixture の crate を cargo で組み立て、
@@ -647,7 +700,7 @@ package = 'xtask'
 target = 'commands'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 46
-contracts = ['DEC-PLT-039']
+contracts = ['DEC-60V7MK']
 
 # `Passed` / `Failed` / `NotApplicable` / `NotRun` の区別が、実際にその区別どおりに
 # 現れるかを見る（X04）。 commands.rs（X00・X01）とは別ファイル——あちらは出力を
@@ -660,4 +713,4 @@ package = 'xtask'
 target = 'probe'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 6
-contracts = ['DEC-PLT-039']
+contracts = ['DEC-60V7MK']

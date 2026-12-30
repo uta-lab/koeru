@@ -11,8 +11,8 @@
 //! 「アプリが組み立たない」ところで止まり、**その先にあるドメイン層の
 //! 回帰にも気づけなくなる。**
 //!
-//! Windows と Linux のバックエンドは `DEC-REC-001` のとおり
-//! それぞれの API を直接叩いて書く（`TR-REC-08`、`TR-REC-09`、`TR-REC-10`、`TR-REC-11`、`TR-REC-12`）。ここはその席。
+//! Windows と Linux のバックエンドは `DEC-8AYKHJ` のとおり
+//! それぞれの API を直接叩いて書く（`REQ-BS19BB`、`REQ-YJTNG5`、`REQ-ZW74EH`、`REQ-6TJV2S`、`REQ-8CAXSF`）。ここはその席。
 
 use std::path::PathBuf;
 
@@ -87,12 +87,12 @@ impl Capture {
     pub fn stats(&self) -> CaptureStats {
         CaptureStats::default()
     }
-    /// 記録した欠落の位置（`TR-REC-07`）。 この OS では作れないので常に空。
+    /// 記録した欠落の位置（`REQ-H70YXC`）。 この OS では作れないので常に空。
     #[must_use]
     pub fn gaps(&self) -> Gaps {
         Gaps::default()
     }
-    /// チャンネルごとの RMS（`TR-REC-06`）。
+    /// チャンネルごとの RMS（`REQ-9FWDSQ`）。
     #[must_use]
     pub fn channel_rms(&self) -> Vec<f32> {
         Vec::new()
@@ -110,7 +110,7 @@ impl Capture {
     }
 }
 
-/// 継ぎ足す口（`TR-SYN-03`）。
+/// 継ぎ足す口（`REQ-XY15X1`）。
 #[derive(Debug, Clone)]
 pub struct Feed {
     _private: (),
@@ -185,7 +185,7 @@ impl Drop for Capture {
     fn drop(&mut self) {}
 }
 
-/// マイクモード（`TR-REC-11`）。
+/// マイクモード（`REQ-6TJV2S`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MicrophoneMode {
     /// 分からない。`is_clean()` ではない。
@@ -208,7 +208,7 @@ impl MicrophoneMode {
     }
 }
 
-/// ゲインをどう扱えるか（`TR-REC-14`）。
+/// ゲインをどう扱えるか（`REQ-XT9T78`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GainControl {
     /// 読み書きできない。
@@ -228,7 +228,7 @@ impl GainControl {
     }
 }
 
-/// 出力の種別（`TR-REC-24`）。
+/// 出力の種別（`REQ-6BHMK8`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputKind {
     /// 分からない。「スピーカではない」と読まない。
@@ -260,7 +260,7 @@ pub const fn enumerate_input_devices() -> Result<Vec<DeviceInfo>, CoreAudioError
 /// デバイスの着脱を見張る。この OS ではまだ書いていないので、何も見張れない。
 ///
 /// `koeru-app` が macOS と同じ形で `Studio::check_device` を組み立てられるように、
-/// 公開する形だけ揃える（`TR-REC-04`）。
+/// 公開する形だけ揃える（`REQ-6N8YEM`）。
 #[derive(Debug)]
 pub struct DeviceWatch {
     _private: (),
@@ -304,7 +304,7 @@ impl DeviceListChangedHandle {
     }
 }
 
-/// デバイスが生きているか（`TR-REC-04`）。
+/// デバイスが生きているか（`REQ-6N8YEM`）。
 ///
 /// # Errors
 ///
@@ -334,7 +334,7 @@ pub fn play(_samples: Vec<f32>, _rate_hz: u32) -> Result<Playback, PlaybackError
     Err(UnsupportedError)
 }
 
-/// 継ぎ足せる再生を始める（`TR-SYN-03`）。
+/// 継ぎ足せる再生を始める（`REQ-XY15X1`）。
 ///
 /// # Errors
 ///
@@ -376,7 +376,7 @@ pub const fn write_gain(_id: &DeviceId, _value: f32) -> Result<(), CoreAudioErro
     Err(UnsupportedError)
 }
 
-/// プライバシー設定を開く URL（`TR-PLT-18`）。
+/// プライバシー設定を開く URL（`REQ-86XPJ4`）。
 #[must_use]
 pub fn privacy_settings_url() -> PathBuf {
     PathBuf::new()

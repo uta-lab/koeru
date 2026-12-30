@@ -1,4 +1,4 @@
-//! ZIP と UAR の方針（`TR-PKG-09`, `TR-PKG-14`, `TR-PKG-26`, `TR-PKG-27`, `TR-PKG-52`）。
+//! ZIP と UAR の方針（`REQ-J6VJAN`, `REQ-ZX1AJV`, `REQ-5RFCZX`, `REQ-ZB6SK4`, `REQ-ZPR57G`）。
 //!
 //! 何を入れ、何と突き合わせて読み戻すかを決める。 ZIP の符号化と読み戻しの手順は
 //! `koeru-formats` の [`koeru_formats::archive`] が持ち、ファイルを開いて書くのは
@@ -6,8 +6,8 @@
 //! （`tests/purity.rs`）。
 //!
 //! エントリ名は [`crate::tree`] が組み立てたものをそのまま使い、ディレクトリを
-//! 列挙しない（`TR-PKG-15`）。 名前が ASCII に閉じていること（`DEC-PKG-009`）と、
-//! 書いたら必ず読み戻すこと（`INV-PKG-103`）は、formats の側に書いてある。
+//! 列挙しない（`REQ-B5ZJ2X`）。 名前が ASCII に閉じていること（`DEC-FXD3A4`）と、
+//! 書いたら必ず読み戻すこと（`INV-A8G31S`）は、formats の側に書いてある。
 
 use std::path::PathBuf;
 
@@ -19,18 +19,18 @@ use crate::character::{ICON_FILE, PORTRAIT_FILE};
 use crate::profile::{NEWLINE, Profile};
 use crate::tree::{Content, PackagedFile};
 
-/// UAR のルート直下に置くインストール指示（`TR-PKG-09`）。
+/// UAR のルート直下に置くインストール指示（`REQ-J6VJAN`）。
 pub use koeru_formats::archive::INSTALL_FILE;
 
 /// 配布アーカイブの拡張子。
 pub const ZIP_EXT: &str = "zip";
-/// UTAU 本体へのドラッグ&ドロップでインストールできる形（`DEC-PKG-010`）。
+/// UTAU 本体へのドラッグ&ドロップでインストールできる形（`DEC-7VG621`）。
 pub const UAR_EXT: &str = "uar";
 
-/// 音源ルート直下に必ず入るファイル（`TR-PKG-01`, `TR-PKG-50`）。
+/// 音源ルート直下に必ず入るファイル（`REQ-XNYX3G`, `REQ-31YX7E`）。
 pub const REQUIRED_ROOT_FILES: [&str; 3] = ["character.txt", "character.yaml", "readme.txt"];
 
-/// 配布物に混ぜてはいけない名前（`TR-PKG-26`）。
+/// 配布物に混ぜてはいけない名前（`REQ-5RFCZX`）。
 pub const EXCLUDED: [&str; 4] = ["__MACOSX", ".DS_Store", "Thumbs.db", "desktop.ini"];
 
 /// 書き出した結果。
@@ -38,11 +38,11 @@ pub const EXCLUDED: [&str; 4] = ["__MACOSX", ".DS_Store", "Thumbs.db", "desktop.
 pub struct Written {
     /// ZIP の在り処。
     pub zip: PathBuf,
-    /// UAR の在り処（`DEC-PKG-010`）。
+    /// UAR の在り処（`DEC-7VG621`）。
     pub uar: PathBuf,
 }
 
-/// `install.txt` を組み立てる（`TR-PKG-09`）。
+/// `install.txt` を組み立てる（`REQ-J6VJAN`）。
 ///
 /// 4項目だけを書く。`folder` と `contentsdir` は同じ配布名にする——
 /// アーカイブの中の名前とインストール先の名前を違えても得が無い。
@@ -63,7 +63,7 @@ pub fn install_txt(bank: &VoiceBank, profile: Profile) -> Result<Vec<u8>, TextEr
     text::encode(&body, profile.encoding())
 }
 
-/// 読み戻しが突き合わせるもの（`TR-PKG-52`）。
+/// 読み戻しが突き合わせるもの（`REQ-ZPR57G`）。
 ///
 /// 入れたはずのファイルのうち、バイト列そのものを持つものだけが中身まで突き合わせられる
 /// （テキスト・BMP・PNG・`.frq`）。 マスターは書くときに 16 bit へ落とすので、ここには
@@ -97,7 +97,7 @@ pub fn expect<'a>(
 
 /// 読み戻しで再デコードするときの符号化。テキストでなければ `None`。
 ///
-/// `character.yaml` だけは常に UTF-8（`TR-PKG-12`）。 プロファイルの符号化で
+/// `character.yaml` だけは常に UTF-8（`REQ-P17Y7Y`）。 プロファイルの符号化で
 /// 読もうとすると、両対応で書いた配布物が読み戻し検証に落ちる。
 #[must_use]
 pub fn text_encoding_of(name: &str, profile: Profile) -> Option<TextEncoding> {
@@ -215,7 +215,7 @@ mod tests {
         }
     }
 
-    /// `TR-PKG-26`。音源ルートフォルダ1つを内包する単層構造で、区切りは斜線。
+    /// `REQ-5RFCZX`。音源ルートフォルダ1つを内包する単層構造で、区切りは斜線。
     #[test]
     fn 単層構造で区切りは斜線() {
         let files = tree::build(&bank(), Profile::Both).expect("組み立てられること");
@@ -226,7 +226,7 @@ mod tests {
         }
     }
 
-    /// `TR-PKG-09`。UAR だけが install.txt を持つ。
+    /// `REQ-J6VJAN`。UAR だけが install.txt を持つ。
     #[test]
     fn uar_だけが_install_txt_を持つ() {
         let b = bank();
@@ -242,7 +242,7 @@ mod tests {
         assert_eq!(zip.len() + 1, uar.len(), "他の中身は同じ");
     }
 
-    /// プロファイルを変えてもエントリ名のバイト列は変わらない（`DEC-PKG-009`）。
+    /// プロファイルを変えてもエントリ名のバイト列は変わらない（`DEC-FXD3A4`）。
     #[test]
     fn エントリ名はプロファイルで変わらない() {
         let b = bank();
@@ -258,7 +258,7 @@ mod tests {
         assert_eq!(names[1], names[2]);
     }
 
-    /// `TR-PKG-27`。音は無圧縮、テキストは Deflate。 圧縮方式は `tree` が決め、
+    /// `REQ-ZB6SK4`。音は無圧縮、テキストは Deflate。 圧縮方式は `tree` が決め、
     /// 詰めるときにそのまま使われる。
     #[test]
     fn 圧縮方式が種別で分かれている() {
@@ -273,7 +273,7 @@ mod tests {
         }
     }
 
-    /// `INV-PKG-103`。必須ファイルが抜けていれば、読み戻しが落ちる。
+    /// `INV-A8G31S`。必須ファイルが抜けていれば、読み戻しが落ちる。
     #[test]
     fn 必須ファイルが抜ければ読み戻しで落ちる() {
         let mut files = tree::build(&bank(), Profile::Both).expect("組み立てられること");
@@ -283,7 +283,7 @@ mod tests {
         assert_eq!(e.code(), "archive.missing_file");
     }
 
-    /// `TR-PKG-52` (5)。入れたはずのテキストと違えば落ちる。
+    /// `REQ-ZPR57G` (5)。入れたはずのテキストと違えば落ちる。
     #[test]
     fn 入れたテキストと違えば読み戻しで落ちる() {
         let files = tree::build(&bank(), Profile::Both).expect("組み立てられること");

@@ -4,7 +4,7 @@ import { expect, fn } from "storybook/test";
 import { RecordButton } from ".";
 
 /*
- * 4つとも出す（`DEC-PLT-022`）。 出さない状態の配色は axe に一度も当たらない。
+ * 4つとも出す（`DEC-0YHGND`）。 出さない状態の配色は axe に一度も当たらない。
  * 押せない状態は `opacity-45` が掛かるので、これも並べる。
  */
 const meta = {
@@ -48,7 +48,7 @@ export const 録音中: Story = {
 export const 押せない: Story = {
   args: { state: "idle", disabled: true },
   play: async ({ canvasElement }) => {
-    // 確定の途中で次を始めさせない（`TR-REC-42`）。
+    // 確定の途中で次を始めさせない（`REQ-F5HF3B`）。
     await expect(canvasElement.querySelector("button")?.disabled).toBe(true);
   },
 };

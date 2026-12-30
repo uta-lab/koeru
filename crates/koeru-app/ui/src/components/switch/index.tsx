@@ -46,11 +46,11 @@ type SwitchProps = Omit<
 /**
  * 入り切りの札。
  *
- * `role="switch"` と `aria-checked` を持つ（`TR-PLT-28`）。 `Chip` の
+ * `role="switch"` と `aria-checked` を持つ（`REQ-5AXVRG`）。 `Chip` の
  * `aria-pressed` は「絞り込みの札」で、入り切りの意味は持たない——
  * 同意のように「いまオンか」を読ませたいものは、こちらを使う。
  *
- * 押せる範囲は 44px 四方以上にする（`TR-PLT-31`）。 見えている軌道はそれより
+ * 押せる範囲は 44px 四方以上にする（`REQ-JCWB6W`）。 見えている軌道はそれより
  * 小さいので、的は外側の `<button>` が持ち、軌道は中に描く。
  *
  * 名前と説明は、隣の字から `aria-labelledby` / `aria-describedby` で引く。

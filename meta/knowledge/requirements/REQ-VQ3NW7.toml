@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-VQ3NW7'
+title = '課題曲ごとに、方式別の必要収録単位集合を算出する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-F508AH',
+  'REQ-4RW96S',
+]
+statement = "課題曲のモーラ列から方式ごとの必要エイリアス集合を算出する。単独音は `{ mi }`、連続音は `{ vowel_class(m_{i-1}) + ' ' + mi }`（i=1 は `- ` + m1）、CVVC は `{ mi } ∪ { vowel_class(m_{i-1}) + ' ' + consonant(mi) } ∪ { 語尾 }`。多音階では各エイリアスに、そのノートの MIDI 値を prefix.map の floor 割り当てで解決した収録音高を付与し、（エイリアス, 収録音高）の組を単位とする。算出は課題曲データに事前計算値として保存する"
+notes = [
+  '多音階では 1 曲の必要単位が音高をまたいで分散し、「1 曲歌える」までに必要な録音量が単一音階の数倍になる',
+]

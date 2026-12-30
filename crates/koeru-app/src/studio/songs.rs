@@ -12,9 +12,9 @@ use super::{
 use crate::error::{AppError, Result};
 
 impl Studio {
-    /// 曲ごとの状態（`TR-RCL-17`, `TR-RCL-19`, `TR-SYN-20`）。
+    /// 曲ごとの状態（`REQ-WP18MC`, `REQ-TX88WX`, `REQ-0G4YNG`）。
     ///
-    /// 収録済み単位が増えるたびに再計算する（`TR-RCL-17`）。
+    /// 収録済み単位が増えるたびに再計算する（`REQ-WP18MC`）。
     /// 手が届く順に並ぶ（追加項目が少ない順、同数なら短い順）。
     #[tracing::instrument(skip(self))]
     pub fn song_status(&mut self) -> Result<Vec<SongStatus>> {
@@ -24,13 +24,13 @@ impl Studio {
         song_status_of(&mut *open.writer()?, &rules, preset)
     }
 
-    /// その曲を歌うために、あと録る行（`TR-RCL-16`, `TR-RCL-17`）。
+    /// その曲を歌うために、あと録る行（`REQ-3C7JZY`, `REQ-WP18MC`）。
     ///
     /// フルリストの部分集合として選ぶ。 詰め直さない——必要単位専用の行を
     /// 作り直すと、「曲のために録った分」がフルリストのどこにも当たらなくなり、
     /// 同じ声をもう一度録ることになる。
     ///
-    /// **曲から、その行の収録へ直接入るための口**（`DEC-PLT-024` の横移動）。
+    /// **曲から、その行の収録へ直接入るための口**（`DEC-M2SG2E` の横移動）。
     ///
     /// # Errors
     ///
@@ -41,7 +41,7 @@ impl Studio {
         let open = self.opened_mut()?;
         let rules = open.rules.clone();
         let ledger = &mut *open.writer()?;
-        // 必要集合は枠ごと・方式ごとの綴り（`TR-RCL-15`）。 仮名で引くと交わらない。
+        // 必要集合は枠ごと・方式ごとの綴り（`REQ-VQ3NW7`）。 仮名で引くと交わらない。
         let cells = ledger.cells()?;
         let covered = ledger.covered_aliases_by_cell()?;
         let song = ledger
@@ -93,14 +93,14 @@ impl Studio {
         Ok(plan)
     }
 
-    /// UST / USTX を取り込む（`TR-RCL-12`）。
+    /// UST / USTX を取り込む（`REQ-HY9FJS`）。
     ///
     /// 主経路はこれ。 曲バンクを持たないので、何を目標にするかは本人が決める。
     /// 取り込んだ曲データは配布パッケージに含めない。
     ///
     /// **USTX は1トラックが1曲になる。** 返すのは (識別子, 曲) の並び。
     ///
-    /// 歌詞を読めない曲は取り込まない。 `TR-RCL-12` が「必要単位集合は
+    /// 歌詞を読めない曲は取り込まない。 `REQ-HY9FJS` が「必要単位集合は
     /// 読み込み時に算出する」と定めている以上、算出できない曲を台帳へ入れると、
     /// 要求が空の曲として「いま歌えます」に並ぶ。**押すまで嘘だと分からない。**
     ///
@@ -120,11 +120,11 @@ impl Studio {
     ) -> Result<Vec<(String, Song)>> {
         let plan = importing::prepare(bytes, file_name)?;
         let open = self.opened()?;
-        // 識別子はここで振る。 **画面が振って送る形になるまでの仮の置き場**（`DEC-PLT-035` の
+        // 識別子はここで振る。 **画面が振って送る形になるまでの仮の置き場**（`DEC-NWRM7M` の
         // `operationId`、T09 / T11）。 いまは押すたびに新しい操作なので、応答が失われた
         // 送り直しは、まだ二重に取り込む。 取り込みの側（`importing::commit`）は冪等になっている。
         let operation = OperationId::generate();
-        // 題は本人が決める（`TR-RCL-12`）。 ファイル名から採るのは候補まで。
+        // 題は本人が決める（`REQ-HY9FJS`）。 ファイル名から採るのは候補まで。
         match importing::commit(&open.runtime, &open.lease, &operation, &plan, titles)? {
             importing::Outcome::Imported(songs) | importing::Outcome::Replayed(songs) => Ok(songs),
             importing::Outcome::OperationIdReused(_) => Err(AppError::new(
@@ -136,7 +136,7 @@ impl Studio {
         }
     }
 
-    /// 取り込む前に中身を見る（`TR-RCL-12`）。**台帳へ入れない。**
+    /// 取り込む前に中身を見る（`REQ-HY9FJS`）。**台帳へ入れない。**
     ///
     /// 題を決めさせるために要る。 ファイル名から採った候補と、
     /// トラックごとのノート数を返し、本人が題を打ってから
@@ -155,7 +155,7 @@ impl Studio {
         Ok(plan.songs().to_vec())
     }
 
-    /// 曲の題を変える（`TR-RCL-12`）。
+    /// 曲の題を変える（`REQ-HY9FJS`）。
     ///
     /// 題はファイル名から採るので、そのままでは一覧に並べられないことがある
     /// （`New Project`、`テスト2_final`）。取り込むときにも後からも変えられる。
@@ -173,7 +173,7 @@ impl Studio {
         Ok(())
     }
 
-    /// 曲のノート列（`TR-RCL-12` (a)(b)）。
+    /// 曲のノート列（`REQ-HY9FJS` (a)(b)）。
     ///
     /// 範囲を選ぶ画面が要る。 どの拍がどの歌詞かが見えないと、
     /// 「サビだけ」を指せない。
@@ -191,11 +191,11 @@ impl Studio {
             .ok_or_else(no_song)
     }
 
-    /// 選んだノート群から録音リストを詰め直す（`TR-RCL-16`, `DEC-RCL-011`）。
+    /// 選んだノート群から録音リストを詰め直す（`REQ-3C7JZY`, `DEC-1PBZ93`）。
     ///
     /// `selections` は `(曲 ID, [開始, 終了) の並び)`。 範囲が空なら曲全体。
     /// 複数の曲から選べる——自分の曲バンクを構成して、その集合に対する
-    /// 被覆を狙う（`TR-RCL-12`）。
+    /// 被覆を狙う（`REQ-HY9FJS`）。
     ///
     /// **フルリストの部分集合に限らない。** 選択が要求するエイリアスだけを
     /// 覆う行を作るので、行の途中を読まされない。詰め直した行が生む綴りは
@@ -214,12 +214,12 @@ impl Studio {
     ) -> Result<usize> {
         let preset = self.current_preset()?;
         let rules = self.current_rules()?;
-        // 収録音高・声色・方式は枠が持つ（`TR-RCL-01`, `DEC-RCL-018`）。
+        // 収録音高・声色・方式は枠が持つ（`REQ-QSVF0D`, `DEC-SN979J`）。
         let tones = self.writer()?.recording_tones()?;
         let cells = self.writer()?.cells()?;
         let presets = cell_presets(&mut *self.writer()?, preset)?;
         let songs = self.writer()?.songs_in_bank()?;
-        // 要るものは（枠, 綴り）の組（`TR-RCL-15`）。 ノートを受け持つ枠でだけ、その枠の
+        // 要るものは（枠, 綴り）の組（`REQ-VQ3NW7`）。 ノートを受け持つ枠でだけ、その枠の
         // 方式の綴りが要る。
         //
         // **全部の音高に同じ行を入れていた。** 低い曲を選んでも、使わない高い
@@ -245,7 +245,7 @@ impl Studio {
             ));
         }
 
-        // 一度録った綴りは読ませない（`DEC-RCL-016`）。 まだ録っていない詰め直しの
+        // 一度録った綴りは読ませない（`DEC-V4M7BS`）。 まだ録っていない詰め直しの
         // 行が既に作る綴りも除く——選び直すたびに同じ綴りを別の行でもう一度読ませない。
         let covered = self.writer()?.covered_aliases_by_cell()?;
         let suffixed = tones.len() > 1;
@@ -291,7 +291,7 @@ impl Studio {
         Ok(added)
     }
 
-    /// 録った行と別の出どころの、まだ録っていない行を組み直す（`DEC-RCL-016`）。
+    /// 録った行と別の出どころの、まだ録っていない行を組み直す（`DEC-V4M7BS`）。
     ///
     /// フルリストの行を録ったら詰め直しの行を、詰め直しの行を録ったらフルリストの
     /// 行を、まだ録っていない綴りだけを覆う行へ作り直す。**一度録った綴りを
@@ -343,7 +343,7 @@ impl Studio {
         Ok(())
     }
 
-    /// 取り込んだ曲すべて（`TR-RCL-12`）。バンクに入っているかを添える。
+    /// 取り込んだ曲すべて（`REQ-HY9FJS`）。バンクに入っているかを添える。
     ///
     /// 歌える曲の一覧（[`Self::song_status`]）とは別。 あちらはバンクの中だけを
     /// 見せる。ここはバンクを組み替えるための一覧なので、外した曲も並ぶ。
@@ -356,7 +356,7 @@ impl Studio {
         Ok(self.writer()?.all_songs()?)
     }
 
-    /// 曲のキーを決める（`TR-SYN-15`, `DEC-SYN-012`）。
+    /// 曲のキーを決める（`REQ-111XHB`, `DEC-0578FF`）。
     ///
     /// **自動では動かさない。** 勧めはするが、当てるのは本人の操作だけ。
     /// 1オクターブの上下までに収める——それを超える移調は、元の曲と別の曲になる。
@@ -378,7 +378,7 @@ impl Studio {
         Ok(())
     }
 
-    /// 曲をバンクから外す／戻す（`TR-RCL-12`）。曲そのものは消さない。
+    /// 曲をバンクから外す／戻す（`REQ-HY9FJS`）。曲そのものは消さない。
     #[tracing::instrument(skip(self))]
     pub fn set_song_in_bank(&mut self, id: &str, in_bank: bool) -> Result<()> {
         self.writer()?.set_song_in_bank(id, in_bank)?;

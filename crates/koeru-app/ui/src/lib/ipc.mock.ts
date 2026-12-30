@@ -43,16 +43,9 @@ const pending = () => new Promise<never>(() => {});
 
 type Api = typeof actual.api;
 
-/** 同意の既定。 どちらも訊いておらず、まだ送っていない（`TR-PKG-54`）。 */
-const privacy: actual.PrivacySettings = {
-  usage: "NOT_ASKED",
-  crashReports: "NOT_ASKED",
-  lastSentAt: null,
-};
-
 /**
  * 配布物の既定。 増やさない人が見るのは、枠をすべて入れた「すべて」が1つだけ
- * （`DEC-PKG-018`）。 まだ書き出しておらず、最初の版が下書きにある。
+ * （`DEC-XA52CJ`）。 まだ書き出しておらず、最初の版が下書きにある。
  */
 const everything: actual.Distribution = {
   id: "1",
@@ -66,25 +59,9 @@ const everything: actual.Distribution = {
   rowsChangedSinceRelease: null,
 };
 
-/**
- * 待たずに答える口。 製品の既定がそのまま絵になるものだけを置く。
- *
- * 選んだ同意は既定から1つだけ動かして返す。 訊く前のオフは撤回にならないので、
- * オフを選んでも `NOT_ASKED` のまま。
- */
+/** 待たずに答える口。 製品の既定がそのまま絵になるものだけを置く。 */
 const answers: Partial<Api> = {
   distributions: async () => [everything],
-  privacy: async () => privacy,
-  choosePrivacyConsent: async ({ subject, granted }) => {
-    const state: actual.ConsentState = granted ? "GRANTED" : "NOT_ASKED";
-    return {
-      outcome: {
-        __typename: "PrivacyConsentChosen",
-        privacy:
-          subject === "USAGE" ? { ...privacy, usage: state } : { ...privacy, crashReports: state },
-      },
-    };
-  },
 };
 
 /**

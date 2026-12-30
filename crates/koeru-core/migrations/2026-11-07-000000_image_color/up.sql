@@ -1,4 +1,4 @@
--- 本人が選んだイメージカラー（DEC-PLT-062、DEC-PLT-065）。
+-- 本人が選んだイメージカラー（DEC-4GF36N、DEC-DE1SN0）。
 --
 -- 音源に1つ。 行が無ければ選んでいない（声から作る色で塗る）。 戻したときは行を消す。
 -- 「選んでいない」と「戻した」は区別しない。
@@ -9,7 +9,7 @@ CREATE TABLE image_color_settings (
     color  TEXT NOT NULL
 ) STRICT;
 
--- 版（DEC-PLT-043）。 全表にトリガーを置く規則に従う（crates/koeru-core/tests/read_snapshot.rs が見る）。
+-- 版（DEC-N1VRYK）。 全表にトリガーを置く規則に従う（crates/koeru-core/tests/read_snapshot.rs が見る）。
 CREATE TRIGGER rev_image_color_settings_ins AFTER INSERT ON image_color_settings BEGIN
   UPDATE project_revision SET value = value + 1 WHERE id = 1;
 END;

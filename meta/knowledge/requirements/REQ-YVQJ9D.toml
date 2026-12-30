@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-YVQJ9D'
+title = '合成コアの推移的依存のライセンス台帳'
+confidence = 'Fact'
+depends_on = [
+  'REQ-MC94YV',
+]
+statement = '同梱する合成コアの推移的依存を、ソースの実物で確認したライセンスの一覧として保持しビルド時に検証する。検証はソースの依存リストの目視ではなく、リンク済みバイナリの依存グラフに対する CI チェックとして実装し、`@spline` の再混入でビルドを失敗させる。台帳は `//worldline/classic:resampler` と `//worldline/f0` の推移的依存もターゲット単位で含める'

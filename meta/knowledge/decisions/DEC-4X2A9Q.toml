@@ -1,0 +1,87 @@
+schema = 'decision'
+id = 'DEC-4X2A9Q'
+constraint_label = 'GraphQL の実装と検査の道具'
+constraint = 'canonical SDL を正本のまま、Rust の実装・画面の operation・生成した型が黙ってずれないこと'
+title = 'GraphQL は async-graphql で process 内で実行し、apollo-compiler で SDL と operation を検査し、画面の型は graphql-codegen の client-preset で作る'
+status = 'accepted'
+owner = 'dino3616'
+options = [
+  'async-graphql 7.2 ＋ apollo-compiler 1.34 ＋ graphql-codegen client-preset 7',
+  'juniper 0.17 ＋ apollo-compiler 1.34 ＋ graphql-codegen client-preset 7',
+  'async-graphql 8.0-rc ＋ apollo-compiler 1.34 ＋ graphql-codegen client-preset 7',
+  '画面の型を gql.tada で持つ',
+]
+selected = 'async-graphql 7.2 ＋ apollo-compiler 1.34 ＋ graphql-codegen client-preset 7'
+rationale = '''
+`DEC-NWRM7M` が契約の置き方を決め、道具は入れる段で決めるとしていた。 その判断。
+事実は crates.io / npm の登録簿、各リポジトリ、公式文書で確かめ（2026-09-25）、道具を
+入れる前に、両案を同じ契約で動かした試作で確かめ直した。
+
+## Rust の実行: async-graphql 7.2.1
+
+MIT OR Apache-2.0。 process 内の実行（`Schema::execute`）と、subscription の
+`'static` な stream（`execute_stream`）がそのままあり、Tauri の Channel に載せられる
+（`DEC-RM0QCP`）。 runtime schema を SDL へ書き出す口（`sdl_with_options`）も持つ。
+tokio を要さない。websocket と multipart を使わなければ、実行は runtime に依存しない。
+
+**弱点は保守。** GitHub の organization だが crates.io の所有者は1人で、安定版は
+5か月出ておらず、8.0 は RC のまま。 版を固定し、既定の feature を切って入れる。
+
+juniper 0.17.1（BSD-2-Clause）は保守が活発で組み立ても少し速いが、subscription は
+別 crate で、生態系が小さい。 8.0-rc は組み立ての短縮が見込めるが、RC を承知で採る理由が無い。
+
+## 検査: apollo-compiler 1.34
+
+MIT OR Apache-2.0、Apollo が保守。 canonical SDL と、画面の operation / fragment を
+それぞれ検証できる（`Schema::parse_and_validate`、`ExecutableDocument::parse_and_validate`）。
+
+async-graphql が書き出す SDL は、同じ契約でも canonical とそのままは一致しない。
+突き合わせるときに要ることは4つ。
+
+- `@include` / `@skip` を説明つきで書き出すので、組み込みの directive を除く
+- 既定では `@specifiedBy` を書き出さない。 `include_specified_by()` を立てる
+- どの欄からも届かない型は書き出さない。 interface は `register_output_type` で登録する
+- Rust の doc コメントが説明になる。 説明は比べない
+
+2つの schema の `==` では違った場所が分からないので、欄・引数・値ごとに開いて比べる。
+
+canonical SDL と見本の operation の検証は xtask（`check-schema`）に、runtime SDL との一致は
+runtime schema を組める `koeru-graphql` の統合試験に置く。 移行のあいだの一致の相手は
+`DEC-TNRJ1G` が決める。
+
+## 画面の型: @graphql-codegen/cli 8.0 ＋ client-preset 7.0
+
+MIT、The Guild が保守。 fragment masking が既定で入り、`documentMode: 'string'` と
+persisted documents（hash で文書を置き換える）がある。 TypeScript 7 と bun で動く。
+operation manifest の材料（hash と正規化した文書）は、この persisted documents が作る。
+
+gql.tada は TypeScript 7.1 と Node の組なら動くが、**bun では CLI が終わらない**。
+このリポジトリは npm の道具をすべて bun で走らせる（`DEC-E9JE7J`）ので、Node か TS 6 を
+並べて入れることになる。 型の前処理の結果をコミットするので、生成物なしにもならない。
+選んだ欄や引数が SDL と合わないことを型検査だけでは落とせず、この CLI が必須になる。
+増える npm の部品は gql.tada が 6、graphql-codegen が 208 で、そこは graphql-codegen の弱点。
+
+schema の後方互換は GraphQL Inspector の `diff`（MIT、手元で動く）で main と PR を
+比べて見る。 runtime SDL との一致には使わない——壊れる変更でしか落ちないので、
+一致の検査としては緩い。
+
+## 入れ方
+
+npm の部品は safe-chain の公開経過日数の関門を通す。 通らない版は古い版へ落とさず、
+本人が手元で入れる。
+'''
+review_triggers = [
+  'async-graphql の安定版が1年出ない、または所有者が保守をやめると表明したとき（juniper へ移る）',
+  'async-graphql 8.0 が安定版になったとき。組み立ての短縮を実測して上げるか決める',
+  'apollo-compiler 2.0 が安定版になり、1.x の保守が止まったとき',
+  'graphql-codegen の client-preset が fragment masking か persisted documents をやめたとき',
+  'gql.tada の CLI が bun で終わるようになったとき。 部品の少ないほうへ移るか見直す',
+]
+meaning_preserving_edits = [
+  'selected と options の版を、入れる版に直した（apollo-compiler 1.33 → 1.34、client-preset 6 → 7）。 選んだ道具は変わらない',
+]
+affects_decisions = [
+  'DEC-NWRM7M',
+  'DEC-RM0QCP',
+  'DEC-582HQC',
+]

@@ -24,7 +24,7 @@ export type ShelfVoice = {
   name: string;
   /** 声から作った色。 1つも録れていなければ `null`。 */
   color: VoiceView | null;
-  /** 本人が選んだイメージカラー。 声の色に勝つ（`DEC-PLT-069`）。 */
+  /** 本人が選んだイメージカラー。 声の色に勝つ（`DEC-W0WJQA`）。 */
   imageColor?: ImageColor | null;
 };
 
@@ -59,7 +59,7 @@ type SidebarProps = {
 };
 
 /*
- * 寸法は2枚のボードの写し（`DEC-PLT-069` の丸めだけ当てる）。
+ * 寸法は2枚のボードの写し（`DEC-W0WJQA` の丸めだけ当てる）。
  * 畳んだ列は S04-Record、開いた列は S06-Voice。
  */
 const nav = tv({
@@ -95,7 +95,7 @@ const SECTION_LABEL = "px-2.5 pb-1.5 text-xs font-semibold tracking-[0.08em] tex
  * どこへも行けない。 字は読み上げのために残す（`sr-only` か `aria-label`）。
  *
  * 木を開けるのは選んでいる音源だけ。 枠を読めるのは開いている音源だけで
- * （`TR-REC-30`）、棚の他の音源の木は引けない。
+ * （`REQ-RJ3JMN`）、棚の他の音源の木は引けない。
  *
  * `<main>` で包まない。 `<main>` と見出しは場の画面が持つ。 見出しも置かない
  * ——ここが先に来る DOM で `h2` から始まると、画面の `h1` より前に低い段が立つ。
@@ -286,7 +286,7 @@ const Expanded = ({ voices, voicesFailed, selectedId, subbanks, subbanksFailed }
                       aria-expanded={treeOpen}
                       aria-label="サブバンク"
                       onClick={() => setTreeOpen((open) => !open)}
-                      // 的は 24 の幅で取る（`TR-PLT-31`）。 印は 16 の席の真ん中に来る。
+                      // 的は 24 の幅で取る（`REQ-JCWB6W`）。 印は 16 の席の真ん中に来る。
                       className="absolute inset-y-0 left-0 flex w-6 items-center justify-center rounded-lg text-3 hover:text-1"
                     >
                       <Icon name={treeOpen ? "tree-open" : "tree-closed"} size={12} />
@@ -350,12 +350,12 @@ type SubbankTreeProps = {
 const TREE_NOTE = "py-2 pr-2.5 pl-7.5 text-xs text-2";
 
 /**
- * 選んだ音源の枠。 「声色 | 音階 | 方式」の3列（`TR-RCL-28`）。
+ * 選んだ音源の枠。 「声色 | 音階 | 方式」の3列（`REQ-TWR4K4`）。
  *
  * 声色ごとにまとめ、声色の名前はまとまりの最初の行にだけ書く（S06）。
  * まとまりの名前は読み上げに `ul` の名前で届ける。
  *
- * 枠は識別子で指す（`DEC-RCL-018`）。 声色・方式・音階の綴りを鍵にしない。
+ * 枠は識別子で指す（`DEC-SN979J`）。 声色・方式・音階の綴りを鍵にしない。
  * 付け替えると綴りは変わるが、識別子は変わらない。
  */
 const SubbankTree = ({ voiceId, voiceName, subbanks, failed }: SubbankTreeProps) => {

@@ -1,22 +1,22 @@
-//! 確認キューを台帳と繋ぐ（`TR-ALN-25`、`TR-ALN-26`、`TR-ALN-27`, `TR-ALN-30`）。
+//! 確認キューを台帳と繋ぐ（`REQ-585TAP`、`REQ-2MGP75`、`REQ-1ZH3EF`, `REQ-SPXC84`）。
 //!
 //! 状態機械そのものは [`koeru_align::review::ReviewQueue`] が持ち、
-//! その正本は `specs/requirements/align-review.fsl`。ここがするのは、
+//! その正本は `meta/specs/requirements/align-review.fsl`。ここがするのは、
 //! 遷移の結果を台帳へ書き戻すことと、5値の名前の変換（[`slot_of`] /
 //! [`slot_name`]）だけ。
 //!
 //! **台帳から組み直す本体（[`EntryKey`] と `load`）は `koeru-runtime` へ移した**
-//! （T05b-1、`DEC-PLT-044`）。 書き手は `ProjectRuntime::writer`（T05b-2）から
+//! （T05b-1、`DEC-J1GMM7`）。 書き手は `ProjectRuntime::writer`（T05b-2）から
 //! `&mut Ledger` として渡る。 ここに残るのは書く側だけ。
 //! [`EntryKey`] は `crate::review::EntryKey` の経路を保つための再輸出——
-//! `studio.rs` はこの経路のまま参照している。
+//! `studio/oto_review.rs` はこの経路のまま参照している。
 //!
 //! # 正本は台帳
 //!
-//! oto はプロジェクトのデータで、DB を正とする（`TR-PKG-40`）。
+//! oto はプロジェクトのデータで、DB を正とする（`REQ-KRMEA8`）。
 //! キューは開いている間だけ持つ写しで、遷移の可否を判定する係。
 //! **判定をキューに任せ、値の保存を台帳に任せる。** 両方に判定を書くと、
-//! 片方だけが `INV-ALN-001`、`INV-ALN-002`、`INV-ALN-003`、`INV-ALN-004` を守る形になる。
+//! 片方だけが `INV-7GK2P2`、`INV-A5TE05`、`INV-4Q5G7H`、`INV-PA4P17` を守る形になる。
 
 use std::collections::HashMap;
 
@@ -108,7 +108,7 @@ mod tests {
         assert_eq!(slot_of(""), None);
     }
 
-    /// 鍵は往復する（`DEC-ALN-017`）。
+    /// 鍵は往復する（`DEC-P4KK0K`）。
     #[test]
     fn 鍵が往復する() {
         for (tone, alias) in [(60, "か"), (55, "- あ"), (127, "a k"), (0, "aー")] {
@@ -130,7 +130,7 @@ mod tests {
         assert_eq!(EntryKey::parse(""), None);
     }
 
-    /// 単音階の並びは綴り順のまま（`TR-ALN-29`）。
+    /// 単音階の並びは綴り順のまま（`REQ-75FAYQ`）。
     ///
     /// 音高を先に置くと、音階を増やしただけで `oto.ini` の行順が入れ替わる。
     #[test]
@@ -147,7 +147,7 @@ mod tests {
         assert_eq!(aliases, ["あ", "か", "さ"]);
     }
 
-    /// 同じ綴りでも音高が違えば別の鍵（`DEC-ALN-017`）。
+    /// 同じ綴りでも音高が違えば別の鍵（`DEC-P4KK0K`）。
     ///
     /// 数の順に並ぶ。 桁を揃えていないと `110` が `62` より前に来る。
     #[test]
@@ -229,7 +229,7 @@ mod tests {
             .expect("書ける");
 
         let (q, takes) = load(&mut l).expect("組み直せる");
-        // 鍵は（音高, 綴り）（`DEC-ALN-017`）。綴りでは引けない。
+        // 鍵は（音高, 綴り）（`DEC-P4KK0K`）。綴りでは引けない。
         let key = EntryKey::new(60, "か").handle();
         assert_eq!(takes.get(&key), Some(&take), "書き戻す先を持っている");
         assert!(q.get("か").is_none(), "綴りだけでは指せない");
@@ -238,7 +238,7 @@ mod tests {
         assert!(e.is_pinned(Slot::Offset));
         assert!(!e.is_pinned(Slot::Cutoff));
         assert_eq!(q.pending_count(), 1);
-        // 確認が残っているうちは書き出せない（`INV-ALN-003`）。
+        // 確認が残っているうちは書き出せない（`INV-4Q5G7H`）。
         assert!(q.needs_review());
     }
 
@@ -311,7 +311,7 @@ mod tests {
             "点数が歪んでいる: {}",
             c.score()
         );
-        // 主因は落ちた成分を指す（`TR-ALN-26` (3)）。
+        // 主因は落ちた成分を指す（`REQ-2MGP75` (3)）。
         assert_eq!(
             c.cause(0.6),
             Some(koeru_align::confidence::Cause::Sharpness)

@@ -1,6 +1,6 @@
-//! ガイドのテンポ（`TR-REC-23`, `DEC-REC-012`）。
+//! ガイドのテンポ（`REQ-XED0WY`, `DEC-0XVAY6`）。
 //!
-//! 音源に1つ持ち、収録セッションは始めたときの値を写して持つ（`TR-REC-30`）。
+//! 音源に1つ持ち、収録セッションは始めたときの値を写して持つ（`REQ-RJ3JMN`）。
 //! テンポを変えたらセッションを切るので、1つのセッションの中でテンポは変わらない。
 //! 録ったテイクがどのテンポで録られたかは、属するセッションから読む。
 
@@ -84,7 +84,7 @@ impl Ledger {
     /// ガイドのテンポを変える。
     ///
     /// `session` に開いている収録セッションを渡すと、テンポが変わったときだけそれを切り、
-    /// 新しく始めたセッションの ID を返す（`TR-REC-30`）。 値が今と同じなら何も書かず、
+    /// 新しく始めたセッションの ID を返す（`REQ-RJ3JMN`）。 値が今と同じなら何も書かず、
     /// セッションも切らない。 テンポの保存と切り替えは1つのトランザクションで行う。
     pub fn set_guide_tempo(
         &mut self,
@@ -115,7 +115,7 @@ impl Ledger {
     /// 収録セッションが録ったときのガイドのテンポ（BPM）。
     ///
     /// テンポを記録する前に始めたセッションは `None`。 既定の値で埋めない
-    /// （`DEC-REC-012`）。
+    /// （`DEC-0XVAY6`）。
     pub fn session_guide_tempo(&mut self, session: i32) -> Result<Option<i32>> {
         sessions::table
             .find(session)
@@ -124,7 +124,7 @@ impl Ledger {
             .map_err(db("session_guide_tempo"))
     }
 
-    /// テイクが録られたときのガイドのテンポ（BPM、`TR-REC-30`）。 属する収録セッションから読む。
+    /// テイクが録られたときのガイドのテンポ（BPM、`REQ-RJ3JMN`）。 属する収録セッションから読む。
     pub fn take_guide_tempo(&mut self, take: i32) -> Result<Option<i32>> {
         takes::table
             .inner_join(sessions::table)
@@ -201,7 +201,7 @@ mod tests {
         assert_eq!(l.session_guide_tempo(s).expect("読める"), Some(90));
     }
 
-    /// 録ったテイクは、録ったときのテンポを持ち続ける（`DEC-REC-012`）。
+    /// 録ったテイクは、録ったときのテンポを持ち続ける（`DEC-0XVAY6`）。
     #[test]
     fn 変えたらセッションを切り_テイクは録ったときのテンポを持つ() {
         let (mut l, rows) = ledger();

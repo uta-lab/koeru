@@ -183,7 +183,7 @@ fn check_renumbering(
     if !renumbered {
         return;
     }
-    // `MODEL-` は検証のための仮定で、製品の規則ではない。 既存の書式のまま残す（`DEC-PLT-058`）。
+    // `MODEL-` は検証のための仮定で、製品の規則ではない。 既存の書式のまま残す（`DEC-GR0QPN`）。
     for id in fsl.iter().filter(|id| !id.starts_with("MODEL-")) {
         let moved = id
             .parse::<Id>()
@@ -476,7 +476,7 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
-    // suite が支える契約（`DEC-PLT-039`）。 技術要件・FSL・meta のどれかに実在すること。
+    // suite が支える契約（`DEC-60V7MK`）。 技術要件・FSL・meta のどれかに実在すること。
     // 収集ファイルの項目の中の欄なので、上の走査（ファイル直下だけを見る）には入らない。
     for r in snapshot.by_schema("test-portfolio") {
         let id = r.str("id").unwrap_or("?");
@@ -591,7 +591,7 @@ mod tests {
         Some((rel, format!("schema = '{schema}'\n{item}id = '{id}'\n")))
     }
 
-    /// 記録を消したあとに ID が残れば、どの欄でも落ちる（`DEC-PLT-068`）。 欄はスキーマの表から
+    /// 記録を消したあとに ID が残れば、どの欄でも落ちる（`DEC-2Y18YQ`）。 欄はスキーマの表から
     /// 引くので、欄を足して検査を忘れると、ここで落ちる。
     #[test]
     fn id_を書くどの欄も_行き先が無ければ落ちる() {

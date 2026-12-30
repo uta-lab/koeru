@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "~/lib/ipc";
 
 /**
- * 背後で待っている仕事（`TR-SYN-33`、`TR-SYN-34`）。
+ * 背後で待っている仕事（`REQ-JB00FB`、`REQ-2BNB31`）。
  *
  * 「録音終了 → 歌わせられる」の間に、無言の待ち時間を作らない。
  * 初回は前処理を含むので、中央値の目標が6秒ある——何も出ないまま
@@ -43,7 +43,7 @@ export const PendingWork = () => {
 
   /*
    * 領域は常に置き、中身だけを差し替える。 文言と一緒に挿し込むと、
-   * 支援技術が変化として拾えず読まれない（`TR-PLT-29`）。
+   * 支援技術が変化として拾えず読まれない（`REQ-E65GR8`）。
    */
   return (
     <p aria-live="polite" aria-atomic="true" className="text-center text-xs text-slate-11">

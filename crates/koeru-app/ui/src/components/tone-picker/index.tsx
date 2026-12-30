@@ -11,19 +11,19 @@ type TonePickerProps = {
 };
 
 /**
- * 収録音高を選ぶ（`TR-RCL-01`, `TR-RCL-06`）。
+ * 収録音高を選ぶ（`REQ-QSVF0D`, `REQ-4RW96S`）。
  *
  * **本数も音高も本人が決める。** 作り方（単独音 / 連続音 / CVVC）とは別の選択で、
  * 「多音階連続音」のような組で固定しない——固定すると、2本にすることも、
  * C3 と A4 だけにすることもできない。
  *
  * 間隔で咎めない。 以前は 5〜9 半音を外れたら警告していたが、その数字に
- * 出どころが無かった（`TR-RCL-06`）。推奨は出すが、選択は止めない。
+ * 出どころが無かった（`REQ-4RW96S`）。推奨は出すが、選択は止めない。
  *
  * 録る量は本数に比例する。 リストは本数を変えても同じものを録る
- * （`TR-RCL-26`）ので、増やすぶんだけ時間が伸びる。そう1行で書く。
+ * （`REQ-M5YW6F`）ので、増やすぶんだけ時間が伸びる。そう1行で書く。
  *
- * MIDI 番号を画面に出さない（`TR-REC-25`）。 出すのは英語音名。
+ * MIDI 番号を画面に出さない（`REQ-RBX08S`）。 出すのは英語音名。
  */
 export const TonePicker = ({ tones, onChange }: TonePickerProps) => {
   const addId = useId();
@@ -95,7 +95,7 @@ export const TonePicker = ({ tones, onChange }: TonePickerProps) => {
       </div>
 
       {/*
-        推奨は出すが、選択は止めない（`TR-RCL-06`）。
+        推奨は出すが、選択は止めない（`REQ-4RW96S`）。
         出発点を置かないと、128 個の選択肢の前で手が止まる。
       */}
       <div className="flex flex-col gap-2">

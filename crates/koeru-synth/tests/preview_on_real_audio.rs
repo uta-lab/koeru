@@ -2,7 +2,7 @@
 //!
 //! これは回帰テストではない。 `#[ignore]` なので既定では走らず、音声を指して
 //! `--ignored` を付けて走らせる。 指していなければ落ちる
-//! （`koeru-align` の `alignment_on_real_audio.rs` と同じ形、`DEC-PLT-039`）。
+//! （`koeru-align` の `alignment_on_real_audio.rs` と同じ形、`DEC-60V7MK`）。
 //!
 //! ```bash
 //! KOERU_SYNTH_SAMPLE_WAV=/path/to/take.wav \
@@ -15,7 +15,7 @@
 //!
 //! 音色の良し悪しは測らない。 見るのは2つだけ——
 //!
-//! 1. 指定した音高で鳴るか（`TR-SYN-02`）
+//! 1. 指定した音高で鳴るか（`REQ-0QA9JC`）
 //! 2. 有声のまま合成されるか——雑音になっていないか
 //!
 //! どちらも「本人の声が歌になる」の最低線で、正解データが要らない。

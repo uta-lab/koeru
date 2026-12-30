@@ -1,0 +1,19 @@
+schema = 'design-hypothesis'
+id = 'HYP-191TVN'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、0.5 秒の音符1つの合成は 80 ms 以内に終わる。
+'''
+scope = '''
+既定の合成コアで、キャッシュが無いとき。 FFT 長は 2048、合成のフレーム周期は 5 ms。
+端末は `BUDGET-LATENCY-001` が置く4コアのもの。
+
+同じ予算の「該当フレーズのプリレンダ」と「先頭フレーズのレンダリング」は、どちらも
+この 80 ms に音符の数を掛けて出している。 外れると両方が動く。
+
+[Unknown] 実測は無い。 同じ予算の、ほかの枠もまだ測っていない。
+確かめるには、想定する端末で音符1つの合成を繰り返し測り、中央値と遅い側の値を見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

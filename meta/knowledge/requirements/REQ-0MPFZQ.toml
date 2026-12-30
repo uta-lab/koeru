@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-0MPFZQ'
+title = '共有モードを既定とし、フォーマット一致を要求して OS の暗黙変換を避ける'
+confidence = 'Fact'
+depends_on = [
+  'REQ-GV2THK',
+]
+statement = '排他モード（およびハングモード）は既定で使わない。Windows では IAudioClient3 の共有モードを用い、`SetClientProperties` の `AudioClientProperties.Options` に `AUDCLNT_STREAMOPTIONS_MATCH_FORMAT` を立てて 44100 Hz / 1ch / 32 bit float を要求する。`IsFormatSupported` が `S_FALSE` を返した場合は closest として返された形式で開き、差分をアプリ内リサンプル（REQ-GV2THK）で埋める。macOS では AUHAL（`kAudioUnitSubType_HALOutput`）の入力エレメントを使い、`kAudioDevicePropertyNominalSampleRate` を照会して 44100 Hz を選べるときは選ぶ。MATCH_FORMAT はドライバと APO が対応する場合にのみ有効で、要求が通る保証はない。 実際に開けた形式（レート、チャンネル数、サンプル型、共有モード）とデバイスのネイティブレートの一致／不一致をテイクのメタデータに記録し、アプリ内変換が発生したかどうかだけを記述可能にする。[Unknown] 上流（ドライバ / APO）で変換が起きたかは判定できない。 したがって「アプリ内で1回だけ変換される」は保証ではなく努力目標として扱う。'
+notes = [
+  'MATCH_FORMAT はドライバと APO が対応する場合のみ有効で、対応しないと従来どおりエンジン側で変換される',
+  '共有モードのため、他アプリが同じエンドポイントを低遅延で開くと周期が変わる',
+]

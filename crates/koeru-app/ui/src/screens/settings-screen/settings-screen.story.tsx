@@ -1,17 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+import { onlineManager } from "@tanstack/react-query";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { SettingsScreen } from ".";
-import { api } from "~/lib/ipc";
-import type { PrivacySettings } from "~/lib/ipc";
+import { makeFragmentData } from "~/gql";
+import {
+  ChoosePrivacyConsentDocument,
+  PrivacyDocument,
+  PrivacyPanel_PrivacySettingsFragmentDoc,
+  type PrivacyPanel_PrivacySettingsFragment,
+} from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
 import { withRouter } from "~/lib/story-router";
 
-/** 訊いていない。 製品の既定（`TR-PKG-54`）。 */
-const defaults: PrivacySettings = {
-  usage: "NOT_ASKED",
-  crashReports: "NOT_ASKED",
-  lastSentAt: null,
-};
+/** 訊いていないのが製品の既定（`REQ-3QBQDJ`）。 */
+const settings = (changed: Partial<PrivacyPanel_PrivacySettingsFragment> = {}) =>
+  makeFragmentData(
+    { usage: "NOT_ASKED", crashReports: "NOT_ASKED", lastSentAt: null, ...changed },
+    PrivacyPanel_PrivacySettingsFragmentDoc,
+  );
 
 const meta = {
   title: "画面/SettingsScreen",
@@ -20,7 +27,7 @@ const meta = {
   // 画面は窓いっぱいに置くもの。 高さを持たない枠に入れると、中身の面が潰れる。
   decorators: [(Story) => <div className="h-screen">{Story()}</div>],
   beforeEach: () => {
-    mocked(api.privacy).mockResolvedValue(defaults);
+    on(PrivacyDocument).respond(() => ({ privacy: settings() }));
   },
 } satisfies Meta<typeof SettingsScreen>;
 
@@ -51,7 +58,7 @@ export const 既定: Story = {
 export const 利用状況だけオン: Story = {
   render: () => withRouter(<SettingsScreen />, "/settings?tab=privacy"),
   beforeEach: () => {
-    mocked(api.privacy).mockResolvedValue({ ...defaults, usage: "GRANTED" });
+    on(PrivacyDocument).respond(() => ({ privacy: settings({ usage: "GRANTED" }) }));
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -72,7 +79,7 @@ export const 他のタブを選んだ: Story = {
     await expect(canvas.getByText("まだありません")).toBeVisible();
     // 中身を作っていないタブは、同意を読みにも行かない。
     await expect(canvas.queryByRole("switch")).toBeNull();
-    await expect(api.privacy).not.toHaveBeenCalled();
+    await expect(on(PrivacyDocument).sent()).toHaveLength(0);
   },
 };
 
@@ -108,23 +115,23 @@ export const 矢印でタブを移る: Story = {
 export const 切り替えを保存する: Story = {
   render: () => withRouter(<SettingsScreen />, "/settings?tab=privacy"),
   beforeEach: () => {
-    mocked(api.privacy).mockResolvedValue(defaults);
-    mocked(api.choosePrivacyConsent).mockResolvedValue({
-      outcome: {
-        __typename: "PrivacyConsentChosen",
-        privacy: { ...defaults, usage: "GRANTED" },
+    on(ChoosePrivacyConsentDocument).respond(() => ({
+      choosePrivacyConsent: {
+        outcome: { __typename: "PrivacyConsentChosen", privacy: settings({ usage: "GRANTED" }) },
       },
-    });
+    }));
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("switch", { name: "利用状況" }));
-    // 押したスイッチだけが運ばれる。 もう片方は動かさない。
-    await expect(api.choosePrivacyConsent).toHaveBeenCalledTimes(1);
-    await expect(api.choosePrivacyConsent).toHaveBeenCalledWith({
-      subject: "USAGE",
-      granted: true,
-    });
+    // 押したスイッチだけが、その1回の名前と一緒に運ばれる。 もう片方は動かさない。
+    await expect(on(ChoosePrivacyConsentDocument).sent()).toEqual([
+      {
+        operationId: expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-/),
+        subject: "USAGE",
+        granted: true,
+      },
+    ]);
     await waitFor(() =>
       expect(canvas.getByRole("switch", { name: "利用状況" }).getAttribute("aria-checked")).toBe(
         "true",
@@ -133,23 +140,22 @@ export const 切り替えを保存する: Story = {
     await expect(
       canvas.getByRole("switch", { name: "クラッシュ報告" }).getAttribute("aria-checked"),
     ).toBe("false");
+    // 返ってきた値がそのまま入る。 取り直さない。
+    await expect(on(PrivacyDocument).sent()).toHaveLength(1);
   },
 };
 
 export const 保存できなかった: Story = {
   render: () => withRouter(<SettingsScreen />, "/settings?tab=privacy"),
   beforeEach: () => {
-    mocked(api.privacy).mockResolvedValue(defaults);
-    mocked(api.choosePrivacyConsent).mockResolvedValue({
-      outcome: {
-        __typename: "StorageProblem",
-        code: "privacy.storage",
-        class: "storage",
-        commit: "not_committed",
-        actions: ["retry_same"],
-        message: "設定を保存できませんでした。もう一度お試しください。",
+    on(ChoosePrivacyConsentDocument).respond(() => ({
+      choosePrivacyConsent: {
+        outcome: {
+          __typename: "StorageProblem",
+          message: "設定を保存できませんでした。もう一度お試しください。",
+        },
       },
-    });
+    }));
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -158,6 +164,97 @@ export const 保存できなかった: Story = {
       expect(canvas.getByRole("status")).toHaveTextContent("設定を保存できませんでした"),
     );
     // 保存されていないものを、保存されたように見せない。
+    await expect(
+      canvas.getByRole("switch", { name: "利用状況" }).getAttribute("aria-checked"),
+    ).toBe("false");
+  },
+};
+
+/** 相手は同じ端末の中なので、回線が切れていても読めて、保存もできる。 */
+export const 回線が切れている: Story = {
+  render: () => withRouter(<SettingsScreen />, "/settings?tab=privacy"),
+  beforeEach: () => {
+    onlineManager.setOnline(false);
+    on(ChoosePrivacyConsentDocument).respond(() => ({
+      choosePrivacyConsent: {
+        outcome: {
+          __typename: "PrivacyConsentChosen",
+          privacy: settings({ usage: "GRANTED", crashReports: "GRANTED" }),
+        },
+      },
+    }));
+    return () => onlineManager.setOnline(true);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("switch", { name: "利用状況" }));
+    // 押した側は、送らずに止まっていても押した向きを出す。 押していない側で、返事が
+    // 届いたことを見る。
+    await waitFor(() =>
+      expect(
+        canvas.getByRole("switch", { name: "クラッシュ報告" }).getAttribute("aria-checked"),
+      ).toBe("true"),
+    );
+    await expect(
+      canvas.getByRole("switch", { name: "利用状況" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    await expect(on(ChoosePrivacyConsentDocument).sent()).toHaveLength(1);
+  },
+};
+
+/** 返事が失敗でも保存は済んでいることがある。 読み直した同意を出す。 */
+export const 保存は済んだのに返事が失敗だった: Story = {
+  render: () => withRouter(<SettingsScreen />, "/settings?tab=privacy"),
+  beforeEach: () => {
+    on(PrivacyDocument).respond(() => ({
+      privacy: settings({
+        usage: on(ChoosePrivacyConsentDocument).sent().length === 0 ? "GRANTED" : "REVOKED",
+      }),
+    }));
+    on(ChoosePrivacyConsentDocument).fail({
+      message: "想定外の失敗が起きた",
+      extensions: {
+        code: "graphql.internal",
+        class: "internal",
+        outcome: "unknown",
+        action: "report",
+      },
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const usage = await canvas.findByRole("switch", { name: "利用状況" });
+    await expect(usage.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(usage);
+    await waitFor(() =>
+      expect(canvas.getByRole("status")).toHaveTextContent("想定外の失敗が起きた"),
+    );
+    await expect(
+      canvas.getByRole("switch", { name: "利用状況" }).getAttribute("aria-checked"),
+    ).toBe("false");
+  },
+};
+
+/** 結果の枝ではなく `errors` で返る失敗も、同じ場所に出る。 */
+export const 想定外の失敗: Story = {
+  render: () => withRouter(<SettingsScreen />, "/settings?tab=privacy"),
+  beforeEach: () => {
+    on(ChoosePrivacyConsentDocument).fail({
+      message: "想定外の失敗が起きた",
+      extensions: {
+        code: "graphql.internal",
+        class: "internal",
+        outcome: "unknown",
+        action: "report",
+      },
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("switch", { name: "利用状況" }));
+    await waitFor(() =>
+      expect(canvas.getByRole("status")).toHaveTextContent("想定外の失敗が起きた"),
+    );
     await expect(
       canvas.getByRole("switch", { name: "利用状況" }).getAttribute("aria-checked"),
     ).toBe("false");

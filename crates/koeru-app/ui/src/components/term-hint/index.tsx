@@ -103,13 +103,13 @@ const Glyph = ({ first }: { first: boolean }) => (
  *
  * 説明は常に DOM にあり、`aria-describedby` で ⓘ に結ぶ。 出る・隠れるは見た目だけで、
  * 読み上げはホバーにもフォーカスにも依らず同じ文を受ける。 ホバーだけで出る仕組みにしない
- * （`TR-PLT-26`）。 ⓘ は `<button>` なので Tab で届き、Esc で畳める。
+ * （`REQ-15PZAJ`）。 ⓘ は `<button>` なので Tab で届き、Esc で畳める。
  *
  * 名前は「用語＋の説明」。 ⓘ の字は読ませず、見えている字の上に `aria-label` を置く形にもならない。
  *
  * 説明の面は影を持たない（`docs/reports/ux/direction.md`）。 輪郭は 1px の `line-strong`。
  *
- * 押せる範囲は 24px 四方（`TR-PLT-31`）。
+ * 押せる範囲は 24px 四方（`REQ-JCWB6W`）。
  */
 export const Term = ({ term }: { term: TermId }) => {
   const registry = useContext(Scope);

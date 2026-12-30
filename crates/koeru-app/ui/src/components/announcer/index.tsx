@@ -11,7 +11,7 @@ import { SCREEN_NAMES } from "~/lib/screen-names";
  * だから空のまま置いておき、中身だけを差し替える。
  *
  * 画面遷移も同じ経路で伝える。SPA の遷移はページ読み込みではないので、
- * 何も言わないと「どこへ来たのか」が分からない（`TR-PLT-29`）。
+ * 何も言わないと「どこへ来たのか」が分からない（`REQ-E65GR8`）。
  */
 export const Announcer = () => {
   const path = useRouterState({ select: (s) => s.location.pathname });

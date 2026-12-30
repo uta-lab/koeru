@@ -1,10 +1,10 @@
-//! oto の5値を境界から導く（`TR-ALN-13`、`TR-ALN-14`、`TR-ALN-15`、`TR-ALN-16`、`TR-ALN-17`、`TR-ALN-18`）と、その規約（`TR-ALN-23`）。
+//! oto の5値を境界から導く（`REQ-PF8FEG`、`REQ-2QW4Y0`、`REQ-VHXR91`、`REQ-6J5W2S`、`REQ-5AMRFW`、`REQ-788TAQ`）と、その規約（`REQ-FRFKX4`）。
 //!
-//! データ型 [`koeru_model::oto::Oto`] は `koeru-model` にある（`DEC-ALN-009`）。
-//! 5値はプロジェクトのデータで DB を正とし（`TR-PKG-40`）、制約（`TR-EDT-43`）は
+//! データ型 [`koeru_model::oto::Oto`] は `koeru-model` にある（`DEC-Q3ZEZM`）。
+//! 5値はプロジェクトのデータで DB を正とし（`REQ-KRMEA8`）、制約（`REQ-0SYJPZ`）は
 //! 原音設定エディタも使う。ここが持つのは導出と規約だけ。
 //!
-//! # 導出は三分法で分ける（`TR-ALN-13`）
+//! # 導出は三分法で分ける（`REQ-PF8FEG`）
 //!
 //! - 機械導出群 — オフセット / 先行発声 / 右ブランク。境界から直接
 //! - 派生規約群 — オーバーラップ。機械導出群からの比率
@@ -21,7 +21,7 @@ use crate::preset::{ConsonantClass, Preset};
 
 /// 単独音・CV の5値を、境界から導く。
 ///
-/// 三分法で分ける（`TR-ALN-13`）。
+/// 三分法で分ける（`REQ-PF8FEG`）。
 /// - 機械導出群: オフセット / 先行発声 / 右ブランク — 境界から導く
 /// - 派生規約群: オーバーラップ — 機械導出群からの比率
 /// - 混合群: 子音部 — 単独音・CV では母音定常区間の推定を含むので機械導出群と同じ扱い
@@ -38,22 +38,22 @@ pub fn derive_cv(
     class: ConsonantClass,
 ) -> Oto {
     let c = preset.coefficients(class);
-    // 【機械導出】オフセット = 発声開始 − 前余白マージン。0 未満はクリップ（`TR-ALN-14`）。
+    // 【機械導出】オフセット = 発声開始 − 前余白マージン。0 未満はクリップ（`REQ-2QW4Y0`）。
     let offset_ms = (voice_start_ms - preset.leading_margin_ms).max(0.0);
 
-    // 【機械導出】先行発声 = 母音開始のオフセットからの相対。常に 0 以上（`TR-ALN-15`）。
+    // 【機械導出】先行発声 = 母音開始のオフセットからの相対。常に 0 以上（`REQ-VHXR91`）。
     let preutterance_ms = (vowel_start_ms - offset_ms).max(0.0);
 
-    // 【混合群】子音部 = 先行発声 + 母音定常マージン（`TR-ALN-17`）。
+    // 【混合群】子音部 = 先行発声 + 母音定常マージン（`REQ-5AMRFW`）。
     // 常に 0 以上、かつ先行発声より右。
     let consonant_ms = preutterance_ms + c.vowel_steady_margin_ms;
 
-    // 【派生規約】オーバーラップ = オフセットから先行発声までの区間に比を掛ける（`TR-ALN-16`）。
-    // 比は子音クラスごと（`TR-ALN-17` の子音クラス別係数）。無声破裂音は 0——
+    // 【派生規約】オーバーラップ = オフセットから先行発声までの区間に比を掛ける（`REQ-6J5W2S`）。
+    // 比は子音クラスごと（`REQ-5AMRFW` の子音クラス別係数）。無声破裂音は 0——
     // 前の音と重ねると破裂が濁る。
     let overlap_ms = preutterance_ms * c.overlap_ratio;
 
-    // 【機械導出】右ブランク = 母音定常区間終端から。負値表現が既定（`TR-ALN-18`）。
+    // 【機械導出】右ブランク = 母音定常区間終端から。負値表現が既定（`REQ-788TAQ`）。
     let usable = (vowel_end_ms - offset_ms)
         .max(0.0)
         .min(file_len_ms - offset_ms);
@@ -68,17 +68,17 @@ pub fn derive_cv(
     }
 }
 
-/// 保存した境界から5値を作り直す（`TR-ALN-34`）。
+/// 保存した境界から5値を作り直す（`REQ-B7E6YV`）。
 ///
 /// 入力は境界と規約プリセットだけ。 アライナを呼ばない。
 ///
 /// 使う場面は2つ。
 ///
-/// - 規約プリセットを編集したとき（`TR-ALN-23` の「再アライメントを要求しない」）
-/// - 下位方式へ書き出すとき（`TR-PKG-24`）。対象方式のプリセットで作り直す
+/// - 規約プリセットを編集したとき（`REQ-FRFKX4` の「再アライメントを要求しない」）
+/// - 下位方式へ書き出すとき（`REQ-Z29XFW`）。対象方式のプリセットで作り直す
 ///
 /// **値を流用しない。** 連続音の `- CV` を素の `CV` として複製すると、
-/// 語頭の子音区間を持ったままの oto が単独音として配られる（`TR-RCL-21`）。
+/// 語頭の子音区間を持ったままの oto が単独音として配られる（`REQ-KCSH19`）。
 #[must_use]
 pub fn rederive(b: &Boundary, file_len_ms: f64, preset: &Preset, class: ConsonantClass) -> Oto {
     derive_cv(
@@ -91,13 +91,13 @@ pub fn rederive(b: &Boundary, file_len_ms: f64, preset: &Preset, class: Consonan
     )
 }
 
-/// CVVC の VC エントリの5値を、境界から導く（`TR-ALN-19`）。
+/// CVVC の VC エントリの5値を、境界から導く（`REQ-FVNPF2`）。
 ///
 /// VC は音符に対応しない。 前モーラの母音区間から次モーラの子音区間にまたがる
 /// 範囲を1エントリとして切り出す。だから入力も CV とは別で、
 /// 「前の母音がどこで終わるか」と「次の母音がどこで始まるか」を取る。
 ///
-/// 規約は4つ（`TR-ALN-19`）。
+/// 規約は4つ（`REQ-FVNPF2`）。
 /// - 先行発声 = 前モーラの母音の終わり
 /// - 右ブランク = 次モーラの子音と母音の間
 /// - 子音部 = 先行発声と右ブランクの中点
@@ -105,7 +105,7 @@ pub fn rederive(b: &Boundary, file_len_ms: f64, preset: &Preset, class: Consonan
 ///
 /// # 無声破裂音は閉鎖の中で閉じる
 ///
-/// `TR-ALN-17` が「無声破裂音の VC では固定範囲と右ブランクをともに閉鎖の
+/// `REQ-5AMRFW` が「無声破裂音の VC では固定範囲と右ブランクをともに閉鎖の
 /// 無音部に置く」と定めている。母音の終わりから次の母音の始まりまでが閉鎖で、
 /// その中点で切る。**破裂まで含めると、次の CV の子音と二重に鳴る。**
 ///
@@ -129,7 +129,7 @@ pub fn derive_vc(
     let preutterance_ms = (prev_vowel_end_ms - offset_ms).max(0.0);
 
     // 【機械導出】右ブランク = 次モーラの子音と母音の間。
-    // 無声破裂音だけは閉鎖の中で閉じる（`TR-ALN-17`）。
+    // 無声破裂音だけは閉鎖の中で閉じる（`REQ-5AMRFW`）。
     let end_ms = if class == ConsonantClass::UnvoicedPlosive {
         prev_vowel_end_ms.midpoint(next_vowel_start_ms)
     } else {
@@ -142,7 +142,7 @@ pub fn derive_vc(
     // 無声破裂音では、右ブランクが閉鎖の中にあるので子音部も自動的にそこへ入る。
     let consonant_ms = preutterance_ms.midpoint(usable);
 
-    // 【派生規約】オーバーラップ。VC は「先行発声の 1/3」が既定（`TR-ALN-16`）。
+    // 【派生規約】オーバーラップ。VC は「先行発声の 1/3」が既定（`REQ-6J5W2S`）。
     let overlap_ms = preutterance_ms * c.overlap_ratio;
 
     Oto {
@@ -154,7 +154,7 @@ pub fn derive_vc(
     }
 }
 
-/// 語尾エントリの5値（`TR-RCL-05` の V-）。
+/// 語尾エントリの5値（`REQ-2THZ3S` の V-）。
 ///
 /// 母音が消えていく区間。 子音が無いので先行発声は 0 で、
 /// 右ブランクはファイル末尾まで取る。
@@ -172,7 +172,7 @@ pub fn derive_ending(vowel_start_ms: f64, file_len_ms: f64, preset: &Preset) -> 
     }
 }
 
-/// 行のエイリアスごとの5値（`TR-ALN-19`, `TR-RCL-05`, `TR-ALN-34`）。
+/// 行のエイリアスごとの5値（`REQ-FVNPF2`, `REQ-2THZ3S`, `REQ-B7E6YV`）。
 ///
 /// 入力はモーラごとの境界と、行が生むエイリアスの表
 /// （`koeru_model::reclist::row_entries`）。 綴りは呼び出し側が決めた表を
@@ -225,7 +225,7 @@ pub fn derive_row(
         .collect()
 }
 
-/// 無声破裂音の分岐が閉鎖の無音の上に乗っていない綴り（`TR-ALN-16`, `TR-ALN-17`, `DEC-ALN-018`）。
+/// 無声破裂音の分岐が閉鎖の無音の上に乗っていない綴り（`REQ-6J5W2S`, `REQ-5AMRFW`, `DEC-TBV1Q1`）。
 ///
 /// 分岐（オーバーラップ 0、VC の終わりを閉鎖の中に置く）は「そこが無音だ」という
 /// 前提の上に立つ。境界の推定がずれていたり、息が漏れていたりすると、素材の
@@ -234,9 +234,9 @@ pub fn derive_row(
 ///
 /// 見るのは直前の母音を同じ WAV の中に持つエントリだけ。 単独音の CV と、
 /// 行頭の語頭形は比べる相手が無いので見ない——**見ないものは印も付かないが、
-/// 確信度の対象から外しもしない**（`TR-ALN-16` の「確信度対象外にしてよいのは、
+/// 確信度の対象から外しもしない**（`REQ-6J5W2S` の「確信度対象外にしてよいのは、
 /// この事後検証に通った分岐だけとする」）。単独音の行の中の次のモーラは、
-/// 1音ずつ間をあけて読む（`TR-RCL-03`）ので直前の母音ではない。
+/// 1音ずつ間をあけて読む（`REQ-QX54CN`）ので直前の母音ではない。
 #[must_use]
 pub fn closure_mismatches(
     entries: &[(String, Slot)],
@@ -279,7 +279,7 @@ pub fn closure_mismatches(
         .collect()
 }
 
-/// 前のモーラの母音と次のモーラの母音のあいだに、閉鎖の無音があるか（`DEC-ALN-018`）。
+/// 前のモーラの母音と次のモーラの母音のあいだに、閉鎖の無音があるか（`DEC-TBV1Q1`）。
 ///
 /// 閉鎖の区間は、前の母音の終わりから次の母音の始まりまでの**前半**。 後半には
 /// 破裂と気息が入る。VC の終わりもこの中点に置いている（[`derive_vc`]）。
@@ -341,7 +341,7 @@ mod tests {
         assert!(o.violations(1000.0).is_empty(), "違反なし");
     }
 
-    /// 無声破裂音ではオーバーラップを 0 にする（`TR-ALN-16`）。
+    /// 無声破裂音ではオーバーラップを 0 にする（`REQ-6J5W2S`）。
     #[test]
     fn 無声破裂音はオーバーラップを取らない() {
         let p = Preset::default_for(Method::Single).expect("既定がある");
@@ -356,7 +356,7 @@ mod tests {
         assert_eq!(o.overlap_ms, 0.0);
     }
 
-    /// ファイル先頭で余白が取れない場合は 0 にクリップする（`TR-ALN-14`）。
+    /// ファイル先頭で余白が取れない場合は 0 にクリップする（`REQ-2QW4Y0`）。
     #[test]
     fn 先頭では余白を取らずにゼロへ倒す() {
         let p = Preset::default_for(Method::Single).expect("既定がある");
@@ -385,7 +385,7 @@ mod vc_tests {
         Preset::default_for(Method::Cvvc).expect("既定がある")
     }
 
-    /// 先行発声は前モーラの母音の終わり（`TR-ALN-19` (a)）。
+    /// 先行発声は前モーラの母音の終わり（`REQ-FVNPF2` (a)）。
     #[test]
     fn 先行発声は前の母音の終わり() {
         let p = cvvc();
@@ -403,7 +403,7 @@ mod vc_tests {
         );
     }
 
-    /// 左ブランクは前モーラの子音へ食い込まない（`TR-ALN-19`）。
+    /// 左ブランクは前モーラの子音へ食い込まない（`REQ-FVNPF2`）。
     #[test]
     fn 左ブランクは前の母音より手前へ出ない() {
         let p = cvvc();
@@ -413,16 +413,16 @@ mod vc_tests {
         assert!((o.preutterance_ms - 20.0).abs() < 1e-9);
     }
 
-    /// 右ブランクは次の子音と母音の間（`TR-ALN-19` (b)）。
+    /// 右ブランクは次の子音と母音の間（`REQ-FVNPF2` (b)）。
     #[test]
     fn 右ブランクは次の母音の始まり() {
         let o = derive_vc(100.0, 400.0, 500.0, 1000.0, &cvvc(), ConsonantClass::Nasal);
         let end = o.offset_ms - o.cutoff_ms;
         assert!((end - 500.0).abs() < 1e-9, "{end}");
-        assert!(o.cutoff_ms < 0.0, "負値表現が既定（`TR-ALN-18`）");
+        assert!(o.cutoff_ms < 0.0, "負値表現が既定（`REQ-788TAQ`）");
     }
 
-    /// 子音部は先行発声と右ブランクの中点（`TR-ALN-19` (c)）。
+    /// 子音部は先行発声と右ブランクの中点（`REQ-FVNPF2` (c)）。
     #[test]
     fn 子音部は中点() {
         let o = derive_vc(100.0, 400.0, 500.0, 1000.0, &cvvc(), ConsonantClass::Nasal);
@@ -435,7 +435,7 @@ mod vc_tests {
         assert!(o.consonant_ms > o.preutterance_ms, "先行発声より右");
     }
 
-    /// 無声破裂音は閉鎖の中で閉じる（`TR-ALN-17`）。
+    /// 無声破裂音は閉鎖の中で閉じる（`REQ-5AMRFW`）。
     ///
     /// 破裂まで含めると、次の CV の子音と二重に鳴る。
     #[test]
@@ -460,7 +460,7 @@ mod vc_tests {
         assert!(plosive.offset_ms + plosive.consonant_ms <= plosive_end + 1e-9);
     }
 
-    /// 無声破裂音はオーバーラップを取らない（`TR-ALN-16`）。
+    /// 無声破裂音はオーバーラップを取らない（`REQ-6J5W2S`）。
     #[test]
     fn 無声破裂音の_vc_は重ねない() {
         let o = derive_vc(
@@ -474,14 +474,14 @@ mod vc_tests {
         assert!((o.overlap_ms - 0.0).abs() < 1e-9);
     }
 
-    /// オーバーラップは先行発声の 1/3（`TR-ALN-16`）。
+    /// オーバーラップは先行発声の 1/3（`REQ-6J5W2S`）。
     #[test]
     fn オーバーラップは先行発声の三分の一() {
         let o = derive_vc(100.0, 400.0, 500.0, 1000.0, &cvvc(), ConsonantClass::Nasal);
         assert!((o.overlap_ms - o.preutterance_ms / 3.0).abs() < 1e-9);
     }
 
-    /// 語尾は減衰そのもの。固定範囲を置かない（`TR-RCL-05`）。
+    /// 語尾は減衰そのもの。固定範囲を置かない（`REQ-2THZ3S`）。
     #[test]
     fn 語尾は末尾まで取る() {
         let p = cvvc();
@@ -508,7 +508,7 @@ mod rederive_tests {
     use super::*;
     use koeru_model::alias::Method;
 
-    /// 規約プリセットを変えると値が変わる。境界は変わらない（`TR-ALN-23`）。
+    /// 規約プリセットを変えると値が変わる。境界は変わらない（`REQ-FRFKX4`）。
     #[test]
     fn プリセットを変えても再アライメントは要らない() {
         let b = Boundary {
@@ -528,7 +528,7 @@ mod rederive_tests {
         assert!((after.offset_ms - (100.0 - 40.0)).abs() < 1e-9);
     }
 
-    /// 下位方式のプリセットで作り直すと、その方式の値になる（`TR-PKG-24`）。
+    /// 下位方式のプリセットで作り直すと、その方式の値になる（`REQ-Z29XFW`）。
     #[test]
     fn 下位方式のプリセットで作り直せる() {
         let b = Boundary {
@@ -543,7 +543,7 @@ mod rederive_tests {
         // どちらも同じ境界から出るので、規約が同じ値なら一致する。
         // 違うのは規約であって、境界ではない。
         assert!((a.preutterance_ms - c.preutterance_ms).abs() < 1e-9);
-        assert_eq!(a.overlap_ms, 0.0, "無声破裂音は重ねない（`TR-ALN-16`）");
+        assert_eq!(a.overlap_ms, 0.0, "無声破裂音は重ねない（`REQ-6J5W2S`）");
     }
 
     fn cvvc_preset() -> Preset {
@@ -578,7 +578,7 @@ mod rederive_tests {
         (samples, bounds, line)
     }
 
-    /// 閉鎖が直前の母音より十分低ければ印を付けない（`DEC-ALN-018`）。
+    /// 閉鎖が直前の母音より十分低ければ印を付けない（`DEC-TBV1Q1`）。
     #[test]
     fn 閉鎖が無音なら分岐は通る() {
         let (samples, bounds, line) = aka(0.001);
@@ -598,7 +598,7 @@ mod rederive_tests {
         assert!(got.is_empty(), "{got:?}");
     }
 
-    /// 息が漏れて閉鎖が無音でなければ、VC にも CV にも印を付ける（`TR-ALN-16`, `TR-ALN-17`）。
+    /// 息が漏れて閉鎖が無音でなければ、VC にも CV にも印を付ける（`REQ-6J5W2S`, `REQ-5AMRFW`）。
     #[test]
     fn 閉鎖が無音でなければ分岐不一致() {
         // 母音より約 8 dB 低いだけ。
@@ -622,7 +622,7 @@ mod rederive_tests {
         assert_eq!(got, want, "母音始まりの語頭は分岐しない");
     }
 
-    /// 単独音は直前の母音を持たないので見ない（`DEC-ALN-018`）。
+    /// 単独音は直前の母音を持たないので見ない（`DEC-TBV1Q1`）。
     #[test]
     fn 単独音は閉鎖を見ない() {
         let (samples, bounds, line) = aka(0.2);
@@ -642,7 +642,7 @@ mod rederive_tests {
         );
     }
 
-    /// 閾値は規約プリセットが持つ（`TR-ALN-23`）。 仮置きの 20 dB（`Q-ALN-004`）。
+    /// 閾値は規約プリセットが持つ（`REQ-FRFKX4`）。 仮置きの 20 dB（`Q-K7VSC2`）。
     #[test]
     fn 閉鎖の閾値はプリセットにある() {
         for m in [Method::Sequential, Method::Cvvc] {

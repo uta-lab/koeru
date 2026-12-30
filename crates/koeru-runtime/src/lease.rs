@@ -1,4 +1,4 @@
-//! project への貸与（`specs/application/schema/shared.graphql` の `ProjectLease` scalar）。
+//! project への貸与（`meta/specs/application/schema/shared.graphql` の `ProjectLease` scalar）。
 //!
 //! **貸与そのものが世代（epoch）。** 閉じて開き直すと別の値になり、同じ値を
 //! 二度と振らない（`docs/reports/architecture/00-architecture-report.md` §14）。
@@ -13,7 +13,7 @@ use uuid::Uuid;
 /// 開いた project への貸与。
 ///
 /// ランダムな UUID v4。 連番にしないのは、復元・移行のあとに同じ値が出て
-/// 「同じ貸与」に見えることを防ぐため——`DEC-PLT-043` が版のスコープを
+/// 「同じ貸与」に見えることを防ぐため——`DEC-N1VRYK` が版のスコープを
 /// 「同じ project の同じ開いている貸与」に閉じているのと同じ理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ProjectLease(Uuid);

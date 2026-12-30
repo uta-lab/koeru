@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-YZA1KD'
+title = '一括編集の性能'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-T8WFF9',
+]
+statement = '5000エントリに対する一括編集は 1 秒以内に完了し、UI をブロックしないこと。プレビューの生成は 200ms 以内。'

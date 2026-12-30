@@ -1,4 +1,4 @@
-//! 録る前の予定と、テイクを確定した受領証（`DEC-REC-010`、`project-storage.fsl` の
+//! 録る前の予定と、テイクを確定した受領証（`DEC-D5XY1C`、`project-storage.fsl` の
 //! ASSUME-8・9）。
 //!
 //! 台帳の側の手は FSL の手と次のように対応する。 ファイルの側（書きかけを開く、確定する、
@@ -64,14 +64,14 @@ macro_rules! uuid_id {
 }
 
 uuid_id!(
-    /// 録音1回の識別子（`specs/application/schema/shared.graphql` の `CaptureId`）。
+    /// 録音1回の識別子（`meta/specs/application/schema/shared.graphql` の `CaptureId`）。
     ///
     /// テイクとは別。 録り始めてから確定するか捨てるまでの1回を指す。
     CaptureId
 );
 
 uuid_id!(
-    /// 確定を伴う意図の識別子（`DEC-PLT-035` の `operationId`）。
+    /// 確定を伴う意図の識別子（`DEC-NWRM7M` の `operationId`）。
     ///
     /// 振るのは呼び出し側。 同じ値の送り直しには、受領証から同じ結果を返す。
     OperationId
@@ -150,7 +150,7 @@ impl Leftover {
 pub struct CaptureIntent {
     pub capture: CaptureId,
     pub row_id: String,
-    /// 録音の条件は収録セッションが持つ（`TR-REC-30`）。
+    /// 録音の条件は収録セッションが持つ（`REQ-RJ3JMN`）。
     pub session_id: i32,
     /// 確定したときの WAV の場所。 プロジェクトの根からの相対パス。
     pub rel_path: String,
@@ -181,7 +181,7 @@ pub struct CommitRequest<'a> {
     pub capture: &'a CaptureId,
     pub frames: i64,
     pub recorded_at: &'a str,
-    /// 取りこぼしが無かったか（`TR-REC-07`）。 無効でもテイクの行は残す。
+    /// 取りこぼしが無かったか（`REQ-H70YXC`）。 無効でもテイクの行は残す。
     pub valid: bool,
 }
 
@@ -194,7 +194,7 @@ pub struct Receipt {
     pub committed_at: String,
 }
 
-/// 確定せずに返した答え。 どれも失敗ではない（`DEC-PLT-038`）。
+/// 確定せずに返した答え。 どれも失敗ではない（`DEC-F4THVT`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     /// 同じ操作の送り直し。 先に確定したときの受領証。
@@ -467,7 +467,7 @@ impl Ledger {
     /// （FSL の `commit_take`、孤児からなら `adopt_orphan`）。
     ///
     /// 呼べるのは WAV の fsync・rename・ディレクトリの fsync が済んだあとだけ
-    /// （`DEC-REC-004`）。
+    /// （`DEC-HJJJT1`）。
     ///
     /// 受領証が既にあれば何も書かずに答える。 同じ操作の送り直しは
     /// [`Answer::Replayed`]、同じ識別子で別の録音なら [`Answer::OperationIdReused`]。

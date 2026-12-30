@@ -46,7 +46,7 @@ export const まだ何も無い: Story = {
 
 export const いまは出せない: Story = {
   beforeEach: () => {
-    // 組み立てが失敗しても、経路ごと落とさない（`TR-PKG-17` の直し途中）。
+    // 組み立てが失敗しても、経路ごと落とさない（`REQ-1CK36H` の直し途中）。
     mocked(api.packageContents).mockRejectedValue({
       kind: "text.unencodable",
       message: "この符号化で書けない文字がある",

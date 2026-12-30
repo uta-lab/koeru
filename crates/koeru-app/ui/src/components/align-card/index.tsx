@@ -10,19 +10,19 @@ type AlignCardProps = {
   voiceId: string;
   /** その行の録った回へ入る。 */
   onOpenRow: (rowId: string) => void;
-  /** 行 ID から読み上げ文字列を引く。行 ID は画面に出さない（`DEC-REC-009`）。 */
+  /** 行 ID から読み上げ文字列を引く。行 ID は画面に出さない（`DEC-P21MMF`）。 */
   textOf: (rowId: string) => string;
 };
 
 /**
- * 自動で決めた切り出しの出どころ（`TR-ALN-29`, `TR-ALN-31`）。
+ * 自動で決めた切り出しの出どころ（`REQ-75FAYQ`, `REQ-PK0Y62`）。
  *
  * **モデルが変わっても作り直さない。** アプリを更新したら、昨日確認し終えた
- * 切り出しが全部作り直されている、は事故（`TR-ALN-29`）。ここが出すのは
+ * 切り出しが全部作り直されている、は事故（`REQ-75FAYQ`）。ここが出すのは
  * 「前の版で作られたものがある」という事実だけで、録り直すかは本人が決める。
  *
- * 帰属表示をアプリの中に置く（`TR-ALN-31`）。 同梱しているモデルは CC BY 系で、
- * 帰属表示・ライセンス・変更の明示が義務（`DEC-ALN-008`）。台帳に留めると
+ * 帰属表示をアプリの中に置く（`REQ-PK0Y62`）。 同梱しているモデルは CC BY 系で、
+ * 帰属表示・ライセンス・変更の明示が義務（`DEC-5G2CEN`）。台帳に留めると
  * 義務を果たしたことにならない。
  *
  * 既定では畳んでおく。 収録している最中に読ませるものではない。
@@ -68,7 +68,7 @@ export const AlignCard = ({ voiceId, onOpenRow, textOf }: AlignCardProps) => {
           /*
             中で改めてスクロールさせない。 押せるものを持たない領域を
             スクロールさせると、キーボードだけでは下まで読めなくなる
-            （`TR-PLT-26`）。面ごと伸ばして、外側のスクロールに任せる。
+            （`REQ-15PZAJ`）。面ごと伸ばして、外側のスクロールに任せる。
           */
           <pre className="w-full select-text whitespace-pre-wrap font-mono text-xs text-slate-11">
             {notice}

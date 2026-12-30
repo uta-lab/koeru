@@ -1,12 +1,12 @@
-//! 書き出しプロファイル（`TR-PKG-12`, `TR-PKG-13`）。
+//! 書き出しプロファイル（`REQ-P17Y7Y`, `REQ-AHWPJ5`）。
 //!
 //! 3つのプロファイルが変えるのはテキストの符号化と `text_file_encoding` の
 //! 宣言だけ。 エントリ名は ASCII 固定なので、どれを選んでもバイト列が同じ
-//! （`DEC-PKG-009`）。
+//! （`DEC-FXD3A4`）。
 //!
 //! # 改行はどのプロファイルでも CRLF
 //!
-//! `TR-PKG-12` が課しているのは classic 互換だけだが、他でも壊れない。
+//! `REQ-P17Y7Y` が課しているのは classic 互換だけだが、他でも壊れない。
 //! `oto.ini` は `koeru_formats::oto_ini` が既に CRLF で書いており、
 //! プロファイルごとに改行を変えると、同じ配布物の中で行末が2種類になる。
 
@@ -15,7 +15,7 @@ use koeru_formats::text::{self, TextEncoding};
 /// 生成するテキストの改行。
 pub const NEWLINE: &str = "\r\n";
 
-/// 書き出しプロファイル（`TR-PKG-12`）。
+/// 書き出しプロファイル（`REQ-P17Y7Y`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Profile {
     /// classic 互換。テキストは CP932。
@@ -52,7 +52,7 @@ impl Profile {
         }
     }
 
-    /// 生成するテキストの符号化（`TR-PKG-12`）。
+    /// 生成するテキストの符号化（`REQ-P17Y7Y`）。
     #[must_use]
     pub const fn encoding(self) -> TextEncoding {
         match self {
@@ -61,7 +61,7 @@ impl Profile {
         }
     }
 
-    /// `character.yaml` の `text_file_encoding` に書く名前（`TR-PKG-12`）。
+    /// `character.yaml` の `text_file_encoding` に書く名前（`REQ-P17Y7Y`）。
     #[must_use]
     pub const fn declared_encoding(self) -> &'static str {
         self.encoding().as_str()
@@ -74,7 +74,7 @@ impl Profile {
     }
 }
 
-/// CP932 の往復が健全かを起動時に確かめる（`TR-PKG-13`）。
+/// CP932 の往復が健全かを起動時に確かめる（`REQ-AHWPJ5`）。
 ///
 /// 失敗したら classic 互換と両対応の書き出しを無効化する。 符号化が
 /// 壊れた状態で書き出すと、化けた配布物が検証を通ってしまう。
@@ -94,7 +94,7 @@ pub fn cp932_is_healthy() -> bool {
     })
 }
 
-/// このプロファイルで書き出せるか（`TR-PKG-13`）。
+/// このプロファイルで書き出せるか（`REQ-AHWPJ5`）。
 #[must_use]
 pub fn is_available(p: Profile) -> bool {
     !p.needs_cp932() || cp932_is_healthy()

@@ -1,11 +1,11 @@
 name: nix hash fix
 
 # 版が上がると固定してある SHA-256 が古くなる。 これは判断を含まない機械的な
-# 更新で、版上げのたびに必ず必要になると事前に分かっている（`DEC-PLT-033`）。
+# 更新で、版上げのたびに必ず必要になると事前に分かっている（`DEC-EPMMM5`）。
 # だから人にやらせない。
 #
 # 名前に反して Nix だけではない。 `flake.nix` の bun と fslc に加えて、
-# 綴りの突合相手の OpenUtau（`openutau.toml`、`DEC-SYN-010` の層B）の指紋もここが当てる。
+# 綴りの突合相手の OpenUtau（`openutau.toml`、`DEC-34S7W5` の層B）の指紋もここが当てる。
 #
 # push には `GITHUB_TOKEN` 以外の資格情報が要る。 `GITHUB_TOKEN` で push すると
 # GitHub が新しいワークフローを起動しないので、失敗した check が残ったまま
@@ -26,7 +26,7 @@ on:
     paths:
       - flake.nix
       - crates/koeru-app/ui/package.json
-      # OpenUtau は綴りの突合相手（`DEC-SYN-010` の層B）。版と指紋の両方を固定する。
+      # OpenUtau は綴りの突合相手（`DEC-34S7W5` の層B）。版と指紋の両方を固定する。
       - crates/koeru-core/fixtures/phonemizer-parity/openutau.toml
 
 permissions:

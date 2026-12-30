@@ -13,7 +13,7 @@ const BLACK_KEY_WIDTH = 0.7;
  * 窓の両端を白鍵へ揃える。
  *
  * 黒鍵で切ると、端の鍵が半分だけ描かれる。 半分の鍵は押せる的として小さく
- * （`TR-PLT-31`）、どの音階なのかも読み取れない。 黒鍵が端なら、外側の白鍵まで広げる。
+ * （`REQ-JCWB6W`）、どの音階なのかも読み取れない。 黒鍵が端なら、外側の白鍵まで広げる。
  */
 export const snapSpan = ([from, to]: ToneSpan): ToneSpan => [
   isBlackKey(from) ? from - 1 : from,

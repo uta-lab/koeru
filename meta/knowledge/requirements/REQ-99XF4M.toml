@@ -1,0 +1,6 @@
+schema = 'requirement'
+id = 'REQ-99XF4M'
+title = 'phonemizer の入力正規化'
+confidence = 'Fact'
+depends_on = []
+statement = '日本語歌詞（ひらがな・カタカナ・長音「ー」・促音「っ」・撥音「ん」・拗音）を入力に、選択中の方式に対応する音素列とエイリアス候補列を生成する。入力は Unicode 正規化（NFC）したうえで扱い、サロゲートペアと結合文字を1文字として数える。'

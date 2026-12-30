@@ -1,0 +1,17 @@
+schema = 'requirement'
+id = 'REQ-6N8YEM'
+title = 'デバイスの着脱・既定変更・消失を検知し、無断フォールバックを禁止する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-4GQKKD',
+  'REQ-BH5TQ4',
+]
+formalized_as = [
+  'OBL-EJS1H4',
+  'INV-AQ1W32',
+  'FB-4BVYZ6',
+]
+statement = '入力デバイスの追加・削除・状態変化・既定変更を OS の通知で受け取る（Windows: IMMNotificationClient、macOS: kAudioHardwarePropertyDevices / kAudioDevicePropertyDeviceIsAlive、Linux: PipeWire のノード監視または ALSA 列挙の再取得）。選択済みデバイスが録音中に消失したら進行中テイクを不完全としてマークして破棄し収録を停止する。別のデバイスへ自動で切り替えてはならない。 復帰後の再開は同一識別子のデバイスが戻ったときのみ自動で許可する。本人が明示的に別のデバイスを選び直した場合は、そのデバイスで収録を再開できる。自動では起きず、本人が選べば起きる。'
+notes = [
+  'Bluetooth デバイスは電源管理でエンドポイントが消えたり戻ったりを繰り返し、収録が頻繁に中断される可能性がある',
+]

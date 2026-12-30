@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-VTHXG3'
+title = '生成したリストの音素体系を presamp.ini として書き出し、台帳と同一定義を使う'
+confidence = 'Fact'
+depends_on = [
+  'REQ-MGBR8R',
+  'REQ-MH6FCN',
+]
+statement = 'プリセットの音素インベントリとエイリアス規則を presamp.ini 形式で出力する。[VOWEL] に母音クラス7種とその所属仮名、[CONSONANT] に子音30種とその所属仮名、エイリアス規則セクションに VCV / BEGINING_CV / CROSS_CV / VC / CV / LONG_V / ENDING の各テンプレートを書く。この出力は REQ-MGBR8R のインベントリと REQ-AQPB3Q のフォールバック規則から生成し別定義を持たない。同じ形式を読み込み側にも使う。 プロジェクトを作るときに利用者が選んだ presamp.ini は phonemizer の差し替え点になる（REQ-7JKQW6、DEC-34S7W5、DEC-99N2X1）。書き出しと読み込みが同じ1枚の表を通ることで、KOERU の中の解決と、配布物を受け取った側の解決が同じ規則を見る。OpenUtau（MIT）から移植する箇所は著作権表示を保持する'
+notes = [
+  'presamp.ini は UTAU 本体では使われず OpenUtau / presamp 系のみで有効なため、UTAU 本体での再現が保証されない',
+]

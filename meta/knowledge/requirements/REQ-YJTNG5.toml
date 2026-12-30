@@ -1,0 +1,13 @@
+schema = 'requirement'
+id = 'REQ-YJTNG5'
+title = 'Windows で RAW ストリームを要求し、成否を記録する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-0MPFZQ',
+  'REQ-BS19BB',
+]
+statement = 'デバイスの `RawProcessingSupported` が true の場合、`SetClientProperties` の Options に `AUDCLNT_STREAMOPTIONS_RAW` を立ててキャプチャストリームを開く。RAW で開けたか、要求が拒否されたか、`RawProcessingSupported` が false だったかを3値で記録する。RAW で開けた場合は返ってきた形式を検証し、想定外の形式（チャンネル数の増加、非対応サンプル型）であれば RAW を諦めて非 RAW で開き直す。RAW と非 RAW のどちらで録ったかをテイクのメタデータに残す。RAW 経路ではエンドポイントボリュームが効かない可能性があるため、ゲイン制御はハードウェアボリュームを持つデバイスに限る（REQ-XT9T78）。'
+notes = [
+  'RawProcessingSupported が false のマシンでは要求そのものができない',
+  '「常時オンの、エンドポイント固有処理」は RAW でも残ると明記されている',
+]

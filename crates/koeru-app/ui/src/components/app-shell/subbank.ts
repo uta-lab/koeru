@@ -7,7 +7,7 @@ import type { RecordingMethod, Subbank } from "~/lib/ipc";
  * 数が動くたびに木を描き直す理由が無い。
  */
 export type SubbankItem = Pick<Subbank, "id" | "voiceColor" | "method"> & {
-  /** 収録音階の英語音名。 MIDI 番号は出さない（`TR-REC-25`）。 */
+  /** 収録音階の英語音名。 MIDI 番号は出さない（`REQ-RBX08S`）。 */
   tone: string;
 };
 
@@ -39,7 +39,7 @@ export const NO_VOICE_COLOR = "声色なし";
 /**
  * 声色ごとにまとめる。 並びは枠の並び（録る順の既定）で、まとまりの順は最初に現れた順。
  *
- * 並べ替えない。 並びが録る順の既定（`TR-RCL-28`）なので、声色の名前順に
+ * 並べ替えない。 並びが録る順の既定（`REQ-TWR4K4`）なので、声色の名前順に
  * 直すと、本人が決めた順が木だけ違って見える。
  */
 export const groupByVoiceColor = (

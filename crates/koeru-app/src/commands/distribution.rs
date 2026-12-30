@@ -1,12 +1,12 @@
-//! 名前を付けて残す配布物の口（`DEC-PKG-018`）。 SDL の `DistributionFacet.distributions` と、
+//! 名前を付けて残す配布物の口（`DEC-XA52CJ`）。 SDL の `DistributionFacet.distributions` と、
 //! 配布物を写す・直す・消す・版を選んで書き出す Mutation を、GraphQL へ移すまで tauri-specta で
-//! 運ぶ（`DEC-PLT-063`）。
+//! 運ぶ（`DEC-R9D5SA`）。
 //!
-//! 型と欄の名前は SDL（`specs/application/schema/distribution.graphql`）に合わせる。 入力の
+//! 型と欄の名前は SDL（`meta/specs/application/schema/distribution.graphql`）に合わせる。 入力の
 //! `lease`・`operationId`・`baseRevision` と payload の `receipt` は運ばない。 ここには貸与も
-//! 受領証も無い。 落とした欄は `specs/application/README.md` の移行の表が挙げる。
+//! 受領証も無い。 落とした欄は `meta/specs/application/README.md` の移行の表が挙げる。
 //!
-//! **どれも `open_project` を呼ばない**（`TR-REC-30`）。 開いている収録セッションは続く。
+//! **どれも `open_project` を呼ばない**（`REQ-RJ3JMN`）。 開いている収録セッションは続く。
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -67,15 +67,15 @@ const fn project_method(m: RecordingMethod) -> Method {
     }
 }
 
-/// 書き出しの記録1件（`Release`）。 在り処は持たない（`TR-PKG-45`）。
+/// 書き出しの記録1件（`Release`）。 在り処は持たない（`REQ-KW0AR4`）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Release {
     /// `ReleaseId`。 wire では文字列で、画面は中身を解釈しない。 `reveal_release` に渡す連番。
     pub id: String,
-    /// 書き出した配布物（`DistributionId`）。 配布物を消しても記録は残る（`TR-PKG-44`）。
+    /// 書き出した配布物（`DistributionId`）。 配布物を消しても記録は残る（`REQ-DVG4ZR`）。
     pub distribution: String,
-    /// 同じ配布物の中で、同じ番号の記録が並ぶことがある（`TR-PKG-60`）。
+    /// 同じ配布物の中で、同じ番号の記録が並ぶことがある（`REQ-X1F7AX`）。
     pub version: String,
     pub method: RecordingMethod,
     pub alias_count: u32,
@@ -104,7 +104,7 @@ impl Release {
 #[serde(rename_all = "camelCase")]
 pub struct PackagedSubbank {
     pub subbank: Subbank,
-    /// この配布物で書く担当音域（`TR-PKG-59`）。 `edited` はこの配布物で直したときだけ true。
+    /// この配布物で書く担当音域（`REQ-VN9RZ3`）。 `edited` はこの配布物で直したときだけ true。
     pub tone_range: ToneRange,
 }
 
@@ -138,19 +138,19 @@ pub struct Distribution {
     /// `DistributionId`。 wire では文字列で、画面は中身を解釈しない。
     pub id: String,
     pub name: String,
-    /// 音源ルートフォルダ名（`DEC-PKG-008`）。 配布物のあいだで重ならない。
+    /// 音源ルートフォルダ名（`DEC-S4WCKF`）。 配布物のあいだで重ならない。
     pub archive_name: String,
     /// 入れる枠。 並びは `subbanks` と同じ。
     pub subbanks: Vec<PackagedSubbank>,
-    /// 声色ごとに、入れた枠のどれも受け持たない高さ（`TR-PKG-59`）。
+    /// 声色ごとに、入れた枠のどれも受け持たない高さ（`REQ-VN9RZ3`）。
     pub uncovered: Vec<UncoveredRange>,
     /// この配布物だけの利用規約。 `null` なら音源の規約。
     pub terms: Option<String>,
-    /// 次に書き出す版の番号（`TR-PKG-60`）。 下書きが無ければ `null`。
+    /// 次に書き出す版の番号（`REQ-X1F7AX`）。 下書きが無ければ `null`。
     pub draft_version: Option<String>,
     /// この配布物の書き出し。 新しい順。
     pub releases: Vec<Release>,
-    /// 最後に書き出したあとに採用が変わった、入れた枠の行（`TR-PKG-61`）。
+    /// 最後に書き出したあとに採用が変わった、入れた枠の行（`REQ-F0PM6D`）。
     /// 書き出していなければ `null`。
     pub rows_changed_since_release: Option<u32>,
 }
@@ -242,7 +242,7 @@ fn rejected(r: DistributionRefusal) -> Option<Problem> {
     })
 }
 
-/// その操作の union に無い断りが来た。 実装の欠陥で、結果ではない（`DEC-PLT-038`）。
+/// その操作の union に無い断りが来た。 実装の欠陥で、結果ではない（`DEC-F4THVT`）。
 fn unexpected() -> AppError {
     AppError::new(
         "distribution.unexpected_refusal",
@@ -313,7 +313,7 @@ pub struct DistributionAdded {
     pub distribution: Distribution,
 }
 
-/// 配布物を写して足す（`Mutation.duplicateDistribution`、`TR-PKG-58`）。 名前は「〇〇 のコピー」。
+/// 配布物を写して足す（`Mutation.duplicateDistribution`、`REQ-J4D5M9`）。 名前は「〇〇 のコピー」。
 #[tauri::command(async)]
 pub fn duplicate_distribution(
     state: State<'_, AppState>,
@@ -346,7 +346,7 @@ pub fn duplicate_distribution(
 #[serde(rename_all = "camelCase")]
 pub struct PackagedSubbankInput {
     pub subbank: String,
-    /// 省くと枠の担当音域（`TR-RCL-31`）。 直してもこの配布物にだけ効く（`TR-PKG-59`）。
+    /// 省くと枠の担当音域（`REQ-9TS7B7`）。 直してもこの配布物にだけ効く（`REQ-VN9RZ3`）。
     pub tone_range: Option<ToneRangeInput>,
 }
 
@@ -394,9 +394,9 @@ pub struct DistributionRevised {
 }
 
 /// 配布物の名前・入れる枠・担当音域・規約・下書きの番号を直す（`Mutation.reviseDistribution`、
-/// `TR-PKG-58`、`TR-PKG-59`、`TR-PKG-60`）。 渡したものだけ変える。
+/// `REQ-J4D5M9`、`REQ-VN9RZ3`、`REQ-X1F7AX`）。 渡したものだけ変える。
 ///
-/// 担当音域を直しても、枠の担当音域は変わらない（`TR-PKG-59`）。
+/// 担当音域を直しても、枠の担当音域は変わらない（`REQ-VN9RZ3`）。
 #[tauri::command(async)]
 pub fn revise_distribution(
     state: State<'_, AppState>,
@@ -492,8 +492,8 @@ pub struct DistributionRemoved {
     pub distribution: String,
 }
 
-/// 配布物を消す（`Mutation.removeDistribution`、`TR-PKG-58`）。 書き出しの記録と ZIP は残す
-/// （`TR-PKG-44`）。 最後の1つは消せない。
+/// 配布物を消す（`Mutation.removeDistribution`、`REQ-J4D5M9`）。 書き出しの記録と ZIP は残す
+/// （`REQ-DVG4ZR`）。 最後の1つは消せない。
 #[tauri::command(async)]
 pub fn remove_distribution(
     state: State<'_, AppState>,
@@ -528,9 +528,9 @@ pub struct ExportDistributionInput {
     /// 省くと先頭の配布物。
     pub distribution: Option<String>,
     /// 省くと下書きの番号。 下書きが無ければ、最後の版の末尾を1つ上げた番号。
-    /// 書き出し済みの番号なら、同じ番号で記録を1件足す（`TR-PKG-60`）。
+    /// 書き出し済みの番号なら、同じ番号で記録を1件足す（`REQ-X1F7AX`）。
     pub version: Option<String>,
-    /// 省くと音源の方式。 下位の方式なら独立した音源として出す（`TR-PKG-24`）。
+    /// 省くと音源の方式。 下位の方式なら独立した音源として出す（`REQ-Z29XFW`）。
     pub method: Option<RecordingMethod>,
 }
 
@@ -559,10 +559,10 @@ pub struct ReleasePublished {
 }
 
 /// 配布物と版を選んで書き出す（`Mutation.prepareExport` → `Mutation.commitExport`、
-/// `TR-PKG-58`、`TR-PKG-60`）。
+/// `REQ-J4D5M9`、`REQ-X1F7AX`）。
 ///
 /// 書き出し済みの番号を選ぶと、同じ番号で記録を1件足す。 前の ZIP は消さない
-/// （`DEC-PKG-018`、`TR-PKG-44`）。
+/// （`DEC-XA52CJ`、`REQ-DVG4ZR`）。
 #[tauri::command(async)]
 pub fn export_distribution(
     state: State<'_, AppState>,

@@ -1,4 +1,4 @@
-//! 方式別の到達水準（`TR-ALN-28`）。
+//! 方式別の到達水準（`REQ-V30392`）。
 //!
 //! > 方式別の到達水準を宣言し実装で分岐させる。連続音・CVVC・多音階では
 //! > 確認キューが空にならない前提とし、確認を「品質を上げる任意の工程」として扱い、
@@ -10,7 +10,7 @@
 //!
 //! # 単独音は「保留」のまま
 //!
-//! 評価ハーネスは M6 へ回した（`DEC-ALN-007`）。つまり `TR-ALN-28` が
+//! 評価ハーネスは M6 へ回した（`DEC-H54VHF`）。つまり `REQ-V30392` が
 //! 「実測が出るまで保留する」と書いた保留は、M6 まで解けない。
 //!
 //! [`Reach::Undeclared`] がその状態。「空になる」とも「ならない」とも言わない。
@@ -23,17 +23,17 @@
 //! （`crate::review::ReviewQueue::confirm_all`）で抜ける経路を必ず出す。
 //!
 //! 飛ばしても書き出せる、は「確認せずに書き出せる」ではない。
-//! `INV-ALN-003` は確認が残ったままの書き出しを禁じている。
+//! `INV-4Q5G7H` は確認が残ったままの書き出しを禁じている。
 //! 飛ばすというのは「1件ずつ見る代わりにまとめて引き受ける」こと。
 
 use crate::alias::Method;
 
-/// 方式ごとの到達水準（`TR-ALN-28`）。
+/// 方式ごとの到達水準（`REQ-V30392`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reach {
     /// 確認キューが空になりうるとは、まだ宣言しない。
     ///
-    /// 単独音がここ。`TR-ALN-28` の [Unknown] が、評価ハーネス（M6）まで解けない。
+    /// 単独音がここ。`REQ-V30392` の [Unknown] が、評価ハーネス（M6）まで解けない。
     Undeclared,
     /// 確認キューは空にならない前提。 確認は品質を上げる任意の工程。
     NeverEmpty,
@@ -49,7 +49,7 @@ impl Reach {
         }
     }
 
-    /// 確認を飛ばせる経路を必ず出すか（`TR-ALN-28`）。
+    /// 確認を飛ばせる経路を必ず出すか（`REQ-V30392`）。
     ///
     /// 空にならない前提の方式では、飛ばす経路が無いと終われない。
     #[must_use]
@@ -59,22 +59,22 @@ impl Reach {
 
     /// 「編集画面を開かずに済む」と対外的に言えるか。
     ///
-    /// どの方式でも偽。 単独音は保留（`TR-ALN-28`）、
+    /// どの方式でも偽。 単独音は保留（`REQ-V30392`）、
     /// 連続音以上は空にならない前提。`TGT-ALN-007` が数値目標を置いていないのと同じ理由で、
-    /// 根拠が実測に無い間は宣言しない（`DEC-ALN-008`）。
+    /// 根拠が実測に無い間は宣言しない（`DEC-5G2CEN`）。
     #[must_use]
     pub const fn may_claim_no_editing(self) -> bool {
         false
     }
 }
 
-/// その方式の到達水準（`TR-ALN-28`）。
+/// その方式の到達水準（`REQ-V30392`）。
 #[must_use]
 pub const fn of(method: Method) -> Reach {
     match method {
         // 保留。 空になりうるかは評価ハーネスの実測まで言わない。
         Method::Single => Reach::Undeclared,
-        // 連続音・CVVC は空にならない前提（`TR-ALN-28`）。
+        // 連続音・CVVC は空にならない前提（`REQ-V30392`）。
         Method::Sequential | Method::Cvvc => Reach::NeverEmpty,
     }
 }
@@ -83,7 +83,7 @@ pub const fn of(method: Method) -> Reach {
 mod tests {
     use super::*;
 
-    /// 単独音は保留のまま（`TR-ALN-28` の [Unknown]、`DEC-ALN-007`）。
+    /// 単独音は保留のまま（`REQ-V30392` の [Unknown]、`DEC-H54VHF`）。
     ///
     /// ここを `MayEmpty` に変えるのは、評価ハーネス（M6）の実測が出てから。
     #[test]
@@ -91,14 +91,14 @@ mod tests {
         assert_eq!(of(Method::Single), Reach::Undeclared);
     }
 
-    /// 連続音以上は確認キューが空にならない前提（`TR-ALN-28`）。
+    /// 連続音以上は確認キューが空にならない前提（`REQ-V30392`）。
     #[test]
     fn 連続音以上は空にならない前提() {
         assert_eq!(of(Method::Sequential), Reach::NeverEmpty);
         assert_eq!(of(Method::Cvvc), Reach::NeverEmpty);
     }
 
-    /// 空にならない方式には、確認を飛ばす経路が要る（`TR-ALN-28`）。
+    /// 空にならない方式には、確認を飛ばす経路が要る（`REQ-V30392`）。
     #[test]
     fn 空にならない方式は確認を飛ばせる() {
         assert!(of(Method::Sequential).allows_skipping_review());
@@ -106,7 +106,7 @@ mod tests {
     }
 
     /// どの方式でも「開かずに済む」とは言わない。
-    /// 根拠が実測に無い（`TGT-ALN-007`、`DEC-ALN-008`）。
+    /// 根拠が実測に無い（`TGT-ALN-007`、`DEC-5G2CEN`）。
     #[test]
     fn 開かずに済むとは言わない() {
         for m in [Method::Single, Method::Sequential, Method::Cvvc] {

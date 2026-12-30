@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-P8ZAKA'
+title = '事前計算のスループット'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-F34AR0',
+]
+statement = '4コア以上の一般的な PC で、合計 30 分（1800秒）の音声に対するスペクトログラム事前計算を 60 秒以内に完了すること。処理は打ち切り・再開可能で、アプリ終了時に中断しても次回起動時に続きから走ること。'

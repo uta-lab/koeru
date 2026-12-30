@@ -1,0 +1,16 @@
+schema = 'requirement'
+id = 'REQ-H70YXC'
+title = '取りこぼし（xrun）を検出したテイクは自動的に無効化して録り直させる'
+confidence = 'Fact'
+depends_on = [
+  'REQ-9PAPR3',
+]
+formalized_as = [
+  'OBL-FFEJF4',
+  'INV-7C5NN9',
+  'FB-E30Q5E',
+]
+statement = 'キャプチャのフレーム連続性をコールバックごとのフレーム数累積とデバイス位置で検証する。1テイクの中で1フレームでも欠落を検出したらそのテイクを invalid として保存し、同じフレーズを再提示する。欠落の発生数と位置をメタデータに記録する'
+notes = [
+  '低性能機や電源プロファイル次第で欠落が頻発し、録り直しループに陥る可能性がある',
+]

@@ -1,4 +1,4 @@
-//! アプリケーション境界の失敗。分類・確定の状態・次の手の決め方は `DEC-PLT-038`。
+//! アプリケーション境界の失敗。分類・確定の状態・次の手の決め方は `DEC-F4THVT`。
 //!
 //! 下の層の列挙体をここで畳む。 畳んでも分類と確定の状態は残す。
 //! 画面は `class` と `action` で分岐し、`message` を解析しない。
@@ -7,7 +7,7 @@
 //! - `message` — 画面に出す日本語の固定の文。利用者のデータを差し込まない
 //! - `source` — 下の層のエラー。同じ端末の診断のためだけに持ち、画面にも送信層にも出さない
 //!
-//! 移行中の形。 GraphQL の payload（`DEC-PLT-035`）に置き換わる。
+//! 移行中の形。 GraphQL の payload（`DEC-NWRM7M`）に置き換わる。
 
 use std::sync::Arc;
 
@@ -27,13 +27,13 @@ pub struct AppError {
     source: Option<Arc<dyn std::error::Error + Send + Sync>>,
 }
 
-/// 画面へ渡すときに1回だけ記録する（`DEC-PLT-038`）。
+/// 画面へ渡すときに1回だけ記録する（`DEC-F4THVT`）。
 ///
 /// 画面へ出る失敗は、コマンドの戻り値か [`crate::studio::TakeResult::followup`] の
 /// どちらかで、どちらも IPC で1回だけ直列化される。 ここが結果の決まった最後の場所で、
 /// 確定の状態も持ち主が上書きしたあとの値になっている。 コマンドを1本ずつ包まずに済む。
 ///
-/// **移行中の置き場所。** GraphQL の実行口（`DEC-PLT-035`）ができたら、そこで記録する。
+/// **移行中の置き場所。** GraphQL の実行口（`DEC-NWRM7M`）ができたら、そこで記録する。
 /// 失敗を画面へ渡さずに持ち主がその場で決めるとき（縮退して続けるとき）は、
 /// ここを通らないので [`AppError::record`] を呼ぶ。
 impl Serialize for AppError {
@@ -132,7 +132,7 @@ impl AppError {
         self
     }
 
-    /// 記録する。 結果を決める持ち主が1回だけ呼ぶ（`DEC-PLT-038`）。
+    /// 記録する。 結果を決める持ち主が1回だけ呼ぶ（`DEC-F4THVT`）。
     pub fn record(&self, phase: &'static str) {
         koeru_failure::record(self.code, self.class.into(), self.outcome.into(), phase);
     }
@@ -174,7 +174,7 @@ from_failure!(
     koeru_runtime::RuntimeError,
     koeru_runtime::exporting::ExportError,
     koeru_runtime::importing::ImportError,
-    // 背後の仕事の失敗（`DEC-PLT-038`、`DEC-PLT-047`）。 投入・待ち・公開の断りが
+    // 背後の仕事の失敗（`DEC-F4THVT`、`DEC-BB77KC`）。 投入・待ち・公開の断りが
     // `jobs.*` の code のまま画面へ出る。
     koeru_runtime::jobs::JobError,
     koeru_runtime::jobs::PublishRefused,

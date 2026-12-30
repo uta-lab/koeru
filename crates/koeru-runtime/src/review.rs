@@ -1,9 +1,9 @@
 //! 確認キューを台帳（または読み取り専用スナップショット）と繋ぐ
-//! （`TR-ALN-25`、`TR-ALN-26`、`TR-ALN-27`, `TR-ALN-30`）。
+//! （`REQ-585TAP`、`REQ-2MGP75`、`REQ-1ZH3EF`, `REQ-SPXC84`）。
 //!
 //! `crates/koeru-app/src/review.rs` から移した（T05b-1）。 状態機械そのものは
 //! [`koeru_model::review::ReviewQueue`] が持ち、その正本は
-//! `specs/requirements/align-review.fsl`。ここがするのは、台帳に置いた状態から
+//! `meta/specs/requirements/align-review.fsl`。ここがするのは、台帳に置いた状態から
 //! キューを組み直すことだけ——遷移の結果を台帳へ書き戻す側（`save_entry` /
 //! `save_mode`）と、5値の名前の変換（`slot_of` / `slot_name`）は `koeru-app` に残る。
 //! 書き手は `ProjectRuntime::writer` から `Studio` が使い（T05b-2）、
@@ -18,10 +18,10 @@
 //!
 //! # 正本は台帳
 //!
-//! oto はプロジェクトのデータで、DB を正とする（`TR-PKG-40`）。
+//! oto はプロジェクトのデータで、DB を正とする（`REQ-KRMEA8`）。
 //! キューは開いている間だけ持つ写しで、遷移の可否を判定する係。
 //! **判定をキューに任せ、値の保存を台帳に任せる。** 両方に判定を書くと、
-//! 片方だけが `INV-ALN-001`、`INV-ALN-002`、`INV-ALN-003`、`INV-ALN-004` を守る形になる。
+//! 片方だけが `INV-7GK2P2`、`INV-A5TE05`、`INV-4Q5G7H`、`INV-PA4P17` を守る形になる。
 //!
 //! # 採用テイクだけを見る
 //!
@@ -35,24 +35,24 @@ use koeru_core::db::{LedgerError, LedgerRead};
 use koeru_model::confidence::Confidence;
 use koeru_model::review::{Entry, EntryState, ReviewMode, ReviewQueue};
 
-/// 1件を確認するのにかかると見込む時間（`TR-ALN-25`）。
+/// 1件を確認するのにかかると見込む時間（`REQ-585TAP`）。
 ///
-/// **実測していない**（`TGT-ALN-007` の note）。`DEC-ALN-003` が上限を合計5分と
+/// **実測していない**（`TGT-ALN-007` の note）。`DEC-KQJG7M` が上限を合計5分と
 /// 決めているので、この値が「個別確認で何件まで見るか」を決めてしまう。
 ///
 /// 直す場所はここ1箇所。 [`ReviewQueue`] が見積もりを外から受け取る形にしてあるのは、
 /// 実測が出たときに呼び出し側だけ直せばよいようにするため。
 pub const PER_ITEM: Duration = Duration::from_secs(10);
 
-/// 確認キューのエントリを指す鍵（`TR-ALN-22`, `TR-ALN-25`）。
+/// 確認キューのエントリを指す鍵（`REQ-7PAXA8`, `REQ-585TAP`）。
 ///
 /// **綴りだけでは足りない。** 多音階は音高ごとにフォルダと `oto.ini` を分ける
-/// （`TR-RCL-26`）ので、同じ綴りが音高の数だけ並ぶ。綴りだけを鍵にすると
+/// （`REQ-M5YW6F`）ので、同じ綴りが音高の数だけ並ぶ。綴りだけを鍵にすると
 /// キューは最後に読んだ1件しか残さず、落ちたほうは確認もされないまま
-/// 配布物へ入る（`INV-ALN-003`）。**`あ` を2音階で録っただけで起きた。**
+/// 配布物へ入る（`INV-4Q5G7H`）。**`あ` を2音階で録っただけで起きた。**
 ///
 /// 配布物の側では綴りが一意に戻る。 区画の接頭辞・接尾辞が音高を綴りへ
-/// 織り込むので（`koeru_package::tree` の `decorate`）、`TR-PKG-19` の
+/// 織り込むので（`koeru_package::tree` の `decorate`）、`REQ-NG55S8` の
 /// 「音源全体で一意」はそちらで満たされる。台帳の中だけが（音高, 綴り）。
 ///
 /// 画面へは [`handle`](Self::handle) の文字列で渡す。 画面は中身を読まずに
@@ -67,7 +67,7 @@ pub struct EntryKey {
 /// 鍵の中で綴りと音高を分ける文字。
 ///
 /// 制御文字を使う。 エイリアスに入りうる文字と重ならないもので、
-/// `TR-PKG-18` の綴りの形は制御文字を許していない。
+/// `REQ-P4Q2K4` の綴りの形は制御文字を許していない。
 const SEP: char = '\u{1f}';
 
 impl EntryKey {
@@ -93,7 +93,7 @@ impl EntryKey {
 
     /// キューと画面が持ち回す文字列。
     ///
-    /// 綴りを先に置く。 キューは鍵の順に並べるので（`TR-ALN-29`）、
+    /// 綴りを先に置く。 キューは鍵の順に並べるので（`REQ-75FAYQ`）、
     /// **単音階では並びが綴り順のまま変わらない**——音高を先に置くと、
     /// 音階を増やしただけで `oto.ini` の行順が入れ替わる。
     ///
@@ -132,7 +132,7 @@ pub fn load<R: LedgerRead>(r: &mut R) -> Result<(ReviewQueue, HashMap<String, i3
         s.exported,
     );
     let mut takes = HashMap::new();
-    // 鍵に音高を織り込む（`TR-ALN-22`）。 行ごとに1度ずつ引かない——
+    // 鍵に音高を織り込む（`REQ-7PAXA8`）。 行ごとに1度ずつ引かない——
     // エントリは音源1つで数千あり、1件ずつ問い合わせると開くのが遅くなる。
     let tones = r.row_tones()?;
     for e in r.adopted_otos()? {
@@ -174,7 +174,7 @@ mod tests {
     use super::*;
     use koeru_core::db::Ledger;
 
-    /// 鍵は往復する（`DEC-ALN-017`）。
+    /// 鍵は往復する（`DEC-P4KK0K`）。
     #[test]
     fn 鍵が往復する() {
         for (tone, alias) in [(60, "か"), (55, "- あ"), (127, "a k"), (0, "aー")] {
@@ -196,7 +196,7 @@ mod tests {
         assert_eq!(EntryKey::parse(""), None);
     }
 
-    /// 単音階の並びは綴り順のまま（`TR-ALN-29`）。
+    /// 単音階の並びは綴り順のまま（`REQ-75FAYQ`）。
     ///
     /// 音高を先に置くと、音階を増やしただけで `oto.ini` の行順が入れ替わる。
     #[test]
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(aliases, ["あ", "か", "さ"]);
     }
 
-    /// 同じ綴りでも音高が違えば別の鍵（`DEC-ALN-017`）。
+    /// 同じ綴りでも音高が違えば別の鍵（`DEC-P4KK0K`）。
     ///
     /// 数の順に並ぶ。 桁を揃えていないと `110` が `62` より前に来る。
     #[test]
@@ -295,7 +295,7 @@ mod tests {
             .expect("書ける");
 
         let (q, takes) = load(&mut l).expect("組み直せる");
-        // 鍵は（音高, 綴り）（`DEC-ALN-017`）。綴りでは引けない。
+        // 鍵は（音高, 綴り）（`DEC-P4KK0K`）。綴りでは引けない。
         let key = EntryKey::new(60, "か").handle();
         assert_eq!(takes.get(&key), Some(&take), "書き戻す先を持っている");
         assert!(q.get("か").is_none(), "綴りだけでは指せない");
@@ -304,7 +304,7 @@ mod tests {
         assert!(e.is_pinned(koeru_model::review::Slot::Offset));
         assert!(!e.is_pinned(koeru_model::review::Slot::Cutoff));
         assert_eq!(q.pending_count(), 1);
-        // 確認が残っているうちは書き出せない（`INV-ALN-003`）。
+        // 確認が残っているうちは書き出せない（`INV-4Q5G7H`）。
         assert!(q.needs_review());
     }
 

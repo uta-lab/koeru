@@ -1,9 +1,9 @@
-//! サブバンクの枠（`DEC-RCL-018`）。 一覧・足す・付け替える・並べ替える・担当音域・消す。
+//! サブバンクの枠（`DEC-SN979J`）。 一覧・足す・付け替える・並べ替える・担当音域・消す。
 //!
-//! **どれも収録セッションを始め直さない**（`TR-REC-30`）。 `open_project` を呼ばず、開いている
+//! **どれも収録セッションを始め直さない**（`REQ-RJ3JMN`）。 `open_project` を呼ばず、開いている
 //! 台帳の書き手だけを使う。 枠を足しても消しても、録っている途中のセッションはそのまま続く。
 //!
-//! 断る理由は値で返す（`DEC-PLT-038`）。 [`AppError`] になるのは台帳やファイルを扱えないときだけ。
+//! 断る理由は値で返す（`DEC-F4THVT`）。 [`AppError`] になるのは台帳やファイルを扱えないときだけ。
 
 use koeru_core::db::subbank::{
     NewSubbank, PresetChange, SubbankRecord, SubbankRefusal, SubbankRevision,
@@ -26,14 +26,14 @@ pub struct SubbankSummary {
     pub preset_id: Option<String>,
     /// 収録音階（MIDI）。
     pub tone: i32,
-    /// 担当音域。 直していなければ floor 割り当ての既定（`TR-RCL-31`）。
+    /// 担当音域。 直していなければ floor 割り当ての既定（`REQ-9TS7B7`）。
     pub range: ToneRange,
     /// 本人が直した範囲か。
     pub range_edited: bool,
     pub rows: usize,
     /// 採用テイクのある行。
     pub recorded_rows: usize,
-    /// 固定の見積もり（`DEC-RCL-013`）。
+    /// 固定の見積もり（`DEC-7GMPAZ`）。
     pub remaining_seconds: f64,
     /// 確定したテイクの数。 無効にしたものも数える——消すと一緒に消えるので。
     pub takes: usize,
@@ -155,7 +155,7 @@ impl Studio {
         Ok(out)
     }
 
-    /// 枠を足す（SDL の `addSubbank`、`TR-RCL-28`）。 足した枠は未収録から始まる。
+    /// 枠を足す（SDL の `addSubbank`、`REQ-TWR4K4`）。 足した枠は未収録から始まる。
     ///
     /// # Errors
     ///
@@ -190,7 +190,7 @@ impl Studio {
         self.subbank_summary(id)
     }
 
-    /// 枠の声色・収録音階・方式プリセットを付け替える（SDL の `reviseSubbank`、`TR-RCL-30`）。
+    /// 枠の声色・収録音階・方式プリセットを付け替える（SDL の `reviseSubbank`、`REQ-8HS7D5`）。
     ///
     /// 録っている途中は、収録音階と方式プリセットを変えない。 録っている行の音高が
     /// 確定の前に変わると、テイクが置かれる場所と行の音高が食い違う。
@@ -270,10 +270,10 @@ impl Studio {
         Ok(Ok(self.subbanks()?))
     }
 
-    /// 枠の担当音域を直す（SDL の `setSubbankToneRange`、`TR-RCL-31`）。 `None` で既定へ戻す。
+    /// 枠の担当音域を直す（SDL の `setSubbankToneRange`、`REQ-9TS7B7`）。 `None` で既定へ戻す。
     ///
     /// 返すのは、直した枠と、同じ声色で担当音域が動いた枠。 重なりも隙間も弾かない
-    /// （`Q-RCL-005`）。
+    /// （`Q-JE4KDK`）。
     ///
     /// # Errors
     ///
@@ -315,11 +315,11 @@ impl Studio {
             .collect()))
     }
 
-    /// 枠を消す（SDL の `removeSubbank`、`TR-RCL-29`）。 その枠の行とテイクと音声が消え、
-    /// ほかの枠は変わらない（`INV-RCL-102`）。
+    /// 枠を消す（SDL の `removeSubbank`、`REQ-H6WX9Q`）。 その枠の行とテイクと音声が消え、
+    /// ほかの枠は変わらない（`INV-SS117D`）。
     ///
     /// 録っている途中は消さない。 消すのは台帳を確定してからで、消せなかったファイルは
-    /// 記録して続ける——台帳が持たない WAV は、次の起動時検証に孤児として出る（`TR-REC-31`）。
+    /// 記録して続ける——台帳が持たない WAV は、次の起動時検証に孤児として出る（`REQ-BH5TQ4`）。
     ///
     /// # Errors
     ///
@@ -370,7 +370,7 @@ impl Studio {
             .ok_or_else(|| SubbankRefusal::UnknownSubbank.into()))
     }
 
-    /// 多音階になったら、音高ごとのサブディレクトリを揃える（`TR-REC-36`）。
+    /// 多音階になったら、音高ごとのサブディレクトリを揃える（`REQ-8KSMYN`）。
     ///
     /// 枠を足して音階が2つになると、それまでの音階のテイクも次からはサブディレクトリへ
     /// 置く（`start_take_for`）。 作るときと同じく、録る前に全部作っておく。
@@ -409,7 +409,7 @@ fn summary(
 /// 消した枠のテイクのファイルを消す。 無ければそれでよい。
 ///
 /// 消せなくても続ける。 台帳はもう確定しているので、残ったファイルは次回の起動時検証
-/// （`TR-REC-31`）に孤児として出る。
+/// （`REQ-BH5TQ4`）に孤児として出る。
 fn delete_take_file(path: &std::path::Path) {
     match std::fs::remove_file(path) {
         Ok(()) => {}

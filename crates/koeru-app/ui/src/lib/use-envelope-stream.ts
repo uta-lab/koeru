@@ -3,9 +3,9 @@ import { useEffect, useEffectEvent } from "react";
 import { Channel, type EnvelopeView, api } from "~/lib/ipc";
 
 /**
- * いま入ってきている音の包絡を受け続ける（`TR-REC-43`）。 届くたびに `onFrame` を呼ぶ。
+ * いま入ってきている音の包絡を受け続ける（`REQ-H6C037`）。 届くたびに `onFrame` を呼ぶ。
  *
- * 包絡は Channel で送られてくる。 `invoke` で引きに行かない（`DEC-PLT-017`）。
+ * 包絡は Channel で送られてくる。 `invoke` で引きに行かない（`DEC-3A2BDH`）。
  * 間隔は Rust 側が刻むので、画面の都合や IPC の混み具合で速度が変わらない。
  *
  * 1つの部品が1本を持つ。 外れたら止める。 `onFrame` は描画のたびに替わってよく、

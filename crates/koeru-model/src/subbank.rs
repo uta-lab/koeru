@@ -1,4 +1,4 @@
-//! サブバンクの枠（`DEC-RCL-018`）の規則。 声色の比べ方と担当音域。
+//! サブバンクの枠（`DEC-SN979J`）の規則。 声色の比べ方と担当音域。
 //!
 //! 枠そのものは台帳が持つ（`koeru_core::db`）。 ここに置くのは、枠の並びから
 //! 決まることだけ。 合成側の区画（`prefix.map` を読んだもの）とは別のもの。
@@ -7,7 +7,7 @@ use crate::alias::Method;
 use crate::id::SubbankId;
 use crate::tone::{self, PREFIX_MAP_HIGH, PREFIX_MAP_LOW};
 
-/// 声色（`TR-RCL-28`）。 本人が打つ名前で、綴りが同じなら同じ声色。
+/// 声色（`REQ-TWR4K4`）。 本人が打つ名前で、綴りが同じなら同じ声色。
 ///
 /// 空は「声色なし」なので、この型では持たない（[`VoiceColor::parse`] が `None` を返す）。
 /// 綴りを揃えない——前後の空白も、本人が打ったとおりに比べる。
@@ -28,7 +28,7 @@ impl VoiceColor {
     }
 }
 
-/// 担当音域（`TR-RCL-31`）。 両端を含む MIDI ノート番号。
+/// 担当音域（`REQ-9TS7B7`）。 両端を含む MIDI ノート番号。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ToneRange {
     pub low: i32,
@@ -37,7 +37,7 @@ pub struct ToneRange {
 
 /// 担当音域として受け取れない範囲。
 ///
-/// 重なりと隙間はここで弾かない。 どの枠が歌うかの規則がまだ無い（`Q-RCL-005`）。
+/// 重なりと隙間はここで弾かない。 どの枠が歌うかの規則がまだ無い（`Q-JE4KDK`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ToneRangeError {
     /// `prefix.map` が覆う範囲（C-1〜G9）の外。
@@ -79,15 +79,15 @@ impl ToneRange {
     }
 }
 
-/// 枠の収録音階として受け取れるか（`TR-RCL-28` の「範囲は TR-RCL-06 の C-1〜G9」）。
+/// 枠の収録音階として受け取れるか（`REQ-TWR4K4` の「範囲は REQ-4RW96S の C-1〜G9」）。
 #[must_use]
 pub fn is_recordable_tone(midi: i32) -> bool {
     (PREFIX_MAP_LOW..=PREFIX_MAP_HIGH).contains(&midi)
 }
 
-/// 既定の担当音域（`TR-RCL-31`）。 `subbanks` は `(声色, 収録音階)` を枠の並びで。
+/// 既定の担当音域（`REQ-9TS7B7`）。 `subbanks` は `(声色, 収録音階)` を枠の並びで。
 ///
-/// 同じ声色の枠のあいだで floor 割り当て（`TR-RCL-06`）を当てる。 下端はその音階、
+/// 同じ声色の枠のあいだで floor 割り当て（`REQ-4RW96S`）を当てる。 下端はその音階、
 /// 上端は同じ声色の次に高い音階の1つ下。 いちばん低い枠は C-1 まで、いちばん高い枠は
 /// G9 まで受け持つ。 同じ声色に同じ音階の枠が2つあれば（方式違い）、同じ範囲になる。
 ///
@@ -120,7 +120,7 @@ pub fn default_ranges(subbanks: &[(Option<&VoiceColor>, i32)]) -> Vec<ToneRange>
         .collect()
 }
 
-/// 素材を探すときに見る枠1つ（`DEC-RCL-018`）。 声色・方式・収録音階は、枠が持つ属性。
+/// 素材を探すときに見る枠1つ（`DEC-SN979J`）。 声色・方式・収録音階は、枠が持つ属性。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cell {
     pub id: SubbankId,
@@ -131,14 +131,14 @@ pub struct Cell {
     pub tone: i32,
 }
 
-/// 枠の並び（`TR-RCL-28`）。 並びは台帳の並び（録る順の既定）。
+/// 枠の並び（`REQ-TWR4K4`）。 並びは台帳の並び（録る順の既定）。
 ///
 /// カバレッジ・歌えるか・試唱・書き出しが、同じ枠の選び方（[`Cells::chain`]）を通る
-/// （`TR-RCL-20`）。 素材の鍵は枠で持つので、声色や方式の違う枠が同じ高さにあっても、
+/// （`REQ-MH6FCN`）。 素材の鍵は枠で持つので、声色や方式の違う枠が同じ高さにあっても、
 /// 収録済みの数は混ざらない。
 ///
 /// 担当音域は、直していても読まない。 どの枠が歌うかは floor 割り当て（既定の担当音域と同じ）
-/// で決める。 直した範囲が重なる・隙間があるときの規則が決まっていない（`Q-RCL-005`）ので、
+/// で決める。 直した範囲が重なる・隙間があるときの規則が決まっていない（`Q-JE4KDK`）ので、
 /// 判定・試唱・書き出しが同じ規則を読めるようになるまで、どれも直した範囲を読まない。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Cells(Vec<Cell>);
@@ -191,7 +191,7 @@ impl Cells {
         tones
     }
 
-    /// その声色で、あるノートが素材を探す枠の順（`TR-RCL-20`, `DEC-SYN-014`）。
+    /// その声色で、あるノートが素材を探す枠の順（`REQ-MH6FCN`, `DEC-9VVVG0`）。
     ///
     /// floor の収録音階の枠から始めて、下の音階へ1段ずつ。 同じ音階に方式の違う枠が
     /// あれば、並びの順に1つずつ試す。 先頭が、そのノートを受け持つ枠。
@@ -293,7 +293,7 @@ mod tests {
         assert_eq!(VoiceColor::parse(" "), Some(VoiceColor(" ".to_owned())));
     }
 
-    /// 同じ声色の中でだけ割り当てる（`TR-RCL-31`）。 声色が違えば、同じ音階でも互いに動かさない。
+    /// 同じ声色の中でだけ割り当てる（`REQ-9TS7B7`）。 声色が違えば、同じ音階でも互いに動かさない。
     #[test]
     fn 既定の担当音域は同じ声色の枠のあいだの_floor_割り当て() {
         let soft = color("soft");

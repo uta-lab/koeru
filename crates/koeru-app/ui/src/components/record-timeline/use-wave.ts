@@ -13,7 +13,7 @@ const STEP_MS = 5;
 /**
  * 波形の欄が何を出すか。
  *
- * - `live`: いま入っている音。 テイクが無い待機中とカウント中（`DEC-REC-013`）
+ * - `live`: いま入っている音。 テイクが無い待機中とカウント中（`DEC-1GBD8D`）
  * - `recording`: 録っている音。 尺の上に積む
  * - `hold`: 録り終えて確定を待つあいだ。 積んだものをそのまま見せる
  * - `take`: 確定したテイク
@@ -36,7 +36,7 @@ const amplitude = ([lo, hi]: readonly [number, number]) => Math.max(-lo, hi);
 
 /**
  * 波形の欄の棒（`WAVE_BARS` 本）を作る。 包絡の Channel は `useEnvelopeStream` で1本だけ持ち、
- * 新しい Channel は足さない（`DEC-PLT-036`）。
+ * 新しい Channel は足さない（`DEC-RM0QCP`）。
  *
  * 録っているあいだは、届いた目盛りを尺の時刻へ置いて積む。 時刻は録りはじめからの
  * 画面の時計で数える。 目盛りの窓は録りはじめより前も含むので、助走のマスにも

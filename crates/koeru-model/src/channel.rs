@@ -1,4 +1,4 @@
-//! 多チャンネル入力からモノラルを作る規則（`TR-REC-06`）。
+//! 多チャンネル入力からモノラルを作る規則（`REQ-9FWDSQ`）。
 //!
 //! L+R の平均を既定にしない。 片側にしか信号が無いインタフェースは珍しくなく、
 //! 平均すると 6dB 損をする。マイクを1本挿しただけの人が、
@@ -19,7 +19,7 @@ pub const SIGNIFICANT_RMS: f32 = 0.001;
 /// 6dB。 片方がもう片方の半分以下なら、混ぜる意味は無い。
 const DOMINANCE_RATIO: f32 = 2.0;
 
-/// どこからモノラルを作るか（`TR-REC-06`）。
+/// どこからモノラルを作るか（`REQ-9FWDSQ`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     /// このチャンネルだけを使う。
@@ -33,7 +33,7 @@ pub enum Source {
 pub struct Choice {
     /// 既定として選んだもの。
     pub source: Source,
-    /// 本人が「合成する」を選べるか（`TR-REC-06`）。
+    /// 本人が「合成する」を選べるか（`REQ-9FWDSQ`）。
     ///
     /// 全チャンネルに有意な信号があるときだけ真。
     pub may_mix: bool,
@@ -41,7 +41,7 @@ pub struct Choice {
     pub significant: Vec<usize>,
 }
 
-/// チャンネルごとの RMS から、既定のモノラル化を決める（`TR-REC-06`）。
+/// チャンネルごとの RMS から、既定のモノラル化を決める（`REQ-9FWDSQ`）。
 ///
 /// 有意な信号を持つチャンネルを1つ選ぶ。 平均にしない。
 #[must_use]
@@ -96,7 +96,7 @@ pub fn choose(rms: &[f32]) -> Choice {
 mod tests {
     use super::*;
 
-    /// L+R の平均を既定にしない（`TR-REC-06`）。
+    /// L+R の平均を既定にしない（`REQ-9FWDSQ`）。
     #[test]
     fn 片側にしか信号が無ければその側を選ぶ() {
         let c = choose(&[0.2, 0.000_01]);
@@ -108,7 +108,7 @@ mod tests {
         assert_eq!(c.source, Source::Channel(1));
     }
 
-    /// 全チャンネルに有意な信号があるときだけ混ぜられる（`TR-REC-06`）。
+    /// 全チャンネルに有意な信号があるときだけ混ぜられる（`REQ-9FWDSQ`）。
     #[test]
     fn 両方に信号があれば混ぜる選択肢が出る() {
         let c = choose(&[0.2, 0.19]);

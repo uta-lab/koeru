@@ -115,7 +115,7 @@ const 台帳 = () => {
     remaining_rows: 72,
   });
   mocked(api.rowsWithTakes).mockResolvedValue(rows);
-  // 確認キュー（`TR-ALN-25`）。既定は「見るものが無い」。
+  // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
   mocked(api.reviewSummary).mockResolvedValue({
     mode: "individual",
     pending: 0,
@@ -152,7 +152,7 @@ export const 三回録った行: Story = {
   play: async ({ canvasElement }) => {
     // 描けたことを先に確かめる。無いものを数える検査は、失敗の面でも通る。
     await waitFor(() => expect(canvasElement.textContent).toContain("録った回"));
-    // 行 ID を面に出さない（`Q-REC-003`、`TR-REC-18`）。
+    // 行 ID を面に出さない（`Q-GF7EWF`、`REQ-VCSD03`）。
     await expect(canvasElement.textContent).not.toContain("s002");
   },
 };

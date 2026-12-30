@@ -1,7 +1,7 @@
 //! ガイドのテンポの口。 SDL の `RecordingFacet.guideTempo` と `Mutation.setGuideTempo` を、
-//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-PLT-063`）。
+//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-R9D5SA`）。
 //!
-//! 型と欄の名前は SDL（`specs/application/schema/recording.graphql`）に合わせる。
+//! 型と欄の名前は SDL（`meta/specs/application/schema/recording.graphql`）に合わせる。
 //! 画面の型名が SDL の型名になり、GraphQL へ移すときに画面の側を書き換えずに済む。
 //! 入力の `lease` と `operationId` は運ばない。 貸与と操作の照合はまだこの経路に無く、
 //! 照合しない値を受け取ると、照合したように見える。
@@ -18,7 +18,7 @@ use crate::error::{AppError, FailureClass, Result};
 use crate::studio::GuideTempoChange;
 
 /// ガイドのテンポ（`GuideTempo`）。 範囲と刻みも渡すので、画面は数を写さない
-/// （`DEC-REC-012`）。
+/// （`DEC-0XVAY6`）。
 #[derive(Debug, Clone, Copy, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GuideTempo {
@@ -28,7 +28,7 @@ pub struct GuideTempo {
     pub min_bpm: u16,
     pub max_bpm: u16,
     pub step_bpm: u16,
-    /// 発声を始めるまでの助走（`TR-REC-23`）。 画面のカウントはこれを拍で数える。
+    /// 発声を始めるまでの助走（`REQ-XED0WY`）。 画面のカウントはこれを拍で数える。
     pub lead_in_ms: Finite,
 }
 
@@ -70,7 +70,7 @@ pub enum SetGuideTempoOutcome {
 }
 
 /// 画面へ値として返すので、`AppError` の直列化を通らない。 ここで1回記録する
-/// （`DEC-PLT-038`）。
+/// （`DEC-F4THVT`）。
 fn problem(e: &AppError) -> Problem {
     e.record("recording.set_guide_tempo");
     Problem::of(e)

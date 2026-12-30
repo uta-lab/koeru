@@ -6,7 +6,7 @@ import { Term, TermScope } from ".";
 import { TERMS, type TermEntry, type TermId } from "~/lib/terms";
 
 /*
- * 初出・2回目・キーボードでフォーカスした状態を出す（`DEC-PLT-022`）。
+ * 初出・2回目・キーボードでフォーカスした状態を出す（`DEC-0YHGND`）。
  *
  * 説明は常に DOM にあるので、出ていないあいだの読み上げも同じ文を受ける。
  * ここでは「ⓘ の名前」「ⓘ の説明」「表の文と一致するか」を `play` で確かめる。

@@ -10,9 +10,9 @@ main `fb331897…` と唯一の Open PR #16 head `af9a808…` を区別して、
 
 ### 1.1 Documentation は三面の正本
 
-FSL は状態・遷移・不変条件の正本、meta は TR/DEC/Q/EVID/budget/profile の正本、Markdown は背景・意図の説明である。product vision は確定方針である。FSL が証明するのはモデルであり、SQLite、OS の flush、callback、React の実行がそのモデルを実現していることではない。[R01]
+FSL は状態・遷移・不変条件の正本、meta は REQ/DEC/Q/EVID/budget/profile の正本、Markdown は背景・意図の説明である。product vision は確定方針である。FSL が証明するのはモデルであり、SQLite、OS の flush、callback、React の実行がそのモデルを実現していることではない。[R01]
 
-今回の architecture を採用するときは、新しい decision を `cargo xtask next-id` で確保して meta に記録し、必要な FSL refinement を human review する。handbook が FSL や meta の命題を新たに二重定義してはいけない。さらに canonical `schema.graphql` を consumer-facing application contract の正本として置く。ただし SDL は FSL/meta の上位ではない。FSL/meta が product semantics、SDL が consumer に約束する vocabulary/capability/projection を所有する。本調査文書は履歴を含む外部 report であり、そのまま evergreen docs 全体へコピーすることを推奨しない。
+今回の architecture を採用するときは、新しい decision の ID を `cargo xtask new-id` で確保して meta に記録し、必要な FSL refinement を human review する。handbook が FSL や meta の命題を新たに二重定義してはいけない。さらに canonical `schema.graphql` を consumer-facing application contract の正本として置く。ただし SDL は FSL/meta の上位ではない。FSL/meta が product semantics、SDL が consumer に約束する vocabulary/capability/projection を所有する。本調査文書は履歴を含む外部 report であり、そのまま evergreen docs 全体へコピーすることを推奨しない。
 
 ### 1.2 実際の architecture
 
@@ -98,7 +98,7 @@ PR16 の alias claim は head の実コードと一致する。方式別 parity 
 **B を推奨する。** Clean/Hexagonal/CQRS の名称で規則を決めず、下記 ownership を契約にする。read projection と mutation intention は分けるが、別DB・event sourcing・CQRS framework は導入しない。consumer boundary は schema-first GraphQL とし、Tauri/Specta の Rust command surface を application contract の正本にしない。
 
 ```text
-                     specs/ + meta/
+                     meta/specs/ + meta/
                  product semantics/invariants
                            |
                            v
@@ -229,7 +229,7 @@ accept iff
 
 cancel がpublication前に確定したら、projectへの適用もcancelled job由来のcache publicationも止める。commit後のcancelは `AlreadyCommitted(receipt)` と返し、成功済みをcancelledと偽らない。FFIが走り始めたら計算自体の中断が保証できないことをAPI状態に出す。`spawn_blocking` や Drop+join を強制取消と呼ばない。[X04]
 
-priority は既存 TR-SYN-34 を維持する。queue は job件数だけでなく入力/出力/in-flight bytesも有界。chart/reestimateはcoalesce/dropできるが、保存済みtakeの解析がqueuefullだからtakeを失敗にしない。解析待ちreceiptを返して後で投入する。長時間native call中の厳密preemptionはない。phrase/chunkなど意味を壊さない境界でyieldし、重要controlは別laneに置く。
+priority は既存 REQ-2BNB31 を維持する。queue は job件数だけでなく入力/出力/in-flight bytesも有界。chart/reestimateはcoalesce/dropできるが、保存済みtakeの解析がqueuefullだからtakeを失敗にしない。解析待ちreceiptを返して後で投入する。長時間native call中の厳密preemptionはない。phrase/chunkなど意味を壊さない境界でyieldし、重要controlは別laneに置く。
 
 **idempotency:** durable mutationには OperationId とrequest fingerprint、durable receiptを持つ。同じID・同じ内容は既存receipt、同じID・違う内容は conflict。返答が失われても operation status を引ける。録音のcontent hashをidempotency keyにしない。previewやhoverはdurable exactly-onceではなくrequest世代でlatest-wins。receipt retentionを超えた再送を新規操作として黙って受理しない。
 

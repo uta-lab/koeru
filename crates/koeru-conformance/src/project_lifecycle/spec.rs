@@ -2,7 +2,7 @@
 //
 // 仕様の公開面。 `fsl_testgen_rust::wire` に渡す。
 // 仕様: KoeruProjectLifecycle（project-lifecycle.fsl）
-// 出典の digest: sha256:d25bc2c2e311807f364f3a4ce47de2edeb8d32a6ce7b3d8f3d65b3ae3086dcb9
+// 出典の digest: sha256:75e516be72141e9d4ab768023f536eca406ee4c828fa2fc889775070f106f4ac
 
 #[rustfmt::skip]
 pub(crate) const SPEC: ::fsl_testgen_rust::Spec = ::fsl_testgen_rust::Spec {

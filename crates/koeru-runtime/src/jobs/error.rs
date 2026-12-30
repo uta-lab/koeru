@@ -1,4 +1,4 @@
-//! 仕事の操作が失敗した理由と、公開を断った理由（`DEC-PLT-038`）。
+//! 仕事の操作が失敗した理由と、公開を断った理由（`DEC-F4THVT`）。
 //!
 //! 予期できる結果は失敗にせず値で返す。 公開を断る理由（[`PublishRefused`]）は
 //! 計算の失敗ではない——古い・取り消された・やり直された、という呼び出し側が
@@ -148,7 +148,7 @@ impl Failure for JobError {
             Self::LeaseClosed | Self::UnknownJob | Self::Superseded => Class::Conflict,
             // 走っていた計算が期限までに戻らなかった。 呼び出し側の手は
             // 「派生物を作り直すか縮退する。元のデータは残す」で、外部エンジンの
-            // 失敗と同じ（`DEC-PLT-038` の分類表）。 待ちで期限が切れた場合も、
+            // 失敗と同じ（`DEC-F4THVT` の分類表）。 待ちで期限が切れた場合も、
             // 回す口が間に合わなかったことに変わりがない。
             Self::DeadlineExceeded => Class::EngineFailed,
             Self::Cancelled => Class::Cancelled,

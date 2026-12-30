@@ -1,4 +1,4 @@
-//! 試唱の全経路がオフラインで動くことを確かめる（`TR-SYN-32`, `TR-PLT-20`）。
+//! 試唱の全経路がオフラインで動くことを確かめる（`REQ-2EM14Y`, `REQ-3WGS3C`）。
 //!
 //! 直接ネットワークを止めて試すことはできないので、そもそも外へ出る経路が
 //! コードに無いことと、同梱物だけで動くことの2つで確かめる。
@@ -6,7 +6,7 @@
 //! # 何を見ているか
 //!
 //! 1. 依存の木に HTTP クライアントが入っていない
-//! 2. ソースに外部プロセスの起動が無い（`TR-SYN-01`。外部プロセスの起動もネットワーク通信も禁じている）
+//! 2. ソースに外部プロセスの起動が無い（`REQ-Q7K7RG`。外部プロセスの起動もネットワーク通信も禁じている）
 //! 3. 合成コア・phonemizer・録音リストが、同梱物だけで動く
 
 // 実機ハーネスなので `println!` を通す。 ここは人が読む出力で、
@@ -29,7 +29,7 @@ const NETWORK_CRATES: [&str; 9] = [
     "tungstenite",
 ];
 
-/// 合成の経路は HTTP クライアントを引かない（`TR-SYN-32`）。
+/// 合成の経路は HTTP クライアントを引かない（`REQ-2EM14Y`）。
 ///
 /// `koeru-app` は Tauri を引き、Tauri は `reqwest` を引く（asset protocol のため）。
 /// これは KOERU が通信することを意味しない。 止めるべきなのは
@@ -56,7 +56,7 @@ fn 合成の経路がhttpクライアントを引かない() {
     println!("合成・録音・ドメインの経路に HTTP クライアントは無い");
 }
 
-/// KOERU 自身のコードが HTTP クライアントを使わない（`TR-SYN-32`, `TR-PLT-20`）。
+/// KOERU 自身のコードが HTTP クライアントを使わない（`REQ-2EM14Y`, `REQ-3WGS3C`）。
 ///
 /// Tauri が引いているものを、こちらから呼ばない。
 #[test]
@@ -86,7 +86,7 @@ fn 自分のコードがhttpクライアントを呼ばない() {
     println!("自分のコードは HTTP クライアントを呼んでいない");
 }
 
-/// 初回起動時のダウンロードを行わない（`TR-SYN-32`, `TR-PLT-20`）。
+/// 初回起動時のダウンロードを行わない（`REQ-2EM14Y`, `REQ-3WGS3C`）。
 ///
 /// 配るものの中に、外を指す設定が無いことを見る。
 #[test]
@@ -147,11 +147,11 @@ fn 設定が外を指していない() {
     }
 }
 
-/// 外部プロセスを起動しない（`TR-SYN-01`）。
+/// 外部プロセスを起動しない（`REQ-Q7K7RG`）。
 ///
 /// `.exe`、Wine、Python インタプリタのいずれも起動しない。
 ///
-/// 例外は1つだけ（`TR-SYN-35`）。本人が明示的に指した resampler を呼ぶ経路。
+/// 例外は1つだけ（`REQ-K9XWSQ`）。本人が明示的に指した resampler を呼ぶ経路。
 /// そこに閉じていることを、この検査が保つ。 他へ広がったら落ちる。
 const EXTERNAL_PROCESS_ALLOWED: [&str; 1] = ["external.rs"];
 
@@ -189,7 +189,7 @@ fn 合成の経路に外部プロセスの起動が無い() {
     );
 }
 
-/// 同梱物だけで、録音リストと課題曲と phonemizer が動く（`TR-SYN-32`, `TR-PLT-20`）。
+/// 同梱物だけで、録音リストと課題曲と phonemizer が動く（`REQ-2EM14Y`, `REQ-3WGS3C`）。
 ///
 /// 初回起動時のダウンロードを行わない。
 #[test]
@@ -198,15 +198,15 @@ fn 同梱物だけで一通り動く() {
     use koeru_core::inventory::UnitSet;
     use koeru_core::{mora, reclist, ust};
 
-    // 録音リスト。第三者の録音リストファイルを同梱しない（`TR-RCL-02`）。
+    // 録音リスト。第三者の録音リストファイルを同梱しない（`REQ-MGBR8R`）。
     let list = reclist::generate_single(UnitSet::Core, 5).expect("生成できること");
     assert!(!list.is_empty());
 
-    // 課題曲。同梱はパブリックドメインの伝承曲だけ（`TR-RCL-12`）。
+    // 課題曲。同梱はパブリックドメインの伝承曲だけ（`REQ-HY9FJS`）。
     let songs = ust::bundled_songs();
     assert_eq!(songs.len(), 1);
 
-    // phonemizer。辞書を外から取らない（`TR-SYN-11`）。
+    // phonemizer。辞書を外から取らない（`REQ-F5473X`）。
     let m = mora::parse("さくらさくら", UnitSet::Core).expect("読めること");
     let need = koeru_core::alias::required_aliases(
         &koeru_core::presamp::Rules::builtin(UnitSet::Core),
@@ -216,7 +216,7 @@ fn 同梱物だけで一通り動く() {
     );
     assert!(!need.is_empty());
 
-    // 合成コア。同梱した WORLD（`TR-SYN-05`）。
+    // 合成コア。同梱した WORLD（`REQ-BDYV6W`）。
     let x: Vec<f64> = (0..4410)
         .map(|i| (2.0 * std::f64::consts::PI * 220.0 * f64::from(i) / 44_100.0).sin() * 0.5)
         .collect();
@@ -242,7 +242,7 @@ fn repo_root() -> std::path::PathBuf {
 /// `.rs` を全部たどる。
 ///
 /// **読めないディレクトリで黙って戻っていた。** 走査する先を打ち間違えると、
-/// 1ファイルも見ずに検査が通る。読めなければ落とす（`DEC-PLT-039`）。
+/// 1ファイルも見ずに検査が通る。読めなければ落とす（`DEC-60V7MK`）。
 fn walk(dir: &Path, f: &mut impl FnMut(&Path, &str)) {
     let entries =
         std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{} を読めない: {e}", dir.display()));
@@ -258,19 +258,19 @@ fn walk(dir: &Path, f: &mut impl FnMut(&Path, &str)) {
     }
 }
 
-/// トレースに載せてよいフィールド名（`TR-PKG-53`、`TR-PKG-54`、`TR-PKG-55`、`TR-PKG-56`、`DEC-TEL-001`）。
+/// トレースに載せてよいフィールド名（`REQ-J62SV0`、`REQ-3QBQDJ`、`REQ-VJPVP3`、`REQ-DEEM8M`、`DEC-SX20K7`）。
 ///
 /// 数・寸法・列挙・ID だけ。自由文を入れない。
 /// 音源名・ファイルパス・歌詞・プロジェクト名が入ると、
 /// 「非公開のまま完成できる」という製品の前提が崩れる。
 const TRACE_FIELDS_ALLOWED: &[&str] = &[
-    // 失敗の記録（`DEC-PLT-038`）。 どれも `koeru-failure` の固定の語彙で、
+    // 失敗の記録（`DEC-F4THVT`）。 どれも `koeru-failure` の固定の語彙で、
     // `phase` も工程を指す固定の名前。画面から来た値を入れない。
     "code",
     "class",
     "outcome",
     "phase",
-    // 背後の仕事の状態遷移（`koeru-runtime` の `jobs`、`DEC-PLT-047`）。
+    // 背後の仕事の状態遷移（`koeru-runtime` の `jobs`、`DEC-BB77KC`）。
     // どれも固定の語彙か数値で、利用者の内容を載せない。 `job_id` は実行ごとに振る
     // ランダムな UUID で、素材にも本人にも結びつかない。 `lane` / `priority` /
     // `admission` / 遷移の `outcome` は固定の語、`queue_wait_ms` と `inflight_bytes`
@@ -324,7 +324,7 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
     "ceil_hz",
     "cfg",
     "discontinuities",
-    // 欠落の集計（`TR-REC-07`）。 件数だけで、位置や音源名は載せない。
+    // 欠落の集計（`REQ-H70YXC`）。 件数だけで、位置や音源名は載せない。
     "dropped",
     "render_errors",
     "frame_period_ms",
@@ -332,21 +332,21 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
     "gates",
     "guide_offset_frames",
     "method",
-    // 録る順のモード（`TR-SYN-19`）。SongBankFirst か CoverageEfficiency の2語。
+    // 録る順のモード（`REQ-H7KYYF`）。SongBankFirst か CoverageEfficiency の2語。
     "mode",
     "preroll_frames",
-    // 方式プリセットの ID（`TR-RCL-01`）。同梱の固定語彙で、本人のものではない。
+    // 方式プリセットの ID（`REQ-QSVF0D`）。同梱の固定語彙で、本人のものではない。
     "preset_id",
-    // 書き出し方（`TR-PKG-12`）。classic / openutau / both の3語しかない。
+    // 書き出し方（`REQ-P17Y7Y`）。classic / openutau / both の3語しかない。
     "profile",
     "sample_rate_hz",
     "to_ms",
-    // 自動移調の量（`TR-SYN-15`）。-12 のような半音の数。
+    // 自動移調の量（`REQ-111XHB`）。-12 のような半音の数。
     "semitones",
-    // 収録音高の本数（`TR-REC-25`）。1 か 3 のような数で、音高そのものではない。
+    // 収録音高の本数（`REQ-RBX08S`）。1 か 3 のような数で、音高そのものではない。
     "tones",
     // 録り直しで固定した左ブランクを当て直した件数と、当て直せずに絶対位置のまま
-    // 写した件数（`DEC-ALN-019`）。数だけ。
+    // 写した件数（`DEC-RQXXA9`）。数だけ。
     "shifted",
     "absolute",
     "bundled",
@@ -354,7 +354,7 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
     "count",
     "device",
     // OS のデバイス識別子。`session.rs` が既に意図して記録している。
-    // 弱い指紋にはなるので、`DEC-TEL-001` の review_trigger
+    // 弱い指紋にはなるので、`DEC-SX20K7` の review_trigger
     //（「ホワイトリストに載せたいフィールドが識別子として機能しうると判明したとき」）
     // に当たったら見直す。
     "device_id",
@@ -362,7 +362,7 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
     // 特徴の次元数。40 のような数。モデルの形であって本人のものではない。
     "dither",
     "effects",
-    // OS 側の効果の列挙結果（`TR-REC-08`）。固定の種別が並ぶだけ。
+    // OS 側の効果の列挙結果（`REQ-BS19BB`）。固定の種別が並ぶだけ。
     "enc",
     // 書き出しの拡張子。固定の語彙。
     "ext",
@@ -373,7 +373,7 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
     // 見つかった件数。数だけ。
     "frames",
     // ライブラリを置いたファイルシステムの種類（`storage::FsKind::as_str`、
-    // `DEC-PKG-016`）。固定の語彙で、置き場所そのものではない。
+    // `DEC-2Q60RX`）。固定の語彙で、置き場所そのものではない。
     "fs_kind",
     "id",
     "in_bank",
@@ -388,13 +388,16 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
     "midi",
     "ms",
     "notes",
+    // GraphQL の operation の名前（`koeru-graphql`）。 アプリに埋め込んだ一覧の固定の語で、
+    // 変数も文書も載せない。
+    "operation",
     "out_len",
     "per_row",
     "pixels",
     "rate_hz",
     "reason",
     // 打ち切りや失敗の理由。`as_str` / `kind()` が返す固定語に限る。
-    // project の版（`DEC-PLT-043`）。 単調に増える整数で、等しいかだけを比べる。
+    // project の版（`DEC-N1VRYK`）。 単調に増える整数で、等しいかだけを比べる。
     // 音源名にも識別子にもならない。
     "revision",
     "ring_capacity",
@@ -488,7 +491,7 @@ fn トレースのフィールドが許可リストに収まっている() {
                     .map(|(_, rest)| top_level_args(rest))
                     .unwrap_or_default();
                 // `err` と `ret` は失敗や戻り値の `Display` を段ごとに記録する。
-                // 失敗は持ち主が1回だけ、型つきの event で出す（`DEC-PLT-038`）。
+                // 失敗は持ち主が1回だけ、型つきの event で出す（`DEC-F4THVT`）。
                 for arg in &attr_args {
                     let arg = arg.trim();
                     if ["err", "ret"]
@@ -600,7 +603,7 @@ fn トレースのフィールドが許可リストに収まっている() {
         "トレースに載ってはいけない値がスパンへ入る:\n  {}",
         leaked.join("\n  ")
     );
-    // 0件で通らないようにする。 走査の先を打ち間違えても、件数で気づく（`DEC-PLT-039`）。
+    // 0件で通らないようにする。 走査の先を打ち間違えても、件数で気づく（`DEC-60V7MK`）。
     assert!(
         files > 80 && events > 40 && spans > 100,
         "走査したものが少なすぎる（ファイル {files} / event のフィールド {events} / instrument {spans}）"
@@ -624,7 +627,7 @@ fn workspace_crates(root: &Path) -> Vec<String> {
     names
 }
 
-/// 検査そのものを検査する（`DEC-PLT-039`）。 読み方が壊れると、上の検査は黙って通る。
+/// 検査そのものを検査する（`DEC-60V7MK`）。 読み方が壊れると、上の検査は黙って通る。
 #[test]
 fn トレースの読み方が改行と省略形を拾う() {
     let src = "tracing::info!(\n    device_rate_hz,\n    reason = e.code(),\n    %path,\n    \"始める {}\", x\n);\n// tracing::warn!(commented = 1)\n";
@@ -663,7 +666,7 @@ fn 画面のクリップ閾値がrustと一致する() {
 ///
 /// [`koeru_app_lib::commands`] の `parse` は、知らない文字列を
 /// `Unknown` / `Unavailable` へ落とす。 落ちても型は通り、テストも通り、
-/// 画面には「判定できません」と出るだけ——`TR-REC-11` の警告が黙って消える。
+/// 画面には「判定できません」と出るだけ——`REQ-6TJV2S` の警告が黙って消える。
 ///
 /// バックエンドの `as_str` が返す綴りを直接読んで、どれかが取りこぼされて
 /// いないかを見る。 変種を数え上げられないので、原文を当たっている。

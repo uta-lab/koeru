@@ -2,12 +2,12 @@
 //
 // 場面ごとの試験。 親のモジュールの `connect()` からアダプタを受け取る。
 // 仕様: KoeruProjectLifecycle（project-lifecycle.fsl）
-// 出典の digest: sha256:d25bc2c2e311807f364f3a4ce47de2edeb8d32a6ce7b3d8f3d65b3ae3086dcb9
+// 出典の digest: sha256:75e516be72141e9d4ab768023f536eca406ee4c828fa2fc889775070f106f4ac
 
 use ::fsl_testgen_rust::suite;
 
 // cover_start_take（action_coverage）
-// REQ-REC-001: 録音を開始すると、確定するまで進行中の項目が1つある
+// OBL-MXJ8BB: 録音を開始すると、確定するまで進行中の項目が1つある
 #[rustfmt::skip]
 #[test]
 fn cover_start_take() {
@@ -22,7 +22,7 @@ fn cover_start_take() {
 }
 
 // cover_finalize_valid_take（action_coverage）
-// REQ-REC-002: 取りこぼしのないテイクは世代として積まれ、その項目の採用テイクになる
+// OBL-GR7AME: 取りこぼしのないテイクは世代として積まれ、その項目の採用テイクになる
 #[rustfmt::skip]
 #[test]
 fn cover_finalize_valid_take() {
@@ -38,7 +38,7 @@ fn cover_finalize_valid_take() {
 }
 
 // cover_discard_invalid_take（action_coverage）
-// REQ-REC-003: 取りこぼしを検出したテイクは無効として保存し、採用テイクにしない
+// OBL-FFEJF4: 取りこぼしを検出したテイクは無効として保存し、採用テイクにしない
 #[rustfmt::skip]
 #[test]
 fn cover_discard_invalid_take() {
@@ -54,7 +54,7 @@ fn cover_discard_invalid_take() {
 }
 
 // cover_readopt_earlier_take（action_coverage）
-// REQ-REC-005: 録り直しても過去のテイクは残り、採用をいつでも戻せる
+// OBL-4QY0YN: 録り直しても過去のテイクは残り、採用をいつでも戻せる
 #[rustfmt::skip]
 #[test]
 fn cover_readopt_earlier_take() {
@@ -73,7 +73,7 @@ fn cover_readopt_earlier_take() {
 }
 
 // cover_export_zip（action_coverage）
-// REQ-PKG-001: 完成した音源は配布 ZIP として書き出せる。書き出しは項目の状態を変えない
+// OBL-N9EXF1: 完成した音源は配布 ZIP として書き出せる。書き出しは項目の状態を変えない
 #[rustfmt::skip]
 #[test]
 fn cover_export_zip() {
@@ -91,7 +91,7 @@ fn cover_export_zip() {
 }
 
 // cover_record_more_after_complete（action_coverage）
-// REQ-PKG-002: 完成後も録り足せる。無効テイクを積んでも採用は外れない
+// OBL-0VD2KC: 完成後も録り足せる。無効テイクを積んでも採用は外れない
 #[rustfmt::skip]
 #[test]
 fn cover_record_more_after_complete() {
@@ -109,7 +109,7 @@ fn cover_record_more_after_complete() {
 }
 
 // cover_crash_losing_take（action_coverage）
-// REQ-REC-004: 異常終了で失われるのは進行中のテイクだけで、確定済みは残る
+// OBL-WNE3D7: 異常終了で失われるのは進行中のテイクだけで、確定済みは残る
 #[rustfmt::skip]
 #[test]
 fn cover_crash_losing_take() {
@@ -125,7 +125,7 @@ fn cover_crash_losing_take() {
 }
 
 // cover_crash_leaving_recoverable（action_coverage）
-// REQ-REC-006: 確定まで進んでいたテイクは、クラッシュしても復旧候補として残る
+// OBL-1Z8DAG: 確定まで進んでいたテイクは、クラッシュしても復旧候補として残る
 #[rustfmt::skip]
 #[test]
 fn cover_crash_leaving_recoverable() {
@@ -141,7 +141,7 @@ fn cover_crash_leaving_recoverable() {
 }
 
 // cover_recover_take（action_coverage）
-// REQ-REC-007: 復旧候補は本人が採ることができる
+// OBL-QS42WG: 復旧候補は本人が採ることができる
 #[rustfmt::skip]
 #[test]
 fn cover_recover_take() {
@@ -158,7 +158,7 @@ fn cover_recover_take() {
 }
 
 // cover_discard_recoverable（action_coverage）
-// REQ-REC-007: 復旧候補は本人が捨てることができる
+// OBL-QS42WG: 復旧候補は本人が捨てることができる
 #[rustfmt::skip]
 #[test]
 fn cover_discard_recoverable() {
@@ -175,7 +175,7 @@ fn cover_discard_recoverable() {
 }
 
 // cover_add_subbank（action_coverage）
-// REQ-RCL-101: 作ったあとでも、サブバンクの枠を足せる。足した枠は未収録から始まる
+// OBL-80E8VY: 作ったあとでも、サブバンクの枠を足せる。足した枠は未収録から始まる
 #[rustfmt::skip]
 #[test]
 fn cover_add_subbank() {
@@ -191,7 +191,7 @@ fn cover_add_subbank() {
 }
 
 // cover_remove_subbank（action_coverage）
-// REQ-RCL-102: 本人はサブバンクの枠を消せる。消すと、その枠のテイクも消える
+// OBL-NH6355: 本人はサブバンクの枠を消せる。消すと、その枠のテイクも消える
 #[rustfmt::skip]
 #[test]
 fn cover_remove_subbank() {
@@ -206,7 +206,7 @@ fn cover_remove_subbank() {
 }
 
 // reach_CompleteWhileUnpublished（reachable）
-// REQ-VIS-001: 公開操作なしに完成状態へ到達できる
+// OBL-VP6TRC: 公開操作なしに完成状態へ到達できる
 #[rustfmt::skip]
 #[test]
 fn reach_complete_while_unpublished() {
@@ -223,7 +223,7 @@ fn reach_complete_while_unpublished() {
 }
 
 // reach_ItemCanBeAllInvalid（reachable）
-// REQ-REC-003: 全テイク無効の項目が生じうる
+// OBL-FFEJF4: 全テイク無効の項目が生じうる
 #[rustfmt::skip]
 #[test]
 fn reach_item_can_be_all_invalid() {
@@ -239,7 +239,7 @@ fn reach_item_can_be_all_invalid() {
 }
 
 // reach_PartiallyRecorded（reachable）
-// REQ-SYN-001: すべての項目が揃う前でも、採用テイクを持つ項目が現れる
+// OBL-B9KNX0: すべての項目が揃う前でも、採用テイクを持つ項目が現れる
 #[rustfmt::skip]
 #[test]
 fn reach_partially_recorded() {
@@ -255,7 +255,7 @@ fn reach_partially_recorded() {
 }
 
 // reach_RecordedAgainAfterRemoval（reachable）
-// REQ-RCL-102: 枠を消して足し直すと、また録れる
+// OBL-NH6355: 枠を消して足し直すと、また録れる
 #[rustfmt::skip]
 #[test]
 fn reach_recorded_again_after_removal() {
@@ -273,7 +273,7 @@ fn reach_recorded_again_after_removal() {
 }
 
 // reach_SubbankAddedAfterExport（reachable）
-// REQ-RCL-101: 書き出したあとに枠を足すと未完成に戻り、手渡しの状態は残る
+// OBL-80E8VY: 書き出したあとに枠を足すと未完成に戻り、手渡しの状態は残る
 #[rustfmt::skip]
 #[test]
 fn reach_subbank_added_after_export() {
@@ -291,13 +291,13 @@ fn reach_subbank_added_after_export() {
     });
 }
 
-// forbidden_FB-PKG-001（forbidden）
-// FB-PKG-001: 完成していない音源は書き出せない
+// forbidden_FB-JJDM6F（forbidden）
+// FB-JJDM6F: 完成していない音源は書き出せない
 #[rustfmt::skip]
 #[test]
-fn forbidden_fb_pkg_001() {
+fn forbidden_fb_jjdm6_f() {
     suite::run(super::connect(), &suite::Scenario {
-        name: "forbidden_FB-PKG-001",
+        name: "forbidden_FB-JJDM6F",
         initial: r#"{"item":{"0":"Unrecorded","1":"Unrecorded"},"takes":{"0":0,"1":0},"invalid":{"0":0,"1":0},"recoverable":{"0":0,"1":0},"discarded":{"0":0,"1":0},"present":{"0":true,"1":true},"removed":{"0":0,"1":0},"recording":null,"handoff":"NotExported","crashes":0}"#,
         steps: &[
             suite::Step { action: "start_take", params: r#"{"i":0}"#, expected: r#"{"item":{"0":"Unrecorded","1":"Unrecorded"},"takes":{"0":0,"1":0},"invalid":{"0":0,"1":0},"recoverable":{"0":0,"1":0},"discarded":{"0":0,"1":0},"present":{"0":true,"1":true},"removed":{"0":0,"1":0},"recording":0,"handoff":"NotExported","crashes":0}"# },
@@ -307,13 +307,13 @@ fn forbidden_fb_pkg_001() {
     });
 }
 
-// forbidden_FB-REC-001（forbidden）
-// FB-REC-001: 無効テイクだけでは完成に到達しない
+// forbidden_FB-E30Q5E（forbidden）
+// FB-E30Q5E: 無効テイクだけでは完成に到達しない
 #[rustfmt::skip]
 #[test]
-fn forbidden_fb_rec_001() {
+fn forbidden_fb_e30_q5_e() {
     suite::run(super::connect(), &suite::Scenario {
-        name: "forbidden_FB-REC-001",
+        name: "forbidden_FB-E30Q5E",
         initial: r#"{"item":{"0":"Unrecorded","1":"Unrecorded"},"takes":{"0":0,"1":0},"invalid":{"0":0,"1":0},"recoverable":{"0":0,"1":0},"discarded":{"0":0,"1":0},"present":{"0":true,"1":true},"removed":{"0":0,"1":0},"recording":null,"handoff":"NotExported","crashes":0}"#,
         steps: &[
             suite::Step { action: "start_take", params: r#"{"i":0}"#, expected: r#"{"item":{"0":"Unrecorded","1":"Unrecorded"},"takes":{"0":0,"1":0},"invalid":{"0":0,"1":0},"recoverable":{"0":0,"1":0},"discarded":{"0":0,"1":0},"present":{"0":true,"1":true},"removed":{"0":0,"1":0},"recording":0,"handoff":"NotExported","crashes":0}"# },
@@ -325,13 +325,13 @@ fn forbidden_fb_rec_001() {
     });
 }
 
-// forbidden_FB-RCL-101（forbidden）
-// FB-RCL-101: 枠をすべて消した音源は書き出せない
+// forbidden_FB-WAAFR6（forbidden）
+// FB-WAAFR6: 枠をすべて消した音源は書き出せない
 #[rustfmt::skip]
 #[test]
-fn forbidden_fb_rcl_101() {
+fn forbidden_fb_waafr6() {
     suite::run(super::connect(), &suite::Scenario {
-        name: "forbidden_FB-RCL-101",
+        name: "forbidden_FB-WAAFR6",
         initial: r#"{"item":{"0":"Unrecorded","1":"Unrecorded"},"takes":{"0":0,"1":0},"invalid":{"0":0,"1":0},"recoverable":{"0":0,"1":0},"discarded":{"0":0,"1":0},"present":{"0":true,"1":true},"removed":{"0":0,"1":0},"recording":null,"handoff":"NotExported","crashes":0}"#,
         steps: &[
             suite::Step { action: "remove_subbank", params: r#"{"i":0}"#, expected: r#"{"item":{"0":"Unrecorded","1":"Unrecorded"},"takes":{"0":0,"1":0},"invalid":{"0":0,"1":0},"recoverable":{"0":0,"1":0},"discarded":{"0":0,"1":0},"present":{"0":false,"1":true},"removed":{"0":1,"1":0},"recording":null,"handoff":"NotExported","crashes":0}"# },

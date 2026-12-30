@@ -1,10 +1,10 @@
-//! 名前を付けて残す配布物（`DEC-PKG-018`）。 一覧・写す・直す・消す・版を選んで書き出す。
+//! 名前を付けて残す配布物（`DEC-XA52CJ`）。 一覧・写す・直す・消す・版を選んで書き出す。
 //!
 //! 配布物は台帳が持つ（`koeru_core::db::shelf`）。 ここは画面に出す形へ読み替え、入力を確かめ、
 //! 書き出しの入口（`packaging::export`）へ配布物と版を渡す。
 //!
-//! **どれも `open_project` を呼ばない**（`TR-REC-30`）。 開いている収録セッションは続く。
-//! 断る理由は値で返す（`DEC-PLT-038`）。 [`AppError`] になるのは台帳やファイルを扱えないときだけ。
+//! **どれも `open_project` を呼ばない**（`REQ-RJ3JMN`）。 開いている収録セッションは続く。
+//! 断る理由は値で返す（`DEC-F4THVT`）。 [`AppError`] になるのは台帳やファイルを扱えないときだけ。
 
 use std::collections::BTreeSet;
 
@@ -27,7 +27,7 @@ use crate::packaging;
 pub struct PackagedSubbankSummary {
     /// 枠そのもの。 `range` は枠の担当音域で、この配布物で直した範囲ではない。
     pub subbank: SubbankSummary,
-    /// この配布物で書く担当音域（`TR-PKG-59`）。
+    /// この配布物で書く担当音域（`REQ-VN9RZ3`）。
     pub range: ToneRange,
     /// この配布物で直した範囲か。
     pub range_edited: bool,
@@ -41,13 +41,13 @@ pub struct DistributionSummary {
     pub archive_name: String,
     /// 枠の並びの順。
     pub subbanks: Vec<PackagedSubbankSummary>,
-    /// 声色ごとの、入れた枠のどれも受け持たない高さ（`TR-PKG-59`）。
+    /// 声色ごとの、入れた枠のどれも受け持たない高さ（`REQ-VN9RZ3`）。
     pub uncovered: Vec<(Option<VoiceColor>, ToneRange)>,
     pub terms: Option<String>,
     pub draft_version: Option<String>,
     /// この配布物の書き出し。 古い順。
     pub releases: Vec<Release>,
-    /// 最後に書き出したあとに採用が変わった行の数（`TR-PKG-61`）。 書き出していなければ `None`。
+    /// 最後に書き出したあとに採用が変わった行の数（`REQ-F0PM6D`）。 書き出していなければ `None`。
     pub rows_changed_since_release: Option<usize>,
 }
 
@@ -94,13 +94,13 @@ fn invalid(field: &'static str, code: &'static str) -> DistributionDenied {
     DistributionDenied::Invalid(Violation { field, code })
 }
 
-/// 外から入る文字列は境界で NFC へ揃える（`TR-PKG-11`）。
+/// 外から入る文字列は境界で NFC へ揃える（`REQ-N4GQGY`）。
 fn nfc(s: &str) -> String {
     koeru_core::text::to_nfc(s)
 }
 
 impl Studio {
-    /// 配布物を足した順で（SDL の `DistributionFacet.distributions`、`TR-PKG-58`）。
+    /// 配布物を足した順で（SDL の `DistributionFacet.distributions`、`REQ-J4D5M9`）。
     ///
     /// # Errors
     ///
@@ -126,7 +126,7 @@ impl Studio {
         Ok(out)
     }
 
-    /// 配布物を写して足す（SDL の `duplicateDistribution`、`TR-PKG-58`）。
+    /// 配布物を写して足す（SDL の `duplicateDistribution`、`REQ-J4D5M9`）。
     ///
     /// # Errors
     ///
@@ -143,9 +143,9 @@ impl Studio {
         self.distribution_summary(added)
     }
 
-    /// 配布物の欄を直す（SDL の `reviseDistribution`、`TR-PKG-58`、`TR-PKG-59`、`TR-PKG-60`）。
+    /// 配布物の欄を直す（SDL の `reviseDistribution`、`REQ-J4D5M9`、`REQ-VN9RZ3`、`REQ-X1F7AX`）。
     ///
-    /// 担当音域を直しても、枠の担当音域は変わらない（`TR-PKG-59`）。
+    /// 担当音域を直しても、枠の担当音域は変わらない（`REQ-VN9RZ3`）。
     ///
     /// # Errors
     ///
@@ -205,8 +205,8 @@ impl Studio {
         self.distribution_summary(id)
     }
 
-    /// 配布物を消す（SDL の `removeDistribution`、`TR-PKG-58`）。 書き出しの記録と ZIP は残る
-    /// （`TR-PKG-44`）。 最後の1つは消せない。
+    /// 配布物を消す（SDL の `removeDistribution`、`REQ-J4D5M9`）。 書き出しの記録と ZIP は残る
+    /// （`REQ-DVG4ZR`）。 最後の1つは消せない。
     ///
     /// # Errors
     ///
@@ -219,13 +219,13 @@ impl Studio {
             .map_err(DistributionDenied::from))
     }
 
-    /// 配布物と版を選んで書き出す（SDL の `prepareExport` → `commitExport`、`TR-PKG-58`、
-    /// `TR-PKG-60`）。
+    /// 配布物と版を選んで書き出す（SDL の `prepareExport` → `commitExport`、`REQ-J4D5M9`、
+    /// `REQ-X1F7AX`）。
     ///
     /// `distribution` を省くと先頭の配布物。 `version` を省くと下書きの番号で、下書きが無ければ
     /// 最後の版の次。 **書き出し済みの番号を選ぶと、同じ番号で記録を1件足す**——前の ZIP は
-    /// 消さない（`DEC-PKG-018`、`TR-PKG-44`）。 `method` が下位の方式なら独立した音源として出す
-    /// （`TR-PKG-24`）。
+    /// 消さない（`DEC-XA52CJ`、`REQ-DVG4ZR`）。 `method` が下位の方式なら独立した音源として出す
+    /// （`REQ-Z29XFW`）。
     ///
     /// 指した配布物が無いときは何も書かない。
     ///
@@ -276,7 +276,7 @@ impl Studio {
             .ok_or_else(|| DistributionRefusal::UnknownDistribution.into()))
     }
 
-    /// 先頭の配布物と、その下書きの番号（`TR-PKG-60`）。 画面が配布物を意識しない旧い口が使う。
+    /// 先頭の配布物と、その下書きの番号（`REQ-X1F7AX`）。 画面が配布物を意識しない旧い口が使う。
     pub(super) fn first_target(&mut self) -> Result<packaging::Target> {
         let manifest = self.opened()?.dir().read_manifest()?;
         packaging::target_of(&mut *self.writer()?, &manifest, None, None)?.ok_or_else(|| {
@@ -290,7 +290,7 @@ impl Studio {
 
     /// 書き出しの前に通す関門と、書き出しの時刻。 `export_package` と下位方式で共通。
     pub(super) fn export_gate(&mut self) -> Result<String> {
-        // 原音設定の確認が残っているうちは出さない（`INV-ALN-003`）。
+        // 原音設定の確認が残っているうちは出さない（`INV-4Q5G7H`）。
         self.ensure_otos_ready()?;
         let pre = self.preflight()?;
         if !pre.may_export() {

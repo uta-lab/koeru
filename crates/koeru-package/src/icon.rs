@@ -1,14 +1,14 @@
-//! 音源アイコン（`TR-PKG-07`, `DEC-PKG-012`）。
+//! 音源アイコン（`REQ-350GRR`, `DEC-Y97RRD`）。
 //!
 //! 本人が選んだ PNG / JPEG を 100×100 の BMP へ変換する。
-//! BMP に固定するのは `TR-PKG-07` の判断で、classic UTAU が PNG を
+//! BMP に固定するのは `REQ-350GRR` の判断で、classic UTAU が PNG を
 //! 表示できるかを一次仕様として確認できていないため。
 
 use std::io::Cursor;
 
 use image::{DynamicImage, ImageFormat, ImageReader, Limits, RgbImage, imageops::FilterType};
 
-/// 音源アイコンの一辺（`TR-PKG-07`）。
+/// 音源アイコンの一辺（`REQ-350GRR`）。
 pub const SIZE: u32 = 100;
 
 /// 受け付ける絵の一辺の上限（px）。
@@ -26,7 +26,7 @@ const MAX_ALLOC: u64 = 256 * 1024 * 1024;
 /// アイコンを作れなかった理由。
 #[derive(Debug, thiserror::Error)]
 pub enum IconError {
-    /// 画像として読めない。対応しているのは PNG と JPEG（`DEC-PKG-012`）。
+    /// 画像として読めない。対応しているのは PNG と JPEG（`DEC-Y97RRD`）。
     #[error("画像として読めない")]
     Undecodable {
         #[source]
@@ -66,7 +66,7 @@ impl koeru_failure::Failure for IconError {
 
 type Result<T> = std::result::Result<T, IconError>;
 
-/// 元画像から 100×100 の BMP を作る（`TR-PKG-07`）。
+/// 元画像から 100×100 の BMP を作る（`REQ-350GRR`）。
 ///
 /// 縦横比が違う画像は中央で切り出す。 余白を足して収めると、
 /// UTAU の一覧で額縁だけが並ぶ。
@@ -86,7 +86,7 @@ pub fn to_bmp(source: &[u8]) -> Result<Vec<u8>> {
     Ok(out.into_inner())
 }
 
-/// PNG へ揃えた立ち絵と、その高さ（`TR-PKG-07`）。
+/// PNG へ揃えた立ち絵と、その高さ（`REQ-350GRR`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Portrait {
     /// PNG のバイト列。
@@ -95,9 +95,9 @@ pub struct Portrait {
     pub height: u32,
 }
 
-/// 立ち絵を PNG に揃え、高さを測る（`TR-PKG-07`）。
+/// 立ち絵を PNG に揃え、高さを測る（`REQ-350GRR`）。
 ///
-/// 受け取るのは PNG と JPEG（`DEC-PKG-012`）で、配布物に入る名前は
+/// 受け取るのは PNG と JPEG（`DEC-Y97RRD`）で、配布物に入る名前は
 /// `portrait.png` に固定してある。**そのまま複製すると、JPEG が PNG を
 /// 名乗って入る。** 中身と拡張子が食い違ったものは、読み手によって
 /// 開けたり開けなかったりする。
@@ -234,7 +234,7 @@ mod tests {
         }
     }
 
-    /// `TR-PKG-07`。立ち絵は PNG に揃える。JPEG が PNG を名乗らないように。
+    /// `REQ-350GRR`。立ち絵は PNG に揃える。JPEG が PNG を名乗らないように。
     #[test]
     fn 立ち絵は_png_になる() {
         let src = png(120, 300);

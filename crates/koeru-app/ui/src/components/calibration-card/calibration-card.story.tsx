@@ -34,7 +34,7 @@ export const KOERUから動かせないマイク: Story = {
   },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "合わせる" }));
-    // 自動調整しない相手には、どこを触ればよいかを書く（`TR-REC-14`）。
+    // 自動調整しない相手には、どこを触ればよいかを書く（`REQ-XT9T78`）。
     await waitFor(() => expect(canvasElement.textContent).toContain("システム設定"));
   },
 };

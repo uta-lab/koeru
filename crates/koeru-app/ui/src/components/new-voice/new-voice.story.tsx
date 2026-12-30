@@ -46,7 +46,7 @@ const meta = {
   args: { onCreate: fn(), onClose: fn(), creating: false },
   beforeEach: () => {
     mocked(api.methodPresets).mockResolvedValue([単独音, cvvc, 連続音]);
-    // 収録音高は作り方とは別に選ぶ（`TR-RCL-01`）。
+    // 収録音高は作り方とは別に選ぶ（`REQ-QSVF0D`）。
     mocked(api.toneOptions).mockResolvedValue([
       { midi: 55, name: "G3" },
       { midi: 57, name: "A3" },
@@ -74,7 +74,7 @@ export const 名前を打つ前: Story = {
 };
 
 /**
- * 先頭が選ばれている（`TR-RCL-11`）。
+ * 先頭が選ばれている（`REQ-2X53XQ`）。
  *
  * Rust 側が所要時間の短い順に並べるので、いちばん軽いものが初期値になる。
  * どれも選ばれていない状態を作らない——作るボタンが押せないまま止まる。
@@ -100,13 +100,13 @@ export const 選んで作る: Story = {
     await userEvent.type(await c.findByLabelText("名前"), "ミナ");
     await userEvent.click((await c.findAllByRole("radio"))[2] as HTMLInputElement);
     await userEvent.click(await c.findByRole("button", { name: "作る" }));
-    // 既定は1本（A3）。音高は作り方とは別に渡る（`TR-RCL-01`）。
+    // 既定は1本（A3）。音高は作り方とは別に渡る（`REQ-QSVF0D`）。
     await expect(args.onCreate).toHaveBeenCalledWith("ミナ", "sequential", [57], null);
   },
 };
 
 /**
- * 収録音高は作り方とは別に選ぶ（`TR-RCL-01`）。
+ * 収録音高は作り方とは別に選ぶ（`REQ-QSVF0D`）。
  *
  * 「多音階連続音」という組で固定しない。 固定すると、本数も音高も
  * こちらの決め打ちになる。
@@ -122,7 +122,7 @@ export const 音高を選んで作る: Story = {
 };
 
 /**
- * 綴りの表は作るときにだけ選べる（`DEC-SYN-013`）。 選んだ中身がそのまま渡る。
+ * 綴りの表は作るときにだけ選べる（`DEC-99N2X1`）。 選んだ中身がそのまま渡る。
  */
 export const 綴りの表を選んで作る: Story = {
   play: async ({ canvasElement, args }) => {

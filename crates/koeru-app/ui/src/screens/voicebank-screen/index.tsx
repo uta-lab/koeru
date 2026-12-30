@@ -33,7 +33,7 @@ import { type ImageColor, imageColorFromWire, imageColorToWire } from "~/lib/voi
 const RANGE: ToneSpan = [24, 107];
 /**
  * 開いたときに見せる窓（C3–F5）。 ボードの鍵盤の幅。 鍵は 24px より細くしない
- * （`TR-PLT-31`）ので、これより広げると既定の窓の幅で表の横に入り切らない。
+ * （`REQ-JCWB6W`）ので、これより広げると既定の窓の幅で表の横に入り切らない。
  */
 const INITIAL_VIEW: ToneSpan = [48, 77];
 /** 立ち絵の大きさの上限（バイト）。 `package-image` と同じ。 */
@@ -44,7 +44,7 @@ const SUBBANK_DONE = new Set(["SubbankAdded", "SubbankRemoved", "SubbankRevised"
 /**
  * 音源のページ（S06）。 上に身元、中央にサブバンクの帯、下に歌える曲。
  *
- * 音源を開くのは外枠（`ProjectGate`）で、ここでは開かない（`TR-REC-30`）。
+ * 音源を開くのは外枠（`ProjectGate`）で、ここでは開かない（`REQ-RJ3JMN`）。
  *
  * 見出しは音源の名前（`VoiceIdentity` の `h1`）。 画面が変わったら焦点をそこへ移す。
  */
@@ -105,7 +105,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
   const queryClient = useQueryClient();
 
   /*
-   * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-PLT-001`）。
+   * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
    */
   const [{ data: voice }, { data: progress }, { data: subbanks }, { data: rows }, { data: songs }] =
     useSuspenseQueries({
@@ -192,7 +192,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
   });
 
   /**
-   * 枠の操作は、結果の枝で断られたら理由をその場に出す（`DEC-PLT-038`）。 断られた枝は
+   * 枠の操作は、結果の枝で断られたら理由をその場に出す（`DEC-F4THVT`）。 断られた枝は
    * どれも `message` を持つ。
    *
    * 読み直しは成否に依らず `onSettled` で起こす。 束の付け替えは枠ごとに保存するので、
@@ -253,7 +253,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
     },
   });
 
-  /** 曲を歌わせる（`TR-SYN-18`）。 鳴り終わる長さは返事が言う。 */
+  /** 曲を歌わせる（`REQ-0QA00K`）。 鳴り終わる長さは返事が言う。 */
   const sing = useMutation({
     mutationFn: (songId: string) => api.singSong(songId),
     onMutate: () => setNotice(null),
@@ -266,7 +266,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
   });
 
   /*
-   * 歌えない曲の「どの枠の」。 その曲に要る行（`TR-RCL-17`）のうち、いちばん多い枠を言う。
+   * 歌えない曲の「どの枠の」。 その曲に要る行（`REQ-WP18MC`）のうち、いちばん多い枠を言う。
    * 読めなくてもカードは成り立つので `useQueries`。 読めるまでは行数だけ出す。
    */
   const remainingSongs = songs.filter((s) => songState(s).status === "remaining");

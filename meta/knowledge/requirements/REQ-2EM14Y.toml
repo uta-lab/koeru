@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-2EM14Y'
+title = 'オフライン動作の検証'
+confidence = 'Fact'
+depends_on = [
+  'REQ-Q7K7RG',
+]
+statement = '試唱の全経路が、ネットワークインタフェースを無効にした状態で動作することを自動テストで確認する。合成コア・phonemizer・（採用する場合は）F0 推定モデルは、辞書とモデルを含めて配布物へ同梱し、初回起動時のダウンロードを行わない。'

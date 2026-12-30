@@ -63,7 +63,7 @@ impl<A, B> Drop for DropFirst<A, B> {
 ///
 /// `Drop` で必ず Pump → Capture の順に落ちる（[`DropFirst`]）。
 ///
-/// 選択中デバイスの見張り（[`mac::DeviceWatch`]、`TR-REC-04`）も同じ寿命で持つ。
+/// 選択中デバイスの見張り（[`mac::DeviceWatch`]、`REQ-6N8YEM`）も同じ寿命で持つ。
 /// こちらは `DropFirst` の外に置く——見張りが触るのは CoreAudio の
 /// システムオブジェクトへのリスナ登録で、開いているストリーム本体
 /// （`Pump` / `Capture`）とは別の資源だから、その落ちる順序と揃える必要が無い。
@@ -99,14 +99,14 @@ impl CaptureLease {
 
     /// デバイス一覧が変わった回数だけを、`Studio` のロックを取らずに読むための持ち手。
     ///
-    /// 見張りスレッド（`lib.rs`）が定期的に読む口（`TR-REC-04`）。
+    /// 見張りスレッド（`lib.rs`）が定期的に読む口（`REQ-6N8YEM`）。
     #[must_use]
     pub fn device_list_changed_handle(&self) -> mac::DeviceListChangedHandle {
         self.watch.device_list_changed_handle()
     }
 }
 
-/// 1テイクぶんの取りこぼし・不連続・レンダの失敗（`TR-REC-07`）。
+/// 1テイクぶんの取りこぼし・不連続・レンダの失敗（`REQ-H70YXC`）。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TakeGaps {
     pub dropped: usize,
@@ -120,7 +120,7 @@ pub struct TakeGaps {
 }
 
 impl TakeGaps {
-    /// 3つの数のどれかが増えていれば無効（`TR-REC-07`）。
+    /// 3つの数のどれかが増えていれば無効（`REQ-H70YXC`）。
     #[must_use]
     pub const fn invalidates_take(&self) -> bool {
         self.dropped > 0 || self.discontinuities > 0 || self.render_errors > 0
@@ -170,7 +170,7 @@ pub struct TakeGuard {
 
 impl TakeGuard {
     /// 録音の開始で作る。 `from` は [`Pump::position`] を予定を書く前に取ったもの
-    /// （`TR-REC-19`。ここで取り直すと、台帳へ書く時間のぶんだけ起点がずれる）。
+    /// （`REQ-GDEXJ3`。ここで取り直すと、台帳へ書く時間のぶんだけ起点がずれる）。
     #[must_use]
     pub fn begin(lease: &CaptureLease, from: u64) -> Self {
         Self {

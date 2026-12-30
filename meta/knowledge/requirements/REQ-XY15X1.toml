@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-XY15X1'
+title = 'ストリーミング再生'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-0QA9JC',
+]
+formalized_as = [
+  'OBL-AH0BM1',
+  'FB-SA9D8K',
+]
+statement = '押下から最初の音が鳴るまでの時間を、曲全体のレンダリング完了時間から切り離す。先頭フレーズの合成が終わった時点で再生を開始し、残りは再生と並行して合成する。合成スレッドは再生位置より常に2秒以上先行してバッファを保つ。先行を保てない見込みのときは途中で途切れさせるのではなく再生開始を遅らせる'

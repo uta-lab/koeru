@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-N4GQGY'
+title = '内部表現を UTF-8 / NFC に固定する'
+confidence = 'Fact'
+depends_on = []
+statement = 'アプリ内部の全文字列を UTF-8 かつ NFC 正規化で保持する。外部から文字列が入る全ての境界（ユーザー入力、ファイル読み込み、ディレクトリ列挙）で NFC 化する。以後、ファイルシステムから読み戻した名前ではなく内部モデルの文字列を正として扱う'
+notes = [
+  'NFD の混入は macOS 上でのローカル動作では一切再現せず、配布後に受け手の環境で初めて表面化する',
+]

@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-P17Y7Y'
+title = '書き出しプロファイルを3つ持ち、両対応を既定にする'
+confidence = 'Fact'
+depends_on = [
+  'REQ-JNP2BR',
+]
+statement = '書き出しプロファイルを3つ実装する。(a) classic 互換: character.txt / oto.ini / prefix.map / readme.txt を CP932、改行 CRLF。(b) OpenUtau 互換: テキストを UTF-8、character.yaml の text_file_encoding に utf-8。(c) 両対応: テキストを CP932、character.yaml の text_file_encoding に shift_jis。既定は (c) とする。character.yaml だけはどのプロファイルでも UTF-8 で書く——読むのは OpenUtau だけで、text_file_encoding が宣言するのはこのファイル自身ではなく他のテキストの符号化。ZIP エントリ名はどのプロファイルでも ASCII 固定とし、EFS フラグを立てない（DEC-FXD3A4）'
+notes = [
+  'classic UTAU 側の周辺ツール（setParam、各リサンプラー、外部プラグイン）が UTF-8 の oto.ini をどこまで許容するかは未確認で、(b) を既定にできる根拠が無い',
+]

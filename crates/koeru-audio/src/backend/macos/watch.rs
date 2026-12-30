@@ -1,9 +1,9 @@
 //! デバイスの消失検知と、OS からの過負荷通知。
 //!
-//! - 消失検知（`TR-REC-04`）: デバイス一覧の変化を見る。
+//! - 消失検知（`REQ-6N8YEM`）: デバイス一覧の変化を見る。
 //!   `kAudioDevicePropertyDeviceIsAlive` は消えた瞬間に引けなくなるので、
 //!   一覧の変化を合図にして、選択中の識別子がまだ居るかを確かめる。
-//! - 過負荷通知（`TR-REC-07`）: `kAudioDeviceProcessorOverload`。
+//! - 過負荷通知（`REQ-H70YXC`）: `kAudioDeviceProcessorOverload`。
 //!   キャプチャ側のタイムスタンプの飛びと合わせて、取りこぼしの一次情報にする。
 //!
 //! ## リスナの規律
@@ -21,9 +21,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// リスナが進めるカウンタ。
 #[derive(Debug, Default)]
 struct Counters {
-    /// デバイス一覧が変わった回数。着脱の合図（`TR-REC-04`）。
+    /// デバイス一覧が変わった回数。着脱の合図（`REQ-6N8YEM`）。
     device_list_changed: AtomicUsize,
-    /// OS が過負荷を通知した回数。取りこぼし（`TR-REC-07`）。
+    /// OS が過負荷を通知した回数。取りこぼし（`REQ-H70YXC`）。
     overloads: AtomicUsize,
 }
 
@@ -88,7 +88,7 @@ pub fn watch(device: &DeviceId) -> DeviceWatch {
 /// デバイス一覧が変わった。ここでは数えるだけ。
 ///
 /// 選択中のデバイスがまだ居るかの判定は、アプリ側が
-/// [`super::is_alive`] で確かめる（`TR-REC-04`）。
+/// [`super::is_alive`] で確かめる（`REQ-6N8YEM`）。
 unsafe extern "C" fn on_device_list_changed(
     _object: sys::AudioObjectID,
     _count: u32,
@@ -102,7 +102,7 @@ unsafe extern "C" fn on_device_list_changed(
     sys::kAudioHardwareNoError
 }
 
-/// OS が過負荷を通知した。取りこぼしの一次情報（`TR-REC-07`）。
+/// OS が過負荷を通知した。取りこぼしの一次情報（`REQ-H70YXC`）。
 unsafe extern "C" fn on_overload(
     _object: sys::AudioObjectID,
     _count: u32,
@@ -122,7 +122,7 @@ impl DeviceWatch {
         self.counters.device_list_changed.load(Ordering::Relaxed)
     }
 
-    /// OS が過負荷を通知した回数。0 でなければ取りこぼしがある（`TR-REC-07`）。
+    /// OS が過負荷を通知した回数。0 でなければ取りこぼしがある（`REQ-H70YXC`）。
     #[must_use]
     pub fn overloads(&self) -> usize {
         self.counters.overloads.load(Ordering::Relaxed)

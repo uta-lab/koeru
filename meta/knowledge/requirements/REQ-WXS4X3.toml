@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-WXS4X3'
+title = 'ドラッグ中のフレーム予算'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-NZ6BNG',
+]
+statement = 'ハンドルのドラッグ中、ポインタ位置とハンドル描画位置の遅れは1フレーム以内とし、メインスレッドの1フレームあたりの作業を 8ms 以下に収める。ホイールによる水平スクロールとズームも同じ予算に収める。'

@@ -4,12 +4,12 @@
 //!
 //! 他の試験は FFI を越えない。 `ledger` と `phoneme` と `model_dir` しか触らず、
 //! 実音声ハーネスは環境変数が無いと静かに戻る。だから C++ の組み方が変わっても
-//! 全部緑のまま通る。 開発ツールを Nix へ移したとき（`DEC-PLT-033`）、cc ラッパが
+//! 全部緑のまま通る。 開発ツールを Nix へ移したとき（`DEC-EPMMM5`）、cc ラッパが
 //! triple の食い違いを警告したが、実害かどうかを他の試験では判定できなかった。
 //!
 //! # 何を見ていないか
 //!
-//! 精度は見ていない。 境界が全部ずれていても、ここは通る（`EVID-ALN-001`）。
+//! 精度は見ていない。 境界が全部ずれていても、ここは通る（`EVID-Q7BSV7`）。
 //! 位置が合っているかは実音声で見る（`alignment_on_real_audio`）。
 
 // Kaldi を組んでいる OS だけで走らせる。 書いていない OS では
@@ -23,14 +23,14 @@ mod common;
 
 #[test]
 fn 組んだ_kaldi_がモデルを読んで特徴を出す() {
-    // モデルは submodule ＋ LFS で入る（`DEC-ALN-012`）。 無ければ落とす
-    // ——戻ると「組んだ Kaldi が動く」を確かめないまま通る（`DEC-PLT-039`）。
+    // モデルは submodule ＋ LFS で入る（`DEC-M49HDJ`）。 無ければ落とす
+    // ——戻ると「組んだ Kaldi が動く」を確かめないまま通る（`DEC-60V7MK`）。
     let dir = common::model_dir()
         .expect("MFA のモデルが無い。submodule と LFS を取り込む（setup-koeru）");
     let aligner = MfaAligner::open(&dir, "kaldi_build").expect("モデルを開ける");
 
     // 変換行列を読み違えると、ここが 13 や 39 になる
-    // （`EVID-ALN-001` の「LDA+MLLT の 40 次」）。
+    // （`EVID-Q7BSV7` の「LDA+MLLT の 40 次」）。
     assert_eq!(
         aligner.feature_dim(),
         40,

@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-8JNXM3'
+title = 'character.txt に書くキーを7種に固定する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-XNYX3G',
+]
+statement = 'character.txt に書き出すキーを name / image / author / voice / sample / web / version の7種に限定し、区切り文字は = を使う。これ以外の情報（キャラクター設定、推奨音域、収録機材など）を独自キーとして追加しない'

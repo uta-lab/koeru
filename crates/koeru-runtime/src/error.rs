@@ -1,4 +1,4 @@
-//! `ProjectRuntime` / `ProjectReadSession` の操作が失敗した理由（`DEC-PLT-038`）。
+//! `ProjectRuntime` / `ProjectReadSession` の操作が失敗した理由（`DEC-F4THVT`）。
 //!
 //! ドメイン層（`koeru-core` の `LedgerError` / `ProjectError`）はそのまま包む。
 //! この crate 自身が持つ失敗は、貸与の失効と mutex の毒だけ。
@@ -11,7 +11,7 @@ use koeru_failure::{Class, Failure};
 #[derive(Debug, thiserror::Error)]
 pub enum RuntimeError {
     /// 貸与がこの実行時のものと違う、または閉じたあとに使われた
-    /// （`specs/application/schema/project.graphql` の `ProjectLeaseExpired`）。
+    /// （`meta/specs/application/schema/project.graphql` の `ProjectLeaseExpired`）。
     #[error("project への貸与がもう生きていない")]
     LeaseExpired,
 

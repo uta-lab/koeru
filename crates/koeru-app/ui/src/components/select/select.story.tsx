@@ -12,7 +12,7 @@ type Story = StoryObj<typeof meta>;
  * 名前は見えている字が持つ。
  *
  * `aria-label` を置くと可視テキストを上書きして、選んでいるものが
- * 名前から消える（`TR-PLT-29`）。見出しを `aria-labelledby` で指す。
+ * 名前から消える（`REQ-E65GR8`）。見出しを `aria-labelledby` で指す。
  */
 const Example = ({ disabled = false }: { disabled?: boolean }) => (
   <div className="flex w-72 flex-col gap-2">
@@ -39,7 +39,7 @@ export const 押せない: Story = { render: () => <Example disabled /> };
  *
  * 見える見出しが無いので、名前は見えない見出しと、選んでいる字そのものの
  * 2つで作る（`aria-labelledby` に自分の `id` も入れる）。 `aria-label` だけにすると、
- * 選んでいるものが名前から消える（`TR-PLT-29`）。
+ * 選んでいるものが名前から消える（`REQ-E65GR8`）。
  */
 const Breadcrumb = ({
   disabledItem = false,

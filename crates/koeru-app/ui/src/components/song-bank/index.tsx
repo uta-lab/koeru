@@ -29,7 +29,7 @@ type SongBankProps = {
 };
 
 /**
- * 自分の曲バンク（`TR-RCL-12`）。
+ * 自分の曲バンク（`REQ-HY9FJS`）。
  *
  * > 主経路は本人が持ち込む UST / USTX
  *
@@ -39,7 +39,7 @@ type SongBankProps = {
  * **USTX は1トラックが1曲として入る。** ハモリを主旋律と同じノート列へ
  * 混ぜると、同じ拍に複数の歌詞が並び、範囲を選ぶ画面で「サビだけ」を指せない。
  *
- * **題を決めてから入れる**（`TR-RCL-12`）。 ファイルを選ぶと中身だけ読み、
+ * **題を決めてから入れる**（`REQ-HY9FJS`）。 ファイルを選ぶと中身だけ読み、
  * トラックごとに題の欄を出す。ファイル名から採った候補は入れてあるが、
  * 空のこともある——`New Project.ustx` のまま一覧に並ぶのを避ける。
  * あとからも変えられる。
@@ -125,7 +125,7 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
       </p>
 
       {/*
-        題を決めてから入れる（`TR-RCL-12`）。
+        題を決めてから入れる（`REQ-HY9FJS`）。
 
         **選んだ瞬間に台帳へ入れない。** ファイル名がそのまま題になると、
         `New Project` のような行が並ぶ。読むところまでで止めて、題を聞く。
@@ -214,7 +214,7 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm text-slate-12">{song.title}</span>
                   {/*
-                    出典と許諾（`TR-RCL-12` (f)）。配り物に入るかどうかがここで読める。
+                    出典と許諾（`REQ-HY9FJS` (f)）。配り物に入るかどうかがここで読める。
 
                     外してあることを字で出す。 的の名前（「戻す」）だけで言うと、
                     どちらの状態にいるのかを押す前に読めない。
@@ -235,7 +235,7 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
                     題を変える
                   </Button>
                   {/*
-                    外したものも一覧に残す（`TR-RCL-12` の「本人が外せる」）。
+                    外したものも一覧に残す（`REQ-HY9FJS` の「本人が外せる」）。
                     消してしまうと、間違えて外した曲を戻せない。
                   */}
                   <Button

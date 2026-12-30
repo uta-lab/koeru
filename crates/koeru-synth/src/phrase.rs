@@ -1,15 +1,15 @@
-//! フレーズ単位の合成（`TR-SYN-01`, `TR-SYN-02`, `TR-SYN-18`）。
+//! フレーズ単位の合成（`REQ-Q7K7RG`, `REQ-0QA9JC`, `REQ-0QA00K`）。
 //!
 //! 7工程のうち「サンプル選択 → タイミング算出 → resample → クロスフェード連結」
-//! をここが持つ（`TR-SYN-01`）。外部プロセスもネットワークも使わない。
+//! をここが持つ（`REQ-Q7K7RG`）。外部プロセスもネットワークも使わない。
 //!
 //! # なぜフレーズ単位なのか
 //!
-//! キャッシュの破棄を曲全体に及ばせないため（`TR-SYN-26`）。
+//! キャッシュの破棄を曲全体に及ばせないため（`REQ-5KJJ6R`）。
 //! 1テイク録り直しただけで曲を丸ごと合成し直すと、録音のたびに数秒待たされる。
 //! フレーズに割っておけば、変わったところだけを捨てられる。
 //!
-//! 鳴らし始めを早くするためでもある（`TR-SYN-03`）。
+//! 鳴らし始めを早くするためでもある（`REQ-XY15X1`）。
 //! 先頭フレーズができた時点で鳴らしはじめ、残りは並行して作る。
 
 use std::hash::{Hash, Hasher};
@@ -19,7 +19,7 @@ use crate::resampler::{FrequencyTable, PreviewFlags, RenderError, RenderRequest,
 use koeru_model::fingerprint::Digest;
 use koeru_model::oto::Oto;
 
-/// 合成コアの版（`TR-SYN-02`, `TR-SYN-26`）。
+/// 合成コアの版（`REQ-0QA9JC`, `REQ-5KJJ6R`）。
 ///
 /// これが変わったキャッシュは捨てる。 同じ入力でも出る音が変わる。
 pub const CORE_VERSION: u32 = 1;
@@ -29,14 +29,14 @@ pub const CORE_VERSION: u32 = 1;
 /// これより長い休符でフレーズを割る。 息継ぎの位置がフレーズの境目。
 pub const PHRASE_GAP_MS: f64 = 200.0;
 
-/// 1音符ぶんの合成の入力（`TR-SYN-02`）。
+/// 1音符ぶんの合成の入力（`REQ-0QA9JC`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct NoteSpec {
     /// 解決済みのエイリアス。
     pub alias: String,
     /// 素材の場所。
     pub sample_path: PathBuf,
-    /// 素材の内容の指紋（`TR-SYN-02`、`DEC-PLT-053`）。 録り直したら変わる。
+    /// 素材の内容の指紋（`REQ-0QA9JC`、`DEC-TTHX27`）。 録り直したら変わる。
     ///
     /// パスは混ぜない。 同じ中身が別の場所にあれば同じ値。 素材が無い音符は `None`。
     pub sample_hash: Option<Digest>,
@@ -48,7 +48,7 @@ pub struct NoteSpec {
     pub duration_ms: f64,
 }
 
-/// フレーズ（`TR-SYN-02`）。
+/// フレーズ（`REQ-0QA9JC`）。
 ///
 /// 不変。 作ったあとは変えない。変わったら別のフレーズとして作り直す。
 #[derive(Debug, Clone, PartialEq)]
@@ -69,10 +69,10 @@ impl Phrase {
         }
     }
 
-    /// キャッシュの鍵（`TR-SYN-02`）。
+    /// キャッシュの鍵（`REQ-0QA9JC`）。
     ///
     /// 素材の内容ハッシュ・oto 5値・音高列・合成コアの版から作る。
-    /// このどれかが変われば別の鍵になり、古い結果は使われない（`TR-SYN-26`）。
+    /// このどれかが変われば別の鍵になり、古い結果は使われない（`REQ-5KJJ6R`）。
     ///
     /// oto の5値は f64 なので、ビット列として混ぜる。 丸めで鍵が動かないように。
     #[must_use]
@@ -122,9 +122,9 @@ pub trait Samples {
     /// 読めないとき。
     fn load(&self, note: &NoteSpec) -> Result<(Vec<f64>, u32), RenderError>;
 
-    /// この音符の周波数表。無ければ空（`TR-SYN-08`）。
+    /// この音符の周波数表。無ければ空（`REQ-BP2GAA`）。
     ///
-    /// 素材ファイル全体を、`.frq` の格子（hop=256）で返す（`TR-PKG-05`）。
+    /// 素材ファイル全体を、`.frq` の格子（hop=256）で返す（`REQ-BZ2WHV`）。
     /// 切り出しと格子の載せ替えは合成器がする。ここで切らないこと。
     fn frequency_table(&self, note: &NoteSpec) -> Vec<f64> {
         let _ = note;
@@ -132,7 +132,7 @@ pub trait Samples {
     }
 }
 
-/// フレーズを1本の波形にする（`TR-SYN-01`）。
+/// フレーズを1本の波形にする（`REQ-Q7K7RG`）。
 ///
 /// クロスフェードで繋ぐ。 重なりの長さは次の音符のオーバーラップ。
 /// 突き合わせで繋ぐと、境目でぷつっと鳴る。
@@ -163,7 +163,7 @@ pub fn render_phrase(
             tone: note.midi,
             oto: note.oto,
             required_length_ms: note.duration_ms,
-            // 試唱のフラグは既定に固定し、UI に出さない（`TR-SYN-09`）。
+            // 試唱のフラグは既定に固定し、UI に出さない（`REQ-4RV2WG`）。
             consonant_velocity: flags.consonant_velocity,
             volume: flags.volume,
             modulation: flags.modulation,
@@ -217,14 +217,14 @@ fn crossfade_append(out: &mut Vec<f64>, piece: &[f64], overlap: usize) {
     out.extend_from_slice(&piece[overlap..]);
 }
 
-/// 短縮版に載せるフレーズを選ぶ（`TR-SYN-18`）。
+/// 短縮版に載せるフレーズを選ぶ（`REQ-0QA00K`）。
 ///
 /// 鳴らせない音符があるフレーズは、フレーズごと落とす。
-/// 落とした位置に無音・別音・代替音を挿入しない（`TR-SYN-18` (2)）。
+/// 落とした位置に無音・別音・代替音を挿入しない（`REQ-0QA00K` (2)）。
 /// 「途中で変な音がした」より「そこは無かった」ほうが、何が足りないか分かる。
 ///
 /// 残ったフレーズの合計が `min_total_ms` に満たなければ、試唱の選択肢に出さない
-/// （`TR-SYN-18` (3)）。
+/// （`REQ-0QA00K` (3)）。
 #[must_use]
 pub fn shortened(phrases: &[(Phrase, bool)], min_total_ms: f64) -> Option<Vec<usize>> {
     let kept: Vec<usize> = phrases
@@ -234,7 +234,7 @@ pub fn shortened(phrases: &[(Phrase, bool)], min_total_ms: f64) -> Option<Vec<us
         .map(|(i, _)| i)
         .collect();
     // 鳴らせる長さで測る。 フレーズのあいだの休みは数えない——
-    // 「続けて鳴らせる長さ」（`TR-SYN-18`）は声の長さであって、間ではない。
+    // 「続けて鳴らせる長さ」（`REQ-0QA00K`）は声の長さであって、間ではない。
     let total: f64 = kept.iter().map(|i| phrases[*i].0.duration_ms()).sum();
     (total >= min_total_ms).then_some(kept)
 }
@@ -245,7 +245,7 @@ mod tests {
 
     /// 素材の切り出し位置を、導出規約を通さずに直に置く。
     ///
-    /// `koeru-align` の `derive_cv` を呼ばない（`DEC-ALN-009` で crate が分かれた）。
+    /// `koeru-align` の `derive_cv` を呼ばない（`DEC-Q3ZEZM` で crate が分かれた）。
     /// resampler の試験は「この5値ならこう鳴る」を見るもので、
     /// 規約が変わるたびに落ちてはいけない。
     const fn oto(preutterance_ms: f64, usable_ms: f64) -> Oto {
@@ -297,7 +297,7 @@ mod tests {
         }
     }
 
-    /// 素材が変われば鍵が変わる（`TR-SYN-02`, `TR-SYN-26`）。
+    /// 素材が変われば鍵が変わる（`REQ-0QA9JC`, `REQ-5KJJ6R`）。
     #[test]
     fn 素材の録り直しで鍵が変わる() {
         let a = Phrase::new(vec![note("か", 60, 1)]);
@@ -319,7 +319,7 @@ mod tests {
         assert_ne!(keys[0], keys[2]);
     }
 
-    /// oto が変われば鍵が変わる（`TR-SYN-26`）。
+    /// oto が変われば鍵が変わる（`REQ-5KJJ6R`）。
     #[test]
     fn otoの変更で鍵が変わる() {
         let a = Phrase::new(vec![note("か", 60, 1)]);
@@ -343,7 +343,7 @@ mod tests {
         assert_ne!(base.cache_key(), Phrase::new(vec![n]).cache_key());
     }
 
-    /// 合成コアの版が変われば鍵が変わる（`TR-SYN-02`）。
+    /// 合成コアの版が変われば鍵が変わる（`REQ-0QA9JC`）。
     #[test]
     fn 合成コアの版で鍵が変わる() {
         let a = Phrase::new(vec![note("か", 60, 1)]);
@@ -418,7 +418,7 @@ mod tests {
         );
     }
 
-    /// 鳴らせないフレーズはフレーズごと落とす（`TR-SYN-18` (2)）。
+    /// 鳴らせないフレーズはフレーズごと落とす（`REQ-0QA00K` (2)）。
     /// 落とした位置に何も挿入しない。
     #[test]
     fn 鳴らせないフレーズを落とす() {
@@ -433,7 +433,7 @@ mod tests {
         assert_eq!(got[1], 2, "落とした位置に何も挿さない");
     }
 
-    /// 短すぎれば試唱の選択肢に出さない（`TR-SYN-18` (3)）。
+    /// 短すぎれば試唱の選択肢に出さない（`REQ-0QA00K` (3)）。
     #[test]
     fn 短すぎる曲は選択肢に出さない() {
         let a = Phrase::new(vec![note("か", 60, 1)]);

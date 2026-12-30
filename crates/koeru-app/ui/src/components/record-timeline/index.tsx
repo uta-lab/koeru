@@ -7,7 +7,7 @@ import { tv } from "~/lib/tv";
 /** 波形の欄の棒の数。 尺の長さによらず同じ本数を並べる（S04）。 */
 export const WAVE_BARS = 300;
 
-/** マスターのレート（`TR-REC-02`）。 `PitchTrack.hop` はこの標本数で数える。 */
+/** マスターのレート（`REQ-GV2THK`）。 `PitchTrack.hop` はこの標本数で数える。 */
 const MASTER_RATE = 44_100;
 
 /**
@@ -143,7 +143,7 @@ const middleOf = (pitch: PitchTrack) => {
  *
  * 値は props で受ける。 波形を受け続けるのは `useTimelineWave`。
  *
- * 録っているあいだの F0 は流さない（`DEC-PLT-036`）。 欄は目盛りだけを出し、
+ * 録っているあいだの F0 は流さない（`DEC-RM0QCP`）。 欄は目盛りだけを出し、
  * 確定してから線を描く。
  */
 export const RecordTimeline = ({

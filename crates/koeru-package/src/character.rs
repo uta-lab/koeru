@@ -1,13 +1,13 @@
-//! `character.txt` / `character.yaml` / `prefix.map`（`TR-PKG-02`、`TR-PKG-03`、`TR-PKG-04`, `TR-PKG-29`）。
+//! `character.txt` / `character.yaml` / `prefix.map`（`REQ-8JNXM3`、`REQ-JNP2BR`、`REQ-49912V`, `REQ-Z3XAW6`）。
 //!
 //! 3つとも同じ割り当てを別の形で書く。 ここ1箇所が持つのは、
-//! `prefix.map` と `subbanks` が食い違わないようにするため（`TR-PKG-04`）。
+//! `prefix.map` と `subbanks` が食い違わないようにするため（`REQ-49912V`）。
 
 use crate::bank::{Character, VoiceBank};
 use crate::profile::{NEWLINE, Profile};
 use crate::tone;
 
-/// `character.txt` に書いてよいキー（`TR-PKG-02`）。
+/// `character.txt` に書いてよいキー（`REQ-8JNXM3`）。
 ///
 /// 並びもここで固定する。 書くたびに順序が変わると、
 /// 同じ内容でも差分が出て、外部ツールとの突き合わせが濁る。
@@ -15,15 +15,15 @@ const TXT_KEYS: [&str; 7] = [
     "name", "image", "author", "voice", "sample", "web", "version",
 ];
 
-/// 音源アイコンのファイル名（`TR-PKG-07`）。
+/// 音源アイコンのファイル名（`REQ-350GRR`）。
 pub const ICON_FILE: &str = "icon.bmp";
-/// 立ち絵のファイル名（`TR-PKG-07`）。
+/// 立ち絵のファイル名（`REQ-350GRR`）。
 pub const PORTRAIT_FILE: &str = "portrait.png";
 
-/// `character.txt` を組み立てる（`TR-PKG-02`）。
+/// `character.txt` を組み立てる（`REQ-8JNXM3`）。
 ///
 /// 値の無いキーは行ごと出さない。 空の `author=` は「名義が無い」ではなく
-/// 「書き忘れ」に見える。`name` だけは必ず出す（`TR-PKG-01`）。
+/// 「書き忘れ」に見える。`name` だけは必ず出す（`REQ-XNYX3G`）。
 #[must_use]
 pub fn character_txt(c: &Character, has_icon: bool) -> String {
     let icon = has_icon.then(|| ICON_FILE.to_owned());
@@ -49,19 +49,19 @@ pub fn character_txt(c: &Character, has_icon: bool) -> String {
     out
 }
 
-/// 受け取った側が使う phonemizer（`TR-PKG-03`, `DEC-SYN-010`）。
+/// 受け取った側が使う phonemizer（`REQ-JNP2BR`, `DEC-34S7W5`）。
 ///
-/// 同梱する `presamp.ini`（`TR-RCL-24`）を読む phonemizer を指す。 これを書かないと、
+/// 同梱する `presamp.ini`（`REQ-VTHXG3`）を読む phonemizer を指す。 これを書かないと、
 /// 受け取った側がどの規則で鳴らすかを自分で選べてしまい、KOERU の中での解決と
 /// 一致しない。音素レベルの一致は、ここが構造的な保証になる。
 ///
 /// **[Unknown] 完全修飾の綴りを一次資料で確かめていない。** クラス名が
 /// `JapanesePresampPhonemizer` であることは確かめたが、`character.yaml` が
-/// 名前空間付きを求めるかは未確認（`EVID-SYN-001`）。外れていても OpenUtau 側が
-/// 既定へ倒すだけで、書かなかった場合と同じ状態に戻る。`DEC-SYN-010` の層B で確かめる。
+/// 名前空間付きを求めるかは未確認（`EVID-9SQ2BG`）。外れていても OpenUtau 側が
+/// 既定へ倒すだけで、書かなかった場合と同じ状態に戻る。`DEC-34S7W5` の層B で確かめる。
 pub const DEFAULT_PHONEMIZER: &str = "OpenUtau.Plugin.Builtin.JapanesePresampPhonemizer";
 
-/// `character.yaml` を組み立てる（`TR-PKG-03`, `TR-PKG-29`）。
+/// `character.yaml` を組み立てる（`REQ-JNP2BR`, `REQ-Z3XAW6`）。
 ///
 /// # 書かないキーがある
 ///
@@ -104,16 +104,16 @@ pub fn character_yaml(bank: &VoiceBank, profile: Profile, has_icon: bool) -> Str
         }
     }
 
-    // 同梱した presamp.ini を読ませる（`DEC-SYN-010`）。
+    // 同梱した presamp.ini を読ませる（`DEC-34S7W5`）。
     y.field("default_phonemizer", DEFAULT_PHONEMIZER);
 
-    // 単一音階では subbanks を書かない（`TR-PKG-29`）。
+    // 単一音階では subbanks を書かない（`REQ-Z3XAW6`）。
     // 書いても意味のある音域を宣言できず、推奨音域は readme.txt が持つ。
     if bank.is_multi_pitch() {
-        // 担う範囲は `prefix.map` と同じ floor 割り当てから作る（`TR-PKG-04`）。
+        // 担う範囲は `prefix.map` と同じ floor 割り当てから作る（`REQ-49912V`）。
         // 区画が自分で範囲を持つと、2箇所が別々の割り当てを宣言する。
         //
-        // 割り当ては声色ごとに閉じる（`DEC-RCL-018`）。 声色をまたいで床を探すと、
+        // 割り当ては声色ごとに閉じる（`DEC-SN979J`）。 声色をまたいで床を探すと、
         // 別の声色の素材が担う範囲に入る。 同じ声色の同じ高さに方式違いの区画が並ぶときは、
         // 先に並んだ1つだけが範囲を持つ——同じ範囲を2つの区画が宣言すると、
         // 読み手がどちらで鳴らすかを決められない。
@@ -145,7 +145,7 @@ pub fn character_yaml(bank: &VoiceBank, profile: Profile, has_icon: bool) -> Str
     y.finish()
 }
 
-/// `prefix.map` を組み立てる（`TR-PKG-04`, `TR-RCL-06`）。
+/// `prefix.map` を組み立てる（`REQ-49912V`, `REQ-4RW96S`）。
 ///
 /// C-1 から G9 の 128 半音すべてに1行を持つ。 1行は「音階名 TAB prefix TAB suffix」で、
 /// 接尾辞はその半音を担う収録音高の音名。単一音階では `None`。
@@ -160,7 +160,7 @@ pub fn prefix_map(bank: &VoiceBank) -> Option<String> {
     }
     // 音源ルートの `prefix.map` が書けるのは1つの声色の割り当てだけ（UTAU は1つの高さに
     // 接尾辞を1つしか持てない）。 並びの先頭の区画の声色を書く。 どの声色を書くかは
-    // 決まっていない（`Q-PKG-004`）ので、決まるまで、歌わせる声色の既定（`Cells::default_color`）
+    // 決まっていない（`Q-7VEXZM`）ので、決まるまで、歌わせる声色の既定（`Cells::default_color`）
     // と同じものにする。
     let voice = &bank.subbanks.first()?.voice_color;
     let tones = recorded_tones(bank, voice);
@@ -182,7 +182,7 @@ pub fn prefix_map(bank: &VoiceBank) -> Option<String> {
     Some(tone::prefix_map_body(&tones, affix, NEWLINE))
 }
 
-/// 同じ声色の区画が名乗っている収録音高（`TR-REC-25`）。 低い順で、重複しない。
+/// 同じ声色の区画が名乗っている収録音高（`REQ-RBX08S`）。 低い順で、重複しない。
 fn recorded_tones(bank: &VoiceBank, voice: &Option<String>) -> Vec<i32> {
     let mut tones: Vec<i32> = bank
         .subbanks
@@ -197,7 +197,7 @@ fn recorded_tones(bank: &VoiceBank, voice: &Option<String>) -> Vec<i32> {
 
 /// YAML を素直に組み立てる小さな道具。
 ///
-/// serde を引かない。 書くキーは `TR-PKG-03` が17種に固定していて、
+/// serde を引かない。 書くキーは `REQ-JNP2BR` が17種に固定していて、
 /// 構造も入れ子2段までしかない。読み込みは持たないので、
 /// 直列化器を1つ抱えるほどの面が無い。
 #[derive(Debug, Default)]
@@ -235,7 +235,7 @@ impl Yaml {
 /// 常に引用する。 引用が要るかを判定すると、`はい` や `1.0` のような
 /// 名前が真偽値や数値として読まれる経路が残る。
 ///
-/// **制御文字は逃がす。** 表示名は敵対的な値を受け取る前提で（`TR-PKG-37`）、
+/// **制御文字は逃がす。** 表示名は敵対的な値を受け取る前提で（`REQ-KBGD0X`）、
 /// U+0007 のような字がそのまま来る。二重引用符スカラーに生の制御文字は
 /// 書けないので、素通しにすると `character.yaml` が YAML として壊れる。
 /// **読み戻し検証はバイト列の一致と UTF-8 の復号しか見ないので通ってしまい、
@@ -321,7 +321,7 @@ mod tests {
         }
     }
 
-    /// `TR-PKG-02` の7種以外を書かない。
+    /// `REQ-8JNXM3` の7種以外を書かない。
     #[test]
     fn character_txt_は7種のキーしか書かない() {
         let txt = character_txt(&character(), true);
@@ -359,7 +359,7 @@ mod tests {
         assert!(y.contains("text_file_encoding: utf-8"));
     }
 
-    /// `TR-PKG-03` が挙げた17種の外を書かない。
+    /// `REQ-JNP2BR` が挙げた17種の外を書かない。
     #[test]
     fn character_yaml_は未知のキーを書かない() {
         const ALLOWED: [&str; 17] = [
@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(prefix_map(&b), None);
     }
 
-    /// `prefix.map` と `subbanks` は同じ割り当てを表す（`TR-PKG-04`, `TR-RCL-06`）。
+    /// `prefix.map` と `subbanks` は同じ割り当てを表す（`REQ-49912V`, `REQ-4RW96S`）。
     ///
     /// どちらも収録音高から floor 割り当てで導く。 片方だけを直せないようにしてある。
     #[test]
@@ -421,7 +421,7 @@ mod tests {
         ]);
         let y = character_yaml(&b, Profile::Both, false);
         assert!(y.contains("tone_ranges:"));
-        // C4 は C-1 から F#4 まで、G4 は G4 から G9 まで担う（`DEC-RCL-019`）。
+        // C4 は C-1 から F#4 まで、G4 は G4 から G9 まで担う（`DEC-Q5WJYJ`）。
         assert!(y.contains("\"C-1-F#4\""), "{y}");
         assert!(y.contains("\"G4-G9\""), "{y}");
 
@@ -450,7 +450,7 @@ mod tests {
         }
     }
 
-    /// 割り当ては声色ごとに閉じる（`DEC-RCL-018`）。 別の声色の素材が担う範囲に、床を探しに入らない。
+    /// 割り当ては声色ごとに閉じる（`DEC-SN979J`）。 別の声色の素材が担う範囲に、床を探しに入らない。
     #[test]
     fn 範囲の割り当ては声色ごとに閉じる() {
         let b = bank(vec![
@@ -467,7 +467,7 @@ mod tests {
         );
     }
 
-    /// 音源ルートの `prefix.map` が書けるのは1つの声色だけ。 並びの先頭の区画の声色（`Q-PKG-004`）。
+    /// 音源ルートの `prefix.map` が書けるのは1つの声色だけ。 並びの先頭の区画の声色（`Q-7VEXZM`）。
     #[test]
     fn prefix_map_は先頭の声色の割り当てを書く() {
         let b = bank(vec![
@@ -501,7 +501,7 @@ mod tests {
         assert!(y.contains(r#"name: "こえる: \"の\" 音源""#));
     }
 
-    /// 制御文字を素通しにすると YAML が壊れる（`TR-PKG-37` の敵対的な表示名）。
+    /// 制御文字を素通しにすると YAML が壊れる（`REQ-KBGD0X` の敵対的な表示名）。
     #[test]
     fn 制御文字を逃がす() {
         let mut b = bank(vec![subbank(None, "", &[])]);

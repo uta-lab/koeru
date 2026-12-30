@@ -8,7 +8,7 @@ use crate::diagnostic::Report;
 use crate::knowledge::{Entry, record_dir, str_of, with_schema};
 
 /// 判断記録の索引。`index-decisions` が、判断と同じディレクトリに書く。 後ろは `meta/knowledge/`
-/// へ移したあとの場所（`DEC-PLT-050`）。
+/// へ移したあとの場所（`DEC-5S5M91`）。
 ///
 /// 中身は全判断の一覧なので、1件足すと差分がそこら中の ID を引く。
 /// 人が書いた引用ではないので、変更が触れた契約を数えるときは外す。
