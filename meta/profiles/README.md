@@ -31,6 +31,6 @@ cargo xtask check-profile PROFILE-M2
 
 ## 未決が閉じたら
 
-論点の `status` を `closed` にするのではなく、**判断が付いたなら `meta/decisions/` へ移して
-論点ファイルを消す。** 経緯は git が持つ。要件が足りなかったなら `meta/requirements/` へ
-書き足す。どちらでもないなら、それはまだ閉じていない。
+判断が付いたなら `meta/decisions/` に新しく書き、論点は `status` を `resolved` か `closed` に
+して決着を書く。ID の付け直しのあとは、引用ごと消してもよい（`DEC-PLT-068`）。要件が足りなかったなら
+`meta/requirements/` へ書き足す。どちらでもないなら、それはまだ閉じていない。

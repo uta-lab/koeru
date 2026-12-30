@@ -80,14 +80,14 @@ type VoiceSummary {
   "声から作った色。 1つも録れていなければ null。"
   color: VoiceTint
   """
-  本人が選んだイメージカラー（`DEC-PLT-062`, `DEC-PLT-065`）。 null は選んでいない。 選んでいれば
+  本人が選んだイメージカラー（`DEC-PLT-069`, `DEC-PLT-065`）。 null は選んでいない。 選んでいれば
   声から作った色に勝ち、選んでいなければ `color` で塗る。
   """
   imageColor: ImageColor
 }
 
 """
-本人が選べる11色。 Radix の色相に1対1で対応し、赤系と琥珀系は入れない（`DEC-PLT-062`）。
+本人が選べる11色。 色の値は画面が持つ。 赤系と琥珀系は入れない（`DEC-PLT-069`）。
 並びは判断記録の表の順。
 """
 enum ImageColor {

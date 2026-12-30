@@ -33,7 +33,7 @@ review_triggers = [
   '漢字混じりの歌詞を貼り付けたいという要望が実際に出たとき',
   'アライナやアクセント推定で、同じ辞書が別の理由でも要ることになったとき',
 ]
-# TR-RCL-14 は DEC-RCL-010 で削除した。下調べの結果は上の rationale に残る。
+# 歌詞の g2p の技術要件は DEC-RCL-010 で削除した。下調べの結果は上の rationale に残る。
 affects_requirements = [
   'TR-RCL-12',
 ]

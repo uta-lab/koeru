@@ -1,4 +1,4 @@
-//! oto の5値を境界から導く（`TR-ALN-13`〜`18`）と、その規約（`TR-ALN-23`）。
+//! oto の5値を境界から導く（`TR-ALN-13`、`TR-ALN-14`、`TR-ALN-15`、`TR-ALN-16`、`TR-ALN-17`、`TR-ALN-18`）と、その規約（`TR-ALN-23`）。
 //!
 //! データ型 [`koeru_model::oto::Oto`] は `koeru-model` にある（`DEC-ALN-009`）。
 //! 5値はプロジェクトのデータで DB を正とし（`TR-PKG-40`）、制約（`TR-EDT-43`）は

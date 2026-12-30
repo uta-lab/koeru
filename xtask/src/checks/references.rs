@@ -1,16 +1,88 @@
 //! `cargo xtask check-references`
 
-use std::collections::BTreeMap;
-use std::fs;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use super::CheckContext;
 use crate::diagnostic::{Location, Report};
 use crate::knowledge::{
-    Id, IdForms, abbreviations, checks_quotes, citations, fsl_ids, id_tokens, is_sample_opaque,
-    is_scanned, keeps_legacy_samples, list_of, squash, str_of, with_schema,
+    Entry, Id, IdForms, abbreviations, checks_quotes, citations, fsl_sites_view, id_tokens,
+    is_sample_opaque, keeps_legacy_samples, list_of, scanned_files, squash, str_of, with_schema,
 };
-use crate::repo::SKIPPED_DIRS;
+use crate::repo::RepoView;
+
+/// 参照できる ID と、その原文。
+struct Known {
+    ids: BTreeSet<String>,
+    /// `ID の「…」` と書かれた引用を突き合わせるために持つ。
+    source: BTreeMap<String, String>,
+    /// 取り除いた技術要件は実体を持たない。 そう言う判断の中でだけ、引いてよい。
+    removals: BTreeMap<PathBuf, Vec<String>>,
+}
+
+impl Known {
+    fn load(view: &RepoView, entries: &[Entry]) -> Self {
+        let mut ids: BTreeSet<String> = fsl_sites_view(view).into_keys().collect();
+        let mut source = BTreeMap::new();
+        for e in entries {
+            if let Some(id) = str_of(&e.table, "id") {
+                ids.insert(id.to_owned());
+                source.insert(id.to_owned(), flatten(&e.table));
+            }
+            for item in e.items() {
+                if let Some(id) = str_of(&item, "id") {
+                    ids.insert(id.to_owned());
+                    source.insert(id.to_owned(), flatten(&item));
+                }
+            }
+        }
+        let removals = with_schema(entries, "decision")
+            .map(|e| (e.path.clone(), list_of(&e.table, "removes_requirements")))
+            .filter(|(_, ids)| !ids.is_empty())
+            .collect();
+        Self {
+            ids,
+            source,
+            removals,
+        }
+    }
+
+    /// `path` に書かれた `id` を、実体があるものとして扱うか。
+    fn has(&self, path: &Path, id: &str) -> bool {
+        self.ids.contains(id)
+            || self
+                .removals
+                .get(path)
+                .is_some_and(|ids| ids.iter().any(|x| x == id))
+    }
+}
+
+/// 付け直した版として読んだときに、実体が無いと言われる ID。 場所は（パス、行）。
+///
+/// 付け直しは、ここに出るものを写せない。 付け直す前の版でも、付け直したあとと同じ範囲を同じ
+/// 判定で見る（`migration`）。
+pub(crate) fn unresolved_ids(
+    view: &RepoView,
+    entries: &[Entry],
+) -> BTreeMap<String, Vec<(String, usize)>> {
+    let known = Known::load(view, entries);
+    let mut out: BTreeMap<String, Vec<(String, usize)>> = BTreeMap::new();
+    for rel in scanned_files(view, IdForms::Both.into()) {
+        let Ok(Some(text)) = view.read(&rel) else {
+            continue;
+        };
+        let path = view.root().join(&rel);
+        let legacy_samples = keeps_legacy_samples(&rel);
+        for (n, line) in text.lines().enumerate() {
+            for id in id_tokens(line, IdForms::Both) {
+                if !known.has(&path, &id) && !is_sample(&id, legacy_samples) {
+                    out.entry(id).or_default().push((rel.clone(), n + 1));
+                }
+            }
+        }
+    }
+    out
+}
 
 /// 手書き文書とソースコメントの ID 参照が、実体に解決できるかを検査する。
 ///
@@ -21,29 +93,13 @@ use crate::repo::SKIPPED_DIRS;
 /// 手書き文書には ID で参照させる、という規律（`AGENTS.md` の禁止事項6）は、
 /// 参照が生きていることを機械が確かめないと成立しない。
 pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
-    let root = ctx.root;
-    let mut known = fsl_ids(root);
-    // ID ごとの原文。`ID の「…」` と書かれた引用を突き合わせるために持つ。
-    let mut source: BTreeMap<String, String> = BTreeMap::new();
-    for e in ctx.entries {
-        if let Some(id) = str_of(&e.table, "id") {
-            known.insert(id.to_owned());
-            source.insert(id.to_owned(), flatten(&e.table));
-        }
-        for item in e.items() {
-            if let Some(id) = str_of(&item, "id") {
-                known.insert(id.to_owned());
-                source.insert(id.to_owned(), flatten(&item));
-            }
-        }
-    }
+    check_references_in(&RepoView::working_tree(ctx.root), ctx.entries, rep);
+}
 
-    // 取り除いた技術要件は実体を持たない。 そう言う判断の中でだけ、引いてよい。
-    let removals: BTreeMap<&Path, Vec<String>> = with_schema(ctx.entries, "decision")
-        .map(|e| (e.path.as_path(), list_of(&e.table, "removes_requirements")))
-        .filter(|(_, ids)| !ids.is_empty())
-        .collect();
-    let forms = IdForms::of(known.iter().map(String::as_str));
+/// [`check_references`] を、作業ツリーでない版にも当てる。
+pub(crate) fn check_references_in(view: &RepoView, entries: &[Entry], rep: &mut Report) {
+    let known = Known::load(view, entries);
+    let forms = IdForms::of(known.ids.iter().map(String::as_str));
     // 実体が無くてよい、例示の ID。 黙って飛ばさず、数を出す。
     let mut samples = 0usize;
     let mut shortened: Vec<(Location, String)> = Vec::new();
@@ -55,82 +111,56 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
     let mut total = 0usize;
     let mut stale: Vec<(Location, String)> = Vec::new();
     let mut quoted = 0usize;
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(rd) = fs::read_dir(&dir) else { continue };
-        for e in rd.filter_map(Result::ok) {
-            let p = e.path();
-            let name = e.file_name();
-            let name = name.to_string_lossy();
-            if p.is_dir() {
-                if SKIPPED_DIRS.contains(&name.as_ref()) {
+    for rel in scanned_files(view, forms.into()) {
+        let Ok(Some(text)) = view.read(&rel) else {
+            continue;
+        };
+        let path = view.root().join(&rel);
+        let legacy_samples = keeps_legacy_samples(&rel);
+        let quotes_checked = checks_quotes(&path);
+        for (n, line) in text.lines().enumerate() {
+            let at = n + 1;
+            if forms == IdForms::Both {
+                shortened.extend(abbreviations(line).into_iter().map(|text| {
+                    (
+                        Location::new(&rel, Some(at)),
+                        format!(
+                            "{rel}:{at}: `{text}` は略記。 opaque の ID は並びを持たないので、1件ずつ書く"
+                        ),
+                    )
+                }));
+            }
+            for id in id_tokens(line, forms) {
+                total += 1;
+                if known.has(&path, &id) {
                     continue;
                 }
-                stack.push(p);
-                continue;
-            }
-            if !is_scanned(&p, forms) {
-                continue;
-            }
-            // symlink は辿らない。`CLAUDE.md` は `AGENTS.md` を指しているので、
-            // 辿ると同じ行を二度報告することになる。
-            if fs::symlink_metadata(&p).is_ok_and(|m| m.file_type().is_symlink()) {
-                continue;
-            }
-            let Ok(text) = fs::read_to_string(&p) else {
-                continue;
-            };
-            let rel = p.strip_prefix(root).unwrap_or(&p).to_path_buf();
-            let legacy_samples = keeps_legacy_samples(&rel.to_string_lossy().replace('\\', "/"));
-            let quotes_checked = checks_quotes(&p);
-            let removed = removals.get(p.as_path());
-            for (n, line) in text.lines().enumerate() {
-                if forms == IdForms::Both {
-                    shortened.extend(abbreviations(line).into_iter().map(|text| {
-                        (
-                            Location::new(&rel, Some(n + 1)),
-                            format!(
-                                "{}:{}: `{text}` は略記。 opaque の ID は並びを持たないので、1件ずつ書く",
-                                rel.display(),
-                                n + 1
-                            ),
-                        )
-                    }));
+                if forms == IdForms::Both && is_sample(&id, legacy_samples) {
+                    samples += 1;
+                    continue;
                 }
-                for id in id_tokens(line, forms) {
-                    total += 1;
-                    if known.contains(&id) || removed.is_some_and(|ids| ids.contains(&id)) {
+                refs.entry(id).or_default().push((PathBuf::from(&rel), at));
+            }
+            for (id, quote) in citations(line, forms) {
+                quoted += 1;
+                let Some(src) = known.source.get(&id) else {
+                    continue;
+                };
+                if !squash(src).contains(&squash(&quote)) {
+                    if !quotes_checked {
+                        loose += 1;
                         continue;
                     }
-                    if forms == IdForms::Both && is_sample(&id, legacy_samples) {
-                        samples += 1;
-                        continue;
-                    }
-                    refs.entry(id).or_default().push((rel.clone(), n + 1));
-                }
-                for (id, quote) in citations(line, forms) {
-                    quoted += 1;
-                    let Some(src) = source.get(&id) else { continue };
-                    if !squash(src).contains(&squash(&quote)) {
-                        if !quotes_checked {
-                            loose += 1;
-                            continue;
-                        }
-                        stale.push((
-                            Location::new(&rel, Some(n + 1)),
-                            format!(
-                                "{}:{}: {id} に「{quote}」という文字列が無い",
-                                rel.display(),
-                                n + 1
-                            ),
-                        ));
-                    }
+                    stale.push((
+                        Location::new(&rel, Some(at)),
+                        format!("{rel}:{at}: {id} に「{quote}」という文字列が無い"),
+                    ));
                 }
             }
         }
     }
 
-    for (count, what) in [(known.len(), "ID の実体"), (total, "ID の参照")] {
+    for (count, what) in [(known.ids.len(), "ID の実体"), (total, "ID の参照")] {
         if count == 0 {
             rep.error_code(
                 "references.nothing-to-check",
@@ -159,7 +189,7 @@ pub(crate) fn check_references(ctx: &CheckContext<'_>, rep: &mut Report) {
     }
     rep.note_code(
         "references.summary",
-        format!("ID 参照 {total} 件、実体 {} 種", known.len()),
+        format!("ID 参照 {total} 件、実体 {} 種", known.ids.len()),
     );
     rep.note_code("references.summary", format!("引用 {quoted} 件"));
     if forms == IdForms::Both {

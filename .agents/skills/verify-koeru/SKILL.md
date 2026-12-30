@@ -158,7 +158,7 @@ axe に規則が無い性質を見る（`TR-PLT-25`、`DEC-PLT-022`）。
 押して走るものは `useMutation`、読みは `~/lib/queries` へ寄せる（移行中の形。`DEC-PLT-037`）。
 
 検査範囲は story の範囲そのもの。 部品に story が無ければ一度も検査されない。
-配色の段も `src/styles/palette.story.tsx` に並べたものだけが測られる。
+色の組み合わせも `src/styles/palette.story.tsx` に並べたものだけが測られる。
 
 **ブラウザは devShell が供給する。** `PLAYWRIGHT_BROWSERS_PATH` が
 nixpkgs の `playwright-driver.browsers` を指しているので、
@@ -177,9 +177,12 @@ echo "$KOERU_PLAYWRIGHT_FROM_PACKAGE_JSON / $KOERU_PLAYWRIGHT_FROM_NIXPKGS"
 npm の依存ライセンスも見る。 Rust は `cargo deny check`、npm は
 `check:licenses`。以前は npm 側に検査が無かった。
 
-配色の検査を飛ばさない。 段を選び直したまま出すと、明暗どちらかで WCAG 2.2 AA を割る。
+配色の検査を飛ばさない。 色を変えたまま出すと、明暗どちらかで WCAG 2.2 AA を割る。
 **網羅は機械で見ていない。** 測られるのは `src/styles/palette.story.tsx` に手で並べた
-組み合わせだけで、`src/` で使いはじめた段をそこへ足し忘れても検査は通る。段を使いはじめたら足す。
+組み合わせだけで、`src/` で使いはじめた組をそこへ足し忘れても検査は通る。使いはじめたら足す。
+
+story の axe が見るのは明るい面だけ（既定の `theme`）。 暗い面でも走らせるときは、
+`.storybook/preview.tsx` の `theme` の `defaultValue` を一時的に `dark` にし、終わったら戻す。
 （`PAIRS` という表で網羅を見ていると書いていたが、その表は無かった。）
 
 `vp` の範囲を `ui/` の外へ広げない。 外すと `meta/` の TOML を畳み直して差分を濁らせる。**一度やった。**

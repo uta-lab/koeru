@@ -9,7 +9,7 @@ provenance = '''
 Fact だが、現行版の画面がそのとおりであることは確かめていない。
 
 **setParam はソースを読んでいない。** 公開された使用解説に載っている画面の文言と手順だけを
-見た（`meta/requirements/platform.toml` の domain_risks が定めた制約）。
+見た（`DEC-ALL-005` が定めた制約）。
 
 UTAU 音源制作 wiki の本文は取得できなかった。 Cloudflare の bot 判定に当たるため、
 回避せずに諦めた。OREMO の記述は同 wiki を引用している二次資料から取っている。

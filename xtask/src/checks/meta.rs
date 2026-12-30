@@ -21,9 +21,10 @@ use crate::diagnostic::{Location, Report};
 use crate::graph::SemanticGraph;
 use crate::knowledge::design::Design;
 use crate::knowledge::{
-    Id, IdForms, KnowledgeSnapshot, Record, find_tr, fsl_ids, fsl_sites, id_tokens, is_renumbered,
-    is_requirement, is_sample_opaque, is_target_only,
+    ID_POLICY_FILE, Id, IdForms, KnowledgeSnapshot, Record, find_tr, fsl_ids, fsl_sites, id_policy,
+    id_tokens, is_renumbered, is_requirement, is_sample_opaque, is_target_only,
 };
+use crate::repo::{RepoView, spec_dir};
 
 const CONFIDENCE: &[&str] = &["Fact", "Assumption", "Unknown", "Risk"];
 
@@ -511,6 +512,138 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
             .join(" / "),
     );
 
+    // 無いことは落とさない。 `fslc lint` が、渡されたファイルが無ければ自分で落ちる。
+    let view = RepoView::working_tree(ctx.root);
+    let policy = format!("{}/{ID_POLICY_FILE}", spec_dir(&view));
+    if let Ok(Some(written)) = view.read(&policy)
+        && id_policy(&view).is_none_or(|(_, text)| text != written)
+    {
+        rep.error_at(
+            "meta.id-policy-stale",
+            Some(Location::new(&policy, None)),
+            format!("{policy} が FSL の宣言と合わない。 `cargo xtask index-fsl-ids` で作り直す"),
+        );
+    }
+
     // 前の版と比べる。 採用済みの判断の上書きと、ID の付け直し。
     super::continuity::check_continuity(ctx, rep);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::diagnostic::Severity;
+    use crate::knowledge::design::{Field, Role, SCHEMAS};
+    use crate::knowledge::load;
+
+    /// 実体の無い ID。 例示のために空けてあるものを使う。
+    const MISSING: &str = "Q-X00099";
+
+    /// 行き先が無いことを言う code。 status の食い違いなど、ほかの理由で同じ ID を名指す誤りは
+    /// 数えない。
+    const UNKNOWN_TARGET_CODES: &[&str] = &[
+        "meta.unknown-target",
+        "meta.unknown-depends-on",
+        "meta.unknown-formalized-as",
+        "meta.unknown-reference",
+        "meta.unknown-requirement-reference",
+        "meta.unknown-fsl-reference",
+        "meta.suite-unknown-contract",
+        "meta.component-unknown-decision",
+        "verification.unknown-evidence",
+        "verification.unknown-hypothesis",
+    ];
+
+    /// ID を書く欄か。 `Role` が関係でなくても ID を書く欄は、ここに挙げる。
+    fn holds_ids(schema: &str, field: &Field) -> bool {
+        !matches!(field.role, Role::Data)
+            || matches!(
+                (schema, field.name),
+                ("design-hypothesis", "question") | ("evidence", "derived_from")
+            )
+    }
+
+    /// `schema` の記録1件だけのファイル。 収集ファイルなら、項目を1つ持つ。
+    fn file_of(schema: &str) -> Option<(&'static str, String)> {
+        let (rel, item, id) = match schema {
+            "requirement-set" => ("requirements/x.toml", Some("requirement"), "TR-fix-01"),
+            "decision" => ("decisions/DEC-X00001.toml", None, "DEC-X00001"),
+            "question" => ("questions/Q-X00001.toml", None, "Q-X00001"),
+            "evidence" => ("evidence/EVID-X00001.toml", None, "EVID-X00001"),
+            "budget" => ("budgets/BUDGET-fix-001.toml", None, "BUDGET-fix-001"),
+            "target-set" => ("budgets/x.toml", Some("target"), "TGT-fix-001"),
+            "scale-reference" => ("budgets/SCALE-fix-001.toml", None, "SCALE-fix-001"),
+            "component-ledger" => ("evidence/components.toml", Some("component"), "CMP-001"),
+            "test-portfolio" => ("suites/x.toml", Some("suite"), "SUITE-fix-001"),
+            "profile" => ("profiles/PROFILE-fix-1.toml", None, "PROFILE-fix-1"),
+            "design-hypothesis" => ("hypotheses/HYP-X00001.toml", None, "HYP-X00001"),
+            "requirement" => ("requirements/REQ-X00001.toml", None, "REQ-X00001"),
+            "probe" => (
+                "verification/probes/PROBE-X00001.toml",
+                None,
+                "PROBE-X00001",
+            ),
+            // ファイルを持たないか、記録の ID を引かない。
+            "formal-contract" | "evidence-capability" | "workload" => return None,
+            other => panic!("schema `{other}` の置き場所を、この試験に足す"),
+        };
+        let item = item.map_or_else(String::new, |key| format!("\n[[{key}]]\n"));
+        Some((rel, format!("schema = '{schema}'\n{item}id = '{id}'\n")))
+    }
+
+    /// 記録を消したあとに ID が残れば、どの欄でも落ちる（`DEC-PLT-068`）。 欄はスキーマの表から
+    /// 引くので、欄を足して検査を忘れると、ここで落ちる。
+    #[test]
+    fn id_を書くどの欄も_行き先が無ければ落ちる() {
+        let root = std::env::temp_dir().join(format!("koeru-xtask-meta-{}", std::process::id()));
+        fs::remove_dir_all(&root).ok();
+        let mut passed = Vec::new();
+        let mut seen = 0usize;
+        for spec in SCHEMAS {
+            let fields: Vec<&Field> = spec
+                .fields
+                .iter()
+                .filter(|f| holds_ids(spec.schema, f))
+                .collect();
+            let Some((rel, text)) = file_of(spec.schema) else {
+                assert!(fields.is_empty(), "{}: ID を書く欄がある", spec.schema);
+                continue;
+            };
+            let path = root.join("meta").join(rel);
+            fs::create_dir_all(path.parent().expect("親がある")).expect("作れる");
+            for field in fields {
+                seen += 1;
+                let value = match field.name {
+                    "superseded_by" | "decided_by" | "closed_by" | "resolved_by" | "question" => {
+                        format!("'{MISSING}'")
+                    }
+                    _ => format!("['{MISSING}']"),
+                };
+                fs::write(&path, format!("{text}{} = {value}\n", field.name)).expect("書ける");
+                let mut rep = Report::default();
+                let entries = load(&root, &mut rep);
+                let (snapshot, _) = KnowledgeSnapshot::from_entries(&entries);
+                assert_eq!(snapshot.records().count(), 1, "{}", spec.schema);
+                let ctx = CheckContext {
+                    root: &root,
+                    entries: &entries,
+                    snapshot: &snapshot,
+                    args: &[],
+                };
+                let mut rep = Report::default();
+                check_meta(&ctx, &mut rep);
+                if !rep.diagnostics().iter().any(|d| {
+                    d.severity == Severity::Error
+                        && UNKNOWN_TARGET_CODES.contains(&d.code)
+                        && d.message.contains(MISSING)
+                }) {
+                    passed.push(format!("{}.{}", spec.schema, field.name));
+                }
+            }
+            fs::remove_file(&path).expect("消せる");
+        }
+        fs::remove_dir_all(&root).expect("消せる");
+        assert!(seen > 0, "欄を1つも見ていない");
+        assert_eq!(passed, Vec::<String>::new(), "{seen} 欄のうち、落ちない欄");
+    }
 }

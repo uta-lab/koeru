@@ -1323,7 +1323,7 @@ pub struct SubbankSwitchView {
     pub to: Option<String>,
 }
 
-/// 曲を歌わせる（`TR-SYN-01`〜`04`, `TR-SYN-18`）。
+/// 曲を歌わせる（`TR-SYN-01`、`TR-SYN-02`、`TR-SYN-03`、`TR-SYN-04`, `TR-SYN-18`）。
 ///
 /// 先頭フレーズができた時点で鳴りはじめる。 曲全体の合成を待たない。
 #[tauri::command(async)]

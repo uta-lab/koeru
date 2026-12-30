@@ -1,4 +1,4 @@
-//! `character.txt` / `character.yaml` / `prefix.map`（`TR-PKG-02`〜`04`, `TR-PKG-29`）。
+//! `character.txt` / `character.yaml` / `prefix.map`（`TR-PKG-02`、`TR-PKG-03`、`TR-PKG-04`, `TR-PKG-29`）。
 //!
 //! 3つとも同じ割り当てを別の形で書く。 ここ1箇所が持つのは、
 //! `prefix.map` と `subbanks` が食い違わないようにするため（`TR-PKG-04`）。

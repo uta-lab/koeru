@@ -18,7 +18,7 @@ M2 と M4 を実装中。 録音 → テイク確定 → 試唱 → 配布パッ
 
 `docs/` の各文書は [README.md](README.md) が一覧している。`docs/product-vision.md` は確定している方針で、ここに反することはしない。
 
-**アーキテクチャを移行中。** 境界は `DEC-PLT-034`、consumer への契約は `DEC-PLT-035`〜`037`、失敗の分類は `DEC-PLT-038`、テストの判定は `DEC-PLT-039` が決めた。進め方は [docs/reports/architecture/03-task-dag.md](docs/reports/architecture/03-task-dag.md)。コードはまだ旧構成（`koeru-core` / `koeru-package` / `koeru-app` と tauri-specta）のところが多い。下の「移行中」と書いた行は、今のコードの事実と、新しく足すときの規則を分けて書いてある。
+**アーキテクチャを移行中。** 境界は `DEC-PLT-034`、consumer への契約は `DEC-PLT-035`、`DEC-PLT-036`、`DEC-PLT-037`、失敗の分類は `DEC-PLT-038`、テストの判定は `DEC-PLT-039` が決めた。進め方は [docs/reports/architecture/03-task-dag.md](docs/reports/architecture/03-task-dag.md)。コードはまだ旧構成（`koeru-core` / `koeru-package` / `koeru-app` と tauri-specta）のところが多い。下の「移行中」と書いた行は、今のコードの事実と、新しく足すときの規則を分けて書いてある。
 
 技術的なことは `docs/` には無い。 ID の住所は次のとおり。
 
@@ -145,7 +145,7 @@ WebView 側、アプリの起動、仕様側（`fslc` / `cargo xtask`）も `ver
 ## 実装で押さえておくこと
 
 - 実装は Rust + Tauri。 単一のネイティブアプリ、PC 前提。処理はローカル完結で、声をサーバへ送らない
-- 音声 I/O は各 OS の API を直接叩く（`DEC-REC-001`）。必要なのは OS 側の音声加工を無効化する経路（排他モード、または共有モード＋ RAW ストリーム要求）へ到達できることで、`cpal` はそのどちらにも降りられない。抽象レイヤも採らない。 TR-REC-08〜12 が要求する制御をどの抽象も出さず、省けるのはデバイス列挙とコールバックの配管だけだった。束ねるのは windows-rs / coreaudio-rs / pipewire-rs
+- 音声 I/O は各 OS の API を直接叩く（`DEC-REC-001`）。必要なのは OS 側の音声加工を無効化する経路（排他モード、または共有モード＋ RAW ストリーム要求）へ到達できることで、`cpal` はそのどちらにも降りられない。抽象レイヤも採らない。 TR-REC-08、TR-REC-09、TR-REC-10、TR-REC-11、TR-REC-12 が要求する制御をどの抽象も出さず、省けるのはデバイス列挙とコールバックの配管だけだった。束ねるのは windows-rs / coreaudio-rs / pipewire-rs
 - アライナは MFA の日本語音響モデルを Kaldi 経由で叩く（`DEC-ALN-008`）。Python は要らない。 OpenFst も引かない——`OPENFST_VER=10800` を定義し、`hmm/transition-model.h` が引く `fst/fst-decl.h` に空スタブを置けば、推論に要る8モジュールは通る（`EVID-ALN-001`）
 - **MFA のモデルは 16kHz 前提。** KOERU のマスターは 44100 Hz なので、アライメントの入口でダウンサンプルが要る。**特徴は LDA+MLLT の 40 次で、`meta.json` の `uses_splices` / `uses_deltas` は当てにならない**（バイナリを読んで確かめた）
 - MFCC の dither は 0 にしてある。 `meta.json` は 1 だが、乱数を足すので `TR-ALN-29` の「ビット単位で同一」と両立しない。戻さないこと
@@ -164,7 +164,7 @@ WebView 側、アプリの起動、仕様側（`fslc` / `cargo xtask`）も `ver
 - 画面へ流し続けるものは GraphQL Subscription にする。用途ごとの Channel を契約にしない（`DEC-PLT-036`）。**移行中**は波形の Channel が1本残る。新しく足さない。`invoke` で引きに行かせない——応答の順序が保証されず、波形が巻き戻る。流し続けるものはアプリの状態ロックの外から読む（テイク確定中は数秒握られる）
 - 収録画面の状態機械は `ui/src/lib/use-recorder.ts` が持つ。画面は組み立てだけ。二重確定を避ける札（`TR-REC-42`）と連続収録のループは描画と別の寿命で回るので、`useRef` で持つ——state にすると押すたびに描き直す
 - `Card` の見出しの段は入れ子の深さが決める。段を props で渡さない。渡すと、部品を移したときに数え直しを忘れて `h2` の中に `h2` が入る
-- 配色は Radix Colors の段の意味を守る。 1=地、2=面、…11=低コントラストの字、12=高コントラストの字。塗りは段 9 ではなく段 11（段 9 は明暗で同じ値になる色があり、字を載せると 4.5:1 に届かない）。検査は実ブラウザの axe で、段の網羅は `crates/koeru-app/ui/src/styles/palette.story.tsx` が並べたものだけ（`DEC-PLT-022`）
+- 色は役割の名前で引く（`bg-surface-1`、`text-2`）。値は `crates/koeru-app/ui/src/styles/globals.css` の役割のトークンにだけ置き、部品に hex を書かない（`DEC-PLT-069`）。`slate-*` / `red-*` は移行の別名で、新しく使わない。検査は実ブラウザの axe で、字と面の組み合わせの網羅は `crates/koeru-app/ui/src/styles/palette.story.tsx` が並べたものだけ（`DEC-PLT-022`）
 - リングの位置は総数で持つ。剰余で持たない（`DEC-REC-007`）。剰余で持つと容量が2の冪のときにしか合わず、環をまたぐたびに古い音を読み直す。リングの試験を2の冪の容量だけで書かない
 - **マスターは常に 44100 Hz。** キャプチャはネイティブレートで受け、**pump が1回だけ変換する**（`TR-REC-02`、`DEC-REC-006`）。**そこから下流へレートを持ち回さない。**`write_distribution` はヘッダに 44100 と書くだけでサンプルを変換しないので、**マスターが 44100 でないまま配ると、44100 と名乗る別のレートの音になる**（踏んだ）
 - **周波数表は素材ファイル全体を `.frq` の格子（hop=256）で渡す。切り出さない**（`DEC-SYN-008`）。oto での切り出しと 5ms 格子への載せ替えは合成器がする。**切り出し済みのつもりで渡すと、offset 手前の無声フレームが発声の先頭に当たり、声が雑音になって音高も乗らない**（踏んだ）

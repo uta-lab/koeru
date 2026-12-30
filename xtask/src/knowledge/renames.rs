@@ -100,6 +100,29 @@ impl Renames {
             .map(|(from, to)| (from.as_str(), to.as_str()))
     }
 
+    /// 対を足した一覧。 [`Self::parse`] と同じ規則で確かめる。
+    pub(crate) fn with(
+        &self,
+        added: impl IntoIterator<Item = (String, String)>,
+    ) -> Result<Self, Vec<String>> {
+        let mut pairs = self.pairs.clone();
+        pairs.extend(added);
+        Self::parse(&render(&pairs))
+    }
+
+    /// ファイルの本文。 [`Self::parse`] で同じ一覧に戻る。
+    pub(crate) fn render(&self) -> String {
+        render(&self.pairs)
+    }
+
+    pub(crate) fn contains(&self, id: &str) -> bool {
+        self.pairs.contains_key(id)
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.pairs.len()
     }
@@ -113,6 +136,16 @@ impl Renames {
     pub(crate) fn apply(&self, text: &str) -> String {
         replace_ids(text, |id| self.pairs.get(id).cloned())
     }
+}
+
+fn render(pairs: &BTreeMap<String, String>) -> String {
+    let mut out = format!(
+        "# ID の付け直しの一覧。 `cargo xtask migrate renumber` が作る。 次の PR で消す。\n\nschema = '{SCHEMA}'\n"
+    );
+    for (from, to) in pairs {
+        out.push_str(&format!("\n[[rename]]\nfrom = '{from}'\nto = '{to}'\n"));
+    }
+    out
 }
 
 /// 1件の対の誤り。
@@ -174,6 +207,18 @@ mod tests {
             r.apply(&up("TR-fix-01 と REQ-fix-001")),
             up("REQ-b8m3rd と OBL-c9n4se")
         );
+    }
+
+    #[test]
+    fn 対を足した一覧は書いて読み直しても同じ() {
+        let one = Renames::parse(&file(&[("TR-fix-01", "REQ-b8m3rd")])).expect("読める");
+        let two = one
+            .with([(up("DEC-fix-001"), up("DEC-c9n4se"))])
+            .expect("足せる");
+        assert_eq!(two.len(), 2);
+        assert_eq!(Renames::parse(&two.render()), Ok(two.clone()));
+        // 移り先が重なるものは足せない。
+        assert!(two.with([(up("TR-fix-02"), up("REQ-b8m3rd"))]).is_err());
     }
 
     #[test]

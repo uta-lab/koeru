@@ -61,7 +61,7 @@ export const 画像: Story = {
       await expect(el.getAttribute("alt")).toBe("ナナ");
       // 正方形に切り抜く。 引き伸ばさない。
       await expect(getComputedStyle(el).objectFit).toBe("cover");
-      // 絵には角丸をかけない（`DEC-PLT-062`）。
+      // 絵には角丸をかけない（`DEC-PLT-069`）。
       await expect(getComputedStyle(el).borderTopLeftRadius).toBe("0px");
     }
   },

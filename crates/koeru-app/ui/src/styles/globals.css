@@ -1,80 +1,52 @@
 @import "tailwindcss";
 
 /*
- * 配色は Radix Colors を画面側で直接使う。
+ * 配色は、刷新のボードの色を役割の名前で持つ（`DEC-PLT-069`）。
  *
- * # 段の意味（Radix の定義。これを守る）
+ * # 値はここにだけ置く
  *
- * | 段 | 用途 |
- * |----|------|
- * | 1  | 地（app background） |
- * | 2  | 面（subtle background） |
- * | 3  | 部品の背景 |
- * | 4  | 部品の hover |
- * | 5  | 部品の active |
- * | 6  | 薄い境界（区切り線） |
- * | 7  | 境界（部品の輪郭） |
- * | 8  | 強い境界・フォーカス環 |
- * | 9  | 塗り |
- * | 10 | 塗りの hover |
- * | 11 | 低コントラストの文字 |
- * | 12 | 高コントラストの文字 |
+ * 下の `--koeru-*` が、役割ごとの明暗2つの値。 部品には hex を書かない。
+ * 暗い面の値はボードの写しで、明るい面は同じ役割の割り当てを明るい側へ写したもの。
  *
- * # KOERU が段 9 / 10 を塗りに使わない理由
- *
- * 段 9・10 は「字が載る塗り」としては使えない（`TR-PLT-25`、`TR-PLT-28`）。
- * `slate-1` を字に載せたときの比を実測すると、明るい面で 4.5:1 に届くのは
- * 段 11 以上だけだった。だから塗りは段 11、その hover は段 12（暗くなる＝
- * 字とのコントラストが上がる）。`brightness()` フィルタで作らない——
- * 塗りと字の両方が明るくなり、字は 255 で頭打ちになるので比が下がる。
- *
- * 実測の表は `src/styles/palette.story.tsx` が持つ。 数値をここに写さない
- * ——写しは片方だけ古くなる。あちらは計算済みの色を実ブラウザで測るので、
- * Radix の版が上がれば結果もついてくる。
+ * どの字がどの面に載るかは `src/styles/palette.story.tsx` が測る。 比をここに写さない
+ * ——写しは片方だけ古くなる。
  *
  * # 色相を持ってよいものは3つだけ
  *
- * 声・危険（red）・注意（amber）。 それ以外はすべて無彩色にする
- * （`docs/reports/ux/direction.md`、`DEC-PLT-022` に追記）。**押せるものにも
- * 色相を与えない**ので、塗りは `slate-11`、フォーカス環も `slate-12`。
- * 例外は主ボタンだけで、声の色を借りる（`DEC-PLT-062`）。
+ * 声・危険（rec）・注意（attention）。 それ以外はすべて無彩色にする
+ * （`docs/reports/ux/direction.md`、`DEC-PLT-028`）。**押せるものにも
+ * 色相を与えない。** 主ボタンも `text-1` で塗る。
  *
- * イメージカラーの11色相も読み込むが、ユーティリティには出さない。
- * 段だけ用意しておくと、使ってよいものに見える。 声の色としてだけ、
- * `lib/voice-color.ts` の `voiceStyle` を通って画面に出る。 cyan もここでだけ戻る。
+ * イメージカラーの11色はユーティリティに出さない。 出しておくと、使ってよいものに
+ * 見える。 声の色としてだけ、`lib/voice-color.ts` の `voiceStyle` を通って画面に出る。
  *
- * # 役割
- *
- * 刷新のボード（P6）の役割を Radix の段へ写したもの。対応表は `DEC-PLT-062`。
- * 段の名前で書いてある今の部品は、移すまで `slate-*` のまま動く。
+ * # 役割の名前
  *
  * 役割はプロパティごとの名前空間に出す。 面は `bg-surface-1`、線は `border-line`、
  * 字は `text-1` になる。`--color-*` に置くと `bg-text-1` のような、
- * 段の意味に反する組み合わせまで作れてしまう。 色相を持つ `rec`・`attention`・
- * `voice` と `voice-ink` だけは塗り・字・線のどれにも使うので `--color-*` に置く。
+ * 役割に反する組み合わせまで作れてしまう。 色相を持つ `rec`・`attention`・`voice` は
+ * 塗り・字・線のどれにも使うので `--color-*` に置く。
  *
- * **字の3段目は置かない**（`DEC-PLT-062`）。 P6 にはあるが、当たる段が無い。
+ * 字は明るいほうから `text-1`、`text-soft`、`text-2`、`text-3`。
+ * **`text-3` を載せてよいのは `surface-2` まで。** それより `text-1` に近い面では
+ * 4.5:1 に届かないので `text-2` にする。
  *
- * 声の役割は環と別の明度の帯から作る。 環は非テキストの 3:1 で選んだ帯で、
- * 主ボタンの字を載せると 4.5:1 に届かない色相がある。帯は `lib/voice-color.ts`。
+ * `slate-*` と `red-*` は移行の別名で、役割の値を指す。 段の名前で書いてある部品を
+ * 役割の名前へ移したら消す。 新しく使わない。
  *
  * # 明暗の切り替え
  *
- * Radix は light を `:root, .light`、dark を `.dark` に定義する。
- * `public/theme.js` が `<html>` へ `.dark` / `.light` を付けるので、
- * `bg-slate-2` のようなユーティリティは自動で追従する（写し替えの層が要らない）。
+ * `public/theme.js` が `<html>` へ `.dark` / `.light` を付ける。 役割の値はそのクラスが持つ。
  *
- * CSS 側に `prefers-color-scheme` の退避を置かない。 段の値は Radix が `.dark` に
- * 持っているので、CSS だけで差し替えるには60個の値を手で写すことになる——
- * 写しは必ず片方だけ古くなる（禁止事項6）。切り替えは `theme.js` 1箇所に集める。
+ * CSS 側に `prefers-color-scheme` の退避を置かない。 値の塊をもう1組写すことになり、
+ * 写しは必ず片方だけ古くなる（禁止事項6）。 切り替えは `theme.js` 1箇所に集める。
  *
- * 声の色だけは段ではなく、音源ごとに明暗2つの値で届く。 どちらを使うかは
- * `light-dark()` が使う要素の上で選ぶので、`.light` / `.dark` に `color-scheme` を
- * 持たせてある。`:root` で選ぶと、音源ごとに差した値が届かない（下の声の色を参照）。
+ * 声の色だけは、音源ごとに明暗2つの値で届く。 どちらを使うかは `light-dark()` が
+ * 使う要素の上で選ぶので、`.light` / `.dark` に `color-scheme` を持たせてある。
  *
  * # 大きさは決まった段だけを使う
  *
- * 文字・余白・角丸の段は `DEC-PLT-062`。 段の外の値を書けないように、
+ * 文字・余白・角丸の段は `DEC-PLT-069`。 段の外の値を書けないように、
  * Tailwind の既定の段は消して、決めた段だけを置く。
  *
  * 文字は Tailwind の名前を残す。 値が同じ段は今の部品がそのまま使える。
@@ -96,36 +68,123 @@
  * 相対単位を既定にする（`TR-PLT-34`）。文字を拡大しても行間を広げても、
  * 内容が消えたり重なったりしない。
  */
-@import "@radix-ui/colors/slate.css";
-@import "@radix-ui/colors/slate-dark.css";
-@import "@radix-ui/colors/red.css";
-@import "@radix-ui/colors/red-dark.css";
-@import "@radix-ui/colors/amber.css";
-@import "@radix-ui/colors/amber-dark.css";
 
-/* イメージカラー（`DEC-PLT-062`）。 ユーティリティには出さない。 */
-@import "@radix-ui/colors/lime.css";
-@import "@radix-ui/colors/lime-dark.css";
-@import "@radix-ui/colors/green.css";
-@import "@radix-ui/colors/green-dark.css";
-@import "@radix-ui/colors/teal.css";
-@import "@radix-ui/colors/teal-dark.css";
-@import "@radix-ui/colors/cyan.css";
-@import "@radix-ui/colors/cyan-dark.css";
-@import "@radix-ui/colors/sky.css";
-@import "@radix-ui/colors/sky-dark.css";
-@import "@radix-ui/colors/blue.css";
-@import "@radix-ui/colors/blue-dark.css";
-@import "@radix-ui/colors/indigo.css";
-@import "@radix-ui/colors/indigo-dark.css";
-@import "@radix-ui/colors/violet.css";
-@import "@radix-ui/colors/violet-dark.css";
-@import "@radix-ui/colors/purple.css";
-@import "@radix-ui/colors/purple-dark.css";
-@import "@radix-ui/colors/plum.css";
-@import "@radix-ui/colors/plum-dark.css";
-@import "@radix-ui/colors/pink.css";
-@import "@radix-ui/colors/pink-dark.css";
+/*
+ * 役割の値（`DEC-PLT-069`）。 明るい面と暗い面で、同じ名前を同じ順に並べる。
+ *
+ * `light-dark()` で1行に書かない。 波形の canvas は `getPropertyValue` で値を読むので、
+ * 解決する前の `light-dark(…)` の文字列が返り、`fillStyle` に渡しても色にならない。
+ */
+:root,
+.light {
+  --koeru-bg: #fcfcfd;
+  /* 地と面のあいだ。 立ち絵の枠と、声の色を混ぜる前の外枠。 */
+  --koeru-surface-0: #f6f7f9;
+  --koeru-surface-1: #f1f2f5;
+  --koeru-surface-2: #e9ebef;
+  --koeru-surface-3: #dfe1e7;
+  /* 並んだ選択肢の、選んでいるもの（`components/segment`）。 */
+  --koeru-surface-4: #d3d6de;
+  --koeru-line: #d9dce3;
+  --koeru-line-strong: #c2c5ce;
+
+  --koeru-text-1: #1c1b18;
+  --koeru-text-soft: #383a3f;
+  --koeru-text-2: #51545c;
+  --koeru-text-3: #656871;
+  /* 4.5:1 に届かない。 押せない状態の字と、強めの輪郭にだけ使う。 */
+  --koeru-text-off: #878a93;
+
+  /* 外枠の上の面。 外枠は声の色で変わるので、不透明な色では持てない。 */
+  --koeru-overlay-hover: rgb(12 13 16 / 0.04);
+  --koeru-overlay-selected: rgb(12 13 16 / 0.07);
+
+  /* 鍵盤（`components/lane-keyboard`）。 黒鍵は明暗どちらでも白鍵より暗い。 */
+  --koeru-key-white: #dfe1e7;
+  --koeru-key-white-hover: #d3d6de;
+  --koeru-key-black: #9a9da6;
+  --koeru-key-black-hover: #878a93;
+
+  --koeru-rec: #c4242b;
+  --koeru-rec-strong: #8f1a1f;
+  --koeru-rec-wash: #feebec;
+  --koeru-attention: #9a5b00;
+
+  /*
+   * 声の色を混ぜる相手。 `surface-0` と `surface-1` を OKLCH で書き、色相を抜いたもの。
+   *
+   * **色相を抜かないと、WebKit とボードで違う色になる。** ボードを描いた Chromium は
+   * 灰色の色相を無いものとして声の色相をそのまま使うが、WebKit は灰色の青へ引き寄せる
+   * ——同じ式で、緑の外枠が青くなる。 `none` ならどちらも声の色相になる。
+   */
+  --koeru-frame-base: oklch(0.9759 0.0029 none);
+  --koeru-wash-base: oklch(0.9612 0.0041 none);
+  /* 声が無い音源の外枠。 混ぜると `surface-0` に戻るように、色相だけを足す。 */
+  --koeru-frame-plain: oklch(0.9759 0.0029 265);
+
+  /*
+   * イメージカラー。 ユーティリティには出さない。
+   * ボードの11個と色相を同じにして、`bg` の字が載る明度まで下げたもの。
+   */
+  --koeru-image-lime: #4e732c;
+  --koeru-image-green: #27764a;
+  --koeru-image-teal: #1d7564;
+  --koeru-image-cyan: #1e737e;
+  --koeru-image-sky: #1c6ea1;
+  --koeru-image-blue: #225af1;
+  --koeru-image-indigo: #5f4cf1;
+  --koeru-image-violet: #8634f1;
+  --koeru-image-purple: #a02dd2;
+  --koeru-image-plum: #ad369f;
+  --koeru-image-pink: #c1247b;
+}
+
+/* ボード（P6 と S06）の値そのもの。 食い違う所は S06 に合わせてある。 */
+.dark {
+  --koeru-bg: #0c0d10;
+  --koeru-surface-0: #111216;
+  --koeru-surface-1: #141519;
+  --koeru-surface-2: #1b1c21;
+  --koeru-surface-3: #24262c;
+  --koeru-surface-4: #2e3037;
+  --koeru-line: #2a2c33;
+  --koeru-line-strong: #3a3d45;
+
+  --koeru-text-1: #f1f1ee;
+  --koeru-text-soft: #c9cbd0;
+  --koeru-text-2: #a9abb2;
+  --koeru-text-3: #878a93;
+  --koeru-text-off: #6e717a;
+
+  --koeru-overlay-hover: rgb(255 255 255 / 0.05);
+  --koeru-overlay-selected: rgb(255 255 255 / 0.08);
+
+  --koeru-key-white: #2a2c33;
+  --koeru-key-white-hover: #3a3d45;
+  --koeru-key-black: #141519;
+  --koeru-key-black-hover: #24262c;
+
+  --koeru-rec: #ff5a4e;
+  --koeru-rec-strong: #ff8a80;
+  --koeru-rec-wash: #2c1618;
+  --koeru-attention: #ffd43b;
+
+  --koeru-frame-base: oklch(0.1829 0.0083 none);
+  --koeru-wash-base: oklch(0.1966 0.0078 none);
+  --koeru-frame-plain: oklch(0.1829 0.0083 274);
+
+  --koeru-image-lime: #9be15d;
+  --koeru-image-green: #4fdb8e;
+  --koeru-image-teal: #3fe0c0;
+  --koeru-image-cyan: #3fd4e8;
+  --koeru-image-sky: #4fb8ff;
+  --koeru-image-blue: #6e9cff;
+  --koeru-image-indigo: #8a8cff;
+  --koeru-image-violet: #b08cff;
+  --koeru-image-purple: #d08cf5;
+  --koeru-image-plum: #f07adf;
+  --koeru-image-pink: #ff7ab8;
+}
 
 /*
  * 本文の書体を同梱する（`DEC-PLT-026`、台帳は `CMP-131`）。
@@ -133,7 +192,7 @@
  * 3 OS で顔を揃えるために持ち込む。 OS の既定に任せると、同じ画面が
  * ヒラギノ・游ゴシック・Noto の3つの顔で出る。
  *
- * 刷新のボードが描いている書体には変えない（`DEC-PLT-062`）。
+ * 刷新のボードが描いている書体には変えない（`DEC-PLT-069`）。
  *
  * `font-display: swap` にする。 4.3MB あるので、読み終わるまで
  * 字が出ないと起動が黙る。先に代替で描いて、届いたら差し替える。
@@ -219,163 +278,128 @@
 @custom-variant traffic-lights (html[data-window-frame="overlay"]:not([data-fullscreen]) &);
 
 /*
- * Radix の段を Tailwind のユーティリティへ出す。
+ * 役割を Tailwind のユーティリティへ出す。
  *
  * `inline` にする。 そうしないと Tailwind が値を焼き込んでしまい、
- * `.dark` での差し替えが効かなくなる。`inline` なら `bg-slate-2` は
- * `background-color: var(--slate-2)` に展開され、段の解決は実行時になる。
+ * `.dark` での差し替えが効かなくなる。`inline` なら `bg-surface-1` は
+ * `background-color: var(--koeru-surface-1)` に展開され、解決は実行時になる。
  */
 @theme inline {
-  --color-slate-1: var(--slate-1);
-  --color-slate-2: var(--slate-2);
-  --color-slate-3: var(--slate-3);
-  --color-slate-4: var(--slate-4);
-  --color-slate-5: var(--slate-5);
-  --color-slate-6: var(--slate-6);
-  --color-slate-7: var(--slate-7);
-  --color-slate-8: var(--slate-8);
-  --color-slate-9: var(--slate-9);
-  --color-slate-10: var(--slate-10);
-  --color-slate-11: var(--slate-11);
-  --color-slate-12: var(--slate-12);
+  /* 移行の別名。 段の名前で書いてある部品を、役割の名前へ移したら消す。 */
+  --color-slate-1: var(--koeru-bg);
+  --color-slate-2: var(--koeru-surface-1);
+  --color-slate-3: var(--koeru-surface-2);
+  --color-slate-4: var(--koeru-surface-3);
+  --color-slate-5: var(--koeru-surface-4);
+  --color-slate-6: var(--koeru-line);
+  --color-slate-7: var(--koeru-line-strong);
+  --color-slate-8: var(--koeru-text-off);
+  --color-slate-9: var(--koeru-text-off);
+  --color-slate-11: var(--koeru-text-2);
+  --color-slate-12: var(--koeru-text-1);
+  --color-red-3: var(--koeru-rec-wash);
+  --color-red-11: var(--koeru-rec);
+  --color-red-12: var(--koeru-rec-strong);
 
-  --color-red-1: var(--red-1);
-  --color-red-2: var(--red-2);
-  --color-red-3: var(--red-3);
-  --color-red-4: var(--red-4);
-  --color-red-5: var(--red-5);
-  --color-red-6: var(--red-6);
-  --color-red-7: var(--red-7);
-  --color-red-8: var(--red-8);
-  --color-red-9: var(--red-9);
-  --color-red-10: var(--red-10);
-  --color-red-11: var(--red-11);
-  --color-red-12: var(--red-12);
-
-  --color-amber-1: var(--amber-1);
-  --color-amber-2: var(--amber-2);
-  --color-amber-3: var(--amber-3);
-  --color-amber-4: var(--amber-4);
-  --color-amber-5: var(--amber-5);
-  --color-amber-6: var(--amber-6);
-  --color-amber-7: var(--amber-7);
-  --color-amber-8: var(--amber-8);
-  --color-amber-9: var(--amber-9);
-  --color-amber-10: var(--amber-10);
-  --color-amber-11: var(--amber-11);
-  --color-amber-12: var(--amber-12);
-
-  /* 役割（`DEC-PLT-062`）。 */
-  --background-color-bg: var(--slate-1);
-  --background-color-surface-1: var(--slate-2);
-  --background-color-surface-2: var(--slate-3);
-  --background-color-surface-2-hover: var(--slate-4);
-  --background-color-surface-3: var(--slate-4);
-  --border-color-line: var(--slate-6);
-  --border-color-line-strong: var(--slate-7);
-  /*
-   * 鍵盤の鍵（`components/lane-keyboard`）。 黒鍵は明暗どちらでも白鍵より暗くする。
-   * 段は明るいほうから暗いほうへ向きが逆になるので、面ごとに段を選ぶ。
-   *
-   * 明るい面の黒鍵は段 8。 段 9 より薄いが、選んだ鍵（段 11）との間に 3:1 が取れる。
-   */
-  --background-color-key-white: light-dark(var(--slate-1), var(--slate-3));
-  --background-color-key-white-hover: light-dark(var(--slate-3), var(--slate-4));
-  --background-color-key-black: light-dark(var(--slate-8), var(--slate-1));
-  --background-color-key-black-hover: light-dark(var(--slate-9), var(--slate-3));
+  /* 役割（`DEC-PLT-069`）。 */
+  --background-color-bg: var(--koeru-bg);
+  --background-color-surface-0: var(--koeru-surface-0);
+  --background-color-surface-1: var(--koeru-surface-1);
+  --background-color-surface-2: var(--koeru-surface-2);
+  --background-color-surface-3: var(--koeru-surface-3);
+  --background-color-surface-4: var(--koeru-surface-4);
+  --background-color-overlay-hover: var(--koeru-overlay-hover);
+  --background-color-overlay-selected: var(--koeru-overlay-selected);
+  --border-color-line: var(--koeru-line);
+  --border-color-line-strong: var(--koeru-line-strong);
   /* 線の色で面を塗るもの（区切りの棒、拍の帯の済んだマス、録っていない波形の棒）。 */
-  --background-color-line: var(--slate-6);
-  --background-color-line-strong: var(--slate-7);
-  --text-color-1: var(--slate-12);
-  --text-color-2: var(--slate-11);
-  --color-rec: var(--red-11);
-  --color-attention: var(--amber-11);
+  --background-color-line: var(--koeru-line);
+  --background-color-line-strong: var(--koeru-line-strong);
+
+  --text-color-1: var(--koeru-text-1);
+  --text-color-soft: var(--koeru-text-soft);
+  --text-color-2: var(--koeru-text-2);
+  --text-color-3: var(--koeru-text-3);
+  /* 主ボタン、選んだ鍵、`attention` の塗りに載せる字。 */
+  --text-color-ink: var(--koeru-bg);
+
+  --background-color-key-white: var(--koeru-key-white);
+  --background-color-key-white-hover: var(--koeru-key-white-hover);
+  --background-color-key-black: var(--koeru-key-black);
+  --background-color-key-black-hover: var(--koeru-key-black-hover);
+  /* 黒鍵の縁。 隣の白鍵と、選んだ鍵から切り離す。 */
+  --border-color-key-black: var(--koeru-bg);
 
   /*
-   * 声。 選んだイメージカラーがあればそれが勝つ（`DEC-PLT-062`）。
-   *
-   * 式を2箇所に書いている。 `voice-wash` から `var(--color-voice)` で引くと、
-   * その変数を `:root` で解決することになり、音源ごとに差した値が届かない。
-   *
-   * 既定値を持たせない。 声が無い音源で何で塗るかは、使う側が決める
-   * （主ボタンは `slate-11`）。ここで灰色を入れると「灰色の声」になる。
+   * 主ボタンと、鍵盤の選んだ鍵の塗り。 hover と押している状態は `bg` へ少し寄せる。
+   * `brightness()` で作らない——塗りと字の両方が明るくなり、字は 255 で頭打ちになるので
+   * 比が下がる。
    */
-  --color-voice: var(--voice-image, light-dark(var(--voice-fill-light), var(--voice-fill-dark)));
-  --color-voice-ink: var(--slate-1);
-  --background-color-voice-wash: color-mix(
-    in oklab,
-    var(--voice-image, light-dark(var(--voice-fill-light), var(--voice-fill-dark))) 14%,
-    var(--slate-2)
+  --background-color-primary: var(--koeru-text-1);
+  --background-color-primary-hover: color-mix(in oklab, var(--koeru-text-1) 88%, var(--koeru-bg));
+  --background-color-primary-active: color-mix(in oklab, var(--koeru-text-1) 76%, var(--koeru-bg));
+
+  --color-rec: var(--koeru-rec);
+  --color-attention: var(--koeru-attention);
+  /* 録音中のボタンの暈。 */
+  --shadow-rec-halo: 0 0 0 6px color-mix(in oklab, var(--koeru-rec) 18%, transparent);
+
+  /*
+   * 声。 選んだイメージカラーか、声から作った色が、明暗2つの変数で届く。
+   *
+   * 式を下で何度も書いている。 `var(--color-voice)` で引くと、その変数を `:root` で
+   * 解決することになり、音源ごとに差した値が届かない。
+   *
+   * 既定値を持たせない。 ここで灰色を入れると「灰色の声」になる。 声が無い音源でも
+   * 塗りが要るもの（聴くボタン、いまの場の印）は、下の `voice-fill` を使う。
+   */
+  --color-voice: light-dark(var(--voice-light), var(--voice-dark));
+  --color-voice-ink: var(--koeru-bg);
+
+  /*
+   * 声の色の塗り。 声が無い音源では `text-2` に落とす。 `voice` のままだと宣言ごと
+   * 無効になり、**塗りが透明になって `voice-ink` の印だけが地に残る。** 内側の `var()` に
+   * 代わりの値を置けば、無効にならない。
+   *
+   * hover と押している状態は `text-1` へ寄せる。 `voice-ink` との比が上がる向き。
+   */
+  --background-color-voice-fill: light-dark(
+    var(--voice-light, var(--koeru-text-2)),
+    var(--voice-dark, var(--koeru-text-2))
   );
-  /* 録音中のボタンの暈。 赤の 18%。 */
-  --shadow-rec-halo: 0 0 0 6px color-mix(in oklab, var(--red-11) 18%, transparent);
+  --background-color-voice-fill-hover: color-mix(
+    in oklab,
+    light-dark(var(--voice-light, var(--koeru-text-2)), var(--voice-dark, var(--koeru-text-2))) 80%,
+    var(--koeru-text-1)
+  );
+  --background-color-voice-fill-active: color-mix(
+    in oklab,
+    light-dark(var(--voice-light, var(--koeru-text-2)), var(--voice-dark, var(--koeru-text-2))) 60%,
+    var(--koeru-text-1)
+  );
+
+  /* 選んでいる音源の行。 混ぜる比は S06。 声が無い音源では宣言ごと無効になり、透明に落ちる。 */
+  --background-color-voice-wash: color-mix(
+    in oklch,
+    light-dark(var(--voice-light), var(--voice-dark)) 16%,
+    var(--koeru-wash-base)
+  );
+  /* 外枠の地。 声が無い音源では `surface-0` のまま。 */
+  --background-color-voice-frame: color-mix(
+    in oklch,
+    light-dark(
+        var(--voice-light, var(--koeru-frame-plain)),
+        var(--voice-dark, var(--koeru-frame-plain))
+      )
+      7%,
+    var(--koeru-frame-base)
+  );
   /*
    * 選んでいる行の左の線。 枠線で引くと字が 3px ずれるので、内側の影で描く。
    * 声が無い音源では線を引かない。 選択は面が言う。
    */
   --shadow-voice-edge: inset 3px 0 0
-    var(
-      --voice-image,
-      light-dark(var(--voice-fill-light, transparent), var(--voice-fill-dark, transparent))
-    );
-
-  /*
-   * 外枠の地（`DEC-PLT-062`）。 `voice-wash` と同じ式で、混ぜるのは 7%。
-   * 声が無い音源では `surface-1` のまま。 灰色を混ぜて「灰色の声」にしない。
-   */
-  --background-color-voice-frame: color-mix(
-    in oklab,
-    var(
-        --voice-image,
-        light-dark(var(--voice-fill-light, var(--slate-2)), var(--voice-fill-dark, var(--slate-2)))
-      )
-      7%,
-    var(--slate-2)
-  );
-
-  /*
-   * 主ボタンの塗りと、hover・押している状態の2段（`DEC-PLT-062`）。
-   *
-   * 声の色を借りるが、声が無い音源では slate 11 に落とす。 `voice` のままだと
-   * `--voice-fill-*` が未定義のとき宣言ごと無効になり、**塗りが透明になって
-   * `voice-ink` の字だけが地に残る。** 内側の `var()` に代わりの値を置けば、
-   * 無効にならずに段へ落ちる。
-   *
-   * hover と押している状態は、塗りを slate 12 へ寄せる。 字は `voice-ink`
-   * （slate 1）から動かないので、明るい面では塗りが暗くなり、暗い面では明るくなって、
-   * どちらも比が上がる向きになる。 `brightness()` は使わない（上の段の説明を参照）。
-   *
-   * 式を3つに書いている。 `voice` と同じ理由で、`var(--color-primary)` から引くと
-   * 音源ごとに差した値が届かない。
-   */
-  --background-color-primary: var(
-    --voice-image,
-    light-dark(var(--voice-fill-light, var(--slate-11)), var(--voice-fill-dark, var(--slate-11)))
-  );
-  --background-color-primary-hover: color-mix(
-    in oklab,
-    var(
-        --voice-image,
-        light-dark(
-          var(--voice-fill-light, var(--slate-11)),
-          var(--voice-fill-dark, var(--slate-11))
-        )
-      )
-      80%,
-    var(--slate-12)
-  );
-  --background-color-primary-active: color-mix(
-    in oklab,
-    var(
-        --voice-image,
-        light-dark(
-          var(--voice-fill-light, var(--slate-11)),
-          var(--voice-fill-dark, var(--slate-11))
-        )
-      )
-      60%,
-    var(--slate-12)
-  );
+    light-dark(var(--voice-light, transparent), var(--voice-dark, transparent));
 }
 
 .light {
@@ -403,27 +427,20 @@
  * **全部が同じ色になる**（踏んだ）。`--voice-light` / `--voice-dark` は
  * 環の `<svg>` に差してあり、下の宣言はその子で解決される。
  *
+ * 明暗は `.dark` の子孫かどうかで選ばない。 暗い面の中に明るい面を入れ子にすると、
+ * 明るい側にも暗い面の色が当たる（`palette.story.tsx` を暗い面で走らせて踏んだ）。
+ *
  * 声が無い音源には class を付けない。 そのとき環は描かれないので、
  * 下の既定値は画面に出ない。
  *
- * 選んだイメージカラーは環の色にも勝つ（`DEC-PLT-062`）。形は声から作るまま。
+ * 選んだイメージカラーは環の色にも勝つ（`DEC-PLT-069`）。形は声から作るまま。
  */
-.koeru-voice-stroke,
-.koeru-voice-fill {
-  --voice: var(--voice-image, var(--voice-light, currentColor));
-}
-
-.dark .koeru-voice-stroke,
-.dark .koeru-voice-fill {
-  --voice: var(--voice-image, var(--voice-dark, currentColor));
-}
-
 .koeru-voice-stroke {
-  stroke: var(--voice);
+  stroke: light-dark(var(--voice-light, currentColor), var(--voice-dark, currentColor));
 }
 
 .koeru-voice-fill {
-  background-color: var(--voice);
+  background-color: light-dark(var(--voice-light, currentColor), var(--voice-dark, currentColor));
 }
 
 html,
@@ -433,8 +450,8 @@ body,
 }
 
 body {
-  background: var(--slate-1);
-  color: var(--slate-12);
+  background: var(--koeru-bg);
+  color: var(--koeru-text-1);
   font-family: var(--font-sans);
   /* 選べないほうが誤操作が減る。 読ませたい文章と、写して使う数値は個別に許す。 */
   user-select: none;
@@ -443,12 +460,12 @@ body {
 
 /*
  * フォーカスは常に見える（`TR-PLT-27`）。既定の outline を消さない。
- * 段・太さ・離し方は `DEC-PLT-062`。
+ * 色・太さ・離し方は `DEC-PLT-069`。
  *
- * 段 12 を使う。 Radix が「フォーカス環」に充てているのは段 8 だが、
- * 面 1〜3 のどれに乗っても 3:1 を満たすのは上の段のほう（`TR-PLT-28`）。
+ * 色は `text-1`。 どの面に乗っても 3:1 を満たす（`TR-PLT-28`）。 主ボタンと選んだ鍵の
+ * 塗りも `text-1` だが、2px 離すので環は塗りとくっつかない。
  * 色相は持たせない——画面上で色相を持つのは声と状態色だけ
- * （`docs/reports/ux/direction.md`）。以前は `cyan-11` だった。
+ * （`docs/reports/ux/direction.md`）。
  *
  * `border-radius` をここで指定しない。 指定すると `rounded-lg` などの
  * ユーティリティを上書きして、フォーカスした瞬間に要素の角丸が変わる。
@@ -459,7 +476,7 @@ body {
  */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--slate-12);
+    outline: 2px solid var(--koeru-text-1);
     outline-offset: 2px;
   }
 }
@@ -472,58 +489,68 @@ body {
  * 報告するだけ」と食い違う。**確定したテイクは判定しないのに、鳴っている音だけ
  * 判定される**状態を無くすため、区分ごと外した。
  *
- * だから色も1色（`text-1`、段 12）。 割れたかどうかは、別に置いた回数のほうが持つ。
+ * だから色も1色（`text-1`）。 割れたかどうかは、別に置いた回数のほうが持つ。
  */
 .koeru-meter {
   appearance: none;
   border: none;
   border-radius: 9999px;
-  background: var(--slate-3);
+  background: var(--koeru-surface-3);
   overflow: hidden;
 }
 
 .koeru-meter::-webkit-meter-bar {
-  background: var(--slate-3);
+  background: var(--koeru-surface-3);
   border: none;
   border-radius: 9999px;
 }
 
 .koeru-meter::-webkit-meter-optimum-value {
-  background: var(--slate-12);
+  background: var(--koeru-text-1);
 }
 
 .koeru-meter::-moz-meter-bar {
-  background: var(--slate-12);
+  background: var(--koeru-text-1);
   border-radius: 9999px;
 }
 
 /*
  * 枠のカバレッジ（`<meter>`、`components/subbank-bands`）。
  *
- * 塗りは声の色。 選んだイメージカラーがあればそれが勝つ（`DEC-PLT-062`）。
- * 声が無い音源では slate 11 に落とす——`voice` の式のままだと、`--voice-fill-*` が
- * 未定義のとき宣言ごと無効になり、塗りが消える（`--color-primary` と同じ理由）。
+ * 塗りは声の色。 選んだイメージカラーがあればそれが勝つ（`DEC-PLT-069`）。
+ * 声が無い音源では `text-2` に落とす。 式と理由は `voice-fill` と同じ。
  *
- * 式をここに書くのは、`var(--color-voice)` で引くと `:root` で解決され、音源ごとに
+ * 式をここに書くのは、`:root` の変数で引くと、そこで解決されて音源ごとに
  * 差した値が届かないため（`--color-voice` の説明を参照）。
  *
  * 入力レベルと同じく `low` / `high` / `optimum` を持たせない。 録った量を良し悪しで
  * 分けない。 数は隣に字で並べる。
  */
 .koeru-coverage {
-  --koeru-coverage-fill: var(
-    --voice-image,
-    light-dark(var(--voice-fill-light, var(--slate-11)), var(--voice-fill-dark, var(--slate-11)))
+  --koeru-coverage-fill: light-dark(
+    var(--voice-light, var(--koeru-text-2)),
+    var(--voice-dark, var(--koeru-text-2))
   );
   appearance: none;
   border: none;
   border-radius: 9999px;
-  background: var(--slate-4);
+  background: var(--koeru-surface-3);
   overflow: hidden;
 }
 
+/*
+ * Chromium（Windows の WebView2）の既定は中を3段の格子に分け、棒を真ん中の段
+ * （高さの半分）にだけ置く。 上下の段を潰さないと、4px の枠に 2px の棒が出る。
+ *
+ * `display` は書かない。 WebKit の既定は `block` で棒が枠いっぱいに出ていて、
+ * `grid` にすると潰した段へ棒が入って消える。
+ */
+.koeru-coverage::-webkit-meter-inner-element {
+  grid-template-rows: 0 1fr 0;
+}
+
 .koeru-coverage::-webkit-meter-bar {
-  background: var(--slate-4);
+  background: var(--koeru-surface-3);
   border: none;
   border-radius: 9999px;
 }

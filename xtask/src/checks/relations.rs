@@ -11,13 +11,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::legacy_registry::{FSL_FIELDS, META_FIELDS, REQUIREMENT_FIELDS};
 use crate::diagnostic::{Location, Report};
 use crate::knowledge::design::{Design, Ends, Field, Kind, Role, SCHEMAS, relation};
-use crate::knowledge::{KnowledgeSnapshot, Record, is_one_per_file, is_target_only};
+use crate::knowledge::{
+    Id, IdForms, KnowledgeSnapshot, Record, id_tokens, is_one_per_file, is_target_only,
+};
 
 /// `check-meta` のほかの検査が行き先を見ている欄。
 const CHECKED_ELSEWHERE: &[&str] = &[
     "depends_on",
     "formalized_as",
-    "superseded_by",
     "contracts",
     // `verification` が見る。
     "supporting_evidence",
@@ -25,8 +26,25 @@ const CHECKED_ELSEWHERE: &[&str] = &[
     "assesses",
 ];
 
-/// 行き先の記録が、もう無くてよい欄。
+/// 行き先の記録が、もう無くてよい欄。 取り除いた技術要件だけを書く（[`names_requirement`]）。
 const TO_REMOVED: &str = "removes_requirements";
+
+/// 技術要件の ID の形か。 今の形の `REQ` は FSL の要求で、技術要件ではない。
+fn names_requirement(raw: &str) -> bool {
+    raw.parse::<Id>()
+        .is_ok_and(|id| id.prefix() == "TR" || (id.prefix() == "REQ" && id.is_target()))
+}
+
+/// locator を書く欄か。 PR やパスのほかに記録の ID も書けるので、ID のときだけ行き先を見る。
+fn is_locator(r: &Record, field: &Field) -> bool {
+    matches!(field.role, Role::Locator(_))
+        || (r.schema() == "evidence" && field.name == "derived_from")
+}
+
+/// 値の全体が、1つの記録の ID か。
+fn is_id(raw: &str) -> bool {
+    id_tokens(raw, IdForms::Both) == [raw]
+}
 
 /// 欄の値。 1つだけの文字列も一覧として読む。
 fn values(r: &Record, field: &str) -> Vec<String> {
@@ -81,13 +99,17 @@ fn check_targets(snapshot: &KnowledgeSnapshot, design: &Design, rep: &mut Report
                 Role::Data if r.schema() == "design-hypothesis" && field.name == "question" => {
                     Some(Ends::Of(&[Kind::Question]))
                 }
+                Role::Data | Role::Locator(_) if is_locator(r, field) => Some(Ends::Any),
                 Role::Data | Role::Locator(_) => None,
             };
             let Some(admits) = admits else { continue };
             for target in values(r, field.name) {
+                if is_locator(r, field) && !is_id(&target) {
+                    continue;
+                }
                 let owner = r.str("id").unwrap_or("?");
                 match kinds.get(target.as_str()) {
-                    None if field.name == TO_REMOVED => {}
+                    None if field.name == TO_REMOVED && names_requirement(&target) => {}
                     None => rep.error_at(
                         "meta.unknown-target",
                         at(r),
@@ -245,5 +267,34 @@ fn check_mirrors(snapshot: &KnowledgeSnapshot, renumbered: bool, rep: &mut Repor
             "meta.mirror-one-sided",
             format!("仮説を評価したが、支持とも反証とも書かれていない組 {undecided} 件"),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 取り除いた欄に書けるのは技術要件の_id_だけ() {
+        assert!(names_requirement(&"TR-fix-01".to_uppercase()));
+        assert!(names_requirement("REQ-X00001"));
+        // 今の形の `REQ` は FSL の要求。
+        for other in ["REQ-fix-001", "DEC-X00001", "Q-X00001", "hyp-x00001"] {
+            assert!(!names_requirement(&other.to_uppercase()), "{other}");
+        }
+    }
+
+    /// locator の欄には PR やパスも書く。 それを、無い記録の ID とは読まない。
+    #[test]
+    fn locator_のうち行き先を見るのは_id_だけ() {
+        assert!(is_id("EVID-X00001"));
+        for other in [
+            "github:pr/123@abc",
+            "workload:x",
+            "crates/a/src/lib.rs",
+            "docs/EVID-X00001.md",
+        ] {
+            assert!(!is_id(other), "{other}");
+        }
     }
 }

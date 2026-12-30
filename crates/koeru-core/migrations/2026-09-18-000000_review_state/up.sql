@@ -1,4 +1,4 @@
--- 確認キューの状態を持つ（TR-ALN-25〜27、TR-ALN-30、INV-ALN-001〜004）。
+-- 確認キューの状態を持つ（TR-ALN-25、TR-ALN-26、TR-ALN-27、TR-ALN-30、INV-ALN-001、INV-ALN-002、INV-ALN-003、INV-ALN-004）。
 --
 -- `align-review.fsl` の状態機械を、再起動をまたいで持ち続けるための席。
 -- キューそのものは koeru-align が持っていて、ここはその写しを置く場所になる。

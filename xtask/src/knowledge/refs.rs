@@ -1,9 +1,10 @@
 //! 本文から ID と引用を拾う。
 
+use std::fs;
 use std::path::Path;
 
-use super::ids::{Id, OPAQUE_LEN, TARGET_PREFIXES, is_renumbered, is_sample_opaque};
-use crate::repo::RENAMES_PATH;
+use super::ids::{Id, OPAQUE_LEN, RENUMBERING, TARGET_PREFIXES, is_renumbered, is_sample_opaque};
+use crate::repo::{RENAMES_PATH, RepoView, SKIPPED_DIRS};
 
 /// 本文の中で ID として拾う形。 その版が ID を付け直したかで決める（[`IdForms::of`]）。
 ///
@@ -45,26 +46,64 @@ const SCANNED_EXT: &[&str] = &["md", "rs", "ts", "tsx", "nix", "graphql"];
 ///
 /// 付け直しが書き残した今の形の ID は、ここを見ないと誰にも見つからない。 付け直す前から
 /// 見ないのは、`check-references` の件数と判定をそのままに保つため。
-const SCANNED_EXT_BOTH: &[&str] = &[
+const SCANNED_EXT_ALL: &[&str] = &[
     "sql", "toml", "yml", "yaml", "json", "css", "cc", "h", "sh", "ps1", "tsv", "fsl", "html",
 ];
 
-/// ID を引きうるファイルか。 生成物（`.gen.ts`）は見ない。 ディレクトリの除外は呼び側が見る。
-pub(crate) fn is_scanned(path: &Path, forms: IdForms) -> bool {
-    let Some(name) = path.file_name().map(|n| n.to_string_lossy()) else {
-        return false;
-    };
+/// 本文を見るファイルの範囲。 拾う形（[`IdForms`]）とは別に選ぶ——付け直す前の版でも、
+/// 付け直しは広いほうを見ないと、書き残しができる。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ScanScope {
+    /// 付け直す前から `check-references` が見ているもの（[`SCANNED_EXT`]）。
+    Prose,
+    /// 付け直した版で見るもの。 移行エンジン（`migration`）が書き換えるのも、この集合。
+    All,
+}
+
+impl From<IdForms> for ScanScope {
+    fn from(forms: IdForms) -> Self {
+        match forms {
+            IdForms::Legacy => Self::Prose,
+            IdForms::Both => Self::All,
+        }
+    }
+}
+
+/// ID を引きうるファイルを、パスの順に返す。 `check-references` と、切り替えの比較と、
+/// 移行エンジンが共有する。 別々に決めると、書き換えなかったファイルを誰も見ない。
+pub(crate) fn scanned_files(view: &RepoView, scope: ScanScope) -> Vec<String> {
+    let on_disk = matches!(view, RepoView::WorkingTree { .. });
+    view.walk("")
+        .into_iter()
+        .filter(|rel| is_scanned(rel, scope))
+        // symlink は辿らない。`CLAUDE.md` は `AGENTS.md` を指しているので、
+        // 辿ると同じ行を二度報告することになる。
+        .filter(|rel| {
+            !on_disk
+                || !fs::symlink_metadata(view.root().join(rel))
+                    .is_ok_and(|m| m.file_type().is_symlink())
+        })
+        .collect()
+}
+
+/// `rel`（根からの相対、`/` 区切り）を見るか。 生成物（`.gen.ts`）と、正本の無いディレクトリ
+/// （[`SKIPPED_DIRS`]）は見ない。
+fn is_scanned(rel: &str, scope: ScanScope) -> bool {
+    let (dir, name) = rel.rsplit_once('/').unwrap_or(("", rel));
     // 改名の一覧は、付け直す前の ID を実体の無いまま持つ。
-    if name.ends_with(".gen.ts") || path.ends_with(RENAMES_PATH) {
+    if name.ends_with(".gen.ts")
+        || rel == RENAMES_PATH
+        || dir.split('/').any(|d| SKIPPED_DIRS.contains(&d))
+    {
         return false;
     }
-    let both = forms == IdForms::Both;
-    if both && name == ".gitignore" {
+    let all = scope == ScanScope::All;
+    if all && name == ".gitignore" {
         return true;
     }
-    path.extension().is_some_and(|x| {
+    Path::new(name).extension().is_some_and(|x| {
         let x = x.to_string_lossy();
-        SCANNED_EXT.contains(&x.as_ref()) || (both && SCANNED_EXT_BOTH.contains(&x.as_ref()))
+        SCANNED_EXT.contains(&x.as_ref()) || (all && SCANNED_EXT_ALL.contains(&x.as_ref()))
     })
 }
 
@@ -124,43 +163,98 @@ const COMMA_MARKS: &[char] = &['、', '，', ','];
 /// 数のすぐ後ろにあれば、番号ではなく数量だと分かる字。
 const COUNTERS: &str = "件個本行秒分時日月年人回枚種歳歩倍台章節点段字語例箇ヶ条桁層曲音拍半世代度割円位番週名冊組匹通か所つ以約%％‰°";
 
+/// 1つの略記。 位置は行の中のバイト位置。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Abbreviation {
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    /// 先頭の ID。
+    pub(crate) head: String,
+    /// 先頭の ID の終わり。
+    pub(crate) head_end: usize,
+    /// 後ろに続くもの。 1つ以上ある。
+    pub(crate) tail: Vec<Continuation>,
+}
+
+/// 略記の、先頭より後ろの1つ。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Continuation {
+    /// 前のものとのあいだを含む範囲か。 `false` なら、これ1つだけを足す。
+    pub(crate) range: bool,
+    /// 番号だけ（`12`）か、ID の全体。
+    pub(crate) text: String,
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+}
+
 /// 目標の形の ID から始まる、範囲や続き番号の略記を拾う（`ID〜12`、`ID / 04 / 20`、`ID`〜`ID`）。
 ///
 /// 番号の並びに意味があった今の形では、略記から全部の ID を復元できた。 opaque には並びが
 /// 無いので、付け直しが略記を残すと、先頭（と末尾）以外の引用が消える。 先頭は実在するため、
 /// 参照の検査は通ってしまう。
 pub(crate) fn abbreviations(line: &str) -> Vec<String> {
+    shortened(line, Id::is_target)
+        .into_iter()
+        .map(|a| line[a.start..a.end].to_owned())
+        .collect()
+}
+
+/// 付け直す前の ID から始まる略記。 [`abbreviations`] が付け直したあとに落とす形は、全部ここが
+/// 先に拾う——解析が同じなので、展開（`migration::expand`）と検査がずれない。
+pub(crate) fn legacy_abbreviations(line: &str) -> Vec<Abbreviation> {
+    shortened(line, |id| {
+        !id.is_target() && RENUMBERING.iter().any(|(old, _)| *old == id.prefix())
+    })
+}
+
+fn shortened(line: &str, is_head: impl Fn(&Id) -> bool) -> Vec<Abbreviation> {
     let spans = spans(line, IdForms::Both, true);
-    let mut out = Vec::new();
+    let mut out: Vec<Abbreviation> = Vec::new();
     for (id, start, end) in &spans {
-        if !id.parse::<Id>().is_ok_and(|id| id.is_target()) {
+        // 前の略記の範囲の相手として、もう読んだ。
+        if out.last().is_some_and(|a| *start < a.end) {
+            continue;
+        }
+        if !id.parse::<Id>().is_ok_and(|id| is_head(&id)) {
             continue;
         }
         let mut close = *end;
+        let mut tail = Vec::new();
         while let Some(next) = continued(line, close, &spans) {
-            close = next;
+            close = next.end;
+            tail.push(next);
         }
-        if close > *end {
-            out.push(line[*start..close].to_owned());
+        if !tail.is_empty() {
+            out.push(Abbreviation {
+                start: *start,
+                end: close,
+                head: id.clone(),
+                head_end: *end,
+                tail,
+            });
         }
     }
     out
 }
 
-/// `from` の後ろに、範囲の相手か続き番号があれば、その終わり。
-fn continued(line: &str, from: usize, spans: &[(String, usize, usize)]) -> Option<usize> {
+/// `from` の後ろにある、範囲の相手か続き番号。
+fn continued(line: &str, from: usize, spans: &[(String, usize, usize)]) -> Option<Continuation> {
     let gap = |c: char| c == '`' || c == ' ' || c == '\u{3000}';
     let tail = line[from..].trim_start_matches(gap);
     let mark = tail.chars().next()?;
     let rest = tail[mark.len_utf8()..].trim_start_matches(gap);
     let at = line.len() - rest.len();
-    if RANGE_MARKS.contains(&mark)
-        && let Some((_, _, close)) = spans.iter().find(|(_, start, _)| *start == at)
-    {
-        return Some(*close);
+    let range = RANGE_MARKS.contains(&mark);
+    if range && let Some((id, _, close)) = spans.iter().find(|(_, start, _)| *start == at) {
+        return Some(Continuation {
+            range,
+            text: id.clone(),
+            start: at,
+            end: *close,
+        });
     }
     let comma = COMMA_MARKS.contains(&mark);
-    if !(comma || RANGE_MARKS.contains(&mark) || JOIN_MARKS.contains(&mark)) {
+    if !(comma || range || JOIN_MARKS.contains(&mark)) {
         return None;
     }
     let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
@@ -175,7 +269,12 @@ fn continued(line: &str, from: usize, spans: &[(String, usize, usize)]) -> Optio
         || after
             .strip_prefix('.')
             .is_some_and(|t| t.starts_with(|c: char| c.is_ascii_digit()));
-    ((2..=3).contains(&digits) && !quantity).then_some(at + digits)
+    ((2..=3).contains(&digits) && !quantity).then(|| Continuation {
+        range,
+        text: rest[..digits].to_owned(),
+        start: at,
+        end: at + digits,
+    })
 }
 
 /// 本文の ID を `to` の返すものに置き換える。 `None` のものは残す。
@@ -559,7 +658,7 @@ mod tests {
 
     #[test]
     fn 付け直した版では見るファイルが増える() {
-        let seen = |p: &str, f| is_scanned(Path::new(p), f);
+        let seen = |p: &str, f: IdForms| is_scanned(p, f.into());
         for p in ["AGENTS.md", "a/b.rs", "flake.nix"] {
             assert!(seen(p, IdForms::Legacy) && seen(p, IdForms::Both), "{p}");
         }
@@ -583,7 +682,13 @@ mod tests {
         ] {
             assert!(!seen(p, IdForms::Legacy) && seen(p, IdForms::Both), "{p}");
         }
-        for p in ["ui/x.gen.ts", "a.png", "LICENSE", "meta/id-renames.toml"] {
+        for p in [
+            "ui/x.gen.ts",
+            "a.png",
+            "LICENSE",
+            "meta/id-renames.toml",
+            "talks/a/dist/a.html",
+        ] {
             assert!(!seen(p, IdForms::Legacy) && !seen(p, IdForms::Both), "{p}");
         }
     }

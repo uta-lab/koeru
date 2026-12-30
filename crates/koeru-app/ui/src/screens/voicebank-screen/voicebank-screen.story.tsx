@@ -171,7 +171,7 @@ const 台帳 = (
  * 外枠の中に置く。 サイドバーと声の色の地も一緒に見る（ボードと並べる写真）。
  *
  * 外枠の色は、本物では音源の一覧（`StudioShell`）が渡す。 イメージカラーを選んだ story では
- * ここでも渡す——渡さないと、顔だけ選んだ色で、主ボタンと外枠は声の色のままになる。
+ * ここでも渡す——渡さないと、顔だけ選んだ色で、聴くボタンと外枠は声の色のままになる。
  */
 const inShell = (
   imageColor: ImageColor | null = null,
@@ -205,9 +205,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** ボードと同じ。 7枠・4曲。 */
+/** ボードと同じ。 7枠・4曲で、イメージカラーはティール。 */
 export const ボードと同じ: Story = {
-  beforeEach: () => 台帳(),
+  render: () => inShell("teal"),
+  beforeEach: () => 台帳({ voice: { image_color: "TEAL" } }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { level: 1, name: /ナギ/ })).toBeVisible();

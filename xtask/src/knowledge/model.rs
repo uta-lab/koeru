@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::repo::META_DIR;
+use crate::repo::{META_DIR, MOVED_SPEC_DIR, SPEC_DIR};
 
 /// meta のファイル形式。ファイル自身が `schema` で名乗る。
 ///
@@ -48,6 +48,21 @@ const MOVED_DIRS: &[&str] = &[
     "evidence",
     "hypotheses",
 ];
+
+/// `rel`（ファイルかディレクトリ）が切り替えで移る先（`DEC-PLT-050`）。 移らないものは `None`。
+pub(crate) fn moved_path(rel: &str) -> Option<String> {
+    let inside = |dir: &str| {
+        rel.strip_prefix(dir)
+            .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    if let Some(rest) = inside(SPEC_DIR) {
+        return Some(format!("{MOVED_SPEC_DIR}{rest}"));
+    }
+    MOVED_DIRS.iter().find_map(|dir| {
+        let rest = inside(&format!("{META_DIR}/{dir}"))?;
+        Some(format!("{META_DIR}/{KNOWLEDGE_DIR}/{dir}{rest}"))
+    })
+}
 
 impl Layout {
     /// `rels`（リポジトリの根からの相対パス）の並べ方。 `meta/knowledge/` に1件でもあれば

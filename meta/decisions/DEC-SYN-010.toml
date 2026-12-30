@@ -19,7 +19,7 @@ rationale = '''
 Python スクリプトで、後者は `TR-PLT-07` に当たる（`EVID-SYN-001`）。
 動くのは常に「KOERU のために新しく書かれたもの」だけになる。
 
-選定条件は `Q-SYN-004` が定めていた——既定の phonemizer 自体をその機構で書けるか。
+選定条件は、この論点を立てたときに定めていた——既定の phonemizer 自体をその機構で書けるか。
 presamp.ini はこれを満たす。`alias.rs` が持つ規則は、母音クラスと子音の所属表、
 VCV / BEGINING_CV / CROSS_CV / VC / CV / LONG_V / ENDING のテンプレートに落ちる。
 

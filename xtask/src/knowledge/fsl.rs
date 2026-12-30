@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use super::ids::Id;
 use crate::repo::{RepoView, spec_dir};
 
 /// FSL 仕様が所有している要求 ID を集める。
@@ -47,21 +48,71 @@ pub(crate) fn fsl_sites_view(view: &RepoView) -> BTreeMap<String, String> {
 
 /// `@requirement("ID"` と、`acceptance ID` / `forbidden ID` の宣言 ID を拾う。
 fn collect_ids(text: &str, out: &mut BTreeSet<String>) {
-    for line in text.lines() {
-        let line = line.trim();
-        if let Some(rest) = line.strip_prefix("@requirement(\"")
-            && let Some(end) = rest.find('"')
-        {
-            out.insert(rest[..end].to_owned());
-        }
-        for kw in ["acceptance ", "forbidden "] {
-            if let Some(rest) = line.strip_prefix(kw)
-                && let Some(id) = rest.split_whitespace().next()
-            {
-                out.insert(id.to_owned());
+    out.extend(text.lines().filter_map(declaration).map(|(_, id)| id));
+}
+
+/// 宣言の種類。 `fslc` の ID 規約（`[id_policy.patterns]`）の鍵と同じ並び。
+const DECLARATIONS: &[&str] = &["requirement", "acceptance", "forbidden"];
+
+/// 1行が宣言なら、その種類（[`DECLARATIONS`]）と ID。
+fn declaration(line: &str) -> Option<(&'static str, String)> {
+    let line = line.trim();
+    if let Some(rest) = line.strip_prefix("@requirement(\"") {
+        return rest
+            .find('"')
+            .map(|end| (DECLARATIONS[0], rest[..end].to_owned()));
+    }
+    DECLARATIONS[1..].iter().find_map(|kind| {
+        let rest = line.strip_prefix(kind)?.strip_prefix(' ')?;
+        Some((*kind, rest.split_whitespace().next()?.to_owned()))
+    })
+}
+
+/// `fslc lint` に渡す ID 規約の、仕様のディレクトリからの相対パス。
+///
+/// `fslc` は接頭辞と領域と番号の形しか規約に書けないので、付け直した ID は種類ごとに全部
+/// 列挙する（`DEC-PLT-058`）。 `fsl-project.toml` に節を足すと `fslc chain` がその manifest を
+/// 拒むので、別のファイルにする。 名前を `fsl-` で始めない——CI はその名前のものを全部
+/// `fslc chain` に渡す。
+pub(crate) const ID_POLICY_FILE: &str = "id-policy.toml";
+
+/// 付け直した版の ID 規約。 （パス、本文）。 付け直した FSL の宣言が1件も無ければ `None`。
+///
+/// `MODEL-*` は付け直さず、`fslc` の既定の規約に合うので載せない。
+pub(crate) fn id_policy(view: &RepoView) -> Option<(String, String)> {
+    let dir = spec_dir(view);
+    let mut kinds: BTreeMap<&str, BTreeSet<String>> =
+        DECLARATIONS.iter().map(|k| (*k, BTreeSet::new())).collect();
+    let rels: Vec<String> = view
+        .walk(dir)
+        .into_iter()
+        .filter(|rel| rel.ends_with(".fsl"))
+        .collect();
+    for text in view.read_many(&rels).into_iter().flatten().flatten() {
+        for (kind, id) in text.lines().filter_map(declaration) {
+            if id.parse::<Id>().is_ok_and(|id| id.is_target()) {
+                kinds.entry(kind).or_default().insert(id);
             }
         }
     }
+    if kinds.values().all(BTreeSet::is_empty) {
+        return None;
+    }
+    let mut out = "# `fslc lint` の ID 規約。 手で書かない。 `cargo xtask index-fsl-ids` が FSL の宣言から作る。
+#
+# `fslc` の書式では opaque の ID を言い表せないので、宣言した ID を種類ごとに全部挙げる。
+
+[id_policy.patterns]
+"
+    .to_owned();
+    // `fslc` の manifest は、1行の配列と二重引用符だけを読む。
+    for kind in DECLARATIONS {
+        let ids: Vec<String> = kinds[kind].iter().map(|id| format!("\"{id}\"")).collect();
+        if !ids.is_empty() {
+            out.push_str(&format!("{kind} = [{}]\n", ids.join(", ")));
+        }
+    }
+    Some((format!("{dir}/{ID_POLICY_FILE}"), out))
 }
 
 #[cfg(test)]
@@ -103,6 +154,37 @@ mod tests {
                 ("INV-fix-001".to_owned(), "specs/fix.fsl:2".to_owned()),
             ]
         );
+    }
+
+    #[test]
+    fn id_規約は付け直した宣言だけを種類ごとに挙げる() {
+        let fsl = "@requirement(\"OBL-A00001\", \"要求\")
+@requirement(\"MODEL-fix-001\", \"仮定\")
+@requirement(\"INV-A00002\", \"不変条件\")
+acceptance ACC-A00003 \"見本\" {
+}
+// acceptance という語だけの行
+forbiddenACC-A00004 {
+}
+";
+        let view = |text: &str| {
+            RepoView::in_memory(
+                Path::new("/fixture"),
+                BTreeMap::from([("meta/specs/a.fsl".to_owned(), text.to_owned())]),
+            )
+        };
+        let (path, text) = id_policy(&view(fsl)).expect("規約がある");
+        assert_eq!(path, "meta/specs/id-policy.toml");
+        let table: toml::Table = text.parse().expect("TOML として読める");
+        assert_eq!(
+            table["id_policy"]["patterns"],
+            toml::Value::Table(toml::toml! {
+                requirement = ["INV-A00002", "OBL-A00001"]
+                acceptance = ["ACC-A00003"]
+            })
+        );
+        // 付け直す前の版には作らない。
+        assert!(id_policy(&view("@requirement(\"REQ-fix-001\", \"要求\")\n")).is_none());
     }
 
     /// 実在する FSL の `INV-*` が拾われている。 README が挙げている不変条件は、すべて FSL の

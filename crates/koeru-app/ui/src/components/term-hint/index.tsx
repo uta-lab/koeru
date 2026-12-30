@@ -70,7 +70,7 @@ export const TermScope = ({ children }: { children: ReactNode }) => {
   return <Scope.Provider value={registry}>{children}</Scope.Provider>;
 };
 
-/** ⓘ。 初出は塗り、2回目以降は線だけで細く描く。 どちらも字の段 11 以上で、見えなくはしない。 */
+/** ⓘ。 初出は塗り、2回目以降は線だけで細く描く。 どちらも `text-2` より薄くせず、見えなくはしない。 */
 const Glyph = ({ first }: { first: boolean }) => (
   <svg
     viewBox="0 0 16 16"
@@ -107,7 +107,7 @@ const Glyph = ({ first }: { first: boolean }) => (
  *
  * 名前は「用語＋の説明」。 ⓘ の字は読ませず、見えている字の上に `aria-label` を置く形にもならない。
  *
- * 説明の面は影を持たない（`docs/reports/ux/direction.md`）。 輪郭は 1px の段 7。
+ * 説明の面は影を持たない（`docs/reports/ux/direction.md`）。 輪郭は 1px の `line-strong`。
  *
  * 押せる範囲は 24px 四方（`TR-PLT-31`）。
  */

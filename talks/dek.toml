@@ -1,5 +1,8 @@
 # dek project
 
+# 語のリストは plugins/words/words.yaml。指摘は warning なので、落とすのは scripts/check-words.ts。
+[plugins.words]
+
 [refs]
 "hajimism/dek/why-dek" = "2e678c1d62bcdb69e9fe4aecbe8b06c7869be2bd"
 "hajimism/dek/lightning" = "2e678c1d62bcdb69e9fe4aecbe8b06c7869be2bd"

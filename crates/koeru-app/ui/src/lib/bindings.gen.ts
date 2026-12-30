@@ -253,7 +253,7 @@ export const commands = {
 	/** 曲のノート列（`TR-RCL-12`）。範囲を選ぶ画面が読む。 */
 	songNotes: (id: string, options?: InvokeOptions) => typedError<NoteView[], AppError>(__TAURI_INVOKE("song_notes", { id }, options)),
 	/**
-	 * 曲を歌わせる（`TR-SYN-01`〜`04`, `TR-SYN-18`）。
+	 * 曲を歌わせる（`TR-SYN-01`、`TR-SYN-02`、`TR-SYN-03`、`TR-SYN-04`, `TR-SYN-18`）。
 	 * 
 	 * 先頭フレーズができた時点で鳴りはじめる。 曲全体の合成を待たない。
 	 */
@@ -404,7 +404,7 @@ export const commands = {
 	duplicateDistribution: (input: DuplicateDistributionInput, options?: InvokeOptions) => typedError<DuplicateDistributionPayload, AppError>(__TAURI_INVOKE("duplicate_distribution", { input }, options)),
 	/**
 	 * 配布物の名前・入れる枠・担当音域・規約・下書きの番号を直す（`Mutation.reviseDistribution`、
-	 * `TR-PKG-58`〜`TR-PKG-60`）。 渡したものだけ変える。
+	 * `TR-PKG-58`、`TR-PKG-59`、`TR-PKG-60`）。 渡したものだけ変える。
 	 * 
 	 * 担当音域を直しても、枠の担当音域は変わらない（`TR-PKG-59`）。
 	 */

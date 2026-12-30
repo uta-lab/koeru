@@ -12,7 +12,7 @@
 //! 回帰にも気づけなくなる。**
 //!
 //! Windows と Linux のバックエンドは `DEC-REC-001` のとおり
-//! それぞれの API を直接叩いて書く（`TR-REC-08`〜`12`）。ここはその席。
+//! それぞれの API を直接叩いて書く（`TR-REC-08`、`TR-REC-09`、`TR-REC-10`、`TR-REC-11`、`TR-REC-12`）。ここはその席。
 
 use std::path::PathBuf;
 

@@ -83,7 +83,7 @@ export const VoiceHeader = ({ name, method, deviceName, tab, onTab, onBack }: Vo
             {...(t.id === tab ? { "aria-current": "page" as const } : {})}
             className={`inline-flex h-11 items-center px-3 text-sm ${
               t.id === tab
-                ? "font-semibold text-slate-12 shadow-[inset_0_-2px_0_var(--slate-12)]"
+                ? "font-semibold text-slate-12 shadow-[inset_0_-2px_0_var(--koeru-text-1)]"
                 : "text-slate-11 hover:text-slate-12"
             }`}
           >

@@ -13,7 +13,7 @@ options = [
 selected = 'koeru-align を1つ作り、oto と segment を移す'
 rationale = '''
 crate の境界を meta の `domain` に合わせる。 いま `koeru-synth` に
-`oto.rs`（TR-ALN-13〜18 の5値導出）と `segment.rs`（TR-ALN-11 の単独音経路）が入っている。
+`oto.rs`（TR-ALN-13、TR-ALN-14、TR-ALN-15、TR-ALN-16、TR-ALN-17、TR-ALN-18 の5値導出）と `segment.rs`（TR-ALN-11 の単独音経路）が入っている。
 M2 の試唱が oto を要るので先に書いたものだが、**`koeru-synth` の description は「合成」であり、
 合成と原音設定が1つの crate に混ざっている。**
 
@@ -29,8 +29,8 @@ crate をまたぐ型の受け渡しだけが増える。育ってから割る�
 こちらは出すものが要件で揃えられている。
 
 実装する順序は、アライナ本体に依存しない要件から。 M3 の31件のうち、
-規約プリセット（TR-ALN-23）、確信度（TR-ALN-24）、確認キュー（TR-ALN-25〜27）、
-oto.ini の検証と書式（TR-ALN-20 / 21）、決定性（TR-ALN-29）、
+規約プリセット（TR-ALN-23）、確信度（TR-ALN-24）、確認キュー（TR-ALN-25、TR-ALN-26、TR-ALN-27）、
+oto.ini の検証と書式（TR-ALN-20 / TR-ALN-21）、決定性（TR-ALN-29）、
 人間の編集の優先（TR-ALN-30）、台帳（TR-ALN-31）は純 Rust で書ける。
 先に境界を切ってそこを埋めれば、Kaldi で詰まっても他が進む。
 

@@ -42,7 +42,8 @@ pub(crate) fn has_spec_sources(view: &RepoView, dir: &str) -> bool {
 
 /// `rel` が meta の記録のファイルか。
 ///
-/// `meta/specs/` へ移った FSL の manifest（`fsl-*.toml`）と能力の表は、meta の記録ではない。
+/// `meta/specs/` へ移った FSL の manifest（`fsl-*.toml`）、ID 規約（`knowledge::ID_POLICY_FILE`）、
+/// 能力の表は、meta の記録ではない。
 /// それ以外の TOML が `meta/specs/` にあれば記録として読む——置き間違えた記録を、
 /// 読まないまま通さないため。
 pub(crate) fn is_meta_record(rel: &str) -> bool {
@@ -50,7 +51,8 @@ pub(crate) fn is_meta_record(rel: &str) -> bool {
         return false;
     };
     let is_manifest = inside.strip_prefix("specs/").is_some_and(|name| {
-        name == "application/capabilities.toml" || (name.starts_with("fsl-") && !name.contains('/'))
+        matches!(name, "application/capabilities.toml" | "id-policy.toml")
+            || (name.starts_with("fsl-") && !name.contains('/'))
     });
     rel.ends_with(".toml") && !is_manifest && rel != RENAMES_PATH
 }

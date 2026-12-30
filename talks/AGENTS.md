@@ -47,23 +47,29 @@ A build system for talks. Write what you will say; dek builds, measures, and shi
 
 ## Before you report a deck as done
 
-- `dekc lint --visual` passes.
+- `dekc lint --visual` passes. Warnings do not fail it: fix each one, or tell the author which you kept and why.
 - You have read `dekc shot --sheet` and judged the deck's balance.
 - Say what you could not judge, such as the argument and the timing, and leave it to the author.
 
 ## References
 
-Other people's decks, pinned in `dek.toml` `[refs]`, to read as models. They are read-only: read a slide with `dekc show <ref> <slug>`, then write your own in this deck's theme.
+Other people's decks, pinned in `dek.toml` `[refs]`, to read as models. They are read-only. To build a deck on a ref's layouts, start it with `dekc new <name> --theme-from <ref>`, which copies the ref's theme into it. Otherwise read a slide with `dekc show <ref> <slug>`, then write your own in this deck's theme.
 
-- `hajimism/deck/care-swing`: ケアと成熟は、デザインできるか
-- `hajimism/deck/context-design`: すべてはコンテキストデザインである
-- `hajimism/deck/five-compounds`: しごとに埋め込む5つの複利
-- `hajimism/deck/playful-work`: 力の湧く仕事とは？
-- `hajimism/deck/trait-repetition`: 仕事のきほんシリーズ②：個性の本質は反復である
-- `hajimism/deck/value-change`: 仕事のきほんシリーズ①：価値の本質は変化である
-- `hajimism/dek/lightning`: 三分で、発表をひとつ作る
-- `hajimism/dek/why-dek`: 台本から、発表まで
-- `hajimism/dek/with-agents`: スライドを、エージェントに任せる
+- `hajimism/deck/care-swing`
+- `hajimism/deck/context-design`
+- `hajimism/deck/five-compounds`
+- `hajimism/deck/playful-work`
+- `hajimism/deck/trait-repetition`
+- `hajimism/deck/value-change`
+- `hajimism/dek/lightning`
+- `hajimism/dek/why-dek`
+- `hajimism/dek/with-agents`
+
+## Plugins
+
+Checks installed beside dek, named in `dek.toml` `[plugins]` and pinned in `plugins/<name>/plugin.json`. `dekc lint` runs them with dek's own rules, and `dekc check <slug>` reports what they find on that slide; their findings carry the plugin's rule ids.
+
+- `words` 0.1.0: It checks WORDS001 and WORDS002. Its data: `plugins/words/words.yaml` in the project, `words.yaml` in each deck. How to write it: https://hajimism.github.io/dek/reference/plugins.html#dek-words
 
 For commands, run `dekc help --agent`.
 <!-- dek:end -->
