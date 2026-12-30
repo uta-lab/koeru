@@ -12,6 +12,7 @@ use koeru_failure::Class;
 use koeru_model::image_color::ImageColor;
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::jobs::{JobConfig, JobRuntime};
+use koeru_runtime::opening;
 use koeru_runtime::time::now_rfc3339;
 use uuid::Uuid;
 
@@ -327,8 +328,8 @@ impl Studio {
 
     /// プロジェクトを開く。収録セッションを1つ始める（`REQ-RJ3JMN`）。
     ///
-    /// **同じ音源を開き直すときは、何もしない。** 画面は経路を移るたびに
-    /// ここを通る（`queries.ts` の `openProjectQuery` は `gcTime: 0`）。
+    /// **同じ音源を開き直すときは、何もしない。** 画面は音源の面とテイクの面を
+    /// 行き来するたびにここを通る（`ProjectSession`）。
     /// 毎回 `Open` を作り直すと `session_id` が 0 に戻るので、
     /// **開いたままのストリームで録った次のテイクが、`takes.session_id` の
     /// 外部キーに当たって落ちる。WAV を確定させたあとに落ちる**
@@ -402,50 +403,19 @@ impl Studio {
         }
     }
 
-    /// 開いたばかりの実行時から、書き手の側の状態を組む。
-    ///
-    /// 書き手は文ごとに取って手放す（`Open::writer` の doc）。 ファイルを触る
-    /// `restore_presamp` は書き手を握らずに行う。
+    /// 開いたばかりの実行時から、書き手の側の状態を組む。 台帳の支度は
+    /// [`opening::prepare`] が持つ。
     fn build_open(runtime: &Arc<ProjectRuntime>) -> Result<Open> {
-        let lease = *runtime.lease();
-        let dir = runtime.dir();
-        // 確認キューは開くときに組み直す（`crate::review`）。
-        // 遷移をやり直すのではなく、書いてあった状態をそのまま載せる。
-        let (review, review_takes) = crate::review::load(&mut *runtime.writer(&lease)?)?;
-        let set = preset_of(&dir.read_manifest()?).set;
-        // 綴りの表は台帳の写し（`DEC-99N2X1`）。 写しを持たない古いプロジェクトは、
-        // 作ったときの台帳が既定の表で書かれているので、既定を写しにする。
-        let stored = runtime.writer(&lease)?.presamp_snapshot()?;
-        let snapshot = if let Some(t) = stored {
-            t
-        } else {
-            let t = koeru_core::presamp::write(
-                &koeru_core::presamp::Rules::builtin(set),
-                koeru_package::profile::NEWLINE,
-            );
-            runtime.writer(&lease)?.put_presamp_snapshot(&t)?;
-            t
-        };
-        // 配布物のフォルダ名の既定は表示名から作る（`DEC-S4WCKF`）。 SQL の移行では作れないので、
-        // まだ決まっていない配布物へここで入れる。 決まっているものには触れない。
-        let display_name = dir.read_manifest()?.display_name;
-        runtime.writer(&lease)?.fill_default_archive_name(
-            &koeru_core::names::default_distribution_name(&display_name),
-        )?;
-        // フォルダの控えが書き換えられていれば戻し、中身を別名で残す。
-        let presamp_restored = dir.restore_presamp(&snapshot)?;
-        if presamp_restored.is_some() {
-            tracing::info!("書き換えられた綴りの表を戻した");
-        }
-        let rules = koeru_core::presamp::parse(&snapshot).or_builtin(set);
+        let set = preset_of(&runtime.dir().read_manifest()?).set;
+        let prepared = opening::prepare(runtime, set)?;
         Ok(Open {
             runtime: Arc::clone(runtime),
-            lease,
+            lease: *runtime.lease(),
             session_id: 0,
-            rules,
-            review,
-            review_takes,
-            presamp_restored,
+            rules: prepared.rules,
+            review: prepared.review,
+            review_takes: prepared.review_takes,
+            presamp_restored: prepared.presamp_restored,
             caches: ProjectCaches::new(),
         })
     }

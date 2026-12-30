@@ -16,11 +16,13 @@ import * as types from './graphql';
  */
 type Documents = {
     "\n  fragment PrivacyPanel_PrivacySettings on PrivacySettings {\n    usage\n    crashReports\n    lastSentAt\n  }\n": typeof types.PrivacyPanel_PrivacySettingsFragmentDoc,
+    "\n  mutation OpenProject($project: ProjectId!) {\n    openProject(input: { project: $project }) {\n      outcome {\n        __typename\n        ... on ProjectOpened {\n          lease\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": typeof types.OpenProjectDocument,
     "\n  query Privacy {\n    privacy {\n      ...PrivacyPanel_PrivacySettings\n    }\n  }\n": typeof types.PrivacyDocument,
     "\n  mutation ChoosePrivacyConsent(\n    $operationId: OperationId!\n    $subject: ConsentSubject!\n    $granted: Boolean!\n  ) {\n    choosePrivacyConsent(\n      input: { operationId: $operationId, subject: $subject, granted: $granted }\n    ) {\n      outcome {\n        __typename\n        ... on PrivacyConsentChosen {\n          privacy {\n            ...PrivacyPanel_PrivacySettings\n          }\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": typeof types.ChoosePrivacyConsentDocument,
 };
 const documents: Documents = {
     "\n  fragment PrivacyPanel_PrivacySettings on PrivacySettings {\n    usage\n    crashReports\n    lastSentAt\n  }\n": types.PrivacyPanel_PrivacySettingsFragmentDoc,
+    "\n  mutation OpenProject($project: ProjectId!) {\n    openProject(input: { project: $project }) {\n      outcome {\n        __typename\n        ... on ProjectOpened {\n          lease\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": types.OpenProjectDocument,
     "\n  query Privacy {\n    privacy {\n      ...PrivacyPanel_PrivacySettings\n    }\n  }\n": types.PrivacyDocument,
     "\n  mutation ChoosePrivacyConsent(\n    $operationId: OperationId!\n    $subject: ConsentSubject!\n    $granted: Boolean!\n  ) {\n    choosePrivacyConsent(\n      input: { operationId: $operationId, subject: $subject, granted: $granted }\n    ) {\n      outcome {\n        __typename\n        ... on PrivacyConsentChosen {\n          privacy {\n            ...PrivacyPanel_PrivacySettings\n          }\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": types.ChoosePrivacyConsentDocument,
 };
@@ -29,6 +31,10 @@ const documents: Documents = {
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  fragment PrivacyPanel_PrivacySettings on PrivacySettings {\n    usage\n    crashReports\n    lastSentAt\n  }\n"): typeof import('./graphql').PrivacyPanel_PrivacySettingsFragmentDoc;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation OpenProject($project: ProjectId!) {\n    openProject(input: { project: $project }) {\n      outcome {\n        __typename\n        ... on ProjectOpened {\n          lease\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').OpenProjectDocument;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

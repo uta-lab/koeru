@@ -73,7 +73,7 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 
 ## 旧コマンドからの移行
 
-tauri-specta の 96 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
+tauri-specta の 95 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
 GraphQL へ移したコマンドは、登録からも表からも消す。
 新しい操作を tauri-specta に足さない（`DEC-NWRM7M`）。 刷新の例外（`DEC-DEH9HF`）は `DEC-R9D5SA` が
 置き換えた。 例外で足したものは表の末尾か下の節に並び、GraphQL へ移すまで残る。
@@ -88,7 +88,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `create_project` | `Mutation.createProject` | Mutation |
 | `rename_project` | `Mutation.renameProject` | Mutation |
 | `voice_state` | `Project.voice` | Query |
-| `open_project` | `Mutation.openProject`。 進み具合は返った貸与で `Query.project` から読む | Mutation |
 | `presamp_notice` | `Project.notices` の `RulesFileRestored` | Query |
 | `dismiss_presamp_notice` | `Mutation.dismissProjectNotice` | Mutation |
 | `progress` | `Project.voice` と `RecordingFacet` の `remaining` / `byTone` / `order` | Query |

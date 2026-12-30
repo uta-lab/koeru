@@ -214,7 +214,6 @@ export const api = {
   /** 表示名を変える（`DEC-DC5MGR`）。空にはできない。 */
   renameProject: (id: string, displayName: string) =>
     unwrap(commands.renameProject(id, displayName)),
-  openProject: (id: string) => unwrap(commands.openProject(id)),
   /** 開いている音源の枠を並びの順で（`REQ-TWR4K4`）。開いたあとでなければ読めない。 */
   subbanks: () => unwrap(commands.subbanks()),
   /** 枠を足す（`REQ-TWR4K4`）。 同じ組がもうあれば結果の枝で返る。 */

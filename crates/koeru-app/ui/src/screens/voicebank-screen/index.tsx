@@ -44,7 +44,7 @@ const SUBBANK_DONE = new Set(["SubbankAdded", "SubbankRemoved", "SubbankRevised"
 /**
  * 音源のページ（S06）。 上に身元、中央にサブバンクの帯、下に歌える曲。
  *
- * 音源を開くのは外枠（`ProjectGate`）で、ここでは開かない（`REQ-RJ3JMN`）。
+ * 音源を開くのは外枠（`ProjectSession`）で、ここでは開かない（`REQ-RJ3JMN`）。
  *
  * 見出しは音源の名前（`VoiceIdentity` の `h1`）。 画面が変わったら焦点をそこへ移す。
  */
