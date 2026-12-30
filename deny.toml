@@ -68,9 +68,6 @@ ignore = [
   "RUSTSEC-2025-0081",
   "RUSTSEC-2025-0098",
   "RUSTSEC-2025-0100",
-  # paste（specta 経由）。識別子を繋ぐだけの手続きマクロで、
-  # 展開結果に paste 自身のコードは残らない。配布物には入らない。
-  "RUSTSEC-2024-0436",
   # zbus_names / zvariant / zvariant_derive（tauri-plugin-opener 経由、Linux の D-Bus）。
   # zbus 6 に吸収されて単体では保守されなくなっただけ。tauri-plugin-opener が
   # zbus 5 を指している間は差し替えられない。zbus 6 に上がればこの3件は消える。

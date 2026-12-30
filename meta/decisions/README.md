@@ -30,7 +30,7 @@
 | [DEC-ALN-009](DEC-ALN-009.toml) | 原音設定の置き場所 | koeru-align を作って原音設定を集約し、アライナは trait で切る | accepted |
 | [DEC-ALN-010](DEC-ALN-010.toml) | 退避経路の段数 | Julius の実装は M5 へ送る。M3 の退避は segment.rs 1段にする | superseded |
 | [DEC-ALN-011](DEC-ALN-011.toml) | 方式別の規約をいつ書くか | CVVC の VC 規約と多音階の扱いを M5 へ送る | accepted |
-| [DEC-ALN-012](DEC-ALN-012.toml) | モデルの同梱方法 | MFA のモデルを HuggingFace の submodule で同梱し、v3.3.0 へ上げる | accepted |
+| [DEC-ALN-012](DEC-ALN-012.toml) | モデルの同梱方法 | MFA のモデルを HuggingFace の submodule で同梱し、v3.3.0 へ上げる | superseded |
 | [DEC-ALN-013](DEC-ALN-013.toml) | 1ファイルに入るモーラ数 | 単独音も1ファイルに複数モーラが入る。oto はモーラごとに持つ | accepted |
 | [DEC-ALN-014](DEC-ALN-014.toml) | oto の再導出の担当 | アライメント境界を保存し、下位方式の5値の再導出を align に置く | accepted |
 | [DEC-ALN-015](DEC-ALN-015.toml) | 退避経路の段数 | Julius は採らない。退避は segment.rs の1段に確定し、多モーラ方式では MFA を必須にする | accepted |
@@ -39,6 +39,7 @@
 | [DEC-ALN-018](DEC-ALN-018.toml) | 無声破裂音の分岐の事後検証 | 無声破裂音の閉鎖は直前の母音と比べて検証し、閾値は実測までの仮置きにする | accepted |
 | [DEC-ALN-019](DEC-ALN-019.toml) | 録り直しで残す固定値 | 録り直したテイクへは、固定した値を発声の始まりに合わせて写す。揃えられないときは絶対位置のまま写して確認へ戻す | accepted |
 | [DEC-ALN-020](DEC-ALN-020.toml) | 録音品質の判定 | 確認画面では、通常モードでも低確信度の理由を用語なしの言葉で出す | accepted |
+| [DEC-ALN-021](DEC-ALN-021.toml) | モデルの同梱方法 | MFA のモデルは HuggingFace の submodule のまま、v3.4.3 を同梱する。制限つきの学習コーパスは承知で通す | accepted |
 | [DEC-EDT-003](DEC-EDT-003.toml) | 違反と確認済み | 上級モードの自動確認済みに「制約違反が残っていない場合に限る」を課す | accepted |
 | [DEC-EDT-004](DEC-EDT-004.toml) | 契約の上の5値と編集の区間 | 契約の上の5値はテイク先頭からの標本位置で運び、確認と境界の編集には編集の区間を要る | accepted |
 | [DEC-PKG-001](DEC-PKG-001.toml) | 完成 | 完成状態と手渡し状態を直交させる | accepted |
@@ -171,4 +172,4 @@
 | [DEC-SYN-014](DEC-SYN-014.toml) | 多音階の解決順 | 多音階ではノートごとに使える収録音高の中で解き、同じ高さの中の代用を下の高さより先に試す | accepted |
 | [DEC-TEL-001](DEC-TEL-001.toml) | 利用計測 | 利用計測は既定オフのオプトインとし、SaaS 経由でホワイトリスト送信する | accepted |
 
-161 件。
+162 件。

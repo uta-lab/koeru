@@ -111,6 +111,8 @@ let frames = raw_frames as usize;
 
 ## Tauri のコマンド
 
+新しい操作は tauri-specta に足さない（`DEC-PLT-035`）。ここは残っているコマンドを直すときの話。
+
 ### 待つものは `#[tauri::command(async)]` にする
 
 素の `#[tauri::command]` はメインスレッドで走る。 マクロが同期関数を
@@ -119,9 +121,11 @@ WebView ごと止まる。
 
 `async` を付けると `spawn_blocking` に載る。関数は同期のままでよい。
 
+テイクの確定は数秒かかるので、こうなっている。
+
 ```rust
+// 既にあるコマンド（`commands.rs`）。 bindings を作る属性は省いてある。
 #[tauri::command(async)]
-#[specta::specta]
 pub fn finish_take(state: State<'_, AppState>) -> Result<TakeView> {
 ```
 

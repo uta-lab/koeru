@@ -9,7 +9,7 @@
 //! （T05b-1、`DEC-PLT-044`）。 書き手は `ProjectRuntime::writer`（T05b-2）から
 //! `&mut Ledger` として渡る。 ここに残るのは書く側だけ。
 //! [`EntryKey`] は `crate::review::EntryKey` の経路を保つための再輸出——
-//! `studio.rs` はこの経路のまま参照している。
+//! `studio/oto_review.rs` はこの経路のまま参照している。
 //!
 //! # 正本は台帳
 //!

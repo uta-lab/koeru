@@ -37,11 +37,6 @@ pub const SECONDS_PER_EXTRA_MORA: f64 = 1.2;
 /// 1行あたりの基準モーラ数。
 const BASE_MORAS: usize = 6;
 
-/// 録り直し率の既定（`TR-RCL-09`）。
-///
-/// [Unknown] 実測の裏付けが無い。 `TR-RCL-09` の notes がそう書いている。
-pub const DEFAULT_RETAKE_RATE: f64 = 0.20;
-
 /// 1回の録音セッションの想定長（秒）。`TR-RCL-11` (c) の回数を出すのに使う。
 ///
 /// [Unknown] 実測も根拠も無い。 `TR-REC-30` はセッションを切る条件（30 分の無操作）を

@@ -30,10 +30,10 @@ id = 'TGT-ALN-003'
 item = '同梱物のサイズ'
 goal = '100MB 以下'
 decided_by = 'DEC-ALN-008'
-note = '''MFA 日本語音響モデル v3.3.0 の `acoustic/` が 96.0MiB（DEC-ALN-012、EVID-ALN-001 の実測）。
-うち 95.8MiB が `final.alimdl` と `final.mdl` の2つ。辞書（`japanese_mfa.dict`）が 5.9MiB、
-退避経路の Julius が 3.6MB。合計で約 105.5MiB。
-submodule には使わない `g2p/model.fst`（33.2MiB）も入っているが、配布物へは入れない。
+note = '''MFA 日本語音響モデル v3.4.3 の `acoustic/` が 96.2MiB（DEC-ALN-021、submodule の実ファイルの大きさ）。
+うち 95.8MiB が `final.alimdl` と `final.mdl` の2つ。辞書（`japanese_mfa.dict`）が 2.8MiB、
+退避経路の Julius が 3.6MB。合計で約 102.5MiB。
+submodule には使わない `g2p/` の `model.fst`（33.2MiB）が2つ入っているが、配布物へは入れない。
 従来の 50MB は snfa 級（約1.2MB）と Julius 級（約3.6MB）しか候補が無かった時期の枠'''
 
 [[target]]
@@ -52,7 +52,7 @@ id = 'TGT-ALN-005'
 item = 'モデルロード → 初回推定可能'
 goal = '200ms 以下'
 decided_by = 'DEC-ALN-008'
-note = '''[Risk] 97MiB を読むので、この目標が最も割れやすい。 SSD の逐次読み出しでも
+note = '''[Risk] 96.2MiB を読むので、この目標が最も割れやすい。 SSD の逐次読み出しでも
 100〜500ms の幅に入る。割るなら、収録画面に入った時点で先読みして録音開始までに終わらせる
 （TR-REC-19 がキャプチャストリームを収録画面の入場時に開くのと同じ手）。
 起動時に読むのではなく、プロジェクトを開いた時点から始める'''

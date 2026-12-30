@@ -3,7 +3,8 @@ id = 'DEC-ALN-012'
 constraint_label = 'モデルの同梱方法'
 constraint = '実行時に取りに行かないこと。何を配っているかを説明できること'
 title = 'MFA のモデルを HuggingFace の submodule で同梱し、v3.3.0 へ上げる'
-status = 'accepted'
+status = 'superseded'
+superseded_by = 'DEC-ALN-021'
 owner = 'dino3616'
 options = [
   'HuggingFace の japanese_mfa を submodule にする（v3.3.0）',
