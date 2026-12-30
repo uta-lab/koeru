@@ -296,6 +296,25 @@ fn load_intent(
     row.map(build).transpose().map_err(Tx::Ledger)
 }
 
+/// 予定を書いた順に。 `states` を渡すと、その状態のものだけ。
+pub(super) fn load_intents(
+    c: &mut SqliteConnection,
+    states: Option<&[&str]>,
+) -> Result<Vec<CaptureIntent>> {
+    let mut q = capture_intents::table
+        .order(capture_intents::id.asc())
+        .select(INTENT_COLUMNS)
+        .into_boxed();
+    if let Some(s) = states {
+        q = q.filter(capture_intents::state.eq_any(s.to_vec()));
+    }
+    q.load::<Row>(c)
+        .map_err(db("intents"))?
+        .into_iter()
+        .map(build)
+        .collect()
+}
+
 type ReceiptRow = (String, String, i32, String);
 
 fn build_receipt((operation, capture, take_id, committed_at): ReceiptRow) -> Receipt {
@@ -610,7 +629,7 @@ impl Ledger {
     ///
     /// 状態の表記が読めない（[`LedgerError::UnknownIntentState`]）。
     pub fn intents(&mut self) -> Result<Vec<CaptureIntent>> {
-        self.load_intents(None)
+        load_intents(&mut self.conn, None)
     }
 
     /// 閉じていない予定を書いた順に。
@@ -619,22 +638,7 @@ impl Ledger {
     ///
     /// 状態の表記が読めない（[`LedgerError::UnknownIntentState`]）。
     pub fn open_intents(&mut self) -> Result<Vec<CaptureIntent>> {
-        self.load_intents(Some(&OPEN_STATES))
-    }
-
-    fn load_intents(&mut self, states: Option<&[&str]>) -> Result<Vec<CaptureIntent>> {
-        let mut q = capture_intents::table
-            .order(capture_intents::id.asc())
-            .select(INTENT_COLUMNS)
-            .into_boxed();
-        if let Some(s) = states {
-            q = q.filter(capture_intents::state.eq_any(s.to_vec()));
-        }
-        q.load::<Row>(&mut self.conn)
-            .map_err(db("intents"))?
-            .into_iter()
-            .map(build)
-            .collect()
+        load_intents(&mut self.conn, Some(&OPEN_STATES))
     }
 
     /// その場所を、どれかの予定かテイクが既に持っているか。

@@ -13,9 +13,9 @@ use koeru_model::subbank::{Cell, Cells, ToneRange, VoiceColor};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::intent::OPEN_STATES;
-use super::{Ledger, LedgerError, Result, RowOrigin, RowState, db, insert_rows};
+use super::{Ledger, LedgerError, Result, RowOrigin, RowState, db, insert_rows, recording};
 use crate::alias::Method;
-use crate::inventory::{UnitSet, units};
+use crate::inventory::UnitSet;
 use crate::reclist::Row as ReclistRow;
 use crate::schema::{
     adopted_takes, capture_intents, commit_receipts, row_aliases, row_units, rows, subbanks, takes,
@@ -257,7 +257,7 @@ fn count_of(m: &CountBySubbank, id: i32) -> usize {
 }
 
 /// 枠の並びの順で読む。
-fn load(c: &mut SqliteConnection) -> Result<Vec<SubbankRecord>> {
+pub(super) fn load(c: &mut SqliteConnection) -> Result<Vec<SubbankRecord>> {
     let stored: Vec<StoredSubbank> = subbanks::table
         .order((subbanks::ordinal.asc(), subbanks::id.asc()))
         .select((
@@ -464,14 +464,7 @@ impl Ledger {
     ///
     /// 台帳を読めない。
     pub fn next_row_of(&mut self, id: SubbankId) -> Result<Option<(String, String)>> {
-        rows::table
-            .filter(rows::subbank_id.eq(id.get()))
-            .filter(rows::state.eq(RowState::Unrecorded.as_str()))
-            .order(rows::ordinal.asc())
-            .select((rows::id, rows::text))
-            .first::<(String, String)>(&mut self.conn)
-            .optional()
-            .map_err(db("next_row_of"))
+        recording::first_unrecorded_row(&mut self.conn, Some(id))
     }
 
     /// その音階を持つ枠のうち、並びの先頭のもの。 無ければ `None`。
@@ -500,31 +493,7 @@ impl Ledger {
     ///
     /// 台帳を読めない。
     pub fn unrecorded_rows_of(&mut self, id: SubbankId, set: UnitSet) -> Result<Vec<ReclistRow>> {
-        let table = units(set);
-        Ok(rows::table
-            .filter(rows::subbank_id.eq(id.get()))
-            .filter(rows::state.ne(RowState::Excluded.as_str()))
-            .filter(diesel::dsl::not(diesel::dsl::exists(
-                adopted_takes::table.filter(adopted_takes::row_id.eq(rows::id)),
-            )))
-            .order(rows::ordinal.asc())
-            .select((rows::id, rows::text, rows::file_stem))
-            .load::<(String, String, String)>(&mut self.conn)
-            .map_err(db("unrecorded_rows_of"))?
-            .into_iter()
-            .map(|(id, text, file_stem)| {
-                let units = text
-                    .split_whitespace()
-                    .filter_map(|k| table.iter().find(|u| u.kana == k).cloned())
-                    .collect();
-                ReclistRow {
-                    id,
-                    text,
-                    units,
-                    file_stem,
-                }
-            })
-            .collect())
+        recording::unrecorded_rows_of(&mut self.conn, id, set)
     }
 
     /// 枠を足す（`REQ-TWR4K4`、FSL の `add_subbank`）。 足した枠は未収録から始まる。

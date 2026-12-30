@@ -50,6 +50,7 @@ use std::path::Path;
 pub mod guide;
 pub mod image_color;
 pub mod intent;
+pub mod recording;
 pub mod shelf;
 pub mod song_import;
 pub mod subbank;
@@ -58,6 +59,7 @@ pub use intent::{
     Answer, CaptureId, CaptureIntent, Commit, CommitRequest, IntentState, Leftover, NewIntent,
     OperationId, Receipt,
 };
+pub use recording::RecordingRead;
 pub use song_import::{
     SongImport, SongImportAnswer, SongImportReceipt, SongImportRequest, SongSource,
 };
@@ -1958,30 +1960,7 @@ impl Ledger {
     /// 単位は読み上げる文字列から引く（[`row_units_of`](Self::row_units_of) と同じ）。
     /// 行ごとに問い合わせない——提示順はテイクのたびに作り直す。
     pub fn listed_rows(&mut self, set: UnitSet) -> Result<Vec<(SubbankId, ReclistRow)>> {
-        let table = units(set);
-        Ok(rows::table
-            .filter(rows::state.ne(RowState::Excluded.as_str()))
-            .order(rows::ordinal.asc())
-            .select((rows::id, rows::text, rows::file_stem, rows::subbank_id))
-            .load::<(String, String, String, i32)>(&mut self.conn)
-            .map_err(db("listed_rows"))?
-            .into_iter()
-            .map(|(id, text, file_stem, subbank)| {
-                let units = text
-                    .split_whitespace()
-                    .filter_map(|k| table.iter().find(|u| u.kana == k).cloned())
-                    .collect();
-                (
-                    SubbankId::new(subbank),
-                    ReclistRow {
-                        id,
-                        text,
-                        units,
-                        file_stem,
-                    },
-                )
-            })
-            .collect())
+        recording::listed_rows(&mut self.conn, set)
     }
 
     /// 行の出どころ（`REQ-63528B` (g)）。
@@ -2044,12 +2023,7 @@ impl Ledger {
     /// セッションの記録から引く——専用の欄を足さない。セッションは録音条件の
     /// スナップショット（`REQ-RJ3JMN`）で、そこに既に device_id が入っている。
     pub fn last_device(&mut self) -> Result<Option<String>> {
-        sessions::table
-            .select(sessions::device_id)
-            .order(sessions::id.desc())
-            .first::<String>(&mut self.conn)
-            .optional()
-            .map_err(db("last_device"))
+        recording::last_device(&mut self.conn)
     }
 
     /// 確定済みのテイクを、録る前の予定を経ずに台帳へ載せる。
@@ -2300,19 +2274,7 @@ impl Ledger {
     ///
     /// 返すのは `(モード, 本人が明示的に選んだか)`。 立っていれば自動では戻さない。
     pub fn recording_order(&mut self) -> Result<(crate::order::Mode, bool)> {
-        recording_order::table
-            .find(1)
-            .select((recording_order::mode, recording_order::pinned))
-            .first::<(String, i32)>(&mut self.conn)
-            .map(|(m, p)| {
-                let mode = if m == "coverage_efficiency" {
-                    crate::order::Mode::CoverageEfficiency
-                } else {
-                    crate::order::Mode::SongBankFirst
-                };
-                (mode, p != 0)
-            })
-            .map_err(db("recording_order"))
+        recording::order(&mut self.conn)
     }
 
     /// 録る順を切り替える（`REQ-H7KYYF`）。
@@ -2373,27 +2335,7 @@ impl Ledger {
     /// **跨いで足さない。** 3音高のうち1本だけ録り終えても「33%」にはならない
     /// ——音域の広い曲は依然として歌えない。
     pub fn progress_by_tone(&mut self) -> Result<BTreeMap<i32, (usize, usize)>> {
-        let all: Vec<(i32, String)> = rows::table
-            .select((rows::tone, rows::id))
-            .load(&mut self.conn)
-            .map_err(db("progress_by_tone"))?;
-        let done: BTreeSet<String> = adopted_takes::table
-            .inner_join(takes::table.on(takes::id.eq(adopted_takes::take_id)))
-            .filter(takes::invalid.eq(0))
-            .select(adopted_takes::row_id)
-            .load::<String>(&mut self.conn)
-            .map_err(db("progress_by_tone"))?
-            .into_iter()
-            .collect();
-        let mut out: BTreeMap<i32, (usize, usize)> = BTreeMap::new();
-        for (tone, id) in all {
-            let e = out.entry(tone).or_insert((0, 0));
-            e.1 += 1;
-            if done.contains(&id) {
-                e.0 += 1;
-            }
-        }
-        Ok(out)
+        recording::progress_by_tone(&mut self.conn)
     }
 
     /// 方式が要求するエイリアスのうち、まだ無いもの（`REQ-D0H2D5`）。
@@ -2533,13 +2475,7 @@ impl Ledger {
     /// **提示順（`REQ-H7KYYF`）は見ない。** ここは正準順の退避経路で、
     /// モードを反映した並びは `Studio::next_presented_row` が持つ。
     pub fn next_row(&mut self) -> Result<Option<(String, String)>> {
-        rows::table
-            .filter(rows::state.eq(RowState::Unrecorded.as_str()))
-            .order(rows::ordinal.asc())
-            .select((rows::id, rows::text))
-            .first::<(String, String)>(&mut self.conn)
-            .optional()
-            .map_err(db("next_row"))
+        recording::first_unrecorded_row(&mut self.conn, None)
     }
 
     /// 全部の行と、それぞれのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
@@ -2829,12 +2765,7 @@ impl Ledger {
     /// まだ採用テイクが無い行の数。残量の見積もりに使う（`OBL-ZD1SGQ`）。
     #[tracing::instrument(skip(self))]
     pub fn remaining_rows(&mut self) -> Result<u64> {
-        let n: i64 = rows::table
-            .filter(rows::id.ne_all(adopted_takes::table.select(adopted_takes::row_id)))
-            .count()
-            .get_result(&mut self.conn)
-            .map_err(db("remaining_rows"))?;
-        Ok(u64::try_from(n).unwrap_or(0))
+        recording::remaining_rows(&mut self.conn)
     }
 
     /// テイクの計測値を保存する（`REQ-XBTGR5`, `REQ-H70YXC`, `REQ-GDEXJ3`, `REQ-KME3K6`）。
