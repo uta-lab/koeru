@@ -1337,6 +1337,126 @@ measured = false
         assert!(has(ValueBasis::Pending));
     }
 
+    /// 予算を写した要件は、旧い予算と同じ上限と配分を持つ。 違ってよいのは、
+    /// 旧い値が要件と合っていなかった「解析、強制アライメント、oto の5値」の 3000 → 300 だけ。
+    #[test]
+    fn 実在する_meta_で予算を写した要件は直した1行のほか旧い予算と同じ数になる() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("リポジトリの根");
+        let view = BudgetView::from_design(&Design::load(&RepoView::working_tree(root)));
+        let budget = |raw: &str| {
+            view.budget(&id(raw))
+                .unwrap_or_else(|| panic!("{raw} が予算として読めない"))
+        };
+        type Share = (Option<i64>, Option<String>, bool);
+        let shares = |b: &Budget| -> Vec<Share> {
+            b.steps
+                .iter()
+                .map(|s| (s.value, s.mode.clone(), s.measured))
+                .collect()
+        };
+        for (old, new, workload, corrected, peaks) in [
+            (
+                "BUDGET-LATENCY-001",
+                "REQ-FE43WT",
+                "workload:single-core-1pitch",
+                vec![((Some(3000), None, false), (Some(300), None, false))],
+                (5710, 3010),
+            ),
+            (
+                "BUDGET-MEMORY-001",
+                "REQ-KZEH30",
+                "workload:continuous-8mora-3pitch",
+                vec![],
+                (1456, 1456),
+            ),
+        ] {
+            let (old, new) = (budget(old), budget(new));
+            assert_eq!((new.limit, &new.unit), (old.limit, &old.unit));
+            let (before, after) = (shares(old), shares(new));
+            assert_eq!(after.len(), before.len(), "{}", new.id);
+            let changed: Vec<(Share, Share)> = before
+                .into_iter()
+                .zip(after)
+                .filter(|(b, a)| b != a)
+                .collect();
+            assert_eq!(changed, corrected, "{}", new.id);
+            assert_eq!((old.peak().total, new.peak().total), peaks, "{}", new.id);
+            assert_eq!(new.derives_from, vec![id(workload)]);
+            assert!(view.workload(&id(workload)).is_some(), "{workload}");
+        }
+        let groups: Vec<(&str, i64)> = budget("REQ-FE43WT")
+            .groups
+            .iter()
+            .map(|g| (g.group.as_str(), g.tally.peak.total))
+            .collect();
+        assert_eq!(groups, vec![("録音1件の前処理", 2080), ("押したあと", 730)]);
+    }
+
+    /// 予算の山とモード、規模の値を名指しで固定する。 モードの綴りを1行だけ間違えても、
+    /// 規模の係数と値をそろえて書き換えても、記録だけを見る検査は通る。
+    ///
+    /// 規模の値は、`koeru-model` の「規模の記録が使う行数とモーラ数は動かない」と組で直す。
+    #[test]
+    fn 実在する_meta_の予算の山と規模の値は名指しの数になる() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("リポジトリの根");
+        let view = BudgetView::from_design(&Design::load(&RepoView::working_tree(root)));
+        for (raw, unit, peak, modes) in [
+            ("REQ-FE43WT", "ms", 3010, vec![]),
+            (
+                "REQ-KZEH30",
+                "MB",
+                1456,
+                vec![("収録中", 1272), ("編集中", 1456)],
+            ),
+        ] {
+            let budget = view.budget(&id(raw)).expect("予算として読める");
+            let found: Vec<(&str, i64)> = budget
+                .tally
+                .modes
+                .iter()
+                .map(|m| (m.mode.as_str(), m.total))
+                .collect();
+            assert_eq!(
+                (budget.unit.as_str(), budget.peak().total, found),
+                (unit, peak, modes),
+                "{raw}"
+            );
+        }
+        for (raw, expected) in [
+            (
+                "workload:continuous-8mora-3pitch",
+                [
+                    "総行数 936.0 行",
+                    "総モーラ数 3528.0 モーラ",
+                    "読み上げ時間の下限 11232.0 秒",
+                ],
+            ),
+            (
+                "workload:single-core-1pitch",
+                [
+                    "総単位数 102.0 単位",
+                    "総行数 29.0 行",
+                    "収録にかかる時間 846.6 秒",
+                ],
+            ),
+        ] {
+            let workload = view.workload(&id(raw)).expect("規模として読める");
+            let found: Vec<String> = workload
+                .derived
+                .iter()
+                .filter_map(|d| {
+                    let (name, value, unit) = (d.name.as_ref()?, d.value?, d.unit.as_ref()?);
+                    Some(format!("{name} {value:.1} {unit}"))
+                })
+                .collect();
+            assert_eq!(found, expected, "{raw}");
+        }
+    }
+
     /// 実在する meta の上限を山ちょうど・山の 1 下へ書き換えても、今の検査と同じ判定になる。
     /// 山は view から引くので、meta の配分が変わっても試験は古くならない。
     #[test]

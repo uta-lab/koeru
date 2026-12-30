@@ -1,0 +1,89 @@
+# 代表プロジェクトの規模。 選んだ理由は `DEC-0TX566` が持つ。
+#
+# 測っていない係数を含む行は `value` を持たない。 埋めると、根拠の無い数字が固まる。
+
+schema = 'workload'
+id = 'workload:continuous-8mora-3pitch'
+title = '連続音、1行8モーラ、拡張セット、3音階'
+scope = 'メモリ、ディスク、書き出し、エディタの目標値が想定する規模'
+derived_from = ['REQ-KV4AR5', 'REQ-859NB4']
+
+[[derived]]
+name = '総行数'
+unit = '行'
+op = 'product'
+inputs = [
+  { name = '1音階の行数', value = 312, unit = '行/音階' },
+  { name = '音階の数', value = 3, unit = '音階' },
+]
+value = 936
+measured = false
+note = '1音階の行数は、録音リストの生成結果を数えた値（`REQ-KV4AR5`）'
+
+[[derived]]
+name = '総モーラ数'
+unit = 'モーラ'
+op = 'product'
+inputs = [
+  { name = '1音階のモーラ数', value = 1176, unit = 'モーラ/音階' },
+  { name = '音階の数', value = 3, unit = '音階' },
+]
+value = 3528
+measured = false
+note = '1音階のモーラ数も `REQ-KV4AR5` の値'
+
+[[derived]]
+name = '読み上げ時間の下限'
+unit = '秒'
+op = 'product'
+inputs = [
+  { ref = '総行数' },
+  { name = '1行の秒数', value = 12.0, unit = '秒/行' },
+]
+value = 11232
+measured = false
+note = '1行 12.0 秒は6モーラ以下の値で、実測ではない（`REQ-859NB4`）。 6モーラを超えた分を含まないので下限になる'
+
+[[derived]]
+name = '収録にかかる時間'
+unit = '秒'
+op = 'product'
+inputs = [
+  { ref = '読み上げ時間の下限' },
+  { name = '息継ぎ、録り直し、確認で延びる割合', unit = '倍' },
+]
+measured = false
+note = '延びる割合を測っていない'
+
+[[derived]]
+name = '保存するテイクの数'
+unit = 'テイク'
+op = 'product'
+inputs = [
+  { ref = '総行数' },
+  { name = '録り直しの割合', unit = 'テイク/行' },
+]
+measured = false
+note = '録り直しの割合を測っていない'
+
+[[derived]]
+name = 'oto エントリの数'
+unit = 'エントリ'
+op = 'product'
+inputs = [
+  { ref = '総モーラ数' },
+  { name = '1モーラあたりのエントリ', unit = 'エントリ/モーラ' },
+]
+measured = false
+note = '1モーラあたりのエントリを数えていない'
+
+[[derived]]
+name = 'プロジェクトの容量'
+unit = 'MB'
+op = 'product'
+inputs = [
+  { ref = '保存するテイクの数' },
+  { name = '1テイクの大きさ（マスター、配布用、周波数表）', unit = 'MB/テイク' },
+]
+measured = false
+note = 'テイクの数が決まらないと出せない'
