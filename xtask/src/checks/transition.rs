@@ -2,8 +2,8 @@
 //!
 //! 切り替え（`DEC-PLT-058`: 置き場所の移動、ID の付け直し、技術要件の分割）は機械の書き換えで、
 //! 記録の意味を1つも変えない。 そのため切り替えの PR では、置き場所と ID だけを読み替えて、
-//! 記録・仕様・引用が前の版と同じかを確かめる。 ふだんの PR では記録を消してよく
-//! （`DEC-PLT-068`）、消えた ID を1行で知らせる。
+//! 記録・仕様・引用が前の版と同じかを確かめる。 ふだんの PR では消えた ID を1行で知らせる。
+//! 記録を消してよいのは ID を付け直したあとで、それまでは削除も落とす（`DEC-PLT-068`）。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -11,7 +11,8 @@ use std::path::Path;
 use crate::diagnostic::{Location, Report, Severity};
 use crate::knowledge::{
     Entry, ID_POLICY_FILE, IdForms, Renames, ScanScope, UNREADABLE, fsl_sites_view, id_tokens,
-    is_renumbered, keeps_legacy_samples, load_view, scanned_files, squash, str_of,
+    is_renumbered, is_requirement, keeps_legacy_samples, list_of, load_view, scanned_files, squash,
+    str_of, with_schema,
 };
 use crate::repo::{
     META_DIR, MOVED_SPEC_DIR, RENAMES_PATH, RepoView, SPEC_DIR, ViewError, spec_dir,
@@ -110,7 +111,7 @@ fn flatten_paths(text: &str) -> String {
 }
 
 /// 切り替えの PR なら、記録・中身・引用を突き合わせて `true` を返す。 ふだんの PR なら、消えた ID を
-/// 知らせて `false` を返す。
+/// 見て `false` を返す。
 ///
 /// `replaced` は、別の検査が「ID が変わった」と報告した記録。 二重に出さない。
 pub(crate) fn check_transition(
@@ -197,8 +198,9 @@ pub(crate) fn check_transition(
     true
 }
 
-/// ふだんの PR。 どの種類の記録も消してよい（`DEC-PLT-068`）。 消えた ID を知らせるだけにする。
-/// 残った引用は、欄の行き先の検査と `check-references` が落とす。
+/// ふだんの PR。 消えた ID を知らせる。 付け直したあとの版では、記録を消してよく、残った引用だけを
+/// 欄の行き先の検査と `check-references` が落とす。 付け直す前の版では、記録の削除そのものも
+/// 落とす（[`refuse_removal`]）。
 fn note_removed(
     old: &Version<'_>,
     new: &Version<'_>,
@@ -212,11 +214,49 @@ fn note_removed(
         .filter(|id| !now.contains_key(*id) && !replaced.contains(*id))
         .map(String::as_str)
         .collect();
+    if !old.is_renumbered(was) {
+        refuse_removal(old, new, was, &gone, rep);
+    }
     gone.extend(old.fsl.difference(&new.fsl).map(String::as_str));
     if !gone.is_empty() {
         rep.note_code(
             "meta.record-removed",
             format!("基準から消えた ID {} 件: {}", gone.len(), gone.join(", ")),
+        );
+    }
+}
+
+/// ID を付け直すまでは、判断・問い・調査・仮説・技術要件の記録を消させない（`DEC-PLT-068`）。
+/// 番号が使い回されるうえ、この形の版には、残った引用を検査が見ない場所がある。
+fn refuse_removal(
+    old: &Version<'_>,
+    new: &Version<'_>,
+    was: &BTreeMap<String, Item<'_>>,
+    gone: &[&str],
+    rep: &mut Report,
+) {
+    let removed: BTreeSet<String> = with_schema(&new.entries, "decision")
+        .flat_map(|e| list_of(&e.table, "removes_requirements"))
+        .collect();
+    for &id in gone {
+        let item = &was[id];
+        let how = match item.schema {
+            // `removes_requirements` で取り除けるのは技術要件だけ。 判断や問いを書いても消せない。
+            schema if is_requirement(schema) => {
+                if removed.contains(id) {
+                    continue;
+                }
+                " 取り除くなら、その判断の removes_requirements に書く"
+            }
+            "decision" | "question" | "evidence" | "design-hypothesis" => "",
+            _ => continue,
+        };
+        rep.error_code(
+            "meta.record-lost",
+            format!(
+                "{}: `{id}` が消えた。 ID を付け直すまでは消さない（`DEC-PLT-068`）。{how}",
+                old.rel(item.path)
+            ),
         );
     }
 }
