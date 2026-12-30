@@ -18,7 +18,7 @@ M2 と M4 を実装中。 録音 → テイク確定 → 試唱 → 配布パッ
 
 `docs/` の各文書は [README.md](README.md) が一覧している。`docs/product-vision.md` は確定している方針で、ここに反することはしない。
 
-**アーキテクチャを移行中。** 境界は `DEC-PLT-034`、consumer への契約は `DEC-PLT-035`〜`037`、失敗の分類は `DEC-PLT-038`、テストの判定は `DEC-PLT-039` が決めた。進め方は [docs/reports/architecture/03-task-dag.md](docs/reports/architecture/03-task-dag.md)。コードはまだ旧構成（`koeru-core` / `koeru-package` / `koeru-app` と tauri-specta）のところが多い。下の「移行中」と書いた行は、今のコードの事実と、新しく足すときの規則を分けて書いてある。
+**アーキテクチャを移行中。** 境界は `DEC-PLT-034`、consumer への契約は `DEC-PLT-035`、`DEC-PLT-036`、`DEC-PLT-037`、失敗の分類は `DEC-PLT-038`、テストの判定は `DEC-PLT-039` が決めた。進め方は [docs/reports/architecture/03-task-dag.md](docs/reports/architecture/03-task-dag.md)。コードはまだ旧構成（`koeru-core` / `koeru-package` / `koeru-app` と tauri-specta）のところが多い。下の「移行中」と書いた行は、今のコードの事実と、新しく足すときの規則を分けて書いてある。
 
 技術的なことは `docs/` には無い。 ID の住所は次のとおり。
 
@@ -145,7 +145,7 @@ WebView 側、アプリの起動、仕様側（`fslc` / `cargo xtask`）も `ver
 ## 実装で押さえておくこと
 
 - 実装は Rust + Tauri。 単一のネイティブアプリ、PC 前提。処理はローカル完結で、声をサーバへ送らない
-- 音声 I/O は各 OS の API を直接叩く（`DEC-REC-001`）。必要なのは OS 側の音声加工を無効化する経路（排他モード、または共有モード＋ RAW ストリーム要求）へ到達できることで、`cpal` はそのどちらにも降りられない。抽象レイヤも採らない。 TR-REC-08〜12 が要求する制御をどの抽象も出さず、省けるのはデバイス列挙とコールバックの配管だけだった。束ねるのは windows-rs / coreaudio-rs / pipewire-rs
+- 音声 I/O は各 OS の API を直接叩く（`DEC-REC-001`）。必要なのは OS 側の音声加工を無効化する経路（排他モード、または共有モード＋ RAW ストリーム要求）へ到達できることで、`cpal` はそのどちらにも降りられない。抽象レイヤも採らない。 TR-REC-08、TR-REC-09、TR-REC-10、TR-REC-11、TR-REC-12 が要求する制御をどの抽象も出さず、省けるのはデバイス列挙とコールバックの配管だけだった。束ねるのは windows-rs / coreaudio-rs / pipewire-rs
 - アライナは MFA の日本語音響モデルを Kaldi 経由で叩く（`DEC-ALN-008`）。Python は要らない。 OpenFst も引かない——`OPENFST_VER=10800` を定義し、`hmm/transition-model.h` が引く `fst/fst-decl.h` に空スタブを置けば、推論に要る8モジュールは通る（`EVID-ALN-001`）
 - **MFA のモデルは 16kHz 前提。** KOERU のマスターは 44100 Hz なので、アライメントの入口でダウンサンプルが要る。**特徴は LDA+MLLT の 40 次で、`meta.json` の `uses_splices` / `uses_deltas` は当てにならない**（バイナリを読んで確かめた）
 - MFCC の dither は 0 にしてある。 `meta.json` は 1 だが、乱数を足すので `TR-ALN-29` の「ビット単位で同一」と両立しない。戻さないこと

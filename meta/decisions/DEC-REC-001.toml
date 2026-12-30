@@ -20,7 +20,7 @@ cpal はそのどちらにも到達できない。 排他モードに未対応�
 バックエンド固有の制御も露出していない。
 
 miniaudio を経由する理由が薄い。 TR-REC-39(e) が「ネイティブハンドルへ公開 API から
-到達できる」ことを要求しており、その先の TR-REC-08〜12 が要求するのは、
+到達できる」ことを要求しており、その先の TR-REC-08、TR-REC-09、TR-REC-10、TR-REC-11、TR-REC-12 が要求するのは、
 `IAudioEffectsManager` / `GetAudioEffects`、`IAudioClient2::SetClientProperties`、
 `AVCaptureDevice.activeMicrophoneMode`、PipeWire のノード選択と `node.latency` 指定。
 どれも抽象レイヤが出すものではない。 miniaudio が省いてくれるのはデバイス列挙と

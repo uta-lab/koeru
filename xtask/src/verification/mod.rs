@@ -262,6 +262,16 @@ pub(crate) fn findings(snapshot: &KnowledgeSnapshot) -> Vec<Finding> {
                 }),
             }
         }
+        // 反証は資格を問わない。 実在だけを見る。
+        for id in &h.contradicting {
+            if facts.observation(id).is_none() {
+                out.push(Finding::UnknownEvidence {
+                    hypothesis: h.id.clone(),
+                    evidence: id.clone(),
+                    place: h.place.clone(),
+                });
+            }
+        }
         // 調査の側から評価すると言っているもの。 仮説が反証側に挙げた調査は、支持ではない。
         for e in &facts.evidence {
             if e.assesses.contains(&h.id) && !h.contradicting.contains(&e.id) {

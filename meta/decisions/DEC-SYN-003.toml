@@ -41,7 +41,7 @@ affects_requirements = [
   'TR-SYN-35',
   'TR-SYN-36',
 ]
-# Q-SYN-004（外部 phonemizer の接続機構）は DEC-SYN-010 で閉じた。
+# 外部 phonemizer の接続機構の論点は、DEC-SYN-010 で閉じた。
 affects_decisions = [
   'DEC-PLT-011',
   'DEC-SYN-010',

@@ -913,7 +913,7 @@ decided_by = 'DEC-RCL-010'
 domains = [
   'reclist',
 ]
-note = '''支えていた TR-RCL-14 を DEC-RCL-010 で落とした。 辞書を同梱する理由が無くなった。
+note = '''支えていた歌詞の g2p の技術要件を DEC-RCL-010 で落とした。 辞書を同梱する理由が無くなった。
 席は残す——要る場面が来たときに、下調べからやり直さないため。展開で約 20MB。'''
 
 [[component]]
@@ -953,7 +953,7 @@ decided_by = 'DEC-RCL-010'
 domains = [
   'reclist',
 ]
-note = '支えていた TR-RCL-14 を DEC-RCL-010 で落とした。 IPADIC で約 50MB。'
+note = '支えていた歌詞の g2p の技術要件を DEC-RCL-010 で落とした。 IPADIC で約 50MB。'
 
 [[component]]
 id = 'CMP-068'

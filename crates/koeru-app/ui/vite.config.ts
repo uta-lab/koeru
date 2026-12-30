@@ -52,7 +52,7 @@ const config = defineConfig({
     ],
     /*
      * react と jsx-a11y は oxlint の既定でオフ。**入れる。**
-     * このリポジトリは a11y を `TR-PLT-25` / `28` / `29` で要求しているので、
+     * このリポジトリは a11y を `TR-PLT-25` / `TR-PLT-28` / `TR-PLT-29` で要求しているので、
      * 手で見るものにしておく理由が無い。
      */
     plugins: ["typescript", "react", "jsx-a11y", "import", "promise"],
