@@ -124,7 +124,7 @@ WebView ごと止まる。
 テイクの確定は数秒かかるので、こうなっている。
 
 ```rust
-// 既にあるコマンドの属性と署名（`commands.rs`）。
+// 既にあるコマンド（`commands.rs`）。 bindings を作る属性は省いてある。
 #[tauri::command(async)]
 pub fn finish_take(state: State<'_, AppState>) -> Result<TakeView> {
 ```
