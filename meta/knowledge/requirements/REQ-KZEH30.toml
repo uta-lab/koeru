@@ -39,7 +39,7 @@ name = 'アライナのモデルと推論'
 value = 160
 measured = false
 note = '''MFA の `final.alimdl` と `final.mdl` を両方常駐させる枠（`DEC-5G2CEN`）。 2つで 95.8MiB を占め、
-残りのファイルは合わせて約 0.4MiB。 1つずつ読めば枠は小さくできるが、テイクごとに 47.9MiB を読み直すことになる'''
+残りのファイルは合わせて約 0.4MiB（`DEC-5RKQW3`）。 1つずつ読めば枠は小さくできるが、テイクごとに 47.9MiB を読み直すことになる'''
 
 [[allocations]]
 name = '解析結果の LRU'
