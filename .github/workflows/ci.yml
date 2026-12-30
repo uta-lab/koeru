@@ -123,10 +123,11 @@ jobs:
       - run: cargo xtask test-receipt
       # 仕様が拒む手を、実装も拒むか（`DEC-3Q4MW2`）。 上の段の試験と同じアダプタを
       # `fslc drive` に載せる。 組み方を上の段と揃えて、依存を組み直さない。
+      # 仕様を指さなければ、つないだものをすべて走らせる。
       - name: fslc drive
         run: |
           cargo build --workspace --all-features --bin koeru-conformance
-          target/debug/koeru-conformance drive project-lifecycle
+          target/debug/koeru-conformance drive
       # 「書いていない OS の席」を macOS で強制して組む。 Linux では自然に選ばれるが、
       # `target_os = "macos"` の下で cfg を書き忘れると、ここでしか分からない。**一度やった。**
       # 試験は走らせない。 席の振る舞いは ubuntu と Windows が見ていて、ここでしか
