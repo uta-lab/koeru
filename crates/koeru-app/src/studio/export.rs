@@ -1,0 +1,248 @@
+//! 書き出し。手前の関門、配布に出す値、書き出しと履歴、書き出したものを見せる。
+
+use koeru_core::project::Method;
+use koeru_failure::Class;
+
+use super::{Preflight, Studio, refused_package_settings};
+use crate::error::{AppError, Result};
+use crate::packaging;
+
+impl Studio {
+    /// 採用している素材が変わったので、書き出しの単位を1つ進める（`TR-PKG-44`）。
+    ///
+    /// `exported` を下ろす。 **下ろさないと、一度書き出したあとは何も触れない**
+    /// ——`ReviewQueue` の書き出し済みは終端で、確認も編集も録り直しも
+    /// `AlreadyExported` で断られる。録り足したものを書き出す経路も無くなる。
+    ///
+    /// モードと上限超過は動かさない。 まとめて確認へ移った人を、
+    /// テイクを1つ録るたびに1件ずつの確認へ戻すことになる。
+    pub(super) fn start_new_export_generation(&mut self) -> Result<()> {
+        let open = self.opened_mut()?;
+        let mut s = open.writer()?.review_state()?;
+        if !s.exported {
+            return Ok(());
+        }
+        s.exported = false;
+        open.writer()?.put_review_state(&s)?;
+        Ok(())
+    }
+
+    /// ファイル名を NFC に揃える（`TR-REC-32`）。
+    ///
+    /// macOS はファイル作成後の名前を分解形で返すことがある。
+    /// 揃えないと、同じ「が」が別の文字列として台帳と食い違う。
+    /// 書き出しの直前にも通す。 分解形のまま配ると、受け手の環境で見つからない。
+    ///
+    /// 返るのは直した数。
+    #[tracing::instrument(skip(self))]
+    pub fn normalize_file_names(&mut self) -> Result<usize> {
+        let dir = self.opened()?.dir().audio_dir();
+        Ok(koeru_core::text::normalize_names_to_nfc(&dir)?)
+    }
+
+    /// NFC でない名前が残っていないか（`TR-REC-32`）。
+    ///
+    /// 書き出しの関門。 残っていたら書き出さない。
+    #[tracing::instrument(skip(self))]
+    pub fn non_nfc_names(&mut self) -> Result<Vec<String>> {
+        let dir = self.opened()?.dir().audio_dir();
+        Ok(koeru_core::text::find_non_nfc_names(&dir)?)
+    }
+
+    /// 書き出す前の関門（`TR-REC-16`, `TR-REC-32`）。
+    ///
+    /// 収録中の判定ではない。 ここでだけ、壊れた成果物が完成へ到達する経路を塞ぐ。
+    #[tracing::instrument(skip(self))]
+    pub fn preflight(&mut self) -> Result<Preflight> {
+        // 名前は先に直す。 直せるものを関門で止めない。
+        let renamed = self.normalize_file_names()?;
+        let non_nfc = self.non_nfc_names()?;
+        let clipped = self.writer()?.clipped_adopted_takes()?;
+        Ok(Preflight {
+            renamed_to_nfc: renamed,
+            non_nfc_names: non_nfc,
+            clipped_takes: clipped
+                .into_iter()
+                .map(|(row_id, _, runs)| (row_id, runs))
+                .collect(),
+        })
+    }
+
+    /// 配布に出す値を読む（`PROFILE-M4`）。
+    ///
+    /// まだ決めていなければ既定値。 表示名から作った配布名が入っている
+    /// （`DEC-PKG-008`）ので、画面は空欄から始めなくてよい。
+    #[tracing::instrument(skip(self))]
+    pub fn package_settings(&mut self) -> Result<koeru_core::db::Distribution> {
+        let manifest = self.opened()?.dir().read_manifest()?;
+        packaging::settings(&mut *self.writer()?, &manifest)
+    }
+
+    /// 配布に出す値を保存する（`PROFILE-M4`）。
+    #[tracing::instrument(skip(self, d))]
+    pub fn set_package_settings(&mut self, d: &koeru_core::db::Distribution) -> Result<()> {
+        packaging::check_settings(d)?;
+        let mut ledger = self.writer()?;
+        // フォルダ名と下書きの版は配布物ごとの値（`DEC-PKG-018`）。 配布物が1つだった頃の画面は
+        // これを音源の設定として読み書きするので、先頭の配布物へ書く。 断られたら何も書かない。
+        if let Some(first) = ledger.distributions()?.into_iter().next() {
+            let version = d.version.as_deref().filter(|v| !v.is_empty());
+            let change = koeru_core::db::shelf::DistributionRevision {
+                archive_name: Some(&d.distribution_name),
+                draft_version: version,
+                clear_draft_version: version.is_none(),
+                ..Default::default()
+            };
+            if let Err(refusal) = ledger.revise_distribution(first.id, &change)? {
+                return Err(refused_package_settings(refusal));
+            }
+        }
+        ledger.set_distribution(d)?;
+        Ok(())
+    }
+
+    /// いま書き出せるか（`TR-PKG-49`, `TR-PKG-51`）。
+    #[tracing::instrument(skip(self))]
+    pub fn package_state(&mut self) -> Result<packaging::PackageState> {
+        let dir = self.opened()?.dir().clone();
+        let manifest = dir.read_manifest()?;
+        let gates = self.package_gates()?;
+        let rules = self.current_rules()?;
+        packaging::state(&dir, &mut *self.writer()?, &rules, &manifest, gates)
+    }
+
+    /// 書き出しの手前にある、配布物の外の関門（`INV-ALN-003`）。
+    ///
+    /// **読むだけ。** `ensure_otos_ready` の検証は値を直すので、状態を
+    /// 引くだけのつもりで呼ばれるものが台帳を書き換えてはいけない。
+    /// 直しの結果はキューに残る（直せない違反は `Blocked` になる）ので、
+    /// ここで読む `all_confirmed` が一度直したあとの姿を映す。
+    ///
+    /// 素材の名前はここで見ない（`TR-REC-32`）。 判定するには先に直しを
+    /// 走らせる必要があり、`preflight` がそれを持っている。**同じことを
+    /// 2箇所で判定すると、どちらが先に走ったかで答えが変わる。**
+    #[tracing::instrument(skip(self))]
+    fn package_gates(&mut self) -> Result<packaging::Gates> {
+        let missing = self.writer()?.adopted_rows_without_oto()?;
+        let conflicting = self.writer()?.adopted_conflicting_aliases()?;
+        let confirmed = self.opened()?.review.all_confirmed();
+        Ok(packaging::Gates {
+            otos_ready: confirmed && missing.is_empty() && conflicting.is_empty(),
+        })
+    }
+
+    /// 配布物に入るファイルの一覧（`TR-PKG-28` の同梱物）。
+    #[tracing::instrument(skip(self))]
+    pub fn package_contents(&mut self) -> Result<Vec<(String, u64)>> {
+        let dir = self.opened()?.dir().clone();
+        let manifest = dir.read_manifest()?;
+        let rules = self.current_rules()?;
+        packaging::preview(&dir, &mut *self.writer()?, &rules, &manifest)
+    }
+
+    /// 書き出す（`REQ-PKG-105`, `REQ-PKG-106`）。
+    ///
+    /// 先に `TR-REC-32` の関門を通す。 素材の名前が受け手の環境で
+    /// 見つからなくなる状態のまま包まない。
+    ///
+    /// 版の札は受け取らない。 配布に出す値として保存してあるものを使う
+    /// （`TR-PKG-44`）——**2箇所で打たせると、配布物と履歴で違う値になる。**
+    #[tracing::instrument(skip(self))]
+    pub fn export_package(&mut self) -> Result<packaging::Exported> {
+        // 先頭の配布物を、その下書きの番号で（`DEC-PKG-018`）。 配布物と版を選ぶ口は
+        // `export_distribution`。
+        let target = self.first_target()?;
+        self.export_package_to(&target)
+    }
+
+    /// 下位方式へ書き出す（`TR-PKG-23`, `TR-PKG-24`, `TR-PKG-25`）。
+    ///
+    /// 独立した音源ルート・独立した ZIP になる。 元の書き出しと同じ関門を
+    /// 通す——名前も確認も、方式を変えても緩まない。
+    ///
+    /// **5値は対象方式の規約プリセットで作り直す**（`TR-ALN-34`）。
+    /// 流用すると、語頭の子音区間を持ったままの oto が単独音として配られる。
+    ///
+    /// # Errors
+    ///
+    /// 確認が残っている、名前が使えない、被覆が満ちていない、
+    /// 検証に通らない、包めない。
+    #[tracing::instrument(skip(self), fields(method = method.as_str()))]
+    pub fn export_downgrade(&mut self, method: Method) -> Result<packaging::Exported> {
+        let target = self.first_target()?;
+        self.export_downgrade_to(method, &target)
+    }
+
+    /// 書き出したものを、OS のファイルマネージャで見せる（`TR-PKG-45`）。
+    ///
+    /// **利用者にフォルダ操作を要求しないが、到達経路は残す。**
+    /// 作れるのに手が届かないと、配り物として成立しない。
+    ///
+    /// 画面へパスを渡さない（`TR-PKG-45`）。 受け取るのは連番で、
+    /// 在り処は台帳から引く。渡すと、通常モードの画面にパスが出る経路ができる。
+    ///
+    /// # Errors
+    ///
+    /// その連番の記録が無い、ファイルが消えている、開けない。
+    #[tracing::instrument(skip(self), fields(seq))]
+    pub fn reveal_release(&mut self, seq: i32) -> Result<()> {
+        let dir = self.opened()?.dir().exports_dir();
+        let release = self
+            .writer()?
+            .releases()?
+            .into_iter()
+            .find(|r| r.seq == seq)
+            .ok_or_else(|| {
+                AppError::new(
+                    "package.unknown_release",
+                    Class::Conflict,
+                    "その書き出しの記録が無い",
+                )
+            })?;
+
+        let path = dir.join(&release.archive_name);
+        if !path.is_file() {
+            // 本人が配り物を動かした・消したこともありうる。記録を直さず、無いと伝える。
+            return Err(AppError::new(
+                "package.archive_missing",
+                Class::Rejected,
+                "その配り物が見つからない",
+            ));
+        }
+        // OS の失敗の中身はパスを含みうるので捨てる。
+        tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|_| {
+            AppError::new(
+                "package.reveal_failed",
+                Class::Unsupported,
+                "配り物の置き場所を開けない",
+            )
+        })
+    }
+
+    /// 開いている音源のフォルダを、OS のファイルマネージャで見せる（`TR-PKG-45`）。
+    ///
+    /// 画面へパスを渡さない。 在り処は開いている音源から引く。 見せるだけで、
+    /// フォルダの中身は読まない。
+    ///
+    /// # Errors
+    ///
+    /// プロジェクトを開いていない、OS が開けない。
+    #[tracing::instrument(skip(self))]
+    pub fn reveal_project(&self) -> Result<()> {
+        let root = self.opened()?.dir().root().to_path_buf();
+        // OS の失敗の中身はパスを含みうるので捨てる。
+        tauri_plugin_opener::reveal_item_in_dir(&root).map_err(|_| {
+            AppError::new(
+                "project.reveal_failed",
+                Class::Unsupported,
+                "音源のフォルダを開けない",
+            )
+        })
+    }
+
+    /// 書き出しの履歴（`TR-PKG-44`）。古い順。
+    #[tracing::instrument(skip(self))]
+    pub fn releases(&mut self) -> Result<Vec<koeru_core::release::Release>> {
+        Ok(self.writer()?.releases()?)
+    }
+}
