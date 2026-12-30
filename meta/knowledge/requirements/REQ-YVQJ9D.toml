@@ -1,6 +1,6 @@
 schema = 'requirement'
 id = 'REQ-YVQJ9D'
-title = '合成コアの推移的依存のライセンス台帳'
+title = '合成コアの推移的依存のライセンスを、検査か記録で確かめる'
 confidence = 'Fact'
 depends_on = [
   'REQ-MC94YV',
