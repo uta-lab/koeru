@@ -612,10 +612,17 @@ fn 実在する_meta_で検査は0件() {
 
 // ## Probe の形
 
-/// `targets` が edge になり、調査の `assesses` が edge になる。 実行の契約は任意。
+/// `targets` と `workloads` が edge になり、調査の `assesses` が edge になる。 実行の契約は任意。
 #[test]
 fn probe_の_targets_と調査の_assesses_は_edge_になる() {
     let fx = Fx::new()
+        .put(
+            "meta/verification/workloads/voice-list-uneven-coverage.toml",
+            "schema = 'workload'\nid = 'workload:voice-list-uneven-coverage'\n\
+             title = '一覧'\nscope = '録った数が揃っていない一覧'\n\n\
+             [[derived]]\nname = '件数'\nunit = '件'\nop = 'product'\n\
+             inputs = [{ name = '音源の数', value = 5, unit = '件' }]\nvalue = 5\n",
+        )
         .hyp(H_COMPREHENSION, "semantic-comprehension", &[], &[])
         .probe(
             "PROBE-P00001",
@@ -633,17 +640,24 @@ fn probe_の_targets_と調査の_assesses_は_edge_になる() {
     let design = Design::load(&fx.view());
     assert_eq!(design.audit(), Vec::new());
     let graph = design.graph();
-    let hyp = NodeKey::Object(H_COMPREHENSION.parse::<Id>().expect("ID"));
-    for (name, from) in [("targets", "PROBE-P00001"), ("assesses", "EVID-E00001")] {
-        let from = NodeKey::Object(from.parse::<Id>().expect("ID"));
+    let key = |raw: &str| NodeKey::Object(raw.parse::<Id>().expect("ID"));
+    let hyp = key(H_COMPREHENSION);
+    let workload = key("workload:voice-list-uneven-coverage");
+    for (name, from, to) in [
+        ("targets", "PROBE-P00001", &hyp),
+        ("assesses", "EVID-E00001", &hyp),
+        ("runs_with", "PROBE-P00001", &workload),
+    ] {
+        let from = key(from);
         assert!(
             graph
                 .all_relations()
-                .any(|r| r.name == name && r.from == from && r.to == hyp),
+                .any(|r| r.name == name && r.from == from && &r.to == to),
             "{name}"
         );
     }
     assert_eq!(graph.node(&hyp).map(|n| n.kind), Some("hypothesis"));
+    assert_eq!(graph.node(&workload).map(|n| n.kind), Some("workload"));
 }
 
 #[test]

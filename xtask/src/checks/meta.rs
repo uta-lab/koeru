@@ -583,8 +583,9 @@ mod tests {
                 None,
                 "PROBE-X00001",
             ),
+            "workload" => ("verification/workloads/fix.toml", None, "workload:fix"),
             // ファイルを持たないか、記録の ID を引かない。
-            "formal-contract" | "evidence-capability" | "workload" => return None,
+            "formal-contract" | "evidence-capability" => return None,
             other => panic!("schema `{other}` の置き場所を、この試験に足す"),
         };
         let item = item.map_or_else(String::new, |key| format!("\n[[{key}]]\n"));
