@@ -19,7 +19,6 @@ use crate::knowledge::{
 const CHECKED_ELSEWHERE: &[&str] = &[
     "depends_on",
     "formalized_as",
-    "superseded_by",
     "contracts",
     // `verification` が見る。
     "supporting_evidence",

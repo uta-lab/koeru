@@ -539,6 +539,21 @@ mod tests {
     /// 実体の無い ID。 例示のために空けてあるものを使う。
     const MISSING: &str = "Q-X00099";
 
+    /// 行き先が無いことを言う code。 status の食い違いなど、ほかの理由で同じ ID を名指す誤りは
+    /// 数えない。
+    const UNKNOWN_TARGET_CODES: &[&str] = &[
+        "meta.unknown-target",
+        "meta.unknown-depends-on",
+        "meta.unknown-formalized-as",
+        "meta.unknown-reference",
+        "meta.unknown-requirement-reference",
+        "meta.unknown-fsl-reference",
+        "meta.suite-unknown-contract",
+        "meta.component-unknown-decision",
+        "verification.unknown-evidence",
+        "verification.unknown-hypothesis",
+    ];
+
     /// ID を書く欄か。 `Role` が関係でなくても ID を書く欄は、ここに挙げる。
     fn holds_ids(schema: &str, field: &Field) -> bool {
         !matches!(field.role, Role::Data)
@@ -617,11 +632,11 @@ mod tests {
                 };
                 let mut rep = Report::default();
                 check_meta(&ctx, &mut rep);
-                if !rep
-                    .diagnostics()
-                    .iter()
-                    .any(|d| d.severity == Severity::Error && d.message.contains(MISSING))
-                {
+                if !rep.diagnostics().iter().any(|d| {
+                    d.severity == Severity::Error
+                        && UNKNOWN_TARGET_CODES.contains(&d.code)
+                        && d.message.contains(MISSING)
+                }) {
                     passed.push(format!("{}.{}", spec.schema, field.name));
                 }
             }
