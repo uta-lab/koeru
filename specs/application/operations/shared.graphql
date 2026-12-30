@@ -34,4 +34,5 @@ fragment VoiceRings_VoiceSummary on VoiceSummary {
     chroma
     lightness
   }
+  imageColor
 }

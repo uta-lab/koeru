@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import type { VoiceView } from "~/lib/ipc";
+import type { VoiceView, ImageColor as WireImageColor } from "~/lib/ipc";
 
 /*
  * 声の色を、面ごとに組み立てて CSS へ渡す（`DEC-PLT-027`）。
@@ -21,55 +21,43 @@ import type { VoiceView } from "~/lib/ipc";
  * 以前は全色相で一律の上限（明 0.072 / 暗 0.10）だった。 いちばん狭い色相
  * （210 度付近）に合わせた値なので、そこは正しい——**明るい面では
  * それが灰色に見える彩度で、6音源を並べても色の違いがほとんど読めなかった**
- * （`EVID-PLT-002`）。色相ごとの上限にすると、150 度は 0.12、318 度は 0.19 まで
- * 出せる。コントラストは全域で 5:1 を超えたままなので、余裕はここにあった。
+ * （`EVID-PLT-002`）。
+ *
+ * 彩度の下端も上限への比で持つ（`DEC-PLT-069`）。 絶対値で持っていたときは、
+ * 位置が低い声だけ灰色へ寄り、イメージカラーの隣でくすんで見えた。
  *
  * # 両方の面ぶんを渡す
  *
  * `theme.js` はクラスを付け替えるだけなので、片方だけ焼き込むと切り替えに
- * 追従しない。明暗2つの色を変数として渡し、どちらを使うかは `globals.css` が選ぶ
- * （環は `.dark`、`voice` の役割は `light-dark()`）。
+ * 追従しない。明暗2つの色を変数として渡し、どちらを使うかは `globals.css` が
+ * `light-dark()` で選ぶ。
  *
- * # 色が無いときは変数を置かない
+ * # 色が無いときは打ち消す
  *
  * まだ1つも録れていない音源に声は無い。 そのとき環は1本も描かれないので、
  * 色を決める必要も無い。既定値で塗ると「灰色の声」という状態を作ってしまう。
  *
  * # 本人が選んだイメージカラーが勝つ
  *
- * 11色の対応は `DEC-PLT-062`。 段 11 を Radix から引くだけなので、明暗は
- * Radix の `.dark` がそのまま選ぶ。どちらの帯も通らない。
+ * 11色の対応は `DEC-PLT-069`。 値は `globals.css` が明暗2つで持ち、帯は通らない。
  */
 
-/** 明度と彩度の幅。 */
-type Band = { lightnessLo: number; lightnessHi: number; chromaLo: number };
+/** 明度の幅。 */
+type Band = { lightnessLo: number; lightnessHi: number };
 
 /**
- * 環の帯。面ごとの明度と彩度の幅。
+ * 面ごとの明度の幅。
  *
- * 明度は実測で選んだ。 段 1〜3 のどの面に載せても 3:1 を満たす帯
- * （`TR-PLT-28` の非テキスト）。測っているのは `styles/palette.story.tsx`。
- *
- * 彩度の下端だけ絶対値で持つ。 上端は色相ごとに [`maxChroma`] から出す。
+ * イメージカラーの11色と並べて同じ強さに見え、同じ色で環も塗りも字も描ける幅
+ * （`DEC-PLT-069`）。 `surface-2` までの面に字として載せても、`voice-ink` を
+ * 載せても 4.5:1 に届く。測っているのは `styles/palette.story.tsx`。
  */
-const SURFACES = {
-  light: { lightnessLo: 0.42, lightnessHi: 0.58, chromaLo: 0.04 },
-  dark: { lightnessLo: 0.62, lightnessHi: 0.8, chromaLo: 0.05 },
+const BANDS = {
+  light: { lightnessLo: 0.42, lightnessHi: 0.5 },
+  dark: { lightnessLo: 0.7, lightnessHi: 0.86 },
 } as const satisfies Record<string, Band>;
 
-/**
- * 字を載せる塗りの帯。 主ボタンの塗りは環と別の帯を持つ（`DEC-PLT-062`）。
- *
- * 環の帯のままだと、`voice-ink` の字が 4.5:1 に届かない。 明るい面では上端の
- * 明るい色、暗い面では下端の紫で割る。 色相と、帯の中の位置は環と同じものを使う。
- * 測っているのは `styles/palette.story.tsx`。
- */
-const FILLS = {
-  light: { lightnessLo: 0.42, lightnessHi: 0.52, chromaLo: 0.04 },
-  dark: { lightnessLo: 0.66, lightnessHi: 0.8, chromaLo: 0.05 },
-} as const satisfies Record<string, Band>;
-
-/** 本人が選べるイメージカラー。 Radix の色相の名前で持つ。 */
+/** 本人が選べるイメージカラー。 台帳と SDL の綴りの小文字で、色相の名前で持つ。 */
 export const IMAGE_COLORS = [
   "lime",
   "green",
@@ -87,12 +75,38 @@ export const IMAGE_COLORS = [
 export type ImageColor = (typeof IMAGE_COLORS)[number];
 
 /**
- * sRGB に収まる最大の彩度に対して、どこまで使うか。
+ * Rust から届く綴り（SDL の列挙の値、`"TEAL"`）を、色相の名前へ直す。
+ * 知らない綴りは選んでいないとして読む——声から作る色で塗れば、塗りは消えない。
+ */
+export const imageColorFromWire = (wire: WireImageColor | null): ImageColor | null =>
+  IMAGE_COLORS.find((c) => c.toUpperCase() === wire) ?? null;
+
+/** 色相の名前を、Rust へ渡す綴りへ直す。 */
+export const imageColorToWire = (color: ImageColor | null): WireImageColor | null =>
+  color === null ? null : (color.toUpperCase() as Uppercase<ImageColor>);
+
+/** 11色の名前（`DEC-PLT-069` の表）。 色だけで言わない（`TR-PLT-28`）。 */
+export const IMAGE_COLOR_NAMES: Record<ImageColor, string> = {
+  lime: "グリーン",
+  green: "エメラルド",
+  teal: "ティール",
+  cyan: "シアン",
+  sky: "スカイ",
+  blue: "ブルー",
+  indigo: "インディゴ",
+  violet: "バイオレット",
+  purple: "パープル",
+  plum: "マゼンタ",
+  pink: "ピンク",
+};
+
+/**
+ * sRGB に収まる最大の彩度に対して、どこからどこまで使うか。
  *
- * 端まで使わない。 ブラウザの丸めと、面の合成で端を越えると
+ * 上は端まで使わない。 ブラウザの丸めと、面の合成で端を越えると
  * 画面で潰れ、**声ごとの差がそこで消える**。
  */
-const GAMUT_MARGIN = 0.9;
+const CHROMA_SHARE = { lo: 0.75, hi: 0.97 } as const;
 
 /** 彩度の探索範囲の上端。OKLCH でここより外に sRGB は無い。 */
 const CHROMA_CEILING = 0.4;
@@ -138,32 +152,34 @@ const maxChroma = (lightness: number, hue: number): number => {
 
 /** 帯1つぶんの色を組み立てる。 */
 const colorOn = (band: Band, color: VoiceView): string => {
-  const { lightnessLo, lightnessHi, chromaLo } = band;
+  const { lightnessLo, lightnessHi } = band;
   const lightness = lightnessLo + (lightnessHi - lightnessLo) * color.lightness;
-  // 下端を割らない。 いちばん狭い色相では、上限が下端より低くなりうる。
-  const chromaHi = Math.max(chromaLo, maxChroma(lightness, color.hue) * GAMUT_MARGIN);
-  const chroma = chromaLo + (chromaHi - chromaLo) * color.chroma;
+  const share = CHROMA_SHARE.lo + (CHROMA_SHARE.hi - CHROMA_SHARE.lo) * color.chroma;
+  const chroma = maxChroma(lightness, color.hue) * share;
   return `oklch(${lightness.toFixed(4)} ${chroma.toFixed(4)} ${color.hue})`;
+};
+
+/** 音源1つぶんの、明るい面と暗い面の色。 どちらも無ければ打ち消す。 */
+const colorsOf = (color: VoiceView | null, image: ImageColor | null): [string, string] => {
+  if (image !== null) {
+    // 値が明暗で変わるのは変数の側。 差した要素の面で解決される。
+    const value = `var(--koeru-image-${image})`;
+    return [value, value];
+  }
+  if (color === null) return ["initial", "initial"];
+  return [colorOn(BANDS.light, color), colorOn(BANDS.dark, color)];
 };
 
 /**
  * 声の色を当てる要素へ渡す style。 その要素の下が音源1つぶんになる。
  *
- * イメージカラーが無いときも `--voice-image` を打ち消す。 打ち消さないと、
- * 外側の音源が選んだ色を受け継いで、別の音源がその色で塗られる。
+ * 色が無いときも変数を打ち消す。 打ち消さないと、外側の音源の色を受け継いで、
+ * 別の音源がその色で塗られる。
  */
 export const voiceStyle = (
   color: VoiceView | null,
   image: ImageColor | null = null,
-): CSSProperties =>
-  ({
-    ...(color === null
-      ? {}
-      : {
-          "--voice-light": colorOn(SURFACES.light, color),
-          "--voice-dark": colorOn(SURFACES.dark, color),
-          "--voice-fill-light": colorOn(FILLS.light, color),
-          "--voice-fill-dark": colorOn(FILLS.dark, color),
-        }),
-    "--voice-image": image === null ? "initial" : `var(--${image}-11)`,
-  }) as CSSProperties;
+): CSSProperties => {
+  const [light, dark] = colorsOf(color, image);
+  return { "--voice-light": light, "--voice-dark": dark } as CSSProperties;
+};

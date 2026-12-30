@@ -78,10 +78,7 @@ export const 小_押せない: Story = { args: { variant: "ghost", disabled: tru
 export const 小_フォーカス: Story = { args: { variant: "ghost" }, play: focused };
 
 /**
- * 声の色で塗った主ボタン。
- *
- * 上の「主」は声が無い音源で、slate 11 に落ちた姿。 声が届いたときの塗りと字は
- * こちらで axe に当てる。 声の帯ごとの網羅は `styles/palette.story.tsx`。
+ * 声の色が届いている面に置いた主ボタン。 塗りは声の色に染まらず、上の「主」と同じになる。
  */
 export const 主_声の色: Story = {
   args: { variant: "primary" },

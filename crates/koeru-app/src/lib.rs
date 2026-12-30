@@ -133,6 +133,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::export_downgrade,
             commands::releases,
             commands::reveal_release,
+            commands::reveal_project,
             commands::distribution::distributions,
             commands::distribution::duplicate_distribution,
             commands::distribution::revise_distribution,
@@ -142,6 +143,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::takes::take_pitch,
             commands::guide_tempo::guide_tempo,
             commands::guide_tempo::set_guide_tempo,
+            commands::image_color::choose_image_color,
             commands::privacy::privacy,
             commands::privacy::choose_privacy_consent,
         ])

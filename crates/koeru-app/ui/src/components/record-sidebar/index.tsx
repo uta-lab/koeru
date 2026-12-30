@@ -279,7 +279,7 @@ export const RecordSidebar = ({
                       type="button"
                       aria-label={`${song.title} を歌う`}
                       onClick={() => onPlaySong(song.id)}
-                      className="flex size-5.5 shrink-0 items-center justify-center rounded-full bg-primary text-voice-ink hover:bg-primary-hover active:bg-primary-active"
+                      className="flex size-5.5 shrink-0 items-center justify-center rounded-full bg-voice-fill text-voice-ink hover:bg-voice-fill-hover active:bg-voice-fill-active"
                     >
                       <Icon name="play-small" size={10} />
                     </button>

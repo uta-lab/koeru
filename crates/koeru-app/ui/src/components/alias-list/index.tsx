@@ -217,8 +217,8 @@ export const AliasList = ({ aliases, selected, onSelect }: AliasListProps) => {
                         aria-hidden="true"
                         /*
                           未読の印は声の色。 画面全体の「音源ごとに1色」の
-                          約束に乗る（`DEC-PLT-062`）。声が無い音源では
-                          `--voice-fill-*` が未定義で、`bg-voice` は透明になる。
+                          約束に乗る（`DEC-PLT-069`）。声が無い音源では
+                          `bg-voice` が解決せず、透明になる。
                         */
                         className="block size-2 shrink-0 rounded-full bg-voice"
                       />

@@ -47,7 +47,7 @@ const DRAG = { "data-tauri-drag-region": true } as const;
  * 中身 の順に進む。
  *
  * macOS では信号ボタンがこの行に重なる（`tauri.macos.conf.json`）。 その幅だけ
- * 左を空ける（`traffic-lights`）。 窓の掴みもこの行が兼ねる（`DEC-PLT-062`）。
+ * 左を空ける（`traffic-lights`）。 窓の掴みもこの行が兼ねる（`DEC-PLT-069`）。
  *
  * 戻る・進むは履歴をたどる。 進む先があるかはブラウザの履歴から分からないので、
  * 進むは押せるままにする。 先が無ければ何も起きない。

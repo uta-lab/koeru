@@ -16,6 +16,7 @@ const voice: VoiceStateView = {
   required: 102,
   singable_songs: 2,
   songs_in_bank: 4,
+  image_color: null,
   // 五十音の行（内側から あ か が さ ざ た だ な は ば ぱ ま や ら わ）。30 音ぶん。
   rings: [
     { covered: 6, total: 6 },

@@ -21,6 +21,30 @@ export const snapSpan = ([from, to]: ToneSpan): ToneSpan => [
 ];
 
 /**
+ * 窓を1オクターブ送る。 幅は変えず、範囲の端で止める。
+ *
+ * 鍵盤の左右のボタンと、鍵盤を何本も縦に並べて1組のボタンで送る置き方
+ * （音源のページ）が同じ動きをするように、ここに1つだけ置く。
+ */
+export const shiftView = (view: ToneSpan, range: ToneSpan, direction: -1 | 1): ToneSpan => {
+  const [from, to] = snapSpan(view);
+  const [rangeFrom, rangeTo] = snapSpan(range);
+  const width = to - from;
+  const start = Math.min(
+    Math.max(from + direction * 12, rangeFrom),
+    Math.max(rangeFrom, rangeTo - width),
+  );
+  return [start, start + width];
+};
+
+/** 窓をその向きへまだ送れるか。 */
+export const canShift = (view: ToneSpan, range: ToneSpan, direction: -1 | 1): boolean => {
+  const [from, to] = snapSpan(view);
+  const [rangeFrom, rangeTo] = snapSpan(range);
+  return direction < 0 ? from > rangeFrom : to < rangeTo;
+};
+
+/**
  * 窓の中での鍵の位置。 窓の幅を 1 としたときの左端と幅。
  *
  * 担当音域の帯（`#438`）のように、鍵盤の上に重ねるものが同じ座標で描くために出す。

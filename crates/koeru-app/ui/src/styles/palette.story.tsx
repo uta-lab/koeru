@@ -5,31 +5,25 @@ import { Button } from "~/components/button";
 import { IMAGE_COLORS, type ImageColor, voiceStyle } from "~/lib/voice-color";
 
 /*
- * 配色の段を、実際に描いて測る（`TR-PLT-25`、`TR-PLT-28`）。
+ * 配色の役割を、実際に描いて測る（`TR-PLT-25`、`TR-PLT-28`）。
  *
- * Radix パッケージの値を読む自前のスクリプトで計算していたのを廃止して、
- * 実ブラウザに描いた色を測る形へ移した（`DEC-PLT-022`）——計算した値と、
- * 実際に画面へ出る色が食い違う余地が無くなる。
+ * 値を読んで計算するスクリプトを持たず、実ブラウザに描いた色を測る（`DEC-PLT-022`）
+ * ——計算した値と、実際に画面へ出る色が食い違う余地が無くなる。
  *
  * ここが検査範囲の正本になる。 部品の story に出てこない組み合わせは、
- * ここに置かないと一度も測られない。段を使いはじめたら、ここへ足す。
+ * ここに置かないと一度も測られない。役割を新しい面で使いはじめたら、ここへ足す。
  *
  * `components/` に置かない。 部品ではないので、`<名前>/index.tsx` の形に
- * 当てはまらない。見ているのは `globals.css` が出す段なので、その隣に置く。
+ * 当てはまらない。見ているのは `globals.css` が出す役割なので、その隣に置く。
  *
- * 段 9 / 10 は塗りに使わない。 明るい面で 4.5:1 に届かないので、
- * 塗りは段 11、その hover は段 12。ここにも出さない——出すと、
- * 使わないと決めた段の違反を毎回報告することになる。
- *
- * **jade はもう無い。** 色相を持ってよいのは声・red・amber だけ
- * （`docs/reports/ux/direction.md`）。押せるものの塗りもフォーカス環も無彩色。
- * cyan はイメージカラーとしてだけ戻る（`DEC-PLT-062`）。
+ * 色相を持ってよいのは声・`rec`・`attention` だけ（`docs/reports/ux/direction.md`）。
+ * 押せるものの塗りもフォーカス環も無彩色。
  */
 const meta = { title: "配色/段" } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 字と面の組み合わせ。`src/` で使っている段を全部並べる。 */
+/** 字と面の組み合わせ。 段の名前（移行の別名）で書いてある部品のぶん。 */
 const TEXT_ON_SURFACE = [
   { fg: "text-slate-12", bg: "bg-slate-1", label: "本文 / 地" },
   { fg: "text-slate-12", bg: "bg-slate-2", label: "本文 / 面" },
@@ -53,7 +47,7 @@ const TEXT_ON_SURFACE = [
  *
  * story を分けない。 Storybook の vitest 統合は既定の globals で1回ずつ
  * 走らせるので、`theme` を切り替えた story を別に置いても片方しか回らない。
- * Radix は段を `.light` / `.dark` のクラスに定義するので、入れ子にすれば
+ * 値は `.light` / `.dark` のクラスに定義してあるので、入れ子にすれば
  * 同じ画面で両方を測らせられる。
  *
  * 片方だけ見ると、もう片方で 4.5:1 を割っていることに気づけない。
@@ -80,26 +74,40 @@ export const 字と面: Story = {
 };
 
 /**
- * 役割の名前で書いた字と面（`DEC-PLT-062`）。
+ * 役割の名前で書いた字と面（`DEC-PLT-069`）。
  *
- * 段は上と同じだが、部品はこれから役割の名前で書かれる。 名前のほうで測っておかないと、
- * 役割の対応を書き換えたときに、どの組み合わせが割れたかが出ない。
- *
- * 字の3段目は無い。 記録が置かないと決めたので、ここにも出さない。
+ * `text-3` は `surface-2` までの面にしか載せないので、その先の面は並べない。
  */
 const ROLE_TEXT_ON_SURFACE = [
   { fg: "text-1", bg: "bg-bg", label: "text-1 / bg" },
+  { fg: "text-1", bg: "bg-surface-0", label: "text-1 / surface-0" },
   { fg: "text-1", bg: "bg-surface-1", label: "text-1 / surface-1" },
   { fg: "text-1", bg: "bg-surface-2", label: "text-1 / surface-2" },
-  { fg: "text-1", bg: "bg-surface-2-hover", label: "text-1 / surface-2 hover" },
   { fg: "text-1", bg: "bg-surface-3", label: "text-1 / surface-3" },
+  { fg: "text-1", bg: "bg-surface-4", label: "text-1 / surface-4" },
+  { fg: "text-soft", bg: "bg-bg", label: "text-soft / bg" },
+  { fg: "text-soft", bg: "bg-surface-0", label: "text-soft / surface-0" },
+  { fg: "text-soft", bg: "bg-surface-1", label: "text-soft / surface-1" },
+  { fg: "text-soft", bg: "bg-surface-3", label: "text-soft / surface-3" },
   { fg: "text-2", bg: "bg-bg", label: "text-2 / bg" },
+  { fg: "text-2", bg: "bg-surface-0", label: "text-2 / surface-0" },
   { fg: "text-2", bg: "bg-surface-1", label: "text-2 / surface-1" },
   { fg: "text-2", bg: "bg-surface-2", label: "text-2 / surface-2" },
-  { fg: "text-2", bg: "bg-surface-2-hover", label: "text-2 / surface-2 hover" },
   { fg: "text-2", bg: "bg-surface-3", label: "text-2 / surface-3" },
-  { fg: "text-slate-1", bg: "bg-rec", label: "rec の上の字" },
+  { fg: "text-3", bg: "bg-bg", label: "text-3 / bg" },
+  { fg: "text-3", bg: "bg-surface-0", label: "text-3 / surface-0" },
+  { fg: "text-3", bg: "bg-surface-1", label: "text-3 / surface-1" },
+  { fg: "text-3", bg: "bg-surface-2", label: "text-3 / surface-2" },
+  { fg: "text-ink", bg: "bg-primary", label: "ink / primary" },
+  { fg: "text-ink", bg: "bg-primary-hover", label: "ink / primary hover" },
+  { fg: "text-ink", bg: "bg-primary-active", label: "ink / primary 押している" },
+  { fg: "text-ink", bg: "bg-attention", label: "ink / attention" },
+  { fg: "text-ink", bg: "bg-rec", label: "ink / rec" },
   { fg: "text-rec", bg: "bg-bg", label: "rec の字 / bg" },
+  { fg: "text-rec", bg: "bg-surface-1", label: "rec の字 / surface-1" },
+  { fg: "text-rec", bg: "bg-surface-2", label: "rec の字 / surface-2" },
+  { fg: "text-2", bg: "bg-key-white", label: "鍵の字 / 白鍵" },
+  { fg: "text-1", bg: "bg-key-white-hover", label: "鍵の字 / 白鍵 hover" },
 ] as const;
 
 export const 役割の字と面: Story = {
@@ -113,8 +121,8 @@ export const 役割の字と面: Story = {
  * 「文字ではない要素」なので `color-contrast` の対象外で、放っておくと
  * 3:1 を割っても CI は緑のまま（`DEC-PLT-022`）。
  *
- * 計算色から測る。 段の値を写さないので、Radix の版が上がって
- * 段がずれれば、そのまま比に出る。
+ * 計算色から測る。 役割の値を写さないので、`globals.css` の値を変えれば、
+ * そのまま比に出る。
  */
 
 /** 3:1 が要る組み合わせ。段ではなく、実際に使っているクラスで書く。 */
@@ -126,18 +134,21 @@ const NON_TEXT = [
   { fg: "bg-slate-12", bg: "bg-slate-2", label: "フォーカス環 / 面" },
   { fg: "bg-slate-12", bg: "bg-slate-3", label: "フォーカス環 / 部品" },
   /*
-   * 輪郭だけで的だと分かるものは段 11。
+   * 輪郭だけで的だと分かるものは `text-2`。
    *
-   * 段 7 の輪郭は一覧に載せない。 面（段 2〜3）と字が的を示していて、
+   * `line` と `line-strong` の輪郭は一覧に載せない。 面と字が的を示していて、
    * 輪郭は情報を持たない——`TR-PLT-28` が 3:1 を求めるのは、
    * 「その部品を識別するのに要る」視覚情報のほう。塗りを持たない的
    * （空いた席、まだ決めていない枠）だけが、輪郭で識別されている。
    */
   { fg: "bg-slate-11", bg: "bg-slate-1", label: "輪郭だけの的 / 地" },
   { fg: "bg-slate-11", bg: "bg-slate-2", label: "輪郭だけの的 / 面" },
-  { fg: "bg-amber-11", bg: "bg-slate-2", label: "注意の印 / 面" },
+  { fg: "bg-attention", bg: "bg-slate-2", label: "注意の印 / 面" },
   { fg: "bg-red-11", bg: "bg-slate-2", label: "危険の印 / 面" },
   { fg: "bg-rec", bg: "bg-bg", label: "録音ボタンの丸と輪 / bg" },
+  /* 鍵盤の選んだ鍵は、押していない黒鍵・白鍵と見分ける。 */
+  { fg: "bg-primary", bg: "bg-key-black", label: "選んだ鍵 / 黒鍵" },
+  { fg: "bg-primary", bg: "bg-key-white", label: "選んだ鍵 / 白鍵" },
 ] as const;
 
 /**
@@ -212,6 +223,34 @@ export const 非テキストの比: Story = {
         NON_TEXT.map((n) => n.label),
       ),
     ).toEqual([]);
+  },
+};
+
+/** 鍵盤の黒鍵は、明暗どちらの面でも白鍵より暗い。 */
+export const 黒鍵は白鍵より暗い: Story = {
+  render: () => (
+    <div className="flex gap-5">
+      {(["light", "dark"] as const).map((theme) => (
+        <div key={theme} className={`${theme} flex gap-1 bg-slate-1 p-3`} data-keys>
+          <span className="inline-block h-8 w-6 bg-key-white" data-key="white" />
+          <span className="inline-block h-8 w-6 bg-key-black" data-key="black" />
+          <span className="inline-block h-8 w-6 bg-key-white-hover" data-key="white-hover" />
+          <span className="inline-block h-8 w-6 bg-key-black-hover" data-key="black-hover" />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const light = (root: Element, key: string) => {
+      const el = root.querySelector(`[data-key="${key}"]`);
+      return el === null ? Number.NaN : luminance(rgbOf(el));
+    };
+    const faces = canvasElement.querySelectorAll("[data-keys]");
+    await expect(faces).toHaveLength(2);
+    for (const face of faces) {
+      await expect(light(face, "black")).toBeLessThan(light(face, "white"));
+      await expect(light(face, "black-hover")).toBeLessThan(light(face, "white-hover"));
+    }
   },
 };
 
@@ -310,20 +349,24 @@ export const 押せない状態: Story = {
               </Button>
             </div>
           ))}
-          {/* 声の色で塗った主ボタン。 `bg-primary` は声が届くと塗りが変わる。 */}
+          {/* 声の色で塗った聴くボタン（`voice-songs`）。 塗りは声ごとに変わる。 */}
           <div className="flex flex-wrap gap-1">
             {VOICE_SAMPLES.map(({ name, color, image }) => (
               <div
                 key={name}
                 className="bg-slate-2 p-1"
-                data-surface={`${theme} 押せない 主 ${name}`}
+                data-surface={`${theme} 押せない 聴く ${name}`}
                 /* 返すのは `--voice-*` だけ。別ファイルの関数なので読めない。 */
                 // oxlint-disable-next-line shadcn/no-inline-styles
                 style={voiceStyle(color, image)}
               >
-                <Button variant="primary" disabled>
-                  主
-                </Button>
+                <button
+                  type="button"
+                  disabled
+                  className="flex size-9 items-center justify-center rounded-full bg-voice-fill text-voice-ink disabled:opacity-45"
+                >
+                  聴
+                </button>
               </div>
             ))}
           </div>
@@ -365,7 +408,7 @@ export const 押せない状態: Story = {
  *
  * ここで測るのは2つ。
  *
- * 1. 段 1〜3 のどの面に載せても 3:1 を満たすか（`TR-PLT-28` の非テキスト）
+ * 1. `surface-2` までのどの面に載せても 3:1 を満たすか（`TR-PLT-28` の非テキスト）
  * 2. sRGB を外れないか——外れると画面で丸められ、**声ごとの差がそこで消える**
  *
  * 端と中央だけを測る。 色相は 30 度刻み、彩度と明度は両端と中央。
@@ -438,40 +481,27 @@ export const 声の色: Story = {
 };
 
 /*
- * 声の塗りと、その上の字（`DEC-PLT-062`）。
+ * 声の色の塗りと字、声の色を混ぜた面と字（`DEC-PLT-069`）。
  *
- * 主ボタンは `voice` で塗って `voice-ink` の字を載せる。 選択中の行は `voice-wash` に
- * `text-1` を載せる。 声から作る色は `voiceStyle` の塗りの帯を通り、
- * イメージカラーは Radix の段 11 をそのまま使う。
+ * 顔と聴くボタンは声の色で塗って `voice-ink` を載せる。 「歌える」は声の色の字で
+ * 面に載る。 選択中の行（`voice-wash`）には `text-1` と開閉の印の `text-3`、
+ * 外枠（`voice-frame`）には見出しの `text-3` までを載せる。
  *
- * **`voice-wash` に `text-2` は載らない。** 明るい面で暗い声（帯の下端）を混ぜると、
- * 4.5:1 をわずかに割る。測って分かった。 `DEC-PLT-062` は選択中の行の字の段を
- * 決めていないので、`text-2` を載せる部品を作る前に記録で決める。
- *
- * 字は描かずに、要素の `color` と `background-color` の比を測る。 描くと axe も当たり、
- * 下の [`KNOWN_SHORT`] で story ごと落ちる。届かないことは消さずに数える。
+ * 組み合わせが多いので、字は描かずに要素の `color` と `background-color` の比を測る。
  *
  * 測るのは3つ。
  *
- * 1. 字と塗りが 4.5:1
- * 2. `voice` が地と面の上で 3:1（声の点や顔の代替は、字の無い図として出る）
+ * 1. 字と、塗りか面が 4.5:1
+ * 2. `voice` が地と面の上で 4.5:1（字として載る。 声の点や顔の代替に要る 3:1 も満たす）。
+ *    `voice-wash` の上の開閉の印は字ではないので 3:1
  * 3. 色がそもそも解決しているか。`light-dark()` か変数が外れると塗りは透明になり、
  *    透明を黒として測ると暗い面で比が通ってしまう
  */
 
 /**
- * 4.5:1 に届かないと分かっている組み合わせ。
- *
- * 明るい面の teal の段 11 は、slate 1 を載せても slate 12 を載せても届かない。
- * `DEC-PLT-062` の覆る条件に当たる。記録を見直すまでここに置き、届くように
- * なったらこの一覧と合わなくなって落ちる。
- */
-const KNOWN_SHORT = ["light teal voice-ink"] as const;
-
-/**
  * 声から作る色を測る位置（明度, 彩度）。
  *
- * 四隅と中央。 塗りの帯が割れやすいのは、明るい面では明るく鮮やかな隅、
+ * 四隅と中央。 帯が割れやすいのは、明るい面では明るく鮮やかな隅、
  * 暗い面では暗く鮮やかな隅で、明度と彩度を揃えて動かすと後者を通らない。
  */
 const CORNERS = [
@@ -497,16 +527,30 @@ const VOICE_SAMPLES: readonly {
   ...IMAGE_COLORS.map((image) => ({ name: image, color: null, image })),
 ];
 
-/**
- * 1つの声につき描く、字と塗りの組の数と、地と面の組の数。
- *
- * 組は、主ボタンの塗り・hover・押している状態と、`voice-wash` の4つ。
- */
-const PAIRS_PER_SAMPLE = 4;
-const SURFACES_PER_SAMPLE = 3;
+/** 1つの声につき測る、字と塗りか面の組。 `min` を書いていなければ 4.5:1。 */
+const VOICE_PAIRS: readonly { label: string; className: string; min?: number }[] = [
+  { label: "voice-ink / voice", className: "bg-voice text-voice-ink" },
+  { label: "voice-ink / voice-fill", className: "bg-voice-fill text-voice-ink" },
+  { label: "voice-ink / voice-fill-hover", className: "bg-voice-fill-hover text-voice-ink" },
+  { label: "voice-ink / voice-fill-active", className: "bg-voice-fill-active text-voice-ink" },
+  { label: "voice / bg", className: "bg-bg text-voice" },
+  { label: "voice / surface-1", className: "bg-surface-1 text-voice" },
+  { label: "voice / surface-2", className: "bg-surface-2 text-voice" },
+  { label: "text-1 / voice-wash", className: "bg-voice-wash text-1" },
+  { label: "開閉の印 / voice-wash", className: "bg-voice-wash text-3", min: 3 },
+  { label: "text-1 / voice-frame", className: "bg-voice-frame text-1" },
+  { label: "text-soft / voice-frame", className: "bg-voice-frame text-soft" },
+  { label: "text-2 / voice-frame", className: "bg-voice-frame text-2" },
+  { label: "text-3 / voice-frame", className: "bg-voice-frame text-3" },
+];
 
-/** 声が無い音源の主ボタン。 塗り・hover・押している状態の3つ。 */
-const NO_VOICE_PAIRS = 3;
+/**
+ * 声が無い音源でも塗りと面が解決するもの。
+ * `voice` と `voice-wash` は、声が無ければ透明に落ちるのが正しい姿なので入れない。
+ */
+const NO_VOICE_PAIRS = VOICE_PAIRS.filter(
+  ({ className }) => className.includes("bg-voice-fill") || className.includes("bg-voice-frame"),
+);
 
 export const 声の塗りと字: Story = {
   render: () => (
@@ -525,57 +569,33 @@ export const 声の塗りと字: Story = {
                   // oxlint-disable-next-line shadcn/no-inline-styles
                   style={voiceStyle(color, image)}
                 >
-                  <span
-                    data-pair={`${key} voice-ink`}
-                    className="inline-block h-4 w-6 rounded-md bg-voice text-voice-ink"
-                  />
-                  <span
-                    data-pair={`${key} voice-ink / primary-hover`}
-                    className="inline-block h-4 w-6 rounded-md bg-primary-hover text-voice-ink"
-                  />
-                  <span
-                    data-pair={`${key} voice-ink / primary-active`}
-                    className="inline-block h-4 w-6 rounded-md bg-primary-active text-voice-ink"
-                  />
-                  <span
-                    data-pair={`${key} text-1 / voice-wash`}
-                    className="inline-block h-4 w-6 rounded-md bg-voice-wash text-1"
-                  />
-                  <span data-surface={`${key} bg`} className="bg-bg p-1">
-                    <span className="block size-2 rounded-full bg-voice" />
-                  </span>
-                  <span data-surface={`${key} surface-1`} className="bg-surface-1 p-1">
-                    <span className="block size-2 rounded-full bg-voice" />
-                  </span>
-                  <span data-surface={`${key} surface-2`} className="bg-surface-2 p-1">
-                    <span className="block size-2 rounded-full bg-voice" />
-                  </span>
+                  {VOICE_PAIRS.map(({ label, className, min }) => (
+                    <span
+                      key={label}
+                      data-pair={`${key} ${label}`}
+                      data-min={min ?? 4.5}
+                      className={`inline-block h-4 w-6 rounded-md ${className}`}
+                    />
+                  ))}
                   <span className="text-xs text-slate-12">{name}</span>
                 </div>
               );
             })}
-            {/*
-             * 声が無い音源の主ボタン。 `--voice-*` が1つも無いと slate 11 に落ちる
-             * （`bg-voice` なら透明になる）。 `voiceStyle` に何も渡さず、そのまま出す。
-             */}
+            {/* 声が無い音源。 聴くボタンの塗りは `text-2` に、外枠は `surface-0` に落ちる。 */}
             <div
               className="flex items-center gap-1"
-              /* 返すのは `--voice-image` の打ち消しだけ。別ファイルの関数なので読めない。 */
+              /* 返すのは `--voice-*` の打ち消しだけ。別ファイルの関数なので読めない。 */
               // oxlint-disable-next-line shadcn/no-inline-styles
               style={voiceStyle(null)}
             >
-              <span
-                data-pair={`${theme} 声なし primary`}
-                className="inline-block h-4 w-6 rounded-md bg-primary text-voice-ink"
-              />
-              <span
-                data-pair={`${theme} 声なし primary-hover`}
-                className="inline-block h-4 w-6 rounded-md bg-primary-hover text-voice-ink"
-              />
-              <span
-                data-pair={`${theme} 声なし primary-active`}
-                className="inline-block h-4 w-6 rounded-md bg-primary-active text-voice-ink"
-              />
+              {NO_VOICE_PAIRS.map(({ label, className, min }) => (
+                <span
+                  key={label}
+                  data-pair={`${theme} 声なし ${label}`}
+                  data-min={min ?? 4.5}
+                  className={`inline-block h-4 w-6 rounded-md ${className}`}
+                />
+              ))}
               <span className="text-xs text-slate-12">声なし</span>
             </div>
           </div>
@@ -585,34 +605,21 @@ export const 声の塗りと字: Story = {
   ),
   play: async ({ canvasElement }) => {
     const pairs = [...canvasElement.querySelectorAll("[data-pair]")];
-    const surfaces = [...canvasElement.querySelectorAll("[data-surface]")];
-    await expect(pairs.length).toBe(2 * (VOICE_SAMPLES.length * PAIRS_PER_SAMPLE + NO_VOICE_PAIRS));
-    await expect(surfaces.length).toBe(2 * VOICE_SAMPLES.length * SURFACES_PER_SAMPLE);
+    await expect(pairs.length).toBe(
+      2 * (VOICE_SAMPLES.length * VOICE_PAIRS.length + NO_VOICE_PAIRS.length),
+    );
 
     const short: string[] = [];
     for (const el of pairs) {
       const label = el.getAttribute("data-pair") ?? "";
+      const min = Number(el.getAttribute("data-min"));
       const [fr, fg, fb, fa] = colorOf(el, "color");
       const [br, bg, bb, ba] = colorOf(el, "backgroundColor");
+      const r = contrast([fr, fg, fb], [br, bg, bb]);
       if (fa === 0 || ba === 0) short.push(`${label}（色が解決していない）`);
-      else if (contrast([fr, fg, fb], [br, bg, bb]) < 4.5) short.push(label);
+      // `r < min` で書かない。 `NaN` が通ってしまう。
+      else if (!(r >= min)) short.push(`${label}: ${r.toFixed(2)}:1（要 ${min}）`);
     }
-    await expect(short).toEqual([...KNOWN_SHORT]);
-
-    const low: string[] = [];
-    for (const surface of surfaces) {
-      const label = surface.getAttribute("data-surface") ?? "";
-      const dot = surface.firstElementChild;
-      if (dot === null) {
-        low.push(`${label}（点が無い）`);
-        continue;
-      }
-      const [dr, dg, db, da] = colorOf(dot, "backgroundColor");
-      const [sr, sg, sb] = colorOf(surface, "backgroundColor");
-      const r = contrast([dr, dg, db], [sr, sg, sb]);
-      if (da === 0) low.push(`${label}（色が解決していない）`);
-      else if (r < 3) low.push(`${label}: ${r.toFixed(2)}:1（要 3）`);
-    }
-    await expect(low).toEqual([]);
+    await expect(short).toEqual([]);
   },
 };

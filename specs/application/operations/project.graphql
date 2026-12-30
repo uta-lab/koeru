@@ -140,6 +140,29 @@ mutation DismissProjectNotice(
   }
 }
 
+mutation ChooseImageColor(
+  $lease: ProjectLease!
+  $operationId: OperationId!
+  $color: ImageColor
+) {
+  chooseImageColor(
+    input: { lease: $lease, operationId: $operationId, color: $color }
+  ) {
+    receipt {
+      ...Receipt_MutationReceipt
+    }
+    outcome {
+      __typename
+      ... on ImageColorChosen {
+        color
+      }
+      ... on Problem {
+        ...ProblemNotice_Problem
+      }
+    }
+  }
+}
+
 mutation CloseProject($lease: ProjectLease!) {
   closeProject(input: { lease: $lease }) {
     outcome {

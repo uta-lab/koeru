@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { AppShell } from "~/components/app-shell";
 import { openProjectQuery, projectsQuery, subbanksQuery } from "~/lib/queries";
+import { imageColorFromWire } from "~/lib/voice-color";
 
 /**
  * 外枠に音源の棚と枠の木を渡す。
@@ -31,6 +32,7 @@ export const StudioShell = ({ id, children }: { id: string | undefined; children
           id: p.id,
           name: p.display_name ?? "",
           color: p.state?.color ?? null,
+          imageColor: imageColorFromWire(p.state?.image_color ?? null),
         })) ?? null
       }
       voicesFailed={projects.isError}

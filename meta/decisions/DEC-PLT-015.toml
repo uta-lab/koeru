@@ -35,11 +35,15 @@ SSR は要らない。起動時に配るのは殻だけで、あとは全部ク�
 TypeScript 側をモノレポにしない。 WebView 側は `crates/koeru-app/ui` に閉じ、
 package.json も bun.lock もその中に置く。Tauri のコマンドと画面は一体のもので、
 別のワークスペースに切ると、コマンドを1つ足すたびに2箇所を行き来することになる。
+
+## 追記: 配色は Radix Colors から取らない（`DEC-PLT-069`）
+
+色は刷新のボードの値を役割のトークンに持つ。 `@radix-ui/colors` は依存から外した。
+Radix Primitives を使うことは変わらない。
 '''
 review_triggers = [
   'vite-plus の入手性が、外部の貢献者にとって障害になったとき',
   'WebView 上で Radix Primitives のフォーカス管理が壊れたとき（3 OS で実機確認する）',
-  'Radix Colors の版が上がって、段とコントラストの対応が変わったとき',
 ]
 affects_requirements = [
   'TR-PLT-03',

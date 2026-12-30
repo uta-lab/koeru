@@ -3,7 +3,8 @@ id = 'DEC-PLT-062'
 constraint_label = '刷新の表層を、色の段の規律の上に載せる'
 constraint = '刷新のボード（docs/reports/ux/redesign-canvas/ の P5・P6・P7）の表層を、Radix Colors の段の意味（DEC-PLT-022）とコントラストの要件（TR-PLT-28）を崩さずに globals.css へ書けること'
 title = '刷新の表層は P6 の役割を Radix の段へ写す。 主ボタンだけ声の色で塗り、本人が選んだイメージカラーが声の色に勝つ。 立ち絵には手を入れない'
-status = 'accepted'
+status = 'superseded'
+superseded_by = 'DEC-PLT-069'
 owner = 'dino3616'
 options = [
   'P6 の hex をそのままトークンにする',

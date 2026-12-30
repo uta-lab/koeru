@@ -45,6 +45,7 @@ use crate::error::{AppError, Result};
 use crate::studio::{Preflight, Progress, SpaceEstimate, Studio, TakeResult};
 
 pub mod guide_tempo;
+pub mod image_color;
 pub mod privacy;
 pub mod problem;
 pub mod takes;
@@ -322,6 +323,9 @@ pub struct VoiceStateView {
     pub rings: Vec<RingView>,
     /// 声の色。1つも録れていなければ `None`——空いた席に色を付けない。
     pub color: Option<VoiceView>,
+    /// 本人が選んだイメージカラー（`DEC-PLT-065`）。 `None` は選んでいない。
+    /// 選んでいれば `color` に勝つ。 一覧でも、開いていない音源の値が載る。
+    pub image_color: Option<image_color::ImageColor>,
 }
 
 impl From<crate::studio::VoiceState> for VoiceStateView {
@@ -347,6 +351,7 @@ impl From<crate::studio::VoiceState> for VoiceStateView {
                 chroma: Finite(c.chroma_t),
                 lightness: Finite(c.lightness_t),
             }),
+            image_color: v.image_color.map(Into::into),
         }
     }
 }
@@ -2577,6 +2582,14 @@ pub fn export_downgrade(state: State<'_, AppState>, method: String) -> Result<Ex
 #[tauri::command(async)]
 pub fn reveal_release(state: State<'_, AppState>, seq: i32) -> Result<()> {
     lock(&state)?.reveal_release(seq)
+}
+
+/// 開いている音源のフォルダを、OS のファイルマネージャで見せる（`TR-PKG-45`）。
+///
+/// 渡すものは無い。 在り処は Rust が開いている音源から引く。
+#[tauri::command(async)]
+pub fn reveal_project(state: State<'_, AppState>) -> Result<()> {
+    lock(&state)?.reveal_project()
 }
 
 /// 書き出しの履歴（`TR-PKG-44`）。新しい順。

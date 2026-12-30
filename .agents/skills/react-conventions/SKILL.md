@@ -1,6 +1,6 @@
 ---
 name: react-conventions
-description: KOERU のフロントエンド（React + TanStack Start + Tailwind）の規約。tailwind-variants の使い方と、部品へ注入してよいクラスを lint の contract で決めること、畳みを 1 箇所に閉じること、部品の粒度と状態の置き場所、Rust との境界（生成した bindings）、アクセシビリティと配色の段を定める。tsx / ts ファイルの追加・編集、部品の切り出し、スタイルの当て方、IPC の呼び出し、a11y の対応、PR レビューのときに使う。
+description: KOERU のフロントエンド（React + TanStack Start + Tailwind）の規約。tailwind-variants の使い方と、部品へ注入してよいクラスを lint の contract で決めること、畳みを 1 箇所に閉じること、部品の粒度と状態の置き場所、Rust との境界（生成した bindings）、アクセシビリティと配色の役割を定める。tsx / ts ファイルの追加・編集、部品の切り出し、スタイルの当て方、IPC の呼び出し、a11y の対応、PR レビューのときに使う。
 ---
 
 # KOERU — React の規約
@@ -40,7 +40,7 @@ className={cn("inline-flex items-center rounded-lg", button({ variant, size }), 
 条件でクラスを足すだけで、衝突しないと分かっているなら `cx`。畳まない。
 
 ```tsx
-className={cx("mt-3 text-5xl", allDone && "text-slate-11")}
+className={cx("mt-3 text-5xl", allDone && "text-2")}
 ```
 
 ### `tv` は要るところにだけ
@@ -52,7 +52,7 @@ className={cx("mt-3 text-5xl", allDone && "text-slate-11")}
 ```tsx
 const button = tv({
   variants: {
-    variant: { primary: "bg-cyan-11 text-slate-1 hover:bg-cyan-12", /* … */ },
+    variant: { primary: "bg-primary text-ink hover:bg-primary-hover", /* … */ },
     size: { md: "h-11 px-4 text-sm", /* … */ },
   },
   defaultVariants: { variant: "secondary", size: "md" },
@@ -61,13 +61,19 @@ const button = tv({
 <Comp className={`inline-flex items-center rounded-lg ${button({ variant, size })}`} />
 ```
 
-### 配色は Radix Colors の段の意味を守る
+### 色は役割の名前で引く
 
-1=地、2=面、3〜5=部品、6〜8=境界、9〜10=塗り、11=低コントラストの字、12=高コントラストの字。
+値は `src/styles/globals.css` の役割のトークンにだけ置く（`DEC-PLT-069`）。部品に hex を書かない。面は `bg-surface-1`、線は `border-line`、字は `text-2` のように、使う所に合った名前空間から取る。どの役割を何に使うかは `DEC-PLT-069` の表。
 
-塗りは段 9 ではなく段 11。段 9 は明暗で同じ値になる色があり、字を載せると 4.5:1 に届かない。hover は段 12。`brightness()` フィルタで作らない——塗りと字の両方が明るくなり、字は 255 で頭打ちになるので比が下がる。
+`slate-*` と `red-*` は、段の名前で書いてある部品のための移行の別名。新しく使わない。
 
-検査は実ブラウザで走る axe（`bun run test`）。段の網羅は `src/styles/palette.story.tsx` が持ち、字と面の組み合わせ・境界とフォーカス・非テキストの比を、計算済みの色から測る。段を使いはじめたら、ここへ足す——載せていない組み合わせは一度も測られない。
+字の色は載せる面で選ぶ。`text-3` は `surface-2` までの面にだけ載せ、その先と鍵盤の白鍵では `text-2` にする。
+
+外枠・地・帯のどれにも置くものの hover は、不透明な面ではなく `bg-overlay-hover` にする。`brightness()` フィルタで作らない——塗りと字の両方が明るくなり、字は 255 で頭打ちになるので比が下がる。
+
+声の色は `voiceStyle` が `--voice-light` / `--voice-dark` で渡す。灰色と混ぜる式では、相手の色相を `none` にする——そのままだと WebKit だけ灰色の色相へ引かれ、Chromium で動く story とアプリで色が変わる。
+
+検査は実ブラウザで走る axe（`bun run test`）。組み合わせの網羅は `src/styles/palette.story.tsx` が持ち、字と面・境界とフォーカス・非テキストの比を、計算済みの色から測る。役割を新しい面で使いはじめたら、ここへ足す——載せていない組み合わせは一度も測られない。
 
 ## 部品
 
@@ -223,13 +229,11 @@ Tauri の無いところで `new Channel()` すると即落ちる。
 本物の `routeTree` は使わない——`__root` から `theme.js` まで引き連れてくる。
 
 実ブラウザで走らせる。 `color-contrast` は計算済みの色が要るので、擬似 DOM では
-「判定不能」になり違反として上がらない。以前あった `check-contrast.ts`
-（Radix の値を自前で計算する検査）は廃止した（`DEC-PLT-022`）。
+「判定不能」になり違反として上がらない（`DEC-PLT-022`）。
 
-段の網羅は `src/styles/palette.story.tsx` が持つ。 明暗を入れ子で並べて1つの story で測る。
+色の組み合わせの網羅は `src/styles/palette.story.tsx` が持つ。 明暗を入れ子で並べて1つの story で測る。
 story を分けない——vitest 統合は既定の globals で1回ずつ走らせるので、
 `theme` を切り替えた story を別に置いても片方しか回らない。
-段を使いはじめたら、ここへ足す。
 
 `region` は切ってある。 部品1つの story には `<main>` が無いのが当たり前。
 

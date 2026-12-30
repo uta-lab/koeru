@@ -22,6 +22,7 @@ const voice = (id: string, name: string, hue: number): ProjectView => ({
     required: 102,
     singable_songs: 2,
     songs_in_bank: 4,
+    image_color: null,
     rings: [],
     color: { hue, chroma: 0.6, lightness: 0.5 },
   },

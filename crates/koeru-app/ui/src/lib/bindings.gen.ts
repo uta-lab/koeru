@@ -392,6 +392,12 @@ export const commands = {
 	 * 渡すのは連番だけ。 在り処は Rust が台帳から引く。
 	 */
 	revealRelease: (seq: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_release", { seq }, options)),
+	/**
+	 * 開いている音源のフォルダを、OS のファイルマネージャで見せる（`TR-PKG-45`）。
+	 * 
+	 * 渡すものは無い。 在り処は Rust が開いている音源から引く。
+	 */
+	revealProject: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_project", undefined, options)),
 	/** 配布物を足した順で（`DistributionFacet.distributions`）。 少なくとも1つ。 */
 	distributions: (options?: InvokeOptions) => typedError<Distribution[], AppError>(__TAURI_INVOKE("distributions", undefined, options)),
 	/** 配布物を写して足す（`Mutation.duplicateDistribution`、`TR-PKG-58`）。 名前は「〇〇 のコピー」。 */
@@ -432,6 +438,11 @@ export const commands = {
 	guideTempo: (options?: InvokeOptions) => typedError<GuideTempo, AppError>(__TAURI_INVOKE("guide_tempo", undefined, options)),
 	/** ガイドのテンポを変える（`Mutation.setGuideTempo`）。 録ったテイクは変えない。 */
 	setGuideTempo: (input: SetGuideTempoInput, options?: InvokeOptions) => typedError<SetGuideTempoPayload, AppError>(__TAURI_INVOKE("set_guide_tempo", { input }, options)),
+	/**
+	 * イメージカラーを選ぶ（`Mutation.chooseImageColor`）。 `null` で、声から作る色へ戻す。
+	 * 録ったものは変えない。
+	 */
+	chooseImageColor: (input: ChooseImageColorInput, options?: InvokeOptions) => typedError<ChooseImageColorPayload, AppError>(__TAURI_INVOKE("choose_image_color", { input }, options)),
 	/** 同意と送った記録（`Query.privacy`）。 project を開かずに読める。 */
 	privacy: (options?: InvokeOptions) => typedError<PrivacySettings, AppError>(__TAURI_INVOKE("privacy", undefined, options)),
 	/** 1つの同意を本人が選ぶ（`Mutation.choosePrivacyConsent`）。 もう片方は動かない。 */
@@ -542,6 +553,33 @@ export type CalibrationView = {
 	peak_dbfs: number | null,
 	/**  目標範囲（-12〜-6 dBFS）に入ったか。入らなくても収録には進める。 */
 	settled: boolean,
+};
+
+/**  [`choose_image_color`] の入力（`ChooseImageColorInput`）。 */
+export type ChooseImageColorInput = {
+	/**  選ぶ色。 `null` で、選んでいない状態（声から作る色）へ戻す。 */
+	color: ImageColor | null,
+};
+
+/**
+ *  `ChooseImageColorOutcome` の union。 枝の名前は `__typename` に載る。
+ * 
+ *  `OperationIdReused` は、操作の識別子を運ばないので返らない。 SDL の union と同じ枝を
+ *  持つために置く。 開いていないときは `ProjectLeaseExpired` を返す。
+ */
+export type ChooseImageColorOutcome = {
+	__typename: "ImageColorChosen",
+} & ImageColorChosen | {
+	__typename: "StorageProblem",
+} & Problem | {
+	__typename: "ProjectLeaseExpired",
+} & Problem | {
+	__typename: "OperationIdReused",
+} & OperationIdReused;
+
+/**  [`choose_image_color`] の応答（`ChooseImageColorPayload`）。 `operationId` を取らないので受領証は無い。 */
+export type ChooseImageColorPayload = {
+	outcome: ChooseImageColorOutcome,
 };
 
 export type ChoosePrivacyConsentInput = {
@@ -807,6 +845,18 @@ export type GuideTempo = {
 	stepBpm: number,
 	/**  発声を始めるまでの助走（`TR-REC-23`）。 画面のカウントはこれを拍で数える。 */
 	leadInMs: Finite,
+};
+
+/**
+ *  本人が選べる11色（`ImageColor`）。 綴りは SDL の列挙の値。 台帳に残す綴りとは別
+ *  （小文字の Radix 名。 `koeru_model::image_color::ImageColor::as_str`）。
+ */
+export type ImageColor = "LIME" | "GREEN" | "TEAL" | "CYAN" | "SKY" | "BLUE" | "INDIGO" | "VIOLET" | "PURPLE" | "PLUM" | "PINK";
+
+/**  選んだあとの色（`ImageColorChosen`）。 */
+export type ImageColorChosen = {
+	/**  `null` は選んでいない。 */
+	color: ImageColor | null,
 };
 
 /**
@@ -1921,6 +1971,11 @@ export type VoiceStateView = {
 	rings: RingView[],
 	/**  声の色。1つも録れていなければ `None`——空いた席に色を付けない。 */
 	color: VoiceView | null,
+	/**
+	 *  本人が選んだイメージカラー（`DEC-PLT-065`）。 `None` は選んでいない。
+	 *  選んでいれば `color` に勝つ。 一覧でも、開いていない音源の値が載る。
+	 */
+	image_color: ImageColor | null,
 };
 
 /**

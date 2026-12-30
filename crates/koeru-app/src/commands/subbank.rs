@@ -272,12 +272,12 @@ pub(crate) fn subbank_id(s: &str) -> Option<SubbankId> {
 }
 
 /// 台帳やファイルを扱えなかった失敗を、union の枝へ写す。 写せないものは `Err` のまま。
-enum Escalated {
+pub(super) enum Escalated {
     ProjectLeaseExpired(Problem),
     StorageProblem(Problem),
 }
 
-fn escalate(e: AppError, phase: &'static str) -> Result<Escalated> {
+pub(super) fn escalate(e: AppError, phase: &'static str) -> Result<Escalated> {
     let escalated = if e.code == "app.no_project" {
         Escalated::ProjectLeaseExpired(Problem::of(&e))
     } else if matches!(

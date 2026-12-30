@@ -398,6 +398,14 @@ diesel::table! {
 }
 
 diesel::table! {
+    /// 本人が選んだイメージカラー（`DEC-PLT-065`）。 音源に1行。 無ければ選んでいない。
+    image_color_settings (id) {
+        id -> Integer,
+        color -> Text,
+    }
+}
+
+diesel::table! {
     /// project の版（`DEC-PLT-043`）。 1行だけで、他の全表への AFTER トリガーが進める。
     /// 大小・差分に意味は無い（`specs/application/schema/shared.graphql` の `Revision`）。
     project_revision (id) {
@@ -458,4 +466,5 @@ diesel::allow_tables_to_appear_in_same_query!(
     distributions,
     distribution_subbanks,
     release_adoptions,
+    image_color_settings,
 );

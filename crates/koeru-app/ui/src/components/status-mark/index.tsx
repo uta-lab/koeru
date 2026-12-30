@@ -144,11 +144,7 @@ const origin = tv({
   variants: {
     status: {
       auto_confirmed: "border-transparent bg-surface-2 text-1",
-      /*
-       * 段 11 の塗りに、同じ色相の段 1 の字。 `text-slate-1` にしない——
-       * 明るい面で 4.49:1 に届かない（段 1 の白さが amber のほうがわずかに上）。
-       */
-      in_queue: "border-transparent bg-attention font-semibold text-amber-1",
+      in_queue: "border-transparent bg-attention font-semibold text-ink",
       blocked: "border-rec text-1",
       pinned: "border-transparent bg-surface-2 text-1",
     },

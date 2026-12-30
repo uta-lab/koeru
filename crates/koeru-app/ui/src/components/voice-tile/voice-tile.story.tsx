@@ -27,6 +27,7 @@ export const 育っている途中: Story = {
         required: 102,
         singable_songs: 2,
         songs_in_bank: 4,
+        image_color: null,
         rings: [
           { covered: 6, total: 6 },
           { covered: 8, total: 8 },
@@ -55,6 +56,7 @@ export const 閉じた: Story = {
         required: 102,
         singable_songs: 4,
         songs_in_bank: 4,
+        image_color: null,
         rings: Array.from({ length: 15 }, () => ({ covered: 8, total: 8 })),
         color: { hue: 196, chroma: 0.5, lightness: 0.6 },
       },
