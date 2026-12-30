@@ -108,9 +108,11 @@ export const TakeWaveform = ({
     }
 
     const styles = getComputedStyle(document.documentElement);
-    const wave = styles.getPropertyValue(peak >= CLIP_THRESHOLD ? "--red-11" : "--slate-11").trim();
-    const band = styles.getPropertyValue("--slate-4").trim();
-    const edge = styles.getPropertyValue("--slate-7").trim();
+    const wave = styles
+      .getPropertyValue(peak >= CLIP_THRESHOLD ? "--koeru-rec" : "--koeru-text-2")
+      .trim();
+    const band = styles.getPropertyValue("--koeru-surface-3").trim();
+    const edge = styles.getPropertyValue("--koeru-line-strong").trim();
     /** ミリ秒を画素へ。 */
     const at = (ms: number) => (ms / durationMs) * w;
 
@@ -230,9 +232,9 @@ export const TakeWaveform = ({
                 aria-pressed={o.alias === selected}
                 onClick={() => onSelect(o.alias)}
                 /*
-                  段は `Chip` と揃える。 **帯の「選ばれていない」に段 4 を
-                  使っていたので、`Chip` の「選ばれている」と同じ塗りになっていた。**
-                  隣り合う2つの部品で、同じ段が逆の意味を持っていた。**踏んだ。**
+                  面は `Chip` と揃える。 **帯の「選ばれていない」を塗って
+                  いたので、`Chip` の「選ばれている」と同じ塗りになっていた。**
+                  隣り合う2つの部品で、同じ面が逆の意味を持っていた。**踏んだ。**
                 */
                 className={`${box} border ${
                   o.alias === selected

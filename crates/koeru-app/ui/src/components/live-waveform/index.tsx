@@ -96,7 +96,7 @@ export const LiveWaveform = () => {
   useEffect(() => {
     const readColor = () => {
       waveColor.current = getComputedStyle(document.documentElement)
-        .getPropertyValue("--slate-11")
+        .getPropertyValue("--koeru-text-2")
         .trim();
     };
     readColor();

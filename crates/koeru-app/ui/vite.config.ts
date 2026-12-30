@@ -147,7 +147,7 @@ const config = defineConfig({
             "tracking-[0.08em]",
             "tracking-[0.18em]",
             "tracking-[0.22em]",
-            "shadow-[inset_0_-2px_0_var(--slate-12)]",
+            "shadow-[inset_0_-2px_0_var(--koeru-text-1)]",
             "[animation-delay:0.3s]",
             "[animation-delay:0.6s]",
           ],

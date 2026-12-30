@@ -24,7 +24,7 @@ export type ShelfVoice = {
   name: string;
   /** 声から作った色。 1つも録れていなければ `null`。 */
   color: VoiceView | null;
-  /** 本人が選んだイメージカラー。 声の色に勝つ（`DEC-PLT-062`）。 */
+  /** 本人が選んだイメージカラー。 声の色に勝つ（`DEC-PLT-069`）。 */
   imageColor?: ImageColor | null;
 };
 
@@ -59,7 +59,7 @@ type SidebarProps = {
 };
 
 /*
- * 寸法は2枚のボードの写し（`DEC-PLT-062` の丸めだけ当てる）。
+ * 寸法は2枚のボードの写し（`DEC-PLT-069` の丸めだけ当てる）。
  * 畳んだ列は S04-Record、開いた列は S06-Voice。
  */
 const nav = tv({
@@ -71,21 +71,21 @@ const nav = tv({
   },
 });
 
-/** 畳んだ列の的。 40px の角丸で、いまの場は主ボタンと同じ塗り。 */
+/** 畳んだ列の的。 40px の角丸で、いまの場は声の色で塗る（S04）。 */
 const RAIL_TARGET =
-  "flex size-10 shrink-0 items-center justify-center rounded-lg text-2 hover:bg-surface-2 hover:text-1 aria-[current=page]:bg-primary aria-[current=page]:text-voice-ink";
+  "flex size-10 shrink-0 items-center justify-center rounded-lg text-2 hover:bg-overlay-hover hover:text-1 aria-[current=page]:bg-voice-fill aria-[current=page]:text-voice-ink";
 
 /*
  * 棚の行。 選んでいる音源は `voice-wash` の面と太さで言う（S06）。
  *
  * 面を2枚重ねる。 声が1つも録れていない音源では `voice-wash` が宣言ごと無効になり、
- * 透明に落ちる。 下に `surface-3` を敷いておけば、そのときも選択は面で伝わる。
+ * 透明に落ちる。 下に `overlay-selected` を敷いておけば、そのときも選択は面で伝わる。
  * 「灰色の声」を混ぜて代わりにしない。
  */
 const VOICE_ROW =
-  "relative isolate flex h-9 w-full items-center gap-2 rounded-lg pr-2.5 pl-1 text-sm text-1 hover:bg-surface-2 aria-[current]:bg-surface-3 aria-[current]:font-semibold aria-[current]:before:absolute aria-[current]:before:inset-0 aria-[current]:before:-z-10 aria-[current]:before:rounded-lg aria-[current]:before:bg-voice-wash";
+  "relative isolate flex h-9 w-full items-center gap-2 rounded-lg pr-2.5 pl-1 text-sm text-soft hover:bg-overlay-hover aria-[current]:bg-overlay-selected aria-[current]:font-semibold aria-[current]:text-1 aria-[current]:before:absolute aria-[current]:before:inset-0 aria-[current]:before:-z-10 aria-[current]:before:rounded-lg aria-[current]:before:bg-voice-wash";
 
-const SECTION_LABEL = "px-2.5 pb-1.5 text-xs font-semibold tracking-[0.08em] text-2";
+const SECTION_LABEL = "px-2.5 pb-1.5 text-xs font-semibold tracking-[0.08em] text-3";
 
 /**
  * 左の外枠。 音源の棚、選んだ音源の枠の木、場の5つ。
@@ -266,7 +266,7 @@ const Expanded = ({ voices, voicesFailed, selectedId, subbanks, subbanksFailed }
                       開閉の印の席。 選んでいない音源の木は引けないので、閉じた印を絵として置くだけ。
                       選んでいる音源では、上に重ねた開閉のボタンがこの席に来る。
                     */}
-                    <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-2">
+                    <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-3">
                       {isSelected ? null : <Icon name="tree-closed" size={12} />}
                     </span>
                     {/* 名前は隣の字が言う。 顔の名前まで読むと、同じ名前が2度続く。 */}
@@ -287,7 +287,7 @@ const Expanded = ({ voices, voicesFailed, selectedId, subbanks, subbanksFailed }
                       aria-label="サブバンク"
                       onClick={() => setTreeOpen((open) => !open)}
                       // 的は 24 の幅で取る（`TR-PLT-31`）。 印は 16 の席の真ん中に来る。
-                      className="absolute inset-y-0 left-0 flex w-6 items-center justify-center rounded-lg text-2 hover:text-1"
+                      className="absolute inset-y-0 left-0 flex w-6 items-center justify-center rounded-lg text-3 hover:text-1"
                     >
                       <Icon name={treeOpen ? "tree-open" : "tree-closed"} size={12} />
                     </button>
@@ -309,7 +309,7 @@ const Expanded = ({ voices, voicesFailed, selectedId, subbanks, subbanksFailed }
 
       <Link
         to="/new"
-        className="flex h-9 shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-md text-2 hover:bg-surface-2 hover:text-1 aria-[current]:bg-surface-3 aria-[current]:font-semibold aria-[current]:text-1"
+        className="flex h-9 shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-md text-2 hover:bg-overlay-hover hover:text-1 aria-[current]:bg-overlay-selected aria-[current]:font-semibold aria-[current]:text-1"
       >
         <Icon name="plus" size={14} strokeWidth={2} />
         新しい音源
@@ -326,7 +326,7 @@ const Expanded = ({ voices, voicesFailed, selectedId, subbanks, subbanksFailed }
                 <Link
                   to={field.to}
                   search={{ id: selected.id }}
-                  className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-1 hover:bg-surface-2 aria-[current=page]:bg-surface-3 aria-[current=page]:font-semibold"
+                  className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-soft hover:bg-overlay-hover aria-[current=page]:bg-overlay-selected aria-[current=page]:font-semibold aria-[current=page]:text-1"
                 >
                   <Icon name={field.icon} size={17} strokeWidth={1.6} />
                   <span className="truncate">{SCREEN_NAMES[field.to]}</span>
@@ -395,14 +395,17 @@ const SubbankTree = ({ voiceId, voiceName, subbanks, failed }: SubbankTreeProps)
                   search={{ id: voiceId, subbank: item.id }}
                   title={subbankLabel(item)}
                   {...(item.id === working ? { inactiveProps: { "aria-current": "true" } } : {})}
-                  className="ml-5.5 flex h-7 items-center gap-2 rounded-md pr-2.5 pl-2 text-xs text-1 hover:bg-surface-2 aria-[current]:bg-surface-2 aria-[current]:font-semibold"
+                  className="group ml-5.5 flex h-7 items-center gap-2 rounded-md pr-2.5 pl-2 text-xs text-soft hover:bg-overlay-hover aria-[current]:bg-overlay-selected aria-[current]:font-semibold aria-[current]:text-1"
                 >
                   {/* 名前は `ul` が言う。 見えている字を読み上げに重ねない。 */}
                   <span aria-hidden="true" className="min-w-0 flex-1 truncate">
                     {index === 0 ? group.voiceColor : null}
                   </span>
                   <span className="w-7 shrink-0 font-mono tabular-nums">{item.tone}</span>
-                  <span className="w-10 shrink-0 truncate text-2">{methodName(item.method)}</span>
+                  {/* 面が重なると `text-3` は 4.5:1 に届かないので、1段明るくする。 */}
+                  <span className="w-10 shrink-0 truncate font-normal text-3 group-hover:text-2 group-aria-[current]:text-2">
+                    {methodName(item.method)}
+                  </span>
                 </Link>
               </li>
             ))}

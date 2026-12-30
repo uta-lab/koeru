@@ -12,8 +12,8 @@ import "../src/styles/globals.css";
 /*
  * すべての story に掛かる前提。
  *
- * 配色は明暗の両方で見る（`TR-PLT-25`）。 Radix は light を `:root, .light`、
- * dark を `.dark` に定義するので、`<html>` のクラスで切り替える。
+ * 配色は明暗の両方で見る（`TR-PLT-25`）。 `globals.css` は明るい面を `:root, .light`、
+ * 暗い面を `.dark` に定義するので、`<html>` のクラスで切り替える。
  * 片方だけ見ると、もう片方で 4.5:1 を割っていることに気づけない。
  */
 const preview: Preview = {
@@ -60,8 +60,7 @@ const preview: Preview = {
       const dark = context.globals["theme"] === "dark";
       document.documentElement.classList.toggle("dark", dark);
       document.documentElement.classList.toggle("light", !dark);
-      // 面の上に置く。地の上だけで見ると、段 2 に載る字を一度も検査しない。
-      document.body.className = "bg-slate-1 text-slate-12";
+      document.body.className = "bg-bg text-1";
       return Story();
     },
   ],

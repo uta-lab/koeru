@@ -37,31 +37,29 @@ const group = tv({
   base: "inline-flex rounded-lg",
   variants: {
     size: {
-      md: "gap-1 bg-slate-3 p-1",
+      md: "gap-1 bg-surface-2 p-1",
       sm: "gap-0.5 bg-surface-2 p-0.5",
     },
   },
 });
 
 const item = tv({
-  base: "inline-grid items-center rounded-md disabled:opacity-45",
+  base: "inline-grid items-center rounded-md",
   variants: {
     size: {
       md: "h-8 px-3 text-md",
       sm: "h-6 text-xs",
     },
+    // 選んでいる項目は、押せなくても薄くしない。 いまどれかは、変えられなくても読むもの。
     checked: {
-      true: "",
-      false: "enabled:hover:text-slate-12",
+      true: "bg-surface-4 text-1",
+      false: "text-2 enabled:hover:text-1 disabled:opacity-40",
     },
     reserve: { true: "", false: "" },
   },
   // 余白の左右は1つの組み合わせだけが持つ。 `px` と `pr` を重ねると、勝つほうが並び順で決まる。
   compoundVariants: [
-    { size: "md", checked: true, class: "bg-slate-5 text-slate-12" },
-    { size: "md", checked: false, class: "text-slate-11" },
-    { size: "sm", checked: true, class: "bg-surface-3 text-1" },
-    { size: "sm", checked: false, class: "px-3 text-2" },
+    { size: "sm", checked: false, class: "px-3" },
     { size: "sm", checked: true, reserve: false, class: "px-3" },
     { size: "sm", checked: true, reserve: true, class: "pr-8 pl-2.5" },
   ],
