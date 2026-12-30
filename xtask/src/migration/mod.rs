@@ -123,6 +123,9 @@ fn run(root: &Path, stage: &str, write: bool, rep: &mut Report) {
             }
         }
     } else {
+        for line in listing(&changes, &step.moved) {
+            rep.note(line);
+        }
         rep.note(format!(
             "{} ファイルを書き換える。 まだ書いていない。 --apply で書く",
             changes.len()
@@ -136,9 +139,26 @@ fn run(root: &Path, stage: &str, write: bool, rep: &mut Report) {
     }
 }
 
+/// 書かずに走らせたときに出す、変わるファイル。 移すものは、元と先を1行にする。
+fn listing(changes: &[Change], moved: &BTreeMap<String, String>) -> Vec<String> {
+    changes
+        .iter()
+        // 移す元は、移す先の行に出る。
+        .filter(|c| c.after.is_some() || !moved.contains_key(&c.path))
+        .map(|c| match (&c.from, &c.before, &c.after) {
+            (Some(from), _, _) => format!("移す: {from} → {}", c.path),
+            (None, None, _) => format!("作る: {}", c.path),
+            (None, _, None) => format!("消す: {}", c.path),
+            _ => format!("直す: {}", c.path),
+        })
+        .collect()
+}
+
 /// 追跡していないものも含めて、未コミットの変更が無いこと。 途中で止まっても git で戻せるように。
 fn check_clean(root: &Path) -> Result<(), String> {
-    let status = repo::git(root, &["status", "--porcelain"])?;
+    // `status.showUntrackedFiles=no` の手元では、指定しないと未追跡が出ない。 戻し方の
+    // `git clean -fd` はそれを消す。
+    let status = repo::git(root, &["status", "--porcelain", "--untracked-files=all"])?;
     match status.lines().count() {
         0 => Ok(()),
         n => Err(format!(

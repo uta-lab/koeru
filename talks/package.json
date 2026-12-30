@@ -4,14 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "dekc",
-    "lint": "dekc lint --visual",
+    "lint": "dekc lint --visual && bun scripts/check-words.ts",
     "build": "dekc build && dekc pdf",
-    "check": "tsrs && dekc lint --visual && dekc build && bun run check:dist",
+    "check": "tsrs && bun run lint && dekc build && bun run check:dist",
     "check:dist": "git diff --exit-code -- 'decks/*/dist/*.html' && test -z \"$(git ls-files --others --exclude-standard -- 'decks/*/dist/*.html')\""
   },
   "devDependencies": {
-    "@hajimism/dek": "0.5.1",
-    "@tsconfig/strictest": "2.0.8",
+    "@hajimism/dek": "0.8.1",
+    "@tsconfig/strictest": "2.0.9",
     "playwright": "1.65.2",
     "tsrs": "7.1.0",
     "typescript": "7.0.2"

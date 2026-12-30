@@ -4232,8 +4232,23 @@ fn migrate_は4つの段を通して_どの段でも検査を満たす() {
     let stale = "crates/koeru-conformance/generate.sh で作り直す";
     let run = fx.run(&["migrate", "move"]);
     assert!(!run.stdout.contains(stale), "{run:?}");
+    // 書かずに走らせると、変わるファイルを挙げる。
+    for line in [
+        "移す: specs/fixture.fsl → meta/specs/fixture.fsl",
+        "直す: docs/guide.md",
+    ] {
+        assert_has_line(&run, line);
+    }
     migrate_stage(&fx, "move");
-    assert_has_line(&fx.run(&["migrate", "renumber"]), stale);
+    let run = fx.run(&["migrate", "renumber"]);
+    for line in [
+        stale,
+        "移す: meta/knowledge/decisions/DEC-fix-001.toml → meta/knowledge/decisions/DEC-",
+        "直す: src/a.rs",
+        "作る: meta/id-renames.toml",
+    ] {
+        assert_has_line(&run, line);
+    }
     assert!(!fx.root.join("specs").exists() && !fx.root.join("meta/decisions").exists());
     assert!(
         fx.read("docs/guide.md")
@@ -4287,6 +4302,71 @@ fn migrate_は4つの段を通して_どの段でも検査を満たす() {
     );
 }
 
+/// 移動を決めた2件の判断の、移る前と後の書き方を持つ fixture。
+///
+/// 実在する ID を1語で書くと、このファイルを付け直したときに変わるので、組み立てる。
+fn fixture_with_move_decisions(name: &str) -> (Fixture, [String; 2]) {
+    let fx = migrated_fixture(name);
+    let ids = ["050", "058"].map(|number| format!("DEC-{}-{number}", "PLT"));
+    for id in &ids {
+        let body = DECISION_1
+            .replace("DEC-fix-001", id)
+            .replace("保存の形式", id)
+            .replace("selected = 'WAV'", &format!("selected = '{KEPT_PATHS}'"));
+        fx.write(&format!("meta/decisions/{id}.toml"), &body);
+    }
+    assert_eq!(fx.run(&["index-decisions"]).code, 0);
+    fx.commit("decisions about the move");
+    (fx, ids)
+}
+
+/// 書き換えると意味が変わる文。
+const KEPT_PATHS: &str = "`specs/` は最上位に残し、`meta/decisions/` を動かさない";
+
+/// 付け直すとファイル名が変わるので、あとから `move` を流しても名前では見分けられない。
+#[test]
+fn migrate_の移動は_あとの段で流し直しても判断の記録を書き換えない() {
+    let (fx, decisions) = fixture_with_move_decisions("migrate-rerun");
+    migrate_stage(&fx, "expand");
+    migrate_stage(&fx, "move");
+    let mut names = Vec::new();
+    for stage in ["renumber", "split"] {
+        migrate_stage(&fx, stage);
+        if names.is_empty() {
+            names = decisions.iter().map(|id| renumbered_id(&fx, id)).collect();
+        }
+        let run = fx.run(&["migrate", "move", "--apply"]);
+        assert_eq!(run.code, 0, "{stage}: {run:?}");
+        assert_eq!(status(&fx), "", "{stage} のあとの move が書いた");
+        assert_has_line(&run, "移し終えた記録は書き換えない");
+    }
+    for name in names {
+        let record = fx.read(&format!("meta/knowledge/decisions/{name}.toml"));
+        assert!(record.contains(KEPT_PATHS), "{record}");
+    }
+}
+
+/// 切り替えと並行していた枝は、改名の一覧を置いて `move` と `renumber` で追いつく。
+#[test]
+fn migrate_の移動と付け直しは_並行する枝を切り替えた側にそろえる() {
+    let (fx, _) = fixture_with_move_decisions("migrate-parallel");
+    migrate_stage(&fx, "expand");
+    fx.git(&["branch", "parallel"]);
+    migrate_stage(&fx, "move");
+    migrate_stage(&fx, "renumber");
+    let list = fx.read("meta/id-renames.toml");
+
+    fx.git(&["checkout", "-q", "parallel"]);
+    fx.write("meta/id-renames.toml", &list);
+    fx.commit("renames from the switch");
+    for stage in ["move", "renumber"] {
+        let run = fx.run(&["migrate", stage, "--apply"]);
+        assert_eq!(run.code, 0, "{stage}: {run:?}");
+        fx.commit(stage);
+    }
+    assert_eq!(fx.git(&["diff", "--name-only", "feature", "parallel"]), "");
+}
+
 /// main を取り込んで今の形の ID が増えたら、もう一度走らせて追いつく。 もう払い出した対は変えない。
 #[test]
 fn migrate_の付け直しは_増えた分だけを足す() {
@@ -4337,6 +4417,8 @@ fn migrate_は始められないとき理由を言って何も書かない() {
     fx.run(&["migrate", "rename"]);
     assert_eq!(fx.run(&["migrate", "rename"]).code, 1);
 
+    // 未追跡を出さない設定でも断る。 戻し方の `git clean -fd` は、未追跡のファイルを消す。
+    fx.git(&["config", "status.showUntrackedFiles", "no"]);
     fx.write("docs/draft.md", "書きかけ\n");
     assert_refuses(&fx, "expand", "未コミットの変更が 1 件ある");
     fx.remove("docs/draft.md");
