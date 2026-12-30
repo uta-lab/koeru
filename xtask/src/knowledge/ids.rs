@@ -1,7 +1,7 @@
 //! 型つきの ID。
 //!
 //! meta と FSL が使う ID は文字列のまま比べられてきたが、形は名前空間ごとに違う。
-//! - `PREFIX-AREA-NUMBER`（`REQ-H70YXC`、`DEC-32RA06`、`SUITE-XTASK-004`）。 いちばん多い形
+//! - `PREFIX-AREA-NUMBER`（`SUITE-XTASK-004`）。 付け直す前の版では、要件も判断もこの形
 //! - `PREFIX-NUMBER`（`CMP-081`）。 領域を持たない
 //! - `PREFIX-AREANUMBER`（`PROFILE-M2`）。 領域と番号のあいだにハイフンが無い
 //! - `PREFIX-OPAQUE`（`DEC-6CQ3NA`）。 目標の形。 分類（領域）を持たず、opaque は
@@ -12,8 +12,8 @@
 //! のように数字だけの opaque も目標の形として読む——今の名前空間に、目標の接頭辞で番号だけを持つ
 //! ID は無い（実在する ID で試験している）。
 //!
-//! 番号は先頭 0 を持つことがあり、桁数も名前空間ごとに違う（`REQ-VX9NCN` は2桁、
-//! `DEC-XDD1RZ` は3桁）。 数値として畳むと `01` と `1` が同じになり、元の表記へ
+//! 番号は先頭 0 を持つことがあり、桁数も名前空間ごとに違う（`PROFILE-M2` は1桁、
+//! `CMP-081` は3桁）。 数値として畳むと `01` と `1` が同じになり、元の表記へ
 //! 書き戻せなくなるので、番号は文字列のまま持つ。
 
 use std::fmt;
@@ -133,7 +133,7 @@ impl Id {
         self.is_target().then_some(self.number.as_str())
     }
 
-    /// 目標の形か。 今の形（`DEC-E24D4Q`）と区別する。
+    /// 目標の形か。 領域か番号を持つ形（`SUITE-XTASK-004`）と区別する。
     ///
     /// 目標の接頭辞で、領域が無く、`number` が Crockford Base32 の6文字。 今の形の読みは
     /// その並びにならない（`from_str` が目標の形を先に見るので、当たるものは必ず目標の形）。
@@ -291,7 +291,7 @@ mod tests {
 
     /// `PROFILE` 以外でハイフンを省いた形は、実在する ID ではなく打ち間違いとして拒む。
     ///
-    /// `TR-REC02` を許すと、`REQ-GV2THK` の打ち間違いが実在する ID に化ける。
+    /// `SUITE-XTASK004` を許すと、`SUITE-XTASK-004` の打ち間違いが実在する ID に化ける。
     #[test]
     fn hyphenless_area_は_profile_だけ() {
         assert!("TR-REC02".parse::<Id>().is_err());
