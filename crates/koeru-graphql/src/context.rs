@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
+use koeru_runtime::host::Receipts;
 use koeru_runtime::privacy::PrivacyStore;
+use koeru_runtime::subbank::SubbankHost;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
 
 /// いま開いている project を引く口。 実装は運び口の側（`koeru-app`）が持つ。
@@ -20,6 +22,10 @@ pub trait OpenProjects: Send + Sync + 'static {
 pub struct Services {
     pub privacy: Arc<PrivacyStore>,
     pub projects: Arc<dyn OpenProjects>,
+    /// 枠の意図。 収録の状態を持つ側が実装する。
+    pub subbanks: Arc<dyn SubbankHost>,
+    /// 確定した意図の控え。 収録の状態を持つ側を通る意図で分け合う。
+    pub receipts: Receipts,
 }
 
 impl fmt::Debug for Services {

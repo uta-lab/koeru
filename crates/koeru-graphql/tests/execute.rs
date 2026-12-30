@@ -9,9 +9,14 @@ use koeru_core::project::{Library, Manifest, Method};
 use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, Services,
 };
-use koeru_runtime::ProjectRuntime;
+use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
 use koeru_runtime::privacy::PrivacyStore;
+use koeru_runtime::subbank::{
+    AddRequest, RemoveRequest, ReorderRequest, ReviseRequest, SubbankAnswer, SubbankHost,
+    SubbankRemoval, SubbankSummary, ToneRangeRequest,
+};
+use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
 const PRIVACY: &str = "query Privacy { privacy { usage crashReports lastSentAt } }";
@@ -81,6 +86,52 @@ impl OpenProjects for Slot {
     }
 }
 
+/// 枠の意図は収録の状態の側で走る。 ここの試験は呼ばない（`koeru-app` の
+/// `tests/graphql_subbanks.rs` が見る）。
+struct NoSubbanks;
+
+impl SubbankHost for NoSubbanks {
+    fn add(
+        &self,
+        _: ProjectLease,
+        _: &AddRequest,
+    ) -> Result<Applied<SubbankAnswer<SubbankSummary>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn revise(
+        &self,
+        _: ProjectLease,
+        _: &ReviseRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<SubbankSummary>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn reorder(
+        &self,
+        _: ProjectLease,
+        _: &ReorderRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<Vec<SubbankSummary>>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn set_tone_range(
+        &self,
+        _: ProjectLease,
+        _: &ToneRangeRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<Vec<SubbankSummary>>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn remove(
+        &self,
+        _: ProjectLease,
+        _: &RemoveRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<SubbankRemoval>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+}
+
 struct Fixture {
     root: PathBuf,
     slot: Arc<Slot>,
@@ -109,6 +160,8 @@ impl Fixture {
             Services {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
                 projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
+                subbanks: Arc::new(NoSubbanks),
+                receipts: Receipts::default(),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
         );

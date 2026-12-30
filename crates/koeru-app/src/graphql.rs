@@ -13,12 +13,14 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, Response, Services,
 };
 use koeru_runtime::ProjectRuntime;
+use koeru_runtime::host::Receipts;
 use koeru_runtime::privacy::PrivacyStore;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::commands::AppState;
 use crate::error::{AppError, Result};
+use crate::graphql_subbank::Subbanks;
 
 /// 画面が使う operation の一覧。 画面を組むときに graphql-codegen が作る
 /// （`ui/codegen.ts` の `persistedDocuments`）。
@@ -50,6 +52,8 @@ pub fn manage<R: Runtime>(app: &AppHandle<R>, privacy: Arc<PrivacyStore>, operat
         Services {
             privacy,
             projects: Arc::new(OpenProject(app.clone())),
+            subbanks: Arc::new(Subbanks(app.clone())),
+            receipts: Receipts::default(),
         },
         operations,
     )));
