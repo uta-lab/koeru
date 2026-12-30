@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, mocked, waitFor } from "storybook/test";
 
 import { VoiceScreen } from ".";
+import { 開ける } from "~/components/project-gate/open.mock";
 import { api } from "~/lib/ipc";
 import type { RowTakesView, SongView, VoiceStateView } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
@@ -106,19 +107,7 @@ const songs: SongView[] = [
 
 /** 面が変わっても中央が動かないことを見るので、4つとも出す。 */
 const 台帳 = () => {
-  mocked(api.openProject).mockResolvedValue({
-    next_row_id: "s004",
-    next_row_text: "さ し す せ そ",
-    covered: 30,
-    required: 102,
-    coverage: "InProgress",
-    handoff: "NotExported",
-    singable_songs: 2,
-    songs_in_bank: 4,
-    by_tone: [],
-    remaining_seconds: 600,
-    remaining_rows: 72,
-  });
+  開ける();
   mocked(api.progress).mockResolvedValue({
     next_row_id: "s004",
     next_row_text: "さ し す せ そ",
