@@ -199,6 +199,36 @@ export const 声色に方式が二つ: Story = {
   },
 };
 
+/** 方式の欄は、字の幅だけを占めて、名前の欄の左にそろう。 */
+export const 方式の欄の幅と位置: Story = {
+  args: { bands: 七つの帯.filter((b) => b.voiceColor === "Whisper") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // 段は2つ。 名前の欄は1段目にだけある。
+    const groups = canvas.getAllByRole("radiogroup", { name: "Whisper の方式" });
+    await expect(groups).toHaveLength(2);
+    const name = canvas.getByRole("textbox").getBoundingClientRect();
+
+    for (const group of groups) {
+      const frame = group.getBoundingClientRect();
+      await expect(frame.left).toBeCloseTo(name.left, 0);
+      await expect(frame.width).toBeLessThan(name.width);
+
+      // 枠の余白と項目の間は 2px、項目は字の左右に 8px。 右に空きを作らない。
+      let edge = frame.left;
+      for (const item of within(group).getAllByRole("radio")) {
+        const box = item.getBoundingClientRect();
+        await expect(box.left - edge).toBeCloseTo(2, 0);
+        await expect(box.height).toBeCloseTo(24, 0);
+        await expect(getComputedStyle(item).paddingLeft).toBe("8px");
+        await expect(getComputedStyle(item).paddingRight).toBe("8px");
+        edge = box.right;
+      }
+      await expect(frame.right - edge).toBeCloseTo(2, 0);
+    }
+  },
+};
+
 /** 枠を消すのは、確かめてから。 ⋮ から開き、キーボードだけで消せる。 */
 export const キーボードで消す: Story = {
   play: async ({ args, canvasElement }) => {

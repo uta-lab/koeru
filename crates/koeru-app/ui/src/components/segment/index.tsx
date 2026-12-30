@@ -21,8 +21,11 @@ type SegmentProps<V extends string> = Name & {
   value: V;
   onValueChange: (value: V) => void;
   options: readonly SegmentOption<V>[];
-  /** `sm` は収録画面の右上のテイク（S04）。 高さ 24px、12px の字。 */
-  size?: "md" | "sm";
+  /**
+   * `sm` は収録画面の右上のテイク（S04）。 高さ 24px、12px の字。
+   * `xs` は音源のページの方式（S06）。 `sm` と同じ高さと字で、左右の余白だけ狭い。
+   */
+  size?: "md" | "sm" | "xs";
   /**
    * 選んでいる項目の右に、項目へ重ねる操作（⋮）の席を空ける。 操作そのものは
    * 群の外に置く——`radio` の中にも `radiogroup` の子にもボタンを置けない
@@ -33,12 +36,20 @@ type SegmentProps<V extends string> = Name & {
   groupRef?: Ref<HTMLDivElement>;
 };
 
+/*
+ * `w-fit` を外さない。 縦に並べる親は子を横いっぱいに引き伸ばすので、
+ * 無いと枠だけが広がって右に空きが出る。
+ *
+ * 枠の角丸は、項目の角丸に枠の余白を足したもの。 `md` は 6px + 4px で段の
+ * `rounded-lg` に当たる。 余白が 2px の寸法は 8px で、段に無いので式で書く。
+ */
 const group = tv({
-  base: "inline-flex rounded-lg",
+  base: "inline-flex w-fit",
   variants: {
     size: {
-      md: "gap-1 bg-surface-2 p-1",
-      sm: "gap-0.5 bg-surface-2 p-0.5",
+      md: "gap-1 rounded-lg bg-surface-2 p-1",
+      sm: "gap-0.5 rounded-[calc(var(--radius-md)+2px)] bg-surface-2 p-0.5",
+      xs: "gap-0.5 rounded-[calc(var(--radius-md)+2px)] bg-surface-2 p-0.5",
     },
   },
 });
@@ -49,6 +60,7 @@ const item = tv({
     size: {
       md: "h-8 px-3 text-md",
       sm: "h-6 text-xs",
+      xs: "h-6 text-xs",
     },
     // 選んでいる項目は、押せなくても薄くしない。 いまどれかは、変えられなくても読むもの。
     checked: {
@@ -62,6 +74,7 @@ const item = tv({
     { size: "sm", checked: false, class: "px-3" },
     { size: "sm", checked: true, reserve: false, class: "px-3" },
     { size: "sm", checked: true, reserve: true, class: "pr-8 pl-2.5" },
+    { size: "xs", class: "px-2" },
   ],
 });
 

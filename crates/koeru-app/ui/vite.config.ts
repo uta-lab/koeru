@@ -135,7 +135,8 @@ const config = defineConfig({
        *
        * ここに並ぶのは尺度が持っていない形。 段組みの `auto`、
        * 画面高に対する割合、字間、環の影、`koeru-breath` の遅れ、
-       * 顔の角丸（一辺に対する割合。3つの大きさで同じ比にする）。
+       * 顔の角丸（一辺に対する割合。3つの大きさで同じ比にする）、
+       * 小さい切り替えの枠の角丸（項目の角丸に余白の 2px を足す）。
        */
       "shadcn/no-arbitrary-values": [
         "error",
@@ -144,6 +145,7 @@ const config = defineConfig({
             "grid-cols-[auto_1fr]",
             "max-h-[40vh]",
             "rounded-[22%]",
+            "rounded-[calc(var(--radius-md)+2px)]",
             "tracking-[0.08em]",
             "tracking-[0.18em]",
             "tracking-[0.22em]",

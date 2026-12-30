@@ -408,7 +408,7 @@ const BandCard = ({
                 )}
                 <Segment
                   aria-label={`${label} の方式`}
-                  size="sm"
+                  size="xs"
                   value={lane.method}
                   onValueChange={(method) => onChangeMethod(lane.subbanks, presetOf(method))}
                   options={LANE_METHODS.map((m) => ({
@@ -674,7 +674,7 @@ const DraftCard = ({
               />
               <Segment
                 aria-label="新しいレーンの方式"
-                size="sm"
+                size="xs"
                 value={draft.method}
                 onValueChange={(method) => onDraftChange({ ...draft, method })}
                 options={LANE_METHODS.map((m) => ({
