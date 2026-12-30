@@ -297,13 +297,13 @@ contracts = ['DEC-F4THVT']
 
 [[suite]]
 id = 'SUITE-RUNTIME-001'
-title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力）'
+title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力、同意の保存と受領証）'
 runner = 'cargo'
 package = 'koeru-runtime'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 71
-contracts = ['DEC-J1GMM7', 'DEC-F4THVT', 'REQ-DVG4ZR', 'REQ-ZPR57G']
+min_cases = 78
+contracts = ['DEC-J1GMM7', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-DVG4ZR', 'REQ-ZPR57G', 'REQ-3QBQDJ']
 
 [[suite]]
 id = 'SUITE-RUNTIME-002'
@@ -344,6 +344,38 @@ target = 'importing'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 11
 contracts = ['DEC-BGMMZ0', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-HY9FJS']
+
+# ## koeru-graphql
+
+[[suite]]
+id = 'SUITE-GQL-001'
+title = 'koeru-graphql の unit 試験（実行を許す operation の一覧の読み方、変数の形、想定外の失敗に付ける確定の状態）'
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 7
+contracts = ['DEC-NWRM7M', 'DEC-F4THVT']
+
+[[suite]]
+id = 'SUITE-GQL-002'
+title = '実行時の SDL が canonical SDL から未実装の一覧を引いた残りと一致する'
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'contract'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 4
+contracts = ['DEC-NWRM7M', 'DEC-TNRJ1G', 'DEC-4X2A9Q']
+
+[[suite]]
+id = 'SUITE-GQL-003'
+title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation）'
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'execute'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 12
+contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS']
 
 # ## koeru-app
 
