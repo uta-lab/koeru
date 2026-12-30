@@ -81,7 +81,7 @@ export const 書いてある: Story = {
 
 export const 書き出し方が減っている: Story = {
   beforeEach: () => {
-    // CP932 が使えない環境では、classic 互換と両対応が消える（`TR-PKG-13`）。
+    // CP932 が使えない環境では、classic 互換と両対応が消える（`REQ-AHWPJ5`）。
     mocked(api.packageState).mockResolvedValue({
       ...state,
       profile: "openutau",

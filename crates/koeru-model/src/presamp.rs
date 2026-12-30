@@ -1,21 +1,21 @@
-//! `presamp.ini` の読み書きと、phonemizer の差し替え点（`TR-RCL-24`, `TR-SYN-36`）。
+//! `presamp.ini` の読み書きと、phonemizer の差し替え点（`REQ-VTHXG3`, `REQ-7JKQW6`）。
 //!
-//! 書き出しと読み込みが同じ1枚の表を通る（`DEC-SYN-010`）。 KOERU が書いた
+//! 書き出しと読み込みが同じ1枚の表を通る（`DEC-34S7W5`）。 KOERU が書いた
 //! `presamp.ini` を KOERU が読み戻せるし、利用者が音源に置いた `presamp.ini` は
 //! そのままエイリアス解決の規則になる。
 //!
 //! 配布物にも入る。 受け取った側が presamp 系の phonemizer で開けば、
-//! 同じ表で解決される（`TR-PKG-03` の `default_phonemizer`）。
+//! 同じ表で解決される（`REQ-JNP2BR` の `default_phonemizer`）。
 //!
 //! # 差し替えられるのは綴りまで
 //!
-//! 音素の時間位置は持たない（`DEC-SYN-010`）。 CVVC の VC をいつ差し込むかは
-//! KOERU の規約プリセットが決める（`TR-ALN-19`）。
+//! 音素の時間位置は持たない（`DEC-34S7W5`）。 CVVC の VC をいつ差し込むかは
+//! KOERU の規約プリセットが決める（`REQ-FVNPF2`）。
 //!
 //! # 行の書式
 //!
 //! 節ごとに列が違う。 実物の `Presamp.ReadPresampIni` に当てて確かめた
-//! （`EVID-SYN-002`）。
+//! （`EVID-EVM6TD`）。
 //!
 //! | 節 | 形 |
 //! |---|---|
@@ -26,14 +26,14 @@
 //! あちらが落とすので、**所属表が1件も読まれない。** 直前の母音を引けず、
 //! 連続音の `a か` が作れずに語頭形や素の CV へ落ちていた。
 //! 読み書きの往復は通っていたので、層A では捕まらない
-//! ——`DEC-SYN-010` の層B が見つけた。
+//! ——`DEC-34S7W5` の層B が見つけた。
 
 use std::collections::BTreeMap;
 
 use crate::alias::Method;
 use crate::inventory::{UnitSet, VOWEL_CLASSES, consonants, units};
 
-/// エイリアスの綴りを決める規則（`TR-SYN-36` の差し替え点）。
+/// エイリアスの綴りを決める規則（`REQ-7JKQW6` の差し替え点）。
 ///
 /// テンプレートの置き換え子は4つ。
 ///
@@ -53,7 +53,7 @@ pub struct Rules {
     pub templates: BTreeMap<String, String>,
 }
 
-/// `presamp.ini` が持つエイリアス規則の節（`TR-RCL-24`）。
+/// `presamp.ini` が持つエイリアス規則の節（`REQ-VTHXG3`）。
 pub const TEMPLATE_SECTIONS: [&str; 7] = [
     "VCV",
     "BEGINING_CV",
@@ -65,7 +65,7 @@ pub const TEMPLATE_SECTIONS: [&str; 7] = [
 ];
 
 impl Rules {
-    /// 同梱の既定規則（`TR-SYN-11`）。
+    /// 同梱の既定規則（`REQ-F5473X`）。
     ///
     /// いまの [`crate::alias::candidates`] と同じ綴りを作る。 差し替え点を
     /// 足しても既定の振る舞いが変わらないことを、試験が見ている。
@@ -113,7 +113,7 @@ impl Rules {
         }
     }
 
-    /// 書かれていない表を同梱の既定で埋める（`TR-SYN-36`）。
+    /// 書かれていない表を同梱の既定で埋める（`REQ-7JKQW6`）。
     ///
     /// **落とさない。** `[VOWEL]` / `[CONSONANT]` を書いていないファイルでも、
     /// その表だけ既定へ戻る——テンプレートだけ差し替えたい人に、所属表を
@@ -184,10 +184,10 @@ impl Rules {
             .map_or("", |(v, _)| v.as_str())
     }
 
-    /// 1音符のエイリアス候補列（`TR-SYN-12`）。
+    /// 1音符のエイリアス候補列（`REQ-AQPB3Q`）。
     ///
     /// 順序がそのまま優先順位。 カバレッジ判定も試唱も、ここを通る
-    /// （`TR-SYN-36` の「同じ差し替え結果を通る」）。
+    /// （`REQ-7JKQW6` の「同じ差し替え結果を通る」）。
     #[must_use]
     pub fn candidates(
         &self,
@@ -216,13 +216,13 @@ impl Rules {
         }
     }
 
-    /// VC の綴り（`TR-RCL-05`）。音符に対応しないので候補列と別に持つ。
+    /// VC の綴り（`REQ-2THZ3S`）。音符に対応しないので候補列と別に持つ。
     #[must_use]
     pub fn vc(&self, previous_vowel: &str, consonant: &str) -> String {
         self.render("VC", "", previous_vowel, consonant, "")
     }
 
-    /// 語尾の綴り（`TR-RCL-05`）。
+    /// 語尾の綴り（`REQ-2THZ3S`）。
     #[must_use]
     pub fn ending(&self, vowel: &str) -> String {
         self.render("ENDING", "", vowel, "", vowel)
@@ -243,7 +243,7 @@ fn default_template(section: &str) -> &'static str {
     }
 }
 
-/// `presamp.ini` を組み立てる（`TR-RCL-24`）。
+/// `presamp.ini` を組み立てる（`REQ-VTHXG3`）。
 ///
 /// 並びは常に同じ。 書くたびに順序が変わると、同じ内容でも差分が出る。
 #[must_use]
@@ -251,7 +251,7 @@ pub fn write(rules: &Rules, newline: &str) -> String {
     let mut out = String::new();
     out.push_str(&format!("[VERSION]{newline}1.0{newline}{newline}"));
 
-    // `母音=代表文字=所属かな=音量` の4列（`EVID-SYN-002`）。
+    // `母音=代表文字=所属かな=音量` の4列（`EVID-EVM6TD`）。
     //
     // **3列で書いていた**（`母音=所属かな=代表文字`）。OpenUtau の
     // `Presamp.ReadPresampIni` は4列に満たない行を落とすので、
@@ -266,7 +266,7 @@ pub fn write(rules: &Rules, newline: &str) -> String {
 
     out.push_str(&format!("[CONSONANT]{newline}"));
     for (c, kana) in &rules.consonants {
-        // 3列目は「1文字目を伸ばすか」（`DEC-RCL-004`）。伸ばさない。
+        // 3列目は「1文字目を伸ばすか」（`DEC-J3YHF1`）。伸ばさない。
         out.push_str(&format!("{c}={}=0{newline}", kana.join(",")));
     }
     out.push_str(newline);
@@ -280,7 +280,7 @@ pub fn write(rules: &Rules, newline: &str) -> String {
     out
 }
 
-/// `presamp.ini` を読む（`TR-SYN-36`）。
+/// `presamp.ini` を読む（`REQ-7JKQW6`）。
 ///
 /// 読めない行は飛ばす。 1行が壊れているだけで音源全体を読めなくしない。
 /// 節が欠けていれば既定のテンプレートへ戻る（[`Rules::template`]）。
@@ -301,7 +301,7 @@ pub fn parse(text: &str) -> Rules {
             continue;
         }
         match section.as_str() {
-            // 所属かなの列は節で違う（`EVID-SYN-002`）。
+            // 所属かなの列は節で違う（`EVID-EVM6TD`）。
             //
             // | 節 | 形 | かなの列 |
             // |---|---|---|
@@ -348,7 +348,7 @@ pub fn parse(text: &str) -> Rules {
     }
 }
 
-/// 綴りを突き合わせた OpenUtau（`DEC-SYN-010` の層B）。
+/// 綴りを突き合わせた OpenUtau（`DEC-34S7W5` の層B）。
 ///
 /// **どの KOERU がどの OpenUtau と突き合わされたかの記録。** 配布物の readme
 /// に出す（`koeru_package::readme`）ので、受け取った側も確かめられる。
@@ -360,7 +360,7 @@ pub fn parse(text: &str) -> Rules {
 pub const VERIFIED_OPENUTAU: &str =
     include_str!("../../koeru-core/fixtures/phonemizer-parity/openutau.toml");
 
-/// 突き合わせたチャンネル1つ（`DEC-SYN-010`）。
+/// 突き合わせたチャンネル1つ（`DEC-34S7W5`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified {
     /// OpenUtau のチャンネル名（`stable` / `alpha`）。
@@ -369,7 +369,7 @@ pub struct Verified {
     pub version: String,
 }
 
-/// 突き合わせた版を読む（`DEC-SYN-010`）。
+/// 突き合わせた版を読む（`DEC-34S7W5`）。
 ///
 /// TOML の parser を引かない。 読むのは `name` と `version` の2つだけで、
 /// 形は CI と `nix-hash-fix` が保っている。**依存を1つ増やすほどの
@@ -401,7 +401,7 @@ pub fn verified_openutau() -> Vec<Verified> {
 mod tests {
     use super::*;
 
-    /// 突き合わせた版を読める（`DEC-SYN-010` の層B）。
+    /// 突き合わせた版を読める（`DEC-34S7W5` の層B）。
     ///
     /// **チャンネルは OpenUtau の区分に合わせる。** 既定は stable なので、
     /// そこを外すと「多くの人が動かしている版」と突き合わせていないことになる。
@@ -415,7 +415,7 @@ mod tests {
         }
     }
 
-    /// 書いたものを読み戻せる（`TR-RCL-24`, `DEC-SYN-010`）。
+    /// 書いたものを読み戻せる（`REQ-VTHXG3`, `DEC-34S7W5`）。
     ///
     /// 往復しないと、配布物に入れた表を自分で解釈できない。
     #[test]
@@ -425,7 +425,7 @@ mod tests {
         assert_eq!(a, b);
     }
 
-    /// 節が要件どおり揃う（`TR-RCL-24`）。
+    /// 節が要件どおり揃う（`REQ-VTHXG3`）。
     #[test]
     fn 要件が挙げる節をすべて書く() {
         let text = write(&Rules::builtin(UnitSet::Extended), "\n");
@@ -434,13 +434,13 @@ mod tests {
         }
         assert!(text.contains("[VOWEL]"));
         assert!(text.contains("[CONSONANT]"));
-        // 母音 7 種・子音 30 種（`TR-RCL-02`）。
+        // 母音 7 種・子音 30 種（`REQ-MGBR8R`）。
         let r = Rules::builtin(UnitSet::Extended);
         assert_eq!(r.vowels.len(), 7);
         assert_eq!(r.consonants.len(), 30);
     }
 
-    /// 既定規則は今の解決と同じ綴りを作る（`TR-SYN-11`）。
+    /// 既定規則は今の解決と同じ綴りを作る（`REQ-F5473X`）。
     ///
     /// 差し替え点を足しても既定の振る舞いが変わらない。
     #[test]
@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(r.ending("a"), "a -");
     }
 
-    /// 差し替えると綴りが変わる（`TR-SYN-36`）。
+    /// 差し替えると綴りが変わる（`REQ-7JKQW6`）。
     #[test]
     fn 規則を差し替えると綴りが変わる() {
         let mut r = Rules::builtin(UnitSet::Core);

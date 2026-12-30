@@ -6,12 +6,12 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "KOERU の実装を FSL の仕様につなぎ、ずれを試験で見る（DEC-PLT-066）"
+description = "KOERU の実装を FSL の仕様につなぎ、ずれを試験で見る（DEC-3Q4MW2）"
 
 [lints]
 workspace = true
 
-# 試験のための crate。 製品の crate からここへは依存させない（DEC-PLT-066）。
+# 試験のための crate。 製品の crate からここへは依存させない（DEC-3Q4MW2）。
 [dependencies]
 fsl-testgen-rust = { path = "../fsl-testgen-rust" }
 koeru-app = { path = "../koeru-app" }

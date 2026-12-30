@@ -8,7 +8,7 @@
 //! そうしておくと、ハードウェアなしで契約を検査できる。
 //!
 //! 加工を無効化できない場合の扱いは、指摘ではなく一度きりの提示に限る
-//! （`TR-REC-10`）。何度も出すと、録音そのものの邪魔になる。
+//! （`REQ-ZW74EH`）。何度も出すと、録音そのものの邪魔になる。
 //!
 //! # 写してはいけないものがある
 //!
@@ -17,13 +17,13 @@
 //! 設計層の `project-storage.fsl` では同じ定数が 2 になっている。
 //! 値が食い違うこと自体が、任意の有界化である証拠。
 //!
-//! 製品側の規則は逆。 `TR-REC-21` が「録音リスト項目1つあたりのテイク保持数は
+//! 製品側の規則は逆。 `REQ-TZ67WK` が「録音リスト項目1つあたりのテイク保持数は
 //! 上限を設けず、プロジェクトの総容量が閾値（既定 4 GB）を超えたときに、
 //! 非採用テイクの古い順から削除候補として本人に提示する」と定めている。
 //!
 //! 一度写して踏んだ。 `Session::new(3)` としてアプリに入り、
-//! 3テイク録ると以降どの項目も録れなくなっていた（`DEC-REC-005`）。
-//! ここで効く上限は残量だけ（`space_sufficient` / `TR-REC-41`）。
+//! 3テイク録ると以降どの項目も録れなくなっていた（`DEC-7K3K46`）。
+//! ここで効く上限は残量だけ（`space_sufficient` / `REQ-GF2NTS`）。
 
 use crate::device::DeviceId;
 use crate::error::SessionError;
@@ -41,7 +41,7 @@ pub enum Device {
 /// OS 側の音声加工の列挙結果（FSL の `Effects`）。
 ///
 /// ASSUME-2: 個々の効果種別（AGC / NS / AEC 等）はここでは畳む。
-/// 種別ごとの記録はセッションメタデータが持つ（`TR-REC-08`）。
+/// 種別ごとの記録はセッションメタデータが持つ（`REQ-BS19BB`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Effects {
     Unknown,
@@ -58,7 +58,7 @@ pub enum Gain {
 
 /// 入力経路の生死（FSL の `Liveness`）。
 ///
-/// ASSUME-1: 「最初の 1.0 秒間」「-90 dBFS」（`TR-REC-17`）は実時間と連続量なので、
+/// ASSUME-1: 「最初の 1.0 秒間」「-90 dBFS」（`REQ-FW99Z9`）は実時間と連続量なので、
 /// ここでは「届いているか」の離散判定に畳む。閾値の判定はバックエンドが持つ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Liveness {
@@ -97,7 +97,7 @@ impl Default for Session {
 impl Session {
     /// FSL の `init` と同じ初期状態。
     ///
-    /// テイク数の上限は取らない（`TR-REC-21`）。冒頭の「写してはいけないもの」を参照。
+    /// テイク数の上限は取らない（`REQ-TZ67WK`）。冒頭の「写してはいけないもの」を参照。
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -168,7 +168,7 @@ impl Session {
 
     // ## 遷移
 
-    /// `REQ-REC-101` 入力デバイスは本人が明示的に選び、識別子でプロジェクトに固定する。
+    /// `OBL-92PDHY` 入力デバイスは本人が明示的に選び、識別子でプロジェクトに固定する。
     pub fn select_device(&mut self, id: DeviceId) -> Result<()> {
         self.alive()?;
         self.expect_device(Device::NotSelected)?;
@@ -178,7 +178,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-102` 収録画面に入った時点でストリームを開き、テイクごとに開閉しない。
+    /// `OBL-FF7RYJ` 収録画面に入った時点でストリームを開き、テイクごとに開閉しない。
     pub fn open_stream(&mut self) -> Result<()> {
         self.alive()?;
         self.expect_device(Device::Selected)?;
@@ -187,12 +187,12 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-103` 適用中の効果を列挙し、無効化できたものは無効化した。
+    /// `OBL-8AVT1T` 適用中の効果を列挙し、無効化できたものは無効化した。
     pub fn effects_all_disabled(&mut self) -> Result<()> {
         self.enumerate_effects(Effects::Clean)
     }
 
-    /// `REQ-REC-103` 無効化できない効果が残った。
+    /// `OBL-8AVT1T` 無効化できない効果が残った。
     pub fn effects_some_remain(&mut self) -> Result<()> {
         self.enumerate_effects(Effects::SomeRemain)
     }
@@ -211,7 +211,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-104` 無効化できない効果が残ったら、収録開始前に一度だけ手順を提示する。
+    /// `OBL-XB7JGV` 無効化できない効果が残ったら、収録開始前に一度だけ手順を提示する。
     pub fn show_prompt_once(&mut self) -> Result<()> {
         self.alive()?;
         if self.effects != Effects::SomeRemain {
@@ -228,7 +228,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-105` 入力レベルの校正は収録前の1回のセットアップ工程で、収録中は行わない。
+    /// `OBL-K891S4` 入力レベルの校正は収録前の1回のセットアップ工程で、収録中は行わない。
     pub fn calibrate_gain(&mut self) -> Result<()> {
         self.alive()?;
         self.expect_device(Device::Selected)?;
@@ -240,12 +240,12 @@ impl Session {
             });
         }
         self.gain = Gain::Calibrated;
-        // OS 側のゲインを変えた事実を残す。終了時に戻す義務が生じる（INV-REC-107）。
+        // OS 側のゲインを変えた事実を残す。終了時に戻す義務が生じる（INV-EYS6TR）。
         self.os_gain_changed = true;
         self.settled()
     }
 
-    /// `REQ-REC-106` 入力が届いていた。
+    /// `OBL-RVQ1MV` 入力が届いていた。
     pub fn input_is_alive(&mut self) -> Result<()> {
         self.alive()?;
         self.expect_stream(true)?;
@@ -254,7 +254,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-106` 入力が届いていなければ収録を止め、テイクを作らずデバイス選択へ戻す。
+    /// `OBL-RVQ1MV` 入力が届いていなければ収録を止め、テイクを作らずデバイス選択へ戻す。
     pub fn input_is_dead(&mut self) -> Result<()> {
         self.alive()?;
         self.expect_stream(true)?;
@@ -268,7 +268,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-107` ガイドを鳴らす前に、回り込みの有無を一度だけ確認する。
+    /// `OBL-A9JAGG` ガイドを鳴らす前に、回り込みの有無を一度だけ確認する。
     pub fn check_guide_leak(&mut self) -> Result<()> {
         self.alive()?;
         self.expect_stream(true)?;
@@ -280,7 +280,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-107` 回り込みが無いと確認できたときだけガイドを鳴らす。
+    /// `OBL-A9JAGG` 回り込みが無いと確認できたときだけガイドを鳴らす。
     pub fn enable_guide(&mut self) -> Result<()> {
         self.alive()?;
         if !self.leak_checked {
@@ -293,7 +293,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-110` 収録を始める前に、リスト全体が必要とする容量を見積もる。
+    /// `OBL-ZD1SGQ` 収録を始める前に、リスト全体が必要とする容量を見積もる。
     ///
     /// 足りるかどうかは見積もった結果で決まり、選べない。 呼び出し側は
     /// 実際の残量と必要量を渡し、判定はここで一度だけ行う。
@@ -309,7 +309,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-108` / `REQ-REC-110` 収録は、デバイスが生きていて入力が届き、
+    /// `OBL-TN4B8M` / `OBL-ZD1SGQ` 収録は、デバイスが生きていて入力が届き、
     /// 校正済みで、残量が足りているときだけ始められる。
     #[tracing::instrument(skip(self), fields(takes = self.takes))]
     pub fn start_take(&mut self) -> Result<()> {
@@ -327,12 +327,12 @@ impl Session {
             return Err(SessionError::NotEnoughSpace);
         }
         self.expect_not_recording()?;
-        // テイク数では止めない（`TR-REC-21`）。止めるのは残量（上の `NotEnoughSpace`）。
+        // テイク数では止めない（`REQ-TZ67WK`）。止めるのは残量（上の `NotEnoughSpace`）。
         self.recording = true;
         self.settled()
     }
 
-    /// `REQ-REC-108` テイクが確定してもストリームは開いたままにする。
+    /// `OBL-TN4B8M` テイクが確定してもストリームは開いたままにする。
     #[tracing::instrument(skip(self), fields(takes = self.takes))]
     pub fn finish_take(&mut self) -> Result<()> {
         self.alive()?;
@@ -346,7 +346,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-109` 選択済みデバイスが録音中に消失したら、進行中テイクを破棄して収録を止める。
+    /// `OBL-EJS1H4` 選択済みデバイスが録音中に消失したら、進行中テイクを破棄して収録を止める。
     ///
     /// 識別子は保持する。 同一識別子が戻ったときだけ再開できる。
     pub fn device_lost(&mut self) -> Result<()> {
@@ -360,7 +360,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-109` 復帰は同一識別子のデバイスが戻ったときだけ。
+    /// `OBL-EJS1H4` 復帰は同一識別子のデバイスが戻ったときだけ。
     ///
     /// 別のデバイスへ自動で切り替えない。 識別子が違えば拒む。
     pub fn same_device_returned(&mut self, id: &DeviceId) -> Result<()> {
@@ -376,7 +376,7 @@ impl Session {
         self.settled()
     }
 
-    /// `REQ-REC-105` アプリが変更した OS 側のゲインは、終了時に変更前の値へ戻す。
+    /// `OBL-K891S4` アプリが変更した OS 側のゲインは、終了時に変更前の値へ戻す。
     pub fn exit(&mut self) -> Result<()> {
         self.alive()?;
         self.expect_not_recording()?;
@@ -437,31 +437,31 @@ impl Session {
     fn settled(&self) -> Result<()> {
         debug_assert!(
             self.prompts_shown <= 1,
-            "INV-REC-108 手順の提示は多くとも一度"
+            "INV-N0VJX3 手順の提示は多くとも一度"
         );
         debug_assert!(
             self.device == Device::Selected || !self.recording,
-            "INV-REC-101 デバイスを失った状態では収録していない"
+            "INV-AQ1W32 デバイスを失った状態では収録していない"
         );
         debug_assert!(
             !self.recording || self.stream_open,
-            "INV-REC-102 収録しているならストリームは開いている"
+            "INV-TYR5YZ 収録しているならストリームは開いている"
         );
         debug_assert!(
             !self.recording || self.liveness == Liveness::Alive,
-            "INV-REC-103 入力が届いていないまま収録することはない"
+            "INV-XACQ68 入力が届いていないまま収録することはない"
         );
         debug_assert!(
             !self.recording || self.gain == Gain::Calibrated,
-            "INV-REC-104 校正していないまま収録することはない"
+            "INV-KM8PZ8 校正していないまま収録することはない"
         );
         debug_assert!(
             !self.guide_enabled || self.leak_checked,
-            "INV-REC-105 回り込みを確認しないままガイドを鳴らさない"
+            "INV-05B33B 回り込みを確認しないままガイドを鳴らさない"
         );
         debug_assert!(
             !(self.exited && self.os_gain_changed) || self.os_gain_restored,
-            "INV-REC-107 変えたゲインは終了時に戻している"
+            "INV-EYS6TR 変えたゲインは終了時に戻している"
         );
         Ok(())
     }

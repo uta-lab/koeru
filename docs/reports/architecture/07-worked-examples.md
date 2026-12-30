@@ -4,7 +4,7 @@
 
 ## A. 曲別に詰め直したrowを録音してもcoverageが増えない
 
-**1. Requirement / change:** PR16の `repack_for_selection` が作る短いrowも録音素材を供給できるようにする。TR-RCL-16の用途と、出力の一意性を両立する。現在はcanonical rowsのalias claimが新rowのalias保存を抑える。[R05]
+**1. Requirement / change:** PR16の `repack_for_selection` が作る短いrowも録音素材を供給できるようにする。REQ-3C7JZYの用途と、出力の一意性を両立する。現在はcanonical rowsのalias claimが新rowのalias保存を抑える。[R05]
 
 **2. Owner:** semantic targetのequivalenceと候補解決はmodel::materials。candidateを保存しselectionを変えるのはproject writer。
 
@@ -52,7 +52,7 @@
 
 ## C. M6で境界をドラッグ中、古い再推定結果が戻る
 
-**1. Requirement / change:** TR-EDT-01、TR-EDT-04、TR-EDT-20、TR-EDT-21、TR-EDT-25、TR-EDT-43、TR-EDT-44、TR-EDT-45、TR-EDT-46。absolute sample、snap、位置保持mode、1gesture1undo、数値/importのinvalid許容、manual/confirmed保護を同じmodelで実現する。[R15]
+**1. Requirement / change:** REQ-A90CFX、REQ-9MW87V、REQ-N2PWG7、REQ-7N270W、REQ-555C6Q、REQ-0SYJPZ、REQ-3JR225、REQ-8TT4TC、REQ-3BS0RX。absolute sample、snap、位置保持mode、1gesture1undo、数値/importのinvalid許容、manual/confirmed保護を同じmodelで実現する。[R15]
 
 **2. Owner:** model::editingが変換と制約。runtime::editing/project writerが現在revision・provenance・historyを確定。Reactはgesture/focus、WASMはpreview。
 
@@ -76,7 +76,7 @@
 
 ## D. M6の条件選択＋フィールド式による一括編集
 
-**1. Requirement / change:** TR-EDT-27、TR-EDT-28、TR-EDT-29、TR-EDT-30。12種に加えた13番目の制限された式、20件before/after preview、1回のundo、5000entriesの性能。任意JS runtimeの導入ではない。[R15]
+**1. Requirement / change:** REQ-C7SGHD、REQ-T8WFF9、REQ-YZA1KD、REQ-E43NK5。12種に加えた13番目の制限された式、20件before/after preview、1回のundo、5000entriesの性能。任意JS runtimeの導入ではない。[R15]
 
 **2. Owner:** pure editing transformとbounded expression evaluatorがpolicy。project editingが対象集合・revision・historyを所有。
 
@@ -100,7 +100,7 @@
 
 ## E. 外部OTOの非破壊importと外部変更監視
 
-**1. Requirement / change:** TR-EDT-01、TR-EDT-36、TR-EDT-37、TR-EDT-38、TR-EDT-39、TR-EDT-40、TR-EDT-41。unknown lines、blank/0、encoding、cutoffsign/WAV lengthを保存し、無編集roundtripで1byteも変えない。external editは由来/確認/scoreを既定policyで更新する。[R15]
+**1. Requirement / change:** REQ-A90CFX、REQ-QVQYZ2、REQ-6HKDC4、REQ-HE7ZJ4、REQ-HAKV06、REQ-26B3PS、REQ-E87SAD。unknown lines、blank/0、encoding、cutoffsign/WAV lengthを保存し、無編集roundtripで1byteも変えない。external editは由来/確認/scoreを既定policyで更新する。[R15]
 
 **2. Owner:** formatsがlossless syntax、runtime importerが解釈とasset resolution、editing ownerが変更の意味、watcher adapterが外部変化検出。
 
@@ -148,7 +148,7 @@
 
 ## G. M7の同意撤回とqueued telemetry
 
-**1. Requirement / change:** DEC-TEL-001、Q-TEL-001、telemetry-consent FSL。defaultoff、telemetry/crash別、project作成と最初のtake後に一度だけ訊く。SaaS選定は未決。[R17]
+**1. Requirement / change:** DEC-SX20K7、Q-993ARZ、telemetry-consent FSL。defaultoff、telemetry/crash別、project作成と最初のtake後に一度だけ訊く。SaaS選定は未決。[R17]
 
 **2. Owner:** application-level ConsentStore/state machine。TelemetryAdapterが現在のconsentを送信直前にも確認する。project DBやReact routeではない。
 

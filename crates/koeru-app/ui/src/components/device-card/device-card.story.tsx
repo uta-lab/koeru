@@ -29,7 +29,7 @@ export const 選んだあと: Story = { args: { deviceId: "builtin", armed: true
 /**
  * 選ばれているが、まだ開いていない。
  *
- * 起動し直した直後の姿（`TR-REC-03`）。 選択は音源に残るが、
+ * 起動し直した直後の姿（`REQ-4GQKKD`）。 選択は音源に残るが、
  * ストリームは閉じている——波形を出さない。
  */
 export const 選ばれているが開いていない: Story = {

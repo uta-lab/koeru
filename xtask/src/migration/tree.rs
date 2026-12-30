@@ -94,7 +94,7 @@ impl Step {
         }
     }
 
-    /// 仕様から作った試験（`DEC-PLT-066`）は、仕様の digest を持つ。 元の仕様の本文が変わるなら、
+    /// 仕様から作った試験（`DEC-3Q4MW2`）は、仕様の digest を持つ。 元の仕様の本文が変わるなら、
     /// ID を書き換えただけでは合わない。
     pub(super) fn note_conformance(&mut self, tree: &Tree) {
         let Some(script) = tree.files.get(CONFORMANCE) else {

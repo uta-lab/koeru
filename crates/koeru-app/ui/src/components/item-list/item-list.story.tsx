@@ -45,7 +45,7 @@ type Story = StoryObj<typeof meta>;
 export const 途中まで録れている: Story = {
   play: async ({ canvasElement }) => {
     /*
-     * 行 ID を出さない（`Q-REC-003`、`TR-REC-18`）。
+     * 行 ID を出さない（`Q-GF7EWF`、`REQ-VCSD03`）。
      * 見える字にも、読み上げの名前にも入れない。
      */
     await expect(canvasElement.textContent).not.toContain("s001");

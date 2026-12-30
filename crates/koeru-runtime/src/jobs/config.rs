@@ -1,7 +1,7 @@
 //! `JobRuntime` の設定。 lane の分け方と、上限・保持の値。
 //!
-//! **上限・期限・保持の既定値はすべて仮の値で、根拠が無い**（`Q-PLT-006`）。
-//! 実測が無い値を、実測したような顔で置かない。 決め直す手順は `Q-PLT-006` に
+//! **上限・期限・保持の既定値はすべて仮の値で、根拠が無い**（`Q-6JSSKP`）。
+//! 実測が無い値を、実測したような顔で置かない。 決め直す手順は `Q-6JSSKP` に
 //! 残してある。 値を変えるときは、その論点を見る。
 
 use std::time::Duration;
@@ -10,35 +10,35 @@ use super::model::Priority;
 
 /// 前景の lane（録音直後の前処理）が待たせてよい仕事の数。
 ///
-/// **仮の値**（`Q-PLT-006`）。 確定の応答が解析を待つので、待ちが溜まるのは
+/// **仮の値**（`Q-6JSSKP`）。 確定の応答が解析を待つので、待ちが溜まるのは
 /// 録音が解析より速く進んだときだけ。 そうなったら増やすのではなく、
 /// 保存済みのテイクは `OverflowPolicy::Defer` で失敗にしない。
 pub const FOREGROUND_MAX_PENDING: usize = 8;
 
 /// 前景の lane の、待ち＋走っている仕事の申告バイト数の上限。
 ///
-/// **仮の値**（`Q-PLT-006`）。 数テイク分のマスターを同時に抱えられる程度。
+/// **仮の値**（`Q-6JSSKP`）。 数テイク分のマスターを同時に抱えられる程度。
 pub const FOREGROUND_MAX_INFLIGHT_BYTES: usize = 256 * 1024 * 1024;
 
 /// 試唱の lane が待たせてよい仕事の数。
 ///
-/// **仮の値**（`Q-PLT-006`）。 新しい試唱は古い試唱を取り消してから積むので、
+/// **仮の値**（`Q-6JSSKP`）。 新しい試唱は古い試唱を取り消してから積むので、
 /// 待つのは古い試唱の作業スレッドが戻るまでの新しい1本だけ。 それに余裕を1本足してある。
 pub const PREVIEW_MAX_PENDING: usize = 2;
 
 /// 試唱の lane の、待ち＋走っている仕事の申告バイト数の上限。
 ///
-/// **仮の値**（`Q-PLT-006`）。 試唱の仕事が申告するのは、先頭フレーズの合成結果
+/// **仮の値**（`Q-6JSSKP`）。 試唱の仕事が申告するのは、先頭フレーズの合成結果
 /// （仕事が抱えて流す最初の塊）の大きさ。 戻りかけの古い試唱と新しい試唱が
 /// 並んでも、数十秒の先頭フレーズなら収まる程度。
 pub const PREVIEW_MAX_INFLIGHT_BYTES: usize = 64 * 1024 * 1024;
 
 /// 背景の lane（全件再推定とチャート事前計算）が待たせてよい仕事の数。
 ///
-/// **仮の値**（`Q-PLT-006`）。 誰も待っていないので、小さく倒してある。
+/// **仮の値**（`Q-6JSSKP`）。 誰も待っていないので、小さく倒してある。
 pub const BACKGROUND_MAX_PENDING: usize = 4;
 
-/// 背景の lane の申告バイト数の上限。 **仮の値**（`Q-PLT-006`）。
+/// 背景の lane の申告バイト数の上限。 **仮の値**（`Q-6JSSKP`）。
 pub const BACKGROUND_MAX_INFLIGHT_BYTES: usize = 64 * 1024 * 1024;
 
 /// 1つの lane が、固まったと見なした作業スレッドを何本まで許すか。
@@ -46,28 +46,28 @@ pub const BACKGROUND_MAX_INFLIGHT_BYTES: usize = 64 * 1024 * 1024;
 /// 期限を過ぎた走行中の仕事は、止められない外部エンジンの呼び出しの中にいると
 /// 見なし、代わりのスレッドを立てる。 立て続けに固まる環境で、スレッドを
 /// 際限なく増やさないための上限。 超えたら、その lane は仕事を断る
-/// （`JobError::LaneUnavailable`）。 **仮の値**（`Q-PLT-006`）。
+/// （`JobError::LaneUnavailable`）。 **仮の値**（`Q-6JSSKP`）。
 pub const MAX_HUNG_PER_LANE: usize = 2;
 
-/// 終わった仕事を何件まで引けるようにするか。 **仮の値**（`Q-PLT-006`）。
+/// 終わった仕事を何件まで引けるようにするか。 **仮の値**（`Q-6JSSKP`）。
 pub const RETAIN_FINISHED_MAX: usize = 256;
 
 /// 終わった仕事をどれだけの間引けるようにするか（`JobQueue.job` の
-/// 「保持の期間を過ぎていれば null」）。 **仮の値**（`Q-PLT-006`）。
+/// 「保持の期間を過ぎていれば null」）。 **仮の値**（`Q-6JSSKP`）。
 pub const RETAIN_FINISHED_FOR: Duration = Duration::from_secs(10 * 60);
 
 /// 閉じた貸与を何個まで覚えておくか。 覚えている間は、その貸与での投入を断る。
 ///
 /// 忘れたあとの遅い投入は断れないが、台帳への書き込みは
 /// `ProjectRuntime::writer` が貸与を見て断るので、書き戻しは起きない。
-/// 貸与は 16 バイトの値で、**仮の値**（`Q-PLT-006`）。
+/// 貸与は 16 バイトの値で、**仮の値**（`Q-6JSSKP`）。
 pub const CLOSED_LEASES_REMEMBERED: usize = 64;
 
 /// 公開の途中の仕事を取り消そうとしたとき、公開が終わるのを待つ上限。
 ///
 /// 公開は短い（writer の短い書き込み）ので普通は待ち切れる。 待ち切れないのは
 /// writer を長く握っている側がいるときで、そこで取り消す側を止め続けない。
-/// **仮の値**（`Q-PLT-006`）。
+/// **仮の値**（`Q-6JSSKP`）。
 pub const PUBLISH_WAIT_FOR_CANCEL: Duration = Duration::from_secs(2);
 
 /// lane 1本の設定。
@@ -214,11 +214,11 @@ impl JobConfig {
 
 impl Default for JobConfig {
     /// 前景（録音直後の前処理）・試唱（試唱の要求）・背景（全件再推定・チャート事前計算）の
-    /// 3本（`DEC-PLT-051`）。 確定の応答が解析を待つので、長い背景の仕事の後ろにも、
+    /// 3本（`DEC-9A08DR`）。 確定の応答が解析を待つので、長い背景の仕事の後ろにも、
     /// 曲の長さの間ずっと走る試唱の後ろにも、解析を並ばせない
     /// （`00-architecture-report.md` §7 の「重要 control は別 lane」）。
     ///
-    /// 優先度の順（`TR-SYN-34`）が意味を持つのは同じ lane の中だけで、lane どうしは並んで走る。
+    /// 優先度の順（`REQ-2BNB31`）が意味を持つのは同じ lane の中だけで、lane どうしは並んで走る。
     fn default() -> Self {
         let foreground = LaneConfig::new("foreground", [Priority::PostRecording])
             .max_pending(FOREGROUND_MAX_PENDING)

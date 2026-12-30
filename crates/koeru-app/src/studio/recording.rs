@@ -21,13 +21,13 @@ use crate::storage;
 use crate::take_analysis::TakeFacts;
 
 impl Studio {
-    /// 残り全部を録り切れるかを見積もる（`REQ-REC-110`, `TR-REC-41`）。
+    /// 残り全部を録り切れるかを見積もる（`OBL-ZD1SGQ`, `REQ-GF2NTS`）。
     ///
     /// 入る分だけ録らせる。 3時間の収録の途中で埋まると、その日の作業を失う。
     /// 判定は状態機械が一度だけ行い、選ばせない。
     ///
     /// 残量を引けない環境では「足りる」として通す。 引けないだけで
-    /// 収録できなくなるほうが困る（`TR-REC-24` は残量不足を止めるもので、
+    /// 収録できなくなるほうが困る（`REQ-6BHMK8` は残量不足を止めるもので、
     /// 残量が読めないことを止めるものではない）。
     #[tracing::instrument(skip(self))]
     pub fn estimate_space(&mut self) -> Result<SpaceEstimate> {
@@ -41,7 +41,7 @@ impl Studio {
         self.session
             .estimate_space(required, available.unwrap_or(u64::MAX))?;
 
-        // 足りないときは「その残量で何件録れるか」を出す（`TR-REC-41`）。
+        // 足りないときは「その残量で何件録れるか」を出す（`REQ-GF2NTS`）。
         // 「足りません」だけでは、何を削れば足りるのか分からない。
         let fits = available.map_or(remaining, |a| storage::rows_that_fit(a, rate));
         Ok(SpaceEstimate {
@@ -52,7 +52,7 @@ impl Studio {
         })
     }
 
-    /// 次のテイクを始めてよいだけの残量があるか（`TR-REC-41`）。
+    /// 次のテイクを始めてよいだけの残量があるか（`REQ-GF2NTS`）。
     ///
     /// 進行中のテイクは最後まで録りきる。 止めるのは次を始めるところだけ。
     #[tracing::instrument(skip(self))]
@@ -67,15 +67,15 @@ impl Studio {
         Ok(available >= storage::required_bytes(1, rate))
     }
 
-    /// 音高を鳴らす（`TR-REC-23` の音高提示）。
+    /// 音高を鳴らす（`REQ-XED0WY` の音高提示）。
     ///
-    /// 回り込みが確かめられていなければ鳴らさない（`TR-REC-24`）。
+    /// 回り込みが確かめられていなければ鳴らさない（`REQ-6BHMK8`）。
     /// 鳴らしたものが全テイクに混じる。
     #[tracing::instrument(skip(self))]
     pub fn play_pitch(&mut self, midi: i32) -> Result<()> {
         match self.leak {
             None => {
-                // 収録セッションの前提と同じ（`INV-REC-105`）。 code を2つ名乗らない。
+                // 収録セッションの前提と同じ（`INV-05B33B`）。 code を2つ名乗らない。
                 return Err(AppError::from(koeru_audio::SessionError::LeakNotChecked)
                     .saying("先に回り込みを確かめてほしい"));
             }
@@ -91,7 +91,7 @@ impl Studio {
         self.require_stream()?;
         let rate = MASTER_RATE_HZ;
         let pcm = guide::render(&GuideSpec::pitch_reference(), midi, rate);
-        // 先に止める。 単一の出力枠を取り合う（`DEC-REC-011`）ので、
+        // 先に止める。 単一の出力枠を取り合う（`DEC-7E2BE7`）ので、
         // 曲の試唱が鳴っていればここで止まる。
         self.output.stop();
         self.output.set_clip(mac::play(pcm, rate)?);
@@ -100,14 +100,14 @@ impl Studio {
 
     /// いま録るべき行の収録を始める。
     ///
-    /// 押した瞬間より前へ遡って書きはじめる（`TR-REC-19`）。
+    /// 押した瞬間より前へ遡って書きはじめる（`REQ-GDEXJ3`）。
     /// 人は「録音」を押してから息を吸わない。指示の時点から書くと語頭が欠ける。
     #[tracing::instrument(skip(self))]
     pub fn start_take(&mut self) -> Result<String> {
         self.start_take_in(None)
     }
 
-    /// 枠を指して、その枠で次に録る行の収録を始める（`DEC-RCL-018`）。 `None` なら
+    /// 枠を指して、その枠で次に録る行の収録を始める（`DEC-SN979J`）。 `None` なら
     /// 全部の枠を通した録る順の先頭から（[`Studio::start_take`]）。
     ///
     /// # Errors
@@ -115,7 +115,7 @@ impl Studio {
     /// その枠に録る行がもう無い、収録を始められない。
     #[tracing::instrument(skip(self, subbank))]
     pub fn start_take_in(&mut self, subbank: Option<SubbankId>) -> Result<String> {
-        // 録るのは提示順の先頭（`TR-SYN-19`）。 **正準順で引いていた**
+        // 録るのは提示順の先頭（`REQ-H7KYYF`）。 **正準順で引いていた**
         // ——曲バンク優先を選んでも、録り始めるのは常に ordinal の最小だった。
         let row_id = self
             .next_row_in(subbank)?
@@ -130,9 +130,9 @@ impl Studio {
         self.start_take_for(&row_id)
     }
 
-    /// 次に録る行を、提示順の先頭から引く（`TR-SYN-19`, `TR-REC-18`）。
+    /// 次に録る行を、提示順の先頭から引く（`REQ-H7KYYF`, `REQ-VCSD03`）。
     ///
-    /// `TR-SYN-19` は「変わるのは『次に何を録るか』の並びだけ」と定めている。
+    /// `REQ-H7KYYF` は「変わるのは『次に何を録るか』の並びだけ」と定めている。
     /// **一覧の並び替えだけに使っていた。** 次のフレーズの札も録音の開始も
     /// 台帳の正準順（`Ledger::next_row`）で引いていたので、モードを
     /// 切り替えても録る順は動かなかった。
@@ -143,7 +143,7 @@ impl Studio {
         self.next_row_in(None)
     }
 
-    /// 枠の中で次に録る行（`TR-SYN-19`, `DEC-RCL-018`）。 `None` なら全部の枠から。
+    /// 枠の中で次に録る行（`REQ-H7KYYF`, `DEC-SN979J`）。 `None` なら全部の枠から。
     ///
     /// 提示順の先頭で、空なら枠の正準順へ落ちる。 画面が「次の行」に出す
     /// [`Studio::recording_order_in`] の先頭と同じ行を返す。
@@ -167,7 +167,7 @@ impl Studio {
         }
     }
 
-    /// 全部の行と、そのテイク（`TR-REC-21`, `TR-RCL-25`）。
+    /// 全部の行と、そのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
     ///
     /// 録り直しの一覧。 採用を戻すのにも使う。
     ///
@@ -179,12 +179,12 @@ impl Studio {
         Ok(self.writer()?.rows_with_takes()?)
     }
 
-    /// 対象音高の基準音を鳴らす（`TR-REC-25`）。
+    /// 対象音高の基準音を鳴らす（`REQ-RBX08S`）。
     ///
     /// > フレーズの収録開始前に対象音高の基準音を必ず鳴らす
     /// > （既定 1000 ms、正弦波またはガイド音源の該当音階ファイル）
     ///
-    /// 回り込みが分かっているときは鳴らさない（`TR-REC-24`）。 スピーカから
+    /// 回り込みが分かっているときは鳴らさない（`REQ-6BHMK8`）。 スピーカから
     /// 出すと、そのままマイクへ入って収録に混ざる。
     ///
     /// # Errors
@@ -204,13 +204,13 @@ impl Studio {
         Ok(())
     }
 
-    /// いまの録る順と、その並び（`TR-SYN-19`）。
+    /// いまの録る順と、その並び（`REQ-H7KYYF`）。
     ///
     /// 台帳は書き換えない。 返すのは「次に何を録るか」の並びだけで、
     /// 録音リストの正準順も行集合も動かない。
     ///
     /// 曲バンクが空か、全曲が完全になったら被覆効率へ移る。 ただし本人が
-    /// 明示的に選んでいれば動かさない（`TR-SYN-19` の (b)）。
+    /// 明示的に選んでいれば動かさない（`REQ-H7KYYF` の (b)）。
     ///
     /// # Errors
     ///
@@ -222,7 +222,7 @@ impl Studio {
         let (stored, pinned) = self.writer()?.recording_order()?;
         let status = song_status_of(&mut *self.writer()?, &rules, preset)?;
         let empty = status.is_empty();
-        // 「完全」は必要単位がすべて収録済みのこと（`TR-SYN-19` の (a)）。
+        // 「完全」は必要単位がすべて収録済みのこと（`REQ-H7KYYF` の (a)）。
         //
         // **歌えるかで見ていた。** 歌えるかは音域も含むので、収録音高から遠い曲が
         // 1つでもバンクにあると決して満たされず、自動の切り替えが起きなかった
@@ -246,7 +246,7 @@ impl Studio {
             .map(|r| r.row_id.clone())
             .collect();
         let cells = self.writer()?.cells()?;
-        // 曲が要る綴りは、そのノートを受け持つ枠ごとに（`TR-RCL-15`, `DEC-RCL-018`, `DEC-SYN-014`）。
+        // 曲が要る綴りは、そのノートを受け持つ枠ごとに（`REQ-VQ3NW7`, `DEC-SN979J`, `DEC-9VVVG0`）。
         let mut song_required: std::collections::BTreeMap<
             koeru_model::id::SubbankId,
             std::collections::BTreeSet<String>,
@@ -257,14 +257,14 @@ impl Studio {
                 song_required.entry(c).or_default().insert(a);
             }
         }
-        // 並べるのは台帳の行（`TR-SYN-19`, `DEC-RCL-016`）。
+        // 並べるのは台帳の行（`REQ-H7KYYF`, `DEC-V4M7BS`）。
         //
         // **プリセットから生成し直したリストを並べていた。** 詰め直した行も、
         // 録った綴りに合わせて組み直した行も一度も並ばず、録り終えた綴りを
         // もう一度読ませるフルリストの行が出続けた。
         let listed = self.writer()?.listed_rows(preset.set)?;
 
-        // 枠ごとに並べ、枠の並びの順に繋ぐ（`TR-RCL-26`, `TR-RCL-28`）。
+        // 枠ごとに並べ、枠の並びの順に繋ぐ（`REQ-M5YW6F`, `REQ-TWR4K4`）。
         //
         // **音高を跨いで1本で並べていた。** 被覆を和集合で渡したので、1音高を
         // 録り終えると全部の綴りが揃ったことになり、残りの音高ではどの行も
@@ -294,7 +294,7 @@ impl Studio {
         Ok((mode, order))
     }
 
-    /// 枠の中の録る順（`TR-SYN-19`, `DEC-RCL-018`）。 `None` なら全部の枠を通した順。
+    /// 枠の中の録る順（`REQ-H7KYYF`, `DEC-SN979J`）。 `None` なら全部の枠を通した順。
     ///
     /// 並べ方は [`Studio::recording_order`] のまま。 枠で絞るのは、並べたあとに1回だけ。
     /// 枠ごとに並べ直すと、曲バンク優先の点が枠をまたいで比べられなくなる。
@@ -321,7 +321,7 @@ impl Studio {
         Ok((mode, order))
     }
 
-    /// 録る順を本人の操作で切り替える（`TR-SYN-19` の (b)）。
+    /// 録る順を本人の操作で切り替える（`REQ-H7KYYF` の (b)）。
     ///
     /// 可逆。 被覆効率から曲バンク優先へも戻せる。
     ///
@@ -333,7 +333,7 @@ impl Studio {
         Ok(self.writer()?.set_recording_order(mode, true)?)
     }
 
-    /// ガイドのテンポ（`TR-REC-23`、`DEC-REC-012`）。 本人が変えていなければ既定。
+    /// ガイドのテンポ（`REQ-XED0WY`、`DEC-0XVAY6`）。 本人が変えていなければ既定。
     ///
     /// # Errors
     ///
@@ -343,9 +343,9 @@ impl Studio {
         Ok(self.writer()?.guide_tempo()?)
     }
 
-    /// ガイドのテンポを変える（`DEC-REC-012`）。 録ったテイクは変えない。
+    /// ガイドのテンポを変える（`DEC-0XVAY6`）。 録ったテイクは変えない。
     ///
-    /// 収録セッションを始めていれば切って始め直す（`TR-REC-30`）。 テイクは属する
+    /// 収録セッションを始めていれば切って始め直す（`REQ-RJ3JMN`）。 テイクは属する
     /// セッションのテンポで録られたことになるので、1つのセッションの中でテンポを変えない。
     /// 録っている途中は変えない——そのテイクは録り始めたセッションに属する。
     ///
@@ -368,7 +368,7 @@ impl Studio {
         Ok(GuideTempoChange::Set(tempo))
     }
 
-    /// 1フレーズぶんのガイド。 テンポは台帳にある本人の値（`TR-REC-23`）。
+    /// 1フレーズぶんのガイド。 テンポは台帳にある本人の値（`REQ-XED0WY`）。
     ///
     /// # Errors
     ///
@@ -377,7 +377,7 @@ impl Studio {
         Ok(GuideSpec::phrase(self.guide_tempo()?, moras))
     }
 
-    /// 採用テイクを切り替える（`TR-RCL-25`）。
+    /// 採用テイクを切り替える（`REQ-XZ0PTZ`）。
     ///
     /// カバレッジは変わらない。 行が生む単位は行が持っていて、テイクに依らない。
     /// 変わるのは原音設定の値だけ。だから再アライメントも要らない——
@@ -404,14 +404,14 @@ impl Studio {
         Ok(())
     }
 
-    /// 行を指定して録る。録り直しの入口（`TR-REC-21`, `TR-RCL-25`, `TR-ALN-27`）。
+    /// 行を指定して録る。録り直しの入口（`REQ-TZ67WK`, `REQ-XZ0PTZ`, `REQ-1ZH3EF`）。
     ///
     /// 既存のテイクを消さない。 世代を1つ足して積み、
     /// `finish_take` が採用を新しい方へ切り替える。過去のテイクは非採用として残り、
     /// [`Self::adopt_take`] でいつでも戻せる。
     ///
     /// 書きかけを開く前に、どの行をどの収録セッションで録るかを台帳へ予定として書く
-    /// （`DEC-REC-010`）。 途中で落ちても、残った WAV がどの録音かを予定から示せる。
+    /// （`DEC-D5XY1C`）。 途中で落ちても、残った WAV がどの録音かを予定から示せる。
     ///
     /// # Errors
     ///
@@ -427,9 +427,9 @@ impl Studio {
             ));
         }
         // ストリームが開いていることだけ確かめる。 レートは持ち回さない——
-        // マスターは常に 44100 で、変換は pump が1回だけ行う（`TR-REC-02`）。
+        // マスターは常に 44100 で、変換は pump が1回だけ行う（`REQ-GV2THK`）。
         self.require_stream()?;
-        // 遡る起点は指示の時点で取る（`TR-REC-19`）。 このあと台帳を読み、予定を書くので、
+        // 遡る起点は指示の時点で取る（`REQ-GDEXJ3`）。 このあと台帳を読み、予定を書くので、
         // 排出スレッドが開始を受け取った時点から遡ると、そのぶん語頭が欠ける。
         let from = self.pump().ok_or_else(no_stream)?.position();
         let (root, audio_dir, session_id) = {
@@ -445,20 +445,20 @@ impl Studio {
         // 台帳に載らないファイルができる。
         self.writer()?.row_state(&row_id)?;
 
-        // 多音階では、収録開始前に対象音高の基準音を必ず鳴らす（`TR-REC-25`）。
+        // 多音階では、収録開始前に対象音高の基準音を必ず鳴らす（`REQ-RBX08S`）。
         //
         // **省略できない。** 3本を行き来すると、いま何を録っているのかを
         // 音で確かめる手が要る。回り込みが分かっているときは鳴らさない
-        // （`TR-REC-24`。ガイドが録音に入る）。
+        // （`REQ-6BHMK8`。ガイドが録音に入る）。
         let tones = self.writer()?.recording_tones()?;
         if tones.len() > 1 {
             let tone = self.writer()?.row_tone(&row_id)?;
             self.play_tone_reference(tone)?;
         }
 
-        // 世代を名前に入れる。 録り直しても既存の WAV を上書きしない（`TR-PKG-39`）。
+        // 世代を名前に入れる。 録り直しても既存の WAV を上書きしない（`REQ-G2ZAEP`）。
         let generation = self.writer()?.takes_of(&row_id)?.len() + 1;
-        // 音高ごとのサブディレクトリへ置く（`TR-REC-36`）。
+        // 音高ごとのサブディレクトリへ置く（`REQ-8KSMYN`）。
         // 収録後に別ディレクトリへ移す処理は持たない。
         let dir = if tones.len() > 1 {
             let tone = self.writer()?.row_tone(&row_id)?;
@@ -476,10 +476,10 @@ impl Studio {
         )
         .map_err(AppError::from_failure)?;
 
-        // 残りが1テイクぶんを割ったら、次を始めさせない（`TR-REC-41`）。
+        // 残りが1テイクぶんを割ったら、次を始めさせない（`REQ-GF2NTS`）。
         // 進行中のテイクは最後まで録りきるので、止めるのはここだけ。
         if !self.has_room_for_one_more()? {
-            // 収録セッションの前提と同じ（`TR-REC-41`）。 code を2つ名乗らない。
+            // 収録セッションの前提と同じ（`REQ-GF2NTS`）。 code を2つ名乗らない。
             return Err(AppError::from(koeru_audio::SessionError::NotEnoughSpace)
                 .saying("保存先の残量が1テイクぶんを割った"));
         }
@@ -495,7 +495,7 @@ impl Studio {
             );
         }
 
-        // 録る前に予定を書く（`DEC-REC-010`）。 どの行を、どの収録セッションで録るか。
+        // 録る前に予定を書く（`DEC-D5XY1C`）。 どの行を、どの収録セッションで録るか。
         let capture = CaptureId::generate();
         self.writer()?.declare_capture(&NewIntent {
             capture: &capture,
@@ -526,7 +526,7 @@ impl Studio {
     ///
     /// このテイクの基準（`TakeGuard`）を、書きかけを開く直前に取る。 `from`
     /// （プリロールの起点）はここより前、予定を書く前に読んだ値
-    /// （`TR-REC-19`）で、取り直さない。
+    /// （`REQ-GDEXJ3`）で、取り直さない。
     fn begin_capture(&mut self, path: PathBuf, from: u64) -> Result<TakeGuard> {
         self.session.start_take()?;
         let lease = self.lease.as_ref().ok_or_else(no_stream)?;
@@ -567,16 +567,16 @@ impl Studio {
 
     /// 収録を止めて、テイクを確定させる。
     ///
-    /// 順序は、ファイル確定 → DB コミット（`DEC-REC-004`）。
+    /// 順序は、ファイル確定 → DB コミット（`DEC-HJJJT1`）。
     /// 逆にすると、ファイルの無い行が DB に残る。
     ///
-    /// 取りこぼしがあったテイクは、確定と同じ一手で無効として載せる（`TR-REC-07`）。
+    /// 取りこぼしがあったテイクは、確定と同じ一手で無効として載せる（`REQ-H70YXC`）。
     /// 採用は動かさないので、同じフレーズがもう一度出てくる。
     ///
     /// 確定のあと、その場で解析と `.frq` と oto の導出まで済ませる
-    /// （`TR-PKG-05`, `TR-PKG-42`）。 **そこで落ちても失敗を返さない。**
+    /// （`REQ-BZ2WHV`, `REQ-NM3H6P`）。 **そこで落ちても失敗を返さない。**
     /// テイクは確定しているので、派生物の失敗は [`TakeResult::followup`] に入れて返す
-    /// （`DEC-PLT-038`）。 一度は失敗として返していて、保存済みの録音が
+    /// （`DEC-F4THVT`）。 一度は失敗として返していて、保存済みの録音が
     /// 「録れなかった」と見え、録り直すと同じ行に2本残った。
     ///
     /// 今の画面は操作の識別子を送ってこないので、ここで振る（[`Self::finish_capture`]）。
@@ -584,7 +584,7 @@ impl Studio {
     /// # Errors
     ///
     /// 確定の前に落ちたとき。 ファイルの確定より後・台帳より前に落ちたら、
-    /// 確定した WAV は孤児として残る（`REQ-REC-006`）。消さない。
+    /// 確定した WAV は孤児として残る（`OBL-1Z8DAG`）。消さない。
     #[tracing::instrument(skip(self))]
     pub fn finish_take(&mut self) -> Result<TakeResult> {
         let capture = self
@@ -603,7 +603,7 @@ impl Studio {
         }
     }
 
-    /// 操作の識別子を付けて、録音を止めてテイクを確定させる（`DEC-PLT-035`）。
+    /// 操作の識別子を付けて、録音を止めてテイクを確定させる（`DEC-NWRM7M`）。
     ///
     /// 同じ識別子の送り直しには、録音がもう止まっていても受領証で答え、テイクを増やさない
     /// （`project-storage.fsl` の `retry_commit`）。 同じ識別子で別の録音を指したら、
@@ -645,7 +645,7 @@ impl Studio {
         // 台帳に載る前の失敗は、どこで落ちても何も確定していない。
         let not_committed = |e: AppError| e.with_outcome(koeru_failure::Outcome::NotCommitted);
 
-        // 指示のあとも `TAIL_MS` ぶん書く（`TR-REC-19`）。ここで待つ。
+        // 指示のあとも `TAIL_MS` ぶん書く（`REQ-GDEXJ3`）。ここで待つ。
         let stopped = self
             .pump()
             .ok_or_else(no_stream)
@@ -658,7 +658,7 @@ impl Studio {
             }
         };
 
-        // このテイクの中で増えたぶんの3つの数と、範囲に入った欠落の位置（`TR-REC-07`）。
+        // このテイクの中で増えたぶんの3つの数と、範囲に入った欠落の位置（`REQ-H70YXC`）。
         let gaps = self
             .lease
             .as_ref()
@@ -667,7 +667,7 @@ impl Studio {
 
         // ## ここまででファイルは確定している。台帳はこの先
         //
-        // 台帳に載らなければ、確定した WAV は孤児になる（`REQ-REC-006`）。
+        // 台帳に載らなければ、確定した WAV は孤児になる（`OBL-1Z8DAG`）。
         if let Err(e) = self.session.finish_take() {
             self.settle_capture(capture);
             return Err(not_committed(e.into()));
@@ -705,7 +705,7 @@ impl Studio {
         // ## ここから先は派生物。落ちてもテイクは確定している
         //
         // 入力を集める → 計算する → 受理して書く、の順。 計算は `JobRuntime` の作業スレッドで
-        // 走り、応答は解析を待つ（`DEC-PLT-047`。待たずに応答する形は T09 / T12）。
+        // 走り、応答は解析を待つ（`DEC-BB77KC`。待たずに応答する形は T09 / T12）。
         let frames = finished.samples.len();
         let duration_ms = frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
         let preroll_ms = finished.preroll_frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
@@ -729,12 +729,12 @@ impl Studio {
             .failure
             .map(|e| e.with_outcome(koeru_failure::Outcome::Committed));
 
-        // ## 背後で前処理を進める（`TR-SYN-04`, `TR-SYN-34`）
+        // ## 背後で前処理を進める（`REQ-A6W13F`, `REQ-2BNB31`）
         //
         // 完了期限は「次の録音項目まで」ではなく「試唱押下まで」。
         // 3時間の収録の途中で、次のフレーズを出すのを待たせない。
         //
-        // いま録ったものを含むフレーズを、操作を待たずに合成しておく（`TR-SYN-04`）。
+        // いま録ったものを含むフレーズを、操作を待たずに合成しておく（`REQ-A6W13F`）。
         // 押されたときには、もう出来ている。
         self.prerender_songs();
 

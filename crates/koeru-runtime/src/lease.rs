@@ -13,7 +13,7 @@ use uuid::Uuid;
 /// 開いた project への貸与。
 ///
 /// ランダムな UUID v4。 連番にしないのは、復元・移行のあとに同じ値が出て
-/// 「同じ貸与」に見えることを防ぐため——`DEC-PLT-043` が版のスコープを
+/// 「同じ貸与」に見えることを防ぐため——`DEC-N1VRYK` が版のスコープを
 /// 「同じ project の同じ開いている貸与」に閉じているのと同じ理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ProjectLease(Uuid);

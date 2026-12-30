@@ -1,5 +1,5 @@
 //! 台帳の移行を「控え → 別の世代へ写す → 確かめる → 切り替える」で行うことを、
-//! 本物の SQLite（WAL）とファイルで確かめる（`DEC-PLT-041`、`DEC-PKG-017`）。
+//! 本物の SQLite（WAL）とファイルで確かめる（`DEC-32RA06`、`DEC-V5BG41`）。
 //!
 //! 古い版の台帳を作るのに `diesel_migrations::MigrationHarness` を直接使う。
 //! `run_pending_migrations` で全部当ててから `revert_last_migration` で1つだけ戻す
@@ -179,13 +179,13 @@ fn assert_single_backup(dir: &ProjectDir) -> i64 {
     assert_eq!(
         names,
         ["migration-backup".to_owned()],
-        "控えは常に1つ、`.part` を残さない（`DEC-PKG-017`）"
+        "控えは常に1つ、`.part` を残さない（`DEC-V5BG41`）"
     );
     count_rows(&dir.root().join("migration-backup").join("project.db"))
 }
 
 /// 保留の migration が1つある台帳に行を入れると、移行後も行が残り、
-/// 控えが1つだけ出ること（`DEC-PLT-041`、`DEC-PKG-017`）。
+/// 控えが1つだけ出ること（`DEC-32RA06`、`DEC-V5BG41`）。
 #[test]
 fn 保留の移行を当てても行が残り控えが1つ出る() {
     let dir = new_project("pending");
@@ -352,7 +352,7 @@ fn 段の途中の残りがあっても開き直せる() {
 }
 
 /// 2回移行しても控えは1つのまま。 中身は2回目の直前の版
-/// （＝1回目の移行後の姿）を持つ（`DEC-PKG-017`）。
+/// （＝1回目の移行後の姿）を持つ（`DEC-V5BG41`）。
 #[test]
 fn 二回移行しても控えは1つで前の版を持つ() {
     let dir = new_project("twice");
@@ -440,7 +440,7 @@ fn 新規の台帳はledger_openが全部当てる() {
     );
 }
 
-/// `project_revision` を持つ表以外の、台帳の全表（`DEC-PLT-043`）。
+/// `project_revision` を持つ表以外の、台帳の全表（`DEC-N1VRYK`）。
 ///
 /// `sqlite_master` から機械的に読む。 手で並べた一覧と突き合わせない——
 /// 一覧を足し忘れる形の見落としを、この試験自身が再現してしまう。
@@ -471,7 +471,7 @@ fn revision_trigger_count(conn: &mut SqliteConnection, table: &str) -> i64 {
 }
 
 /// 取り込み済みの曲を持つ前の版の台帳を移行すると、曲は残り、原文の表が足される
-/// （`DEC-PLT-054`）。 移行より前に取り込んだ曲は原文を持たない。
+/// （`DEC-BGMMZ0`）。 移行より前に取り込んだ曲は原文を持たない。
 ///
 /// 戻して当て直しても同じ形になる（`down.sql` が壊れていると、次の移行の試験が
 /// 最後の1つを戻せずに落ちる）。
@@ -549,7 +549,7 @@ fn 移行後も取り込み済みの曲が残り原文の表が足される() {
 }
 
 /// 前の版から移行すると、`project_revision` が種を持って現れ、
-/// 既存の全表にちょうど3本ずつ（ins/upd/del）のトリガーが揃うこと（`DEC-PLT-043`）。
+/// 既存の全表にちょうど3本ずつ（ins/upd/del）のトリガーが揃うこと（`DEC-N1VRYK`）。
 ///
 /// 移行前に入れた行は、移行そのもの（DDL）ではトリガーを遡って発火させない
 /// ——`value` は種のままの 0 で、以後の書き込みで初めて動き出す。
@@ -632,7 +632,7 @@ fn has_column(conn: &mut SqliteConnection, table: &str, column: &str) -> bool {
 }
 
 /// マスターの指紋の列を足す前の台帳が、移行で列を得ても中身を落とさず、指紋が NULL のまま
-/// 残る。 要るときに書き、書いたあとは変えない（`DEC-PLT-053`）。
+/// 残る。 要るときに書き、書いたあとは変えない（`DEC-TTHX27`）。
 ///
 /// **移行は指紋を埋めない。** SQL はファイルを読めない。 埋めるのはアプリで、ここは
 /// 「埋まっていない」ことと、台帳が埋められる形であることを見る。
@@ -732,7 +732,7 @@ fn 旧い台帳は指紋が空のまま開き_書いたあとは変わらない(
     ));
 }
 
-/// 枠（`DEC-RCL-018`）を持つ前の版の台帳を作る。 後ろに別の移行が足されても、枠の移行の前まで戻す。
+/// 枠（`DEC-SN979J`）を持つ前の版の台帳を作る。 後ろに別の移行が足されても、枠の移行の前まで戻す。
 fn pending_before_subbanks(db_path: &Path) -> SqliteConnection {
     let mut conn = raw_connection(db_path);
     conn.run_pending_migrations(MIGRATIONS)
@@ -779,7 +779,7 @@ fn project_with(tag: &str, m: &Manifest) -> ProjectDir {
         .expect("作れること")
 }
 
-/// 既存の project は、作ったときの収録音階ごとに声色なしの枠を1つずつ持つ（`DEC-RCL-018`）。
+/// 既存の project は、作ったときの収録音階ごとに声色なしの枠を1つずつ持つ（`DEC-SN979J`）。
 /// 方式とプリセットは manifest から、並びは音階の昇順。 行もテイクも、自分の音階の枠へ
 /// そのまま属する。
 #[test]
@@ -875,7 +875,7 @@ fn 単音階の既存の台帳は枠を1つ持って開く() {
     assert_eq!(subbanks[0].rows, 2);
 }
 
-/// manifest が読めなければ、`project.db` を変えずに止め、失敗を記録する（`DEC-PLT-041`）。
+/// manifest が読めなければ、`project.db` を変えずに止め、失敗を記録する（`DEC-32RA06`）。
 /// 方式を推し量って枠を作らない。
 #[test]
 fn manifest_が読めなければ台帳を変えずに失敗を記録する() {
@@ -1077,7 +1077,7 @@ fn 旧い台帳のテイクは名前を持たずに残り_移行のあとで名�
     assert!(has_column(&mut conn, "takes", "label"));
 }
 
-/// 配布物（`DEC-PKG-018`）を持つ前の版の台帳を作る。 後ろに別の移行が足されても、この移行だけを戻す。
+/// 配布物（`DEC-XA52CJ`）を持つ前の版の台帳を作る。 後ろに別の移行が足されても、この移行だけを戻す。
 fn pending_before_distributions(db_path: &Path) -> SqliteConnection {
     let mut conn = raw_connection(db_path);
     conn.run_pending_migrations(MIGRATIONS)
@@ -1133,7 +1133,7 @@ fn legacy_release(conn: &mut SqliteConnection, seq: i32, version: &str) {
     .expect("記録を入れられること");
 }
 
-/// 既存のプロジェクトの配布の設定は「すべて」に残る（`DEC-PKG-018`）。 フォルダ名と版は配布物へ移り、
+/// 既存のプロジェクトの配布の設定は「すべて」に残る（`DEC-XA52CJ`）。 フォルダ名と版は配布物へ移り、
 /// 音源で1つの値は `distribution` に残る。 書き出した記録は「すべて」のものになる。
 #[test]
 fn 既存の配布の設定は_すべて_に残る() {
@@ -1195,7 +1195,7 @@ fn 既存の配布の設定は_すべて_に残る() {
     );
 }
 
-/// 版が書き出し済みの番号と重なるなら、下書きにしない（`TR-PKG-60`）。 何も書いていなければ、
+/// 版が書き出し済みの番号と重なるなら、下書きにしない（`REQ-X1F7AX`）。 何も書いていなければ、
 /// 書き出していないときだけ最初の番号を出しておく。
 #[test]
 fn 移行は書き出した番号と重なる版を下書きにしない() {
@@ -1241,7 +1241,7 @@ fn 移行は書き出した番号と重なる版を下書きにしない() {
     );
 }
 
-/// 新規の台帳も「すべて」を持つ。 配布物は少なくとも1つ（`TR-PKG-58`）。
+/// 新規の台帳も「すべて」を持つ。 配布物は少なくとも1つ（`REQ-J4D5M9`）。
 #[test]
 fn 新規の台帳も_すべて_を持つ() {
     let dir = new_project("distributions-new");

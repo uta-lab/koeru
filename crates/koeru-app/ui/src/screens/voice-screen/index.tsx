@@ -52,12 +52,12 @@ import { useRecorder } from "~/lib/use-recorder";
 const GUIDE_MIDI = 60;
 
 /**
- * 音源の面（`DEC-PLT-024`）。
+ * 音源の面（`DEC-M2SG2E`）。
  *
  * 中央に「育っていく声」を常駐させ、左右のパネルだけが面で入れ替わる
- * （`DEC-PLT-025`）。タブは工程の動詞にしない。
+ * （`DEC-ZKQGJ0`）。タブは工程の動詞にしない。
  *
- * パスを画面に出さない（`TR-PKG-45`）。保存先も、ファイル名も見せない。
+ * パスを画面に出さない（`REQ-KW0AR4`）。保存先も、ファイル名も見せない。
  *
  * 開くまでと開いたあとを別の部品に分ける。 `open_project` を先に
  * 済ませないと、台帳を読む子が `app.no_project` を受ける。順番を
@@ -106,7 +106,7 @@ export const VoiceScreen = () => {
  *
  * 1フレーズの長さはここで一緒に取る。 開くのとは関係が無いので、
  * `useSuspenseQueries` で束ねて並行に投げる。`useSuspenseQuery` を2つ並べると
- * 順に取りに行く（`EVID-PLT-001` で実測）。
+ * 順に取りに行く（`EVID-M9YWQK` で実測）。
  */
 const OpenVoice = ({
   id,
@@ -143,7 +143,7 @@ const VoiceBody = ({
    *
    * `useSuspenseQuery` を並べない。 同じ部品に並べると**直列**になる——
    * 1つ目が中断した時点で React は降りるので、2つ目のフックまで到達しない
-   * （`EVID-PLT-001` で実測）。
+   * （`EVID-M9YWQK` で実測）。
    */
   const [
     { data: progress },
@@ -168,7 +168,7 @@ const VoiceBody = ({
   });
 
   /*
-   * 提示順（`TR-SYN-19`）。
+   * 提示順（`REQ-H7KYYF`）。
    *
    * 並べ替えるだけで、台帳の行集合は動かない。 順に無い行（収録済み）は
    * 後ろへ回す——一覧から消すと、録ったものが見えなくなる。
@@ -179,40 +179,40 @@ const VoiceBody = ({
     return (ia < 0 ? Number.MAX_SAFE_INTEGER : ia) - (ib < 0 ? Number.MAX_SAFE_INTEGER : ib);
   });
 
-  /** 録る順を切り替える（`TR-SYN-19` の (b)）。可逆。 */
+  /** 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。 */
   const switchOrder = useMutation({
     mutationFn: (mode: string) => api.setRecordingOrder(mode),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
   /**
-   * 選ばれているマイク（`TR-REC-03`）。
+   * 選ばれているマイク（`REQ-4GQKKD`）。
    *
    * 初期値を Rust から取る。 ここだけの state にしていたので、
    * **テイクの面へ入って戻るだけで選択が消え、設定の面へ行き直すことになっていた。**
-   * 準備を設定の面へ移した理由（`DEC-PLT-024`）が、それでは成り立たない。**踏んだ。**
+   * 準備を設定の面へ移した理由（`DEC-M2SG2E`）が、それでは成り立たない。**踏んだ。**
    */
   const [deviceId, setDeviceId] = useState<string | undefined>(chosen.id ?? undefined);
   /** ストリームが開いているか。開くのが要る操作は、開くまで押させない。 */
   const [armed, setArmed] = useState(chosen.armed);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
-  /** 回り込みの確認結果。音高提示を鳴らしてよいかを決める（`TR-REC-24`）。 */
+  /** 回り込みの確認結果。音高提示を鳴らしてよいかを決める（`REQ-6BHMK8`）。 */
   const [leaking, setLeaking] = useState<boolean | null>(null);
   /** 曲の面で選んでいる曲。 */
   const [songId, setSongId] = useState<string | null>(null);
-  /** 名前。改名で動く（`DEC-PKG-007`）。 */
+  /** 名前。改名で動く（`DEC-DC5MGR`）。 */
   const [name, setName] = useState(voice.display_name);
-  /** 確定した直後だけ環を伸ばす（`DEC-PLT-025`）。 */
+  /** 確定した直後だけ環を伸ばす（`DEC-ZKQGJ0`）。 */
   const [grown, setGrown] = useState(0);
 
   const fail = (e: unknown) => setError(errorMessage(e));
 
   /**
-   * 録る前にマイクを開き直す（`TR-REC-03`）。
+   * 録る前にマイクを開き直す（`REQ-4GQKKD`）。
    *
    * 開いているかを Rust に訊く。 画面側で覚えない——覚えると、
-   * 設定の面で開き直したことや、収録中の抜き差し（`TR-REC-04`）で
+   * 設定の面で開き直したことや、収録中の抜き差し（`REQ-6N8YEM`）で
    * 閉じたことに追従できない。テイク1本は数秒かかる操作なので、
    * その手前の1往復は見えない。
    */
@@ -233,7 +233,7 @@ const VoiceBody = ({
     await api.armDevice(want);
     /*
      * 開いただけでは録れない。 `Session` は「届いているか未確認」のままで、
-     * `probe_input` が通るまで `start_take` を受け付けない（`REQ-REC-106`）。
+     * `probe_input` が通るまで `start_take` を受け付けない（`OBL-RVQ1MV`）。
      * **開くだけにしていたので、選択を戻した最初の1本が必ず失敗していた。**
      * 設定の面の手順（開く → 確かめる）と同じものを、ここでも通す。
      */
@@ -252,7 +252,7 @@ const VoiceBody = ({
    * 書いたうえで台帳全体を無効化し、環と一覧を取り直させる。
    *
    * カバレッジでは代用できない。 採用テイクを切り替えても録り直しても、
-   * カバレッジは変わらない（`TR-RCL-25`）。
+   * カバレッジは変わらない（`REQ-XZ0PTZ`）。
    */
   const onSettled = ({ progress: p }: { progress: ProgressView }) => {
     queryClient.setQueryData(progressQuery(id).queryKey, p);
@@ -310,7 +310,7 @@ const VoiceBody = ({
     onError: fail,
   });
 
-  /** 音の高さを鳴らす（`TR-REC-24` の音高提示）。回り込みが無いときだけ出す。 */
+  /** 音の高さを鳴らす（`REQ-6BHMK8` の音高提示）。回り込みが無いときだけ出す。 */
   const playPitch = useMutation({
     mutationFn: (midi: number) => api.playPitch(midi),
     onMutate: () => setError(null),
@@ -320,13 +320,13 @@ const VoiceBody = ({
   /** 鳴っている音を止める。失敗しても言わない——止まっているのが望みなので。 */
   const stopPreview = useMutation({ mutationFn: () => api.stopPreview() });
 
-  /** 曲を歌わせる（`TR-SYN-18`）。先頭フレーズができた時点で鳴りはじめる。 */
+  /** 曲を歌わせる（`REQ-0QA00K`）。先頭フレーズができた時点で鳴りはじめる。 */
   const sing = useMutation({
     mutationFn: (songId: string) => api.singSong(songId),
     onMutate: () => setError(null),
     onError: fail,
     /*
-     * 区画が切り替わった位置を伝える（`TR-SYN-16`）。
+     * 区画が切り替わった位置を伝える（`REQ-1MVSM3`）。
      *
      * 切り替わったところは声が変わりうるので、原音設定で見てほしい箇所になる。
      * 黙って鳴らすと、そこだけ別人に聞こえた理由が分からない。
@@ -339,7 +339,7 @@ const VoiceBody = ({
     },
   });
 
-  /** いま何で録っているか。帯に出すのはこの1行だけ（`DEC-PLT-024`）。 */
+  /** いま何で録っているか。帯に出すのはこの1行だけ（`DEC-M2SG2E`）。 */
   const deviceName =
     deviceId === undefined ? null : (devices.find((d) => d.id === deviceId)?.name ?? null);
 
@@ -350,7 +350,7 @@ const VoiceBody = ({
    *
    * 既定は「まだ歌えない曲のうち先頭」。 曲の面は次に何を録るかを決める場所なので、
    * 全部録れている曲を開いても、そこに読むものが無い。
-   * `song_status` は手が届く順に返す（`TR-RCL-17`）ので、先頭が歌える曲になる。
+   * `song_status` は手が届く順に返す（`REQ-WP18MC`）ので、先頭が歌える曲になる。
    */
   const selectedSong =
     songs.find((s) => s.id === songId) ??
@@ -361,9 +361,9 @@ const VoiceBody = ({
    * 中央の「聴く」で鳴らす曲。
    *
    * 歌えるものを先に見るが、無ければ先頭を渡す。 `singable` が偽なのは
-   * 「フォールバックでも解決できない音符がある」だけで、`TR-SYN-18` は
+   * 「フォールバックでも解決できない音符がある」だけで、`REQ-0QA00K` は
    * **鳴らせないフレーズを除いた短縮版として鳴らす**と定めている。
-   * ここで弾くと、被覆が満ちるまで中央の的が死ぬ——`DEC-PLT-025` の
+   * ここで弾くと、被覆が満ちるまで中央の的が死ぬ——`DEC-ZKQGJ0` の
    * 「いつでも押せて、そのときは鳴らないことが返事になる」と食い違う。
    * 短すぎるものは Rust が `synth.too_short` で断る。
    */
@@ -389,7 +389,7 @@ const VoiceBody = ({
         <PresampNotice voiceId={id} />
       </div>
 
-      {/* 状態の変化を支援技術へ通知する（`TR-PLT-29`）。 */}
+      {/* 状態の変化を支援技術へ通知する（`REQ-E65GR8`）。 */}
       <p aria-live="polite" aria-atomic="true" className="sr-only">
         {status}
       </p>
@@ -465,8 +465,8 @@ const VoiceBody = ({
             {/*
               被覆が満ちることと完成を、同じものとして書かない。
 
-              `TR-PKG-34` の完成は3条件で、被覆はそのうちの1つ。
-              `DEC-PKG-007` は「被覆が満ちた瞬間には必ず完成している」形を
+              `REQ-993MGY` の完成は3条件で、被覆はそのうちの1つ。
+              `DEC-DC5MGR` は「被覆が満ちた瞬間には必ず完成している」形を
               目指しているが、**原音設定の検証はまだ通していない**
               （`progress` は `all_oto_validated` に `false` を渡している）ので、
               いまは全部録れても `AwaitingOto` で止まる。
@@ -509,7 +509,7 @@ const VoiceBody = ({
                     onSing={(sid) => sing.mutate(sid)}
                   />
                 </Card>
-                {/* 音高ごとの消化率は詳細表示へ（`TR-RCL-26`）。単音階では出ない。 */}
+                {/* 音高ごとの消化率は詳細表示へ（`REQ-M5YW6F`）。単音階では出ない。 */}
                 <ToneProgressList byTone={progress.by_tone} />
               </>
             )}
@@ -517,7 +517,7 @@ const VoiceBody = ({
             {tab === "songs" && (
               <>
                 {/*
-                  曲を持ち込む口を、曲の面の先頭に置く（`TR-RCL-12`）。
+                  曲を持ち込む口を、曲の面の先頭に置く（`REQ-HY9FJS`）。
 
                   選んだ曲が無くても出す。 バンクが空のときこそ要る口なので、
                   選択に紐づけると、1曲も無い人には永久に出てこない。
@@ -538,9 +538,9 @@ const VoiceBody = ({
                         }}
                       />
                     </Suspense>
-                    {/* キーは本人が決める（`TR-SYN-15`, `DEC-SYN-012`）。 */}
+                    {/* キーは本人が決める（`REQ-111XHB`, `DEC-0578FF`）。 */}
                     <SongKey song={selectedSong} />
-                    {/* 歌いたいところを目標にする（`TR-RCL-12`, `TR-RCL-16`）。 */}
+                    {/* 歌いたいところを目標にする（`REQ-HY9FJS`, `REQ-3C7JZY`）。 */}
                     <Suspense fallback={<CardSkeleton title={selectedSong.title} />}>
                       <SongTarget
                         voiceId={id}
@@ -560,7 +560,7 @@ const VoiceBody = ({
               見に行かせると、打った字を持ったまま移動することになる。
 
               確認が先。 原音設定の確認が残っていると書き出せない
-              （`INV-ALN-003`）ので、直す順に上から並べる。
+              （`INV-4Q5G7H`）ので、直す順に上から並べる。
 
               境界を1つにまとめない。 いちばん重い読み（書き出せるかの
               判定は WAV を全部開く）が解けるまで、欄が1つも出なくなる。
@@ -659,7 +659,7 @@ const VoiceBody = ({
 
           {tab === "sound" && (
             <>
-              {/* どちらの順で録っているかを常に出す（`TR-SYN-19`）。 */}
+              {/* どちらの順で録っているかを常に出す（`REQ-H7KYYF`）。 */}
               <RecordingOrder
                 mode={order.mode}
                 remainingSeconds={progress.remaining_seconds}

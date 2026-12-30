@@ -1,6 +1,6 @@
 //! submodule の WORDL（`vendor/world`）をビルドする。
 //!
-//! submodule で調達する（`DEC-PLT-016`）。以前は同梱していたが（`DEC-SYN-006`）、
+//! submodule で調達する（`DEC-NZY5W7`）。以前は同梱していたが（`DEC-7XBXT1`）、
 //! Kaldi を submodule にした時点で「`git clone` + `cargo build` だけで通る」性質は
 //! どのみち失われるので、調達の形を1つに揃えた。
 //!
@@ -28,12 +28,12 @@ fn main() {
     println!("cargo:rerun-if-changed=vendor/world");
 
     // submodule が未初期化のときは、C++ のコンパイルエラーではなく手順を出す
-    // （`DEC-PLT-016`）。ヘッダが無いだけで数百行の診断が出ても、原因が読めない。
+    // （`DEC-NZY5W7`）。ヘッダが無いだけで数百行の診断が出ても、原因が読めない。
     assert!(
         src.join("dio.cpp").is_file(),
         "WORLD の submodule が初期化されていない。\n    \
          git submodule update --init --recursive\n\
-         を実行すること（DEC-PLT-016）。"
+         を実行すること（DEC-NZY5W7）。"
     );
 
     let mut build = cc::Build::new();

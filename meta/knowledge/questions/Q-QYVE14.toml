@@ -1,0 +1,64 @@
+schema = 'question'
+id = 'Q-QYVE14'
+title = 'OS 側の音声加工を実際に無効化できるか。要求が受け入れられるかは OS 次第'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+「抽象レイヤが制御を出してくれるか」という疑いは消えた。 各 OS の API を直接叩くことにした
+ため（DEC-8AYKHJ）、`IAudioClient2::SetClientProperties` も `IAudioEffectsManager` も
+`AVCaptureDevice.activeMicrophoneMode` も、束縛の定義上そこにある。
+
+残るのは OS の挙動そのもの。 要求を出せることと、要求が通ることは別。
+
+- Windows: `AUDCLNT_STREAMOPTIONS_RAW` を要求してもドライバが尊重するとは限らない。
+  REQ-YJTNG5 は「成否を記録する」と定めており、失敗しうることを前提に書いてある
+- macOS: `kAudioUnitSubType_HALOutput` で開けば音声処理ユニットを迂回できるはずだが、
+  マイクモード（voiceIsolation / wideSpectrum）がシステム側で選ばれている場合、
+  アプリから standard へ戻すことはできない（REQ-6TJV2S）
+- Linux: PipeWire のフィルタノードを避けて素のノードへ繋げるか。
+  PipeWire が無い環境で ALSA `hw:` へ直接繋げるか
+
+加えて、自前実装そのものが未検証。 3 OS ぶんのリアルタイムコールバックと
+リングバッファの配管を、REQ-9PAPR3 の規律（コールバック内でメモリ確保もロックも I/O もしない）を
+守って書けるかは、書いてみないと分からない。
+'''
+how_to_close = '''
+3 OS で技術スパイクを通す。確認するのは6点。
+(1) デバイス列挙と識別子の永続化、(2) 44.1kHz / 32bit float キャプチャとフォーマット一致、
+(3) RAW ストリーム要求の成否と OS 側音響効果の検出、(4) 収録中のデバイス消失と復帰、
+(5) xrun の検出、(6) マイク権限の取得と拒否からの回復。
+「できた / できなかった」ではなく、できなかった場合に何が記録されるかまで確かめる。
+
+macOS は6点すべて通った（EVID-0SYS2B）。残るのは Windows と Linux と、6点に入っていない macOS の1つ。
+- Windows: `AUDCLNT_STREAMOPTIONS_RAW` をドライバが尊重するか
+- Linux: PipeWire のフィルタノードを避けて素のノードへ繋げるか、
+  PipeWire が無い環境で ALSA `hw:` へ直接繋げるか
+- macOS: 読み取ったマイクモードが、AUHAL で録った音に実際に反映されているか。
+  [Unknown] 反映されないなら、Voice Isolation で加工されていても standard と報告されうるので、
+  REQ-6TJV2S の検知は空振りになる。実機で確かめる
+
+**(4) の「収録中のデバイス消失」は macOS でも経路を通しただけで、
+実際に抜線して確かめてはいない。**
+'''
+blocks_profiles = [
+  'PROFILE-M2',
+]
+affects_requirements = [
+  'REQ-0MPFZQ',
+  'REQ-BS19BB',
+  'REQ-YJTNG5',
+  'REQ-6TJV2S',
+  'REQ-8CAXSF',
+  'REQ-6BHMK8',
+  'REQ-9PAPR3',
+  'REQ-86XPJ4',
+]
+affects_decisions = [
+  'DEC-8AYKHJ',
+]
+affects_components = [
+  'CMP-108',
+  'CMP-109',
+  'CMP-110',
+  'CMP-111',
+]

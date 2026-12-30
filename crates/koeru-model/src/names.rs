@@ -1,12 +1,12 @@
-//! 生成する名前の規則（`TR-PKG-16`, `TR-PKG-18`, `DEC-PKG-008`）。
+//! 生成する名前の規則（`REQ-SCB5W6`, `REQ-P4Q2K4`, `DEC-S4WCKF`）。
 //!
-//! 録音リストのファイル名（`TR-RCL-08`）も配布パッケージのエントリ名も、
+//! 録音リストのファイル名（`REQ-W91TSH`）も配布パッケージのエントリ名も、
 //! 最後は同じ制約に行き着く。 ここが単一の定義で、`crate::reclist` と
 //! `koeru-package` の両方がここを通る。2箇所に書くと、片方だけが緩む。
 //!
 //! # 読み込む名前には課さない
 //!
-//! `TR-PKG-16` の「読み込む音源のファイル名にはこの制限を課さない」。
+//! `REQ-SCB5W6` の「読み込む音源のファイル名にはこの制限を課さない」。
 //! 日本語ファイル名の既存音源を開けなくなる。ここにあるのは生成側の規則だけ。
 
 use std::collections::BTreeSet;
@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 /// FAT / NTFS / APFS のいずれも 255 で、ここが最も狭い共通線。
 pub const MAX_NAME_BYTES: usize = 255;
 
-/// Windows の予約名（`TR-PKG-16` (4)）。
+/// Windows の予約名（`REQ-SCB5W6` (4)）。
 ///
 /// 上付き数字の変種（`COM¹`）も基底名にできない。Windows は
 /// `¹` `²` `³` を 1 / 2 / 3 と同一視する。
@@ -25,7 +25,7 @@ const RESERVED: [&str; 22] = [
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
-/// 名前が使えない理由（`TR-PKG-16`）。
+/// 名前が使えない理由（`REQ-SCB5W6`）。
 ///
 /// どれに引っかかったかを返す。 「使えません」だけでは直しようがない。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,9 +37,9 @@ pub enum NameProblem {
     /// 予約文字・制御文字・`=` / `,` も全部ここに落ちる。
     /// 許可リスト方式なので、理由を分けても直し方は変わらない。
     DisallowedChars { chars: Vec<char> },
-    /// 末尾がスペースかピリオド（`TR-PKG-16` (3)）。
+    /// 末尾がスペースかピリオド（`REQ-SCB5W6` (3)）。
     TrailingSpaceOrDot,
-    /// Windows の予約名を基底名にしている（`TR-PKG-16` (4)）。
+    /// Windows の予約名を基底名にしている（`REQ-SCB5W6` (4)）。
     ReservedBaseName,
     /// 長すぎる。
     TooLong { bytes: usize },
@@ -61,13 +61,13 @@ impl NameProblem {
     }
 }
 
-/// 許した文字かどうか（`TR-PKG-16` (1)）。
+/// 許した文字かどうか（`REQ-SCB5W6` (1)）。
 #[must_use]
 pub const fn is_allowed(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '-' || c == '_'
 }
 
-/// 生成する名前を検査する（`TR-PKG-16`）。
+/// 生成する名前を検査する（`REQ-SCB5W6`）。
 ///
 /// 相手はパスの1区画。 区切りの `/` を含んだ文字列を渡さない。
 /// 拡張子は含めてよい——(1) が `.` を弾くので、`a.wav` のような名前は
@@ -102,7 +102,7 @@ pub fn check_segment(name: &str) -> Vec<NameProblem> {
     out
 }
 
-/// 拡張子付きのファイル名を検査する（`TR-PKG-16`）。
+/// 拡張子付きのファイル名を検査する（`REQ-SCB5W6`）。
 ///
 /// 基底名だけを [`check_segment`] に掛け、予約名の判定も基底名で行う。
 /// `CON.wav` は Windows で開けない。
@@ -142,7 +142,7 @@ fn is_reserved(name: &str) -> bool {
     RESERVED.contains(&folded.as_str())
 }
 
-/// 小文字化したときに衝突する名前を探す（`TR-PKG-20`）。
+/// 小文字化したときに衝突する名前を探す（`REQ-EN4WFF`）。
 ///
 /// 返すのは衝突した小文字形。 macOS / Windows では再現せず、
 /// 受け手が Linux で使ったときだけ壊れる。
@@ -159,7 +159,7 @@ pub fn case_collisions(names: &[&str]) -> Vec<String> {
     dup.into_iter().collect()
 }
 
-/// エイリアスが持ってはいけない形（`TR-PKG-18`）。
+/// エイリアスが持ってはいけない形（`REQ-P4Q2K4`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AliasProblem {
     /// 先頭または末尾に半角スペースがある。
@@ -188,7 +188,7 @@ impl AliasProblem {
     }
 }
 
-/// 生成するエイリアスを検査する（`TR-PKG-18`）。
+/// 生成するエイリアスを検査する（`REQ-P4Q2K4`）。
 #[must_use]
 pub fn check_alias(alias: &str) -> Vec<AliasProblem> {
     let mut out = Vec::new();
@@ -211,12 +211,12 @@ pub fn check_alias(alias: &str) -> Vec<AliasProblem> {
     out
 }
 
-/// 表示名から配布名の既定値を作る（`DEC-PKG-008`）。
+/// 表示名から配布名の既定値を作る（`DEC-S4WCKF`）。
 ///
 /// 非 ASCII を落とすので、日本語だけの名前からは何も残らない。
 /// そのときは [`FALLBACK_DISTRIBUTION_NAME`] に倒す。**ここで作るのは
 /// 入力欄の初期値であって、確定した名前ではない。** 本人が読める名前に
-/// 直せることが前提（`DEC-PKG-008`）。
+/// 直せることが前提（`DEC-S4WCKF`）。
 #[must_use]
 pub fn default_distribution_name(display_name: &str) -> String {
     let mut out = String::with_capacity(display_name.len());
@@ -244,7 +244,7 @@ pub fn default_distribution_name(display_name: &str) -> String {
     name
 }
 
-/// 表示名から何も残らなかったときの配布名（`DEC-PKG-008`）。
+/// 表示名から何も残らなかったときの配布名（`DEC-S4WCKF`）。
 pub const FALLBACK_DISTRIBUTION_NAME: &str = "voice";
 
 #[cfg(test)]
@@ -261,7 +261,7 @@ mod tests {
         );
     }
 
-    /// `TR-PKG-16` (2)(5) の禁止文字は、許可リストの外側として落ちる。
+    /// `REQ-SCB5W6` (2)(5) の禁止文字は、許可リストの外側として落ちる。
     #[test]
     fn 予約文字と_oto_を壊す文字を通さない() {
         for c in ['<', '>', ':', '"', '/', '\\', '|', '?', '*', '\0', '=', ','] {
@@ -284,7 +284,7 @@ mod tests {
         assert!(check_file_name("a.con").is_empty(), "拡張子は基底名でない");
     }
 
-    /// Windows は上付き数字を数字と同一視する（`TR-PKG-16` (4)）。
+    /// Windows は上付き数字を数字と同一視する（`REQ-SCB5W6` (4)）。
     #[test]
     fn 上付き数字の変種も予約名() {
         assert!(check_segment("COM¹").contains(&NameProblem::ReservedBaseName));

@@ -6,17 +6,17 @@
 //
 // ASSUME-5: DB に載ったテイク行は、必ず確定済みの WAV を指していなければならない。
 //           順序を逆にすると、ファイルの無い行が DB に残る。
-//           これは要求層からは見えない、この層が背負う契約（DEC-REC-004）。
+//           これは要求層からは見えない、この層が背負う契約（DEC-HJJJT1）。
 // ASSUME-6: クラッシュで失われるのは書きかけ（.wav.part）だけ。確定済みファイルと
 //           コミット済みの行は残る。fsync してから rename し、rename が成功してから
 //           DB へコミットすることで満たす。
 //
 // ASSUME-7: ファイル確定後・DB コミット前にクラッシュすると、DB に載らない確定済み WAV が
-//           残る（この層の検証が見つけた）。TR-REC-28 はこれを**復旧候補として提示する**と定める。
-//           提示のみで、DB へ自動で書き戻さない（TR-REC-31 の「自動修復しない」）。
+//           残る（この層の検証が見つけた）。REQ-SBRJ8T はこれを**復旧候補として提示する**と定める。
+//           提示のみで、DB へ自動で書き戻さない（REQ-BH5TQ4 の「自動修復しない」）。
 //           **本人が選ぶまで消えない**ことが、この層が守る契約。
 //
-// ASSUME-8: 録音を始める前に「この行をこの条件で録る」を予定として台帳へ書く（DEC-REC-010）。
+// ASSUME-8: 録音を始める前に「この行をこの条件で録る」を予定として台帳へ書く（DEC-D5XY1C）。
 //           予定はテイクではない。 テイクの行は今までどおり WAV の確定後（ASSUME-5 は変えない）。
 //           孤児はこの予定を持つので、どの行の録音かを推し量らずに示せる。
 //           ファイルを持たないまま残った予定は、起動時の検証が放棄の印を付けて残す。消さない。
@@ -116,7 +116,7 @@ spec KoeruProjectStorage {
   }
 
   // fsync してから .wav へ rename する。ここまでは DB に何も書かない
-  @requirement("REQ-REC-004", "ファイル確定は fsync と rename で行い、DB より先に済ませる")
+  @requirement("OBL-WNE3D7", "ファイル確定は fsync と rename で行い、DB より先に済ませる")
   fair action finalize_file() {
     requires recording is some(i)
     requires wav == Writing
@@ -125,7 +125,7 @@ spec KoeruProjectStorage {
   }
 
   // ファイルが確定してからだけ DB に行を足す。 予定を閉じ、受領証を残すのも同じ一手（ASSUME-9）
-  @requirement("REQ-REC-004", "DB へ行を足すのは、ファイル確定が済んでからだけ")
+  @requirement("OBL-WNE3D7", "DB へ行を足すのは、ファイル確定が済んでからだけ")
   fair action commit_take() {
     requires recording is some(i)
     requires wav == Finalized
@@ -179,7 +179,7 @@ spec KoeruProjectStorage {
     invalid[i] = invalid[i] + 1
   }
 
-  // 書きかけだけが失われる。確定済みファイルと DB の行は残る（DEC-REC-004）。
+  // 書きかけだけが失われる。確定済みファイルと DB の行は残る（DEC-HJJJT1）。
   // 確定済み・未コミットのまま落ちた1本は孤児として残る（ASSUME-7）。
   // 予定は消えない。ファイルを持たない予定として残る（ASSUME-8）
   action crash_losing_part() {
@@ -205,7 +205,7 @@ spec KoeruProjectStorage {
 
   // rename は済んでいたがコミット前だった。確定済み WAV が孤児として残る。
   // 孤児は予定を持ったまま残るので、どの行の録音かを推し量らずに示せる（ASSUME-8）
-  @requirement("REQ-REC-006", "コミット前に落ちた確定済み WAV は、孤児として残る")
+  @requirement("OBL-1Z8DAG", "コミット前に落ちた確定済み WAV は、孤児として残る")
   action crash_leaving_orphan() {
     requires recording is some(i)
     requires wav == Finalized
@@ -217,8 +217,8 @@ spec KoeruProjectStorage {
     active = none
   }
 
-  // 起動時の整合性検証が孤児を提示し、本人が復旧を選ぶ（TR-REC-28）。 孤児の予定を閉じる
-  @requirement("REQ-REC-007", "起動時の整合性検証が孤児を提示し、本人が復旧として採る")
+  // 起動時の整合性検証が孤児を提示し、本人が復旧を選ぶ（REQ-SBRJ8T）。 孤児の予定を閉じる
+  @requirement("OBL-QS42WG", "起動時の整合性検証が孤児を提示し、本人が復旧として採る")
   action adopt_orphan(i: ListItem) {
     requires recording == none
     requires orphans[i] > 0
@@ -232,7 +232,7 @@ spec KoeruProjectStorage {
   }
 
   // 本人が要らないと判断して捨てる。**本人の操作でしか消えない**
-  @requirement("REQ-REC-007", "本人が要らないと判断したときだけ、孤児を捨てる")
+  @requirement("OBL-QS42WG", "本人が要らないと判断したときだけ、孤児を捨てる")
   action dismiss_orphan(i: ListItem) {
     requires recording == none
     requires orphans[i] > 0
@@ -255,7 +255,7 @@ spec KoeruProjectStorage {
   }
 
   // この層が背負う契約：ファイルの無いテイク行が DB にできない
-  @requirement("INV-REC-201", "ファイルの無いテイク行が DB にできない")
+  @requirement("INV-CMQ9GD", "ファイルの無いテイク行が DB にできない")
   invariant NoOrphanTakeRow {
     forall i: ListItem { takes[i] <= finalized[i] }
   }
@@ -294,7 +294,7 @@ spec KoeruProjectStorage {
 
   // 孤児にもコミット済みテイクにも、必ず対応する確定済みファイルがある。
   // NoOrphanTakeRow をこの向きから支える（dismiss で finalized が負に落ちない根拠）
-  @requirement("INV-REC-202", "テイクにも孤児にも、必ず対応する確定済みファイルがある")
+  @requirement("INV-W4RE26", "テイクにも孤児にも、必ず対応する確定済みファイルがある")
   invariant OrphanHasFile {
     forall i: ListItem { takes[i] + orphans[i] <= finalized[i] }
   }
@@ -331,7 +331,7 @@ spec KoeruProjectStorage {
   }
 
   // 孤児には必ず予定がある。 どの行の録音かを推し量らずに示せる
-  @requirement("REQ-REC-007", "孤児は、どの行の録音かを予定から示せる")
+  @requirement("OBL-QS42WG", "孤児は、どの行の録音かを予定から示せる")
   invariant OrphanHasIntent {
     forall i: ListItem { orphans[i] <= open[i] }
   }
@@ -356,14 +356,14 @@ spec KoeruProjectStorage {
     sum(i: ListItem of stale[i] + abandoned[i]) <= crashes + idle_crashes
   }
 
-  @requirement("REQ-REC-004", "コミット済みテイクは減らない")
+  @requirement("OBL-WNE3D7", "コミット済みテイクは減らない")
   trans TakesAreNeverLost {
     forall i: ListItem { takes[i] >= old(takes[i]) }
   }
 
   // クラッシュしても確定済みファイルは減らない。**減るのは本人が捨てたときだけ。**
-  // 孤児を黙って消さないことが TR-REC-31（自動修復しない）の中身
-  @requirement("REQ-REC-007", "確定済みファイルが減るのは、本人が捨てたときだけ")
+  // 孤児を黙って消さないことが REQ-BH5TQ4（自動修復しない）の中身
+  @requirement("OBL-QS42WG", "確定済みファイルが減るのは、本人が捨てたときだけ")
   trans FinalizedFilesOnlyLeaveByChoice {
     forall i: ListItem {
       finalized[i] >= old(finalized[i]) or dismissed[i] > old(dismissed[i])
@@ -371,7 +371,7 @@ spec KoeruProjectStorage {
   }
 
   // 孤児が消えるのは、本人が復旧として採るか、本人が捨てるかのどちらかだけ
-  @requirement("REQ-REC-007", "孤児は、本人が採るか捨てるまで消えない")
+  @requirement("OBL-QS42WG", "孤児は、本人が採るか捨てるまで消えない")
   trans OrphanNeverVanishesOnItsOwn {
     forall i: ListItem {
       orphans[i] >= old(orphans[i])

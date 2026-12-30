@@ -34,7 +34,7 @@ pub(crate) struct Shape {
 pub(crate) enum Layout {
     /// 判断や要件が `meta/` の直下にある。
     Flat,
-    /// 判断や要件が `meta/knowledge/` の下にある（`DEC-PLT-050`）。
+    /// 判断や要件が `meta/knowledge/` の下にある（`DEC-5S5M91`）。
     Knowledge,
 }
 
@@ -49,7 +49,7 @@ const MOVED_DIRS: &[&str] = &[
     "hypotheses",
 ];
 
-/// `rel`（ファイルかディレクトリ）が切り替えで移る先（`DEC-PLT-050`）。 移らないものは `None`。
+/// `rel`（ファイルかディレクトリ）が切り替えで移る先（`DEC-5S5M91`）。 移らないものは `None`。
 pub(crate) fn moved_path(rel: &str) -> Option<String> {
     let inside = |dir: &str| {
         rel.strip_prefix(dir)
@@ -185,7 +185,7 @@ pub(crate) const SHAPES: &[Shape] = &[
         collection: None,
         entity_arrays: &[],
     },
-    // 必須の試験の登録（`DEC-PLT-039`）。 件数と前提は `receipt` が突き合わせる。
+    // 必須の試験の登録（`DEC-60V7MK`）。 件数と前提は `receipt` が突き合わせる。
     Shape {
         schema: "test-portfolio",
         dir: "suites",
@@ -205,7 +205,7 @@ pub(crate) const SHAPES: &[Shape] = &[
         )),
         entity_arrays: &[],
     },
-    // 観測方法が、どの種類の仮説について証言できるかの表（`DEC-PLT-050`: `verification/`、D02）。
+    // 観測方法が、どの種類の仮説について証言できるかの表（`DEC-5S5M91`: `verification/`、D02）。
     // **この形だけ、項目が ID を持たない。** 鍵は（仮説の種類、観測方法）の組で、ほかの記録から
     // 引かれない。 接頭辞が空なのは、ID を書いても形を縛らないため。
     Shape {
@@ -226,9 +226,9 @@ pub(crate) const SHAPES: &[Shape] = &[
 /// いない。
 ///
 /// ここに無い目標の schema:
-/// - `decision` と `evidence` は今の schema 名を引き継ぐ（`DEC-PLT-048`）。 目標の欄
+/// - `decision` と `evidence` は今の schema 名を引き継ぐ（`DEC-FDA2XB`）。 目標の欄
 ///   （`question`・`considers_evidence` など）は足せる任意の欄
-/// - `workload` は、記録の形と `runs_with` の locator の規則をまだ持たない（`DEC-PLT-058`）
+/// - `workload` は、記録の形と `runs_with` の locator の規則をまだ持たない（`DEC-GR0QPN`）
 pub(crate) const TARGET_SHAPES: &[Shape] = &[
     // 経験的な予測。
     Shape {

@@ -1,5 +1,5 @@
 //! `koeru-package` が旧ドメイン層とエンジンを引き込まないことを確かめる
-//! （`DEC-PLT-034`）。
+//! （`DEC-PN82FW`）。
 //!
 //! 型では言えない。 `koeru-core` や `koeru-align` を1行足しても組み立ては通り、
 //! 書き出しの依存に SQLite や Kaldi が混ざる。 書き出しを Application の計画に
@@ -56,7 +56,7 @@ const STD_FORBIDDEN: [&str; 5] = [
 
 /// 本体のコードがどのファイルでも触ってはいけない口。 例外は無い。
 ///
-/// ZIP を書いて読み戻す手順（`TR-PKG-52`）は、符号化を `koeru-formats`、ファイルを
+/// ZIP を書いて読み戻す手順（`REQ-ZPR57G`）は、符号化を `koeru-formats`、ファイルを
 /// 開く側を `koeru-runtime` の `exporting` が持つ。
 const STD_FS_ENV: [&str; 2] = ["std::fs", "std::env"];
 
@@ -83,7 +83,7 @@ fn 禁じた_crate_を引かない() {
         .collect();
     assert!(
         bad.is_empty(),
-        "引いてはいけない依存: {bad:?}（`DEC-PLT-034` の crate 表を見る）"
+        "引いてはいけない依存: {bad:?}（`DEC-PN82FW` の crate 表を見る）"
     );
 }
 
@@ -108,7 +108,7 @@ fn 本体のコードが外へ出る口と時計に触らない() {
     assert!(found.is_empty(), "外へ出る口か時計に触っている: {found:?}");
 }
 
-/// 検査そのものを検査する（`DEC-PLT-039`）。 読み方が壊れると、上の検査は黙って通る。
+/// 検査そのものを検査する（`DEC-60V7MK`）。 読み方が壊れると、上の検査は黙って通る。
 #[test]
 fn 依存とソースの読み方が壊れていない() {
     let manifest = "[package]\nname = \"x\"\n\n[dependencies]\n# 注記\nzip.workspace = true\nkoeru-audio = { path = \"../koeru-audio\" }\n\n[dev-dependencies]\nkoeru-align = { path = \"../koeru-align\" }\n\n[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\n";

@@ -307,7 +307,7 @@ export const 確定後: Story = {
 };
 
 /*
- * S04 のボードと同じ値の場面。 ボードと重ねて撮り、差が DEC-PLT-069 の差だけかを見る。
+ * S04 のボードと同じ値の場面。 ボードと重ねて撮り、差が DEC-W0WJQA の差だけかを見る。
  *
  * ナギの Normal A3 CVVC、行は 93 / 131、いまの行は「ぱぱぴぷぺぽんば」でエイリアスは 15 個、
  * テイクは「テイク 1」と「ちょい弱め」、BPM 120、マイクは USB Audio CODEC。
@@ -455,7 +455,7 @@ export const ボード: Story = {
   },
 };
 
-/** 枠を選ぶと、その枠の行だけを並べ、その枠の録る順から録る（`DEC-RCL-018`）。 */
+/** 枠を選ぶと、その枠の行だけを並べ、その枠の録る順から録る（`DEC-SN979J`）。 */
 export const 枠を選んだ: Story = {
   // 枠の識別子は数字だけの文字列。 ルータは数に読めるものを引用符で包んで運ぶ。
   render: () => framed(`&subbank=${encodeURIComponent(JSON.stringify(WHISPER))}`),

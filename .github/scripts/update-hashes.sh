@@ -11,13 +11,13 @@
 # そこを読めば、バイナリを落とさずに 9 個すべてを確定的に作れる。
 #
 # OpenUtau は `.sha256` を公開していないが、GitHub の API が資産の digest を
-# 返す。100 MB 超を落とさずに取れる（`DEC-SYN-010` の層B）。
+# 返す。100 MB 超を落とさずに取れる（`DEC-34S7W5` の層B）。
 #
 # # 版の正本
 #
 # bun は `package.json` の `packageManager`、fslc と fsl-testgen は `flake.nix` の
 # `fslcVersion` と `fslTestgenVersion`。
-# ここでは版を決めず、読むだけ（`DEC-PLT-033`）。
+# ここでは版を決めず、読むだけ（`DEC-EPMMM5`）。
 
 set -euo pipefail
 
@@ -70,10 +70,10 @@ for asset in fsl-testgen-macos-arm64 fsl-testgen-linux-x64 fsl-testgen-linux-arm
   echo "  $asset $h"
 done
 
-# ## OpenUtau（`DEC-SYN-010` の層B）
+# ## OpenUtau（`DEC-34S7W5` の層B）
 #
 # チャンネルごとに版と資産名を持ち、指紋だけをここで当てる。
-# **版は Renovate が決める。** ここは読むだけ（`DEC-PLT-033` と同じ分担）。
+# **版は Renovate が決める。** ここは読むだけ（`DEC-EPMMM5` と同じ分担）。
 #
 # 落として測らない。 GitHub の API が upload 時の digest を返すので、
 # 100 MB 超を引かずに済む。CI 側は引いたバイトをこの値と突き合わせる。

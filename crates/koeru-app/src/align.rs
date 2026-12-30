@@ -1,10 +1,10 @@
-//! アライナを用意する（`TR-ALN-03`, `DEC-ALN-008`）。
+//! アライナを用意する（`REQ-20TXB2`, `DEC-5G2CEN`）。
 //!
-//! MFA だけ（`DEC-ALN-016`）。 音響モデルを使わない退避経路は持たない。
+//! MFA だけ（`DEC-281C1R`）。 音響モデルを使わない退避経路は持たない。
 //!
 //! # モデルが無いのはエラー
 //!
-//! モデルは配布物に同梱している（`DEC-ALN-012`）。 開発でも submodule を
+//! モデルは配布物に同梱している（`DEC-M49HDJ`）。 開発でも submodule を
 //! 取ってくるのが前提（`setup-koeru`）。**だからモデルが読めないのは
 //! ビルドの失敗であって、動かしてよい状態ではない。**
 //!
@@ -16,16 +16,16 @@
 //!
 //! # モデルの置き場所
 //!
-//! リポジトリに submodule で同梱している（`DEC-ALN-012`）。探す順は3つ。
+//! リポジトリに submodule で同梱している（`DEC-M49HDJ`）。探す順は3つ。
 //!
 //! 1. 環境変数 `KOERU_MFA_MODEL_DIR`（開発中の差し替え用）
 //! 2. 配布物の資源置き場（`tauri.conf.json` の `bundle.resources`）
 //! 3. リポジトリの `crates/koeru-align/models/japanese_mfa/acoustic`（`cargo run` のとき）
 //!
 //! どこにも無ければ使えない（[`availability`]）。実行時に取りに行かない
-//! （`TR-PLT-19` の「初回起動後の追加ダウンロードをゼロにする」）。
+//! （`REQ-RW7E51` の「初回起動後の追加ダウンロードをゼロにする」）。
 //!
-//! **探すのはここで、エンジン（`koeru-align`）は探さない**（`DEC-PLT-034`）。 環境変数と
+//! **探すのはここで、エンジン（`koeru-align`）は探さない**（`DEC-PN82FW`）。 環境変数と
 //! ファイルシステムを読む口がエンジンにあると、同じ入力から同じ答えを返す計算の外に
 //! 置き場所という入力が混ざる。 エンジンが受け取るのは、ここが見つけたディレクトリと、
 //! `meta.json` の中身の文字列だけ。
@@ -41,13 +41,13 @@ use koeru_failure::Class;
 
 use crate::error::AppError;
 
-/// 見つからないときの code（`DEC-ALN-016`）。 梱包が壊れているか、submodule を取っていない。
+/// 見つからないときの code（`DEC-281C1R`）。 梱包が壊れているか、submodule を取っていない。
 const MODEL_NOT_FOUND: &str = "align.model_not_found";
 
 /// モデルを差し替える環境変数。 開発中に別の版を当てるときに使う。
 const MODEL_DIR_ENV: &str = "KOERU_MFA_MODEL_DIR";
 
-/// submodule で抱えているモデルの位置（`DEC-ALN-012`）。 `koeru-app` の `Cargo.toml` からの相対。
+/// submodule で抱えているモデルの位置（`DEC-M49HDJ`）。 `koeru-app` の `Cargo.toml` からの相対。
 const MODEL_DIR_IN_REPO: &str = "../koeru-align/models/japanese_mfa/acoustic";
 
 /// 配布物の資源置き場（実行ファイルからの相対）。
@@ -61,7 +61,7 @@ const MODEL_DIR_IN_REPO: &str = "../koeru-align/models/japanese_mfa/acoustic";
 /// 退避経路で動くことになる。**
 const MODEL_DIRS_RELATIVE: [&str; 2] = ["models/japanese_mfa", "../Resources/models/japanese_mfa"];
 
-/// 用意できたアライナ（`DEC-ALN-016`）。
+/// 用意できたアライナ（`DEC-281C1R`）。
 ///
 /// **必ず在る。** 無い状態を型で表さない——無いのはビルドの失敗で、
 /// そこまで来たら起動が止まっている（[`Chosen::detect`]）。
@@ -74,14 +74,14 @@ const MODEL_DIRS_RELATIVE: [&str; 2] = ["models/japanese_mfa", "../Resources/mod
 #[derive(Debug, Clone)]
 pub struct Chosen {
     inner: Arc<Mutex<Box<MfaAligner>>>,
-    /// 何で推定したかの札（`TR-ALN-29`）。 モデルを包んだ鍵を待たずに引ける。
+    /// 何で推定したかの札（`REQ-75FAYQ`）。 モデルを包んだ鍵を待たずに引ける。
     identity: Arc<str>,
 }
 
 impl Chosen {
     /// MFA のモデルを読む。
     ///
-    /// **読めなければ失敗を返す**（`DEC-ALN-016`）。 同梱されているはずのものが
+    /// **読めなければ失敗を返す**（`DEC-281C1R`）。 同梱されているはずのものが
     /// 無いのはビルドの失敗で、そのまま動かすと退避も無いまま原音設定だけが
     /// 出ないことになる。起動で止める。
     ///
@@ -89,9 +89,9 @@ impl Chosen {
     ///
     /// モデルが見つからない、または読めないとき。
     pub fn detect() -> Result<Self, AppError> {
-        // 使えるかを先に値で問う。 止めるかどうかは、ここ（起動）の方針（`DEC-ALN-016`）。
+        // 使えるかを先に値で問う。 止めるかどうかは、ここ（起動）の方針（`DEC-281C1R`）。
         let dir = locate().map_err(unavailable_error)?;
-        // 識別子はモデルに名乗らせる（`TR-ALN-29`）。定数で持つと、
+        // 識別子はモデルに名乗らせる（`REQ-75FAYQ`）。定数で持つと、
         // submodule を上げたときに指紋だけが古い版を指す。
         let identity = koeru_align::mfa::model_identity(read_model_version(&dir).as_deref());
         match MfaAligner::open(&dir, &identity) {
@@ -123,17 +123,17 @@ impl Chosen {
             .align(req)
     }
 
-    /// 何で推定したかの札（`TR-ALN-29`）。
+    /// 何で推定したかの札（`REQ-75FAYQ`）。
     #[must_use]
     pub fn identity(&self) -> &str {
         &self.identity
     }
 }
 
-/// MFA を使えるか（`DEC-PLT-038`）。 失敗ではなく値で返す。
+/// MFA を使えるか（`DEC-F4THVT`）。 失敗ではなく値で返す。
 ///
 /// 先に OS（Kaldi を組んでいるか）、次にモデルが置いてあるか。 起動で止める
-/// （`Studio::open`、`DEC-ALN-016`）かどうかは呼び出し側の方針で、ここは答えるだけ。
+/// （`Studio::open`、`DEC-281C1R`）かどうかは呼び出し側の方針で、ここは答えるだけ。
 #[must_use]
 pub fn availability() -> Availability {
     match locate() {
@@ -176,7 +176,7 @@ fn has_model(dir: &Path) -> bool {
 
 /// モデルが自分で名乗る版（`meta.json` の `version`）。 読めなければ `None`。
 ///
-/// 読むのはここで、文字列の解釈は `koeru-align` が持つ（`TR-ALN-29`）。
+/// 読むのはここで、文字列の解釈は `koeru-align` が持つ（`REQ-75FAYQ`）。
 fn read_model_version(dir: &Path) -> Option<String> {
     let text = std::fs::read_to_string(dir.join("meta.json")).ok()?;
     koeru_align::mfa::model_version(&text)
@@ -215,7 +215,7 @@ fn exe_model_dir() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    /// MFA を組んである OS では、モデルが読めて札を名乗る（`DEC-ALN-016`）。
+    /// MFA を組んである OS では、モデルが読めて札を名乗る（`DEC-281C1R`）。
     ///
     /// submodule は取ってあるのが前提（`setup-koeru`）。 通らない環境は、
     /// まず submodule を取る——**退避で埋めない。**
@@ -226,12 +226,12 @@ mod tests {
         assert!(!c.identity().is_empty(), "何で推定したかの札を持つ");
     }
 
-    /// MFA を組んでいない OS では、名指しで失敗する（`DEC-ALN-016`）。
+    /// MFA を組んでいない OS では、名指しで失敗する（`DEC-281C1R`）。
     ///
     /// **黙って動かない。** 退避も持たないので、自動原音設定が無いまま
     /// 収録だけ進む形を作らない。`Studio::open` がこれを上げて起動が止まる。
     ///
-    /// `TR-PLT-01` は Windows を第一級の対象としているが、Kaldi の移植が
+    /// `REQ-AC7FP7` は Windows を第一級の対象としているが、Kaldi の移植が
     /// 終わるまでは動かない。**その衝突を隠さないための試験。**
     #[cfg(any(not(target_os = "macos"), koeru_force_unsupported_backend))]
     #[test]
@@ -241,7 +241,7 @@ mod tests {
     }
 
     /// 組んでいない OS では、使えないと値で言う。 理由は起動で上がる失敗と同じ code と分類
-    /// （`DEC-PLT-038`）。 モデルが置いてあっても、OS の理由が先に立つ。
+    /// （`DEC-F4THVT`）。 モデルが置いてあっても、OS の理由が先に立つ。
     #[cfg(any(not(target_os = "macos"), koeru_force_unsupported_backend))]
     #[test]
     fn 組んでいない_os_では使えないと値で言う() {
@@ -275,17 +275,17 @@ mod tests {
         }
     }
 
-    /// submodule を初期化していれば、環境変数なしでモデルが見つかる（`DEC-ALN-012`）。
+    /// submodule を初期化していれば、環境変数なしでモデルが見つかる（`DEC-M49HDJ`）。
     ///
     /// 探す経路の試験で、アライナを組むかどうかとは別。 モデルが無ければ落とす
-    /// ——戻ると何も見ずに通る（`DEC-PLT-039`）。
+    /// ——戻ると何も見ずに通る（`DEC-60V7MK`）。
     #[test]
     fn リポジトリの中のモデルを見つけられる() {
         let dir = repo_model_dir()
             .expect("MFA のモデルが無い。submodule と LFS を取り込む（setup-koeru）");
         // 環境変数を使わずに見つかること。
         assert!(model_dir().is_some());
-        // 版はモデル自身が名乗る（`TR-ALN-29`）。 読めなければ識別子が `unknown` になる。
+        // 版はモデル自身が名乗る（`REQ-75FAYQ`）。 読めなければ識別子が `unknown` になる。
         assert!(read_model_version(&dir).is_some(), "meta.json の version");
     }
 

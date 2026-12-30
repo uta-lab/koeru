@@ -5,13 +5,13 @@
 //!
 //! これは回帰テストではない。 実機が要るものは `#[ignore]` にしてあり、`--ignored` を
 //! 付けて走らせる。 マイクが無ければ落ちる（黙って戻ると「通過」と数えられる。
-//! `DEC-PLT-039`）。 何が起きたかを読むために標準出力を使う。
+//! `DEC-60V7MK`）。 何が起きたかを読むために標準出力を使う。
 
 // 実機ハーネスなので `println!` を通す。 ここは人が読む出力で、
 // 走らせた本人が数値を見て判断する。`tracing` へ出すと、
 // 既定のフィルタでは見えず、走らせた意味が無くなる。
 #![allow(clippy::print_stdout)]
-// macOS 専用。 他 OS のバックエンドはまだ無い（`DEC-REC-001`）。
+// macOS 専用。 他 OS のバックエンドはまだ無い（`DEC-8AYKHJ`）。
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
 
 use koeru_app_lib::Studio;
@@ -40,7 +40,7 @@ fn 録って聴けるところまで一本で通す() {
     assert!(before.required > 0, "必要な単位があること");
     assert!(before.next_row.is_some(), "次に録る行があること");
 
-    // 権限が無いと macOS は無音を返す（`TR-REC-17`）。
+    // 権限が無いと macOS は無音を返す（`REQ-FW99Z9`）。
     // ここを見ないと「マイクが壊れている」と読み違える。
     let perm = mac::microphone_permission();
     println!("マイク権限: {perm:?}");
@@ -76,7 +76,7 @@ fn 録って聴けるところまで一本で通す() {
     studio.arm_device(&device).expect("開き直せる");
     studio.probe_input(200).expect("生死を判定できる");
 
-    // プリロールが溜まるまで待つ（`TR-REC-19`）。
+    // プリロールが溜まるまで待つ（`REQ-GDEXJ3`）。
     // 収録画面に入った直後は、まだ遡れる分が無い。
     std::thread::sleep(std::time::Duration::from_millis(
         koeru_app_lib::pump::PREROLL_MS + 200,
@@ -133,7 +133,7 @@ fn 録って聴けるところまで一本で通す() {
         koeru_core::analysis::THUMBNAIL_BUCKETS
     );
 
-    // 押した瞬間より前から録れていること（`TR-REC-19`）。
+    // 押した瞬間より前から録れていること（`REQ-GDEXJ3`）。
     let want_preroll = koeru_app_lib::pump::PREROLL_MS as f64;
     assert!(
         (take.preroll_ms - want_preroll).abs() < 30.0,
@@ -154,14 +154,14 @@ fn 録って聴けるところまで一本で通す() {
     );
 
     // 取りこぼし・不連続・レンダの失敗のどれかが増えたテイクは自動的に無効になる
-    // （`TR-REC-07`。人が決めた3つの数のどれか）。
+    // （`REQ-H70YXC`。人が決めた3つの数のどれか）。
     assert_eq!(
         take.invalidated,
         take.dropped > 0 || take.discontinuities > 0 || take.render_errors > 0,
         "無効化は3つの数のどれかが増えたことと1対1であること"
     );
 
-    // ## ファイルが実際にあること（`DEC-REC-004` の順序）
+    // ## ファイルが実際にあること（`DEC-HJJJT1` の順序）
     let dir = studio.project_dir().expect("ディレクトリを引ける").clone();
     let wavs: Vec<_> = std::fs::read_dir(dir.audio_dir())
         .expect("audio を読める")
@@ -172,7 +172,7 @@ fn 録って聴けるところまで一本で通す() {
     assert!(wavs.iter().any(|n| n.ends_with(".wav")), "WAV が残ること");
     assert!(
         wavs.iter().any(|n| n.ends_with(".frq")),
-        "周波数表を録音停止時に書くこと（TR-PKG-05）"
+        "周波数表を録音停止時に書くこと（REQ-BZ2WHV）"
     );
     assert!(
         !wavs.iter().any(|n| n.ends_with(".part")),
@@ -295,7 +295,7 @@ fn プロジェクトを作ると録音リストが入る() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// 「あと何項目で歌えるか」が録るたびに動く（`TR-RCL-17`, `TR-RCL-19`）。
+/// 「あと何項目で歌えるか」が録るたびに動く（`REQ-WP18MC`, `REQ-TX88WX`）。
 ///
 /// 音声デバイスを要らない。台帳の上だけで確かめる。
 /// `test-hooks` が要る。 収録を通さずに台帳を進める入口は、既定では出さない。
@@ -312,7 +312,7 @@ fn 録るほど歌える曲に近づく() {
     let id = studio.create_project("曲の進み方").expect("作れる");
     studio.open_project(id).expect("開ける");
 
-    // 同梱曲が初期メンバとして入っている（`TR-RCL-12`）。
+    // 同梱曲が初期メンバとして入っている（`REQ-HY9FJS`）。
     let before = studio.song_status().expect("引ける");
     assert_eq!(before.len(), 1, "曲バンクを持たない。同梱は最小限");
     println!(
@@ -324,7 +324,7 @@ fn 録るほど歌える曲に近づく() {
         before[0].required,
         before[0].covered
     );
-    // あと何行かも出る（`TR-RCL-16`, `TR-RCL-17`）。
+    // あと何行かも出る（`REQ-3C7JZY`, `REQ-WP18MC`）。
     assert!(before[0].missing_rows > 0, "行数でも数えること");
     assert!(before[0].seconds > 0.0, "所要時間も出すこと");
     assert!(before[0].missing_units > 0, "まだ何も録っていない");

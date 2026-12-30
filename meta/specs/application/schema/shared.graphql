@@ -1,7 +1,7 @@
-# KOERU が consumer に約束する application の言葉（`DEC-PLT-035`）。
+# KOERU が consumer に約束する application の言葉（`DEC-NWRM7M`）。
 #
 # Rust の型からも画面の部品からも作らない。 読みは Query、利用者の意図は Mutation、
-# 続いていく観測は Subscription（`DEC-PLT-036`）。 product の規則は FSL と meta が
+# 続いていく観測は Subscription（`DEC-RM0QCP`）。 product の規則は FSL と meta が
 # 持ち、ここは語彙・形・予期できる結果だけを持つ。 規則は description に写さず、ID で引く。
 #
 # 契約は `schema/` の下のファイルすべてで1つになる。 このファイルは領域をまたいで使う語彙を
@@ -11,7 +11,7 @@
 # 何を持つか、変え方、旧コマンドからの移行表は `../README.md`。
 # 検査は `cargo xtask check-schema`。
 #
-# 語彙の選び方は `DEC-PLT-042`（識別子・量・ファイル・名前・互換の窓）と `DEC-EDT-004`（5値と
+# 語彙の選び方は `DEC-XDD1RZ`（識別子・量・ファイル・名前・互換の窓）と `DEC-VGD9QK`（5値と
 # 編集の区間）が持つ。
 
 schema {
@@ -22,17 +22,17 @@ schema {
 
 # ## 識別子
 #
-# 取り違えると別のものを指す識別子は、それぞれ別の scalar にする（`DEC-PLT-034`）。
+# 取り違えると別のものを指す識別子は、それぞれ別の scalar にする（`DEC-PN82FW`）。
 # operation の検査で、テイクの識別子を行の欄へ渡すと落ちる。 wire ではどれも文字列で、
-# consumer は中身を解釈しない。 表示文・エイリアス・並びの位置から作らない（`DEC-RCL-017`）。
-# 組み込みの `ID` にまとめない（`DEC-PLT-042`）。
+# consumer は中身を解釈しない。 表示文・エイリアス・並びの位置から作らない（`DEC-TCD2G5`）。
+# 組み込みの `ID` にまとめない（`DEC-XDD1RZ`）。
 
 "永続する project。 表示名を変えても、開き直しても変わらない。"
 scalar ProjectId
 
 """
 開いた project への貸与。 閉じて開き直すと別の値になり、同じ値を二度と振らない。
-画面の mount では作り直さない（`DEC-PLT-037`）。
+画面の mount では作り直さない（`DEC-582HQC`）。
 """
 scalar ProjectLease
 
@@ -40,7 +40,7 @@ scalar ProjectLease
 scalar Revision
 
 """
-呼び出し側が振る、確定を伴う意図の識別子（`DEC-PLT-035`）。
+呼び出し側が振る、確定を伴う意図の識別子（`DEC-NWRM7M`）。
 同じ値・同じ要求には同じ受領証を、同じ値・違う要求には衝突を返す。
 """
 scalar OperationId
@@ -51,7 +51,7 @@ scalar EventCursor
 "録音リストの行。 読み上げる文字列でも並びの位置でもない。"
 scalar RowId
 
-"録る対象（`DEC-RCL-017`）。 構造の鍵から導くので、エイリアスを改名しても変わらない。"
+"録る対象（`DEC-TCD2G5`）。 構造の鍵から導くので、エイリアスを改名しても変わらない。"
 scalar TargetId
 
 "録音を始めてから、確定するか捨てるまでの1回。 テイクとは別。"
@@ -71,13 +71,13 @@ scalar JobId
 
 scalar ReleaseId
 
-"名前を付けて残す配布物（`DEC-PKG-018`）。 名前を変えても変わらない。"
+"名前を付けて残す配布物（`DEC-XA52CJ`）。 名前を変えても変わらない。"
 scalar DistributionId
 
 "書き出しの計画。 確定するまで project を変えない。"
 scalar ExportPlanId
 
-"入力デバイスの永続識別子（`TR-REC-03`）。"
+"入力デバイスの永続識別子（`REQ-4GQKKD`）。"
 scalar DeviceId
 
 "開いている入力ストリームへの貸与。 包絡・プリロール・収録はこれに属する。"
@@ -86,14 +86,14 @@ scalar InputLeaseId
 "鳴らしている1回。"
 scalar PlaybackId
 
-"編集の区間。 操作のモードを持つ。 project のデータではない（`TR-EDT-03`）。"
+"編集の区間。 操作のモードを持つ。 project のデータではない（`REQ-N35BF0`）。"
 scalar EditingSessionId
 
 "作り方の見本（`Catalog.methodPresets`）。 project を作るときに選ぶ。"
 scalar MethodPresetId
 
 """
-サブバンクの枠（`DEC-RCL-018`）。 声色・方式・収録音階を付け替えても変わらない。
+サブバンクの枠（`DEC-SN979J`）。 声色・方式・収録音階を付け替えても変わらない。
 消して足し直した枠は別の値になる。
 """
 scalar SubbankId
@@ -101,7 +101,7 @@ scalar SubbankId
 # ## 値
 #
 # GraphQL の Int は 32 bit で、超えうる量だけを scalar にする。 wire では JSON の数で、
-# 2^53 まで正確に届く。 `Float` で運ばない（`DEC-PLT-042`）。
+# 2^53 まで正確に届く。 `Float` で運ばない（`DEC-XDD1RZ`）。
 
 "バイト数。 0 以上の整数。"
 scalar ByteCount
@@ -111,7 +111,7 @@ scalar SampleCount
 
 """
 マスターのレートで数えた標本位置。 符号つきの整数で、負もありうる。 原点は欄の説明が言う。
-位置どうしの差にも使う。 JSON の数で運び、2^53 まで正確に届く（`DEC-PLT-042`）。
+位置どうしの差にも使う。 JSON の数で運び、2^53 まで正確に届く（`DEC-XDD1RZ`）。
 0 以上の長さと数は `SampleCount` で、位置と混ぜない。
 """
 scalar SamplePosition
@@ -119,11 +119,11 @@ scalar SamplePosition
 scalar DateTime @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339")
 
 # ファイルの中身は base64 で運ぶ。 パスは契約に入れない。 大きさが転送の予算を超えると
-# 測れたら、host が発行する不透明な許可へ移すことを見直す（`DEC-PLT-042`）。
+# 測れたら、host が発行する不透明な許可へ移すことを見直す（`DEC-XDD1RZ`）。
 "ファイルの中身そのもの。 base64 で運ぶ。"
 scalar Base64Bytes
 
-# ## 予期できる結果（`DEC-PLT-038`）
+# ## 予期できる結果（`DEC-F4THVT`）
 #
 # 呼び出し側が分岐する結果は payload の union で返す。 `errors[]` は不正な文書・
 # 実装の欠陥・想定外の不変条件の破れだけで、null の伝播を状態の代わりにしない。
@@ -322,7 +322,7 @@ type EngineFailed implements Problem {
 }
 
 """
-確定を伴う意図の受領証（`DEC-PLT-035`）。 応答が失われても、同じ `operationId` で
+確定を伴う意図の受領証（`DEC-NWRM7M`）。 応答が失われても、同じ `operationId` で
 同じ受領証が返る。
 """
 type MutationReceipt {
@@ -343,7 +343,7 @@ type EventGap {
 
 """
 一覧の窓。 `limit` の上限は `ContractLimits.maxWindow` で、公開してある。 上限を超えた要求と
-負の値は consumer の欠陥なので、結果ではなく要求の誤りとして `errors[]` で断る（`DEC-PLT-038`）。
+負の値は consumer の欠陥なので、結果ではなく要求の誤りとして `errors[]` で断る（`DEC-F4THVT`）。
 """
 input WindowInput {
   offset: Int!
@@ -351,7 +351,7 @@ input WindowInput {
 }
 
 # 名前は曲の題の候補を作るためだけに入れる。 ディレクトリを含めず、トレースに載せない
-# （`DEC-PLT-042`）。
+# （`DEC-XDD1RZ`）。
 "consumer が選んだファイル。"
 input FileInput {
   "題の候補を作るための名前。 ディレクトリを含めない。"
@@ -359,7 +359,7 @@ input FileInput {
   content: Base64Bytes!
 }
 
-"音高（`TR-REC-25`）。 画面に出すのは `name` で、MIDI 番号は出さない。"
+"音高（`REQ-RBX08S`）。 画面に出すのは `name` で、MIDI 番号は出さない。"
 type Tone {
   midi: Int!
   name: String!

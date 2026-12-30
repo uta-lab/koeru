@@ -1,6 +1,6 @@
 # 確認。 確認待ちを読み、1件ずつ確定し、個別確認をやめ、書き出し前に検証する。
 #
-# エントリは識別子で指す。 エイリアスでは指さない（`DEC-RCL-017`）。
+# エントリは識別子で指す。 エイリアスでは指さない（`DEC-TCD2G5`）。
 
 query ReviewQueue($lease: ProjectLease!, $window: WindowInput!) {
   project(lease: $lease) {

@@ -1,16 +1,16 @@
-//! 方式プリセット（`TR-RCL-01`）。
+//! 方式プリセット（`REQ-QSVF0D`）。
 //!
 //! > プリセットが (a) 収録方式（CV / VCV / CVVC）、(b) 1行あたり最大モーラ数、
 //! > (c) 音素インベントリのバージョン、(d) 語頭 CV を含めるか を持つ
 //!
 //! # 収録音高はここに持たない
 //!
-//! **方式と音高は別の選択**（`TR-RCL-01`）。 一度は「多音階連続音」という
+//! **方式と音高は別の選択**（`REQ-QSVF0D`）。 一度は「多音階連続音」という
 //! 1個のプリセットとして持っていたが、そうすると本数と音高がこちらの決め打ちになり、
 //! 本人が 2 本にすることも、C3 と A4 だけにすることもできない。
 //!
 //! 音高は録音リストの中身を変えない。 多音階は同じリストを音高の数だけ録る
-//! （`TR-RCL-26`）。だから所要時間だけが本数に比例し、生成するリストは1本で足りる。
+//! （`REQ-M5YW6F`）。だから所要時間だけが本数に比例し、生成するリストは1本で足りる。
 //!
 //! # (f) は持たずに導く
 //!
@@ -38,7 +38,7 @@ use crate::reclist::{
 /// 単音階の既定の収録音高（A3）。
 pub const DEFAULT_TONE_MIDI: i32 = 57;
 
-/// 1個の方式プリセット（`TR-RCL-01`）。
+/// 1個の方式プリセット（`REQ-QSVF0D`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MethodPreset {
     /// プリセット ID。方式名ではなくこれで管理する。
@@ -49,13 +49,13 @@ pub struct MethodPreset {
     pub method: Method,
     /// (b) 1行あたり最大モーラ数。
     pub max_moras: usize,
-    /// (c) 音素インベントリの版。プロジェクトは作成時の版を記録する（`TR-RCL-02`）。
+    /// (c) 音素インベントリの版。プロジェクトは作成時の版を記録する（`REQ-MGBR8R`）。
     pub inventory_version: u32,
     /// 音素インベントリのセット。
     pub set: UnitSet,
     /// (d) 語頭 CV を含めるか。
     ///
-    /// 連続音では常に真。 `TR-RCL-21` が「語頭 CV エイリアスを全 CV について
+    /// 連続音では常に真。 `REQ-KCSH19` が「語頭 CV エイリアスを全 CV について
     /// 必ず含める」と要求していて、これが下位方式への書き出しを構成上保証している。
     pub include_head_cv: bool,
 }
@@ -63,7 +63,7 @@ pub struct MethodPreset {
 /// プリセットの不整合。
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PresetError {
-    /// 連続音なのに語頭 CV を落としている（`TR-RCL-21`）。
+    /// 連続音なのに語頭 CV を落としている（`REQ-KCSH19`）。
     #[error("連続音は語頭 CV を落とせない")]
     HeadCvRequired,
     /// リストを生成できない。
@@ -88,9 +88,9 @@ impl koeru_failure::Failure for PresetError {
 }
 
 impl MethodPreset {
-    /// 録音リストを生成する（`TR-RCL-03`, `TR-RCL-04`, `TR-RCL-05`）。
+    /// 録音リストを生成する（`REQ-QX54CN`, `REQ-KV4AR5`, `REQ-2THZ3S`）。
     ///
-    /// 1音高ぶん。 多音階は同じリストを音高の数だけ録る（`TR-RCL-26`）。
+    /// 1音高ぶん。 多音階は同じリストを音高の数だけ録る（`REQ-M5YW6F`）。
     ///
     /// # Errors
     ///
@@ -106,19 +106,19 @@ impl MethodPreset {
         })
     }
 
-    /// 生成済みのリストから1件を作る（`TR-RCL-11`）。
+    /// 生成済みのリストから1件を作る（`REQ-2X53XQ`）。
     ///
     /// [`Self::offer`] と違い、リストを作り直さない。 呼び出し側が既に
     /// 持っているときに二度生成しないための入口。
     ///
-    /// `tones` は収録音高の本数（`TR-RCL-01`）。 方式とは別の選択なので、
+    /// `tones` は収録音高の本数（`REQ-QSVF0D`）。 方式とは別の選択なので、
     /// プリセットは持たない——呼び出し側が本人の選んだ本数を渡す。
     #[must_use]
     pub fn offer_for(&self, rows: &[Row], tones: usize) -> MethodOffer {
         pace::offer(self.method, rows, tones)
     }
 
-    /// 選択が要求するエイリアスだけを覆うリスト（`TR-RCL-16`, `DEC-RCL-011`）。
+    /// 選択が要求するエイリアスだけを覆うリスト（`REQ-3C7JZY`, `DEC-1PBZ93`）。
     ///
     /// # Errors
     ///
@@ -140,7 +140,7 @@ impl MethodPreset {
         )?)
     }
 
-    /// 方式選択画面に出す1件（`TR-RCL-11`）。
+    /// 方式選択画面に出す1件（`REQ-2X53XQ`）。
     ///
     /// 値として持たずに導く。 プリセットを直したときに片方だけが古くならない。
     ///
@@ -152,7 +152,7 @@ impl MethodPreset {
     }
 }
 
-/// 同梱するプリセット（`TR-RCL-01`）。
+/// 同梱するプリセット（`REQ-QSVF0D`）。
 ///
 /// 並びは所要時間の短い順。 画面はこの順を崩さない
 /// ——毎回違う順に出ると、選び直すたびに読み直すことになる。
@@ -198,13 +198,13 @@ pub fn by_id(id: &str) -> Option<MethodPreset> {
 #[cfg(test)]
 mod tests {
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn builtin_rules() -> crate::presamp::Rules {
         crate::presamp::Rules::builtin(UnitSet::Core)
     }
     use super::*;
 
-    /// どのプリセットもリストを生成できる（`TR-RCL-01`）。
+    /// どのプリセットもリストを生成できる（`REQ-QSVF0D`）。
     #[test]
     fn 同梱プリセットはすべて生成できる() {
         for p in builtin() {
@@ -220,7 +220,7 @@ mod tests {
         }
     }
 
-    /// 連続音は語頭 CV を落とせない（`TR-RCL-21`）。
+    /// 連続音は語頭 CV を落とせない（`REQ-KCSH19`）。
     #[test]
     fn 連続音から語頭_cv_を落とせない() {
         let mut p = by_id("sequential").expect("ある");
@@ -231,9 +231,9 @@ mod tests {
         );
     }
 
-    /// 音高の本数だけ時間が伸びる（`TR-RCL-09`）。
+    /// 音高の本数だけ時間が伸びる（`REQ-859NB4`）。
     ///
-    /// **リストは同じ。** 多音階は同じリストを音高の数だけ録る（`TR-RCL-26`）ので、
+    /// **リストは同じ。** 多音階は同じリストを音高の数だけ録る（`REQ-M5YW6F`）ので、
     /// 本数はプリセットに要らない。
     #[test]
     fn 音高の本数だけ時間が伸びる() {
@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(three.rows, one.rows, "リストは同じ。録る回数が3倍になる");
     }
 
-    /// プリセットは方式だけを持つ（`TR-RCL-01`）。
+    /// プリセットは方式だけを持つ（`REQ-QSVF0D`）。
     ///
     /// 音高は別の選択。 「多音階連続音」という1個のプリセットにすると、
     /// 本数も音高もこちらの決め打ちになる。
@@ -259,7 +259,7 @@ mod tests {
         assert!(by_id("なにこれ").is_none());
     }
 
-    /// 並びは所要時間の短い順（`TR-RCL-11`）。
+    /// 並びは所要時間の短い順（`REQ-2X53XQ`）。
     #[test]
     fn 並びは所要時間の短い順() {
         let secs: Vec<f64> = builtin()

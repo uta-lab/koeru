@@ -5,7 +5,7 @@
 //! 「その枠は揃っている」が同じになる。
 //!
 //! つなぎ先は `ProjectRuntime`・台帳・`PartialTake`・`packaging::export`。 `Studio` は通さない。
-//! 開くのに MFA のモデルが要り、いまは macOS でしか開けない（`DEC-ALN-016`）。
+//! 開くのに MFA のモデルが要り、いまは macOS でしか開けない（`DEC-281C1R`）。
 //! そのため `Studio` だけが持つ断りは、ここでは見えない（[`exclusions`]）。
 //!
 //! ## アダプタが数えるもの

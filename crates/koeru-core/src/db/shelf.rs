@@ -1,11 +1,11 @@
-//! 名前を付けて残す配布物（`DEC-PKG-018`、`TR-PKG-58`、`TR-PKG-59`、`TR-PKG-60`、`TR-PKG-61`）。
+//! 名前を付けて残す配布物（`DEC-XA52CJ`、`REQ-J4D5M9`、`REQ-VN9RZ3`、`REQ-X1F7AX`、`REQ-F0PM6D`）。
 //!
 //! 1つの音源が配布物を1つ以上持ち、配布物ごとに版を数える。 配布物が持つのは、入れる枠・名前・
 //! 音源ルートフォルダ名・利用規約の上書き・下書きの番号。 画像・名義・声の提供者・web・
 //! サンプル音声は音源で1つで、`distribution` 表（[`super::Distribution`]）に残る。
 //!
 //! 予期できる断り（フォルダ名が別の配布物と重なった、最後の1つを消そうとした、など）は失敗に
-//! せず [`DistributionRefusal`] の値で返す（`DEC-PLT-038`）。 断るときは何も書いていない。
+//! せず [`DistributionRefusal`] の値で返す（`DEC-F4THVT`）。 断るときは何も書いていない。
 
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Integer};
@@ -17,11 +17,11 @@ use koeru_model::subbank::ToneRange;
 use super::{Ledger, Result, RowState, db};
 use crate::schema::{distribution_subbanks, distributions, release_adoptions, releases, subbanks};
 
-/// 配布物が入れる枠1つ（`TR-PKG-58`）。
+/// 配布物が入れる枠1つ（`REQ-J4D5M9`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PackagedSubbankRecord {
     pub subbank: SubbankId,
-    /// この配布物で直した担当音域（`TR-PKG-59`）。 `None` なら枠の担当音域を書く。
+    /// この配布物で直した担当音域（`REQ-VN9RZ3`）。 `None` なら枠の担当音域を書く。
     pub edited_range: Option<ToneRange>,
 }
 
@@ -34,7 +34,7 @@ pub struct DistributionRecord {
     pub archive_name: Option<String>,
     /// この配布物だけの利用規約。 `None` なら音源の規約。
     pub terms: Option<String>,
-    /// 次に書き出す版の番号。 `None` は下書きが無いこと（`TR-PKG-60`）。
+    /// 次に書き出す版の番号。 `None` は下書きが無いこと（`REQ-X1F7AX`）。
     pub draft_version: Option<String>,
     /// 入れる枠。 枠の並びの順。
     pub subbanks: Vec<PackagedSubbankRecord>,
@@ -62,11 +62,11 @@ pub enum DistributionRefusal {
     UnknownDistribution,
     /// 入れる枠に、無い枠を指した。
     UnknownSubbank,
-    /// フォルダ名が別の配布物と重なった（`TR-PKG-58`）。
+    /// フォルダ名が別の配布物と重なった（`REQ-J4D5M9`）。
     Conflict { existing: DistributionId },
-    /// 最後の1つは消せない（`TR-PKG-58`）。
+    /// 最後の1つは消せない（`REQ-J4D5M9`）。
     LastOne,
-    /// 下書きの番号が、この配布物で書き出した番号と重なった（`TR-PKG-60`）。
+    /// 下書きの番号が、この配布物で書き出した番号と重なった（`REQ-X1F7AX`）。
     VersionTaken,
 }
 
@@ -119,7 +119,7 @@ fn load(c: &mut SqliteConnection) -> QueryResult<Vec<DistributionRecord>> {
         .collect())
 }
 
-/// 足した枠を、いまある枠をすべて入れている配布物へ入れる（`TR-PKG-58`）。
+/// 足した枠を、いまある枠をすべて入れている配布物へ入れる（`REQ-J4D5M9`）。
 ///
 /// 「すべて」は枠が増えても「すべて」でいる。 枠を外した配布物は、増えた枠を入れない
 /// ——本人が外したものを、黙って戻さない。 枠を足す入口は [`super::subbank`] の `insert_subbank`
@@ -148,7 +148,7 @@ fn versions_of(c: &mut SqliteConnection, id: DistributionId) -> QueryResult<Vec<
         .load(c)
 }
 
-/// 書き出した記録を1件足したあとの下書き（`TR-PKG-60`）。 下書きの番号で書き出したなら、
+/// 書き出した記録を1件足したあとの下書き（`REQ-X1F7AX`）。 下書きの番号で書き出したなら、
 /// 次の番号の下書きを出しておく。 別の番号で書き出したなら、下書きは変えない。
 pub(super) fn after_release(
     c: &mut SqliteConnection,
@@ -173,7 +173,7 @@ pub(super) fn after_release(
         .map(|_| ())
 }
 
-/// 書き出した時点の採用テイクを残す（`TR-PKG-61`）。
+/// 書き出した時点の採用テイクを残す（`REQ-F0PM6D`）。
 pub(super) fn snapshot_adoptions(c: &mut SqliteConnection, release_seq: i32) -> QueryResult<()> {
     diesel::sql_query(
         "INSERT INTO release_adoptions (release_seq, row_id, take_id) \
@@ -312,7 +312,7 @@ fn duplicate(
             distributions::name.eq(&name),
             distributions::archive_name.eq(Some(&archive_name)),
             distributions::terms.eq(&from.terms),
-            // 写した配布物はまだ書き出していない。 最初の版から数える（`TR-PKG-60`）。
+            // 写した配布物はまだ書き出していない。 最初の版から数える（`REQ-X1F7AX`）。
             distributions::draft_version.eq(Some(FIRST_VERSION)),
             distributions::ordinal.eq(ordinal),
         ))
@@ -335,7 +335,7 @@ fn duplicate(
 }
 
 impl Ledger {
-    /// 配布物を足した順で（`TR-PKG-58`）。 少なくとも1つ。
+    /// 配布物を足した順で（`REQ-J4D5M9`）。 少なくとも1つ。
     ///
     /// # Errors
     ///
@@ -346,7 +346,7 @@ impl Ledger {
 
     /// 音源ルートフォルダ名がまだ決まっていない配布物へ、既定の名前を入れる。
     ///
-    /// 既定は表示名から作る（`DEC-PKG-008`）ので、SQL の移行では作れない。 決まっている
+    /// 既定は表示名から作る（`DEC-S4WCKF`）ので、SQL の移行では作れない。 決まっている
     /// 配布物には触れない。 何も無ければ何も書かない。
     ///
     /// # Errors
@@ -385,7 +385,7 @@ impl Ledger {
             .map_err(db("fill_default_archive_name"))
     }
 
-    /// 配布物を写して足す（`TR-PKG-58`）。 入れる枠・担当音域・規約の上書きを引き継ぐ。
+    /// 配布物を写して足す（`REQ-J4D5M9`）。 入れる枠・担当音域・規約の上書きを引き継ぐ。
     /// 名前とフォルダ名は、元に番号を付けたもの。
     ///
     /// # Errors
@@ -401,7 +401,7 @@ impl Ledger {
             .map_err(db("duplicate_distribution"))
     }
 
-    /// 配布物の欄を直す（`TR-PKG-58`、`TR-PKG-59`、`TR-PKG-60`）。
+    /// 配布物の欄を直す（`REQ-J4D5M9`、`REQ-VN9RZ3`、`REQ-X1F7AX`）。
     ///
     /// # Errors
     ///
@@ -417,7 +417,7 @@ impl Ledger {
             .map_err(db("revise_distribution"))
     }
 
-    /// 配布物を消す（`TR-PKG-58`）。 書き出しの記録は残る（`TR-PKG-44`）。 最後の1つは消せない。
+    /// 配布物を消す（`REQ-J4D5M9`）。 書き出しの記録は残る（`REQ-DVG4ZR`）。 最後の1つは消せない。
     ///
     /// # Errors
     ///
@@ -439,7 +439,7 @@ impl Ledger {
             .map_err(db("remove_distribution"))
     }
 
-    /// その配布物で書き出した番号。 書き出した順（`TR-PKG-60`）。
+    /// その配布物で書き出した番号。 書き出した順（`REQ-X1F7AX`）。
     ///
     /// # Errors
     ///
@@ -448,7 +448,7 @@ impl Ledger {
         versions_of(&mut self.conn, id).map_err(db("released_versions"))
     }
 
-    /// 最後に書き出したあとで採用テイクが変わった行の数（`TR-PKG-61`）。
+    /// 最後に書き出したあとで採用テイクが変わった行の数（`REQ-F0PM6D`）。
     ///
     /// 基準は、その配布物の最後の書き出しが残した採用テイク（`release_adoptions`）。
     /// 数えるのは、いま入れている枠の、除外していない行だけ。 採用テイクが基準と違う
@@ -575,7 +575,7 @@ mod tests {
         .expect("確定できる");
     }
 
-    /// `TR-PKG-58`。新しい台帳は「すべて」を1つ持ち、いまある枠をすべて入れている。
+    /// `REQ-J4D5M9`。新しい台帳は「すべて」を1つ持ち、いまある枠をすべて入れている。
     #[test]
     fn 新しい台帳は_すべて_を1つ持ち枠をすべて入れている() {
         let (mut l, _, ids) = ledger();
@@ -584,7 +584,7 @@ mod tests {
         assert_eq!(members(&d), ids);
         assert!(d.subbanks.iter().all(|m| m.edited_range.is_none()));
         assert_eq!(d.terms, None);
-        // 書き出していないので、最初の版から数える（`TR-PKG-60`）。
+        // 書き出していないので、最初の版から数える（`REQ-X1F7AX`）。
         assert_eq!(d.draft_version.as_deref(), Some("1.0.0"));
         assert_eq!(d.archive_name, None, "既定の名前は開くときに入れる");
 
@@ -641,7 +641,7 @@ mod tests {
         assert_eq!(members(&all[1]), [ids[0]]);
     }
 
-    /// `TR-PKG-58`。写すと、枠・担当音域・規約の上書きを引き継ぎ、名前とフォルダ名は重ならない。
+    /// `REQ-J4D5M9`。写すと、枠・担当音域・規約の上書きを引き継ぎ、名前とフォルダ名は重ならない。
     #[test]
     fn 写すと中身を引き継ぎ_名前とフォルダ名は重ならない() {
         let (mut l, _, ids) = ledger();
@@ -690,7 +690,7 @@ mod tests {
         assert_eq!(d[2].archive_name.as_deref(), Some("Koeru-3"));
     }
 
-    /// `TR-PKG-58`。フォルダ名は配布物のあいだで重ならない。 断るときは何も書かない。
+    /// `REQ-J4D5M9`。フォルダ名は配布物のあいだで重ならない。 断るときは何も書かない。
     #[test]
     fn フォルダ名が重なる直しは断り何も書かない() {
         let (mut l, _, _) = ledger();
@@ -732,7 +732,7 @@ mod tests {
         .expect("直せる");
     }
 
-    /// `TR-PKG-58`、`TR-PKG-44`。最後の1つは消せない。 消しても書き出しの記録は残る。
+    /// `REQ-J4D5M9`、`REQ-DVG4ZR`。最後の1つは消せない。 消しても書き出しの記録は残る。
     #[test]
     fn 最後の1つは消せず_消しても記録は残る() {
         let (mut l, _, _) = ledger();
@@ -762,7 +762,7 @@ mod tests {
         );
     }
 
-    /// `TR-PKG-60`。版は配布物ごとに数え、下書きの番号で書き出すと次の番号を出しておく。
+    /// `REQ-X1F7AX`。版は配布物ごとに数え、下書きの番号で書き出すと次の番号を出しておく。
     #[test]
     fn 下書きで書き出すと次の番号を出しておく() {
         let (mut l, _, _) = ledger();
@@ -801,7 +801,7 @@ mod tests {
         );
     }
 
-    /// `TR-PKG-60`。下書きの番号は、書き出した番号と重ねず、消せる。
+    /// `REQ-X1F7AX`。下書きの番号は、書き出した番号と重ねず、消せる。
     #[test]
     fn 下書きの番号は書き出した番号と重ねず_消せる() {
         let (mut l, _, _) = ledger();
@@ -848,7 +848,7 @@ mod tests {
         );
     }
 
-    /// `TR-PKG-61`。基準は最後の書き出しが残した採用テイク。 入れた枠の行だけを数える。
+    /// `REQ-F0PM6D`。基準は最後の書き出しが残した採用テイク。 入れた枠の行だけを数える。
     #[test]
     fn 書き出したあとに採用が変わった行を数える() {
         let (mut l, list, ids) = ledger();

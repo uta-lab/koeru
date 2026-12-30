@@ -1,4 +1,4 @@
-//! 試唱レイテンシ（`TR-SYN-33`）。
+//! 試唱レイテンシ（`REQ-JB00FB`）。
 //!
 //! 押してから鳴るまでを3つに分ける。 同じ目標でひとくくりにすると、
 //! 初回の重さと2回目以降の軽さのどちらかが説明できなくなる。
@@ -13,12 +13,12 @@
 //! # 無言の待ち時間にしない
 //!
 //! 初回に限り「録音終了 → 試唱ボタン活性化」の間に、
-//! 前処理の完了を待つ明示的な進捗状態を置く（`TR-SYN-33`）。
+//! 前処理の完了を待つ明示的な進捗状態を置く（`REQ-JB00FB`）。
 //! 何も出ないまま6秒待たされると、壊れたと思われる。
 
 use std::time::Duration;
 
-/// どの場面か（`TR-SYN-33`）。
+/// どの場面か（`REQ-JB00FB`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Case {
     /// 初回試唱。直前の録音の前処理を含む。
@@ -44,7 +44,7 @@ impl Case {
     }
 }
 
-/// 目標（`TR-SYN-33`）。
+/// 目標（`REQ-JB00FB`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Budget {
     /// 中央値の目標。
@@ -160,7 +160,7 @@ pub fn ms_u32(d: std::time::Duration) -> u32 {
 mod tests {
     use super::*;
 
-    /// 目標は要件どおり（`TR-SYN-33`）。
+    /// 目標は要件どおり（`REQ-JB00FB`）。
     #[test]
     fn 目標が要件どおり() {
         assert_eq!(budget(Case::First).median, Duration::from_secs(6));

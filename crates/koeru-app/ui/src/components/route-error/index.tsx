@@ -11,13 +11,13 @@ import { errorMessage } from "~/lib/ipc";
  * 受け口を挟むので、`__root` の `ErrorBoundary` より内側で先に捕まる——
  * 取得の失敗（`useSuspenseQuery`）も、経路の中で投げられればここへ来る。
  * `ErrorBoundary` はその外側の backstop。収録の途中で起きうるので、
- * どちらの経路でもやり直す手段をその場に置く（`TR-PLT-29`）。
+ * どちらの経路でもやり直す手段をその場に置く（`REQ-E65GR8`）。
  *
  * 謝らない（`docs/reports/ux/direction.md`）。 何が起きたかと、次に何をすれば
  * よいかだけを書く。
  *
  * 原因は `errorMessage` を通す。 素の例外をそのまま出すと、
- * パスや音源名が画面に出る（`TR-PKG-45`）。
+ * パスや音源名が画面に出る（`REQ-KW0AR4`）。
  */
 export const RouteError = ({ error }: { error: unknown }) => {
   const navigate = useNavigate();

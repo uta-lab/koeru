@@ -77,7 +77,7 @@ export const 押せない: Story = {
   },
 };
 
-/** 取りこぼしで無効にしたテイクは選べない（`TR-REC-07`）。 */
+/** 取りこぼしで無効にしたテイクは選べない（`REQ-H70YXC`）。 */
 export const 無効のテイク: Story = {
   args: {
     takes: [...takes, { id: 13, generation: 3, label: null, invalid: true }],

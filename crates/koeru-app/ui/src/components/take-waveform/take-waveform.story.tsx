@@ -5,7 +5,7 @@ import { TakeWaveform } from ".";
 import { api } from "~/lib/ipc";
 import type { OtoView } from "~/lib/ipc";
 
-/** 5音ぶんの区間。1行から5つ取れる（`TR-RCL-03`）。 */
+/** 5音ぶんの区間。1行から5つ取れる（`REQ-QX54CN`）。 */
 const otos: OtoView[] = ["か", "き", "く", "け", "こ"].map((alias, i) => ({
   alias,
   offset_ms: 120 + i * 600,
@@ -37,7 +37,7 @@ type Story = StoryObj<typeof meta>;
 
 export const 五音取れた: Story = {
   play: async ({ canvasElement }) => {
-    // canvas は名前で中身を伝える。数と単位を含める（`TR-PLT-28`）。
+    // canvas は名前で中身を伝える。数と単位を含める（`REQ-5AXVRG`）。
     const label = canvasElement.querySelector("canvas")?.getAttribute("aria-label") ?? "";
     await expect(label).toContain("秒");
     await expect(label).toContain("%");

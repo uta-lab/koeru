@@ -1,11 +1,11 @@
 # 背後の仕事（`Project.jobs`）。 解析と試唱の仕事を読み、やり直し、止め、観測する。
-# root ではなく `Project.jobs` の下に置く理由は `DEC-PLT-042`。 観測をやめること
-# （unsubscribe）と仕事を止めること（`cancelJob`）は別（`DEC-PLT-036`）。
+# root ではなく `Project.jobs` の下に置く理由は `DEC-XDD1RZ`。 観測をやめること
+# （unsubscribe）と仕事を止めること（`cancelJob`）は別（`DEC-RM0QCP`）。
 
 # ## 読み
 
 type JobQueue {
-  "待っている仕事（`TR-SYN-33`）。"
+  "待っている仕事（`REQ-JB00FB`）。"
   pending: Int!
   running: Int!
   active: [BackgroundJob!]!
@@ -67,7 +67,7 @@ type JobCancelled {
 extend type Mutation {
   "解析をやり直す。 元のテイクには触らない。"
   retryAnalysis(input: RetryAnalysisInput!): RetryAnalysisPayload!
-  "仕事を止める。 観測をやめること（unsubscribe）とは別（`DEC-PLT-036`）。"
+  "仕事を止める。 観測をやめること（unsubscribe）とは別（`DEC-RM0QCP`）。"
   cancelJob(input: CancelJobInput!): CancelJobPayload!
 }
 
@@ -129,7 +129,7 @@ type JobAlreadyFinished implements Problem {
 extend type Subscription {
   "仕事1件の今の状態と、以後の変化。 無い仕事と、保持の期間を過ぎた仕事は ReferenceNotFound。"
   jobEvents(lease: ProjectLease!, job: JobId!, after: EventCursor): JobEvent!
-  "待っている仕事の数（`TR-SYN-33`）。 捨ててよく、再送しない。"
+  "待っている仕事の数（`REQ-JB00FB`）。 捨ててよく、再送しない。"
   jobQueue(lease: ProjectLease!): JobQueueEvent!
 }
 

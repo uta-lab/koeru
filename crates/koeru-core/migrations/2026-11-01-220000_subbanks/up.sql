@@ -1,10 +1,10 @@
--- 枠（サブバンク）を足し、行を枠に属させる（DEC-RCL-018）。
+-- 枠（サブバンク）を足し、行を枠に属させる（DEC-SN979J）。
 --
 -- 既存のプロジェクトは、作ったときの収録音階ごとに、声色なしの枠を1つずつ持つ。
 -- 方式とプリセットは manifest が持っていて SQL からは読めないので、移行の段
 -- （ProjectDir::migrate_ledger）が写しの台帳へ migration_manifest に1行置いてから当てる。
 -- 置かれていないまま行があると、行の subbank_id が NULL になって落ちる——推し量って
--- 方式を埋めない（DEC-PLT-041）。 行の無い新規の台帳では、置かれていなくてよい。
+-- 方式を埋めない（DEC-32RA06）。 行の無い新規の台帳では、置かれていなくてよい。
 
 PRAGMA foreign_keys = OFF;
 
@@ -27,16 +27,16 @@ CREATE TABLE subbanks (
     preset_id   TEXT,
     -- 収録音階（MIDI ノート番号）。 既存の行の値をそのまま受けるので、範囲はここで縛らない。
     tone        INTEGER NOT NULL,
-    -- 枠の並び（DEC-RCL-018）。
+    -- 枠の並び（DEC-SN979J）。
     ordinal     INTEGER NOT NULL,
-    -- 人が直した担当範囲（TR-RCL-31）。 直していなければ NULL で、既定は読むたびに求める。
+    -- 人が直した担当範囲（REQ-9TS7B7）。 直していなければ NULL で、既定は読むたびに求める。
     range_low   INTEGER,
     range_high  INTEGER,
     CHECK ((range_low IS NULL) = (range_high IS NULL)),
     CHECK (range_low IS NULL OR (0 <= range_low AND range_low <= range_high AND range_high <= 127))
 ) STRICT;
 
--- 声色・方式・収録音階の組は音源の中で一意（TR-RCL-28）。
+-- 声色・方式・収録音階の組は音源の中で一意（REQ-TWR4K4）。
 CREATE UNIQUE INDEX subbanks_identity ON subbanks(IFNULL(voice_color, ''), method, tone);
 
 INSERT INTO subbanks (voice_color, method, preset_id, tone, ordinal)
@@ -46,21 +46,21 @@ JOIN migration_manifest AS m ON m.id = 1
 ORDER BY t.tone;
 
 CREATE TABLE rows_new (
-    -- 行 ID。台帳と録音実体の突き合わせはこれで行う（TR-RCL-18）。
+    -- 行 ID。台帳と録音実体の突き合わせはこれで行う（REQ-63528B）。
     id            TEXT    PRIMARY KEY NOT NULL,
-    -- 読み上げるテキスト。日本語のまま（TR-RCL-08）。
+    -- 読み上げるテキスト。日本語のまま（REQ-W91TSH）。
     text          TEXT    NOT NULL,
-    -- ファイル名の幹。ASCII 固定（DEC-PKG-004）。
+    -- ファイル名の幹。ASCII 固定（DEC-09Y1PE）。
     file_stem     TEXT    NOT NULL,
     -- 収録音高（MIDI ノート番号）。 枠の収録音階と同じ値で、枠の音階を付け替えるときに一緒に書き換える。
     tone          INTEGER NOT NULL,
-    -- 未録音 / 録音済み / 要録り直し / 除外（TR-RCL-18）。
+    -- 未録音 / 録音済み / 要録り直し / 除外（REQ-63528B）。
     state         TEXT    NOT NULL,
-    -- 並び順。生成が決定的なので、この順も決定的（TR-RCL-27）。
+    -- 並び順。生成が決定的なので、この順も決定的（REQ-5TQH1Z）。
     ordinal       INTEGER NOT NULL,
-    -- 行の出どころ（TR-RCL-18 (g)、DEC-RCL-016）。
+    -- 行の出どころ（REQ-63528B (g)、DEC-V4M7BS）。
     origin        TEXT    NOT NULL DEFAULT 'preset',
-    -- 行が属する枠（DEC-RCL-018）。 枠を消すときは、行を先に消す。
+    -- 行が属する枠（DEC-SN979J）。 枠を消すときは、行を先に消す。
     subbank_id    INTEGER NOT NULL REFERENCES subbanks(id),
     UNIQUE (subbank_id, file_stem)
 ) STRICT;

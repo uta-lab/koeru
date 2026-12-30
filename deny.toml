@@ -42,10 +42,10 @@ allow-wildcard-paths = true
 [advisories]
 # すべて unmaintained で、脆弱性は1件も無い（`cargo deny check advisories` で確認）。
 # 出どころは Tauri の Linux バックエンド（GTK3 系と D-Bus）と、手続きマクロ。
-# Tauri と specta を採ると決めた以上（`TR-PLT-03`、`DEC-PLT-019`）、
+# Tauri と specta を採ると決めた以上（`REQ-1HEZ11`、`DEC-91E294`）、
 # ここは差し替えられない。
 # Tauri 側は Servo / CEF での置き換えを進めており、そこが動けばこの一覧は消える
-# （DEC-PLT-014 の review_triggers）。
+# （DEC-EP3G20 の review_triggers）。
 #
 # 脆弱性が出たら止める。 ここに足してよいのは unmaintained だけ。
 ignore = [

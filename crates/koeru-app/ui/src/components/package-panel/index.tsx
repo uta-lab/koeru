@@ -11,24 +11,24 @@ type PackagePanelProps = {
   /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
   voiceId: string;
   rows: readonly RowTakesView[];
-  /** その行の録った回へ入る（`TR-PKG-51` の横移動）。 */
+  /** その行の録った回へ入る（`REQ-96JNRE` の横移動）。 */
   onOpenRow: (rowId: string) => void;
 };
 
 /**
- * 書き出す前に見ること（`TR-PKG-49`, `TR-PKG-50`, `TR-PKG-17`, `TR-PKG-51`）。
+ * 書き出す前に見ること（`REQ-PE3VX3`, `REQ-31YX7E`, `REQ-1CK36H`, `REQ-96JNRE`）。
  *
- * 1件でも止まるものが残っていれば書き出さない（`REQ-PKG-104`）。
+ * 1件でも止まるものが残っていれば書き出さない（`OBL-7SQXD3`）。
  * 割れているテイクだけは止めない——本人が承知のうえで配ることはある。
  *
- * どこを直せばよいかまで出す（`TR-PKG-51`）。 ファイル名と行番号だけを
+ * どこを直せばよいかまで出す（`REQ-96JNRE`）。 ファイル名と行番号だけを
  * 出して終わらない。見つかった行へは、ここから1操作で入れる。
  *
- * 原音設定の確認は隣の `ReviewPanel` が持つ（`TR-ALN-21`）。 あちらは
- * 確認が済んだかを関門にしていて（`INV-ALN-003`）、ここが見る名前・割れ・
+ * 原音設定の確認は隣の `ReviewPanel` が持つ（`REQ-6H4HS6`）。 あちらは
+ * 確認が済んだかを関門にしていて（`INV-4Q5G7H`）、ここが見る名前・割れ・
  * 符号化とは別の条件で止まる。
  *
- * 配ることを必須にしない（`TR-PKG-35`）。 「公開」「配布」「作者」「規約」を
+ * 配ることを必須にしない（`REQ-CWYFK3`）。 「公開」「配布」「作者」「規約」を
  * 通常モードの必須ステップとして出さない。非公開のまま完成できる。
  */
 export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) => {
@@ -36,7 +36,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
    * まとめて並行に取る。
    *
    * `useSuspenseQuery` を並べない。 同じ部品に並べると**直列**になる
-   * （`EVID-PLT-001` で実測）。どちらも台帳と WAV を読むので、
+   * （`EVID-M9YWQK` で実測）。どちらも台帳と WAV を読むので、
    * 直列にすると待ちが倍になる。
    */
   const [{ data: preflight }, { data: state }] = useSuspenseQueries({
@@ -69,7 +69,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
       ) : (
         <ul className="flex flex-col gap-3">
           {/*
-            部分的なパッケージを出さない（`TR-PKG-23`、`INV-PKG-102`）。
+            部分的なパッケージを出さない（`REQ-D0H2D5`、`INV-GN3Q8A`）。
             件数だけを出す。 100 件並べても読まないし、どれを録るかは
             左の一覧が持っている。
           */}
@@ -82,7 +82,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
                   あります。全部録れるまで配り物は作れません。
                 </span>
                 {/*
-                  全件並べる（`TR-PKG-23` の「不足エイリアスを全件列挙する」）。
+                  全件並べる（`REQ-D0H2D5` の「不足エイリアスを全件列挙する」）。
                   数だけでは、何を録れば済むのかが分からない。高さは抑える
                   ——100 件を超えると、面がそれだけになる。
                 */}
@@ -93,7 +93,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
             </li>
           )}
 
-          {/* 必要な音の表を持っていない作り方（`TR-RCL-02`）。CVVC がこれ。 */}
+          {/* 必要な音の表を持っていない作り方（`REQ-MGBR8R`）。CVVC がこれ。 */}
           {!state.required_table_known && (
             <li className="flex gap-3">
               <Stop />
@@ -103,7 +103,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
             </li>
           )}
 
-          {/* 原音設定の確認が残っている（`INV-ALN-003`）。 */}
+          {/* 原音設定の確認が残っている（`INV-4Q5G7H`）。 */}
           {!state.otos_ready && (
             <li className="flex gap-3">
               <Stop />
@@ -113,7 +113,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
             </li>
           )}
 
-          {/* 書けない文字（`TR-PKG-17`）。勝手に置き換えないので、本人が直す。 */}
+          {/* 書けない文字（`REQ-1CK36H`）。勝手に置き換えないので、本人が直す。 */}
           {state.unencodable.map((u) => (
             <li key={`${u.place}-${u.target ?? ""}`} className="flex gap-3">
               <Stop />
@@ -136,7 +136,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
             </li>
           ))}
 
-          {/* 検証で止まるもの（`TR-PKG-49`）。 */}
+          {/* 検証で止まるもの（`REQ-PE3VX3`）。 */}
           {state.findings.map((f, i) => (
             <li key={`${f.file}-${f.alias ?? ""}-${f.kind}-${i}`} className="flex gap-3">
               <Stop />
@@ -145,7 +145,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
                   {findingLabel(f.kind)}
                   {f.alias === null ? "" : `（呼び名「${f.alias}」）`}
                 </span>
-                {/* どの値がどうおかしいのかまで出す（`TR-PKG-51`）。 */}
+                {/* どの値がどうおかしいのかまで出す（`REQ-96JNRE`）。 */}
                 {f.detail !== null && (
                   <span className="select-text text-xs text-slate-11">{detailLabel(f.detail)}</span>
                 )}
@@ -156,7 +156,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
             </li>
           ))}
 
-          {/* 止めないもの（`TR-PKG-49` の関門、`TR-REC-16`）。 */}
+          {/* 止めないもの（`REQ-PE3VX3` の関門、`REQ-XBTGR5`）。 */}
           {preflight.clipped_takes.map(([rowId, times]) => (
             <li key={rowId} className="flex gap-3">
               <Warn />
@@ -189,7 +189,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
         </p>
       )}
 
-      {/* 下位方式へ降りられるなら、容量と由来を書き出し前に出す（`TR-PKG-24`）。 */}
+      {/* 下位方式へ降りられるなら、容量と由来を書き出し前に出す（`REQ-Z29XFW`）。 */}
       <DowngradeNotice downgrades={state.downgrades} />
     </Card>
   );
@@ -231,7 +231,7 @@ const Warn = () => (
   </svg>
 );
 
-/** その行の録った回へ入る（`TR-PKG-51`）。 */
+/** その行の録った回へ入る（`REQ-96JNRE`）。 */
 const Open = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <Button
     variant="secondary"

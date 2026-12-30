@@ -1,4 +1,4 @@
-//! 曲の取り込み（`TR-RCL-12`、`DEC-PLT-054`）。
+//! 曲の取り込み（`REQ-HY9FJS`、`DEC-BGMMZ0`）。
 //!
 //! 2段に分ける。
 //!
@@ -8,18 +8,18 @@
 //!    トランザクションで入れる。 [`OperationId`] で冪等
 //!
 //! 構文は `koeru-formats`（バイト列と文字列だけ）が持ち、何を取り込んでよいか・何を
-//! 確定するかはここが決める（`DEC-PLT-034`）。 ファイルは呼び出し側が読んで渡す。
+//! 確定するかはここが決める（`DEC-PN82FW`）。 ファイルは呼び出し側が読んで渡す。
 //!
 //! # 取り込めないものは失敗ではない
 //!
 //! 歌詞を読めない・音高が範囲外・1ノートに2音ある、は「渡されたファイルが取り込めない」
 //! という予期できる結果で、本人が別のファイルを選べば済む。 [`Err`] にせず値で返す
-//! （`DEC-PLT-038`）。 [`Err`] にするのは、続けられない失敗（読めないファイル、書けない台帳、
+//! （`DEC-F4THVT`）。 [`Err`] にするのは、続けられない失敗（読めないファイル、書けない台帳、
 //! 失効した貸与）だけ。
 //!
 //! # 原文を残す
 //!
-//! 渡されたバイト列は、符号化も改行も直さずに project へ残す（`DEC-PLT-054`）。 曲の行は
+//! 渡されたバイト列は、符号化も改行も直さずに project へ残す（`DEC-BGMMZ0`）。 曲の行は
 //! 読み取った結果で、パーサを直したときに取り込み直せるのは原文があるときだけ。
 
 use koeru_core::db::{LedgerError, OperationId, SongImport, SongImportAnswer, SongImportRequest};
@@ -91,12 +91,12 @@ pub enum Problem {
     ///
     /// 範囲外の音高は音域の計算で桁あふれする（`Song::note_out_of_midi_range`）。
     NoteOutOfRange { note: usize },
-    /// 歌詞を読めないノートがある。 `TR-RCL-12` は「必要単位集合は読み込み時に算出する」
+    /// 歌詞を読めないノートがある。 `REQ-HY9FJS` は「必要単位集合は読み込み時に算出する」
     /// と定めているので、算出できない曲は取り込まない。
     ///
     /// 台帳へ入れると、要求が空の曲が「いま歌えます」に並ぶ。 押すまで嘘だと分からない。
     UnreadableLyrics,
-    /// 1ノートに1音ではない歌詞が入っている（`DEC-SYN-009`）。
+    /// 1ノートに1音ではない歌詞が入っている（`DEC-V4SRN2`）。
     ///
     /// 全体を繋げて読めるかだけ見ていたので、`さく` のノートが通り、そこから後ろの
     /// 音高と長さが1つずつずれて鳴っていた。
@@ -145,7 +145,7 @@ pub struct Plan<'a> {
 impl Plan<'_> {
     /// 読んだ曲。 題は候補で、複数のトラックがあれば「ファイル名 — トラック名」。
     ///
-    /// **確定させるのは [`commit`] に渡す題。** 候補をそのまま台帳へ入れない（`TR-RCL-12`）。
+    /// **確定させるのは [`commit`] に渡す題。** 候補をそのまま台帳へ入れない（`REQ-HY9FJS`）。
     #[must_use]
     pub fn songs(&self) -> &[Song] {
         &self.songs
@@ -197,12 +197,12 @@ pub fn prepare<'a>(bytes: &'a [u8], file_name: &str) -> Result<Plan<'a>, ImportE
     })
 }
 
-/// 取り込みを断った理由。 どれも失敗ではない（`DEC-PLT-038`）。 台帳は変わっていない。
+/// 取り込みを断った理由。 どれも失敗ではない（`DEC-F4THVT`）。 台帳は変わっていない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rejection {
     /// 題の数が曲の数と合わない。 題は [`Plan::songs`] と同じ並びで渡す。
     TitleCount,
-    /// 空の題が含まれている。 題を決めるのは本人（`TR-RCL-12`）。
+    /// 空の題が含まれている。 題を決めるのは本人（`REQ-HY9FJS`）。
     EmptyTitle,
     /// 取り込めない曲がある（[`Plan::diagnostics`] の先頭）。
     Unimportable(Diagnostic),
@@ -211,7 +211,7 @@ pub enum Rejection {
 /// 取り込んだ曲。 `(曲の ID, 曲)` の並びで、ファイルの中の並び。
 pub type Songs = Vec<(String, Song)>;
 
-/// [`commit`] の結果。 どれも失敗ではない（`DEC-PLT-038`）。
+/// [`commit`] の結果。 どれも失敗ではない（`DEC-F4THVT`）。
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
     /// この要求で曲を入れた。

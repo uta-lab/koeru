@@ -29,7 +29,7 @@ pub(crate) fn load(root: &Path, rep: &mut Report) -> Vec<Entry> {
 /// 読み込み全体は止めない——`SemanticGraph::build`（X05）が旧い版を graph に
 /// することを諦めずに済むように。
 ///
-/// 置き場所は、移す前と移した後（`DEC-PLT-050`）の両方を読む。 1つの版の中で混ざっていれば
+/// 置き場所は、移す前と移した後（`DEC-5S5M91`）の両方を読む。 1つの版の中で混ざっていれば
 /// 落とす。
 pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
     let root = view.root();
@@ -101,7 +101,7 @@ pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
 
 /// 技術要件の収集ファイルにある、付け直したあとの ID（`REQ-<opaque>`）か。 ID の付け直しと、
 /// 1件1ファイルへの分割は別の変更なので、そのあいだだけ収集ファイルが目標の形を持つ
-/// （`DEC-PLT-058`）。 接頭辞が変わるのは技術要件だけ。
+/// （`DEC-GR0QPN`）。 接頭辞が変わるのは技術要件だけ。
 fn is_renumbered_requirement(prefix: &str, id: &str) -> bool {
     prefix == "TR-"
         && id

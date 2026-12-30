@@ -4,7 +4,7 @@ import type { RowTakesView, SongView } from "~/lib/ipc";
 import type { SidebarRow, SidebarSong, SidebarSongState } from ".";
 
 /**
- * `SongView` から曲の状態を決める（`TR-RCL-19`）。
+ * `SongView` から曲の状態を決める（`REQ-TX88WX`）。
  *
  * 「あと N 行」と「音域外」はどちらも `Unavailable` で届く。 見分けは `rescuing_tone`:
  * 足すと今のキーのまま届く音高があれば、欠けているのは行数ではなく音域。
@@ -32,7 +32,7 @@ const ROW_STATUSES: readonly RowStatus[] = ["unrecorded", "recorded", "needs_ret
 
 /**
  * `RowTakesView.state` を行の状態へ絞る。 bindings は `string` で渡すので、
- * 知らない語は `unrecorded` に倒す（契約が列挙になれば要らなくなる、`DEC-PLT-035`）。
+ * 知らない語は `unrecorded` に倒す（契約が列挙になれば要らなくなる、`DEC-NWRM7M`）。
  */
 export const rowStatus = (state: string): RowStatus =>
   ROW_STATUSES.find((s) => s === state) ?? "unrecorded";

@@ -1,10 +1,10 @@
 //! macOS の入力デバイス列挙。
 //!
-//! `TR-REC-03` が要求するのは表示名ではなく永続識別子。 macOS では
+//! `REQ-4GQKKD` が要求するのは表示名ではなく永続識別子。 macOS では
 //! `kAudioDevicePropertyDeviceUID` がそれにあたる。表示名は一覧に出すためだけに取り、
 //! 同一性の判定には使わない。
 //!
-//! `TR-REC-04` の消失検知は `kAudioDevicePropertyDeviceIsAlive` を見る。
+//! `REQ-6N8YEM` の消失検知は `kAudioDevicePropertyDeviceIsAlive` を見る。
 
 mod capture;
 mod capture_device;
@@ -186,7 +186,7 @@ unsafe fn input_channels(device: sys::AudioObjectID) -> Result<u16> {
     Ok(u16::try_from(total).unwrap_or(u16::MAX))
 }
 
-/// 入力デバイスを列挙する（`TR-REC-03`）。
+/// 入力デバイスを列挙する（`REQ-4GQKKD`）。
 ///
 /// 表示名は同一性に使わない。 返す `DeviceId` は `kAudioDevicePropertyDeviceUID`。
 #[tracing::instrument]
@@ -252,7 +252,7 @@ pub fn enumerate_input_devices() -> Result<Vec<DeviceInfo>> {
     Ok(out)
 }
 
-/// デバイスが生きているか（`TR-REC-04` の消失検知）。
+/// デバイスが生きているか（`REQ-6N8YEM` の消失検知）。
 #[tracing::instrument(skip(id))]
 pub fn is_alive(id: &DeviceId) -> Result<bool> {
     let Some(object) = object_id_for(id)? else {

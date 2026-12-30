@@ -18,10 +18,10 @@ type PackageFormProps = {
 /**
  * 配り物にのせること（`PROFILE-M4`）。
  *
- * 必須なのは配布名だけ。 ほかは書かなくても配れる（`DEC-PKG-011`）。
+ * 必須なのは配布名だけ。 ほかは書かなくても配れる（`DEC-SQGG0K`）。
  * 書いた節だけが説明書に出るので、空欄のまま進んでよい。
  *
- * 配布名は音源の名前と別（`DEC-PKG-008`）。 音源の名前は日本語も絵文字も
+ * 配布名は音源の名前と別（`DEC-S4WCKF`）。 音源の名前は日本語も絵文字も
  * 通るが、フォルダの名前にはできない。既定値は名前から作ってあるので、
  * 読める名前にしたい人だけが直す。
  *
@@ -35,7 +35,7 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
    * まとめて並行に取る。
    *
    * `useSuspenseQuery` を並べない。 同じ部品に並べると**直列**になる
-   * （`EVID-PLT-001` で実測）。書き出せるかの判定は WAV を全部開くので、
+   * （`EVID-M9YWQK` で実測）。書き出せるかの判定は WAV を全部開くので、
    * 直列にすると設定の欄が出るまで待たされる。
    */
   const [{ data: saved }, { data: state }] = useSuspenseQueries({
@@ -50,7 +50,7 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
 
   const set = <K extends keyof PackageSettingsView>(key: K, value: PackageSettingsView[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
-  /** 打った空文字は「未記入」に戻す（`DEC-PKG-011`）。 */
+  /** 打った空文字は「未記入」に戻す（`DEC-SQGG0K`）。 */
   const text = (key: TextKey) => ({
     value: draft[key] ?? "",
     onChange: (e: { target: { value: string } }) =>
@@ -161,7 +161,7 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
   );
 };
 
-/** 空白だけの欄は「未記入」に揃える（`DEC-PKG-011`）。 */
+/** 空白だけの欄は「未記入」に揃える（`DEC-SQGG0K`）。 */
 const trimmed = (v: PackageSettingsView): PackageSettingsView => {
   const clean = (s: string | null) => {
     const t = (s ?? "").trim();

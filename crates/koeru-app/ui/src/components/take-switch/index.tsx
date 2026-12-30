@@ -12,7 +12,7 @@ export type TakeChoice = {
   generation: number;
   /** 本人が付けた名前。 */
   label: string | null;
-  /** 取りこぼしで無効にしたテイク（`TR-REC-07`）。 採用には戻せない。 */
+  /** 取りこぼしで無効にしたテイク（`REQ-H70YXC`）。 採用には戻せない。 */
   invalid: boolean;
 };
 
@@ -20,7 +20,7 @@ type TakeSwitchProps = {
   takes: readonly TakeChoice[];
   /** いま採用しているテイク。 無ければ最後のテイクを選んでいるものとして出す。 */
   adopted: number | null;
-  /** 別のテイクを選んだとき。 採用を切り替えるのは受け取った側（`TR-REC-21`）。 */
+  /** 別のテイクを選んだとき。 採用を切り替えるのは受け取った側（`REQ-TZ67WK`）。 */
   onAdopt: (takeId: number) => void;
   /** 名前を決めたとき。 空にしたら `null`（既定の「テイク N」へ戻す）。 */
   onRename: (takeId: number, label: string | null) => void;
@@ -44,7 +44,7 @@ const KEBAB_INSET_PX = 2;
  * いまの行のテイクを切り替え、名前を変える。 骨格は S04 の右上（「テイク 1」「ちょい弱め」と ＋）。
  *
  * 切り替えは採用の切り替え。 中央の波形と F0、合成に使う音が、選んだテイクになる。
- * 録り直しは上書きしないので（`TR-REC-21`）、前のテイクへいつでも戻せる。
+ * 録り直しは上書きしないので（`REQ-TZ67WK`）、前のテイクへいつでも戻せる。
  *
  * ⋮ は選んでいる項目に重ねて見せるが、DOM では群の外の兄弟に置く。 `radio` の中にも
  * `radiogroup` の子にもボタンを置けないため。 位置は選んでいる項目から測る。 押すと

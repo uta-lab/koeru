@@ -1,10 +1,10 @@
-//! 入力レベルの校正（`TR-REC-14`, `TR-REC-15`）。
+//! 入力レベルの校正（`REQ-XT9T78`, `REQ-8MDQTW`）。
 //!
 //! 目的は「破綻の防止」ではなく「初期値の妥当化」に限る。
 //! 校正しても収録中の破綻は防げない。ここが担うのは、最初のひと声を録る前に、
 //! 明らかに小さすぎる／大きすぎる状態を外すことだけ。
 //!
-//! 関門にしない（`TR-REC-14`）。収束しなくても収録に進める。
+//! 関門にしない（`REQ-XT9T78`）。収束しなくても収録に進める。
 //! 3時間の収録の前に、レベル合わせで止められる方がよほど困る。
 //!
 //! ここは純粋な計算だけを持つ。OS のゲイン API は `koeru-audio` が持つ。
@@ -18,7 +18,7 @@ pub const TARGET_MAX_DBFS: f64 = -6.0;
 /// 校正に使う発声の長さ（秒）。そのプロジェクトで最も高い音高の全力発声。
 pub const UTTERANCE_SECONDS: std::ops::RangeInclusive<f64> = 3.0..=5.0;
 
-/// 測定の上限回数（`TR-REC-14`）。2回で収束させ、収束しなくても進む。
+/// 測定の上限回数（`REQ-XT9T78`）。2回で収束させ、収束しなくても進む。
 pub const MAX_ATTEMPTS: u32 = 2;
 
 /// 校正の結果。
@@ -33,7 +33,7 @@ pub enum Outcome {
     },
     /// 範囲外だが、これ以上は動かせない。
     ///
-    /// ここでも収録には進める（`TR-REC-14`）。関門にしない。
+    /// ここでも収録には進める（`REQ-XT9T78`）。関門にしない。
     GaveUp {
         /// なぜ動かせないか。
         reason: GaveUp,
@@ -116,7 +116,7 @@ pub fn step(peak_dbfs: f64, current_gain: Option<f32>, attempt: u32) -> Outcome 
     Outcome::Adjust { next_gain: next }
 }
 
-/// 校正の記録（`TR-REC-15`）。プロジェクトに保存して、次の収録で突き合わせる。
+/// 校正の記録（`REQ-8MDQTW`）。プロジェクトに保存して、次の収録で突き合わせる。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Calibration {
     /// 校正で決めたゲイン（0.0〜1.0）。読み書きできなければ `None`。
@@ -129,7 +129,7 @@ pub struct Calibration {
     pub settled: bool,
     /// どのデバイスで校正したか（永続識別子）。
     pub device_id: String,
-    /// モノラルの元にするチャンネル（`TR-REC-06`）。-1 は混ぜる。
+    /// モノラルの元にするチャンネル（`REQ-9FWDSQ`）。-1 は混ぜる。
     pub source_channel: i32,
 }
 
@@ -172,7 +172,7 @@ mod tests {
         assert!((new_peak + 9.0).abs() < 0.5, "{new_peak}");
     }
 
-    /// 収束しなくても進める（`TR-REC-14`）。関門にしない。
+    /// 収束しなくても進める（`REQ-XT9T78`）。関門にしない。
     #[test]
     fn 二回で諦める() {
         assert_eq!(
@@ -201,7 +201,7 @@ mod tests {
         );
     }
 
-    /// 読み書きできないデバイスでは自動調整しない（`TR-REC-14`）。
+    /// 読み書きできないデバイスでは自動調整しない（`REQ-XT9T78`）。
     #[test]
     fn ゲインを触れなければ諦める() {
         assert_eq!(

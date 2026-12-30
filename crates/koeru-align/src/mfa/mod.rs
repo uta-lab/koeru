@@ -1,7 +1,7 @@
-//! MFA 日本語音響モデルの経路（`TR-ALN-05`, `DEC-ALN-008`）。
+//! MFA 日本語音響モデルの経路（`REQ-BD6SHY`, `DEC-5G2CEN`）。
 //!
 //! Kaldi を組めない OS では、空の実装を置く。 `koeru-audio` の
-//! `backend/unsupported.rs` と同じ規律（`DEC-REC-001` の帰結）。
+//! `backend/unsupported.rs` と同じ規律（`DEC-8AYKHJ` の帰結）。
 //!
 //! そうしないと `koeru-align` が macOS でしかコンパイルできず、
 //! **他 OS の CI が「クレートが組み立たない」ところで止まって、
@@ -13,7 +13,7 @@
 //! `align.rs`）で、ここが受け取るのは見つかったディレクトリ（[`MfaAligner::open`]）と、
 //! `meta.json` の中身の文字列（[`model_version`]）だけ。 エンジンがファイルシステムと
 //! 環境変数に触ると、同じ入力から同じ答えを返す計算の外に、置き場所という入力が混ざる
-//! （`DEC-PLT-034`、`crates/koeru-align/tests/purity.rs`）。
+//! （`DEC-PN82FW`、`crates/koeru-align/tests/purity.rs`）。
 //!
 //! # 手元で他 OS 向けの組み立てを検査する
 //!
@@ -36,10 +36,10 @@ pub use kaldi::{FRAME_SHIFT_MS, MODEL_SAMPLE_RATE_HZ, MfaAligner, MfaError, avai
 #[cfg(any(not(target_os = "macos"), koeru_force_unsupported_backend))]
 pub use unsupported::{FRAME_SHIFT_MS, MODEL_SAMPLE_RATE_HZ, MfaAligner, MfaError, availability};
 
-/// `meta.json` の中身から、同梱しているモデルの版を読む（`TR-ALN-29`）。
+/// `meta.json` の中身から、同梱しているモデルの版を読む（`REQ-75FAYQ`）。
 ///
 /// **モデル自身が名乗るものを読む。** 版を定数で持つと、submodule を上げたときに
-/// 片方だけが古くなる——`DEC-ALN-012` で v3.3.0 へ上げたあとも、指紋には
+/// 片方だけが古くなる——`DEC-M49HDJ` で v3.3.0 へ上げたあとも、指紋には
 /// `3.0.0` が書かれていた。そうなると、いまのモデルで作った推定と
 /// 前の版で作った推定が見分けられず、指紋を持つ意味が消える。
 ///
@@ -51,7 +51,7 @@ pub fn model_version(meta_json: &str) -> Option<String> {
     doc.get("version")?.as_str().map(str::to_owned)
 }
 
-/// アライナの識別子（`TR-ALN-29` の指紋に入る）。
+/// アライナの識別子（`REQ-75FAYQ` の指紋に入る）。
 ///
 /// 版が読めなければ `unknown` を入れる。 **今の版を名乗らせない**——
 /// 名乗らせると、確かめられないものが確かめたことになる。
@@ -81,7 +81,7 @@ mod tests {
         assert_eq!(model_identity(None), "mfa-japanese@unknown");
     }
 
-    /// 版が変われば識別子が変わる。 再推定の鍵（`TR-ALN-29`）。
+    /// 版が変われば識別子が変わる。 再推定の鍵（`REQ-75FAYQ`）。
     #[test]
     fn 識別子は版を含む() {
         assert_eq!(model_identity(Some("3.3.0")), "mfa-japanese@3.3.0");

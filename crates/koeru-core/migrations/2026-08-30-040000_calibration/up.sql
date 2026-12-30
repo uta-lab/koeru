@@ -1,4 +1,4 @@
--- 入力レベルの校正（TR-REC-14, TR-REC-15）。
+-- 入力レベルの校正（REQ-XT9T78, REQ-8MDQTW）。
 --
 -- デバイスごとに1つ。 同じプロジェクトを別のマイクで続けることがあり、
 -- そのときに前のマイクの値を当てはめると意味が無い。
@@ -7,7 +7,7 @@ CREATE TABLE calibrations (
 
   -- 校正で決めたゲイン（0.0〜1.0）。読み書きできなければ NULL。
   gain        REAL,
-  -- hardware / software / unavailable（TR-REC-14）。
+  -- hardware / software / unavailable（REQ-XT9T78）。
   -- software は校正に使えない。 デジタル側で掛けても A/D の手前は変わらない。
   control     TEXT    NOT NULL,
 

@@ -1,4 +1,4 @@
-//! 書き出し単位のバージョン管理（`TR-PKG-44`, `TR-PKG-46`, `TR-PKG-48`）。
+//! 書き出し単位のバージョン管理（`REQ-DVG4ZR`, `REQ-WS5XTK`, `REQ-KDPNQ7`）。
 //!
 //! バージョンは ZIP の書き出し単位で刻む。 プロジェクトの保存回数でも、
 //! 録音した本数でもない。受け手の手元にあるのは ZIP なので、
@@ -12,7 +12,7 @@ use sha2::{Digest as _, Sha256};
 
 use crate::project::Method;
 
-/// 書き出し前検証の結果（`TR-PKG-44`）。
+/// 書き出し前検証の結果（`REQ-DVG4ZR`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Validation {
     /// 全 oto が検証を通った。
@@ -46,12 +46,12 @@ impl Validation {
     }
 }
 
-/// 書き出し1回ぶんの記録。一度書いたら変わらない（`TR-PKG-44`）。
+/// 書き出し1回ぶんの記録。一度書いたら変わらない（`REQ-DVG4ZR`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     /// 単調増加する連番。採番は DB が持つ。
     pub seq: i32,
-    /// 書き出した配布物（`TR-PKG-58`）。 配布物を消しても記録は残る。
+    /// 書き出した配布物（`REQ-J4D5M9`）。 配布物を消しても記録は残る。
     pub distribution: DistributionId,
     /// ユーザーが付けたバージョン文字列。
     pub version: String,
@@ -74,7 +74,7 @@ pub struct Release {
 /// 書き出す前に用意する内容。`seq` と `archive_name` は DB が決める。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewRelease {
-    /// 書き出す配布物（`TR-PKG-58`）。
+    /// 書き出す配布物（`REQ-J4D5M9`）。
     pub distribution: DistributionId,
     /// ユーザーが付けたバージョン文字列。
     pub version: String,
@@ -107,7 +107,7 @@ pub fn content_hash(bytes: &[u8]) -> String {
     out
 }
 
-/// 書き出し先の名前を決める（`TR-PKG-44`）。
+/// 書き出し先の名前を決める（`REQ-DVG4ZR`）。
 ///
 /// 過去のバージョンを上書きしない。 連番を先頭に付けるので、同じ
 /// バージョン文字列を二度使っても別のファイルになる。
@@ -126,9 +126,9 @@ pub fn archive_name(seq: i32, version: &str, ext: &str) -> String {
 /// 包んで読み戻すところまで通ってから失敗するので、原因が遠い。
 const MAX_VERSION_BYTES: usize = crate::names::MAX_NAME_BYTES - "000000-".len() - ".koerulib".len();
 
-/// 拡張子を除いた書き出し先の名前（`TR-PKG-44`）。
+/// 拡張子を除いた書き出し先の名前（`REQ-DVG4ZR`）。
 ///
-/// 1回の書き出しで ZIP と UAR の2つを出す（`DEC-PKG-010`）ので、
+/// 1回の書き出しで ZIP と UAR の2つを出す（`DEC-7VG621`）ので、
 /// 拡張子の手前までを共有する。**同じ回の2つが違う名前になってはいけない。**
 ///
 /// バージョン文字列は長さで切る。 名前の長さに上限があり、
@@ -155,7 +155,7 @@ pub fn archive_base_name(seq: i32, version: &str) -> String {
     }
 }
 
-/// 書き出し済みパッケージを取り込むときの判定（`TR-PKG-48`）。
+/// 書き出し済みパッケージを取り込むときの判定（`REQ-KDPNQ7`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OtoDrift {
     /// 書き出したときのままで、外部で編集されていない。
@@ -194,7 +194,7 @@ mod tests {
         assert_ne!(content_hash(b"a\nb"), content_hash(b"a\r\nb"));
     }
 
-    /// 過去のバージョンを上書きしない（`TR-PKG-44`）。
+    /// 過去のバージョンを上書きしない（`REQ-DVG4ZR`）。
     /// 同じバージョン文字列を二度使っても、名前は衝突しない。
     #[test]
     fn archive_names_never_collide_on_repeated_versions() {
@@ -215,7 +215,7 @@ mod tests {
         assert_eq!(archive_name(5, "", "zip"), "000005.zip");
     }
 
-    /// 同じ回の ZIP と UAR は、拡張子の手前まで同じ（`DEC-PKG-010`）。
+    /// 同じ回の ZIP と UAR は、拡張子の手前まで同じ（`DEC-7VG621`）。
     #[test]
     fn zip_と_uar_は同じ名前を共有する() {
         let base = archive_base_name(7, "v1.0");
@@ -223,7 +223,7 @@ mod tests {
         assert_eq!(archive_name(7, "v1.0", "uar"), format!("{base}.uar"));
     }
 
-    /// 長い札を付けても、ファイル名の上限を越えない（`TR-PKG-16`）。
+    /// 長い札を付けても、ファイル名の上限を越えない（`REQ-SCB5W6`）。
     ///
     /// 越えると、包んで読み戻したあとの改名だけが落ちる。
     #[test]
@@ -265,7 +265,7 @@ mod tests {
         }
     }
 
-    /// 外部ツールでの編集をハッシュの不一致から検出する（`TR-PKG-48`）。
+    /// 外部ツールでの編集をハッシュの不一致から検出する（`REQ-KDPNQ7`）。
     #[test]
     fn drift_is_detected_from_the_hash() {
         let oto = b"[a.wav]\na=1";

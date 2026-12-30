@@ -1,6 +1,6 @@
-//! 周波数表（`.frq`）の書式（`TR-PKG-05`, `TR-SYN-23`, `TR-SYN-24`）。
+//! 周波数表（`.frq`）の書式（`REQ-BZ2WHV`, `REQ-JQKEK7`, `REQ-42KEBN`）。
 //!
-//! 用途を分ける（`TR-SYN-24`）。ここが書くのは配布用で、
+//! 用途を分ける（`REQ-42KEBN`）。ここが書くのは配布用で、
 //! 試唱が使う F0 は同じ系列を台帳から読む——推定を二度走らせない。
 //!
 //! 書き出しのために F0 を推定し直さない。 即時試唱のために録音時点で
@@ -21,19 +21,19 @@
 //!
 //! 36 バイト目の int32 はフレーム数（＝ f0/amp の対の数）であって、
 //! WAV のサンプル数ではない。 ここにサンプル数を書くと、読み手は 256 倍の
-//! 要素を確保しようとして EOF に当たる。`TR-PKG-05` の字面は「サンプル数」だが、
+//! 要素を確保しようとして EOF に当たる。`REQ-BZ2WHV` の字面は「サンプル数」だが、
 //! 直後に「フレーム数ぶんの f0/amp を用意」とあり、書式として成立するのは
 //! フレーム数のほうだけ。
 
 use std::path::{Path, PathBuf};
 
-/// `.frq` の hop（サンプル）。UTAU 側の固定値（`TR-PKG-05`）。
+/// `.frq` の hop（サンプル）。UTAU 側の固定値（`REQ-BZ2WHV`）。
 pub const HOP_SIZE: u32 = 256;
 
 /// 書式の識別子。
 const MAGIC: &[u8; 8] = b"FREQ0003";
 
-/// 無声・無音を表す F0。内部で補間している連続 F0 をここに書かない（`TR-PKG-05`）。
+/// 無声・無音を表す F0。内部で補間している連続 F0 をここに書かない（`REQ-BZ2WHV`）。
 pub const UNVOICED: f64 = 0.0;
 
 /// 周波数表を作るときの失敗。 ファイルへ書く失敗は `koeru_core::frq::FrqWriteError`。
@@ -69,7 +69,7 @@ type Result<T> = std::result::Result<T, FrqError>;
 /// hop=256 の格子に載せた周波数表。
 ///
 /// これを録音停止時に作って DB へ入れる。 書き出し時に WAV を再走査しない
-/// （`TR-PKG-05`）。
+/// （`REQ-BZ2WHV`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Frq {
     /// フレームごとの F0（Hz）。無声・無音は [`UNVOICED`]。
@@ -79,7 +79,7 @@ pub struct Frq {
 }
 
 impl Frq {
-    /// 内部の F0 系列と波形から、hop=256 の格子へ載せ替える（`TR-PKG-05`）。
+    /// 内部の F0 系列と波形から、hop=256 の格子へ載せ替える（`REQ-BZ2WHV`）。
     ///
     /// `source_f0` は `source_period_s` 秒ごと、無声は [`UNVOICED`]。
     /// フレーム数は WAV 全長を覆う数にする。 端が欠けると、読み手が
@@ -158,7 +158,7 @@ impl Frq {
     }
 }
 
-/// WAV 名から `.frq` 名を作る（`TR-PKG-05`）。
+/// WAV 名から `.frq` 名を作る（`REQ-BZ2WHV`）。
 ///
 /// 拡張子のドットをアンダースコアに置き換えて `.frq` を付ける。
 /// `あ.wav` → `あ_wav.frq`。この規則を外すと UTAU 側が表を見つけられない。
@@ -282,7 +282,7 @@ mod tests {
         assert_eq!(f.amp.len(), 4);
     }
 
-    /// 有声と無声をまたいで補間しない（`TR-PKG-05`）。
+    /// 有声と無声をまたいで補間しない（`REQ-BZ2WHV`）。
     /// 内部で連続にしている F0 をそのまま書くと、無声フレームに音高が生える。
     #[test]
     fn unvoiced_frames_stay_at_zero() {

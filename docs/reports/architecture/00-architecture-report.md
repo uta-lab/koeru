@@ -229,7 +229,7 @@ accept iff
 
 cancel がpublication前に確定したら、projectへの適用もcancelled job由来のcache publicationも止める。commit後のcancelは `AlreadyCommitted(receipt)` と返し、成功済みをcancelledと偽らない。FFIが走り始めたら計算自体の中断が保証できないことをAPI状態に出す。`spawn_blocking` や Drop+join を強制取消と呼ばない。[X04]
 
-priority は既存 TR-SYN-34 を維持する。queue は job件数だけでなく入力/出力/in-flight bytesも有界。chart/reestimateはcoalesce/dropできるが、保存済みtakeの解析がqueuefullだからtakeを失敗にしない。解析待ちreceiptを返して後で投入する。長時間native call中の厳密preemptionはない。phrase/chunkなど意味を壊さない境界でyieldし、重要controlは別laneに置く。
+priority は既存 REQ-2BNB31 を維持する。queue は job件数だけでなく入力/出力/in-flight bytesも有界。chart/reestimateはcoalesce/dropできるが、保存済みtakeの解析がqueuefullだからtakeを失敗にしない。解析待ちreceiptを返して後で投入する。長時間native call中の厳密preemptionはない。phrase/chunkなど意味を壊さない境界でyieldし、重要controlは別laneに置く。
 
 **idempotency:** durable mutationには OperationId とrequest fingerprint、durable receiptを持つ。同じID・同じ内容は既存receipt、同じID・違う内容は conflict。返答が失われても operation status を引ける。録音のcontent hashをidempotency keyにしない。previewやhoverはdurable exactly-onceではなくrequest世代でlatest-wins。receipt retentionを超えた再送を新規操作として黙って受理しない。
 

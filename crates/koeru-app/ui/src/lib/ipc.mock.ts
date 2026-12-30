@@ -43,7 +43,7 @@ const pending = () => new Promise<never>(() => {});
 
 type Api = typeof actual.api;
 
-/** 同意の既定。 どちらも訊いておらず、まだ送っていない（`TR-PKG-54`）。 */
+/** 同意の既定。 どちらも訊いておらず、まだ送っていない（`REQ-3QBQDJ`）。 */
 const privacy: actual.PrivacySettings = {
   usage: "NOT_ASKED",
   crashReports: "NOT_ASKED",
@@ -52,7 +52,7 @@ const privacy: actual.PrivacySettings = {
 
 /**
  * 配布物の既定。 増やさない人が見るのは、枠をすべて入れた「すべて」が1つだけ
- * （`DEC-PKG-018`）。 まだ書き出しておらず、最初の版が下書きにある。
+ * （`DEC-XA52CJ`）。 まだ書き出しておらず、最初の版が下書きにある。
  */
 const everything: actual.Distribution = {
   id: "1",

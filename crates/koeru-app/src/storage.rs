@@ -1,4 +1,4 @@
-//! 保存先の残量（`TR-REC-24`、`REQ-REC-110`）。
+//! 保存先の残量（`REQ-6BHMK8`、`OBL-ZD1SGQ`）。
 //!
 //! 収録の前に見積もって、入る分だけ録らせる。
 //! 3時間の収録の途中でディスクが埋まると、その日の作業を失う。
@@ -10,11 +10,11 @@ use std::path::Path;
 
 /// 1行あたりに見込む収録時間（秒）。
 ///
-/// 実測が入るまでの暫定値（`TR-RCL-11` の所要時間は実測待ち）。
+/// 実測が入るまでの暫定値（`REQ-2X53XQ` の所要時間は実測待ち）。
 /// 単独音は1行5単位で、読み上げに 12 秒。録り直しを2回ぶん見込む。
 const SECONDS_PER_ROW: u64 = 12 * 3;
 
-/// 1サンプルのバイト数。マスターは 32bit float（`DEC-REC-003`）。
+/// 1サンプルのバイト数。マスターは 32bit float（`DEC-N41WVV`）。
 const BYTES_PER_SAMPLE: u64 = 4;
 
 /// 見積もりに掛ける余裕。ぴったりで許可しない。
@@ -35,7 +35,7 @@ pub const fn required_bytes(rows: u64, sample_rate_hz: u32) -> u64 {
         / HEADROOM_DEN
 }
 
-/// この残量で何行ぶん録れるか（`TR-REC-41`）。
+/// この残量で何行ぶん録れるか（`REQ-GF2NTS`）。
 ///
 /// 「足りません」だけでは、何を削れば足りるのか分からない。
 /// その残量で録りきれる件数を出して、判断できる形にする。
@@ -95,13 +95,13 @@ mod platform {
     use std::path::Path;
 
     pub(super) fn available_bytes(_path: &Path) -> Option<u64> {
-        // Windows のバックエンドはまだ無い（`DEC-REC-001` で後回しと決めた）。
+        // Windows のバックエンドはまだ無い（`DEC-8AYKHJ` で後回しと決めた）。
         // ここを 0 で埋めると「足りない」判定になるので、`None` にしておく。
         None
     }
 }
 
-/// 内蔵ドライブか、ネットワーク上か FAT 系かを見分ける（`DEC-PKG-016`）。
+/// 内蔵ドライブか、ネットワーク上か FAT 系かを見分ける（`DEC-2Q60RX`）。
 ///
 /// 耐障害を約束するのは内蔵ドライブの APFS / HFS+ / NTFS / ext4 系だけ。
 /// ネットワークドライブ（SMB・NFS・AFP・WebDAV）と FAT 系（FAT32・exFAT）は
@@ -124,7 +124,7 @@ pub enum FsKind {
 }
 
 impl FsKind {
-    /// 内蔵ドライブの、耐障害を約束したファイルシステムか（`DEC-PKG-016`）。
+    /// 内蔵ドライブの、耐障害を約束したファイルシステムか（`DEC-2Q60RX`）。
     #[must_use]
     pub const fn is_promised(self) -> bool {
         matches!(
@@ -158,7 +158,7 @@ impl Default for FsKind {
     }
 }
 
-/// `path` を含むファイルシステムの種類（`DEC-PKG-016`）。
+/// `path` を含むファイルシステムの種類（`DEC-2Q60RX`）。
 #[must_use]
 pub fn filesystem_kind(path: &Path) -> FsKind {
     fs_kind::filesystem_kind(path)
@@ -197,7 +197,7 @@ pub const fn fskind_from_linux_magic(magic: u32) -> FsKind {
 
 /// Windows の `GetVolumeInformationW` が返すファイルシステム名から種類を決める。
 ///
-/// `ReFS` は `DEC-PKG-016` が約束した3つ（APFS / NTFS / ext4 系）に入っていない
+/// `ReFS` は `DEC-2Q60RX` が約束した3つ（APFS / NTFS / ext4 系）に入っていない
 /// ので、約束の内には数えない。
 #[must_use]
 pub fn fskind_from_windows_name(name: &str) -> FsKind {
@@ -460,7 +460,7 @@ mod tests {
         assert_eq!(fskind_from_windows_name("NTFS"), FsKind::Ntfs);
         assert_eq!(fskind_from_windows_name("FAT32"), FsKind::Fat);
         assert_eq!(fskind_from_windows_name("exFAT"), FsKind::Fat);
-        // `DEC-PKG-016` が名指しで約束したのは APFS / NTFS / ext4 系だけ。
+        // `DEC-2Q60RX` が名指しで約束したのは APFS / NTFS / ext4 系だけ。
         // ReFS は約束の内に数えない。
         assert_eq!(fskind_from_windows_name("ReFS"), FsKind::Unknown);
     }

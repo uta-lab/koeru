@@ -1,7 +1,7 @@
--- oto をモーラごとに持つ（DEC-ALN-013）。
+-- oto をモーラごとに持つ（DEC-5X407T）。
 --
 -- **1テイクに1つしか持てなかった。** 単独音でも1ファイルに複数モーラが入るので
--- （TR-RCL-03 が1行あたり最大N単位でグルーピングする）、5モーラの行には5つ要る。
+-- （REQ-QX54CN が1行あたり最大N単位でグルーピングする）、5モーラの行には5つ要る。
 -- 同じ WAV を複数のエイリアスが別の位置で指すのが UTAU の単独音の形。
 --
 -- 既存の行は残す。 エイリアスが分からないので、行の最初の単位を当てる。
@@ -10,18 +10,18 @@
 
 CREATE TABLE oto_values_new (
     take_id         INTEGER NOT NULL REFERENCES takes(id) ON DELETE CASCADE,
-    -- そのエントリのエイリアス（TR-ALN-20 (6) が同一 WAV 内での重複を禁じる）。
+    -- そのエントリのエイリアス（REQ-JM8TNV (6) が同一 WAV 内での重複を禁じる）。
     alias           TEXT    NOT NULL,
     offset_ms       REAL    NOT NULL,
     consonant_ms    REAL    NOT NULL,
     cutoff_ms       REAL    NOT NULL,
     preutterance_ms REAL    NOT NULL,
     overlap_ms      REAL    NOT NULL,
-    -- 確信度（TR-ALN-24）。機械導出群にのみ付与する。
+    -- 確信度（REQ-K17FQ5）。機械導出群にのみ付与する。
     confidence      REAL    NOT NULL,
-    -- 人が確認したか。違反が残っているエントリは確認済みにしない（DEC-EDT-003）。
+    -- 人が確認したか。違反が残っているエントリは確認済みにしない（DEC-YV1J07）。
     confirmed       INTEGER NOT NULL DEFAULT 0,
-    -- 人が手で編集したか。再自動推定から守る（TR-EDT-46）。
+    -- 人が手で編集したか。再自動推定から守る（REQ-3BS0RX）。
     hand_edited     INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (take_id, alias)
 ) STRICT;

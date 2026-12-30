@@ -45,7 +45,7 @@ export const 届いている: Story = {
 };
 
 /**
- * 遠くても押せなくしない（`DEC-SYN-012`）。
+ * 遠くても押せなくしない（`DEC-0578FF`）。
  *
  * 基準の ±7 半音・二乗平均 4 半音に実測の裏付けが無い。
  * 出すのは「何が起きるか」と「どうすれば近づくか」。
@@ -64,7 +64,7 @@ export const 遠いので道を出す: Story = {
   },
 };
 
-/** 当てるのは本人の操作だけ（`DEC-SYN-012`）。 */
+/** 当てるのは本人の操作だけ（`DEC-0578FF`）。 */
 export const 勧めたキーにする: Story = {
   args: { song: { ...song, previewable: false, recommended_transpose: -12 } },
   play: async ({ canvasElement }) => {

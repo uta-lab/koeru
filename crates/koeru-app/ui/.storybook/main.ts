@@ -4,16 +4,16 @@ import type { StorybookConfig } from "@storybook/react-vite";
 /*
  * Storybook の設定。
  *
- * story が各部品のアクセシビリティ検査の範囲を決める（`TR-PLT-25`）。
+ * story が各部品のアクセシビリティ検査の範囲を決める（`REQ-2G2CY3`）。
  * `addon-a11y` が axe-core を story ごとに当て、`addon-vitest` が
- * それを実ブラウザで CI から走らせる（`DEC-PLT-022`）。
+ * それを実ブラウザで CI から走らせる（`DEC-0YHGND`）。
  *
  * `addon-vitest` を `addons` に必ず載せる。 これが tester を配線する。
  * `vitest.story.config.ts` に plugin を書いただけでは足りず、
  * 外すと iframe が起動しないまま 60 秒で諦める。一度そうなった。
  *
  * ビルダは `vite-plus`。 Storybook 10 の optional peer は `^0.1.15 || ^0.2.0` で、
- * このリポジトリの版はその外にある。動くことを確かめて採っている（`DEC-PLT-022`）。
+ * このリポジトリの版はその外にある。動くことを確かめて採っている（`DEC-0YHGND`）。
  */
 const config: StorybookConfig = {
   stories: ["../src/**/*.story.tsx"],

@@ -75,7 +75,7 @@ impl fmt::Display for Rejection {
 
 /// アダプタが答えを出せなかった。 実装の拒否ではない。
 ///
-/// 値は文言に差し込まず欄で持つ（`DEC-PLT-038`）。 試験の出力には [`Self::report`] を使う。
+/// 値は文言に差し込まず欄で持つ（`DEC-F4THVT`）。 試験の出力には [`Self::report`] を使う。
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("アダプタが答えを出せない")]
 pub struct AdapterError {

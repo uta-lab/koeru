@@ -12,11 +12,11 @@ type ReviewEntryProps = {
    * 古い回を開いたまま押せると、見ている波形と動く対象が食い違う。
    */
   adopted: boolean;
-  /** まとめて確認へ切り替えたあとは、1件ずつ確定できない（`REQ-ALN-008`）。 */
+  /** まとめて確認へ切り替えたあとは、1件ずつ確定できない（`OBL-ACQ1GX`）。 */
   individual: boolean;
   /** この音を確認して確定させる。 */
   onConfirm: () => void;
-  /** oto を直すのではなく録り直す（`REQ-ALN-009`, `TR-ALN-27`）。 */
+  /** oto を直すのではなく録り直す（`OBL-8XMT2S`, `REQ-1ZH3EF`）。 */
   onRerecord: () => void;
   busy: boolean;
 };
@@ -25,20 +25,20 @@ type ReviewEntryProps = {
 const matches = (state: string) => state === "in_queue" || state === "blocked";
 
 /**
- * 選んでいる音の確認（`TR-ALN-26`, `TR-ALN-27`）。
+ * 選んでいる音の確認（`REQ-2MGP75`, `REQ-1ZH3EF`）。
  *
- * 面を持たない（`DEC-PLT-024`）。 原音設定に独立した画面を与えず、
+ * 面を持たない（`DEC-M2SG2E`）。 原音設定に独立した画面を与えず、
  * テイクを開いたらそこにある形にしてある。
  *
- * **主因は用語なしで言う**（`TR-ALN-26` (3)）。成分の名前（経路確信度・
+ * **主因は用語なしで言う**（`REQ-2MGP75` (3)）。成分の名前（経路確信度・
  * 境界鋭さ）を出さない。数値と波形で見せるのは上級モードで、
- * それは `PROFILE-M6`（`Q-PLT-004` 待ち）。
+ * それは `PROFILE-M6`（`Q-S4JC9D` 待ち）。
  *
- * 確信度を点数として出さない。 良し悪しを教えない（`TR-SYN-20`、
- * `DEC-REC-008`）ので、出すのは「なぜ見てほしいか」だけにする。
+ * 確信度を点数として出さない。 良し悪しを教えない（`REQ-0G4YNG`、
+ * `DEC-9RGPBB`）ので、出すのは「なぜ見てほしいか」だけにする。
  *
  * 直せない違反は確定させない。 `blocked` は検証で直しきれなかった状態で
- * （`TR-ALN-20`）、確認しても書き出せるようにならない。録り直しへ寄せる。
+ * （`REQ-JM8TNV`）、確認しても書き出せるようにならない。録り直しへ寄せる。
  */
 export const ReviewEntry = ({
   item,
@@ -75,7 +75,7 @@ export const ReviewEntry = ({
 
       <div className="flex flex-wrap gap-2">
         {/*
-          1件ずつ確定できるのは個別確認のときだけ（`REQ-ALN-008`）。
+          1件ずつ確定できるのは個別確認のときだけ（`OBL-ACQ1GX`）。
           切り替えたあとに出すと、Rust 側が断る的が残る。
         */}
         {individual && !blocked && (

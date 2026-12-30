@@ -1,4 +1,4 @@
-//! 取り込んだ曲の原文と、取り込みの受領証（`DEC-PLT-054`）。
+//! 取り込んだ曲の原文と、取り込みの受領証（`DEC-BGMMZ0`）。
 //!
 //! 曲の行は読み取った結果で、持ち込んだファイルそのものではない。 原文を残さないと、
 //! パーサを直したときに取り込み直せない。 **曲の行と原文と受領証は、同じトランザクションで
@@ -6,7 +6,7 @@
 //! 落ちたときに残る。
 //!
 //! 同じ [`OperationId`] の送り直しには、書かずに先の受領証を返す。 応答が失われた
-//! consumer が送り直しても、曲は増えない（`DEC-PLT-035`）。 [`OperationId`] が違えば、
+//! consumer が送り直しても、曲は増えない（`DEC-NWRM7M`）。 [`OperationId`] が違えば、
 //! 原文が同じでも別の取り込みになる——持ち込み直した曲は、一覧にもう1つ並ぶ。
 
 use diesel::prelude::*;
@@ -24,7 +24,7 @@ pub struct SongImportRequest<'a> {
     pub file_name: &'a str,
     /// 渡されたバイト列そのまま。
     pub bytes: &'a [u8],
-    /// 入れる曲。 題は本人が決めたもの（`TR-RCL-12`）で、ID は呼び出し側が新しく振る。
+    /// 入れる曲。 題は本人が決めたもの（`REQ-HY9FJS`）で、ID は呼び出し側が新しく振る。
     pub songs: &'a [(String, Song)],
     pub imported_at: &'a str,
 }
@@ -38,7 +38,7 @@ pub struct SongImportReceipt {
     pub imported_at: String,
 }
 
-/// 確定せずに返した答え。 どれも失敗ではない（`DEC-PLT-038`）。
+/// 確定せずに返した答え。 どれも失敗ではない（`DEC-F4THVT`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SongImportAnswer {
     /// 同じ操作の送り直し。 先に確定したときの受領証。
@@ -115,7 +115,7 @@ fn load(
 }
 
 impl Ledger {
-    /// 曲と原文と受領証を、同じトランザクションで入れる（`DEC-PLT-054`）。
+    /// 曲と原文と受領証を、同じトランザクションで入れる（`DEC-BGMMZ0`）。
     ///
     /// 受領証が既にあれば何も書かずに答える。 同じ要求の送り直しは
     /// [`SongImportAnswer::Replayed`]、同じ識別子で別の要求なら

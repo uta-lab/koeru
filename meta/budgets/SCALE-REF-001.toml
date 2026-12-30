@@ -11,7 +11,7 @@ id = 'SCALE-REF-001'
 title = '代表プロジェクト：連続音8モーラ・141 CV・3音階'
 basis = '連続音8モーラ・141 CV のリストを3音階ぶん収録したプロジェクト'
 scope = '予算・目標値・容量見積もりが想定する規模。単独音や他の音階数はここからの倍率で表す'
-source_requirements = ['TR-RCL-09', 'TR-REC-21', 'TR-PLT-19']
+source_requirements = ['REQ-859NB4', 'REQ-TZ67WK', 'REQ-RW7E51']
 source_targets = ['TGT-RCL-002']
 rationale = '''
 軸を2つだけ決めて、残りは計算で出す。 決めたのは「連続音8モーラ・141 CV」と「3音階」。
@@ -50,9 +50,9 @@ measured = true
 name = '読み上げ時間（下限）'
 value = 5328
 unit = '秒'
-formula = '444 行 × 12.0 秒（TR-RCL-09 の ≦6モーラ の基準値）'
+formula = '444 行 × 12.0 秒（REQ-859NB4 の ≦6モーラ の基準値）'
 measured = false
-note = 'モーラ超過分を含まない下限。 平均 7.03 モーラ/行なので実際はこれより長い。超過分の秒数係数は TR-RCL-09 が [Unknown] としている'
+note = 'モーラ超過分を含まない下限。 平均 7.03 モーラ/行なので実際はこれより長い。超過分の秒数係数は REQ-859NB4 が [Unknown] としている'
 
 [[derived]]
 name = '収録セッション時間'
@@ -80,4 +80,4 @@ name = 'プロジェクト総容量'
 unit = 'GB'
 formula = '保存テイク数 × 1テイクあたり（マスター 32bit float + 配布用 16bit + 周波数表）'
 measured = false
-note = '既存の閾値4GB（TR-REC-21）はテイク数が確定するまで検算できない'
+note = '既存の閾値4GB（REQ-TZ67WK）はテイク数が確定するまで検算できない'

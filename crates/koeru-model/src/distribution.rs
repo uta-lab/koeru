@@ -1,4 +1,4 @@
-//! 配布物（`DEC-PKG-018`）の規則。 版の番号の出し方、写したときの名前、入れた枠が受け持たない高さ。
+//! 配布物（`DEC-XA52CJ`）の規則。 版の番号の出し方、写したときの名前、入れた枠が受け持たない高さ。
 //!
 //! 配布物そのものは台帳が持つ（`koeru_core::db`）。 ここに置くのは、並びと文字列から
 //! 決まることだけ。
@@ -7,10 +7,10 @@ use crate::names::MAX_NAME_BYTES;
 use crate::subbank::{ToneRange, VoiceColor};
 use crate::tone::{PREFIX_MAP_HIGH, PREFIX_MAP_LOW};
 
-/// 書き出していない配布物の、最初の下書きの番号（`TR-PKG-60`）。
+/// 書き出していない配布物の、最初の下書きの番号（`REQ-X1F7AX`）。
 pub const FIRST_VERSION: &str = "1.0.0";
 
-/// 前の版の末尾の数を1つ上げる（`TR-PKG-60`）。 1.0.0 の次は 1.0.1。
+/// 前の版の末尾の数を1つ上げる（`REQ-X1F7AX`）。 1.0.0 の次は 1.0.1。
 ///
 /// 末尾が数でなければ `.1` を足す（`1.0.0-beta` の次は `1.0.0-beta.1`）。 数の桁は揃える
 /// （`v009` の次は `v010`）。 書き出していなければ [`FIRST_VERSION`]。
@@ -45,7 +45,7 @@ fn bump(version: &str) -> String {
     }
 }
 
-/// 配布物を写して足すときの名前（`TR-PKG-58`）。 「〇〇 のコピー」。 もうあれば番号を付ける。
+/// 配布物を写して足すときの名前（`REQ-J4D5M9`）。 「〇〇 のコピー」。 もうあれば番号を付ける。
 #[must_use]
 pub fn copy_name(source: &str, taken: &[&str]) -> String {
     let base = format!("{source} のコピー");
@@ -58,7 +58,7 @@ pub fn copy_name(source: &str, taken: &[&str]) -> String {
         .unwrap_or(base)
 }
 
-/// 配布物を写して足すときの音源ルートフォルダ名（`TR-PKG-58`）。 元の名前に番号を付ける。
+/// 配布物を写して足すときの音源ルートフォルダ名（`REQ-J4D5M9`）。 元の名前に番号を付ける。
 ///
 /// 長さの上限（[`MAX_NAME_BYTES`]）に収める。 元の名前を後ろから削り、番号は残す。
 /// 元の名前が ASCII でも、そうでなくても同じ——文字の途中では切らない。
@@ -78,12 +78,12 @@ pub fn copy_archive_name(source: &str, taken: &[&str]) -> String {
     unreachable!("番号は尽きない")
 }
 
-/// 入れた枠のどれも受け持たない高さ（`TR-PKG-59`）。
+/// 入れた枠のどれも受け持たない高さ（`REQ-VN9RZ3`）。
 ///
 /// `members` は、入れた枠の `(声色, その配布物で書く担当音域)`。 声色ごとに、C-1〜G9 のうち
 /// どの範囲にも入らない高さを返す。 声色の並びは、最初に現れた順。 隙間が無い声色は現れない。
 ///
-/// 重なりは隙間にしない。 どの枠が歌うかの規則はまだ無い（`Q-RCL-005`）。
+/// 重なりは隙間にしない。 どの枠が歌うかの規則はまだ無い（`Q-JE4KDK`）。
 #[must_use]
 pub fn uncovered(
     members: &[(Option<&VoiceColor>, ToneRange)],

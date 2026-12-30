@@ -38,7 +38,7 @@ impl Studio {
     }
 
     /// デバイス一覧が変わった回数だけを、ロックを取らずに読むための持ち手
-    /// （`lease` の一部、`TR-REC-04`）。
+    /// （`lease` の一部、`REQ-6N8YEM`）。
     ///
     /// `commands::arm_device` が呼んで `AppState` へ渡す。 ストリームを
     /// 開いていなければ見張りも無いので `None`。
@@ -72,12 +72,12 @@ impl Studio {
 
     /// この音源で選ばれているマイクと、いま開いているかどうか。
     ///
-    /// マイクは音源に固定される（`TR-REC-03`）。 選び直させないために、
+    /// マイクは音源に固定される（`REQ-4GQKKD`）。 選び直させないために、
     /// 開いていなければ台帳の最後のセッションから引く。
     ///
     /// **画面に state として持たせない。** 画面側の state は経路を移ると消えるので、
     /// テイクの面へ入って戻るだけで選択が失われ、設定の面へ行き直すことになる。
-    /// 一度で済むものを毎回やらせないために面を分けた（`DEC-PLT-024`）ので、
+    /// 一度で済むものを毎回やらせないために面を分けた（`DEC-M2SG2E`）ので、
     /// 選択の持ち主はこちら側になる。**踏んだ。**
     #[tracing::instrument(skip(self))]
     pub fn chosen_device(&mut self) -> Result<(Option<String>, bool, bool)> {
@@ -110,7 +110,7 @@ impl Studio {
 
     /// デバイスを選び、ストリームを開く（`recording-input.fsl` の手順）。
     ///
-    /// ストリームはテイクごとに開閉しない（`REQ-REC-102`）。
+    /// ストリームはテイクごとに開閉しない（`OBL-FF7RYJ`）。
     /// 収録画面を離れるまで持ち続ける。
     ///
     /// 本人が明示的に選ぶ経路。 選択を必ず作り直す
@@ -139,7 +139,7 @@ impl Studio {
          *
          * 本人が選び直す経路だからこそ、ここで手放してよい。 見失っていた
          * デバイスの自動復帰（[`Self::on_device_returned`]）はここを通らない
-         * ——再オープンに失敗しても選択を手放さない（`REQ-REC-109`）。
+         * ——再オープンに失敗しても選択を手放さない（`OBL-EJS1H4`）。
          */
         self.device = None;
 
@@ -163,21 +163,21 @@ impl Studio {
     /// 先に FSL の遷移を済ませてしまうと、失敗したときに「選択したのに開けて
     /// いない」半端な状態が残る。 自動復帰（[`SelectionOrigin::Returned`]）は
     /// これに頼っている——失敗しても `Lost` のまま、`self.device` も保つので、
-    /// 次にデバイス一覧が動いたときにまた試せる（`REQ-REC-109`）。
+    /// 次にデバイス一覧が動いたときにまた試せる（`OBL-EJS1H4`）。
     fn open_armed_stream(
         &mut self,
         device: &DeviceId,
         origin: SelectionOrigin,
     ) -> Result<mac::MicrophoneMode> {
         let open = self.opened_mut()?;
-        // 前に決めたチャンネルを引き継ぐ（`TR-REC-06`）。テイクごとに違う経路から
+        // 前に決めたチャンネルを引き継ぐ（`REQ-9FWDSQ`）。テイクごとに違う経路から
         // 録った素材が混ざると、合成したときに音色が揃わない。
         let saved_channel = open
             .writer()?
             .calibration_of(device.as_str())?
             .map_or(0, |c| c.source_channel);
 
-        // セッションは録音条件のスナップショット（`TR-REC-30`）。
+        // セッションは録音条件のスナップショット（`REQ-RJ3JMN`）。
         // ここで失敗しても、呼び出し側の状態はまだ何も変えていない。
         let (cap, consumer) = mac::open(device, 48_000 * RING_SECONDS)?;
         let format = cap.format();
@@ -195,14 +195,14 @@ impl Studio {
             }
             .to_owned(),
             route: "coreaudio-halinput".to_owned(),
-            // 前に選んだチャンネルがあれば引き継ぐ（`TR-REC-06` の「プロジェクトに固定」）。
+            // 前に選んだチャンネルがあれば引き継ぐ（`REQ-9FWDSQ` の「プロジェクトに固定」）。
             source_channel: saved_channel,
-            // キャプチャからマスターまでの変換を残す（`TR-REC-02`）。
+            // キャプチャからマスターまでの変換を残す（`REQ-GV2THK`）。
             // `sample_rate_hz` はネイティブレート。**両方あって初めて、
             // 変換したかどうかが後から分かる。**
             master_rate_hz: i32::try_from(wav::MASTER_RATE_HZ).unwrap_or(0),
             resampler: koeru_audio::resample::IDENTIFIER.to_owned(),
-            // 上流の変換は確かめられない（`TR-REC-02` の [Unknown]）。
+            // 上流の変換は確かめられない（`REQ-GV2THK` の [Unknown]）。
             // ドライバと APO が何をしたかは、アプリからは見えない。
             upstream_conversion: "unknown".to_owned(),
         })?;
@@ -219,12 +219,12 @@ impl Studio {
             self.session.effects_all_disabled()?;
         } else {
             self.session.effects_some_remain()?;
-            // 提示は一度だけ（`TR-REC-12`）。何度も出すと録音の邪魔になる。
+            // 提示は一度だけ（`REQ-8CAXSF`）。何度も出すと録音の邪魔になる。
             self.session.show_prompt_once()?;
         }
         self.session.calibrate_gain()?;
 
-        // アプリが触る前のゲインを覚えておく（`TR-REC-15`）。
+        // アプリが触る前のゲインを覚えておく（`REQ-8MDQTW`）。
         // 終了時にここへ戻す。戻せないと、利用者のマイクの設定を勝手に変えたままになる。
         if self.gain_before.as_ref().is_none_or(|(d, _)| d != device)
             && let Some(g) = mac::read_gain(device)
@@ -239,11 +239,11 @@ impl Studio {
             cap.set_source_channel(usize::try_from(saved_channel).unwrap_or(0));
         }
 
-        // 収録画面に入った時点から止めない（`REQ-REC-102`、`TR-REC-19`）。
+        // 収録画面に入った時点から止めない（`OBL-FF7RYJ`、`REQ-GDEXJ3`）。
         // ここから排出が回り、プリロールが溜まりはじめる。
         cap.arm();
         let pump = Pump::start(consumer, format.sample_rate_hz);
-        // 着脱の見張りも同じ寿命で始める（`TR-REC-04`）。 見張りスレッド
+        // 着脱の見張りも同じ寿命で始める（`REQ-6N8YEM`）。 見張りスレッド
         // （`lib.rs`）がロックを取らずに読める持ち手は、コマンド側
         // （`commands::arm_device`）がここから引いて `AppState` へ渡す。
         let watch = mac::watch(device);
@@ -252,12 +252,12 @@ impl Studio {
         Ok(mode)
     }
 
-    /// 入力が届いているかを確かめる（`TR-REC-17`）。    /// 入力が届いているかを確かめる（`TR-REC-17`）。
+    /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。    /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。
     ///
     /// 権限が無いと macOS は無音を返す。 成否ではなく中身を見る。
     ///
     /// ストリームは開いたまま測る。止めて測ると、そのぶんプリロールが途切れる
-    /// （`TR-REC-19`）。
+    /// （`REQ-GDEXJ3`）。
     #[tracing::instrument(skip(self))]
     pub fn probe_input(&mut self, ms: u64) -> Result<f32> {
         self.require_stream()?;
@@ -277,7 +277,7 @@ impl Studio {
         Ok(peak)
     }
 
-    /// プリロールがどれだけ溜まっているか（ミリ秒、`TR-REC-19`）。
+    /// プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。
     ///
     /// `PREROLL_MS` に足りていなければ、遡れるのはその長さまで。
     #[must_use]
@@ -285,7 +285,7 @@ impl Studio {
         self.pump().map_or(0, Pump::preroll_ms)
     }
 
-    /// 出力がどこへ出ているらしいか（`TR-REC-24`）。
+    /// 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
     ///
     /// これは一次の足切りでしかない。 `TransportType` も `DataSource` も
     /// ドライバの自己申告で、Unknown が正規値として存在する。
@@ -295,7 +295,7 @@ impl Studio {
         mac::default_output_kind()
     }
 
-    /// ガイドを鳴らしながら録って、回り込みを確かめる（`TR-REC-24`）。
+    /// ガイドを鳴らしながら録って、回り込みを確かめる（`REQ-6BHMK8`）。
     ///
     /// 出力経路の判定だけでは足りない。 ヘッドホンと申告していても、
     /// 装着されている保証はない。回り込みは録音側でしか確認できない。
@@ -303,7 +303,7 @@ impl Studio {
     /// これを置かないと、全テイクにガイドが混入した音源が完成に到達しうる。
     ///
     /// 既知の再生信号との相関を取るだけなので、声質の評価を一切含まない
-    /// （`TR-REC-17` と同じ性質の静的な経路検査）。
+    /// （`REQ-FW99Z9` と同じ性質の静的な経路検査）。
     #[tracing::instrument(skip(self))]
     pub fn check_guide_leak(&mut self, midi: i32) -> Result<LeakCheck> {
         self.capture().ok_or_else(no_stream)?;
@@ -346,7 +346,7 @@ impl Studio {
     /// 鳴らしながら録る。回り込みの検査にだけ使う。
     fn play_and_capture(&mut self, played: &[f32], rate: u32) -> Result<Vec<f32>> {
         // 曲が鳴っている最中に検査すると、測るものに混じって歪む
-        // （`DEC-REC-011`）。 単一の出力枠を先に空ける。
+        // （`DEC-7E2BE7`）。 単一の出力枠を先に空ける。
         self.output.stop();
         let pump = self.pump().ok_or_else(no_stream)?;
         pump.begin_probe();
@@ -360,7 +360,7 @@ impl Studio {
         Ok(self.pump().ok_or_else(no_stream)?.end_probe())
     }
 
-    /// 全チャンネルを混ぜる（`TR-REC-06`）。
+    /// 全チャンネルを混ぜる（`REQ-9FWDSQ`）。
     ///
     /// 全チャンネルに有意な信号があるときだけ選べる。
     /// 片側にしか信号が無いのに混ぜると 6dB 損をする。
@@ -386,7 +386,7 @@ impl Studio {
         Ok(())
     }
 
-    /// 保存してある校正と、いまのゲインを突き合わせる（`TR-REC-15`）。
+    /// 保存してある校正と、いまのゲインを突き合わせる（`REQ-8MDQTW`）。
     ///
     /// 勝手に戻さない。 差があることを返すだけで、戻すかどうかは本人が決める。
     #[tracing::instrument(skip(self))]
@@ -409,7 +409,7 @@ impl Studio {
         }
     }
 
-    /// 保存してあるゲインへ戻す（`TR-REC-15`）。本人が選んだときだけ呼ぶ。
+    /// 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。
     #[tracing::instrument(skip(self))]
     pub fn restore_saved_gain(&mut self) -> Result<()> {
         let Some(device) = self.device.clone() else {
@@ -425,7 +425,7 @@ impl Studio {
         Ok(())
     }
 
-    /// 入力レベルを校正する（`TR-REC-14`）。
+    /// 入力レベルを校正する（`REQ-XT9T78`）。
     ///
     /// そのプロジェクトで最も高い音高の全力発声を数秒録って、
     /// ピークが -12〜-6 dBFS に入っていれば校正完了。範囲外なら OS の入力ゲインを動かす。
@@ -433,7 +433,7 @@ impl Studio {
     /// 関門にしない。 収束しなくても収録に進める。3時間の収録の前に、
     /// レベル合わせで止められる方がよほど困る。
     ///
-    /// 収録中は呼ばない（`TR-REC-15`）。
+    /// 収録中は呼ばない（`REQ-8MDQTW`）。
     #[tracing::instrument(skip(self))]
     pub fn calibrate(&mut self, seconds: f64) -> Result<Calibration> {
         if self.recording.is_some() {
@@ -455,7 +455,7 @@ impl Studio {
                 f64::NEG_INFINITY
             };
 
-            // ソフトウェアのボリュームは校正に使えない（`TR-REC-14`）。
+            // ソフトウェアのボリュームは校正に使えない（`REQ-XT9T78`）。
             // 値は読めても動かさない。動かしても A/D の手前は変わらない。
             let gain = control
                 .is_usable()
@@ -470,7 +470,7 @@ impl Studio {
                     attempt += 1;
                 }
                 Outcome::GaveUp { reason } => {
-                    // ここでも収録には進める。 関門にしない（`TR-REC-14`）。
+                    // ここでも収録には進める。 関門にしない（`REQ-XT9T78`）。
                     // `NoControl` のときは自動調整せず、OS 設定での案内を
                     // 画面側が1回だけ出す（結果の `control` から判断できる）。
                     tracing::info!(reason = reason.as_str(), "校正を切り上げる");
@@ -479,7 +479,7 @@ impl Studio {
             }
         };
 
-        // ## モノラル化の元を決める（`TR-REC-06`）
+        // ## モノラル化の元を決める（`REQ-9FWDSQ`）
         //
         // L+R の平均を既定にしない。 片側にしか信号が無いインタフェースは珍しくなく、
         // 平均すると 6dB 損をする。全力発声を録ったいま測るのがいちばん確か。
@@ -534,7 +534,7 @@ impl Studio {
         Ok(self.pump().ok_or_else(no_stream_err)?.take_peak())
     }
 
-    /// 包絡の持ち手（`TR-REC-43`）。状態ロックの外から読むために出す。
+    /// 包絡の持ち手（`REQ-H6C037`）。状態ロックの外から読むために出す。
     ///
     /// マイクを選ぶ前は無い。
     #[must_use]
@@ -542,7 +542,7 @@ impl Studio {
         self.pump().map(Pump::envelope_handle)
     }
 
-    // ## デバイスの消失（`TR-REC-04`, `REQ-REC-109`, `DEC-REC-011`）
+    // ## デバイスの消失（`REQ-6N8YEM`, `OBL-EJS1H4`, `DEC-7E2BE7`）
 
     /// ストリームが要る操作の前提を確かめる。
     ///
@@ -598,18 +598,18 @@ impl Studio {
         Ok(mac::is_alive(id)?)
     }
 
-    /// 選択済みデバイスを見失った（`REQ-REC-109`）。
+    /// 選択済みデバイスを見失った（`OBL-EJS1H4`）。
     ///
     /// 進行中のテイクがあれば、まずストリームを落とす——排出スレッドは
     /// 止められると書きかけを確定させる（[`Self::disarm`] の doc）ので、
     /// このあと台帳の予定と実ファイルの場所が揃う。 そのあと台帳を
     /// `Discarded` で閉じ、確定した WAV を削除する。
     ///
-    /// **これは孤児の自動削除ではない**（`TR-REC-31` が禁じているのは、
+    /// **これは孤児の自動削除ではない**（`REQ-BH5TQ4` が禁じているのは、
     /// 台帳に載っていない確定済み WAV を見て回るときの自動削除）。
     /// ここで消すのは、アプリ自身がこの瞬間に「この予定はもう有効ではない」と
     /// 決めた録音で、台帳の予定は同じ手続きの中で `Discarded` として閉じて
-    /// いる——本人が採るか捨てるかを選ぶ孤児とは別の扱い（`DEC-REC-011`）。
+    /// いる——本人が採るか捨てるかを選ぶ孤児とは別の扱い（`DEC-7E2BE7`）。
     fn on_device_lost(&mut self) {
         tracing::warn!("選択済みデバイスを見失った");
         let active = self.recording.take();
@@ -661,7 +661,7 @@ impl Studio {
         }
     }
 
-    /// 見失っていた同じデバイスが戻った（`REQ-REC-109`）。
+    /// 見失っていた同じデバイスが戻った（`OBL-EJS1H4`）。
     ///
     /// 自動では録音を始めない。 別のデバイスへも自動で切り替えない
     /// ——ここに来るのは同一識別子が生きているときだけ（[`device_transition`]）。

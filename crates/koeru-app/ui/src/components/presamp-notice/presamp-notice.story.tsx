@@ -16,9 +16,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * 戻したことと、書き換えられた中身の行き先を伝える（`DEC-SYN-013`）。
+ * 戻したことと、書き換えられた中身の行き先を伝える（`DEC-99N2X1`）。
  *
- * 置き場所は出さない（`TR-PKG-45`）。 名前だけ。
+ * 置き場所は出さない（`REQ-KW0AR4`）。 名前だけ。
  */
 export const 戻した: Story = {
   beforeEach: () => {

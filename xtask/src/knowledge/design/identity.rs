@@ -24,7 +24,7 @@ const PREFIXES: &[(&str, Kind)] = &[
     ("OBL", Kind::FormalContract),
     ("INV", Kind::FormalContract),
     ("FB", Kind::FormalContract),
-    // FSL の `acceptance`（`DEC-PLT-048`）。
+    // FSL の `acceptance`（`DEC-FDA2XB`）。
     ("ACC", Kind::FormalContract),
 ];
 
@@ -32,7 +32,7 @@ const PREFIXES: &[(&str, Kind)] = &[
 ///
 /// opaque は Crockford Base32（`0-9` と、I・L・O・U を除く `A-Z`）の6文字固定で、本文から
 /// 計算する hash ではない。 作成時に乱数で一度だけ払い出し、衝突を検査し、内容が変わっても
-/// 変わらない（`DEC-PLT-048`）。 払い出すのは `new-id` で、ここが持つのは形の検査だけ。
+/// 変わらない（`DEC-FDA2XB`）。 払い出すのは `new-id` で、ここが持つのは形の検査だけ。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct TargetId {
     kind: Kind,
@@ -58,7 +58,7 @@ impl fmt::Display for TargetId {
 /// 目標の ID として読めなかった理由。 文言は固定で、入力を差し込まない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum IdentityError {
-    /// `<接頭辞>-<opaque>` の形ではない。 今の `DEC-ALL-001` のような、分類を含む形もここ。
+    /// `<接頭辞>-<opaque>` の形ではない。 今の `DEC-E24D4Q` のような、分類を含む形もここ。
     NotTargetForm,
     /// 接頭辞が目標の語彙に無い。
     UnknownPrefix,
@@ -108,7 +108,7 @@ impl FromStr for TargetId {
 /// 内容を見ずに決まる——内容が変わっても ID が変わらないための前提。
 ///
 /// 「内容を直したら ID が変わった」は、この関数では見えない。 2つの版の差分で、git の改名検出
-/// を使い、同じ種類のファイルの改名として出す（`DEC-PLT-048`）。 `Design::changed_identities` が
+/// を使い、同じ種類のファイルの改名として出す（`DEC-FDA2XB`）。 `Design::changed_identities` が
 /// `RepoView::renames_from` の結果を受けて出す。
 pub(crate) fn check_identity(
     expected: Kind,

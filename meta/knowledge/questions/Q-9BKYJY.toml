@@ -1,0 +1,21 @@
+schema = 'question'
+id = 'Q-9BKYJY'
+title = '境界精度が編集の手間を減らす水準に届くかが、実測されていない'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+アライナの精度目標を支える学習済みモデルが存在しない。Julius で実装を進める判断は済んでいるが、
+水準に届くかは実装中に自分の声で測るまで分からない技術リスクとして残っている。
+届かなければ「原音設定を自分でやらずに済む」という確定方針が、単独音でも成立しなくなる。
+その場合に何を製品として出すのかは、技術判断ではなくプロダクト判断になる。
+
+M3 では測らないと決めた（DEC-H54VHF）。**このリスクは消えたのではなく、
+M6 まで検証されないまま持ち越される。** その間、DEC-K43D4C の撤回条件は発火せず、
+5値の導出規約（REQ-PF8FEG、REQ-2QW4Y0、REQ-VHXR91、REQ-6J5W2S、REQ-5AMRFW、REQ-788TAQ、REQ-FVNPF2）を変えたときの回帰も検出できない。
+'''
+how_to_close = '内部評価ハーネス（REQ-FRYQ4R）と手ラベルの参照データを M6 で作り、境界誤差分布と「人間の編集を要するエントリの割合」を測る。参照データの作成者は複数にする。同じ参照データで、確信度4成分の合成の仕方（REQ-K17FQ5）も決める。今の実装は重みを持たない成分の積（koeru_model::confidence）。[Unknown] 積でよい根拠は無く、確認キューの構成の良し悪しも測れない。M3 では作らないと決めた（DEC-H54VHF）ため、この問いは M3 を塞がず M6 を塞ぐ。'
+blocks_profiles = [
+  'PROFILE-M6',
+]
+affects_requirements = ['REQ-20TXB2', 'REQ-V30392', 'REQ-FRYQ4R']
+affects_decisions = ['DEC-K43D4C', 'DEC-H54VHF']

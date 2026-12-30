@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 仕様から試験を作り直す（`DEC-PLT-066`）。 仕様か fslc を変えたら走らせる。
+# 仕様から試験を作り直す（`DEC-3Q4MW2`）。 仕様か fslc を変えたら走らせる。
 #
 #   crates/koeru-conformance/generate.sh           作り直して置き換える
 #   crates/koeru-conformance/generate.sh --check   作り直して、コミットした生成物と比べる

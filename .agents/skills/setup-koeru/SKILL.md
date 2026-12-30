@@ -5,10 +5,10 @@ description: KOERU の開発環境を用意する手順。Nix を第一級の前
 
 # KOERU — 環境を用意する
 
-**開発ツールは `flake.nix` が供給する**（`DEC-PLT-033`）。 rustup も Homebrew も
+**開発ツールは `flake.nix` が供給する**（`DEC-EPMMM5`）。 rustup も Homebrew も
 apt も要らない。何をどの順に走らせるかは `verify-koeru` が持つ。
 
-Node も要らない。 bun が node を兼ねる（`DEC-PLT-060`）。 手元に Node が入っていても、
+Node も要らない。 bun が node を兼ねる（`DEC-E9JE7J`）。 手元に Node が入っていても、
 `bun run` の配下では使われない。
 
 Nix が供給するのは「OS 固有の SDK 以外の開発ツール」。 供給しないものは
@@ -56,9 +56,9 @@ git submodule update --init --recursive
 
 **順序を守る。** `--recurse-submodules` を付けて clone すると、`git-lfs` が
 無い環境では `git-lfs filter-process: command not found` で途中で死ぬ
-（`DEC-ALN-012`）。**一度やった。**
+（`DEC-M49HDJ`）。**一度やった。**
 
-C / C++ とモデルの正本は git のまま（`DEC-PLT-016`、`DEC-ALN-012`）。
+C / C++ とモデルの正本は git のまま（`DEC-NZY5W7`、`DEC-M49HDJ`）。
 flake は `inputs.self.submodules` を立てていない——立てると Kaldi（約123MB）と
 音響モデルまで store へ複製される。
 
@@ -117,13 +117,13 @@ nix develop --command cargo test --workspace --all-features
 
 | | なぜ |
 |---|---|
-| **Windows** | Nix がネイティブに支えない。公式経路の WSL2 は Linux 環境なので、Windows ネイティブの検証にならない。`TR-PLT-01` は Windows を第一級の**対象**としているので、ここは非対称が残る。検証経路は CI の windows ジョブだけ |
+| **Windows** | Nix がネイティブに支えない。公式経路の WSL2 は Linux 環境なので、Windows ネイティブの検証にならない。`REQ-AC7FP7` は Windows を第一級の**対象**としているので、ここは非対称が残る。検証経路は CI の windows ジョブだけ |
 | **Xcode Command Line Tools** | Tauri 自身が macOS 開発で要求する。`koeru-align` が Accelerate にリンクするのも SDK 経由。`xcode-select --install` は別に要る |
-| **Intel Mac（x86_64-darwin）** | nixpkgs 26.11 が対応を打ち切っており、評価そのものが失敗する。`TR-PLT-02` は osx-x64 を配布対象に挙げているので、「配るが開発機としては支えない」非対称になる |
+| **Intel Mac（x86_64-darwin）** | nixpkgs 26.11 が対応を打ち切っており、評価そのものが失敗する。`REQ-12135S` は osx-x64 を配布対象に挙げているので、「配るが開発機としては支えない」非対称になる |
 
 ## nixpkgs の追従
 
-`flake.lock` の更新は Renovate が追い、major 以外は automerge する（`DEC-PLT-033`）。
+`flake.lock` の更新は Renovate が追い、major 以外は automerge する（`DEC-EPMMM5`）。
 **major は PR にならない。** Dependency Dashboard に載るので、そこで着手を決める。
 **落ちた PR は人が直す。** 直せば CI が緑になり、automerge が完走する。
 
@@ -131,7 +131,7 @@ nix develop --command cargo test --workspace --all-features
 `playwright-driver` の版が揃っていないと、入っていないブラウザを探して落ちる。
 CI が両者を突き合わせて落とす。**npm 側を単独で上げない。** Renovate も npm 側の
 PR を出さない。nixpkgs が上がった lock file maintenance の PR の中で、
-`playwright-follow` ワークフローが npm 側を nixpkgs の版に揃える（`DEC-PLT-033`）。
+`playwright-follow` ワークフローが npm 側を nixpkgs の版に揃える（`DEC-EPMMM5`）。
 
 **hash は機械が直す。** `flake.nix` の `fslc`・`fsl-testgen`・bun は SHA-256 で固定しているので、
 版だけが上がると合わなくなる。上流が digest を公開しているので、

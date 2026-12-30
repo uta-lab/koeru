@@ -11,12 +11,12 @@ type Settled = {
 
 type RecorderOptions = {
   /**
-   * 連続収録の1フレーズの長さ（`TR-REC-20`）。
+   * 連続収録の1フレーズの長さ（`REQ-9CQ937`）。
    *
    * ここでは読まない。 読むと、呼び側が既に中断している問い合わせの
    * うしろに並んでしまう——同じ描画の中で `useSuspenseQuery` を2つ通すと、
    * 1つ目で中断した時点で2つ目のフックまで降りないので、順に取りに行く
-   * （`EVID-PLT-001` で実測）。呼び側が `useSuspenseQueries` で束ねて渡す。
+   * （`EVID-M9YWQK` で実測）。呼び側が `useSuspenseQueries` で束ねて渡す。
    */
   advanceMs: number;
   /** テイクが確定した。台帳が変わっているので、一覧は作り直す。 */
@@ -32,7 +32,7 @@ type RecorderOptions = {
    */
   onRetry: () => void;
   /**
-   * 録る前にマイクを開き直す（`TR-REC-03`）。
+   * 録る前にマイクを開き直す（`REQ-4GQKKD`）。
    *
    * 選択の持ち主は Rust 側（`chosen_device`）だが、**起動し直したあとは
    * 選ばれているだけでストリームが開いていない。** 開くのを設定の面まで
@@ -52,18 +52,18 @@ type RecorderOptions = {
    */
   initiallyRecording: boolean;
   /**
-   * 録る枠（`DEC-RCL-018`）。 `null` なら枠を問わず、版全体の録る順から録る。
+   * 録る枠（`DEC-SN979J`）。 `null` なら枠を問わず、版全体の録る順から録る。
    *
    * 次に録る行は Rust が決める。 ここは枠を渡すだけで、行を選ばない。
    */
   subbank?: string | null;
   /**
-   * 録りはじめる前に数える助走（ミリ秒、`TR-REC-23`）と、1拍の長さ。
+   * 録りはじめる前に数える助走（ミリ秒、`REQ-XED0WY`）と、1拍の長さ。
    *
    * どちらかを省くと数えずに録りはじめる。 数えるのは `start_take` の**前**。
    * Rust にテイクを捨てる口が無いので、録りはじめてから数えると、カウント中に
    * 取りやめたものも確定させるしかなくなる。 押した瞬間より前はプリロールが
-   * 遡って拾う（`TR-REC-19`）ので、数えているあいだの音は落ちない。
+   * 遡って拾う（`REQ-GDEXJ3`）ので、数えているあいだの音は落ちない。
    */
   leadInMs?: number | undefined;
   beatMs?: number | undefined;
@@ -73,8 +73,8 @@ type RecorderOptions = {
  * 収録の状態機械。
  *
  * 画面から切り出してあるのは、ここが「押した順」ではなく
- * 「どのテイクの話か」で動くため。 二重確定を避ける札（`TR-REC-42`）と
- * 連続収録のループ（`TR-REC-20`）は、描画とは別の寿命で回っている。
+ * 「どのテイクの話か」で動くため。 二重確定を避ける札（`REQ-F5HF3B`）と
+ * 連続収録のループ（`REQ-9CQ937`）は、描画とは別の寿命で回っている。
  *
  * 状態を1つに畳まないのは、`recording` が描画に要るのに対して
  * `takeSeq` と `arming` は描画に出ないから。 出ないものを state にすると、
@@ -116,7 +116,7 @@ export const useRecorder = ({
    * テイクを確定させている最中か。
    *
    * `finish_take` は解析とアライメントを含むので数秒かかる。 押してから
-   * 何も変わらないと、壊れたと思われる（`TR-SYN-33` と同じ理由）。
+   * 何も変わらないと、壊れたと思われる（`REQ-JB00FB` と同じ理由）。
    * `recording` を下ろしてから結果が返るまでの間を、これで埋める。
    */
   const [settling, setSettling] = useState(false);
@@ -132,7 +132,7 @@ export const useRecorder = ({
   /**
    * いま録っているテイクの番号。
    *
-   * 自動終了と手動終了が同時に走らないための札（`TR-REC-42`）。
+   * 自動終了と手動終了が同時に走らないための札（`REQ-F5HF3B`）。
    * 止めるたびに進めるので、待っている自動終了は自分の番号でなくなる。
    */
   const takeSeq = useRef(0);
@@ -165,7 +165,7 @@ export const useRecorder = ({
   );
 
   /**
-   * 助走を数える（`TR-REC-23`）。 数え切ったら `true`、取りやめたら `false`。
+   * 助走を数える（`REQ-XED0WY`）。 数え切ったら `true`、取りやめたら `false`。
    *
    * 残りは経過時間から出す。 1拍ずつ眠ると、助走が拍の整数倍でないとき
    * （120 BPM で 1250 ms は 2.5 拍）に、数え終わりが助走の長さからずれる。
@@ -208,7 +208,7 @@ export const useRecorder = ({
    * テイクを1つ始める。
    *
    * 番号を1つ進めて返す。 待っている自動終了が、
-   * 自分の番号でなくなったら確定させない——二重に確定させない（`TR-REC-42`）。
+   * 自分の番号でなくなったら確定させない——二重に確定させない（`REQ-F5HF3B`）。
    */
   const beginTake = useCallback(
     async (starter: () => Promise<string>) => {
@@ -216,13 +216,13 @@ export const useRecorder = ({
       // ままになる。ここで弾く。開けなかったときは `null` を返す——
       // 番号を返すと、呼び出し側が「自分が開いたテイク」と取り違えて確定させにいく。
       //
-      // 確定の途中も弾く（`TR-REC-42`）。 `finish_take` は解析とアライメントを
+      // 確定の途中も弾く（`REQ-F5HF3B`）。 `finish_take` は解析とアライメントを
       // 含むので数秒かかり、そのあいだ `arming` は下りている。**押せる的を
       // 出さないだけでは足りない**——`続けて録る` は `settling` を見ていなかった。
       if (arming.current || settlingRef.current) return null;
       arming.current = true;
       try {
-        // 選ばれているマイクを開き直す（`TR-REC-03`）。開いていれば何もしない。
+        // 選ばれているマイクを開き直す（`REQ-4GQKKD`）。開いていれば何もしない。
         await ensureArmed();
         // 直前のテイクを消さない。 録音の途中でも自分の声を聴けることが中核なので、
         // 次を録り始めた瞬間に前のものが画面から消える形にしない。
@@ -249,7 +249,7 @@ export const useRecorder = ({
     try {
       const t = await api.finishTake();
       setTake(t);
-      // 確定のあとで落ちた工程があっても、テイクは保存されている（`DEC-PLT-038`）。
+      // 確定のあとで落ちた工程があっても、テイクは保存されている（`DEC-F4THVT`）。
       // 録り直しを促さない。
       onStatus(
         t.invalidated
@@ -270,9 +270,9 @@ export const useRecorder = ({
   }, [onSettled, onStatus]);
 
   /**
-   * 単発の収録（`TR-REC-42`）。本人が止めるまで録る。
+   * 単発の収録（`REQ-F5HF3B`）。本人が止めるまで録る。
    *
-   * `TR-REC-20` の固定長は連続収録の自動送りの条件であって、
+   * `REQ-9CQ937` の固定長は連続収録の自動送りの条件であって、
    * 単発の終了条件ではない。発話の長さは項目で倍以上違う——
    * 「あ い う え お」と「ん」を同じ長さで切る理由が無い。
    */
@@ -285,9 +285,9 @@ export const useRecorder = ({
   }, [beginTake, busy, countIn, onError, onRetry, subbank]);
 
   /**
-   * 行を指定して録り直す（`TR-REC-21`、`TR-RCL-25`、`TR-ALN-27`）。
+   * 行を指定して録り直す（`REQ-TZ67WK`、`REQ-XZ0PTZ`、`REQ-1ZH3EF`）。
    *
-   * 単発の収録として扱う（`TR-REC-42`）。自動で次へ送らない。
+   * 単発の収録として扱う（`REQ-F5HF3B`）。自動で次へ送らない。
    */
   const retake = useCallback(
     (rowId: string) => {
@@ -308,7 +308,7 @@ export const useRecorder = ({
    *
    * 番号を進めてから確定させる。 進めておかないと、
    * 連続収録で待っている自動終了が、確定済みのテイクをもう一度確定させにいく
-   * ——収録していない状態への確定要求になってエラーが出る（`TR-REC-42`）。
+   * ——収録していない状態への確定要求になってエラーが出る（`REQ-F5HF3B`）。
    */
   const stop = useCallback(() => {
     takeSeq.current += 1;
@@ -354,10 +354,10 @@ export const useRecorder = ({
   }, [subbank]);
 
   /**
-   * 連続収録（`TR-REC-20`）。
+   * 連続収録（`REQ-9CQ937`）。
    *
    * 止めたフレーズは未収録のまま残る。 途中で抜けても、続きから再開できる。
-   * フレーズの間もストリームは止めないので、プリロールは保たれる（`TR-REC-19`）。
+   * フレーズの間もストリームは止めないので、プリロールは保たれる（`REQ-GDEXJ3`）。
    */
   const runContinuous = useCallback(async () => {
     continuing.current = true;
@@ -401,7 +401,7 @@ export const useRecorder = ({
    */
   const pauseContinuous = useCallback(() => {
     continuing.current = false;
-    // 番号を進めて、待っている自動終了を自分のものでなくする（`TR-REC-42`）。
+    // 番号を進めて、待っている自動終了を自分のものでなくする（`REQ-F5HF3B`）。
     takeSeq.current += 1;
   }, []);
 

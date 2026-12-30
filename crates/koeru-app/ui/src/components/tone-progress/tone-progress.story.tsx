@@ -20,10 +20,10 @@ export const 多音階: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    // 足し合わせた1本にしない（`TR-RCL-26`）。音高の数だけ帯が出る。
+    // 足し合わせた1本にしない（`REQ-M5YW6F`）。音高の数だけ帯が出る。
     const meters = canvasElement.querySelectorAll("meter");
     await expect(meters).toHaveLength(3);
-    // 値と範囲を持ち、語も並ぶ（`TR-PLT-29`）。
+    // 値と範囲を持ち、語も並ぶ（`REQ-E65GR8`）。
     await expect(meters[0]?.getAttribute("max")).toBe("312");
     await expect(canvasElement.textContent).toContain("312 / 312 行");
   },

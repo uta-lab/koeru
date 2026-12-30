@@ -1,4 +1,4 @@
-//! 書き出しのファイル入出力（`TR-PKG-52`、`INV-PKG-103`）。
+//! 書き出しのファイル入出力（`REQ-ZPR57G`、`INV-A8G31S`）。
 //!
 //! 方針は `koeru-package`（何を入れ、何と突き合わせるか）、符号化は `koeru-formats`
 //! （WAV と ZIP）が持ち、どちらもファイルを開かない。 ここがファイルを開く側で、
@@ -72,7 +72,7 @@ impl koeru_failure::Failure for ExportError {
 
 type Result<T> = std::result::Result<T, ExportError>;
 
-/// マスター1本のヘッダを読んで、検証が要る事実にする（`TR-PKG-49`）。
+/// マスター1本のヘッダを読んで、検証が要る事実にする（`REQ-PE3VX3`）。
 ///
 /// サンプルは読まない。 画面の状態を引くたびに全テイクを読み直さないため。
 /// ヘッダが宣言した長さにファイルが足りているかまでは見る。
@@ -124,7 +124,7 @@ fn pair(exports: &Path, base_name: &str) -> Written {
 
 /// 仮の名前にある、読み戻しに通った ZIP と UAR。 [`Self::publish`] せずに手放すと消える。
 ///
-/// 書いている途中もこの値が持つので、読み戻しに通らなかったものも残らない（`INV-PKG-103`）。
+/// 書いている途中もこの値が持つので、読み戻しに通らなかったものも残らない（`INV-A8G31S`）。
 /// 片方だけ残すと、中身の違う2つが配られる。
 #[derive(Debug)]
 #[must_use = "手放すと、書いた ZIP と UAR が消える"]
@@ -180,7 +180,7 @@ impl Drop for Staged {
 /// 手放すと消え、よけてあったファイルが元の名前に戻る。
 ///
 /// 記録の無いファイルを残すと、次の回が同じ番号を採って、別の内容が同じ名前で並ぶ
-/// （`TR-PKG-46`）。
+/// （`REQ-WS5XTK`）。
 #[derive(Debug)]
 #[must_use = "手放すと、置いた ZIP と UAR が消える"]
 pub struct Published {
@@ -234,7 +234,7 @@ impl Drop for Published {
     }
 }
 
-/// 仮の名前で ZIP と UAR を書き、どちらも読み戻して確かめる（`TR-PKG-52`, `DEC-PKG-010`）。
+/// 仮の名前で ZIP と UAR を書き、どちらも読み戻して確かめる（`REQ-ZPR57G`, `DEC-7VG621`）。
 ///
 /// # Errors
 ///
@@ -262,7 +262,7 @@ pub fn stage(
     Ok(staged)
 }
 
-/// アーカイブを1つ書く（`TR-PKG-26`, `TR-PKG-27`）。
+/// アーカイブを1つ書く（`REQ-5RFCZX`, `REQ-ZB6SK4`）。
 ///
 /// マスターは取り出すたびに開いて 16 bit へ落とす。 全部を一度に持たない。
 fn write(files: &[PackagedFile], root: &str, install: Option<&[u8]>, dest: &Path) -> Result<()> {
@@ -281,12 +281,12 @@ fn write(files: &[PackagedFile], root: &str, install: Option<&[u8]>, dest: &Path
     Ok(())
 }
 
-/// マスターを開き、配布用の WAV のバイト列にする（`TR-PKG-20`）。
+/// マスターを開き、配布用の WAV のバイト列にする（`REQ-EN4WFF`）。
 ///
 /// マスターは 32 bit float。配布は 16 bit。 レートは `distribution_bytes` が 44100 で
 /// 固定する。
 ///
-/// **ディザを入れる。** `TR-REC-37` が「TPDF ディザ（振幅 1 LSB）のみを適用する」と
+/// **ディザを入れる。** `REQ-BSEF8W` が「TPDF ディザ（振幅 1 LSB）のみを適用する」と
 /// 定めている。切ると、静かなところの量子化誤差が信号と相関して歪みとして聞こえる。
 fn distribution_wav(path: &Path) -> Result<Vec<u8>> {
     let mut file = File::open(path).map_err(|source| WavError::Io { op: "open", source })?;
@@ -294,7 +294,7 @@ fn distribution_wav(path: &Path) -> Result<Vec<u8>> {
     Ok(wav::distribution_bytes(&master.samples, true))
 }
 
-/// 書いたアーカイブを開き直して読み戻す（`TR-PKG-52`）。
+/// 書いたアーカイブを開き直して読み戻す（`REQ-ZPR57G`）。
 fn verify(
     path: &Path,
     files: &[PackagedFile],
@@ -342,7 +342,7 @@ mod tests {
             .collect()
     }
 
-    /// `samples` 点のマスターを覆う周波数表。 検証（`TR-PKG-05`、`TR-PKG-49`）を通る形。
+    /// `samples` 点のマスターを覆う周波数表。 検証（`REQ-BZ2WHV`、`REQ-PE3VX3`）を通る形。
     fn frq_for(samples: usize) -> Vec<u8> {
         let frames = samples.div_ceil(koeru_formats::frq::HOP_SIZE as usize);
         let mut out = Vec::new();
@@ -447,7 +447,7 @@ mod tests {
         assert!(w.zip.is_file());
         assert!(w.uar.is_file());
 
-        // UAR だけが install.txt を持つ（`TR-PKG-09`）。
+        // UAR だけが install.txt を持つ（`REQ-J6VJAN`）。
         let (zip, uar) = (names(&w.zip), names(&w.uar));
         assert!(!zip.contains(&"install.txt".to_owned()));
         assert!(uar.contains(&"install.txt".to_owned()));
@@ -458,7 +458,7 @@ mod tests {
         }
     }
 
-    /// 同じ入力から同じ ZIP が出る（`TR-EDT-41`）。 2回書き出して、どちらもバイト単位で一致する。
+    /// 同じ入力から同じ ZIP が出る（`REQ-E87SAD`）。 2回書き出して、どちらもバイト単位で一致する。
     #[test]
     fn 同じ入力を2回書き出すと_zip_も_uar_もバイト単位で一致する() {
         let d = tmp("golden");
@@ -479,7 +479,7 @@ mod tests {
     }
 
     /// 配布 WAV は、マスターを 16 bit へ落としたものとバイト単位で一致する
-    /// （`TR-PKG-20`、`TR-REC-37`）。 WAV は無圧縮で入るので、ZIP の中にそのまま現れる。
+    /// （`REQ-EN4WFF`、`REQ-BSEF8W`）。 WAV は無圧縮で入るので、ZIP の中にそのまま現れる。
     #[test]
     fn zip_の中の配布_wav_はマスターから作った16ビットそのもの() {
         let d = tmp("bits");
@@ -501,7 +501,7 @@ mod tests {
         }
     }
 
-    /// `INV-PKG-103`。読み戻しに通らないものを残さない。
+    /// `INV-A8G31S`。読み戻しに通らないものを残さない。
     #[test]
     fn 検証に落ちたらファイルを残さない() {
         let d = tmp("discard");
@@ -612,7 +612,7 @@ mod tests {
         assert_eq!(left, ["000001-v1.zip", "000002-v1.uar", "000002-v1.zip"]);
     }
 
-    /// ZIP を移したあとで UAR だけ移せない。 片方だけの回を残さない（`DEC-PKG-010`）。
+    /// ZIP を移したあとで UAR だけ移せない。 片方だけの回を残さない（`DEC-7VG621`）。
     #[test]
     fn 片方しか移せなければ両方とも元に戻る() {
         let d = tmp("half");
@@ -693,7 +693,7 @@ mod tests {
     }
 
     /// 検証が見る事実は、全部読んだときと同じ答えになる。 ヘッダだけにしても、
-    /// 44100 でないマスターを書き出しの手前で止める（`TR-REC-02`）。
+    /// 44100 でないマスターを書き出しの手前で止める（`REQ-GV2THK`）。
     #[test]
     fn 検証はヘッダの事実で_44100_でないマスターを止める() {
         let d = tmp("rate");

@@ -1,6 +1,6 @@
-//! ガイド音と音高提示（`TR-REC-23`, `TR-REC-24`）。
+//! ガイド音と音高提示（`REQ-XED0WY`, `REQ-6BHMK8`）。
 //!
-//! 単独音では既定でガイドを使わない（`TR-REC-23`）。無音の中で1フレーズずつ出す。
+//! 単独音では既定でガイドを使わない（`REQ-XED0WY`）。無音の中で1フレーズずつ出す。
 //! ただし音高は伝える必要があるので、持続音だけを短く鳴らす経路は残る。
 //! 連続音・CVVC・多音階では既定でガイドを使う。
 //!
@@ -9,22 +9,22 @@
 //! 1. 該当音高の持続音 — 何の高さで歌うか
 //! 2. 拍のクリック — どの速さで進むか
 //!
-//! それぞれ独立に音量を設定でき、独立に無音にできる（`TR-REC-23`）。
+//! それぞれ独立に音量を設定でき、独立に無音にできる（`REQ-XED0WY`）。
 //! 片方だけ要る人がいる——音高は分かるが拍が要る人、その逆。
 //!
 //! # 同梱する
 //!
-//! 音源ファイルを外から入手させない（`TR-REC-23`, `TR-PLT-20`）。
+//! 音源ファイルを外から入手させない（`REQ-XED0WY`, `REQ-3WGS3C`）。
 //! ここで合成するので、同梱物はゼロ。
 
 use std::f64::consts::TAU;
 
-/// 既定のテンポ（BPM、`TR-REC-23`）。
+/// 既定のテンポ（BPM、`REQ-XED0WY`）。
 pub const DEFAULT_TEMPO_BPM: f64 = GuideTempo::DEFAULT.0 as f64;
 
-/// ガイドのテンポ（`TR-REC-23`）。 音源ごとに本人が変えられる。
+/// ガイドのテンポ（`REQ-XED0WY`）。 音源ごとに本人が変えられる。
 ///
-/// 範囲・刻み・持つ単位は `DEC-REC-012`。 規則はここにしか置かない。
+/// 範囲・刻み・持つ単位は `DEC-0XVAY6`。 規則はここにしか置かない。
 /// 画面は読みで範囲と刻みを受け取り、数を写さない。
 ///
 /// 作れるのは範囲と刻みに収まる値だけ。 持っていれば、そのまま使える。
@@ -63,13 +63,13 @@ impl Default for GuideTempo {
     }
 }
 
-/// 発声開始までの助走（ミリ秒、`TR-REC-23`）。
+/// 発声開始までの助走（ミリ秒、`REQ-XED0WY`）。
 pub const DEFAULT_LEAD_IN_MS: f64 = 1250.0;
 
 /// フレーズの末尾余白（ミリ秒）。
 pub const DEFAULT_TAIL_MS: f64 = 500.0;
 
-/// ガイドを使わない方式で、次のフレーズへ進むまでの長さ（ミリ秒、`TR-REC-20`）。
+/// ガイドを使わない方式で、次のフレーズへ進むまでの長さ（ミリ秒、`REQ-9CQ937`）。
 ///
 /// 発話の検出結果を条件にしない。 声を認識してから進む形にすると、
 /// 小さい声・かすれた声・咳払いで挙動が変わり、何が起きたか説明できなくなる。
@@ -88,12 +88,12 @@ const CLICK_ACCENT_HZ: f64 = 2400.0;
 /// 持続音の立ち上がり・立ち下がり（ミリ秒）。ぶつっと切らない。
 const FADE_MS: f64 = 25.0;
 
-/// ガイドの作り方（`TR-REC-23`）。
+/// ガイドの作り方（`REQ-XED0WY`）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GuideSpec {
     /// テンポ（BPM）。1モーラ = 1拍。
     pub tempo_bpm: f64,
-    /// このフレーズのモーラ数。録音リストの構造に一致させる（`TR-REC-23`）。
+    /// このフレーズのモーラ数。録音リストの構造に一致させる（`REQ-XED0WY`）。
     pub moras: u32,
     /// 発声開始までの助走（ミリ秒）。
     pub lead_in_ms: f64,
@@ -119,10 +119,10 @@ impl Default for GuideSpec {
 }
 
 impl GuideSpec {
-    /// 録るフレーズのガイド（`TR-REC-23`）。
+    /// 録るフレーズのガイド（`REQ-XED0WY`）。
     ///
     /// テンポだけを音源の設定から取る。 助走はミリ秒のままで、テンポを変えると
-    /// 助走に入る拍の数が変わる（`DEC-REC-012`）。
+    /// 助走に入る拍の数が変わる（`DEC-0XVAY6`）。
     #[must_use]
     pub fn phrase(tempo: GuideTempo, moras: u32) -> Self {
         Self {
@@ -132,7 +132,7 @@ impl GuideSpec {
         }
     }
 
-    /// 多音階の基準音（`TR-REC-25`）。
+    /// 多音階の基準音（`REQ-RBX08S`）。
     ///
     /// > フレーズの収録開始前に対象音高の基準音を必ず鳴らす
     /// > （既定 1000 ms、正弦波またはガイド音源の該当音階ファイル）
@@ -154,7 +154,7 @@ impl GuideSpec {
         }
     }
 
-    /// 単独音の音高提示（`TR-REC-23`）。
+    /// 単独音の音高提示（`REQ-XED0WY`）。
     ///
     /// ガイドは使わないが、音高は伝える。 持続音だけを、助走なしで短く。
     #[must_use]
@@ -176,7 +176,7 @@ impl GuideSpec {
 
     /// フレーズ全体の長さ（ミリ秒）。
     ///
-    /// 助走 + モーラ数×拍長 + 末尾余白（`TR-REC-23`）。
+    /// 助走 + モーラ数×拍長 + 末尾余白（`REQ-XED0WY`）。
     #[must_use]
     pub fn total_ms(&self) -> f64 {
         self.lead_in_ms + f64::from(self.moras) * self.beat_ms() + self.tail_ms
@@ -195,10 +195,10 @@ impl GuideSpec {
     }
 }
 
-/// 多音階の基準音の長さ（ミリ秒、`TR-REC-25`）。
+/// 多音階の基準音の長さ（ミリ秒、`REQ-RBX08S`）。
 pub const TONE_REFERENCE_MS: f64 = 1000.0;
 
-/// 次のフレーズへ進むまでの長さ（`TR-REC-20`）。
+/// 次のフレーズへ進むまでの長さ（`REQ-9CQ937`）。
 ///
 /// ガイドを使うならガイド1フレーズぶん、使わないなら固定長。
 /// どちらも発話の検出には依らない。
@@ -384,7 +384,7 @@ mod tests {
         assert_eq!(y.len(), want);
     }
 
-    /// 2成分を独立に無音にできる（`TR-REC-23`）。
+    /// 2成分を独立に無音にできる（`REQ-XED0WY`）。
     #[test]
     fn 成分ごとに無音にできる() {
         let base = GuideSpec {
@@ -479,7 +479,7 @@ mod tests {
         assert!(peak(&y) <= 1.0);
     }
 
-    /// 単独音はガイドを使わず、音高だけ伝える（`TR-REC-23`）。
+    /// 単独音はガイドを使わず、音高だけ伝える（`REQ-XED0WY`）。
     #[test]
     fn 単独音の音高提示はクリックも助走も無い() {
         let s = GuideSpec::pitch_reference();
@@ -505,7 +505,7 @@ mod tests {
         assert!((midi_to_hz(69) - 440.0).abs() < 1e-9);
         assert!((midi_to_hz(57) - 220.0).abs() < 1e-9);
     }
-    /// 発話の検出結果を条件にしない（`TR-REC-20`）。
+    /// 発話の検出結果を条件にしない（`REQ-9CQ937`）。
     #[test]
     fn 次へ進む長さは固定かガイド1フレーズ分() {
         assert!((advance_ms(None) - AUTO_ADVANCE_MS).abs() < f64::EPSILON);
@@ -545,7 +545,7 @@ mod tempo_tests {
         }
     }
 
-    /// 既定は 120 BPM のまま（`TR-REC-23`）。
+    /// 既定は 120 BPM のまま（`REQ-XED0WY`）。
     #[test]
     fn 既定は_120_bpm() {
         assert_eq!(GuideTempo::default().bpm(), 120);
@@ -555,7 +555,7 @@ mod tempo_tests {
         assert!((spec.beat_ms() - GuideSpec::default().beat_ms()).abs() < 1e-9);
     }
 
-    /// 範囲と刻みに乗らない値は作れない（`DEC-REC-012`）。
+    /// 範囲と刻みに乗らない値は作れない（`DEC-0XVAY6`）。
     #[test]
     fn 範囲と刻みの外は作れない() {
         for bpm in [
@@ -578,7 +578,7 @@ mod tempo_tests {
         assert!(GuideTempo::new(i32::from(GuideTempo::DEFAULT.bpm())).is_some());
     }
 
-    /// テンポを変えると、ガイドの拍がその間隔で鳴る（`TR-REC-23`）。
+    /// テンポを変えると、ガイドの拍がその間隔で鳴る（`REQ-XED0WY`）。
     #[test]
     fn テンポを変えるとクリックの間隔がその拍長になる() {
         let rate = 44_100;
@@ -606,7 +606,7 @@ mod tempo_tests {
         }
     }
 
-    /// 助走はミリ秒のまま。 テンポを変えても発声の位置は動かない（`DEC-REC-012`）。
+    /// 助走はミリ秒のまま。 テンポを変えても発声の位置は動かない（`DEC-0XVAY6`）。
     #[test]
     fn テンポを変えても助走の長さは変わらない() {
         let slow = GuideSpec::phrase(GuideTempo::new(60).expect("範囲の中"), 8);
@@ -621,7 +621,7 @@ mod tempo_tests {
 mod tone_reference_tests {
     use super::*;
 
-    /// 基準音は既定 1000 ms（`TR-REC-25`）。
+    /// 基準音は既定 1000 ms（`REQ-RBX08S`）。
     #[test]
     fn 基準音は一秒() {
         let s = GuideSpec::tone_reference();
@@ -633,7 +633,7 @@ mod tone_reference_tests {
         assert!((s.voice_start_ms() - 0.0).abs() < 1e-9, "助走を挟まない");
     }
 
-    /// 音高だけを伝える。拍は鳴らさない（`TR-REC-25`）。
+    /// 音高だけを伝える。拍は鳴らさない（`REQ-RBX08S`）。
     #[test]
     fn 基準音はクリックを鳴らさない() {
         let s = GuideSpec::tone_reference();
@@ -642,7 +642,7 @@ mod tone_reference_tests {
         assert!(!s.is_silent());
     }
 
-    /// 対象音高で鳴る。内部表現は MIDI（`TR-REC-25`）。
+    /// 対象音高で鳴る。内部表現は MIDI（`REQ-RBX08S`）。
     #[test]
     fn 対象音高で鳴る() {
         let s = GuideSpec::tone_reference();
@@ -657,7 +657,7 @@ mod tone_reference_tests {
             );
             assert!(pcm.iter().any(|x| x.abs() > 0.01), "{midi} が無音");
         }
-        // A4 = 440Hz（`TR-REC-25` の MIDI 表現）。
+        // A4 = 440Hz（`REQ-RBX08S` の MIDI 表現）。
         assert!((midi_to_hz(69) - 440.0).abs() < 1e-9);
     }
 }

@@ -46,7 +46,7 @@ unimplemented = "warn"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2.0.27"
-# 画面へ渡す型と、コマンドの呼び出し口を TS へ書き出す（`DEC-PLT-019`）。
+# 画面へ渡す型と、コマンドの呼び出し口を TS へ書き出す（`DEC-91E294`）。
 # rc が取れていないが、これは上流の版付けの都合で、更新は続いている。
 specta = "=2.0.0-rc.29"
 specta-typescript = "0.0.16"
@@ -54,7 +54,7 @@ tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json", "time"] }
 
-# macOS の AVFoundation。マイクモード検知（TR-REC-11）とマイク権限（TR-PLT-18）だけに使う。
+# macOS の AVFoundation。マイクモード検知（REQ-6TJV2S）とマイク権限（REQ-86XPJ4）だけに使う。
 # CoreAudio の HAL は素の C API なので自前で束縛しており、ここは Objective-C なので届かない。
 # [Risk] 個人のリポジトリ（madsmtm）。ただし Tauri が既に objc2 を引いている。
 objc2 = "0.6.5"
@@ -69,36 +69,36 @@ block2 = "0.6.2"
 
 # WORLD（同梱の C++）をビルドする。cc は rust-lang org。
 # `parallel` は Cargo の jobserver から枠を借りて並列にコンパイルする（jobserver も rust-lang org）。
-# 3 コアで Kaldi が 136 秒から 40 秒になり、アーカイブの並びも中身も変わらない（`TR-ALN-29`）。
+# 3 コアで Kaldi が 136 秒から 40 秒になり、アーカイブの並びも中身も変わらない（`REQ-75FAYQ`）。
 cc = { version = "1.16.0", features = ["parallel"] }
 
 # プロジェクトの永続化。SQLite を bundled で同梱し、OS の libsqlite3 に依存しない
-# （TR-PLT-20 のオフライン完結、TR-PLT-07 の外部インストール禁止）。
+# （REQ-3WGS3C のオフライン完結、REQ-4VGVSG の外部インストール禁止）。
 # diesel-rs は Organization、Apache-2.0。
 diesel = { version = "2.4.1", default-features = false, features = [
   "sqlite",
   "returning_clauses_for_sqlite_3_35",
-  # 既定は1表 16 列まで。`oto_values` が確信度の4成分（TR-ALN-24）で超える。
+  # 既定は1表 16 列まで。`oto_values` が確信度の4成分（REQ-K17FQ5）で超える。
   # 成分を別表へ逃がすと、エントリを引くたびに外部結合が1本増える。
   "32-column-tables",
 ] }
 diesel_migrations = { version = "2.4.0", default-features = false, features = ["sqlite"] }
 libsqlite3-sys = { version = "0.40.0", features = ["bundled"] }
 
-# プロジェクトディレクトリ名（TR-PKG-37）。uuid-rs は Organization、Apache-2.0/MIT。
+# プロジェクトディレクトリ名（REQ-KBGD0X）。uuid-rs は Organization、Apache-2.0/MIT。
 uuid = { version = "1.30.0", default-features = false, features = ["v4", "std"] }
-# manifest（TR-PKG-37）の読み書き。toml-rs は Organization。
+# manifest（REQ-KBGD0X）の読み書き。toml-rs は Organization。
 # serde を要さず、コメントを保存したまま往復できるので選んだ。
 # manifest は「人が見て中身が判別できる」ために置くもので、コメントが消えると意味が薄れる。
 toml_edit = { version = "0.25.22", default-features = false, features = ["parse", "display"] }
-# 書き出した oto.ini の内容ハッシュ（TR-PKG-44, TR-PKG-48）。RustCrypto は Organization。
+# 書き出した oto.ini の内容ハッシュ（REQ-DVG4ZR, REQ-KDPNQ7）。RustCrypto は Organization。
 sha2 = "0.11.3"
-# ライブラリ書き出し（TR-PKG-47）と配布パッケージ（M4）。
+# ライブラリ書き出し（REQ-7HGJNY）と配布パッケージ（M4）。
 # zip-rs は Organization、MIT、活発。deflate だけに絞り、
 # bzip2 / lzma / zstd / AES は引かない（配布 ZIP は UTAU が読める必要がある）。
 zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
-# 音源アイコンの元画像を読み、100×100 の BMP へ縮める（TR-PKG-07, DEC-PKG-012）。
+# 音源アイコンの元画像を読み、100×100 の BMP へ縮める（REQ-350GRR, DEC-Y97RRD）。
 # image-rs は Organization。読むのは png / jpeg、書くのは bmp だけに絞る。
 image = { version = "0.25.10", default-features = false, features = [
   "png",
@@ -106,16 +106,16 @@ image = { version = "0.25.10", default-features = false, features = [
   "bmp",
 ] }
 
-# CP932（TR-PLT-08, TR-PKG-48）。Firefox の符号化層そのもので Gecko に vendored されている。
-# リポジトリは個人アカウント（hsivonen）だが、実質の保守主体は Mozilla（DEC-PLT-013）。
+# CP932（REQ-26D5TW, REQ-KDPNQ7）。Firefox の符号化層そのもので Gecko に vendored されている。
+# リポジトリは個人アカウント（hsivonen）だが、実質の保守主体は Mozilla（DEC-GAY6PX）。
 encoding_rs = "0.8.44"
-# NFC 正規化（TR-PKG-48）。macOS が NFD で返すファイル名を揃える。unicode-rs は Organization。
+# NFC 正規化（REQ-KDPNQ7）。macOS が NFD で返すファイル名を揃える。unicode-rs は Organization。
 unicode-normalization = "0.1.26"
-# USTX を読む（TR-RCL-12、DEC-RCL-012）。USTX は YAML で、自前では読まない。
+# USTX を読む（REQ-HY9FJS、DEC-A57FF2）。USTX は YAML で、自前では読まない。
 # The YAML Organization（github.com/yaml）が持つ。serde_yaml の後継。
 # **読む本体は推移依存の libyaml-rs で、c2rust が吐いた unsafe の塊。**
 # 素性の分からない unsafe ではない（serde_yaml が長年使っていた
-# unsafe-libyaml の移管先）が、承知で通している。DEC-RCL-012 に理由を書いた。
+# unsafe-libyaml の移管先）が、承知で通している。DEC-A57FF2 に理由を書いた。
 yaml_serde = "0.10.7"
 
 # `cargo xtask` の組み方。 release より速く組めるよう dev を継ぎ、`target/xtask/` に出す。

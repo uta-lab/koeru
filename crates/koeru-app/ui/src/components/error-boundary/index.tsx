@@ -52,7 +52,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <main className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center p-8">
         {/*
-          `role="alert"` にする（`TR-PLT-29`）。 常設の読み上げ領域は
+          `role="alert"` にする（`REQ-E65GR8`）。 常設の読み上げ領域は
           `aria-live="polite"` なので、割り込んでまでは読まれない。
           画面が丸ごと入れ替わったことは、待たせずに伝える。
         */}

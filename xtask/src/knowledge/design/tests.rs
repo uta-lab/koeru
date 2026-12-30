@@ -419,7 +419,7 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
     assert!(
         matches!(budget.meaning(), Meaning::Decomposed(parts) if parts.contains(&Part::View("budget")))
     );
-    // 台帳は DEC と EVID だけに分かれ、部品の inventory は作らない（`DEC-PLT-049`）。
+    // 台帳は DEC と EVID だけに分かれ、部品の inventory は作らない（`DEC-3E0Q1W`）。
     let component = design.object(&id("CMP-fix-001")).expect("在る");
     assert!(matches!(
         component.meaning(),
@@ -1145,7 +1145,7 @@ fn formalized_as_values(entries: &[Entry]) -> usize {
         .sum()
 }
 
-// ## 決まった写し方（`DEC-PLT-048`）
+// ## 決まった写し方（`DEC-FDA2XB`）
 
 /// 目標の schema を node の種類として登録し、目標の欄を relation の規則にする。
 #[test]

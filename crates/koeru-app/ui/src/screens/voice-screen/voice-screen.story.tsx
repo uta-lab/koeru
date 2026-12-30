@@ -134,19 +134,19 @@ const 台帳 = () => {
   });
   mocked(api.voiceState).mockResolvedValue(voice);
   mocked(api.rowsWithTakes).mockResolvedValue(rows);
-  // 歌いたいところを選ぶ（`TR-RCL-12`）。
+  // 歌いたいところを選ぶ（`REQ-HY9FJS`）。
   mocked(api.songNotes).mockResolvedValue([
     { lyric: "さ", tone: "A4", ticks: 480 },
     { lyric: "く", tone: "A4", ticks: 480 },
     { lyric: "ら", tone: "B4", ticks: 960 },
   ]);
-  // 録る順（`TR-SYN-19`）。曲バンク優先から始まる。
+  // 録る順（`REQ-H7KYYF`）。曲バンク優先から始まる。
   mocked(api.recordingOrder).mockResolvedValue({
     mode: "SongBankFirst",
     row_ids: rows.map((r) => r.row_id),
   });
   mocked(api.songStatus).mockResolvedValue(songs);
-  // 曲バンクを組み替える一覧（`TR-RCL-12`）。外した曲も並ぶ。
+  // 曲バンクを組み替える一覧（`REQ-HY9FJS`）。外した曲も並ぶ。
   mocked(api.allSongs).mockResolvedValue([
     { id: "s1", title: "かえるの合唱", notes: 24, in_bank: true, license: "パブリックドメイン" },
     {
@@ -157,7 +157,7 @@ const 台帳 = () => {
       license: "不明（配布物には含めない）",
     },
   ]);
-  // 確認キュー（`TR-ALN-25`）。既定は「見るものが無い」。
+  // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
   mocked(api.reviewSummary).mockResolvedValue({
     mode: "individual",
     pending: 0,
@@ -178,7 +178,7 @@ const 台帳 = () => {
   mocked(api.modelNotice).mockResolvedValue("# 同梱しているモデルと辞書\n");
 
   mocked(api.listDevices).mockResolvedValue([{ id: "builtin", name: "MacBook Pro のマイク" }]);
-  // まだ一度も選んでいない音源（`TR-REC-03`）。「録る」は押せない姿で出る。
+  // まだ一度も選んでいない音源（`REQ-4GQKKD`）。「録る」は押せない姿で出る。
   mocked(api.chosenDevice).mockResolvedValue({ id: null, armed: false, recording: false });
   mocked(api.autoAdvanceMs).mockResolvedValue(3000);
   mocked(api.pendingWork).mockResolvedValue(0);
@@ -199,10 +199,10 @@ type Story = StoryObj<typeof meta>;
 export const 音: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
   play: async ({ canvasElement }) => {
-    // 進み具合と歌える曲を、どちらも隠さない（`TR-RCL-19`）。
+    // 進み具合と歌える曲を、どちらも隠さない（`REQ-TX88WX`）。
     await waitFor(() => expect(canvasElement.textContent).toContain("102 音"));
     await expect(canvasElement.textContent).toContain("曲が歌える");
-    // 準備は設定の面にある。収録の面に残すのは1行だけ（`DEC-PLT-024`）。
+    // 準備は設定の面にある。収録の面に残すのは1行だけ（`DEC-M2SG2E`）。
     await expect(canvasElement.textContent).not.toContain("入力レベル");
   },
 };
@@ -265,7 +265,7 @@ export const 収録中に開き直した: Story = {
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("止める"));
-    // 収録中に「録る」を出さない（`TR-REC-42`）。
+    // 収録中に「録る」を出さない（`REQ-F5HF3B`）。
     await expect(canvasElement.textContent).not.toContain("「録る」は止めるまで");
   },
 };

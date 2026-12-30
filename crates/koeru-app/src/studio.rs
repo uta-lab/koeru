@@ -6,12 +6,12 @@
 //!
 //! 1. デバイスを選び、ストリームを開く（`recording-input.fsl` の手順どおり）
 //! 2. 行を1つ録る（`.wav.part` → fsync → rename → DB コミット）
-//! 3. 録音停止時に解析を確定させ、`.frq` を書く（`TR-PKG-05`）
+//! 3. 録音停止時に解析を確定させ、`.frq` を書く（`REQ-BZ2WHV`）
 //! 4. 境界を見つけて oto の5値を導く
 //! 5. 目標音高で合成して鳴らす
 //!
 //! 3 と 4 を録音停止の直後に済ませるのが要点。 後回しにすると、
-//! 試唱のたびに WAV を読み直すことになる（`TR-PKG-42`）。
+//! 試唱のたびに WAV を読み直すことになる（`REQ-NM3H6P`）。
 //!
 //! ## 時間軸
 //!
@@ -78,12 +78,12 @@ pub const DEFAULT_TONE_MIDI: i32 = 57;
 /// 試唱の前処理をまとめる鍵（`OverflowPolicy::Coalesce`）。 待っている前処理は1つだけ。
 const PRERENDER_KEY: &str = "prerender_songs";
 
-/// これだけ測るまで、レイテンシの目標に収まっているかを言わない（`TR-SYN-33`）。
+/// これだけ測るまで、レイテンシの目標に収まっているかを言わない（`REQ-JB00FB`）。
 ///
 /// 3回では中央値も p95 も意味が無い。
 const LATENCY_MIN_SAMPLES: usize = 10;
 
-/// 段を持ち回すテイクの数（`TR-PLT-04`）。
+/// 段を持ち回すテイクの数（`REQ-BV92MN`）。
 ///
 /// 上限を置く。 3時間ぶんの段を全部持つとメモリが尽きる。
 const MIPMAP_CACHE: usize = 8;
@@ -96,25 +96,25 @@ const RING_SECONDS: usize = 8;
 /// 見失っていたデバイスが戻ったあとの、入力生死の再確認にかける時間（ミリ秒）。
 ///
 /// 画面が使っている既定値と揃える（`ui/src/lib/levels.ts` の `PROBE_MS`）。
-/// 自動では録音を始めない（`REQ-REC-109`）ので、ここは「つながっているか」を
+/// 自動では録音を始めない（`OBL-EJS1H4`）ので、ここは「つながっているか」を
 /// もう一度確かめるだけ。
 const DEVICE_RETURN_PROBE_MS: u64 = 400;
 
-/// 主因ラベルを出しはじめる成分の値（`TR-ALN-26` (3)）。
+/// 主因ラベルを出しはじめる成分の値（`REQ-2MGP75` (3)）。
 ///
 /// 自動確定と確認キューの切り分けには使わない。 そちらは合計所要時間の上限が
-/// 決める（`TR-ALN-25` の「確信度の閾値は絶対値で固定せず、確認キューの運用で切る」）。
+/// 決める（`REQ-585TAP` の「確信度の閾値は絶対値で固定せず、確認キューの運用で切る」）。
 /// ここが決めるのは「どの成分を主因として名指すか」だけで、
 /// 何件が確認に回るかには効かない。
 const CAUSE_THRESHOLD: f64 = 0.5;
 
-/// 分岐不一致の主因（`TR-ALN-16`, `DEC-ALN-018`）。 送信してよい固定文字列。
+/// 分岐不一致の主因（`REQ-6J5W2S`, `DEC-TBV1Q1`）。 送信してよい固定文字列。
 ///
 /// 確信度の成分より先に名指す。 キューの先頭に並べた理由がこれなので
 /// （`ReviewQueue::queued`）、成分の主因を出すと並べた理由と食い違う。
 const BRANCH_MISMATCH_CAUSE: &str = "branch.mismatch";
 
-/// 取り込めない曲の理由（`importing::Diagnostic`）を、画面へ出す失敗に写す（`TR-RCL-12`）。
+/// 取り込めない曲の理由（`importing::Diagnostic`）を、画面へ出す失敗に写す（`REQ-HY9FJS`）。
 /// 取り込みと下見が同じものを通る。 何を取り込んでよいかは `koeru_runtime::importing` が決める。
 ///
 /// 伝えるのは何番目の音符かだけ。 歌詞そのものは載せない——この失敗は
@@ -237,25 +237,25 @@ fn unknown_take() -> AppError {
     koeru_core::db::LedgerError::UnknownTake.into()
 }
 
-/// 確認の進み具合（`TR-ALN-25`, `TR-ALN-28`）。
+/// 確認の進み具合（`REQ-585TAP`, `REQ-V30392`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReviewSummary {
     /// `align-review.fsl` の `ReviewMode`。
     pub mode: String,
     /// 確認待ちの件数。
     pub pending: usize,
-    /// 検証で止まっている件数（`TR-ALN-20`）。
+    /// 検証で止まっている件数（`REQ-JM8TNV`）。
     pub blocked: usize,
     /// 確認にかかる見積もりの合計（秒）。
     pub estimated_seconds: u64,
-    /// 上限（秒）。`DEC-ALN-003` の合計5分。
+    /// 上限（秒）。`DEC-KQJG7M` の合計5分。
     pub budget_seconds: u64,
-    /// 上限を超えているか。超えていなければ個別確認をやめられない（`INV-ALN-004`）。
+    /// 上限を超えているか。超えていなければ個別確認をやめられない（`INV-PA4P17`）。
     pub exceeds_budget: bool,
     /// 切り出しが1つも取れていない行の数。
     ///
     /// キューには現れない。 エントリが無いので、確認の対象にすらならない
-    /// ——それでも書き出しは止める（`INV-ALN-003` の趣旨）。
+    /// ——それでも書き出しは止める（`INV-4Q5G7H` の趣旨）。
     pub missing: usize,
     /// WAV をまたいで重なっているエイリアスの数。
     ///
@@ -271,41 +271,41 @@ pub struct ReviewSummary {
     /// いま書き出してよいか。
     ///
     /// **画面がここを見る。** 件数から組み立て直させない——関門の条件は
-    /// `ReviewQueue::may_export` が持っていて（`INV-ALN-003`）、
+    /// `ReviewQueue::may_export` が持っていて（`INV-4Q5G7H`）、
     /// 同じ規則を画面にも書くと片方だけが古くなる。
     pub may_export: bool,
-    /// 確認を飛ばせる経路を必ず出す方式か（`TR-ALN-28`）。
+    /// 確認を飛ばせる経路を必ず出す方式か（`REQ-V30392`）。
     pub allows_skipping: bool,
     /// その方式の到達水準。
     pub reach: String,
     pub exported: bool,
 }
 
-/// 確認キューの1件（`TR-ALN-26`）。
+/// 確認キューの1件（`REQ-2MGP75`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReviewItem {
     /// このエントリを指す鍵（`crate::review::EntryKey`）。
     ///
     /// 画面はこれをそのまま返す。 **エイリアスでは指せない**——多音階は
-    /// 同じ綴りを音高の数だけ持つ（`TR-ALN-22`）。
+    /// 同じ綴りを音高の数だけ持つ（`REQ-7PAXA8`）。
     pub key: String,
-    /// 対象のエイリアス（`TR-ALN-26` (1)）。画面に出す名前。
+    /// 対象のエイリアス（`REQ-2MGP75` (1)）。画面に出す名前。
     pub alias: String,
-    /// そのエイリアスを録った行。一覧の絞り込みに要る（`DEC-PLT-024`）。
+    /// そのエイリアスを録った行。一覧の絞り込みに要る（`DEC-M2SG2E`）。
     pub row_id: String,
-    /// 自動推定した5値（`TR-ALN-26` (2)）。
+    /// 自動推定した5値（`REQ-2MGP75` (2)）。
     pub oto: Oto,
-    /// 低確信度の主因（`TR-ALN-26` (3)）。内訳を持たなければ `None`。
+    /// 低確信度の主因（`REQ-2MGP75` (3)）。内訳を持たなければ `None`。
     pub cause: Option<String>,
     pub confidence: f64,
     pub state: String,
-    /// 値ごとの固定（`TR-ALN-30`）。並びは `Slot::ALL` と同じ。
+    /// 値ごとの固定（`REQ-SPXC84`）。並びは `Slot::ALL` と同じ。
     pub pinned: [bool; 5],
 }
 
 /// 開いているプロジェクト。
 ///
-/// 台帳の書き手は [`ProjectRuntime`] が持つ（`DEC-PLT-034`、`DEC-PLT-044`）。
+/// 台帳の書き手は [`ProjectRuntime`] が持つ（`DEC-PN82FW`、`DEC-J1GMM7`）。
 /// ここが持つのは書き手の側の状態——確認キュー・綴りの表・収録セッション——と、
 /// **プロジェクトの寿命を持つ写し**（[`ProjectCaches`]）。 `Open` が捨てられれば
 /// 写しも一緒に捨てられるので、別のプロジェクトへ移っても前のものが残らない。
@@ -321,20 +321,20 @@ struct Open {
     /// `runtime.lease_expired` で拾える。
     lease: ProjectLease,
     session_id: i32,
-    /// エイリアスの綴りの表（`TR-SYN-36`, `DEC-SYN-010`）。
+    /// エイリアスの綴りの表（`REQ-7JKQW6`, `DEC-34S7W5`）。
     ///
-    /// 台帳の写しから組む（`DEC-SYN-013`）。 作るときに選んだ表で、あとから変わらない。
+    /// 台帳の写しから組む（`DEC-99N2X1`）。 作るときに選んだ表で、あとから変わらない。
     /// 録音リストの生成・カバレッジ判定・試唱・書き出しが、**全部ここを通る**
     /// ——片方だけが差し替わると、歌える判定と実際に鳴る音がずれる。
     rules: koeru_core::presamp::Rules,
-    /// 確認キュー（`TR-ALN-25`、`align-review.fsl`）。
+    /// 確認キュー（`REQ-585TAP`、`align-review.fsl`）。
     ///
     /// 開いている間だけ持つ写し。 正本は台帳で、ここは遷移の可否を判定する係
     /// （`crate::review`）。
     review: ReviewQueue,
     /// エイリアス → そのエントリを持つ採用テイク。書き戻す先。
     review_takes: HashMap<String, i32>,
-    /// 開いたときに書き換えられていた `presamp.ini` を残したファイル名（`DEC-SYN-013`）。
+    /// 開いたときに書き換えられていた `presamp.ini` を残したファイル名（`DEC-99N2X1`）。
     ///
     /// 本人が閉じるまで持つ。 画面は経路を移るたびに開き直すが、同じ音源なら
     /// ここを通らないので、1度きりの応答で返すと移った先で消える。
@@ -372,16 +372,16 @@ impl Open {
 /// 波形の段が、B のテイク N の波形として返った。
 #[derive(Debug)]
 struct ProjectCaches {
-    /// フレーズ単位の合成結果（`TR-SYN-02`, `TR-SYN-25`）。
+    /// フレーズ単位の合成結果（`REQ-0QA9JC`, `REQ-S2YZD7`）。
     ///
     /// 素材が変われば鍵が変わるので、同じプロジェクトの中では明示的に捨てなくても
-    /// 古い結果は使われない（`TR-SYN-26`）。 プロジェクトが変われば、ここごと捨てる。
+    /// 古い結果は使われない（`REQ-5KJJ6R`）。 プロジェクトが変われば、ここごと捨てる。
     song_cache: Arc<Mutex<PhraseCache>>,
-    /// 集めた F0 系列。話者音域を見るため（`TR-SYN-22`）。
+    /// 集めた F0 系列。話者音域を見るため（`REQ-KVA8A7`）。
     observed_f0: Vec<Vec<f64>>,
     /// 話者音域から決めた探索下限。まだ分からなければ `None`。
     f0_floor: Option<f64>,
-    /// テイクごとの波形の段（`TR-PLT-04`）。上限を置いて持ち回す。
+    /// テイクごとの波形の段（`REQ-BV92MN`）。上限を置いて持ち回す。
     mipmaps: HashMap<i32, (Arc<waveform::Mipmap>, u32)>,
 }
 
@@ -396,16 +396,16 @@ impl ProjectCaches {
     }
 }
 
-/// 録音している1回。 台帳の予定と同じ識別子を持つ（`DEC-REC-010`）。
+/// 録音している1回。 台帳の予定と同じ識別子を持つ（`DEC-D5XY1C`）。
 #[derive(Debug, Clone)]
 struct ActiveCapture {
     row_id: String,
     capture: CaptureId,
-    /// このテイクの基準（`TR-REC-07`）。`Studio::xrun_baseline` を置き換える（T06c）。
+    /// このテイクの基準（`REQ-H70YXC`）。`Studio::xrun_baseline` を置き換える（T06c）。
     guard: TakeGuard,
 }
 
-/// 録音を確定する要求の結果（`DEC-PLT-035`、`DEC-PLT-038`）。
+/// 録音を確定する要求の結果（`DEC-NWRM7M`、`DEC-F4THVT`）。
 #[derive(Debug)]
 pub enum Finish {
     /// この要求でテイクを確定した。
@@ -416,7 +416,7 @@ pub enum Finish {
     /// 確定せずに答えた。 送り直し・識別子の使い回し・もう閉じた録音で、テイクは増えていない。
     Answered(Answer),
     /// 落ちたあとに残った録音（孤児・書きかけ）。 本人が採るか捨てるまで確定しない
-    /// （`TR-REC-28`）。
+    /// （`REQ-SBRJ8T`）。
     RecoveryRequired,
 }
 
@@ -435,18 +435,18 @@ pub struct TakeResult {
     pub oto: Option<Oto>,
     /// 境界の確信度。
     pub confidence: Option<f64>,
-    /// タイムスタンプが飛んだ回数（`TR-REC-07`）。
+    /// タイムスタンプが飛んだ回数（`REQ-H70YXC`）。
     pub discontinuities: usize,
-    /// リングが満杯で捨てたサンプル数（`TR-REC-07`）。
+    /// リングが満杯で捨てたサンプル数（`REQ-H70YXC`）。
     pub dropped: usize,
-    /// レンダの失敗回数（`TR-REC-07`）。
+    /// レンダの失敗回数（`REQ-H70YXC`）。
     pub render_errors: usize,
     /// 取りこぼし・不連続・レンダの失敗のどれかが増えたので自動的に無効にした
-    /// （`TR-REC-07`）。 同じフレーズがもう一度出てくる。
+    /// （`REQ-H70YXC`）。 同じフレーズがもう一度出てくる。
     pub invalidated: bool,
-    /// 計測値（`TR-REC-16`）。測るだけで、判定も指摘もしない。
+    /// 計測値（`REQ-XBTGR5`）。測るだけで、判定も指摘もしない。
     pub metrics: TakeMetrics,
-    /// 押した瞬間より前から何ミリ秒ぶん遡れたか（`TR-REC-19`）。
+    /// 押した瞬間より前から何ミリ秒ぶん遡れたか（`REQ-GDEXJ3`）。
     pub preroll_ms: f64,
     /// 確定のあとで落ちた工程（解析・`.frq`・原音設定・確認キュー）。
     ///
@@ -543,7 +543,7 @@ impl Failure for Unfinished {
     }
 }
 
-/// 残量の見積もり（`TR-REC-41`）。
+/// 残量の見積もり（`REQ-GF2NTS`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpaceEstimate {
     /// まだ録っていない行の数。
@@ -552,7 +552,7 @@ pub struct SpaceEstimate {
     pub required_bytes: u64,
     /// 保存先の空き。引けなければ `None`。
     pub available_bytes: Option<u64>,
-    /// その残量で録りきれる件数（`TR-REC-41`）。
+    /// その残量で録りきれる件数（`REQ-GF2NTS`）。
     pub rows_that_fit: u64,
 }
 
@@ -564,16 +564,16 @@ impl SpaceEstimate {
     }
 }
 
-/// 書き出す前の関門（`TR-REC-16`, `TR-REC-32`）。
+/// 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。
 ///
 /// 収録中は何も言わない。 ここでだけ、壊れた成果物が完成へ到達する経路を塞ぐ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preflight {
-    /// NFC へ直した名前の数（`TR-REC-32`）。
+    /// NFC へ直した名前の数（`REQ-BF3CAC`）。
     pub renamed_to_nfc: usize,
     /// それでも NFC でない名前。残っていたら書き出さない。
     pub non_nfc_names: Vec<String>,
-    /// フルスケールに達している採用テイク（行 ID と回数、`TR-REC-16`）。
+    /// フルスケールに達している採用テイク（行 ID と回数、`REQ-XBTGR5`）。
     pub clipped_takes: Vec<(String, u32)>,
 }
 
@@ -599,30 +599,30 @@ pub struct Progress {
     pub required: usize,
     /// 完成状態。
     pub coverage: CoverageState,
-    /// 手渡し状態。完成判定はこれを見ない（`TR-PKG-33`）。
+    /// 手渡し状態。完成判定はこれを見ない（`REQ-7Z970N`）。
     pub handoff: HandoffState,
-    /// いま歌える曲の数（`TR-RCL-19`）。カバレッジと常に両方出す。
+    /// いま歌える曲の数（`REQ-TX88WX`）。カバレッジと常に両方出す。
     pub singable_songs: usize,
     /// バンクに入っている曲の数。0 でも成立する。
     pub songs_in_bank: usize,
-    /// 残り所要時間（秒、`TR-RCL-09`）。固定の見積もり（`DEC-RCL-013`）。
+    /// 残り所要時間（秒、`REQ-859NB4`）。固定の見積もり（`DEC-7GMPAZ`）。
     pub remaining_seconds: f64,
-    /// 残りの行数（`TR-RCL-09`）。
+    /// 残りの行数（`REQ-859NB4`）。
     ///
     /// 時間だけで示さない。 時間は固定値の見積もりで桁しか合っていないが、
     /// 行数は数え上げなので正確。**両方出す。**
     pub remaining_rows: usize,
-    /// 音高ごとの消化率（`TR-RCL-26`）。`(音高, 録り終えた行, 総行数)`。
+    /// 音高ごとの消化率（`REQ-M5YW6F`）。`(音高, 録り終えた行, 総行数)`。
     ///
     /// 詳細表示に置く欄。 [`singable_songs`](Self::singable_songs) は音高を
     /// 跨いだ実際の判定結果で、こちらを足し合わせたものではない。
     pub by_tone: Vec<(i32, usize, usize)>,
 }
 
-/// ライブラリに並ぶ音源1つ分（`DEC-PLT-024` の声の並び）。
+/// ライブラリに並ぶ音源1つ分（`DEC-M2SG2E` の声の並び）。
 ///
 /// 名前と数だけでは足りない。 一覧に環と色を出すので、音源ごとに台帳を読む
-/// （`Q-RCL-004`）。読めない音源も落とさず、読めたところまでを返す。
+/// （`Q-N5K70M`）。読めない音源も落とさず、読めたところまでを返す。
 #[derive(Debug, Clone, PartialEq)]
 pub struct LibraryEntry {
     pub id: Uuid,
@@ -631,7 +631,7 @@ pub struct LibraryEntry {
     /// 台帳から読めた到達度。読めなければ `None`。 `migration` が `Current`
     /// でないときは読まない——一覧は読み取り専用で開き、台帳を移行しない。
     pub state: Option<VoiceState>,
-    /// 台帳の migration の状態（`DEC-PLT-041`）。
+    /// 台帳の migration の状態（`DEC-32RA06`）。
     pub migration: LibraryMigrationState,
 }
 
@@ -666,15 +666,15 @@ pub struct VoiceState {
     pub covered: usize,
     /// 必要な単位の数。
     pub required: usize,
-    /// いま歌える曲の数（`TR-RCL-19`）。
+    /// いま歌える曲の数（`REQ-TX88WX`）。
     pub singable_songs: usize,
     /// バンクに入っている曲の数。
     pub songs_in_bank: usize,
-    /// 五十音の行ごとの `(収録済み, 全体)`。環1本につき1組（`DEC-PLT-025`）。
+    /// 五十音の行ごとの `(収録済み, 全体)`。環1本につき1組（`DEC-ZKQGJ0`）。
     pub rings: Vec<(u32, u32)>,
-    /// 声から作った色。1つも録れていなければ `None`（`DEC-PLT-027`）。
+    /// 声から作った色。1つも録れていなければ `None`（`DEC-V1HS9G`）。
     pub color: Option<VoiceTint>,
-    /// 本人が選んだイメージカラー。 選んでいなければ `None`（`DEC-PLT-065`）。
+    /// 本人が選んだイメージカラー。 選んでいなければ `None`（`DEC-DE1SN0`）。
     /// 選んでいれば、声から作った色に勝つ。
     pub image_color: Option<ImageColor>,
 }
@@ -683,7 +683,7 @@ pub struct VoiceState {
 #[derive(Debug)]
 pub struct Studio {
     library: Library,
-    /// 起動時にライブラリの置き場所について分かったこと（`DEC-PKG-016`）。
+    /// 起動時にライブラリの置き場所について分かったこと（`DEC-2Q60RX`）。
     ///
     /// `open` は `library_root` だけを受け取り、この欄の既定は「まだ調べていない」。
     /// 呼び出し側（`crate::run`）が `library_root` を決める過程で既に調べているので、
@@ -691,13 +691,13 @@ pub struct Studio {
     /// メソッドも増やさない——studio.rs は他の変更と並行して触られるので、
     /// ここに触れる面を1つに絞る。
     pub(crate) boot: crate::LibraryBoot,
-    /// 使うアライナ（`TR-ALN-03`, `DEC-ALN-008`）。
+    /// 使うアライナ（`REQ-20TXB2`, `DEC-5G2CEN`）。
     ///
     /// MFA のモデルが読めれば MFA、読めなければ退避経路。
     /// 起動時に1度だけ選ぶ——テイクごとに 96MiB を読み直さない（`TGT-ALN-004`）。
     aligner: crate::align::Chosen,
     open: Option<Open>,
-    /// キャプチャストリームと排出スレッド（`TR-REC-19`）。収録画面にいる間ずっと開いている。
+    /// キャプチャストリームと排出スレッド（`REQ-GDEXJ3`）。収録画面にいる間ずっと開いている。
     ///
     /// 落とす順序（Pump → Capture）は `CaptureLease` の `Drop` が型で守る
     /// （`crate::capture_lease`。T06c）。
@@ -705,23 +705,23 @@ pub struct Studio {
     session: Session,
     /// 録音中の1回。
     recording: Option<ActiveCapture>,
-    /// ガイドのフレーズ開始が、録音の何サンプル目に相当するか（`TR-REC-26`）。
+    /// ガイドのフレーズ開始が、録音の何サンプル目に相当するか（`REQ-EDR6KC`）。
     ///
     /// 参考値。 切り出しの根拠にしない。ガイドが鳴っていなければ `None`。
     guide_offset_at_start: Option<i64>,
     /// 選んでいるデバイス。
     device: Option<DeviceId>,
-    /// アプリが触る前のゲイン。終了時にここへ戻す（`TR-REC-15`）。
+    /// アプリが触る前のゲイン。終了時にここへ戻す（`REQ-8MDQTW`）。
     gain_before: Option<(DeviceId, f32)>,
-    /// 回り込みの検査結果（`TR-REC-24`）。済むまで音高提示を鳴らさない。
+    /// 回り込みの検査結果（`REQ-6BHMK8`）。済むまで音高提示を鳴らさない。
     leak: Option<LeakCheck>,
-    /// 全チャンネルに有意な信号があるか（`TR-REC-06`）。
+    /// 全チャンネルに有意な信号があるか（`REQ-9FWDSQ`）。
     /// 真のときだけ、本人が「合成する」を選べる。
     may_mix: bool,
-    /// 単一の出力枠（`DEC-REC-011`）。 音高提示・基準音・試唱・テイクの再生・
+    /// 単一の出力枠（`DEC-7E2BE7`）。 音高提示・基準音・試唱・テイクの再生・
     /// 曲の試唱が、これを取り合う。 新しい出力を始める前に必ず前を止める。
     output: PlaybackLease,
-    /// 背後で回す仕事（`TR-SYN-04`, `TR-SYN-34`、`DEC-PLT-047`）。
+    /// 背後で回す仕事（`REQ-A6W13F`, `REQ-2BNB31`、`DEC-BB77KC`）。
     ///
     /// 録音入力とは別のスレッド。 録音のコールバックを妨げない。
     /// **アプリの寿命で1つ。 `ProjectRuntime` の中には置かない**——project を移っても
@@ -729,16 +729,16 @@ pub struct Studio {
     /// `AppState` が写しを持ち、状態ロックの外から待ち数を読む（[`Self::jobs`]）。
     jobs: Arc<JobRuntime>,
     /// いちばん新しく積んだ試唱の前処理（[`Self::prerender_songs`]）。
-    /// [`Self::stop_preview`] が取り消す（`TR-SYN-27`）。 解析は取り消さない。
+    /// [`Self::stop_preview`] が取り消す（`REQ-E923SW`）。 解析は取り消さない。
     prerender: Option<JobId>,
     /// テスト用。 解析の期限を短くして、期限切れを実機の時間なしで作る。
     #[cfg(any(test, feature = "test-hooks"))]
     test_analysis_deadline: Option<std::time::Duration>,
-    /// 試唱レイテンシの実測（`TR-SYN-33`）。
+    /// 試唱レイテンシの実測（`REQ-JB00FB`）。
     ///
     /// 押してから鳴るまでを場面ごとに溜める。 目標と比べられるようにする。
     observed: HashMap<Case, Observed>,
-    /// この回に試唱を押したことがあるか。初回かどうかの判定（`TR-SYN-33`）。
+    /// この回に試唱を押したことがあるか。初回かどうかの判定（`REQ-JB00FB`）。
     ever_previewed: bool,
     /// テスト用。 実機無しで `check_device` の生死判定を差し込む
     /// （`crate::studio::tests`、`tests/device_loss.rs`）。
@@ -754,13 +754,13 @@ pub struct Studio {
 struct Materials {
     /// エイリアスごとの WAV の場所。
     paths: HashMap<String, PathBuf>,
-    /// エイリアスごとの周波数表（`TR-SYN-25`）。永続化するのはこれだけ。
+    /// エイリアスごとの周波数表（`REQ-S2YZD7`）。永続化するのはこれだけ。
     tables: HashMap<String, Vec<f64>>,
     /// エイリアスごとの oto。
     otos: HashMap<String, koeru_core::oto::Oto>,
 }
 
-/// 試唱の待ち時間の実測（`TR-SYN-33`）。
+/// 試唱の待ち時間の実測（`REQ-JB00FB`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LatencyRow {
     /// どの場面か。
@@ -781,18 +781,18 @@ pub struct LatencyRow {
     pub meets: Option<bool>,
 }
 
-/// 歌わせた結果（`TR-SYN-18`）。
+/// 歌わせた結果（`REQ-0QA00K`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct SungSong {
     pub title: String,
     pub phrases: usize,
-    /// 鳴らせないので落としたフレーズの数（`TR-SYN-18` (2)）。
+    /// 鳴らせないので落としたフレーズの数（`REQ-0QA00K` (2)）。
     ///
     /// 落とした位置には何も挿さない。
     pub dropped_phrases: usize,
     /// 鳴らす長さ（ミリ秒）。
     pub duration_ms: f64,
-    /// 音の高さの区画が切り替わった位置（`TR-SYN-16`）。
+    /// 音の高さの区画が切り替わった位置（`REQ-1MVSM3`）。
     ///
     /// > フレーズ内で切り替わった位置は記録し、原音設定側の確認対象として
     /// > 参照できるようにする
@@ -802,7 +802,7 @@ pub struct SungSong {
     pub subbank_switches: Vec<SubbankSwitch>,
 }
 
-/// 区画が切り替わった1箇所（`TR-SYN-16`）。
+/// 区画が切り替わった1箇所（`REQ-1MVSM3`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SubbankSwitch {
     /// 切り替わった音符の添字。ここから新しい区画になる。
@@ -822,7 +822,7 @@ pub struct TakePitch {
     pub f0: Vec<f64>,
 }
 
-/// ガイドのテンポを変えた結果（`DEC-REC-012`）。
+/// ガイドのテンポを変えた結果（`DEC-0XVAY6`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GuideTempoChange {
     /// 変えた。 値が前と同じなら何も書いていない。
@@ -886,7 +886,7 @@ enum SelectionOrigin {
 }
 
 /// 一覧の変化のあと、選択済みデバイスの生死からどちらへ動くかを決める
-/// （`TR-REC-04`、`REQ-REC-109`）。
+/// （`REQ-6N8YEM`、`OBL-EJS1H4`）。
 ///
 /// 純粋関数で、判断だけを持つ。 I/O も台帳も知らないので、実機・実プロジェクト
 /// 無しで全網羅を試験できる（`crate::studio::tests::device_transition`）。
@@ -910,7 +910,7 @@ fn device_transition(state: Device, selected_is_alive: bool) -> DeviceTransition
     }
 }
 
-/// 選択済みデバイスを見失っている間の操作の失敗（`TR-REC-04`, `REQ-REC-109`）。
+/// 選択済みデバイスを見失っている間の操作の失敗（`REQ-6N8YEM`, `OBL-EJS1H4`）。
 ///
 /// `koeru_audio::SessionError::DeviceState` は変種ごとに同じ code
 /// （`recording.device_state`）を返すので、見失った、という専用の事情を
@@ -928,7 +928,7 @@ fn device_lost() -> AppError {
 ///
 /// **孤児の自動削除ではない**（`Studio::on_device_lost` の doc）。 消せなくても
 /// 続ける——台帳の予定はもう閉じているので、ファイルが残っても孤児として
-/// 次回の起動時検証（`TR-REC-31`）に出るだけで、収録は止まらない。
+/// 次回の起動時検証（`REQ-BH5TQ4`）に出るだけで、収録は止まらない。
 fn delete_capture_file(root: &std::path::Path, rel: &str) {
     let path = root.join(rel);
     let part = {
@@ -953,7 +953,7 @@ fn delete_capture_file(root: &std::path::Path, rel: &str) {
     }
 }
 
-/// 枠が作られたときの方式プリセット（`DEC-RCL-018`）。 プリセットを持たない枠（移行前の
+/// 枠が作られたときの方式プリセット（`DEC-SN979J`）。 プリセットを持たない枠（移行前の
 /// 古い project から作った枠）は `None` で、呼び出し側が project のプリセットへ倒す。
 fn subbank_preset(
     ledger: &mut Ledger,
@@ -967,7 +967,7 @@ fn subbank_preset(
         .and_then(|p| koeru_core::preset::by_id(&p)))
 }
 
-/// プロジェクトのエイリアス規則（`TR-SYN-36`, `DEC-SYN-010`, `DEC-SYN-013`）。
+/// プロジェクトのエイリアス規則（`REQ-7JKQW6`, `DEC-34S7W5`, `DEC-99N2X1`）。
 ///
 /// 台帳の写しから組む。 写しを持たない古いプロジェクトは同梱の既定。
 ///
@@ -983,7 +983,7 @@ fn rules_of(
     ))
 }
 
-/// ライブラリの一覧に出す migration の状態（`DEC-PLT-041`）。
+/// ライブラリの一覧に出す migration の状態（`DEC-32RA06`）。
 ///
 /// **`Studio` の外に置く。** 開いていない音源にも呼ぶので `self` に紐づかない
 /// （`preset_of` と同じ理由）。 前回の移行が失敗した記録があれば、それを優先して出す
@@ -1002,7 +1002,7 @@ fn library_migration_state(dir: &koeru_core::project::ProjectDir) -> LibraryMigr
     }
 }
 
-/// manifest から方式プリセットを引く（`TR-RCL-01`）。
+/// manifest から方式プリセットを引く（`REQ-QSVF0D`）。
 ///
 /// **`Studio` の外に置く。** ライブラリの一覧は、開いていない音源の manifest と
 /// 台帳をその場で読むので、`self` に紐づいていると呼べない。
@@ -1026,7 +1026,7 @@ fn preset_of(manifest: &Manifest) -> koeru_core::preset::MethodPreset {
         })
 }
 
-/// manifest に書く方式（`TR-RCL-01`）。
+/// manifest に書く方式（`REQ-QSVF0D`）。
 ///
 /// 多音階かどうかで別の名前になる。 `project::Method` は方式と音階数を
 /// 1つの列挙で持っているので、ここで畳む。
@@ -1039,7 +1039,7 @@ fn manifest_method(p: &koeru_core::preset::MethodPreset, multi_pitch: bool) -> M
     }
 }
 
-/// 曲ごとの状態を、開いた台帳から求める（`TR-RCL-17`, `TR-RCL-19`, `TR-SYN-20`）。
+/// 曲ごとの状態を、開いた台帳から求める（`REQ-WP18MC`, `REQ-TX88WX`, `REQ-0G4YNG`）。
 ///
 /// [`Studio`] の外に置く。 ライブラリの一覧は、開いていない音源の台帳を
 /// その場で開いて読むので、`self` に紐づいていると呼べない。
@@ -1048,15 +1048,15 @@ fn song_status_of(
     rules: &koeru_core::presamp::Rules,
     preset: koeru_core::preset::MethodPreset,
 ) -> Result<Vec<SongStatus>> {
-    // 綴りで突き合わせる（`TR-RCL-18`）。 **仮名で引いていた**ので、
+    // 綴りで突き合わせる（`REQ-63528B`）。 **仮名で引いていた**ので、
     // 連続音や CVVC では必要集合と交わらず、曲が永久に「歌えない」ままだった。
     //
-    // 枠ごとに渡す（`TR-RCL-26`, `DEC-RCL-018`, `DEC-SYN-014`）。 試唱と同じく、ノートごとに
+    // 枠ごとに渡す（`REQ-M5YW6F`, `DEC-SN979J`, `DEC-9VVVG0`）。 試唱と同じく、ノートごとに
     // そのノートが使える枠だけで、その枠の方式で解く。
     let cells = ledger.cells()?;
     let covered = ledger.covered_aliases_by_cell()?;
     let songs: Vec<(String, Song)> = ledger.songs_in_bank()?;
-    // あと何行かは、フルリストの部分集合として数える（`TR-RCL-16`）。
+    // あと何行かは、フルリストの部分集合として数える（`REQ-3C7JZY`）。
     // 詰め直さないので、ここで渡すのは枠がいま使っている録音リストそのもの。
     let full_lists = full_lists_by_cell(ledger, rules, &cells, preset)?;
     Ok(song::status_of(
@@ -1070,7 +1070,7 @@ fn song_status_of(
     ))
 }
 
-/// 枠ごとの方式プリセット（`TR-RCL-01`, `DEC-RCL-018`）。
+/// 枠ごとの方式プリセット（`REQ-QSVF0D`, `DEC-SN979J`）。
 ///
 /// 枠が作られたときのプリセットを引く。 持たない枠（移行前の古い project から作った枠）は
 /// project のプリセットへ倒す。 ただし枠の方式と合わないときは、その方式の同梱プリセットを
@@ -1101,7 +1101,7 @@ fn cell_presets(
         .collect())
 }
 
-/// 枠ごとの録音リスト（その枠の方式プリセットが作るもの、`TR-RCL-16`）。
+/// 枠ごとの録音リスト（その枠の方式プリセットが作るもの、`REQ-3C7JZY`）。
 fn full_lists_by_cell(
     ledger: &mut Ledger,
     rules: &koeru_core::presamp::Rules,
@@ -1128,7 +1128,7 @@ fn full_lists_by_cell(
     Ok(out)
 }
 
-/// 環と色を、開いた台帳から求める（`DEC-PLT-025`, `DEC-PLT-027`）。
+/// 環と色を、開いた台帳から求める（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。
 ///
 /// 分母は環の総和で取る。 [`Progress`] はインベントリの件数を分母にしているが、
 /// 環は台帳の録音リストから作るので、別々に数えると一覧の「30 / 144 音」と
@@ -1175,7 +1175,7 @@ fn no_stream_err() -> AppError {
 }
 
 impl Drop for Studio {
-    /// アプリが変更した OS 側のゲインを、終了時に元へ戻す（`TR-REC-15`）。
+    /// アプリが変更した OS 側のゲインを、終了時に元へ戻す（`REQ-8MDQTW`）。
     ///
     /// 戻さないと、利用者のマイクの設定を勝手に変えたままになる。
     /// KOERU を閉じたあとに別のアプリで小さすぎる／大きすぎる音になる。
@@ -1215,7 +1215,7 @@ impl Drop for Studio {
 /// `device_transition` の純粋な分岐を試験する。
 ///
 /// `Studio::open` を要らない——`Session::device()` の3値と生死の2値の
-/// 組み合わせだけで決まる（`TR-REC-04`、`REQ-REC-109`）。 実機はもちろん
+/// 組み合わせだけで決まる（`REQ-6N8YEM`、`OBL-EJS1H4`）。 実機はもちろん
 /// プロジェクトも無しで、書いていない OS 向けの組み立てでも同じ数だけ通る。
 #[cfg(test)]
 mod device_transition_tests {
@@ -1269,7 +1269,7 @@ mod device_transition_tests {
 }
 
 // `Studio` を組む試験。 MFA を組んでいない OS では `Studio::open` が
-// 設計どおり失敗する（`DEC-ALN-016`）ので、モジュールごと外す——
+// 設計どおり失敗する（`DEC-281C1R`）ので、モジュールごと外す——
 // 中の1本だけ外すと `use super::*` が未使用になり、`-D warnings` で落ちる。
 #[cfg(all(test, target_os = "macos", not(koeru_force_unsupported_backend)))]
 mod tests {
@@ -1286,7 +1286,7 @@ mod tests {
     ///
     /// 画面は面を移るたびにここを通る（`queries.ts` の `openProjectQuery` は
     /// `gcTime: 0`）ので、音・曲・テイクを行き来するだけで起きる。**踏んだ。**
-    // MFA を組んでいない OS では `Studio::open` が設計どおり失敗する（`DEC-ALN-016`）。
+    // MFA を組んでいない OS では `Studio::open` が設計どおり失敗する（`DEC-281C1R`）。
     #[cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
     #[test]
     fn 同じ音源を開き直してもセッションを作り直さない() {
@@ -1437,12 +1437,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 録り直しても、人が直した値を引き継ぐ（`REQ-ALN-007`, `INV-ALN-001`）。
+    /// 録り直しても、人が直した値を引き継ぐ（`OBL-Y26XVS`, `INV-7GK2P2`）。
     ///
     /// **素の綴りで引いていた。** キューは（音高, 綴り）で持つので鍵が合わず、
     /// 録り直すたびに直した値が自動の値で上書きされていた。
     ///
-    /// 新しいテイクは境界を持たないので、当て直さずに絶対位置のまま写る（`DEC-ALN-019`）。
+    /// 新しいテイクは境界を持たないので、当て直さずに絶対位置のまま写る（`DEC-RQXXA9`）。
     #[cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
     #[test]
     fn 録り直しても固定した値を引き継ぐ() {
@@ -1522,7 +1522,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 録り直したテイクでは、固定した左ブランクを発声の始まりに合わせて写す（`DEC-ALN-019`）。
+    /// 録り直したテイクでは、固定した左ブランクを発声の始まりに合わせて写す（`DEC-RQXXA9`）。
     ///
     /// **絶対位置のまま写していた。** 発声が 100ms 遅れただけで、固定した左ブランクが
     /// 新しい録音の無音の中を指した。
@@ -1644,7 +1644,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 直せない違反は、そのエントリを書き出し阻止へ回す（`REQ-ALN-004`, `TR-ALN-20`）。
+    /// 直せない違反は、そのエントリを書き出し阻止へ回す（`OBL-5YMBRK`, `REQ-JM8TNV`）。
     ///
     /// **素の綴りで引いていた。** キューの鍵は（音高, 綴り）なので当たらず、
     /// `review.no_such_entry` を失敗として返していた——直せない違反が1件でも
@@ -1693,10 +1693,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 解析は、計算では何も置かず、受理で初めて台帳・`.frq`・音域へ置く（`DEC-PLT-034`）。
+    /// 解析は、計算では何も置かず、受理で初めて台帳・`.frq`・音域へ置く（`DEC-PN82FW`）。
     ///
     /// 計算した oto が、そのまま台帳に載り、画面へ返る値と一致する。
-    /// 合成音なので構造しか見ていない（`EVID-ALN-001`）。
+    /// 合成音なので構造しか見ていない（`EVID-Q7BSV7`）。
     #[cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
     #[test]
     fn 解析は受理で初めて置かれる() {
@@ -1811,7 +1811,7 @@ mod tests {
     }
 
     /// 試唱を止めると、前処理の仕事だけが取り消される。 テイクの解析は止めない
-    /// （`TR-SYN-27`。`cancel_lease` ではなく `cancel` を使う理由）。
+    /// （`REQ-E923SW`。`cancel_lease` ではなく `cancel` を使う理由）。
     #[cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
     #[test]
     fn 試唱を止めると前処理だけが取り消され解析は止まらない() {
@@ -1935,7 +1935,7 @@ mod consistency_tests {
     use koeru_core::inventory::UnitSet;
     use koeru_core::reclist::{Slot, row_entries};
 
-    /// 集団は綴りではなくモーラの仮名で引く（`TR-ALN-12`）。
+    /// 集団は綴りではなくモーラの仮名で引く（`REQ-V4H976`）。
     ///
     /// **綴りを渡していた。** 連続音と CVVC では集団が1つも作れず、
     /// 事前分布がいつも 1.0 だった。単独音だけは綴りが仮名そのものなので、
@@ -2023,8 +2023,8 @@ mod derived_take_tests {
     }
 }
 
-/// 試唱が鳴らす素材と、書き出しが配る素材（`DEC-PLT-052`）。 本物の SQLite の台帳を通す。
-// MFA を組んでいない OS では `Studio::open` が設計どおり失敗する（`DEC-ALN-016`）。
+/// 試唱が鳴らす素材と、書き出しが配る素材（`DEC-A8ZMX9`）。 本物の SQLite の台帳を通す。
+// MFA を組んでいない OS では `Studio::open` が設計どおり失敗する（`DEC-281C1R`）。
 #[cfg(all(test, target_os = "macos", not(koeru_force_unsupported_backend)))]
 mod material_tests {
     use super::*;
@@ -2091,7 +2091,7 @@ mod material_tests {
             .id
     }
 
-    /// 試唱は、綴りの持ち主の行のテイクで鳴らす（`DEC-RCL-016`）。
+    /// 試唱は、綴りの持ち主の行のテイクで鳴らす（`DEC-V4M7BS`）。
     ///
     /// **並びが前の行のテイクを引いていた。** 先に録ったのが並びの後ろの行（詰め直した行を
     /// 先に録ったときなど）だと、5値は持ち主の行にしか無いので、引いた先に何も無くて
@@ -2141,7 +2141,7 @@ mod material_tests {
         assert_eq!(sounded[0], sounded[1], "録る順を替えても鳴る綴りは同じ");
     }
 
-    /// 同じ綴りでも、収録音高が違えば別の素材（`TR-SYN-16`）。 区画の鍵は音高。
+    /// 同じ綴りでも、収録音高が違えば別の素材（`REQ-1MVSM3`）。 区画の鍵は音高。
     #[test]
     fn 試唱は音高ごとに別の素材を引く() {
         let mut s = opened("tones", "sequential", &[55, 62]);
@@ -2253,7 +2253,7 @@ mod material_tests {
     }
 }
 
-/// マスターの内容の指紋（`DEC-PLT-053`）が、試唱の素材の鍵とジョブの入力の印になる。
+/// マスターの内容の指紋（`DEC-TTHX27`）が、試唱の素材の鍵とジョブの入力の印になる。
 ///
 /// `Studio::open` はアライナを読むので、Kaldi を組んである OS だけで走る。
 #[cfg(all(test, target_os = "macos", not(koeru_force_unsupported_backend)))]
@@ -2305,7 +2305,7 @@ mod master_digest_tests {
         part.finalize().expect("確定できる");
     }
 
-    /// 同じ中身は場所が違っても同じ鍵、中身が違えば別の鍵（`TR-SYN-02`）。
+    /// 同じ中身は場所が違っても同じ鍵、中身が違えば別の鍵（`REQ-0QA9JC`）。
     #[test]
     fn 同じ中身は別の場所でも同じ鍵になり_中身が違えば別の鍵になる() {
         let (mut studio, root) = opened("material");
@@ -2429,7 +2429,7 @@ mod master_digest_tests {
     }
 }
 
-/// ガイドのテンポ（`TR-REC-23`、`DEC-REC-012`）が、フレーズのガイドとテイクの録音条件に届く。
+/// ガイドのテンポ（`REQ-XED0WY`、`DEC-0XVAY6`）が、フレーズのガイドとテイクの録音条件に届く。
 ///
 /// `Studio::open` はアライナを読むので、Kaldi を組んである OS だけで走る。
 #[cfg(all(test, target_os = "macos", not(koeru_force_unsupported_backend)))]
@@ -2543,7 +2543,7 @@ mod guide_tempo_tests {
     }
 }
 
-/// イメージカラー（`DEC-PLT-065`）が、開いている音源にも、開いていない音源の一覧にも届く。
+/// イメージカラー（`DEC-DE1SN0`）が、開いている音源にも、開いていない音源の一覧にも届く。
 ///
 /// `Studio::open` はアライナを読むので、Kaldi を組んである OS だけで走る。
 #[cfg(all(test, target_os = "macos", not(koeru_force_unsupported_backend)))]

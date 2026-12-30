@@ -1,6 +1,6 @@
 # 編集（M6）。 編集の区間を開き、エントリを窓で読み、境界を動かし、一括編集を確かめてから当てる。
 #
-# ドラッグの途中は送らない。 送るのは離したときの1回（`TR-EDT-25`）。
+# ドラッグの途中は送らない。 送るのは離したときの1回（`REQ-555C6Q`）。
 
 mutation BeginEditing($lease: ProjectLease!) {
   beginEditing(input: { lease: $lease }) {

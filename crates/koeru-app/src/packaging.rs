@@ -5,7 +5,7 @@
 //! ここはその境界。
 //!
 //! 順序は `packaging-export.fsl` が決めている。 被覆 → 検証 → ZIP →
-//! 読み戻し。検証を通っていないものは包まない（`FB-PKG-102`）。
+//! 読み戻し。検証を通っていないものは包まない（`FB-J6NJV7`）。
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -34,51 +34,51 @@ use koeru_runtime::exporting;
 
 use crate::error::{AppError, Result};
 
-/// 書き出しの手前で分かること（`TR-PKG-49`, `TR-PKG-51`）。
+/// 書き出しの手前で分かること（`REQ-PE3VX3`, `REQ-96JNRE`）。
 #[derive(Debug, Clone)]
 pub struct PackageState {
     /// 配布に出す値。まだ決めていなければ既定値。
     pub distribution: Distribution,
-    /// 選んでいるプロファイル（`TR-PKG-12`）。
+    /// 選んでいるプロファイル（`REQ-P17Y7Y`）。
     pub profile: Profile,
     /// 書き出しを止めている違反。
     pub findings: Vec<Finding>,
-    /// CP932 で書けない箇所（`TR-PKG-17`）。
+    /// CP932 で書けない箇所（`REQ-1CK36H`）。
     pub unencodable: Vec<Unencodable>,
-    /// 出せるようになっている方式（`INV-PKG-105`）。
+    /// 出せるようになっている方式（`INV-HBF0FS`）。
     pub exportable: Vec<Method>,
-    /// この音源の方式に足りていないエイリアス（`TR-PKG-23`）。
+    /// この音源の方式に足りていないエイリアス（`REQ-D0H2D5`）。
     ///
     /// 全件持つ。 「あと3件」だけでは何を録ればよいか分からない。
     pub missing_aliases: Vec<String>,
-    /// この方式の必要エイリアス表を持っているか（`TR-RCL-02`）。
+    /// この方式の必要エイリアス表を持っているか（`REQ-MGBR8R`）。
     ///
     /// CVVC は VC 単位をインベントリが持っていないので表が無い。
     /// **無いことを「足りている」と読まない**——被覆を確かめずに出すことになる。
     pub required_table_known: bool,
-    /// 原音設定の確認が済んでいるか（`INV-ALN-003`）。
+    /// 原音設定の確認が済んでいるか（`INV-4Q5G7H`）。
     ///
     /// 関門そのものは `Studio` が持つが、判定はここへ畳む。
     /// **押せるのに必ず失敗する的を出さない。**
     ///
-    /// 素材の名前（`TR-REC-32`）はここに入れない。 あれを判定するには
+    /// 素材の名前（`REQ-BF3CAC`）はここに入れない。 あれを判定するには
     /// 先に直しを走らせる必要があり（`preflight` が名前を付け替える）、
     /// 状態を引くだけのものが書き換えることになる。**同じことを2箇所で
     /// 判定すると、どちらが先に走ったかで答えが変わる。** 名前は
     /// `preflight` が正本で、画面はその答えと突き合わせる。
     pub otos_ready: bool,
-    /// 使えるプロファイル。CP932 が壊れていれば減る（`TR-PKG-13`）。
+    /// 使えるプロファイル。CP932 が壊れていれば減る（`REQ-AHWPJ5`）。
     pub available_profiles: Vec<Profile>,
     /// 配布物に入るファイルの数。
     pub file_count: usize,
-    /// 下位方式への書き出し（`TR-PKG-24`, `TR-PKG-25`）。
+    /// 下位方式への書き出し（`REQ-Z29XFW`, `REQ-T5MVAR`）。
     ///
     /// **出せる方式ごとに1件。** 独立した音源ルート・独立した ZIP になるので、
     /// 元パッケージとほぼ同等の容量がもう1本できる。
     pub downgrades: Vec<Downgrade>,
     /// 書き出すエイリアスの数。
     pub alias_count: usize,
-    /// 配布 WAV の名前から行 ID を引く表（`TR-PKG-51`）。
+    /// 配布 WAV の名前から行 ID を引く表（`REQ-96JNRE`）。
     ///
     /// 検証結果から、その行の録った回へ入れるようにするために要る。
     /// ファイル名だけを見せて終わらない。
@@ -86,10 +86,10 @@ pub struct PackageState {
 }
 
 impl PackageState {
-    /// 書き出してよいか（`REQ-PKG-104`, `INV-PKG-102`）。
+    /// 書き出してよいか（`OBL-7SQXD3`, `INV-GN3Q8A`）。
     ///
-    /// **被覆が満ちていなければ出さない。** `TR-PKG-23` が「部分的な
-    /// パッケージを出さない」と定めていて、`INV-PKG-002` は「書き出せるのは
+    /// **被覆が満ちていなければ出さない。** `REQ-D0H2D5` が「部分的な
+    /// パッケージを出さない」と定めていて、`INV-5SWMDT` は「書き出せるのは
     /// 完成しているときだけ」。半分録ったところで作れると、受け手には
     /// 「ほとんどの音が無い音源」が渡る。
     #[must_use]
@@ -109,15 +109,15 @@ impl PackageState {
 pub struct Exported {
     /// ZIP と UAR の在り処。
     pub written: Written,
-    /// 台帳に残した記録（`TR-PKG-44`）。
+    /// 台帳に残した記録（`REQ-DVG4ZR`）。
     pub release: koeru_core::release::Release,
 }
 
-/// 配布に出す値を読む。無ければ既定値を作る（`DEC-PKG-008`）。
+/// 配布に出す値を読む。無ければ既定値を作る（`DEC-S4WCKF`）。
 ///
 /// 既定の配布名は表示名から作る。 空欄から始めさせない。
 ///
-/// フォルダ名と版は配布物ごとの値（`DEC-PKG-018`）で、ここでは先頭の配布物（既定の「すべて」）の
+/// フォルダ名と版は配布物ごとの値（`DEC-XA52CJ`）で、ここでは先頭の配布物（既定の「すべて」）の
 /// ものを重ねて返す。 配布物が1つの音源の画面は、いまの口のまま同じに見える。
 /// 音源で1つの値だけが欲しいときは [`source_settings`]。
 #[tracing::instrument(skip(ledger, manifest))]
@@ -144,7 +144,7 @@ fn source_settings(ledger: &mut Ledger, manifest: &Manifest) -> Result<Distribut
     }))
 }
 
-/// 書き出す配布物と版（`TR-PKG-58`, `TR-PKG-60`）。
+/// 書き出す配布物と版（`REQ-J4D5M9`, `REQ-X1F7AX`）。
 #[derive(Debug, Clone)]
 pub struct Target {
     pub distribution: DistributionId,
@@ -156,7 +156,7 @@ pub struct Target {
 /// 書き出す配布物を決める。 `id` を省くと先頭の配布物。 配布物が無ければ `None`。
 ///
 /// 版は `version`、無ければ下書きの番号、下書きも無ければ最後に書き出した番号の次
-/// （`TR-PKG-60`）。 規約は配布物の上書きがあればそれ、無ければ音源の規約。
+/// （`REQ-X1F7AX`）。 規約は配布物の上書きがあればそれ、無ければ音源の規約。
 ///
 /// # Errors
 ///
@@ -199,7 +199,7 @@ pub fn target_of(
 
 /// 書き出しの手前にある、この層の外の関門。
 ///
-/// 原音設定の確認（`INV-ALN-003`）は `Studio` が持っている。判定だけを
+/// 原音設定の確認（`INV-4Q5G7H`）は `Studio` が持っている。判定だけを
 /// 渡してもらい、[`PackageState`] に畳む——**画面が「押せるのに必ず失敗する
 /// 的」を出さないため。**
 #[derive(Debug, Clone, Copy)]
@@ -208,7 +208,7 @@ pub struct Gates {
     pub otos_ready: bool,
 }
 
-/// 保存してあるプロファイルを解く（`TR-PKG-12`）。
+/// 保存してあるプロファイルを解く（`REQ-P17Y7Y`）。
 ///
 /// **知らない名前を既定へ倒さない。** `Profile::parse` が `None` を返すのは
 /// 「その名前を知らない」という意味で、両対応のつもりで CP932 を出すのとは
@@ -227,7 +227,7 @@ fn resolved_profile(d: &Distribution) -> Result<Profile> {
     })
 }
 
-/// 録ったままの方式で届ける用途（`DEC-PLT-052`）。
+/// 録ったままの方式で届ける用途（`DEC-A8ZMX9`）。
 const AS_RECORDED: UseContext = UseContext::Export {
     delivery: Delivery::AsRecorded,
 };
@@ -240,7 +240,7 @@ fn any_role(_: &(SubbankId, String)) -> Role {
     Role::Cv
 }
 
-/// 書き出しが使う候補（`DEC-PLT-052`）。
+/// 書き出しが使う候補（`DEC-A8ZMX9`）。
 ///
 /// 試唱と同じ事実を同じ解決で解く。 被覆も、配る素材も、ここから取る
 /// ——別々に台帳を引くと、持ち主の決め方が経路ごとに割れる。
@@ -252,7 +252,7 @@ fn export_candidates(
     Ok((material, resolution))
 }
 
-/// 枠ごとの、録ってある綴り（`TR-RCL-26`, `DEC-RCL-018`）。 1テイクも録っていない枠は現れない。
+/// 枠ごとの、録ってある綴り（`REQ-M5YW6F`, `DEC-SN979J`）。 1テイクも録っていない枠は現れない。
 ///
 /// 鍵は枠。 同じ高さに、方式や声色の違う枠が並びうるので、高さで束ねると
 /// 別の方式の綴りが録り済みに数えられる。
@@ -266,15 +266,15 @@ fn covered_by_cell(
     out
 }
 
-/// この音源の被覆（`TR-PKG-23`, `TR-RCL-26`）。要求表を持っていなければ `None`。
+/// この音源の被覆（`REQ-D0H2D5`, `REQ-M5YW6F`）。要求表を持っていなければ `None`。
 ///
-/// **枠ごとに独立して、その枠の方式で見る**（`DEC-RCL-018`）。 一度は `covered_units()`
+/// **枠ごとに独立して、その枠の方式で見る**（`DEC-SN979J`）。 一度は `covered_units()`
 /// （音高をまたいだ和集合）で見ていた。多音階では区画も `oto.ini` も枠ごとに分かれる
-/// （`TR-PKG-04`）ので、**1枠だけ埋めれば関門を通り、残りの区画が空のまま配れた。**
+/// （`REQ-49912V`）ので、**1枠だけ埋めれば関門を通り、残りの区画が空のまま配れた。**
 /// 受け取った側は、その音域のエイリアスを1つも引けない。 さらに音源の方式1つで全枠を見ると、
 /// 単独音の枠を連続音の要求表で見て、永遠に足りないと言う（逆なら、足りないのに通す）。
 ///
-/// `TR-RCL-26` の「進捗表示では音高を跨いだ最小値で扱う」と同じ向き。
+/// `REQ-M5YW6F` の「進捗表示では音高を跨いだ最小値で扱う」と同じ向き。
 /// 足りないエイリアスは全枠ぶんを合わせて返す——どの枠が足りないかは
 /// 画面が枠ごとの消化率で別に出す。
 ///
@@ -323,7 +323,7 @@ fn coverage_of(
     }))
 }
 
-/// すべての枠で成り立つ方式（`TR-RCL-26`, `DEC-RCL-018`）。
+/// すべての枠で成り立つ方式（`REQ-M5YW6F`, `DEC-SN979J`）。
 ///
 /// 書き出せる方式の一覧、下位方式の一覧、下位方式の関門が、同じこれを通る。
 /// **一覧と関門で別の見方をすると、出せると言ったものが押すと落ちる。**
@@ -354,7 +354,7 @@ fn methods_in_every_cell(
     out
 }
 
-/// いま書き出せるかを調べる（`TR-PKG-49`）。
+/// いま書き出せるかを調べる（`REQ-PE3VX3`）。
 #[tracing::instrument(skip(dir, ledger, rules, manifest))]
 pub fn state(
     dir: &ProjectDir,
@@ -365,7 +365,7 @@ pub fn state(
 ) -> Result<PackageState> {
     let distribution = settings(ledger, manifest)?;
     let profile = resolved_profile(&distribution)?;
-    // 検証の指摘と同じ鍵で持つ（`TR-PKG-51`）。
+    // 検証の指摘と同じ鍵で持つ（`REQ-96JNRE`）。
     //
     // **素の WAV 名で持っていた。** 多音階の指摘は `G3/s001.wav` の形で
     // 来るので一度も引けず、しかも音高をまたいで同じ stem が潰れていた
@@ -403,13 +403,13 @@ pub fn state(
     .map(project_method)
     .collect();
 
-    // 下位方式への書き出し（`TR-PKG-24`）。
+    // 下位方式への書き出し（`REQ-Z29XFW`）。
     //
-    // 判定はエイリアスの被覆から（`TR-PKG-22`）。 容量は「oto.ini 1ファイル分」
+    // 判定はエイリアスの被覆から（`REQ-ZR7EKJ`）。 容量は「oto.ini 1ファイル分」
     // ではなく、元パッケージとほぼ同等の容量がもう1本——WAV を複製するため。
     //
     // **全素材を数えていた。** 実際に複製するのは対象方式が参照するものだけ
-    // （`TR-PKG-24` の性能上の最適化）なので、出す数と作る量が食い違う。
+    // （`REQ-Z29XFW` の性能上の最適化）なので、出す数と作る量が食い違う。
     let mut downgrades = Vec::new();
     for m in methods_in_every_cell(&covered, &material.cells, |c| {
         koeru_package::coverage::downgradable(rules, set, c)
@@ -448,9 +448,9 @@ pub fn state(
     })
 }
 
-/// 下位方式の書き出し1件（`TR-PKG-24`, `TR-PKG-25`）。
+/// 下位方式の書き出し1件（`REQ-Z29XFW`, `REQ-T5MVAR`）。
 ///
-/// **素材の由来は持たない**（`DEC-RCL-015`）。 跨いだ収録セッションの数と
+/// **素材の由来は持たない**（`DEC-7RA3B1`）。 跨いだ収録セッションの数と
 /// 期間を出していたが、そこから読めるのは「声が揃っていないかもしれない」だけで、
 /// 声質に関与しないと言いながら判断材料を置いていたことになる。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -460,12 +460,12 @@ pub struct Downgrade {
     pub bytes: u64,
 }
 
-/// 書き出す（`REQ-PKG-105`, `REQ-PKG-106`, `TR-PKG-44`）。
+/// 書き出す（`OBL-7ZW7JC`, `OBL-1MTJD6`, `REQ-DVG4ZR`）。
 ///
 /// 検証を通らないまま包まない。 読み戻しに落ちたらファイルを残さない。
 /// 台帳へ記録するのは、両方が通ってから。
 ///
-/// 版の札は `dist` から取る（`TR-PKG-44`）。 **書き出しのときに別に打たせない**
+/// 版の札は `dist` から取る（`REQ-DVG4ZR`）。 **書き出しのときに別に打たせない**
 /// ——同じ札が2つあると、配布物の `character.txt` と履歴で違う値になる。
 // バージョン文字列は本人が書いた自由文。トレースへ載せない（`AGENTS.md` #3）。
 #[tracing::instrument(skip(dir, ledger, rules, manifest, released_at, dist))]
@@ -477,7 +477,7 @@ pub fn export(
     released_at: &str,
     dist: &Target,
 ) -> Result<Exported> {
-    // 部分的なパッケージを出さない（`TR-PKG-23`, `INV-PKG-102`）。
+    // 部分的なパッケージを出さない（`REQ-D0H2D5`, `INV-GN3Q8A`）。
     // 画面の関門と別に見る。 コマンドを直に叩かれても素通りさせない。
     let (material, resolution) = export_candidates(ledger)?;
     let Some(coverage) = coverage_of(
@@ -503,16 +503,16 @@ pub fn export(
     write_package(dir, ledger, rules, manifest, released_at, dist, None)
 }
 
-/// 下位方式へ書き出す（`TR-PKG-23`, `TR-PKG-24`, `TR-PKG-25`）。
+/// 下位方式へ書き出す（`REQ-D0H2D5`, `REQ-Z29XFW`, `REQ-T5MVAR`）。
 ///
 /// 独立した音源ルート・独立した ZIP。 同一 ZIP へ同梱しない——接頭辞を
 /// 付ければ単独音として使えなくなり、付けなければ全 `oto.ini` 横断の
 /// エイリアス重複で落ちる。両立しない。
 ///
-/// **5値は対象方式の規約プリセットで再導出する**（`TR-ALN-34`）。
+/// **5値は対象方式の規約プリセットで再導出する**（`REQ-B7E6YV`）。
 /// 値を流用すると、語頭の子音区間を持ったままの oto が単独音として配られる。
 ///
-/// WAV は対象方式が参照するものだけを複製する（`TR-PKG-24` の性能上の最適化）。
+/// WAV は対象方式が参照するものだけを複製する（`REQ-Z29XFW` の性能上の最適化）。
 ///
 /// # Errors
 ///
@@ -529,7 +529,7 @@ pub fn export_downgrade(
 ) -> Result<Exported> {
     let set = koeru_core::inventory::UnitSet::Core;
     let target = alias_method(method);
-    // 画面が出している一覧と同じ判定を通す（`TR-PKG-22`, `TR-PKG-23`）。
+    // 画面が出している一覧と同じ判定を通す（`REQ-ZR7EKJ`, `REQ-D0H2D5`）。
     //
     // **変換後の綴りで見ていた。** 連続音の素材が持つのは `- か` で、
     // 単独音が要求するのは素の `か`。それを作り出すのがこの下の再導出
@@ -599,7 +599,7 @@ fn write_package(
             "この書き出し方は、いまの環境では使えない",
         ));
     }
-    // 元の名前に方式を足した別の名前（`TR-PKG-24`）。 同じ名前にすると、
+    // 元の名前に方式を足した別の名前（`REQ-Z29XFW`）。 同じ名前にすると、
     // 受け取った側のフォルダで上書きが起きる。
     if let Some(t) = down {
         let base = if distribution.distribution_name.is_empty() {
@@ -639,7 +639,7 @@ fn write_package(
     //
     // **記録が先だと、改名に落ちた回の記録だけが残る。** 履歴には
     // 書き出したと書いてあるのに `exports/` に何も無い状態は、
-    // リリースレコードが不変なので（`TR-PKG-44`）あとから消せない。
+    // リリースレコードが不変なので（`REQ-DVG4ZR`）あとから消せない。
     let seq = ledger.next_release_seq()?;
     let published = staged.publish(&archive_base_name(seq, &version))?;
 
@@ -647,7 +647,7 @@ fn write_package(
         &NewRelease {
             distribution: dist.distribution,
             version: version.clone(),
-            // 下位方式の回は、出した方式を残す（`TR-PKG-44`）。
+            // 下位方式の回は、出した方式を残す（`REQ-DVG4ZR`）。
             // **プロジェクトの方式を書いていた。** どの回に何を配ったかが
             // 履歴から読めなくなる。
             method: down.map_or(manifest.method, |t| project_method(t.method)),
@@ -668,7 +668,7 @@ fn write_package(
 
 /// 台帳と manifest から音源1本を組み立てる。
 ///
-/// 区画は枠ごと（`DEC-RCL-018`）。 枠が1つなら区画を分けない。 区画の名前は
+/// 区画は枠ごと（`DEC-SN979J`）。 枠が1つなら区画を分けない。 区画の名前は
 /// `koeru_package::layout` が枠の属性から作る。
 #[tracing::instrument(skip(dir, ledger, rules, manifest, d, down))]
 fn bank_of(
@@ -685,11 +685,11 @@ fn bank_of(
     let cells = &material.cells;
     let raw = adopted_samples(ledger, &material)?;
 
-    // どの素材のどのエントリを配るかは、解決が決める（`DEC-PLT-052`）。
+    // どの素材のどのエントリを配るかは、解決が決める（`DEC-A8ZMX9`）。
     //
-    // 素の書き出しは、確認を通った5値（`TR-ALN-25`）のうち、綴りの持ち主のテイクのものを
-    // そのまま出す（`DEC-RCL-016`）。 下位方式では、素材ごとにエントリを作り直し
-    // （`TR-PKG-24`）、行の頭に近いものを選ぶ（`DEC-PKG-014`）。
+    // 素の書き出しは、確認を通った5値（`REQ-585TAP`）のうち、綴りの持ち主のテイクのものを
+    // そのまま出す（`DEC-V4M7BS`）。 下位方式では、素材ごとにエントリを作り直し
+    // （`REQ-Z29XFW`）、行の頭に近いものを選ぶ（`DEC-ZBN070`）。
     let entries_of: Vec<Vec<koeru_align::ini::IniEntry>> = match down {
         None => {
             let resolution = materials::resolve(&material.facts, AS_RECORDED, any_role);
@@ -719,7 +719,7 @@ fn bank_of(
     };
 
     // 出す素材だけの枠。 エントリを1つも持たない素材は落ちるので
-    // （下位方式が参照しない WAV を複製しない、`TR-PKG-24`）、
+    // （下位方式が参照しない WAV を複製しない、`REQ-Z29XFW`）、
     // **落とす前の並びで枠を持つと、区画分けが1つずつずれる。**
     let sample_cells: Vec<SubbankId> = raw
         .iter()
@@ -733,7 +733,7 @@ fn bank_of(
         .zip(entries_of)
         .filter(|(_, entries)| !entries.is_empty())
         .map(|(s, entries)| {
-            // 表を書けなかったことを `None` に畳まない（`TR-PKG-05`）。
+            // 表を書けなかったことを `None` に畳まない（`REQ-BZ2WHV`）。
             // 畳むと、同梱すると書いてある readme と中身が食い違ったまま出る。
             let frq = s.frq.map(|f| f.to_bytes()).transpose()?;
             Ok(Sample {
@@ -746,10 +746,10 @@ fn bank_of(
         .collect::<std::result::Result<Vec<_>, koeru_core::frq::FrqError>>()
         .map_err(AppError::from_failure)?;
 
-    // 区画。 枠が複数なら、枠ごとに分ける（`TR-PKG-04`, `DEC-RCL-018`）。
+    // 区画。 枠が複数なら、枠ごとに分ける（`REQ-49912V`, `DEC-SN979J`）。
     let subbanks = match koeru_package::layout::labels(cells) {
         // **1区画にまとめると、フォルダ間でエイリアスが衝突する。** 3音高の
-        // 「か」が同じ名前で3つ並び、`TR-PKG-19` の一意性を割る。
+        // 「か」が同じ名前で3つ並び、`REQ-NG55S8` の一意性を割る。
         // 区画に分けると `oto.ini` は枠ごとになり、サフィックスが
         // 一括で付く（`tree::oto_ini` の `decorate`）。
         // 名前は枠の属性から作る（`koeru_package::layout`）。 高さだけが分かれる音源は
@@ -763,7 +763,7 @@ fn bank_of(
                     color: koeru_package::layout::yaml_color(cell, &label),
                     voice_color: cell.voice_color.as_ref().map(|v| v.as_str().to_owned()),
                     prefix: String::new(),
-                    // 音階サフィックスはここが付ける（`TR-ALN-22`）。
+                    // 音階サフィックスはここが付ける（`REQ-7PAXA8`）。
                     suffix: label,
                     tone: Some(cell.tone),
                     samples: samples
@@ -787,7 +787,7 @@ fn bank_of(
     };
     let mut methods: Vec<koeru_core::alias::Method> = Vec::new();
     match down {
-        // 降りた回は降りた先の方式を名乗る（`TR-PKG-24`, `DEC-PKG-015`）。
+        // 降りた回は降りた先の方式を名乗る（`REQ-Z29XFW`, `DEC-WPP6JQ`）。
         Some(t) => methods.push(t.method),
         None if cells.is_empty() => methods.push(alias_method(manifest.method)),
         // 方式は枠ごと。 枠の並びで最初に現れた順に、重複なく並べる。
@@ -836,17 +836,17 @@ fn bank_of(
         methods,
         tones,
         subbanks,
-        // 音素体系とエイリアス規則（`TR-RCL-24`）。受け取った側が同じ表で解決する。
+        // 音素体系とエイリアス規則（`REQ-VTHXG3`）。受け取った側が同じ表で解決する。
         //
         // **同梱の既定を書いていた。** 音源に `presamp.ini` を置いて綴りを
-        // 差し替えると（`TR-SYN-36`）、配る `presamp.ini` だけが既定のまま
+        // 差し替えると（`REQ-7JKQW6`）、配る `presamp.ini` だけが既定のまま
         // 出て、同じ配布物の `oto.ini` と食い違う。受け取った側は
         // 1つも引けない。
         rules: rules.clone(),
     })
 }
 
-/// 有効な採用テイクを持つ行の素材（`DEC-PLT-052`）。
+/// 有効な採用テイクを持つ行の素材（`DEC-A8ZMX9`）。
 ///
 /// 採用が有効かどうかは、解決の事実（[`MaterialFacts`]）が決める。 配る素材の一覧を
 /// 台帳から別に引くと、解決が候補にしない行の素材まで配ることになる。
@@ -866,7 +866,7 @@ fn adopted_samples(
         .collect())
 }
 
-/// 下位方式が参照する素材と、その大きさ（`TR-PKG-24`）。
+/// 下位方式が参照する素材と、その大きさ（`REQ-Z29XFW`）。
 ///
 /// 書き出しが実際に複製する素材だけを数える。 **同じ解決を通す**（[`downgrade_entries`]）
 /// ——一覧は「対象方式の綴りを1つでも作れる素材」を数えていたので、行の頭に近い別の素材に
@@ -895,16 +895,16 @@ fn downgrade_sources(
         .collect())
 }
 
-/// 下位方式で配るエントリを、素材ごとに（`TR-PKG-24`, `DEC-PKG-014`）。
+/// 下位方式で配るエントリを、素材ごとに（`REQ-Z29XFW`, `DEC-ZBN070`）。
 ///
 /// 素材ごとに作り直したエントリ（[`rederived_entries`]）を事実として、書き出しと同じ
 /// 解決（[`UseContext::Export`] の [`Delivery::Downgrade`]）で、綴りごとに配る素材を1つ選ぶ。
 /// 同じ綴りを複数の素材が出せるので、全部配ると `oto.ini` 横断でエイリアスが重なり、
-/// `TR-PKG-19` に反する（書き出しの検査が `DuplicateAlias` で止める）。
+/// `REQ-NG55S8` に反する（書き出しの検査が `DuplicateAlias` で止める）。
 /// 選び方は行の頭に近いモーラから、同じ深さなら素材の名前で、枠ごと
 /// （`koeru_model::materials`）。
 ///
-/// 作り直しの入力になる「元の綴り」は、素材が属する枠の方式で引く（`DEC-RCL-018`）。
+/// 作り直しの入力になる「元の綴り」は、素材が属する枠の方式で引く（`DEC-SN979J`）。
 /// 音源の方式1つで引くと、別の方式の枠の素材は境界を1つも見つけられず、黙って落ちる。
 ///
 /// 返す並びは `raw` と同じ。 1つも選ばれなかった素材は空になる。
@@ -968,22 +968,22 @@ fn downgrade_entries(
         .collect())
 }
 
-/// 下位方式で組み立て直すときの上書き（`TR-PKG-24`）。
+/// 下位方式で組み立て直すときの上書き（`REQ-Z29XFW`）。
 #[derive(Debug)]
 struct Downgraded {
     /// 書き出す方式。
     method: koeru_core::alias::Method,
     /// その方式の要求表。 ここに無い綴りは出さない。
     required: BTreeSet<String>,
-    /// 5値を作り直すときの規約プリセット（`TR-ALN-34`）。
+    /// 5値を作り直すときの規約プリセット（`REQ-B7E6YV`）。
     preset: Preset,
 }
 
-/// 素材1つぶんのエントリを、下位方式の規約で作り直す（`TR-PKG-24`）。
+/// 素材1つぶんのエントリを、下位方式の規約で作り直す（`REQ-Z29XFW`）。
 ///
 /// **値を流用しない。** 連続音の `- CV` を素の `CV` として複製すると、
-/// 語頭の子音区間を持ったままの oto が単独音として配られる（`TR-RCL-21`）。
-/// 入力は保存した境界（`TR-ALN-34`）と対象方式の規約プリセットだけで、
+/// 語頭の子音区間を持ったままの oto が単独音として配られる（`REQ-KCSH19`）。
+/// 入力は保存した境界（`REQ-B7E6YV`）と対象方式の規約プリセットだけで、
 /// アライナは呼ばない。
 ///
 /// 境界は行の CV エイリアスで引く。 保存側も同じ名前で置いている
@@ -1023,7 +1023,7 @@ fn rederived_entries(
         boundaries.push(*b);
     }
 
-    // マスターは常に 44100（`TR-REC-02`）。素材の長さはフレーム数から出す。
+    // マスターは常に 44100（`REQ-GV2THK`）。素材の長さはフレーム数から出す。
     #[allow(
         clippy::cast_precision_loss,
         reason = "収録の長さは 2^53 サンプルに届かない"
@@ -1060,9 +1060,9 @@ fn rederived_entries(
     )
 }
 
-/// 生成した `oto.ini` を1つに繋いだバイト列（`TR-PKG-44`）。
+/// 生成した `oto.ini` を1つに繋いだバイト列（`REQ-DVG4ZR`）。
 ///
-/// リリースレコードのハッシュに使う。 取り込み時の差分検出（`TR-PKG-48`）が
+/// リリースレコードのハッシュに使う。 取り込み時の差分検出（`REQ-KDPNQ7`）が
 /// 同じ並びを前提にしているので、[`tree::build`] が出す順のまま繋ぐ。
 fn oto_bytes(files: &[PackagedFile]) -> Vec<u8> {
     let mut out = Vec::new();
@@ -1080,7 +1080,7 @@ fn oto_bytes(files: &[PackagedFile]) -> Vec<u8> {
 /// manifest の方式を、被覆の判定が使う方式へ写す。
 ///
 /// 多音階連続音は連続音と同じエイリアス表を要求する。 音階数は独立した軸で、
-/// 方式の一員ではない（`DEC-PKG-005`）。
+/// 方式の一員ではない（`DEC-SYN7DP`）。
 const fn alias_method(m: Method) -> koeru_core::alias::Method {
     match m {
         Method::Single => koeru_core::alias::Method::Single,
@@ -1098,7 +1098,7 @@ const fn project_method(m: koeru_core::alias::Method) -> Method {
     }
 }
 
-/// 配布に出す値を保存する前に確かめる（`TR-PKG-16`, `TR-PKG-12`）。
+/// 配布に出す値を保存する前に確かめる（`REQ-SCB5W6`, `REQ-P17Y7Y`）。
 ///
 /// 使えない配布名と、知らない書き出し方を保存させない。 保存できてしまうと、
 /// 書き出しの直前まで気づかない。呼び出し口は文字列で受けるので
@@ -1106,7 +1106,7 @@ const fn project_method(m: koeru_core::alias::Method) -> Method {
 ///
 /// # Errors
 ///
-/// 配布名が `TR-PKG-16` の条件を満たさない、書き出し方が3つのどれでもない。
+/// 配布名が `REQ-SCB5W6` の条件を満たさない、書き出し方が3つのどれでもない。
 pub fn check_settings(d: &Distribution) -> Result<()> {
     if let Some(p) = names::check_segment(&d.distribution_name).first() {
         return Err(AppError::new(
@@ -1121,7 +1121,7 @@ pub fn check_settings(d: &Distribution) -> Result<()> {
 
 /// 音源ルートの中身を、包まずに一覧する。
 ///
-/// 書き出す前に「何が入るか」を見せるために使う（`TR-PKG-28` の同梱物一覧と
+/// 書き出す前に「何が入るか」を見せるために使う（`REQ-JM685Q` の同梱物一覧と
 /// 同じもの）。
 ///
 /// # Errors

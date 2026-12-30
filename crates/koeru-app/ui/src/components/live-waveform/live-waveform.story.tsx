@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 
 export const 開いた直後: Story = {
   play: async ({ canvasElement }) => {
-    // canvas は読み上げに何も出さない。値はメーターが持つ（`TR-PLT-29`）。
+    // canvas は読み上げに何も出さない。値はメーターが持つ（`REQ-E65GR8`）。
     await expect(canvasElement.querySelector("canvas")?.getAttribute("role")).toBe("img");
     await expect(canvasElement.querySelector("meter")).not.toBeNull();
   },
@@ -31,7 +31,7 @@ export const 開いた直後: Story = {
  *
  * **割れた回数は Rust が数えた値をそのまま出す。** 画面で通知を数えていた
  * ときは、1つの割れが窓に残っているあいだ約 30 回に膨らんでいた
- * （`TR-REC-16` の定義は3サンプル以上の連続）。ここが通れば、
+ * （`REQ-XBTGR5` の定義は3サンプル以上の連続）。ここが通れば、
  * 届いた値を足し込んでいないことが分かる。
  */
 export const 割れた回がある: Story = {

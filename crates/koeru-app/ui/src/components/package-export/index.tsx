@@ -10,21 +10,21 @@ type PackageExportProps = {
 };
 
 /**
- * 書き出す（`REQ-PKG-105`, `REQ-PKG-106`, `DEC-PKG-010`）。
+ * 書き出す（`OBL-7ZW7JC`, `OBL-1MTJD6`, `DEC-7VG621`）。
  *
- * 検証を通っていない間は押せない（`FB-PKG-102`）。 押せない的を灰色で
+ * 検証を通っていない間は押せない（`FB-J6NJV7`）。 押せない的を灰色で
  * 置いているのは、何を直せば押せるようになるかが上の面に出ているため。
  *
- * 2つ出る。 どこでも開ける ZIP と、UTAU 本体へ落とせる UAR（`DEC-PKG-010`）。
+ * 2つ出る。 どこでも開ける ZIP と、UTAU 本体へ落とせる UAR（`DEC-7VG621`）。
  * 中身は同じ。
  *
- * 場所は出さない（`TR-PKG-45`）。 保存先もファイル名も見せず、
+ * 場所は出さない（`REQ-KW0AR4`）。 保存先もファイル名も見せず、
  * 「できました」とだけ言う。
  */
 export const PackageExport = ({ voiceId }: PackageExportProps) => {
   const queryClient = useQueryClient();
   /*
-   * 名前の関門は `preflight` から読む（`TR-REC-32`）。
+   * 名前の関門は `preflight` から読む（`REQ-BF3CAC`）。
    *
    * **同じことを2箇所で判定しない。** あちらは直せる名前を先に直してから
    * 答えるので、別に数え直すと、どちらが先に走ったかで答えが変わる。
@@ -76,7 +76,7 @@ export const PackageExport = ({ voiceId }: PackageExportProps) => {
             <span className="select-text font-mono"> {run.data.archive_name}</span> と、同じ中身の
             UAR を書き出しました。
           </p>
-          {/* 作れるのに手が届かない状態にしない（`TR-PKG-45`）。 */}
+          {/* 作れるのに手が届かない状態にしない（`REQ-KW0AR4`）。 */}
           <Button
             variant="secondary"
             size="sm"

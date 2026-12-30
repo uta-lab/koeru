@@ -47,13 +47,13 @@ const DRAG = { "data-tauri-drag-region": true } as const;
  * 中身 の順に進む。
  *
  * macOS では信号ボタンがこの行に重なる（`tauri.macos.conf.json`）。 その幅だけ
- * 左を空ける（`traffic-lights`）。 窓の掴みもこの行が兼ねる（`DEC-PLT-069`）。
+ * 左を空ける（`traffic-lights`）。 窓の掴みもこの行が兼ねる（`DEC-W0WJQA`）。
  *
  * 戻る・進むは履歴をたどる。 進む先があるかはブラウザの履歴から分からないので、
  * 進むは押せるままにする。 先が無ければ何も起きない。
  *
  * パンくずは窓が狭いと省略記号で縮む。 右端は縮まない——場の画面が置いたものが
- * 切れて操作できなくなるより、パンくずが切れるほうがよい（`DEC-PLT-029`）。
+ * 切れて操作できなくなるより、パンくずが切れるほうがよい（`DEC-BSXC76`）。
  */
 export const Toolbar = ({ voice, subbanks }: ToolbarProps) => {
   const router = useRouter();

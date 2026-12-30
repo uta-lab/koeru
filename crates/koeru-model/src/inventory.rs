@@ -1,12 +1,12 @@
-//! 日本語の収録単位インベントリ（`TR-RCL-02`）。
+//! 日本語の収録単位インベントリ（`REQ-MGBR8R`）。
 //!
 //! KOERU 自身が保持する1個のテーブル。 OREMO・NHP・その他の配布リストの
 //! ファイルを同梱・再配布しない。録音リストはこのテーブルからアルゴリズムで生成する。
 //!
-//! ## 導出手順（`TR-RCL-02` が求める「導出根拠の欄」）
+//! ## 導出手順（`REQ-MGBR8R` が求める「導出根拠の欄」）
 //!
 //! OpenUtau の presamp 既定値（母音 7 種 / 子音 30 種、MIT）から機械的に導出する。
-//! コードは取り込まず、体系だけを参照する（`DEC-PLT-011`）。
+//! コードは取り込まず、体系だけを参照する（`DEC-KRY7CZ`）。
 //!
 //! 1. presamp の子音表から、各子音が担う仮名を集める（149 種）
 //! 2. 現代日本語の拍として出現しないものを外す（下記の5件）
@@ -22,14 +22,14 @@
 //!
 //! ## セットの大きさ
 //!
-//! 中核 102 / 拡張 144。 `TR-RCL-03` は当初 141 / 168 と書いていたが、
-//! その数の根拠が追えなかったので、導出手順のほうを正本にした（`DEC-RCL-004`）。
+//! 中核 102 / 拡張 144。 `REQ-QX54CN` は当初 141 / 168 と書いていたが、
+//! その数の根拠が追えなかったので、導出手順のほうを正本にした（`DEC-J3YHF1`）。
 
-/// インベントリの版。プロジェクトは作成時の版を記録する（`TR-RCL-02`）。
+/// インベントリの版。プロジェクトは作成時の版を記録する（`REQ-MGBR8R`）。
 /// インベントリの版。
 ///
 /// 方式プリセットは「方式 × モーラ長 × 音階数 × 音素インベントリ」の単一データ
-/// （`TR-RCL-01`）。ここはその最後の軸で、[`crate::reclist`] が残りを組み合わせる。
+/// （`REQ-QSVF0D`）。ここはその最後の軸で、[`crate::reclist`] が残りを組み合わせる。
 pub const INVENTORY_VERSION: u32 = 1;
 
 /// 母音クラス（7種）。presamp の既定値と同じ。
@@ -38,16 +38,16 @@ pub const VOWEL_CLASSES: [&str; 7] = ["a", "i", "u", "e", "o", "n", "N"];
 /// 収録単位（CV 1つ）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unit {
-    /// 仮名表記。読み上げるテキストとしてはこのまま使う（`TR-RCL-08`）。
+    /// 仮名表記。読み上げるテキストとしてはこのまま使う（`REQ-W91TSH`）。
     pub kana: &'static str,
-    /// 子音記号。母音始まりは空。同一行にまとめる軸（`TR-RCL-03`）。
+    /// 子音記号。母音始まりは空。同一行にまとめる軸（`REQ-QX54CN`）。
     pub consonant: &'static str,
     /// 母音クラス。
     pub vowel: &'static str,
-    /// 無声破裂音か。oto のオーバーラップを 0 にする軸（`TR-ALN-16`）。
+    /// 無声破裂音か。oto のオーバーラップを 0 にする軸（`REQ-6J5W2S`）。
     ///
     /// presamp の子音行の末尾フラグは「1文字目を伸ばすか」であって、これではない。
-    /// `TR-ALN-16` が挙げる k / t / p / ky / ty / py から判定する。
+    /// `REQ-6J5W2S` が挙げる k / t / p / ky / ty / py から判定する。
     /// ts / ch は破擦音で、閉鎖を持つが破裂音そのものではないので含めない。
     pub unvoiced_plosive: bool,
 }
@@ -222,7 +222,7 @@ const EXTENDED_CV: [Unit; 42] = [
     u("みぇ", "my", "e", false),
 ];
 
-/// VC 単位（先行母音 → 子音の遷移）。CVVC が要求する（`TR-RCL-05`）。
+/// VC 単位（先行母音 → 子音の遷移）。CVVC が要求する（`REQ-2THZ3S`）。
 ///
 /// CV と別に録る。 「あか」の「か」の子音部は、前の「あ」から渡ってくる区間として
 /// 1エントリになる。CV だけでは、その渡りが作れない。
@@ -234,10 +234,10 @@ pub struct VcUnit {
     pub consonant: &'static str,
 }
 
-/// 遷移の始点になる母音クラス（`TR-RCL-04`, `DEC-RCL-009`）。
+/// 遷移の始点になる母音クラス（`REQ-KV4AR5`, `DEC-2SV5BE`）。
 ///
 /// [`VOWEL_CLASSES`] とは別物。 あちらは presamp の体系で、`presamp.ini` の
-/// `[VOWEL]` に書き出すのはそちら（`TR-RCL-24`）。ここが答えるのは
+/// `[VOWEL]` に書き出すのはそちら（`REQ-VTHXG3`）。ここが答えるのは
 /// 「実際に単位が持つ母音クラスはどれか」。
 ///
 /// **混ぜると、録音では決して埋まらない辺を要求する。** `N` はどの単位も持たないので、
@@ -251,10 +251,10 @@ pub fn transition_vowels(set: UnitSet) -> Vec<&'static str> {
         .collect()
 }
 
-/// そのセットに現れる子音記号。VC 単位の軸（`TR-RCL-05`）。
+/// そのセットに現れる子音記号。VC 単位の軸（`REQ-2THZ3S`）。
 ///
 /// 母音始まりの空文字は含めない。 子音が無いところに VC は無い。
-/// 並びは [`units`] の出現順で、常に同じ（`TR-RCL-27`）。
+/// 並びは [`units`] の出現順で、常に同じ（`REQ-5TQH1Z`）。
 #[must_use]
 pub fn consonants(set: UnitSet) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
@@ -266,10 +266,10 @@ pub fn consonants(set: UnitSet) -> Vec<&'static str> {
     out
 }
 
-/// VC 単位を引く（`TR-RCL-05`）。
+/// VC 単位を引く（`REQ-2THZ3S`）。
 ///
 /// 先行母音クラス × 子音の全組み合わせ。拡張セットで 6 × 30 = 180。
-/// 代用による軽量モードは持たない（`DEC-RCL-009`）。
+/// 代用による軽量モードは持たない（`DEC-2SV5BE`）。
 #[must_use]
 pub fn vc_units(set: UnitSet) -> Vec<VcUnit> {
     let mut out = Vec::new();
@@ -290,7 +290,7 @@ pub enum UnitSet {
     Extended,
 }
 
-/// 五十音の行（`DEC-PLT-025` の環）。内側から外側への並び。
+/// 五十音の行（`DEC-ZKQGJ0` の環）。内側から外側への並び。
 ///
 /// 清音のうしろに、対応する濁音・半濁音を置く。 か → が、さ → ざ のように
 /// 隣り合わせにすると、環が1本ずれても隣が同じ行の仲間になる。
@@ -302,7 +302,7 @@ pub const KANA_ROWS: [&str; 15] = [
 ///
 /// **拗音は親の行へ畳む。** `ky` は「か」、`sh` は「さ」。音素で数えると 28 種あり、
 /// 環にすると同心の線が 28 本になって、閉じ具合が読めない密度になる。
-/// `DEC-PLT-025` が言っているのは「あ行・か行・さ行……が環になり」で、
+/// `DEC-ZKQGJ0` が言っているのは「あ行・か行・さ行……が環になり」で、
 /// 画面の言葉も「ら行を録ると歌えます」——どちらも行であって音素ではない。
 ///
 /// 表に無いものは `None`。 拡張セットの `v`（ヴ）は五十音の行を持たない。
@@ -331,7 +331,7 @@ pub fn kana_row(consonant: &str) -> Option<&'static str> {
 
 /// インベントリを引く。
 ///
-/// 並びは常に同じ（`TR-RCL-27` の決定性）。母音始まりが先、続いて子音行が揃う順。
+/// 並びは常に同じ（`REQ-5TQH1Z` の決定性）。母音始まりが先、続いて子音行が揃う順。
 #[must_use]
 pub fn units(set: UnitSet) -> Vec<Unit> {
     let mut v: Vec<Unit> = VOWEL_ONLY.to_vec();
@@ -346,7 +346,7 @@ pub fn units(set: UnitSet) -> Vec<Unit> {
 mod tests {
     use super::*;
 
-    /// 中核セットは 102 件（`DEC-RCL-004` の導出手順から）。
+    /// 中核セットは 102 件（`DEC-J3YHF1` の導出手順から）。
     #[test]
     fn 中核セットの件数が導出どおり() {
         assert_eq!(units(UnitSet::Core).len(), 102);
@@ -429,7 +429,7 @@ mod tests {
         }
     }
 
-    /// 外した拍が入っていない（`DEC-RCL-004`）。
+    /// 外した拍が入っていない（`DEC-J3YHF1`）。
     #[test]
     fn 現代日本語で出現しない拍は入らない() {
         let v = units(UnitSet::Extended);
@@ -438,7 +438,7 @@ mod tests {
         }
     }
 
-    /// 生成が決定的（`TR-RCL-27`）。
+    /// 生成が決定的（`REQ-5TQH1Z`）。
     #[test]
     fn 何度引いても同じ並びになる() {
         for set in [UnitSet::Core, UnitSet::Extended] {
@@ -446,7 +446,7 @@ mod tests {
         }
     }
 
-    /// 遷移の始点は6種。`N` はどの単位も持たない（`DEC-RCL-009`）。
+    /// 遷移の始点は6種。`N` はどの単位も持たない（`DEC-2SV5BE`）。
     #[test]
     fn 遷移の始点は実在する母音クラスだけ() {
         for set in [UnitSet::Core, UnitSet::Extended] {
@@ -458,7 +458,7 @@ mod tests {
         assert_eq!(VOWEL_CLASSES.len(), 7);
     }
 
-    /// 拡張セットの子音は 30 種、VC は 180 種（`TR-RCL-05`）。
+    /// 拡張セットの子音は 30 種、VC は 180 種（`REQ-2THZ3S`）。
     #[test]
     fn 拡張セットの_vc_は百八十種() {
         assert_eq!(consonants(UnitSet::Extended).len(), 30);
@@ -485,7 +485,7 @@ mod tests {
         assert_eq!(vc_units(UnitSet::Extended), vc_units(UnitSet::Extended));
     }
 
-    /// 無声破裂音が印されている（`TR-ALN-16` のオーバーラップ分岐に使う）。
+    /// 無声破裂音が印されている（`REQ-6J5W2S` のオーバーラップ分岐に使う）。
     #[test]
     fn 無声破裂音が印されている() {
         let v = units(UnitSet::Core);

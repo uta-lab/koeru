@@ -13,7 +13,7 @@ description: KOERU のフロントエンド（React + TanStack Start + Tailwind�
 
 ### 注入してよいクラスは contract が決める
 
-部品の見た目は部品が持つ。外から何でも差し込めるようにすると、部品が守っているはずの条件を呼び出し側が黙って壊せる（`Button` の高さは `TR-PLT-31` の操作対象の大きさ）。
+部品の見た目は部品が持つ。外から何でも差し込めるようにすると、部品が守っているはずの条件を呼び出し側が黙って壊せる（`Button` の高さは `REQ-JCWB6W` の操作対象の大きさ）。
 
 一方で、幅や flex の中での振る舞いは置く側でなければ決められない。型では「受け取るか否か」までしか言えず、「幅は良いが高さは駄目」が書けない。そこは `shadcn/no-restyle` の contract が持つ（`vite.config.ts`）。既定は「何も通さない」で、通すものを部品ごとに列挙する。
 
@@ -63,7 +63,7 @@ const button = tv({
 
 ### 色は役割の名前で引く
 
-値は `src/styles/globals.css` の役割のトークンにだけ置く（`DEC-PLT-069`）。部品に hex を書かない。面は `bg-surface-1`、線は `border-line`、字は `text-2` のように、使う所に合った名前空間から取る。どの役割を何に使うかは `DEC-PLT-069` の表。
+値は `src/styles/globals.css` の役割のトークンにだけ置く（`DEC-W0WJQA`）。部品に hex を書かない。面は `bg-surface-1`、線は `border-line`、字は `text-2` のように、使う所に合った名前空間から取る。どの役割を何に使うかは `DEC-W0WJQA` の表。
 
 `slate-*` と `red-*` は、段の名前で書いてある部品のための移行の別名。新しく使わない。
 
@@ -99,7 +99,7 @@ const button = tv({
 
 ### 型を手で書かない
 
-consumer への契約の正本は canonical SDL（`DEC-PLT-035`）。**移行中**は、`~/lib/bindings.gen.ts` を Rust のコマンド定義から生成して使う。手で直さない——次の生成で消える。新しい操作をここに足さない。
+consumer への契約の正本は canonical SDL（`DEC-NWRM7M`）。**移行中**は、`~/lib/bindings.gen.ts` を Rust のコマンド定義から生成して使う。手で直さない——次の生成で消える。新しい操作をここに足さない。
 
 ```bash
 KOERU_WRITE_BINDINGS=1 cargo test -p koeru-app --test bindings   # 作り直す
@@ -110,13 +110,13 @@ cargo test -p koeru-app --test bindings                          # 古くない�
 
 ### 読みは TanStack Query に載せる
 
-`useEffect` と `useState` で書き下ろさない（`DEC-PLT-037`）。読みは `useSuspenseQuery`、押して初めて走るものは `useMutation`。待ちは `Suspense`、失敗は経路の受け口（`RouteError`）と `__root` の `ErrorBoundary` が受ける。
+`useEffect` と `useState` で書き下ろさない（`DEC-582HQC`）。読みは `useSuspenseQuery`、押して初めて走るものは `useMutation`。待ちは `Suspense`、失敗は経路の受け口（`RouteError`）と `__root` の `ErrorBoundary` が受ける。
 
 自前で書くと、部品ごとに「まだ無い」「取れた」「失敗した」を書き分けることになり、書き落としが出る——成功時にエラーを消し忘れて、一度失敗したあとは赤字が残ったままになっていた。
 
-何を読むかは部品の近くの fragment で宣言し、経路が1つの operation に束ねる（`DEC-PLT-037`）。**移行中**は、鍵と取得口を `~/lib/queries` に集めた形が残る。GraphQL の経路が来るまでは、散らさずにそこへ置く——散らすと、同じものを別の鍵で引いて二重に取りに行く。台帳から読むものは `ledgerKey` の下に置き、テイクが確定したら `invalidateQueries({ queryKey: ledgerKey })` でまとめて無効化する。版番号を鍵に混ぜない——変わるたびに別の鍵になってキャッシュが積み上がる。
+何を読むかは部品の近くの fragment で宣言し、経路が1つの operation に束ねる（`DEC-582HQC`）。**移行中**は、鍵と取得口を `~/lib/queries` に集めた形が残る。GraphQL の経路が来るまでは、散らさずにそこへ置く——散らすと、同じものを別の鍵で引いて二重に取りに行く。台帳から読むものは `ledgerKey` の下に置き、テイクが確定したら `invalidateQueries({ queryKey: ledgerKey })` でまとめて無効化する。版番号を鍵に混ぜない——変わるたびに別の鍵になってキャッシュが積み上がる。
 
-関係の無いものを同じ部品で2つ読まない。同じ部品に `useSuspenseQuery` を並べると**直列**になる——1つ目が中断した時点で React は降りるので、2つ目のフックまで到達しない（`EVID-PLT-001` で実測）。並行に取るなら `useSuspenseQueries`。兄弟をそれぞれの `Suspense` で包む場合は並行に動く。
+関係の無いものを同じ部品で2つ読まない。同じ部品に `useSuspenseQuery` を並べると**直列**になる——1つ目が中断した時点で React は降りるので、2つ目のフックまで到達しない（`EVID-M9YWQK` で実測）。並行に取るなら `useSuspenseQueries`。兄弟をそれぞれの `Suspense` で包む場合は並行に動く。
 
 順に解かせたいものは、部品を分けて境界を挟む。並び順でも順序は保たれるが、並べ替えても型は通り、`app.no_project` が出て初めて分かる。境界で分ければ順序が木の形として残る。
 
@@ -151,7 +151,7 @@ const run = useMutation({ mutationFn: () => api.calibrate(4) });
 
 ### 流し続けるものは Subscription
 
-流し続けるものは GraphQL Subscription にし、feature から Tauri の `Channel` を import しない（`DEC-PLT-036`）。**移行中**は波形の Channel が1本残る。新しく足さない。
+流し続けるものは GraphQL Subscription にし、feature から Tauri の `Channel` を import しない（`DEC-RM0QCP`）。**移行中**は波形の Channel が1本残る。新しく足さない。
 
 `invoke` で引きに行かせない。`invoke` は応答の順序を保証しないので、引きに行くと波形が巻き戻る。
 
@@ -176,7 +176,7 @@ lint は `jsx-a11y` を有効にしてある。`vite.config.ts` の `lint.plugin
 ```bash
 bun run check          # 整形 + lint + 型（--fix つき）
 bun run check:ci       # 直さずに見る + 試験（CI と同じ）
-bun run test           # 名前・役割・値とフォーカス順序（`TR-PLT-25`）
+bun run test           # 名前・役割・値とフォーカス順序（`REQ-2G2CY3`）
 bun run build          # ビルド + tsrs の型検査 + npm のライセンス
 ```
 
@@ -187,7 +187,7 @@ bun run build          # ビルド + tsrs の型検査 + npm のライセンス
 無ければ落ちる。描かないものは `EXEMPT` へ理由つきで足す
 （いまはルータの殻と経路の宣言だけ）。
 
-story が検査範囲を決める（`DEC-PLT-022`）。 書き忘れた部品は axe に
+story が検査範囲を決める（`DEC-0YHGND`）。 書き忘れた部品は axe に
 一度も当たらないまま通るので、「検査が緑」と「検査した」が食い違う。
 
 variant は全部出す。 `Button` の `primary` だけ出して `danger` を出さないと、
@@ -229,7 +229,7 @@ Tauri の無いところで `new Channel()` すると即落ちる。
 本物の `routeTree` は使わない——`__root` から `theme.js` まで引き連れてくる。
 
 実ブラウザで走らせる。 `color-contrast` は計算済みの色が要るので、擬似 DOM では
-「判定不能」になり違反として上がらない（`DEC-PLT-022`）。
+「判定不能」になり違反として上がらない（`DEC-0YHGND`）。
 
 色の組み合わせの網羅は `src/styles/palette.story.tsx` が持つ。 明暗を入れ子で並べて1つの story で測る。
 story を分けない——vitest 統合は既定の globals で1回ずつ走らせるので、
@@ -263,8 +263,8 @@ await しないと、違反があっても落ちないことがある。lint が
 
 書いてあるのは、たとえば `Card` の名前つき／名前なしで landmark になるか、
 入れ子で段が1つずつ下がるか、`<meter>` が値と範囲を持ち語も並ぶか
-（`TR-PLT-28`、`TR-PLT-29`）。
+（`REQ-5AXVRG`、`REQ-E65GR8`）。
 
 npm の依存ライセンスは `check:licenses` が見る。 Rust 側の `cargo deny check` に
-相当するもので、許可リストに無いものは通さない（`DEC-ALL-002`）。
+相当するもので、許可リストに無いものは通さない（`DEC-2DTTZE`）。
 新しいライセンスが混ざったら落ちる。通すなら理由を書いて足す。

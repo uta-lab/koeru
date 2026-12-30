@@ -1,5 +1,5 @@
 //! テイクの名前と音高の記録の口。 SDL の `Mutation.renameTake` と `Take.pitch` を、
-//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-PLT-063`）。
+//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-R9D5SA`）。
 //!
 //! 型と欄の名前は SDL（`meta/specs/application/schema/recording.graphql`）に合わせる。
 //! `lease`・`operationId` は取らない。 落とした入力と枝は `meta/specs/application/README.md` の
@@ -51,7 +51,7 @@ pub struct ReferenceNotFound {
 
 impl ReferenceNotFound {
     /// 画面へ値として返すので、`AppError` の直列化を通らない。 ここで1回記録する
-    /// （`DEC-PLT-038`）。
+    /// （`DEC-F4THVT`）。
     fn of(e: AppError, phase: &'static str) -> Self {
         e.record(phase);
         Self {
@@ -106,7 +106,7 @@ impl From<crate::studio::TakePitch> for PitchTrack {
 
 /// 確定したテイクの音高の記録（`Take.pitch`）。
 ///
-/// 解析がまだ置いていなければ `null`。 録っている途中には引かない（`DEC-PLT-036`）。
+/// 解析がまだ置いていなければ `null`。 録っている途中には引かない（`DEC-RM0QCP`）。
 #[tauri::command(async)]
 pub fn take_pitch(state: State<'_, AppState>, take: i32) -> Result<Option<PitchTrack>> {
     Ok(lock(&state)?.take_pitch(take)?.map(Into::into))

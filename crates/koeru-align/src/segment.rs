@@ -1,10 +1,10 @@
-//! 単独音の境界検出（`TR-ALN-11` の専用経路）。退避経路（`DEC-ALN-006`）。
+//! 単独音の境界検出（`REQ-FJ1VPQ` の専用経路）。退避経路（`DEC-8KVDY9`）。
 //!
-//! 一次経路は MFA の音響モデル（`DEC-ALN-008`）。ここは MFA が使えないときと、
+//! 一次経路は MFA の音響モデル（`DEC-5G2CEN`）。ここは MFA が使えないときと、
 //! MFA の統合が終わるまでの試唱に使う。
 //!
 //! 単独音では1ファイルに1モーラしか入っていない。 その前提を使い、
-//! 汎用の連続音アライメント経路を流用しない（`TR-ALN-11`）。
+//! 汎用の連続音アライメント経路を流用しない（`REQ-FJ1VPQ`）。
 //!
 //! 工程は3つ。
 //!
@@ -17,7 +17,7 @@
 //! 短時間パワーとゼロ交差率を使う。子音（とくに無声摩擦音・破裂音）は
 //! パワーが低くゼロ交差率が高い。母音は逆。 この差が境界になる。
 //!
-//! 音響モデルを使わない。 `TR-ALN-02` は「アプリ本体と同じ言語での
+//! 音響モデルを使わない。 `REQ-2B8XSG` は「アプリ本体と同じ言語での
 //! ネイティブ実装を既定とする」と定めており、単独音では音素列が
 //! 2〜3境界しかないので、統計的なアライメントを持ち出す必要がない。
 
@@ -26,13 +26,13 @@ use crate::confidence::{Confidence, acoustic_score};
 /// 検出した境界（ミリ秒）。
 ///
 /// 実体は [`koeru_model::oto::Boundary`]。 プロジェクトのデータで DB に載るので、
-/// 型は `koeru-model` が持つ（`DEC-ALN-009` が [`koeru_model::oto::Oto`] で同じことをしている）。
+/// 型は `koeru-model` が持つ（`DEC-Q3ZEZM` が [`koeru_model::oto::Oto`] で同じことをしている）。
 /// ここが持つのは取り出し方だけ。
 pub use koeru_model::oto::Boundary as Boundaries;
 
-/// アライメントの結果から、モーラごとの3境界を取り出す（`TR-ALN-11`, `DEC-ALN-013`）。
+/// アライメントの結果から、モーラごとの3境界を取り出す（`REQ-FJ1VPQ`, `DEC-5X407T`）。
 ///
-/// 単独音でも1ファイルに複数モーラが入る（`TR-RCL-03` が1行あたり最大N単位で
+/// 単独音でも1ファイルに複数モーラが入る（`REQ-QX54CN` が1行あたり最大N単位で
 /// グルーピングする）。`readings` はその行のモーラの並びで、
 /// 返るのは同じ長さの境界の列。 同じ WAV を複数のエイリアスが別の位置で指す。
 ///
@@ -48,7 +48,7 @@ pub fn per_mora(a: &crate::aligner::Alignment, readings: &[&str]) -> Option<Vec<
     if readings.is_empty() {
         return None;
     }
-    // 各モーラが何音素か。辞書が正本（`TR-ALN-07`）。
+    // 各モーラが何音素か。辞書が正本（`REQ-0B3MRE`）。
     let widths: Vec<usize> = readings
         .iter()
         .map(|r| crate::phoneme::phonemes_for(r).map(<[_]>::len))
@@ -80,11 +80,11 @@ pub fn per_mora(a: &crate::aligner::Alignment, readings: &[&str]) -> Option<Vec<
     Some(out)
 }
 
-/// アライメントの結果から、単独音の3境界を取り出す（`TR-ALN-11`）。
+/// アライメントの結果から、単独音の3境界を取り出す（`REQ-FJ1VPQ`）。
 ///
 /// 1モーラの行だけ。 複数モーラなら [`per_mora`] を使うこと。
 ///
-/// どのアライナが出したものでも同じ形で受ける（`TR-ALN-03` の trait 経由）。
+/// どのアライナが出したものでも同じ形で受ける（`REQ-20TXB2` の trait 経由）。
 /// 並びは `[sil, C, V, sil]` か `[sil, V, sil]`。
 ///
 /// それ以外の並び（連続音・CVVC）は `None`。**単独音の専用経路なので、
@@ -108,7 +108,7 @@ pub fn from_alignment(a: &crate::aligner::Alignment) -> Option<Boundaries> {
     }
 }
 
-/// 検出の設定。定数を直に書かない（`TR-ALN-23` の規約プリセット）。
+/// 検出の設定。定数を直に書かない（`REQ-FRFKX4` の規約プリセット）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SegmentConfig {
     /// 分析窓の長さ（ミリ秒）。
@@ -175,7 +175,7 @@ fn analyze(samples: &[f64], sample_rate_hz: u32, cfg: &SegmentConfig) -> Frames 
     }
 }
 
-/// 単独音1ファイルの境界を求める（`TR-ALN-11`）。
+/// 単独音1ファイルの境界を求める（`REQ-FJ1VPQ`）。
 ///
 /// 戻り値が `None` なのは、発声が見つからなかったとき。
 /// 無音のファイル、または閾値を超えるパワーが無いとき。
@@ -262,7 +262,7 @@ pub fn confidence(
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let at = ((b.vowel_start_ms / f.hop_ms) as usize).min(f.power.len() - 1);
 
-    // 境界「周辺」を見る（`TR-ALN-24` の境界鋭さ）。ファイル全体の最大値を比べると、
+    // 境界「周辺」を見る（`REQ-K17FQ5` の境界鋭さ）。ファイル全体の最大値を比べると、
     // 離れた位置の山に引きずられて、境界そのものの立ち方が映らない。
     // 窓が境界をまたぐぶん（window/hop フレーム）は避けて、その外側を取る。
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -288,15 +288,15 @@ pub fn confidence(
         0.0
     };
 
-    // 音響異常度は一次経路と共通（`TR-ALN-24` の成分 (4)）。
+    // 音響異常度は一次経路と共通（`REQ-K17FQ5` の成分 (4)）。
     let acoustic = crate::confidence::acoustic_score(samples);
 
     Confidence {
-        // 退避経路は経路確信度を出せない（`TR-ALN-24` の成分 (1)）。
+        // 退避経路は経路確信度を出せない（`REQ-K17FQ5` の成分 (1)）。
         // 音響モデルを通していないので、経路という概念がそもそも無い。
         path: None,
         sharpness,
-        // 1テイクだけでは集団中央値からの逸脱を測れない（`TR-ALN-12`）。
+        // 1テイクだけでは集団中央値からの逸脱を測れない（`REQ-V4H976`）。
         // 呼び出し側が集団統計を持ったときに差し替える。
         prior: 1.0,
         acoustic,
@@ -306,7 +306,7 @@ pub fn confidence(
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// 複数モーラの行から、モーラごとの境界が取れる（`DEC-ALN-013`）。
+    /// 複数モーラの行から、モーラごとの境界が取れる（`DEC-5X407T`）。
     ///
     /// 画面で「発声を見つけられませんでした」と出た形。 `from_alignment` が
     /// 4区間しか受けず、`に にゃ にゅ にょ`（10区間）で `None` を返していた。
@@ -470,7 +470,7 @@ mod tests {
         );
     }
 
-    /// 子音から母音への境界を見つけられる（`TR-ALN-11` の (2)）。
+    /// 子音から母音への境界を見つけられる（`REQ-FJ1VPQ` の (2)）。
     #[test]
     fn 子音から母音への境界を見つけられる() {
         let x = syllable(100.0, 50.0, 300.0, 100.0);
@@ -483,7 +483,7 @@ mod tests {
         assert!(b.vowel_start_ms > b.voice_start_ms, "子音ぶん右にある");
     }
 
-    /// 母音の定常区間終端を見つけられる（`TR-ALN-11` の (3)）。
+    /// 母音の定常区間終端を見つけられる（`REQ-FJ1VPQ` の (3)）。
     #[test]
     fn 母音の定常区間終端を見つけられる() {
         let x = syllable(100.0, 50.0, 300.0, 200.0);
@@ -541,7 +541,7 @@ mod tests {
         assert!(c.score() > 0.5);
     }
 
-    /// クリッピングがあると確信度を下げる（`TR-ALN-24` の音響異常度）。
+    /// クリッピングがあると確信度を下げる（`REQ-K17FQ5` の音響異常度）。
     #[test]
     fn クリッピングは確信度を下げる() {
         let mut x = syllable(100.0, 50.0, 300.0, 100.0);

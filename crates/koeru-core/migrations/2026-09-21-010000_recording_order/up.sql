@@ -1,14 +1,14 @@
--- 録る順のモード（TR-SYN-19）。
+-- 録る順のモード（REQ-H7KYYF）。
 --
 -- プロジェクトに1行。 モードは音源ごとに1つで、行には付かない。
 --
 -- **提示順は台帳を書き換えない。** ここが持つのは「次に何を録るか」の並べ方だけで、
--- 録音リストの正準順（TR-RCL-27）も行集合（TR-RCL-18）も動かない。
+-- 録音リストの正準順（REQ-5TQH1Z）も行集合（REQ-63528B）も動かない。
 CREATE TABLE recording_order (
     id      INTEGER PRIMARY KEY CHECK (id = 1),
     -- 'song_bank_first' | 'coverage_efficiency'
     mode    TEXT    NOT NULL DEFAULT 'song_bank_first',
-    -- 本人が明示的に切り替えたか（TR-SYN-19 の (b)）。
+    -- 本人が明示的に切り替えたか（REQ-H7KYYF の (b)）。
     --
     -- 立っていると自動では戻さない。 曲バンクが完全になっても、
     -- 本人が選んだモードを上書きしない。

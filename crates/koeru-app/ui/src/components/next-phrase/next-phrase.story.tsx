@@ -31,7 +31,7 @@ export const 収録中: Story = { args: { recording: true } };
 export const 確かめている: Story = {
   args: { settling: true },
   play: async ({ canvasElement }) => {
-    // 確定の途中で次を始めさせない（`TR-REC-42`）。
+    // 確定の途中で次を始めさせない（`REQ-F5HF3B`）。
     const start = [...canvasElement.querySelectorAll("button")].find(
       (b) => b.textContent?.trim() === "録る",
     );
@@ -46,7 +46,7 @@ export const マイクを選ぶ前: Story = { args: { ready: false } };
 export const 全部読み終えた: Story = { args: { text: null, units: 0 } };
 
 /**
- * モーラ境界を視覚的に区切る（`TR-RCL-07`）。
+ * モーラ境界を視覚的に区切る（`REQ-ZG1CWD`）。
  *
  * 字間を空けるだけだと「きゃ」が2文字に見えて2拍で読まれる。
  */
@@ -60,7 +60,7 @@ export const モーラ境界を区切る: Story = {
   },
 };
 
-/** 読みにくい音が混ざることを1行で言う（`TR-RCL-07`）。スコアの数は出さない。 */
+/** 読みにくい音が混ざることを1行で言う（`REQ-ZG1CWD`）。スコアの数は出さない。 */
 export const 読みにくい行: Story = {
   args: { text: "てゅ でょ ヴぃ", units: 3, risk: { hard: 3, moras: 3 } },
   play: async ({ canvasElement }) => {

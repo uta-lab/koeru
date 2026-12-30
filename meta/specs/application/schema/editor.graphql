@@ -6,13 +6,13 @@
 type EditorFacet {
   "開いている編集の区間。 閉じていれば null。"
   session(id: EditingSessionId!): EditingSession
-  "エントリの窓（`TR-EDT-26`）。 全件を一度に運ばない。"
+  "エントリの窓（`REQ-2ND9MN`）。 全件を一度に運ばない。"
   entries(filter: EntryFilterInput, window: WindowInput!): EditorEntryPage!
-  "制約違反の件数（`TR-EDT-43`）。"
+  "制約違反の件数（`REQ-0SYJPZ`）。"
   violationCount: Int!
-  "一括編集を確定せずに当てた結果（`TR-EDT-28`）。 project を変えない。"
+  "一括編集を確定せずに当てた結果（`REQ-T8WFF9`）。 project を変えない。"
   bulkEditPreview(edit: BulkEditInput!): BulkEditPreviewResult!
-  "undo と redo（`TR-EDT-25`）。 編集の区間ではなく project に属する。"
+  "undo と redo（`REQ-555C6Q`）。 編集の区間ではなく project に属する。"
   history: EditHistory!
 }
 
@@ -50,9 +50,9 @@ type ConstraintViolation {
   slots: [BoundarySlot!]!
 }
 
-# 一括編集の種類（`TR-EDT-27`）のうち、ここに置いたのは値の一括適用だけ。 残りの種類の
-# 入力の形は、architecture refactor の T13 ではなく別の M6 実装計画で決める（`DEC-PLT-042`）。
-"一括編集の対象と中身（`TR-EDT-27`, `TR-EDT-28`）。"
+# 一括編集の種類（`REQ-C7SGHD`）のうち、ここに置いたのは値の一括適用だけ。 残りの種類の
+# 入力の形は、architecture refactor の T13 ではなく別の M6 実装計画で決める（`DEC-XDD1RZ`）。
+"一括編集の対象と中身（`REQ-C7SGHD`, `REQ-T8WFF9`）。"
 input BulkEditInput {
   scope: EntryScopeInput!
   slot: BoundarySlot!
@@ -94,12 +94,12 @@ enum ValueChangeMode {
 }
 
 # 一括編集の中身は人が打つので、予期できる形で不正になりうる。 窓の誤りと違って consumer の
-# 欠陥ではないので、結果で返す（`DEC-PLT-038`）。
+# 欠陥ではないので、結果で返す（`DEC-F4THVT`）。
 union BulkEditPreviewResult = BulkEditPreview | InvalidRequest
 
 type BulkEditPreview {
   affected: Int!
-  "先頭から数件の変更前と変更後（`TR-EDT-28`）。"
+  "先頭から数件の変更前と変更後（`REQ-T8WFF9`）。"
   samples: [BulkEditChange!]!
 }
 
@@ -115,7 +115,7 @@ type EditHistory {
 }
 
 type HistoryStep {
-  "操作の名前（`TR-EDT-25`）。"
+  "操作の名前（`REQ-555C6Q`）。"
   label: String!
 }
 
@@ -123,14 +123,14 @@ type HistoryStep {
 
 extend type Mutation {
   beginEditing(input: BeginEditingInput!): BeginEditingPayload!
-  "通常と上級を切り替える。 データも履歴も変えない（`TR-EDT-03`）。"
+  "通常と上級を切り替える。 データも履歴も変えない（`REQ-N35BF0`）。"
   switchEditingMode(input: SwitchEditingModeInput!): SwitchEditingModePayload!
   endEditing(input: EndEditingInput!): EndEditingPayload!
-  "境界を1本動かし、その値を固定する（`REQ-ALN-005`）。 ドラッグ中の途中は送らない。"
+  "境界を1本動かし、その値を固定する（`OBL-53EWQ2`）。 ドラッグ中の途中は送らない。"
   moveBoundary(input: MoveBoundaryInput!): MoveBoundaryPayload!
-  "固定を解いて推定へ戻す（`REQ-ALN-006`）。"
+  "固定を解いて推定へ戻す（`OBL-1KF4J4`）。"
   revertBoundary(input: RevertBoundaryInput!): RevertBoundaryPayload!
-  "一括編集を当てる（`TR-EDT-27`）。 何件に及んでも undo 1件。"
+  "一括編集を当てる（`REQ-C7SGHD`）。 何件に及んでも undo 1件。"
   applyBulkEdit(input: ApplyBulkEditInput!): ApplyBulkEditPayload!
   undoEdit(input: UndoEditInput!): UndoEditPayload!
   redoEdit(input: RedoEditInput!): RedoEditPayload!
@@ -200,7 +200,7 @@ input MoveBoundaryInput {
   gesture: EditGesture!
 }
 
-"どの操作で動かしたか。 undo の単位と制約の当て方が操作で違う（`TR-EDT-25`）。"
+"どの操作で動かしたか。 undo の単位と制約の当て方が操作で違う（`REQ-555C6Q`）。"
 enum EditGesture {
   DRAG
   TYPED_VALUE
@@ -221,7 +221,7 @@ union MoveBoundaryOutcome =
   | ProjectLeaseExpired
   | OperationIdReused
 
-"動かした。 制約違反を残したまま受け取ることがある（`TR-EDT-43`）。"
+"動かした。 制約違反を残したまま受け取ることがある（`REQ-0SYJPZ`）。"
 type BoundaryMoved {
   entry: SettingEntry!
   violations: [ConstraintViolation!]!
@@ -277,7 +277,7 @@ union ApplyBulkEditOutcome =
 
 type BulkEditApplied {
   changed: Int!
-  "固定されていて触らなかった件数（`TR-EDT-46`）。"
+  "固定されていて触らなかった件数（`REQ-3BS0RX`）。"
   protected: Int!
 }
 

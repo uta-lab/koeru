@@ -144,7 +144,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("source_text"),
             // `selected` を、意味を変えずに直した記録（省略可能）。 採用済みの判断の `selected` を
             // 書き換えるとき、同じ変更の中でここに1件足すと、上書きとして落とさない
-            // （[`super::Design::overwritten_decisions`]、`DEC-PLT-048`）。
+            // （[`super::Design::overwritten_decisions`]、`DEC-FDA2XB`）。
             data("meaning_preserving_edits"),
             edge("supersedes", "supersedes"),
             // 置き換えは両側に書かれる。 逆向きの写しは edge にせず、二重にしない。
@@ -153,7 +153,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
                 role: Role::Mirror("supersedes"),
             },
             edge("evidence", "considers"),
-            // 次の欄は目標の形（提案書 5.5、`DEC-PLT-048`）。 `revises_requirements` と
+            // 次の欄は目標の形（提案書 5.5、`DEC-FDA2XB`）。 `revises_requirements` と
             // `removes_requirements` は5.5 に例が無く、同じ流儀で補った。
             edge("relies_on_hypotheses", "relies_on_hypotheses"),
             edge("considers_evidence", "considers"),
@@ -226,7 +226,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             // 同じ名前の別物なので、locator として読まない。
             data("provenance"),
             data("confidence"),
-            // `considers`（DEC → EVID）の逆向きの規則で読む（`DEC-PLT-048`）。 判断の記録は
+            // `considers`（DEC → EVID）の逆向きの規則で読む（`DEC-FDA2XB`）。 判断の記録は
             // 書き換えない。
             Field {
                 name: "supports_decisions",
@@ -282,7 +282,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         file_fields: &[],
     },
     // 目標値。 守る線（REQ）、予測（HYP）、実測（EVID）、目標を置く選択（DEC）が混ざっていて、
-    // 機械では分けられない。 D00 では分類せず、D08 で1件ずつ分類する（`DEC-PLT-048`）。
+    // 機械では分けられない。 D00 では分類せず、D08 で1件ずつ分類する（`DEC-FDA2XB`）。
     SchemaSpec {
         schema: "target-set",
         kind: Kind::UnclassifiedTarget,
@@ -330,7 +330,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         file_fields: &[],
     },
     // 部品の台帳。 採否と理由は DEC、license と計測は EVID に分かれる。 部品があるか・版は
-    // いくつかは lock ファイルが正本で、ここからは引き直さない（`DEC-PLT-049`）。
+    // いくつかは lock ファイルが正本で、ここからは引き直さない（`DEC-3E0Q1W`）。
     // `kind` が dependency なのは、台帳を消す D08 まで行を graph の node として読むため。
     // `CMP-*` を dependency の identity として残さない（実装計画 9.4）。
     SchemaSpec {
@@ -346,7 +346,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("note"),
             data("domains"),
             edge("decided_by", "decided_by"),
-            // 採用の部品だけが `implements`。 ほかは仮の名前（`DEC-PLT-048`）。 どちらになるかは
+            // 採用の部品だけが `implements`。 ほかは仮の名前（`DEC-FDA2XB`）。 どちらになるかは
             // `status` で決まるので、`lift` が次の2つの欄に振り分ける。
             Field {
                 name: "supports_requirements",
@@ -374,7 +374,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("min_cases"),
             data("manual"),
             // 行き先が要件と FSL の contract のものは `targets`。 残り（判断・調査）は仮の名前
-            // （`DEC-PLT-048` の5。 契約への `targets` は、その残りを D02 で決めた）。 `lift` が
+            // （`DEC-FDA2XB` の5。 契約への `targets` は、その残りを D02 で決めた）。 `lift` が
             // 次の3つの欄に振り分ける。
             Field {
                 name: "contracts",
@@ -387,7 +387,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         open: false,
         file_fields: &[],
     },
-    // リリース対象。 運用の定義（operational resource）として残す（`DEC-PLT-048`）。
+    // リリース対象。 運用の定義（operational resource）として残す（`DEC-FDA2XB`）。
     SchemaSpec {
         schema: "profile",
         kind: Kind::ReleaseProfile,
@@ -418,7 +418,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         open: false,
         file_fields: &[],
     },
-    // 目標の形（提案書 5.5、`DEC-PLT-048`）。 読み込みの形は `knowledge::model` の `TARGET_SHAPES`。
+    // 目標の形（提案書 5.5、`DEC-FDA2XB`）。 読み込みの形は `knowledge::model` の `TARGET_SHAPES`。
     // `decision` と `evidence` は今の schema 名を引き継ぐ。
     // 逆向きに持つ欄（`question`・`established_by`・`supporting_evidence`・
     // `contradicting_evidence`）は、engine が逆向きの規則を読めるまで edge にしない。
@@ -452,7 +452,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         title: Some("title"),
         fields: &[
             data("statement"),
-            // 収集ファイルから分けるときに残す欄（`DEC-PLT-058`）。 `needs_component` は残さない。
+            // 収集ファイルから分けるときに残す欄（`DEC-GR0QPN`）。 `needs_component` は残さない。
             data("title"),
             data("confidence"),
             data("notes"),
@@ -562,13 +562,13 @@ impl SchemaSpec {
     }
 }
 
-/// FSL の contract の種類。 目標の命名は OBL / INV / FB / ACC（提案書 5.2.1、`DEC-PLT-048`）。
+/// FSL の contract の種類。 目標の命名は OBL / INV / FB / ACC（提案書 5.2.1、`DEC-FDA2XB`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ContractKind {
     Obligation,
     Invariant,
     ForbiddenBehavior,
-    /// FSL の `acceptance`。 形式 contract の1種類で、目標の接頭辞は `ACC`（`DEC-PLT-048`）。
+    /// FSL の `acceptance`。 形式 contract の1種類で、目標の接頭辞は `ACC`（`DEC-FDA2XB`）。
     Acceptance,
 }
 
@@ -586,7 +586,7 @@ impl ContractKind {
         }
     }
 
-    /// 目標の ID の接頭辞（提案書 5.2.1、`DEC-PLT-048`）。
+    /// 目標の ID の接頭辞（提案書 5.2.1、`DEC-FDA2XB`）。
     pub(crate) fn target_prefix(self) -> &'static str {
         match self {
             Self::Obligation => "OBL",
@@ -1000,7 +1000,7 @@ pub(crate) struct Judgement<'a> {
     selected: Option<&'a str>,
 }
 
-/// 仮説。 HYP。 目標の形（`design-hypothesis`、提案書 5.5、`DEC-PLT-048` の6）。
+/// 仮説。 HYP。 目標の形（`design-hypothesis`、提案書 5.5、`DEC-FDA2XB` の6）。
 ///
 /// `supporting_evidence` / `contradicting_evidence` は、記録に書かれた値をそのまま読む口。
 /// graph の edge にはならない（欄の役割は [`Role::Mirror`]）。 edge にするかは D08 が決める。

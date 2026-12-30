@@ -1,6 +1,6 @@
-//! 外へ出す経路（`TR-PKG-45`, `TR-PKG-47`）。
+//! 外へ出す経路（`REQ-KW0AR4`, `REQ-7HGJNY`）。
 //!
-//! 利用者にフォルダ操作を「要求」しない。だが到達経路は必ず残す（`TR-PKG-45`）。
+//! 利用者にフォルダ操作を「要求」しない。だが到達経路は必ず残す（`REQ-KW0AR4`）。
 //! 現役の制作者は vLabeler や OpenUtau と併用したい。WAV に外から届かないと、
 //! 部分的な併用すら成立しない。
 //!
@@ -13,7 +13,7 @@
 //! どれも UUID ディレクトリの不変性を損なわない。 書き出しは複製で、
 //! 元のプロジェクトには触れない。
 //!
-//! ライブラリ全体の持ち出し（`TR-PKG-47`）は [`archive_library`] と [`restore_library`]。
+//! ライブラリ全体の持ち出し（`REQ-7HGJNY`）は [`archive_library`] と [`restore_library`]。
 //! 拡張子を配布パッケージと分ける。 同じ `.zip` にすると、配る相手に
 //! ライブラリごと渡してしまう事故が起きる。
 
@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 
 use crate::project::{Library, ProjectDir};
 
-/// ライブラリ書き出しの拡張子（`TR-PKG-47`）。
+/// ライブラリ書き出しの拡張子（`REQ-7HGJNY`）。
 ///
 /// 配布パッケージ（`.zip`）と分ける。 取り違えを字面で止める。
 pub const LIBRARY_ARCHIVE_EXT: &str = "koerulib";
@@ -77,7 +77,7 @@ pub struct ExternalExport {
     pub wavs: Vec<String>,
 }
 
-/// 録音済み WAV 一式を任意のフォルダへ非破壊で書き出す（`TR-PKG-45`）。
+/// 録音済み WAV 一式を任意のフォルダへ非破壊で書き出す（`REQ-KW0AR4`）。
 ///
 /// `wavs` はプロジェクト相対のパス（台帳の `rel_path`）。`oto_ini` を渡すと
 /// `oto.ini` として一緒に置く。書式と符号化は呼び出し側が確定させてから渡す。
@@ -117,7 +117,7 @@ pub fn export_for_external_tools(
     })
 }
 
-/// 外部で編集されたフォルダを見に行く（`TR-PKG-48`）。
+/// 外部で編集されたフォルダを見に行く（`REQ-KDPNQ7`）。
 ///
 /// 返るのは `oto.ini` の中身（あれば）。符号化の判定と正規化は呼び出し側が行う。
 /// ここは生のバイト列だけを渡す。
@@ -133,7 +133,7 @@ pub fn scan_external_folder(folder: &Path) -> Result<Option<Vec<u8>>> {
     Ok(Some(fs::read(p)?))
 }
 
-/// ライブラリ全体を1つのアーカイブへ書き出す（`TR-PKG-47`）。
+/// ライブラリ全体を1つのアーカイブへ書き出す（`REQ-7HGJNY`）。
 ///
 /// 拡張子は `.koerulib`。配布パッケージと取り違えられない。
 ///
@@ -182,7 +182,7 @@ pub fn archive_library(lib: &Library, dest: &Path) -> Result<u64> {
     Ok(count)
 }
 
-/// 別の PC で取り込む（`TR-PKG-47`）。
+/// 別の PC で取り込む（`REQ-7HGJNY`）。
 ///
 /// 取り込み先が空でなければ拒む。既にあるライブラリへ混ぜない。
 /// 同じ UUID のプロジェクトが両方にあると、どちらが本物か決められなくなる。
@@ -258,7 +258,7 @@ mod tests {
         (lib, p)
     }
 
-    /// 書き出しは非破壊。元のプロジェクトに触れない（`TR-PKG-45`）。
+    /// 書き出しは非破壊。元のプロジェクトに触れない（`REQ-KW0AR4`）。
     #[test]
     fn external_export_does_not_touch_the_project() {
         let (_lib, p) = project_with_audio("ext");
@@ -309,7 +309,7 @@ mod tests {
         );
     }
 
-    /// ライブラリごと持ち出して、別の場所へ戻せる（`TR-PKG-47`）。
+    /// ライブラリごと持ち出して、別の場所へ戻せる（`REQ-7HGJNY`）。
     #[test]
     fn library_round_trips_through_an_archive() {
         let (lib, p) = project_with_audio("arc");
@@ -380,7 +380,7 @@ mod tests {
         assert_eq!(e.code(), "handoff.unsafe_path");
     }
 
-    /// 配布パッケージと拡張子が違う（`TR-PKG-47`）。
+    /// 配布パッケージと拡張子が違う（`REQ-7HGJNY`）。
     #[test]
     fn the_library_archive_is_not_a_zip_by_name() {
         assert_ne!(LIBRARY_ARCHIVE_EXT, "zip");

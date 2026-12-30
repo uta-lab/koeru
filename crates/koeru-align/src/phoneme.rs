@@ -1,4 +1,4 @@
-//! 音素と、仮名からの写像（`TR-ALN-07`）。
+//! 音素と、仮名からの写像（`REQ-0B3MRE`）。
 //!
 //! 実行時に g2p を持ち込まない。
 //!
@@ -8,7 +8,7 @@
 //! 辞書は [`resources/kana-phonemes.tsv`] に、音素セットは
 //! [`resources/mfa-japanese-phones.tsv`] に置いてある。**どちらもコンパイル時に
 //! 埋め込む**（`include_str!`）ので、実行時のダウンロードも外部ファイルの探索も無い
-//! （`TR-PLT-19`, `TR-PLT-20`）。写像を直すのに Rust を触らなくてよい形は保っている。
+//! （`REQ-RW7E51`, `REQ-3WGS3C`）。写像を直すのに Rust を触らなくてよい形は保っている。
 //!
 //! # 音素は音素セットの中からしか作れない
 //!
@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 /// MFA 日本語音響モデルの音素セット（原文）。
 const PHONES_TSV: &str = include_str!("../resources/mfa-japanese-phones.tsv");
 
-/// 仮名 → 音素列の辞書（`TR-ALN-07`）。
+/// 仮名 → 音素列の辞書（`REQ-0B3MRE`）。
 const KANA_TSV: &str = include_str!("../resources/kana-phonemes.tsv");
 
 /// 無音の音素。モデルの `optional_silence_phone`。
@@ -93,7 +93,7 @@ impl koeru_failure::Failure for PhonemeError {
         match self {
             // 辞書は同梱物。
             Self::UnknownSymbol => koeru_failure::Class::Internal,
-            // 読みは録音リストから来る。綴りの表は本人が差し替えられる（`DEC-SYN-013`）。
+            // 読みは録音リストから来る。綴りの表は本人が差し替えられる（`DEC-99N2X1`）。
             Self::UnknownReading => koeru_failure::Class::InvalidInput,
         }
     }
@@ -142,7 +142,7 @@ pub fn reading_count() -> usize {
     dictionary().len()
 }
 
-/// 1モーラぶんの読みから音素列を引く（`TR-ALN-07`）。
+/// 1モーラぶんの読みから音素列を引く（`REQ-0B3MRE`）。
 ///
 /// # Errors
 ///
@@ -154,10 +154,10 @@ pub fn phonemes_for(reading: &str) -> Result<&'static [Phoneme], PhonemeError> {
         .ok_or(PhonemeError::UnknownReading)
 }
 
-/// 読み列から、アライナへ渡す音素列を組み立てる（`TR-ALN-07`）。
+/// 読み列から、アライナへ渡す音素列を組み立てる（`REQ-0B3MRE`）。
 ///
 /// 前後の無音は足さない。 それはアライナ側の仕事で、
-/// `TR-ALN-09` (a)(b) が「前後の無音区間の長さを自由にする」と定めている。
+/// `REQ-5T4R8Q` (a)(b) が「前後の無音区間の長さを自由にする」と定めている。
 ///
 /// # Errors
 ///
@@ -180,7 +180,7 @@ mod tests {
         assert_eq!(phone_count(), 86);
     }
 
-    /// 辞書は 144 行（拡張セットの収録単位と同数。`TR-RCL-02`）。
+    /// 辞書は 144 行（拡張セットの収録単位と同数。`REQ-MGBR8R`）。
     #[test]
     fn 辞書は収録単位を全て覆う() {
         assert_eq!(reading_count(), 144);

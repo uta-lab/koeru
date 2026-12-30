@@ -43,15 +43,15 @@ export const usableSpan = (o: OtoView, fileMs: number): [number, number] => {
 };
 
 /**
- * 録れた音の形（`TR-PLT-04`）。
+ * 録れた音の形（`REQ-BV92MN`）。
  *
  * アプリが所有する単一の描画面へ直接描く。標準コントロールを並べて作らない。
  *
  * 可視域のみ計算し、可視域のみ描く。 読む量は表示中の画素数に比例し、
  * 範囲の広さには比例しない。Rust 側が段を積んでいる。
  *
- * **寄る／引くを持たない。** `Q-PLT-004` が閉じるまで、ズーム段の切り替えと
- * 境界をつかんでいるあいだの描き直しは決めない（`DEC-PLT-024`）。
+ * **寄る／引くを持たない。** `Q-S4JC9D` が閉じるまで、ズーム段の切り替えと
+ * 境界をつかんでいるあいだの描き直しは決めない（`DEC-M2SG2E`）。
  * 実測前の推測を構造に焼き付けないため、いまは全体だけを描く。
  *
  * 色相を持たない。 波形は道具側の目盛り（`docs/reports/ux/direction.md`）。
@@ -72,7 +72,7 @@ export const TakeWaveform = ({
    *
    * 生死の札1つでは足りない。 テイクを続けて切り替えると要求が重なり、
    * 古いほうが後に返ることがある。自分の番号が最新のときだけ描く
-   * （`DEC-PLT-017` と同じ理由）。
+   * （`DEC-3A2BDH` と同じ理由）。
    */
   const seq = useRef(0);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +126,7 @@ export const TakeWaveform = ({
         if (mine !== seq.current) return;
         ctx.clearRect(0, 0, w, h);
 
-        // ── 1. 切り出して使う区間を下地に敷く（`TR-ALN-33`）──
+        // ── 1. 切り出して使う区間を下地に敷く（`REQ-N1HMCP`）──
         //
         // 波形より先に描く。 上に乗せると波形が隠れる。
         ctx.fillStyle = band;
@@ -197,7 +197,7 @@ export const TakeWaveform = ({
         )}
       </div>
 
-      {/* 取れた音の帯。1回の録音から取れた音が、同じ絵の上に並ぶ（`DEC-PLT-024`）。 */}
+      {/* 取れた音の帯。1回の録音から取れた音が、同じ絵の上に並ぶ（`DEC-M2SG2E`）。 */}
       {otos.length > 0 && (
         <div className={height === "sm" ? "relative h-7" : "relative h-9"}>
           {otos.map((o) => {
@@ -226,7 +226,7 @@ export const TakeWaveform = ({
                 type="button"
                 key={o.alias}
                 /*
-                  選ばれているかを `aria-pressed` で言う（`TR-PLT-28`）。
+                  選ばれているかを `aria-pressed` で言う（`REQ-5AXVRG`）。
                   濃さだけで伝えると、支援技術には「押せるもの」としか届かない。
                 */
                 aria-pressed={o.alias === selected}

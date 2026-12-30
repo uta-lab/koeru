@@ -1,4 +1,4 @@
-//! 規約プリセットの外部化（`TR-ALN-23`）。
+//! 規約プリセットの外部化（`REQ-FRFKX4`）。
 //!
 //! > 5値の規約（マージン、比率、子音クラス別係数、方式別分岐）をコードから分離した
 //! > 宣言的なプリセットデータとして保持する。既定プリセットを方式ごとに1つ用意し、
@@ -9,16 +9,16 @@
 //!
 //! 導出（[`crate::derive`]）はアライナが出した境界だけを入力に取る。プリセットは
 //! 境界から5値を作る式のパラメータでしかない。 だからマージンを 20ms から 25ms へ
-//! 変えても、推論はやり直さなくてよい（`TR-ALN-13` の三分法がこれを可能にしている）。
+//! 変えても、推論はやり直さなくてよい（`REQ-PF8FEG` の三分法がこれを可能にしている）。
 //!
 //! # 既定は方式ごとに1つ
 //!
 //! [`resources/presets.toml`] に置いてある。コードに定数を書かないのが
-//! `TR-ALN-23` の要求で、[`Preset::default_for`] はそこから読む。
+//! `REQ-FRFKX4` の要求で、[`Preset::default_for`] はそこから読む。
 //!
 //! # 版を持つ
 //!
-//! [`Preset::version`] が変わったら再計算の対象になる（`TR-ALN-29` の決定性）。
+//! [`Preset::version`] が変わったら再計算の対象になる（`REQ-75FAYQ` の決定性）。
 //! 上級モードで編集したプリセットも版を持つ——持たないと、
 //! 「値が変わったのに再計算されない」が起きる。
 //!
@@ -31,25 +31,25 @@ use koeru_model::alias::Method;
 /// 既定プリセット（方式ごとに1つ）。
 const PRESETS_TOML: &str = include_str!("../resources/presets.toml");
 
-/// VC が手前に残す母音の長さの既定（ミリ秒、`TR-ALN-19`）。
+/// VC が手前に残す母音の長さの既定（ミリ秒、`REQ-FVNPF2`）。
 ///
 /// リソース側が欄を持たないときだけ使う。 CVVC の既定プリセットは持っている。
 const DEFAULT_VC_VOWEL_CONTEXT_MS: f64 = 60.0;
 
-/// 無声破裂音の閉鎖を無音とみなす差の既定（dB、`DEC-ALN-018`）。
+/// 無声破裂音の閉鎖を無音とみなす差の既定（dB、`DEC-TBV1Q1`）。
 ///
 /// リソース側が欄を持たないときだけ使う。 連続音と CVVC の既定プリセットは持っている。
-/// 単独音は検証しないので持たない。**20 は仮置き**（`Q-ALN-004`）。
+/// 単独音は検証しないので持たない。**20 は仮置き**（`Q-K7VSC2`）。
 const DEFAULT_PLOSIVE_CLOSURE_DROP_DB: f64 = 20.0;
 
-/// 子音のクラス（`TR-ALN-17` の子音クラス別係数）。
+/// 子音のクラス（`REQ-5AMRFW` の子音クラス別係数）。
 ///
 /// オーバーラップと子音部の扱いがクラスで分かれる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConsonantClass {
     /// 母音始まり。子音を持たない。
     None,
-    /// 無声破裂音（k / t / p 系）。オーバーラップを 0 にする（`TR-ALN-16`）。
+    /// 無声破裂音（k / t / p 系）。オーバーラップを 0 にする（`REQ-6J5W2S`）。
     UnvoicedPlosive,
     /// 破擦音（ts / ch 系）。閉鎖を持つが破裂音そのものではない。
     Affricate,
@@ -81,7 +81,7 @@ impl ConsonantClass {
     /// UTAU 式の子音記号から引く。
     ///
     /// `unvoiced_plosive` の判定は `koeru_model::inventory::Unit` が正本
-    /// （`TR-ALN-16` が挙げる k / t / p / ky / ty / py）。ここはそれ以外の
+    /// （`REQ-6J5W2S` が挙げる k / t / p / ky / ty / py）。ここはそれ以外の
     /// クラス分けを足しているだけ。
     #[must_use]
     pub fn of(consonant: &str) -> Self {
@@ -97,27 +97,27 @@ impl ConsonantClass {
     }
 }
 
-/// 子音クラスごとの係数（`TR-ALN-17`, `TR-ALN-23`）。
+/// 子音クラスごとの係数（`REQ-5AMRFW`, `REQ-FRFKX4`）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ClassCoefficients {
-    /// オーバーラップ比。オフセットから先行発声までの区間に掛ける（`TR-ALN-16`）。
+    /// オーバーラップ比。オフセットから先行発声までの区間に掛ける（`REQ-6J5W2S`）。
     pub overlap_ratio: f64,
-    /// 母音定常マージン。子音部の下限に効く（`TR-ALN-17`）。
+    /// 母音定常マージン。子音部の下限に効く（`REQ-5AMRFW`）。
     pub vowel_steady_margin_ms: f64,
 }
 
-/// 導出の規約（`TR-ALN-23`）。
+/// 導出の規約（`REQ-FRFKX4`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Preset {
-    /// 識別子。再計算の鍵に混ぜる（`TR-ALN-29`）。
+    /// 識別子。再計算の鍵に混ぜる（`REQ-75FAYQ`）。
     pub id: String,
     /// 版。上げたら再計算の対象になる。
     pub version: u32,
-    /// 対象の方式（`TR-ALN-23` の方式別分岐）。
+    /// 対象の方式（`REQ-FRFKX4` の方式別分岐）。
     pub method: Method,
-    /// オフセットの前に残す余白（`TR-ALN-14`）。
+    /// オフセットの前に残す余白（`REQ-2QW4Y0`）。
     pub leading_margin_ms: f64,
-    /// VC エントリが手前に残す母音の長さ（ミリ秒、`TR-ALN-19`）。
+    /// VC エントリが手前に残す母音の長さ（ミリ秒、`REQ-FVNPF2`）。
     ///
     /// VC は「前モーラの母音区間から次モーラの子音区間にまたがる範囲」。
     /// 左ブランクをどこに置くかがこれで決まり、先行発声はそのままこの長さになる
@@ -126,9 +126,9 @@ pub struct Preset {
     /// CVVC でしか使わない。 他の方式のプリセットにも欄はあるが、参照されない。
     pub vc_vowel_context_ms: f64,
     /// 無声破裂音の閉鎖が、直前の母音より何 dB 下なら無音とみなすか
-    /// （`TR-ALN-16`, `TR-ALN-17`, `DEC-ALN-018`）。
+    /// （`REQ-6J5W2S`, `REQ-5AMRFW`, `DEC-TBV1Q1`）。
     ///
-    /// **実測していない**（`Q-ALN-004`）。 5値の導出には効かず、
+    /// **実測していない**（`Q-K7VSC2`）。 5値の導出には効かず、
     /// 分岐不一致の印を付けるかだけを決める。
     pub plosive_closure_drop_db: f64,
     /// 子音クラスごとの係数。
@@ -163,7 +163,7 @@ impl koeru_failure::Failure for PresetError {
 
     fn class(&self) -> koeru_failure::Class {
         match self {
-            // 規約プリセットは本人が編集できる（`TR-ALN-23`）。読めないのは渡されたもの。
+            // 規約プリセットは本人が編集できる（`REQ-FRFKX4`）。読めないのは渡されたもの。
             Self::Malformed | Self::MissingField => koeru_failure::Class::InvalidInput,
             // 方式ごとの既定は同梱している。無いのは組み立ての欠陥。
             Self::NoDefaultForMethod => koeru_failure::Class::Internal,
@@ -182,7 +182,7 @@ const fn method_key(m: Method) -> &'static str {
 }
 
 impl Preset {
-    /// 方式ごとの既定プリセット（`TR-ALN-23`）。
+    /// 方式ごとの既定プリセット（`REQ-FRFKX4`）。
     ///
     /// # Errors
     ///
@@ -269,13 +269,13 @@ impl Preset {
             })
     }
 
-    /// 再計算の鍵に混ぜる文字列（`TR-ALN-29`）。
+    /// 再計算の鍵に混ぜる文字列（`REQ-75FAYQ`）。
     #[must_use]
     pub fn identity(&self) -> String {
         format!("{}@{}", self.id, self.version)
     }
 
-    /// TOML へ書き出す（上級モードでの保存。`TR-ALN-23`）。
+    /// TOML へ書き出す（上級モードでの保存。`REQ-FRFKX4`）。
     #[must_use]
     pub fn to_toml(&self) -> String {
         let mut s = format!(
@@ -295,7 +295,7 @@ impl Preset {
         s
     }
 
-    /// TOML から読む（上級モードで編集したものを戻す。`TR-ALN-23`）。
+    /// TOML から読む（上級モードで編集したものを戻す。`REQ-FRFKX4`）。
     ///
     /// # Errors
     ///
@@ -310,7 +310,7 @@ impl Preset {
 mod tests {
     use super::*;
 
-    /// 方式ごとに既定がある（`TR-ALN-23`）。
+    /// 方式ごとに既定がある（`REQ-FRFKX4`）。
     #[test]
     fn 方式ごとの既定プリセットがある() {
         for m in [Method::Single, Method::Sequential, Method::Cvvc] {
@@ -321,7 +321,7 @@ mod tests {
         }
     }
 
-    /// 定数をコードに書かない（`TR-ALN-23`）。リソース側の値が使われている。
+    /// 定数をコードに書かない（`REQ-FRFKX4`）。リソース側の値が使われている。
     #[test]
     fn 既定の値はリソースから来る() {
         let p = Preset::default_for(Method::Single).expect("既定がある");
@@ -330,7 +330,7 @@ mod tests {
         assert!((c.overlap_ratio - 1.0 / 3.0).abs() < 1e-9);
     }
 
-    /// 無声破裂音はオーバーラップを取らない（`TR-ALN-16`）。
+    /// 無声破裂音はオーバーラップを取らない（`REQ-6J5W2S`）。
     #[test]
     fn 無声破裂音の係数はゼロ() {
         let p = Preset::default_for(Method::Single).expect("既定がある");
@@ -362,7 +362,7 @@ mod tests {
         assert_eq!(p.coefficients(ConsonantClass::Nasal), voiced);
     }
 
-    /// 上級モードで編集して保存し、読み戻せる（`TR-ALN-23`）。
+    /// 上級モードで編集して保存し、読み戻せる（`REQ-FRFKX4`）。
     #[test]
     fn 編集して保存して読み戻せる() {
         let mut p = Preset::default_for(Method::Single).expect("既定がある");
@@ -372,7 +372,7 @@ mod tests {
         assert_eq!(back, p);
     }
 
-    /// 版が変われば鍵が変わる（`TR-ALN-29`）。
+    /// 版が変われば鍵が変わる（`REQ-75FAYQ`）。
     #[test]
     fn 版が変われば鍵が変わる() {
         let mut p = Preset::default_for(Method::Single).expect("既定がある");

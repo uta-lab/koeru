@@ -36,13 +36,13 @@ const BORN_OPAQUE: &[&str] = &["HYP", "PROBE"];
 
 /// ID を引きうる本文の拡張子。
 ///
-/// `nix` が入っているのは `flake.nix` が判断記録を引くから（`DEC-PLT-033`）。
+/// `nix` が入っているのは `flake.nix` が判断記録を引くから（`DEC-EPMMM5`）。
 /// 入れないと、あの中の `DEC-*` と `TR-*` だけが検査されないまま残る
 /// ——参照できないものは検査できない（`meta/README.md`）。 `graphql` も同じで、
-/// canonical SDL の description は規則を写さずに ID で引く（`DEC-PLT-035`）。
+/// canonical SDL の description は規則を写さずに ID で引く（`DEC-NWRM7M`）。
 const SCANNED_EXT: &[&str] = &["md", "rs", "ts", "tsx", "nix", "graphql"];
 
-/// ID を付け直した版でだけ、足して見る拡張子（`DEC-PLT-058`）。
+/// ID を付け直した版でだけ、足して見る拡張子（`DEC-GR0QPN`）。
 ///
 /// 付け直しが書き残した今の形の ID は、ここを見ないと誰にも見つからない。 付け直す前から
 /// 見ないのは、`check-references` の件数と判定をそのままに保つため。
@@ -132,7 +132,7 @@ pub(crate) fn keeps_legacy_samples(rel: &str) -> bool {
 /// 日本語の「」は引用にも強調にも使う。 どちらも検査すると、例示のつもりの
 /// 「オフセットだけ直した」まで「原文に無い」と言われる。 そこで
 /// 「ID の」を前に置いたときだけ逐語引用とみなす、と決めてある。
-/// 逐語で引けないものは `（`TR-SYN-01`。…）` の形で言い換える。
+/// 逐語で引けないものは `（`REQ-Q7K7RG`。…）` の形で言い換える。
 pub(crate) fn citations(line: &str, forms: IdForms) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for (id, _, end) in id_spans(line, forms) {
@@ -310,9 +310,9 @@ pub(crate) fn squash(s: &str) -> String {
         .collect()
 }
 
-/// 行から `DEC-REC-007` の形の ID を拾う。 [`IdForms::Both`] なら目標の形も拾う。
+/// 行から `DEC-4D16GJ` の形の ID を拾う。 [`IdForms::Both`] なら目標の形も拾う。
 ///
-/// 前後が英数字・ハイフンでない位置だけを採る。`REQ-REC-005` のような
+/// 前後が英数字・ハイフンでない位置だけを採る。`OBL-4QY0YN` のような
 /// 別の名前空間も同じ形なので、解決先は呼び側が持つ集合が決める。
 pub(crate) fn id_tokens(line: &str, forms: IdForms) -> Vec<String> {
     id_spans(line, forms)
@@ -385,7 +385,7 @@ fn spans(line: &str, forms: IdForms, ranges: bool) -> Vec<(String, usize, usize)
         let end = i + p.len() + 1 + len;
         // 末尾もハイフンで切らない。
         //
-        // 英数字だけを見ていると `TR-REC-02-extra` が `TR-REC-02` として通り、
+        // 英数字だけを見ていると `TR-REC-02-extra` が `REQ-GV2THK` として通り、
         // 打ち間違いが実在する ID に化ける。前後で同じ規則にする。
         if b.get(end)
             .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'-')
@@ -408,7 +408,7 @@ fn numbered_len(prefix: &str, after: &str) -> Option<usize> {
     /*
      * 番号の前のハイフンは、名前空間によって在ったり無かったりする。
      *
-     * `TR-REC-02` には在り、`PROFILE-M1` には無い。無い形まで一律に許すと
+     * `REQ-GV2THK` には在り、`PROFILE-M1` には無い。無い形まで一律に許すと
      * `TR-REC02` のような打ち間違いが実在する ID に化けるので、
      * 無い形を許すのは実際にそう名乗っている名前空間だけにする。
      */
@@ -483,7 +483,7 @@ mod tests {
     /// 番号の前のハイフンが無い名前空間も拾う。ただし勝手に補わない。
     ///
     /// `PROFILE-M1` には区切りが無い。無い形を一律に許すと `TR-REC02` が
-    /// `TR-REC-02` に化けるので、許すのはそう名乗っている名前空間だけ。
+    /// `REQ-GV2THK` に化けるので、許すのはそう名乗っている名前空間だけ。
     #[test]
     fn 区切りの無い形は名前空間で決まる() {
         for forms in [IdForms::Legacy, IdForms::Both] {

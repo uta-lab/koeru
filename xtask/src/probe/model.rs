@@ -151,7 +151,7 @@ impl ExecutionContext {
     }
 
     /// その組の受領証を求めるか。 macOS で書いていない OS の席を強制した組は、
-    /// 組み立つことを CI の clippy が見るだけで、試験は走らせない（`DEC-PLT-059`）。
+    /// 組み立つことを CI の clippy が見るだけで、試験は走らせない（`DEC-FBV5BE`）。
     /// 手元で走らせた受領証が届けば、他の組と同じく判定する。
     pub(crate) fn is_required(platform: &str, backend: &str) -> bool {
         Self::is_reachable(platform, backend) && !(platform == "macos" && backend == "unsupported")
@@ -217,7 +217,7 @@ pub(crate) enum NotRunReason {
     ///
     /// 今の cargo/bun の runner はまだこの理由を出していない——前提が欠けた試験は
     /// libtest から見れば「通った」試験と区別が付かず、`min_cases` の不足という
-    /// 形で [`Status::Failed`] に落ちる（`DEC-PLT-039`）。 前提を宣言できる
+    /// 形で [`Status::Failed`] に落ちる（`DEC-60V7MK`）。 前提を宣言できる
     /// Probe が増えたら、判定した側からここを返す。
     #[allow(dead_code)]
     MissingPrerequisite,

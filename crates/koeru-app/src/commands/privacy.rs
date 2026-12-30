@@ -1,5 +1,5 @@
 //! 同意の口。 SDL の `Query.privacy` と `Mutation.choosePrivacyConsent` を、
-//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-PLT-063`）。
+//! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-R9D5SA`）。
 //!
 //! 型と欄の名前は SDL（`meta/specs/application/schema/privacy.graphql`）に合わせる。
 //! 画面の型名が SDL の型名になり、GraphQL へ移すときに画面の側を書き換えずに済む。
@@ -107,7 +107,7 @@ pub struct StorageProblem {
 
 impl StorageProblem {
     /// 画面へ値として返すので、`AppError` の直列化を通らない。 ここで1回記録する
-    /// （`DEC-PLT-038`）。
+    /// （`DEC-F4THVT`）。
     fn of(e: koeru_runtime::privacy::PrivacyError) -> Self {
         let e = AppError::from_failure(e);
         e.record("privacy.choose");

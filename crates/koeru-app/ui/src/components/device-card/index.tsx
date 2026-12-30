@@ -20,16 +20,16 @@ type DeviceCardProps = {
 };
 
 /**
- * 録るときの音（`TR-REC-03`、`TR-REC-11`、`TR-REC-41`）。
+ * 録るときの音（`REQ-4GQKKD`、`REQ-6TJV2S`、`REQ-GF2NTS`）。
  *
- * 設定の面に置く（`DEC-PLT-024`）。 マイクは音源に固定され、ゲインも
+ * 設定の面に置く（`DEC-M2SG2E`）。 マイクは音源に固定され、ゲインも
  * 音源の期間中は固定される。設定である以上、置き場所は設定面。
  * 収録の面に残すのは「いま何で録っているか」の1行だけ。
  *
- * OS 側の加工は事実として出す（`TR-REC-11`）。 判定ではなく、
+ * OS 側の加工は事実として出す（`REQ-6TJV2S`）。 判定ではなく、
  * 何が起きていて、どこを触ればよいかを書く。
  *
- * 残量が足りないときは「その残量で何件録れるか」を出す（`TR-REC-41`）。
+ * 残量が足りないときは「その残量で何件録れるか」を出す（`REQ-GF2NTS`）。
  * 「足りません」だけでは、何を削れば足りるのか分からない。
  */
 export const DeviceCard = ({
@@ -59,7 +59,7 @@ export const DeviceCard = ({
       return { mode, peak, space };
     },
     onMutate: () => onStatus("入力を確かめています"),
-    // 届いているかを一度だけ言う。以後の値は波形とメーターが持つ（`TR-REC-43`）。
+    // 届いているかを一度だけ言う。以後の値は波形とメーターが持つ（`REQ-H6C037`）。
     onSuccess: ({ peak }) => {
       onArmed();
       onStatus(peak > 0.000_001 ? "音が届いています" : "音が届いていません");
@@ -74,7 +74,7 @@ export const DeviceCard = ({
       <div className="flex flex-col gap-2">
         {/*
           名前は見えている字が持つ。 `aria-label` を置くと可視テキストを
-          上書きして、選んでいるマイクの名前が消える（`TR-PLT-29`）。
+          上書きして、選んでいるマイクの名前が消える（`REQ-E65GR8`）。
         */}
         <span id="device-label" className="text-xs text-slate-11">
           マイク

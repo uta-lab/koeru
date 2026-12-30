@@ -1,7 +1,7 @@
-//! 歌詞（仮名列）からモーラ列へ（`TR-RCL-13`, `TR-SYN-10`）。
+//! 歌詞（仮名列）からモーラ列へ（`REQ-F508AH`, `REQ-99XF4M`）。
 //!
 //! 録音リスト生成・課題曲の必要単位算出・カバレッジ判定が同じ実装を使う
-//! （`TR-RCL-13`）。3箇所で別々に数えると、「録ったのに歌えない」が起きる。
+//! （`REQ-F508AH`）。3箇所で別々に数えると、「録ったのに歌えない」が起きる。
 //!
 //! # 規則
 //!
@@ -12,7 +12,7 @@
 //! | 長音「ー」 | 直前モーラの末尾母音の継続。 新たな収録単位を要求しない |
 //! | 撥音「ん」 | 母音クラス `n` を持つ独立した収録単位 |
 //! | カタカナ | 対応する平仮名へ正規化。「ヴ」系は外来音 |
-//! | 無声化母音 | 正規化しない（`TR-RCL-13` (f)） |
+//! | 無声化母音 | 正規化しない（`REQ-F508AH` (f)） |
 
 use crate::inventory::{Unit, UnitSet, units};
 
@@ -23,12 +23,12 @@ pub struct Mora {
     pub text: String,
     /// このモーラが要求する収録単位。要求しないなら `None`。
     ///
-    /// 促音と長音は数には入るが単位を要求しない（`TR-RCL-13` (b)(c)）。
+    /// 促音と長音は数には入るが単位を要求しない（`REQ-F508AH` (b)(c)）。
     pub unit: Option<&'static str>,
     pub kind: MoraKind,
 }
 
-/// モーラの種別（`TR-RCL-13`）。
+/// モーラの種別（`REQ-F508AH`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoraKind {
     /// 普通の拍。収録単位を1つ要求する。
@@ -69,7 +69,7 @@ impl koeru_failure::Failure for MoraError {
     }
 }
 
-/// 小書き仮名。直前と結合して1モーラ（`TR-RCL-13` (a)）。
+/// 小書き仮名。直前と結合して1モーラ（`REQ-F508AH` (a)）。
 const SMALL: [char; 9] = ['ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'ゃ', 'ゅ', 'ょ', 'ゎ'];
 
 /// 促音。
@@ -79,7 +79,7 @@ const LONG: char = 'ー';
 /// 撥音。
 const MORAIC: char = 'ん';
 
-/// カタカナを平仮名へ（`TR-RCL-13` (e)）。
+/// カタカナを平仮名へ（`REQ-F508AH` (e)）。
 ///
 /// 「ヴ」だけは平仮名側へ落とさない。 インベントリが `ヴぁ` の綴りで
 /// 外来音を持っているので、そこへ寄せる。平仮名の「ゔ」で書かれても同じ扱いにする。
@@ -113,7 +113,7 @@ pub fn parse(kana: &str, set: UnitSet) -> Result<Vec<Mora>, MoraError> {
         let c = chars[i];
 
         if c == GEMINATE {
-            // 数には入るが単位を要求しない（`TR-RCL-13` (b)）。
+            // 数には入るが単位を要求しない（`REQ-F508AH` (b)）。
             // 直後の CV の子音部を要求するが、その子音は次のモーラが持っている。
             out.push(Mora {
                 text: c.to_string(),
@@ -125,7 +125,7 @@ pub fn parse(kana: &str, set: UnitSet) -> Result<Vec<Mora>, MoraError> {
         }
 
         if c == LONG {
-            // 直前モーラの末尾母音の継続。新たな単位を要求しない（`TR-RCL-13` (c)）。
+            // 直前モーラの末尾母音の継続。新たな単位を要求しない（`REQ-F508AH` (c)）。
             if out.is_empty() {
                 return Err(MoraError::DanglingModifier { ch: c });
             }
@@ -139,7 +139,7 @@ pub fn parse(kana: &str, set: UnitSet) -> Result<Vec<Mora>, MoraError> {
         }
 
         if c == MORAIC {
-            // 母音クラス n を持つ独立した収録単位（`TR-RCL-13` (d)）。
+            // 母音クラス n を持つ独立した収録単位（`REQ-F508AH` (d)）。
             let unit = find(&table, "ん").ok_or_else(|| MoraError::UnknownSyllable {
                 text: "ん".to_owned(),
             })?;
@@ -189,7 +189,7 @@ pub fn parse(kana: &str, set: UnitSet) -> Result<Vec<Mora>, MoraError> {
 
 /// モーラ列が要求する収録単位の集合。
 ///
-/// 促音と長音は入らない（`TR-RCL-13` (b)(c)）。
+/// 促音と長音は入らない（`REQ-F508AH` (b)(c)）。
 #[must_use]
 pub fn required_units(moras: &[Mora]) -> std::collections::BTreeSet<String> {
     moras
@@ -215,7 +215,7 @@ mod tests {
         parse(s, UnitSet::Core).expect("読めること")
     }
 
-    /// 小書き仮名は直前と結合して1モーラ（`TR-RCL-13` (a)）。
+    /// 小書き仮名は直前と結合して1モーラ（`REQ-F508AH` (a)）。
     #[test]
     fn 拗音は一モーラ() {
         let m = parse_core("きゃきゅきょ");
@@ -223,7 +223,7 @@ mod tests {
         assert_eq!(m.len(), 3, "6文字だが3モーラ");
     }
 
-    /// 促音は数に入るが単位を要求しない（`TR-RCL-13` (b)）。
+    /// 促音は数に入るが単位を要求しない（`REQ-F508AH` (b)）。
     #[test]
     fn 促音は数に入るが単位を要求しない() {
         let m = parse_core("きって");
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(required_units(&m).len(), 2, "き と て だけ");
     }
 
-    /// 長音は直前母音の継続で、新たな単位を要求しない（`TR-RCL-13` (c)）。
+    /// 長音は直前母音の継続で、新たな単位を要求しない（`REQ-F508AH` (c)）。
     #[test]
     fn 長音は単位を要求しない() {
         let m = parse_core("かー");
@@ -243,7 +243,7 @@ mod tests {
         assert_eq!(required_units(&m), ["か".to_owned()].into());
     }
 
-    /// 撥音は独立した収録単位（`TR-RCL-13` (d)）。
+    /// 撥音は独立した収録単位（`REQ-F508AH` (d)）。
     #[test]
     fn 撥音は独立した単位() {
         let m = parse_core("ほん");
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(required_units(&m).len(), 2);
     }
 
-    /// カタカナは平仮名へ（`TR-RCL-13` (e)）。
+    /// カタカナは平仮名へ（`REQ-F508AH` (e)）。
     #[test]
     fn カタカナを平仮名へ正規化する() {
         assert_eq!(to_hiragana("アイウエオ"), "あいうえお");
@@ -271,7 +271,7 @@ mod tests {
         assert_eq!(texts(&m), ["さ", "く", "ら"]);
     }
 
-    /// ヴ系は 168 音セットにのみ含める（`TR-RCL-13` (e)）。
+    /// ヴ系は 168 音セットにのみ含める（`REQ-F508AH` (e)）。
     #[test]
     fn 外来音は拡張セットでだけ読める() {
         // 平仮名でもカタカナでも同じ単位を指す。綴りを1つに寄せてある。
@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(e.code(), "mora.unknown_syllable");
     }
 
-    /// 録音リストの行も同じ実装で読める（`TR-RCL-13` の「同一の実装」）。
+    /// 録音リストの行も同じ実装で読める（`REQ-F508AH` の「同一の実装」）。
     #[test]
     fn 録音リストの行を読める() {
         let list = crate::reclist::generate_single(UnitSet::Core, 5).expect("生成できる");

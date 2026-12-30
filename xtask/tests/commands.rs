@@ -2662,7 +2662,7 @@ fn design_debt_は_human_が無ければ全種類を種類ごとに出す() {
             })
             .collect()
     };
-    // 受領証が無いのは Windows の unsupported。 macOS の unsupported は求めない（`DEC-PLT-059`）。
+    // 受領証が無いのは Windows の unsupported。 macOS の unsupported は求めない（`DEC-FBV5BE`）。
     assert_eq!(probes("missing"), ["windows/unsupported"]);
     assert_eq!(probes("false_green"), ["linux/unsupported"]);
     assert_eq!(d["false_green"][0]["insufficiencies"][0], "no-actual-work");
@@ -2850,7 +2850,7 @@ fn 切り替えのどの段でも正しい_meta_は全検査を通る() {
         assert_eq!(run.stdout.matches('\u{1e}').count(), 2, "{name}: {run:?}");
         let run = fx.run(&["check-coverage"]);
         if stage == Stage::Split {
-            // 収集ファイルが無くなると、合否の無い一覧になる（`DEC-PLT-058`）。 予算も1件の要件。
+            // 収集ファイルが無くなると、合否の無い一覧になる（`DEC-GR0QPN`）。 予算も1件の要件。
             assert_has_line(
                 &run,
                 "要件 3 件（定量の上限を含む） / 形式にした 1 件 / 部品が実現する 1 件 / Probe が確かめる 1 件",
@@ -3751,7 +3751,7 @@ fn 切り替えたあとの版で記録を消すと_引用が残っていれば�
 }
 
 /// 引用が残っていれば、どちらの版でも落ちる。 引用も消したあとは、付け直した版なら通り、付け直す前の
-/// 版なら記録の削除で落ちる。 技術要件だけは `removes_requirements` に書けば通る（`DEC-PLT-068`）。
+/// 版なら記録の削除で落ちる。 技術要件だけは `removes_requirements` に書けば通る（`DEC-2Y18YQ`）。
 fn assert_removal(stage: Option<Stage>) {
     // 引いている欄の直し方（ファイル、前、後）。
     type Fix = (&'static str, &'static str, &'static str);
@@ -4107,7 +4107,7 @@ fn 読むものが無ければどのコマンドも落ちる() {
     assert_has_line(&run, "仮説があるのに資格の表が無い");
 }
 
-/// 両側に書く関係（`DEC-PLT-058`）は、片側だけでは通らない。
+/// 両側に書く関係（`DEC-GR0QPN`）は、片側だけでは通らない。
 #[test]
 fn 両側に書く関係が食い違えば落ちる() {
     let at = Stage::Split;

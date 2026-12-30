@@ -71,7 +71,7 @@ fn declaration(line: &str) -> Option<(&'static str, String)> {
 /// `fslc lint` に渡す ID 規約の、仕様のディレクトリからの相対パス。
 ///
 /// `fslc` は接頭辞と領域と番号の形しか規約に書けないので、付け直した ID は種類ごとに全部
-/// 列挙する（`DEC-PLT-058`）。 `fsl-project.toml` に節を足すと `fslc chain` がその manifest を
+/// 列挙する（`DEC-GR0QPN`）。 `fsl-project.toml` に節を足すと `fslc chain` がその manifest を
 /// 拒むので、別のファイルにする。 名前を `fsl-` で始めない——CI はその名前のものを全部
 /// `fslc chain` に渡す。
 pub(crate) const ID_POLICY_FILE: &str = "id-policy.toml";
@@ -195,7 +195,7 @@ forbiddenACC-A00004 {
             .parent()
             .expect("リポジトリの根");
         let ids = fsl_ids(root);
-        for id in ["INV-PKG-001", "INV-PKG-002", "INV-REC-005", "INV-REC-101"] {
+        for id in ["INV-Y8VPSX", "INV-5SWMDT", "INV-VD5RB4", "INV-AQ1W32"] {
             assert!(ids.contains(id), "{id} を拾えていない");
         }
         assert!(ids.iter().filter(|id| id.starts_with("INV-")).count() > 1);

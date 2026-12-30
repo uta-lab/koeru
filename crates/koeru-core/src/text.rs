@@ -1,6 +1,6 @@
-//! ディレクトリの中のファイル名を NFC に揃える（`TR-REC-32`）。
+//! ディレクトリの中のファイル名を NFC に揃える（`REQ-BF3CAC`）。
 //!
-//! 符号化（CP932 / UTF-8 の読み書き）は `koeru_formats::text` へ移した（`DEC-PLT-034`）。
+//! 符号化（CP932 / UTF-8 の読み書き）は `koeru_formats::text` へ移した（`DEC-PN82FW`）。
 //! 下の再輸出は既存の `koeru_core::text` の経路を通すためだけにある。 **移行中。**
 //! ここに残るのはディレクトリを読み、名前を変えるものだけ。
 
@@ -10,7 +10,7 @@ pub use koeru_formats::text::{
 };
 pub use koeru_model::text::to_nfc;
 
-/// ディレクトリの中のファイル名を NFC に揃える（`TR-REC-32`）。
+/// ディレクトリの中のファイル名を NFC に揃える（`REQ-BF3CAC`）。
 ///
 /// macOS はファイル作成後の名前を分解形で返すことがある。
 /// 揃えないと、同じ「が」が別の文字列として台帳と食い違う。
@@ -71,7 +71,7 @@ fn is_same_file(a: &std::path::Path, b: &std::path::Path) -> std::io::Result<boo
     }
 }
 
-/// ディレクトリの中に、NFC でない名前が残っていないか（`TR-REC-32`）。
+/// ディレクトリの中に、NFC でない名前が残っていないか（`REQ-BF3CAC`）。
 ///
 /// 書き出しの直前に通す。 分解形のまま配ると、受け手の環境で見つからない。
 ///
@@ -101,7 +101,7 @@ pub fn find_non_nfc_names(dir: &std::path::Path) -> std::io::Result<Vec<String>>
 mod tests {
     use super::*;
 
-    /// 分解形のファイル名を NFC へ直す（`TR-REC-32`）。
+    /// 分解形のファイル名を NFC へ直す（`REQ-BF3CAC`）。
     #[test]
     fn 分解形のファイル名を直す() {
         let dir = std::env::temp_dir().join(format!("koeru-nfc-{}", std::process::id()));

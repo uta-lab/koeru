@@ -1,8 +1,8 @@
 //! KOERU の音声入出力。
 //!
-//! 各 OS の API を直接叩き、抽象レイヤを挟まない（`DEC-REC-001`, `TR-REC-39`, `TR-PLT-05`）。
-//! 束ねる相手は組織メンテのものに限る（`TR-REC-39`）。
-//! `TR-REC-08`、`TR-REC-09`、`TR-REC-10`、`TR-REC-11`、`TR-REC-12` が要求する制御（`IAudioEffectsManager`、
+//! 各 OS の API を直接叩き、抽象レイヤを挟まない（`DEC-8AYKHJ`, `REQ-NSFE14`, `REQ-A9SEAV`）。
+//! 束ねる相手は組織メンテのものに限る（`REQ-NSFE14`）。
+//! `REQ-BS19BB`、`REQ-YJTNG5`、`REQ-ZW74EH`、`REQ-6TJV2S`、`REQ-8CAXSF` が要求する制御（`IAudioEffectsManager`、
 //! `IAudioClient2::SetClientProperties`、`AVCaptureDevice.activeMicrophoneMode`、
 //! PipeWire のノード選択）はどれもバックエンド固有で、抽象が出すものではない。
 //!
@@ -68,10 +68,10 @@ mod contract_tests {
         s
     }
 
-    /// テイク数では止まらない（`TR-REC-21`）。
+    /// テイク数では止まらない（`REQ-TZ67WK`）。
     ///
     /// FSL の `MAX_TAKES = 3` は `ASSUME-3`（検証用の有界化）であって、
-    /// 製品の規則ではない。写して踏んだ（`DEC-REC-005`）——
+    /// 製品の規則ではない。写して踏んだ（`DEC-7K3K46`）——
     /// 3テイク録ると以降どの項目も録れなくなっていた。
     /// 収録は 21 行前後あるので、3 で止まると製品が成立しない。
     #[test]
@@ -87,7 +87,7 @@ mod contract_tests {
         assert_eq!(s.takes(), 42);
     }
 
-    /// `AC-REC-101` 選んで、開いて、効果を無効化し、校正し、生死と残量を確かめて録る
+    /// `ACC-AA2MKR` 選んで、開いて、効果を無効化し、校正し、生死と残量を確かめて録る
     #[test]
     fn ac_rec_101_一連の手順でテイクが1つ確定しストリームは開いたまま() {
         let mut s = ready();
@@ -97,7 +97,7 @@ mod contract_tests {
         assert!(s.is_stream_open(), "テイクが確定してもストリームは閉じない");
     }
 
-    /// FB-REC-101 デバイスが消失したまま収録を始められない
+    /// FB-4BVYZ6 デバイスが消失したまま収録を始められない
     #[test]
     fn fb_rec_101_デバイス消失後は収録を始められない() {
         let mut s = ready();
@@ -105,7 +105,7 @@ mod contract_tests {
         assert!(s.start_take().is_err());
     }
 
-    /// FB-REC-102 入力が届いていないまま収録を始められない
+    /// FB-4H2CG0 入力が届いていないまま収録を始められない
     #[test]
     fn fb_rec_102_入力が死んでいると収録を始められない() {
         let mut s = Session::new();
@@ -119,7 +119,7 @@ mod contract_tests {
         assert_eq!(s.device(), Device::NotSelected, "デバイス選択へ戻る");
     }
 
-    /// FB-REC-103 校正しないまま収録を始められない
+    /// FB-FSQJ8N 校正しないまま収録を始められない
     #[test]
     fn fb_rec_103_校正していないと収録を始められない() {
         let mut s = Session::new();
@@ -134,7 +134,7 @@ mod contract_tests {
         ));
     }
 
-    /// FB-REC-104 収録中に手順の提示を出せない
+    /// FB-DN5DNR 収録中に手順の提示を出せない
     #[test]
     fn fb_rec_104_収録中は手順を提示できない() {
         let mut s = Session::new();
@@ -151,7 +151,7 @@ mod contract_tests {
         ));
     }
 
-    /// FB-REC-105 回り込みを確認しないままガイドを鳴らせない
+    /// FB-DZQ8D3 回り込みを確認しないままガイドを鳴らせない
     #[test]
     fn fb_rec_105_回り込み未確認ではガイドを鳴らせない() {
         let mut s = Session::new();
@@ -163,7 +163,7 @@ mod contract_tests {
         ));
     }
 
-    /// FB-REC-106 残量が足りないまま収録を始められない
+    /// FB-N8V1WB 残量が足りないまま収録を始められない
     #[test]
     fn fb_rec_106_残量不足では収録を始められない() {
         let mut s = Session::new();
@@ -176,7 +176,7 @@ mod contract_tests {
         assert!(matches!(s.start_take(), Err(SessionError::NotEnoughSpace)));
     }
 
-    /// FB-REC-107 残量を見積もらないまま収録を始められない
+    /// FB-Y1MDNM 残量を見積もらないまま収録を始められない
     #[test]
     fn fb_rec_107_未見積もりでは収録を始められない() {
         let mut s = Session::new();
@@ -188,7 +188,7 @@ mod contract_tests {
         assert!(matches!(s.start_take(), Err(SessionError::NotEnoughSpace)));
     }
 
-    /// INV-REC-108 手順の提示は多くとも一度しか出ない
+    /// INV-N0VJX3 手順の提示は多くとも一度しか出ない
     #[test]
     fn inv_rec_108_手順は二度提示できない() {
         let mut s = Session::new();
@@ -203,7 +203,7 @@ mod contract_tests {
         assert_eq!(s.prompts_shown(), 1);
     }
 
-    /// `REQ-REC-109` 復帰は同一識別子のデバイスが戻ったときだけ
+    /// `OBL-EJS1H4` 復帰は同一識別子のデバイスが戻ったときだけ
     #[test]
     fn req_rec_109_別のデバイスでは復帰しない() {
         let mut s = ready();
@@ -253,7 +253,7 @@ mod contract_tests {
         assert_eq!(s.prompts_shown(), 1);
     }
 
-    /// INV-REC-107 アプリが OS 側のゲインを変えたなら、終了時に必ず戻している
+    /// INV-EYS6TR アプリが OS 側のゲインを変えたなら、終了時に必ず戻している
     #[test]
     fn inv_rec_107_変えたゲインは終了時に戻す() {
         let mut s = ready();
@@ -261,7 +261,7 @@ mod contract_tests {
         assert!(s.os_gain_restored());
     }
 
-    /// `REQ-REC-105` 収録中にゲインを変えない
+    /// `OBL-K891S4` 収録中にゲインを変えない
     #[test]
     fn req_rec_105_収録中は校正できない() {
         let mut s = ready();

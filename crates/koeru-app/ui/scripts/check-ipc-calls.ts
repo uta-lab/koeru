@@ -1,5 +1,5 @@
 /*
- * `api` の呼び出しを、問い合わせと指示の口に閉じ込める（`DEC-PLT-023`）。
+ * `api` の呼び出しを、問い合わせと指示の口に閉じ込める（`DEC-FKB574`）。
  *
  * 見るのは1つだけ。 `api.…()` に `.then` / `.catch` / `.finally` を
  * 繋いでいないか。繋いでいたら、その場で「走っている最中か」「結果」
@@ -20,7 +20,7 @@ const SRC = Bun.fileURLToPath(new URL("../src", import.meta.url));
 const EXEMPT = new Map([
   [
     "src/lib/use-envelope-stream.ts",
-    "Channel の開閉（`DEC-PLT-017`）。問い合わせではないので、取り直しも重複排除も意味を持たない",
+    "Channel の開閉（`DEC-3A2BDH`）。問い合わせではないので、取り直しも重複排除も意味を持たない",
   ],
   [
     "src/components/take-waveform/index.tsx",
@@ -28,7 +28,7 @@ const EXEMPT = new Map([
   ],
   [
     "src/components/pending-work/index.tsx",
-    "待ち数の予約（`DEC-PLT-017`）。返ってきてから次を予約する形を、間隔ではなく完了で回す",
+    "待ち数の予約（`DEC-3A2BDH`）。返ってきてから次を予約する形を、間隔ではなく完了で回す",
   ],
 ]);
 

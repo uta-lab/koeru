@@ -83,11 +83,11 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 手書きの文書（`docs/`）に規範的な内容を書かない。 背景・物語・意図・調査の説明だけを持たせ、規範は ID で参照する。
 
 > 悪い例: `F0 推定は SwiftF0 を採用する。`
-> 良い例: `F0 推定の方針は DEC-SYN-001 を参照。`
+> 良い例: `F0 推定の方針は DEC-YQHP7C を参照。`
 
 論点（`knowledge/questions/`）では判断はしない。選択肢と帰結だけを並べる。 決めたら判断を `knowledge/decisions/` に新しく書き、論点は `status` を `resolved` か `closed` にして決着を書くか、ファイルごと消す。
 
-要らなくなった記録は、種類を問わず消してよい（`DEC-PLT-068`）。 経緯は git の履歴で辿る。 **消す PR で、その ID を引いている所を全部直し**、何をなぜ消したかを PR の本文に書く。 ID の付け直しが `main` に入るまでは消さない。 判断・問い・調査・仮説・技術要件の記録は、消すと `check-meta` が落とす（`removes_requirements` に書いた技術要件を除く）。
+要らなくなった記録は、種類を問わず消してよい（`DEC-2Y18YQ`）。 経緯は git の履歴で辿る。 **消す PR で、その ID を引いている所を全部直し**、何をなぜ消したかを PR の本文に書く。 ID の付け直しが `main` に入るまでは消さない。 判断・問い・調査・仮説・技術要件の記録は、消すと `check-meta` が落とす（`removes_requirements` に書いた技術要件を除く）。
 
 確度は下げる方向にしか動かない。 [Fact] と書いたものは一次情報で確認済みという意味で、推測を [Fact] にしない。
 
@@ -97,7 +97,7 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 cargo xtask next-id DEC-PLT   # その接頭辞で、まだ使われていない番号を出す
 ```
 
-ディレクトリを見て「たぶん次はこれ」と決めない。 既にあるファイルへ上書きすると、そのファイルが持っていた判断が消え、それを引用していた記録（`decided_by`）だけが残って別のことを指す。検査は素通りする——形も参照先も壊れていないので。**踏んだ。** `DEC-ALL-007`（署名配布と dlopen）を SPDX の判断で上書きし、`CMP-081` が挙げていた「ALSA へは dlopen 経由でのみ到達する」の根拠が消えた。
+ディレクトリを見て「たぶん次はこれ」と決めない。 既にあるファイルへ上書きすると、そのファイルが持っていた判断が消え、それを引用していた記録（`decided_by`）だけが残って別のことを指す。検査は素通りする——形も参照先も壊れていないので。**踏んだ。** `DEC-QM0QGJ`（署名配布と dlopen）を SPDX の判断で上書きし、`CMP-081` が挙げていた「ALSA へは dlopen 経由でのみ到達する」の根拠が消えた。
 
 変更が触れた契約は `touched` が出す。 レビューの前に読む。
 
@@ -118,21 +118,21 @@ cargo xtask test-receipt     # 試験を走らせ、件数を suite と突き合
 
 `check-meta` は、要件が参照する `TR-*` が登録簿に実在すること、`formalized_as` が FSL に実在すること、`depends_on` が解決することを検査する。本文の無い ID を参照する状態には戻れない。 suite の `contracts` も同じく実在を見る。
 
-`check-meta` は前の版とも比べる（`DEC-PLT-048`）。 落とすのは次の3つ。
+`check-meta` は前の版とも比べる（`DEC-FDA2XB`）。 落とすのは次の3つ。
 
 - 採用済みの判断の `selected` が、同じ ID のまま書き換わった。 意味を変えるなら新しい判断を作って `supersedes` で繋ぐ。 意味を変えない修正なら、同じ変更で、その判断の `meaning_preserving_edits`（文字列の配列、省略可能）に1件足す
 - 同じ種類のファイルが改名され、ID が変わった。 ID は内容を直しても変わらない
-- 比べる版が ID を付け直す前で、判断・問い・調査・仮説・技術要件の記録が消えた（`DEC-PLT-068`）。 技術要件だけは、取り除く判断の `removes_requirements` に ID を書けば通る
+- 比べる版が ID を付け直す前で、判断・問い・調査・仮説・技術要件の記録が消えた（`DEC-2Y18YQ`）。 技術要件だけは、取り除く判断の `removes_requirements` に ID を書けば通る
 
 消えた記録と FSL の要求の ID は、`基準から消えた ID` の1行で知らせる。 上の3つ目に当たらなければ、消えたことでは落ちない。 消した ID の引用が残っていれば、欄は `check-meta` が、文書とコードは `check-references` が落とす。 `removes_requirements` に書いた技術要件の ID は、その判断の中では引いてよい。
 
-置き場所の移動、ID の付け直し、技術要件の分割をする切り替えの PR（`DEC-PLT-058`）では、上の3つの代わりに、記録・仕様・引用のすべてが、置き場所と ID の読み替えのほかに変わっていないことを見る。
+置き場所の移動、ID の付け直し、技術要件の分割をする切り替えの PR（`DEC-GR0QPN`）では、上の3つの代わりに、記録・仕様・引用のすべてが、置き場所と ID の読み替えのほかに変わっていないことを見る。
 
 基準は、PR では `origin/main` との merge-base、main の先頭では親コミット。 `--base <rev>` で変えられる（`<rev>` と HEAD の merge-base）。 どの基準と比べたかを `比較の基準:` の1行で出す。 **基準が取れないとき（浅い clone など）は、飛ばさずに落ちる**。 CI の checkout は `fetch-depth: 0` で全履歴を取る。
 
 ## 試験の登録
 
-**試験 binary はどれも、ちょうど1件の suite に属する**（`DEC-PLT-039`）。 crate の lib、`tests/*.rs`、bin のそれぞれが1つの試験 binary になる。 登録の無いものは `check-portfolio` が落とすので、試験ファイルを足したら `suites/` にも足す。
+**試験 binary はどれも、ちょうど1件の suite に属する**（`DEC-60V7MK`）。 crate の lib、`tests/*.rs`、bin のそれぞれが1つの試験 binary になる。 登録の無いものは `check-portfolio` が落とすので、試験ファイルを足したら `suites/` にも足す。
 
 doctest は試験 binary にならないので、crate ごとに `target = 'doc'` の suite として数える。 登録を求めるのは doctest を持つ crate だけで、持つのに登録が無いものは `test-receipt` が落とす（`check-portfolio` は組み立てないので、doctest の有無が分からない）。
 
@@ -140,6 +140,6 @@ doctest は試験 binary にならないので、crate ごとに `target = 'doc'
 
 - `min_cases` — 実行した件数の下限。 これを割ると落ちる。 数え方が壊れて 0 件になったり、cfg で丸ごと外れたりしたのを見つけるための床で、正確な件数ではない
 - `manual` — `#[ignore]` にしてある手動のハーネスの数。 これより多く無視すると落ちる。 黙って外した試験を見つける
-- `platforms` / `backends` — 件数を求める環境。 `unsupported` は書いていない OS の席で、Linux・Windows が当たる。 `--cfg koeru_force_unsupported_backend` で組んだ macOS も当たるが、受領証は求めない（`DEC-PLT-059`）。 手元で走らせて届けば判定する
+- `platforms` / `backends` — 件数を求める環境。 `unsupported` は書いていない OS の席で、Linux・Windows が当たる。 `--cfg koeru_force_unsupported_backend` で組んだ macOS も当たるが、受領証は求めない（`DEC-FBV5BE`）。 手元で走らせて届けば判定する
 
-前提（モデル・fixture・マイク・実音声）を欠いたときの扱いは `DEC-PLT-039` が決めている。 手動のハーネスは `#[ignore = "理由"]` を付け、その数を `manual` に書く。
+前提（モデル・fixture・マイク・実音声）を欠いたときの扱いは `DEC-60V7MK` が決めている。 手動のハーネスは `#[ignore = "理由"]` を付け、その数を `manual` に書く。

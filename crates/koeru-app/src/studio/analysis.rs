@@ -7,7 +7,7 @@ use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_core::analysis::TakeAnalysis;
 use koeru_core::fingerprint::Digest;
 use koeru_core::frq;
-// 背後の仕事（`DEC-PLT-047`）。 `Receipt` は台帳の受領証（`koeru_core::db::Receipt`）が
+// 背後の仕事（`DEC-BB77KC`）。 `Receipt` は台帳の受領証（`koeru_core::db::Receipt`）が
 // 名乗っているので、仕事の受領証は `jobs::Receipt` と書く。
 use koeru_runtime::jobs::{
     self, ComputeError, JobKind, JobSpec, OverflowPolicy, Priority, PublishError,
@@ -22,7 +22,7 @@ use crate::take_analysis::{
 };
 
 impl Studio {
-    /// 確定したマスターの内容の指紋を、台帳へ1度だけ記録する（`DEC-PLT-053`）。
+    /// 確定したマスターの内容の指紋を、台帳へ1度だけ記録する（`DEC-TTHX27`）。
     ///
     /// ファイルは確定のあとに読む。 台帳の行と同じトランザクションには入れられない。
     /// **落ちても録音は確定している**ので、失敗は返さず記録だけ残す——空のまま残った指紋は、
@@ -54,7 +54,7 @@ impl Studio {
         let discontinuities = facts.counts.discontinuities;
         let input = self.collect_take_analysis(take_id, row_id, finished, facts);
         let mut derived = self.analyze_through_jobs(input);
-        // 録れた綴りを、もう片方の出どころで二度読ませない（`DEC-RCL-016`）。
+        // 録れた綴りを、もう片方の出どころで二度読ませない（`DEC-V4M7BS`）。
         // 原音設定を作れなくても、解析が取り消されても、録れてはいる。 解析の受理とは
         // 別に、確定した事実から導く。
         let reconciled = if discontinuities == 0 {
@@ -67,7 +67,7 @@ impl Studio {
         derived
     }
 
-    /// 解析を `JobRuntime` に積み、結果を待って、受理する（`DEC-PLT-047`）。
+    /// 解析を `JobRuntime` に積み、結果を待って、受理する（`DEC-BB77KC`）。
     ///
     /// テイクの確定の応答は当面、解析を待つ（T09 / T12 で待たない形を決める）。 待つ間も
     /// 状態ロックは握ったまま——ほかの操作は待たされる。 以前の同期の解析と同じ。
@@ -186,7 +186,7 @@ impl Studio {
         take_analysis::analysis_based_on(take_id, purpose, floor, &row)
     }
 
-    /// F0 の条件。 音域を集めた数から決める（`TR-SYN-22`）。
+    /// F0 の条件。 音域を集めた数から決める（`REQ-KVA8A7`）。
     ///
     /// 音域は開いているプロジェクトのもの（`ProjectCaches`）。 開いていなければ
     /// 溜めるものが無いので、初めのテイクと同じ DIO の条件で推定する。
@@ -297,7 +297,7 @@ impl Studio {
         out
     }
 
-    /// 音域を溜めて、集まったら下限を引き上げる（`TR-SYN-22`）。
+    /// 音域を溜めて、集まったら下限を引き上げる（`REQ-KVA8A7`）。
     ///
     /// このテイクの推定は更新前の値で済んでいる。 変わるのは次のテイクの条件だけ。
     fn note_f0_range(&mut self, f0: Vec<f64>) {
@@ -372,7 +372,7 @@ impl Studio {
         Ok(())
     }
 
-    /// テイクの WAV の指紋の印（`DEC-PLT-053`）。 開いていなければ空（読んだ標本が無いので、
+    /// テイクの WAV の指紋の印（`DEC-TTHX27`）。 開いていなければ空（読んだ標本が無いので、
     /// 突き合わせは別の入力が断る）。 読めなかったことも入力の一部で、読めた印とは別になる。
     pub(super) fn master_stamp(&mut self, take_id: i32, rel_path: &str) -> String {
         if self.open.is_none() {
@@ -385,10 +385,10 @@ impl Studio {
     }
 
     /// マスターの内容の指紋。 台帳に記録してあればそれを返し、無ければ（この列を足す前に録った
-    /// テイク、確定の直後に落ちたテイク）ファイルから計算して記録する（`DEC-PLT-053`）。
+    /// テイク、確定の直後に落ちたテイク）ファイルから計算して記録する（`DEC-TTHX27`）。
     ///
     /// 記録したあとはファイルを読み直さない。 マスターは確定したら変えない
-    /// （`TR-REC-21`）ので、台帳の値を信じる。 ファイルが後から変わっていても気づかない——
+    /// （`REQ-TZ67WK`）ので、台帳の値を信じる。 ファイルが後から変わっていても気づかない——
     /// それを見るのは、マスターと台帳の整合を確かめる側（T04 の manifest）。
     pub(super) fn master_digest(&mut self, take_id: i32, rel_path: &str) -> Result<Digest> {
         if let Some(digest) = self.writer()?.master_digest_of(take_id)? {
@@ -399,7 +399,7 @@ impl Studio {
         Ok(self.writer()?.record_master_digest(take_id, &digest)?)
     }
 
-    /// 素材（採用テイクの WAV）の内容の指紋。 試唱の合成結果の鍵に混ぜる（`TR-SYN-02`）。
+    /// 素材（採用テイクの WAV）の内容の指紋。 試唱の合成結果の鍵に混ぜる（`REQ-0QA9JC`）。
     ///
     /// パスと更新時刻を混ぜない。 同じ中身が別の場所にあれば同じ鍵、同じ場所で中身が変われば
     /// 別の鍵になる。 **以前は場所・大きさ・更新時刻から作っていた**ので、中身が変わっても
@@ -423,11 +423,11 @@ impl Studio {
         }
     }
 
-    /// 確定のあとの解析が出した音高の記録（`TR-PKG-05`）。
+    /// 確定のあとの解析が出した音高の記録（`REQ-BZ2WHV`）。
     ///
-    /// 周波数表と同じ系列を、テイクの全長で返す。 切り出さない（`DEC-SYN-008`）。
+    /// 周波数表と同じ系列を、テイクの全長で返す。 切り出さない（`DEC-5RXFBS`）。
     /// 解析がまだ置いていなければ `None`——保留・失敗・取消のどれでも同じで、
-    /// どれなのかは解析の状態が持つ。 録っている途中には読まない（`DEC-PLT-036`）。
+    /// どれなのかは解析の状態が持つ。 録っている途中には読まない（`DEC-RM0QCP`）。
     ///
     /// # Errors
     ///

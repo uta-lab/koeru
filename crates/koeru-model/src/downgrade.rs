@@ -1,24 +1,24 @@
-//! 下位方式への書き出し（`TR-PKG-22`、`TR-PKG-23`、`TR-PKG-24`、`TR-PKG-25`, `DEC-RCL-007`）。
+//! 下位方式への書き出し（`REQ-ZR7EKJ`、`REQ-D0H2D5`、`REQ-Z29XFW`、`REQ-T5MVAR`, `DEC-ZQJND7`）。
 //!
 //! 上下関係を宣言しない。 出せるかどうかは、その方式が要求するエイリアス表を
 //! 既存素材が被覆しているかだけで決まる（[`crate::coverage`]）。
 //!
 //! # 独立した音源ルート・独立した ZIP
 //!
-//! 同一 ZIP へ同梱しない（`TR-PKG-25`）。 接頭辞を付ければ単独音として
+//! 同一 ZIP へ同梱しない（`REQ-T5MVAR`）。 接頭辞を付ければ単独音として
 //! 使えなくなり、付けなければ全 oto.ini 横断のエイリアス重複で Error になる。
 //! 両立しない。
 //!
 //! # 値を流用しない
 //!
 //! `- CV` を素の `CV` として複製すると、語頭の子音区間を持ったままの oto が
-//! 単独音として配られる（`TR-RCL-21`）。5値は対象方式の規約プリセットで
-//! 再導出する（`TR-ALN-34`。`koeru-align` の `derive::rederive`）。
+//! 単独音として配られる（`REQ-KCSH19`）。5値は対象方式の規約プリセットで
+//! 再導出する（`REQ-B7E6YV`。`koeru-align` の `derive::rederive`）。
 //!
 //! # 声質は検知せず、推測材料も置かない
 //!
 //! 検知する手段が現在のスコープに無い。 一度は「跨いだ収録セッションの数と
-//! 期間」を事実として出していたが、**落とした**（`DEC-RCL-015`）。
+//! 期間」を事実として出していたが、**落とした**（`DEC-7RA3B1`）。
 //! その数字から読めるのは「声が揃っていないかもしれない」だけで、
 //! 判定しないと言いながら判断材料を置いていたことになる。
 
@@ -30,7 +30,7 @@ use crate::presamp::Rules;
 
 use crate::coverage;
 
-/// 書き出せない理由（`TR-PKG-23`）。
+/// 書き出せない理由（`REQ-D0H2D5`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Blocked {
     /// 要求エイリアスが足りない。全件返す。
@@ -41,7 +41,7 @@ pub enum Blocked {
     NoRequirementTable,
 }
 
-/// 下位方式の書き出し計画（`TR-PKG-24`）。
+/// 下位方式の書き出し計画（`REQ-Z29XFW`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
     /// 書き出す方式。
@@ -49,16 +49,16 @@ pub struct Plan {
     /// 複製する WAV の相対パス。
     ///
     /// **下位方式が参照するものだけ。** 全部複製すると、使わない WAV まで
-    /// もう1本ぶんの容量を食う（`TR-PKG-24` の性能上の最適化）。
+    /// もう1本ぶんの容量を食う（`REQ-Z29XFW` の性能上の最適化）。
     pub wav_files: Vec<String>,
     /// 複製後の概算容量（バイト）。
     ///
     /// 「oto.ini 1ファイル分」ではない。 元パッケージとほぼ同等の容量が
-    /// もう1本できる（`TR-PKG-24`）。
+    /// もう1本できる（`REQ-Z29XFW`）。
     pub bytes: u64,
 }
 
-/// 下位方式へ書き出せるか（`TR-PKG-23`）。
+/// 下位方式へ書き出せるか（`REQ-D0H2D5`）。
 ///
 /// 100% 被覆のときだけ。 1件でも不足すれば実行せず、不足を全件返す。
 ///
@@ -81,11 +81,11 @@ pub fn check(
     }
 }
 
-/// 書き出しに要る WAV とその容量から計画を作る（`TR-PKG-24`）。
+/// 書き出しに要る WAV とその容量から計画を作る（`REQ-Z29XFW`）。
 ///
 /// `sources` は (相対パス, バイト数) の並び。 呼び出し側が台帳から引く。
 ///
-/// **素材の由来は返さない**（`DEC-RCL-015`）。 跨いだセッション数や期間を出すと、
+/// **素材の由来は返さない**（`DEC-7RA3B1`）。 跨いだセッション数や期間を出すと、
 /// 声質の推測材料を置いたことになる。KOERU は声質に関与しない。
 #[must_use]
 pub fn plan(method: Method, sources: &[(String, u64)]) -> Plan {
@@ -106,7 +106,7 @@ pub fn plan(method: Method, sources: &[(String, u64)]) -> Plan {
     }
 }
 
-/// 下位方式パッケージの音源ルート名（`TR-PKG-24`, `TR-PKG-25`）。
+/// 下位方式パッケージの音源ルート名（`REQ-Z29XFW`, `REQ-T5MVAR`）。
 ///
 /// 元の名前に方式を足した別の名前。 同じ名前にすると、受け取った側の
 /// フォルダで上書きが起きる。
@@ -124,7 +124,7 @@ pub fn root_name(original: &str, method: Method) -> String {
 mod tests {
     use super::*;
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn core() -> Rules {
         Rules::builtin(UnitSet::Core)
     }
@@ -142,7 +142,7 @@ mod tests {
             .collect()
     }
 
-    /// 100% 被覆のときだけ許す（`TR-PKG-23`）。
+    /// 100% 被覆のときだけ許す（`REQ-D0H2D5`）。
     #[test]
     fn 被覆していれば書き出せる() {
         assert_eq!(
@@ -151,7 +151,7 @@ mod tests {
         );
     }
 
-    /// 不足は全件返す。件数だけにしない（`TR-PKG-23`）。
+    /// 不足は全件返す。件数だけにしない（`REQ-D0H2D5`）。
     #[test]
     fn 不足は全件返る() {
         let mut p = single_full();
@@ -166,7 +166,7 @@ mod tests {
         assert!(missing.contains(&"か".to_owned()));
     }
 
-    /// 連続音の素材は単独音へ降りられる（`TR-RCL-21`）。
+    /// 連続音の素材は単独音へ降りられる（`REQ-KCSH19`）。
     #[test]
     fn 連続音から単独音へ降りられる() {
         // 連続音の要求表は素の CV を第一候補に持たないので、
@@ -183,7 +183,7 @@ mod tests {
         );
     }
 
-    /// 逆方向は出てこない（`INV-PKG-105`）。
+    /// 逆方向は出てこない（`INV-HBF0FS`）。
     #[test]
     fn 単独音から連続音へは上がれない() {
         assert!(matches!(
@@ -192,7 +192,7 @@ mod tests {
         ));
     }
 
-    /// 同じ WAV を2度数えない（`TR-PKG-24`）。
+    /// 同じ WAV を2度数えない（`REQ-Z29XFW`）。
     #[test]
     fn 容量は重複を数えない() {
         let sources = vec![
@@ -205,7 +205,7 @@ mod tests {
         assert_eq!(p.bytes, 150);
     }
 
-    /// 別の音源ルートになる（`TR-PKG-24`, `TR-PKG-25`）。
+    /// 別の音源ルートになる（`REQ-Z29XFW`, `REQ-T5MVAR`）。
     #[test]
     fn 音源ルートは別の名前() {
         assert_eq!(root_name("koeru", Method::Single), "koeru-single");

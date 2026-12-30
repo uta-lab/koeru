@@ -1,4 +1,4 @@
-//! 回り込み検査の実機ハーネス（`TR-REC-24`）。
+//! 回り込み検査の実機ハーネス（`REQ-6BHMK8`）。
 //!
 //! 出力の種別を判定し、ガイドを鳴らしながら録って相関を見る。
 //! スピーカで走らせれば漏れると出るのが正しい。 ヘッドホンなら漏れないと出る。
@@ -16,7 +16,7 @@ use koeru_app_lib::Studio;
 fn 出力の種別を判定できる() {
     let kind = Studio::output_kind();
     println!("既定の出力: {kind:?}");
-    // どれであっても正しい。 判定できないことも正規の結果（`TR-REC-24` の [Fact]）。
+    // どれであっても正しい。 判定できないことも正規の結果（`REQ-6BHMK8` の [Fact]）。
     println!("  スピーカと断定できるか: {}", kind.definitely_speakers());
 }
 
@@ -31,7 +31,7 @@ fn ガイドを鳴らして回り込みを測る() {
 
     // 信号が届いているデバイスを選ぶ。
     // 届いていないと、状態機械がストリームを閉じてデバイス選択へ戻す
-    //（`REQ-REC-106`）。そこから先の検査はできない。
+    //（`OBL-RVQ1MV`）。そこから先の検査はできない。
     let devices = Studio::devices().expect("列挙できる");
     let mut chosen = None;
     let mut best = 1e-6_f32;
@@ -55,7 +55,7 @@ fn ガイドを鳴らして回り込みを測る() {
         got.correlation, got.lag_ms, got.leaking
     );
 
-    // 漏れているなら音高提示を鳴らさない（`TR-REC-24`）。
+    // 漏れているなら音高提示を鳴らさない（`REQ-6BHMK8`）。
     let played = studio.play_pitch(60);
     if got.leaking {
         let e = played.expect_err("鳴らさないこと");
@@ -82,11 +82,11 @@ fn 確かめる前は音高提示を鳴らさない() {
 
     // マイクを開かなくても確かめられる。 `play_pitch` はデバイスより先に検査の有無を見る。
     // **マイクを開いてから確かめていた。** マイクの無い CI では毎回戻り、
-    // この不変条件は一度も検査されないまま「通過」と数えられていた（`DEC-PLT-039`）。
+    // この不変条件は一度も検査されないまま「通過」と数えられていた（`DEC-60V7MK`）。
 
     // 確かめる前に鳴らさない。 鳴らしたものが全テイクに混じる。
     let e = studio.play_pitch(60).expect_err("鳴らさないこと");
-    // 収録セッションの前提と同じ code（`INV-REC-105`）。
+    // 収録セッションの前提と同じ code（`INV-05B33B`）。
     assert_eq!(e.code, "recording.leak_not_checked");
 
     drop(studio);

@@ -6,12 +6,12 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "KOERU の Application 層。project の単一の書き手と、一貫した読み（DEC-PLT-034）"
+description = "KOERU の Application 層。project の単一の書き手と、一貫した読み（DEC-PN82FW）"
 
 [lints]
 workspace = true
 
-# Tauri・GraphQL・各エンジンの具体実装は持ち込まない（DEC-PLT-034）。
+# Tauri・GraphQL・各エンジンの具体実装は持ち込まない（DEC-PN82FW）。
 # `tests/purity.rs` が見る。SQLite・ファイル・時計はここが境界なので触ってよい
 # ——`koeru-model` / `koeru-formats` の純度試験とは違う規律。
 [dependencies]

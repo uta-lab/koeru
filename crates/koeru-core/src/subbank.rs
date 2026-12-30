@@ -1,30 +1,30 @@
-//! `prefix.map` と subbank（`TR-SYN-13`, `TR-SYN-14`, `TR-SYN-16`, `TR-ALN-22`）。
+//! `prefix.map` と subbank（`REQ-6P2SDA`, `REQ-GVDXQ6`, `REQ-1MVSM3`, `REQ-7PAXA8`）。
 //!
 //! 音源ディレクトリ直下の `prefix.map` を読み、prefix と suffix の組ごとに
 //! 音域レンジを持つ区画へ展開する。エイリアスの検索は素のエイリアスではなく
-//! 「prefix ＋ エイリアス ＋ suffix」で行う（`TR-SYN-13`）。
+//! 「prefix ＋ エイリアス ＋ suffix」で行う（`REQ-6P2SDA`）。
 //!
 //! # 書き出しと読み込みで同じ形を使う
 //!
 //! 書き出しは [`crate::tone::prefix_map_body`]。 ここが読む側で、
 //! 往復できることを試験が見ている。KOERU が作った音源を KOERU が読めないと、
-//! 下位方式への書き出し（`TR-PKG-24`）で自分の出力を解釈できなくなる。
+//! 下位方式への書き出し（`REQ-Z29XFW`）で自分の出力を解釈できなくなる。
 //!
 //! # `prefix.map` が無い音源
 //!
-//! 全音域を覆う単一 subbank として扱う（`TR-SYN-13`）。単音階の音源がそれで、
+//! 全音域を覆う単一 subbank として扱う（`REQ-6P2SDA`）。単音階の音源がそれで、
 //! prefix も suffix も空になる。
 
 use std::collections::BTreeMap;
 
 use crate::tone;
 
-/// subbank が覆う音域の下限（`TR-SYN-13` の「MIDI 0〜127」）。 書き出す `prefix.map` と同じ。
+/// subbank が覆う音域の下限（`REQ-6P2SDA` の「MIDI 0〜127」）。 書き出す `prefix.map` と同じ。
 pub const RANGE_LOW: i32 = tone::PREFIX_MAP_LOW;
 /// 上限。
 pub const RANGE_HIGH: i32 = tone::PREFIX_MAP_HIGH;
 
-/// 音域レンジを持つ区画（`TR-SYN-13`）。
+/// 音域レンジを持つ区画（`REQ-6P2SDA`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Subbank {
     /// エイリアスの前に付ける。
@@ -36,7 +36,7 @@ pub struct Subbank {
 }
 
 impl Subbank {
-    /// 検索に使う形（`TR-SYN-13` の「prefix + エイリアス + suffix」）。
+    /// 検索に使う形（`REQ-6P2SDA` の「prefix + エイリアス + suffix」）。
     ///
     /// **素のエイリアスで探さない。** 多音階音源では、素の綴りは
     /// どの区画にも無い。
@@ -64,7 +64,7 @@ impl Subbank {
     }
 }
 
-/// `prefix.map` を読んで区画へ展開する（`TR-SYN-13`）。
+/// `prefix.map` を読んで区画へ展開する（`REQ-6P2SDA`）。
 ///
 /// 1行は `音階名 \t prefix \t suffix`。列が足りない行と、読めない音階名の行は飛ばす
 /// ——**行が1つ壊れているだけで音源全体を読めなくしない。**
@@ -111,7 +111,7 @@ pub fn parse_prefix_map(text: &str) -> Vec<Subbank> {
     out
 }
 
-/// `prefix.map` を持たない音源の区画（`TR-SYN-13`）。
+/// `prefix.map` を持たない音源の区画（`REQ-6P2SDA`）。
 #[must_use]
 pub fn whole_range() -> Subbank {
     Subbank {
@@ -121,7 +121,7 @@ pub fn whole_range() -> Subbank {
     }
 }
 
-/// 音源ディレクトリの `prefix.map` から区画を作る（`TR-SYN-13`）。
+/// 音源ディレクトリの `prefix.map` から区画を作る（`REQ-6P2SDA`）。
 ///
 /// 無ければ全音域の単一区画。 空でも同じ——1行も読めない `prefix.map` は
 /// 「無い」と同じ扱いにする。
@@ -135,7 +135,7 @@ pub fn from_prefix_map(text: Option<&str>) -> Vec<Subbank> {
     }
 }
 
-/// その音を鳴らす区画（`TR-SYN-16`）。
+/// その音を鳴らす区画（`REQ-1MVSM3`）。
 ///
 /// 音域に入っている区画を返す。 どこにも入らなければ、いちばん近い区画へ寄せる
 /// ——`prefix.map` が全音域を覆っていない音源がある。
@@ -160,18 +160,18 @@ pub fn for_tone(banks: &[Subbank], midi: i32) -> Option<usize> {
         })
 }
 
-/// 区画の代表音高（`TR-SYN-14` (1)）。
+/// 区画の代表音高（`REQ-GVDXQ6` (1)）。
 ///
 /// 見る順は2つ。
 ///
 /// 1. 接辞が音階名なら、それが収録音高。 `prefix.map` の suffix に音階名を書くのが
-///    多音階音源の慣習で、KOERU の書き出しもそうしている（`TR-RCL-06`）
-/// 2. そうでなければ音域の下限。 floor 割り当て（`TR-RCL-06`）では
+///    多音階音源の慣習で、KOERU の書き出しもそうしている（`REQ-4RW96S`）
+/// 2. そうでなければ音域の下限。 floor 割り当て（`REQ-4RW96S`）では
 ///    「その音以下で最も高い収録音高」が担うので、収録音高は下限にある
 ///
 /// **最低区画は音域からは決まらない。** 自分より下の全音域も担うので、
 /// 収録音高は下限でも上限でもなく、範囲の途中にある。接辞が読めなければ
-/// `None` を返して `TR-SYN-14` (2) の周波数表へ落とす。
+/// `None` を返して `REQ-GVDXQ6` (2) の周波数表へ落とす。
 ///
 /// 全音域を覆う区画にも答えない。 単一区画の音源は音域から決めようがない。
 #[must_use]
@@ -192,7 +192,7 @@ pub fn representative_tone(banks: &[Subbank], index: usize) -> Option<i32> {
     b.low()
 }
 
-/// 平均 F0 から収録音高を推定する（`TR-SYN-14` (2)）。
+/// 平均 F0 から収録音高を推定する（`REQ-GVDXQ6` (2)）。
 ///
 /// A4 = 440Hz = MIDI 69。 無声フレーム（0 Hz）は平均に入れない。
 #[must_use]
@@ -211,7 +211,7 @@ pub fn tone_from_f0(mean_f0_hz: f64) -> Option<i32> {
     Some(midi.round() as i32)
 }
 
-/// 収録音高を決める（`TR-SYN-14`）。
+/// 収録音高を決める（`REQ-GVDXQ6`）。
 ///
 /// 区画の音域が先、周波数表の平均 F0 が次。 ユーザーに入力を求めない。
 #[must_use]
@@ -219,7 +219,7 @@ pub fn decide_tone(banks: &[Subbank], index: usize, mean_f0_hz: Option<f64>) -> 
     representative_tone(banks, index).or_else(|| mean_f0_hz.and_then(tone_from_f0))
 }
 
-/// フレーズ内で区画が切り替わった位置（`TR-SYN-16`）。
+/// フレーズ内で区画が切り替わった位置（`REQ-1MVSM3`）。
 ///
 /// 原音設定側の確認対象として参照できるようにするために記録する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -232,7 +232,7 @@ pub struct Switch {
     pub to: usize,
 }
 
-/// 音符ごとに区画を引き当てる（`TR-SYN-16`）。
+/// 音符ごとに区画を引き当てる（`REQ-1MVSM3`）。
 ///
 /// **切り替えは音符境界でのみ。** 1音符の途中では切り替えない——
 /// 途中で素材が変わると、1つの音の中で声が別人になる。
@@ -262,7 +262,7 @@ pub fn assign(banks: &[Subbank], notes: &[i32]) -> (Vec<usize>, Vec<Switch>) {
     (chosen, switches)
 }
 
-/// エイリアスへ音階サフィックスを一括で付ける（`TR-ALN-22`）。
+/// エイリアスへ音階サフィックスを一括で付ける（`REQ-7PAXA8`）。
 ///
 /// > エイリアスの音階サフィックス付与を一括操作として提供する
 ///
@@ -281,7 +281,7 @@ mod tests {
         prefix_map_body(&DEFAULT_TONES_FEMALE, default_affix, "\n")
     }
 
-    /// 書き出した `prefix.map` を読み戻せる（`TR-SYN-13`, `TR-RCL-06`）。
+    /// 書き出した `prefix.map` を読み戻せる（`REQ-6P2SDA`, `REQ-4RW96S`）。
     ///
     /// 自分の出力を自分で解釈できないと、下位方式への書き出しが成り立たない。
     #[test]
@@ -299,7 +299,7 @@ mod tests {
         );
     }
 
-    /// 検索は prefix ＋ エイリアス ＋ suffix（`TR-SYN-13`）。
+    /// 検索は prefix ＋ エイリアス ＋ suffix（`REQ-6P2SDA`）。
     #[test]
     fn 検索の形に綴りを畳む() {
         let b = Subbank {
@@ -314,7 +314,7 @@ mod tests {
         );
     }
 
-    /// `prefix.map` が無ければ全音域の単一区画（`TR-SYN-13`）。
+    /// `prefix.map` が無ければ全音域の単一区画（`REQ-6P2SDA`）。
     #[test]
     fn prefix_map_が無ければ単一区画() {
         let banks = from_prefix_map(None);
@@ -332,7 +332,7 @@ mod tests {
         assert_eq!(banks.len(), 2);
     }
 
-    /// 音符ごとに区画を引き当てる（`TR-SYN-16`）。
+    /// 音符ごとに区画を引き当てる（`REQ-1MVSM3`）。
     #[test]
     fn 音符ごとに区画を引き当てる() {
         let banks = parse_prefix_map(&written());
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(for_tone(&[], 60), None);
     }
 
-    /// 切り替わった位置を記録する（`TR-SYN-16`）。
+    /// 切り替わった位置を記録する（`REQ-1MVSM3`）。
     #[test]
     fn 切り替わった位置を記録する() {
         let banks = parse_prefix_map(&written());
@@ -364,7 +364,7 @@ mod tests {
         assert!(switches.is_empty());
     }
 
-    /// 代表音高は floor 割り当ての収録音高（`TR-SYN-14` (1)）。
+    /// 代表音高は floor 割り当ての収録音高（`REQ-GVDXQ6` (1)）。
     #[test]
     fn 代表音高は収録音高に当たる() {
         let banks = parse_prefix_map(&written());
@@ -374,7 +374,7 @@ mod tests {
         assert_eq!(representative_tone(&banks, 2), Some(69));
     }
 
-    /// 接辞が音階名でない最低区画は、音域からは決まらない（`TR-SYN-14`）。
+    /// 接辞が音階名でない最低区画は、音域からは決まらない（`REQ-GVDXQ6`）。
     ///
     /// 自分より下の全音域も担うので、収録音高は範囲の途中にある。
     #[test]
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(decide_tone(&banks, 0, Some(220.0)), Some(57));
     }
 
-    /// 全音域の単一区画には答えない。周波数表へ落ちる（`TR-SYN-14` (2)）。
+    /// 全音域の単一区画には答えない。周波数表へ落ちる（`REQ-GVDXQ6` (2)）。
     #[test]
     fn 単一区画は周波数表で決める() {
         let banks = from_prefix_map(None);
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(decide_tone(&banks, 0, None), None);
     }
 
-    /// 平均 F0 から音高を出す（`TR-SYN-14` (2)）。
+    /// 平均 F0 から音高を出す（`REQ-GVDXQ6` (2)）。
     #[test]
     fn 平均_f0_から音高を出す() {
         assert_eq!(tone_from_f0(440.0), Some(69));

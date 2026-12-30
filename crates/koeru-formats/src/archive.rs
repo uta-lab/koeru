@@ -1,23 +1,23 @@
-//! ZIP の符号化と読み戻し検証（`TR-PKG-26`, `TR-PKG-27`, `TR-PKG-52`, `DEC-PKG-009`）。
+//! ZIP の符号化と読み戻し検証（`REQ-5RFCZX`, `REQ-ZB6SK4`, `REQ-ZPR57G`, `DEC-FXD3A4`）。
 //!
 //! 受け取るのは `Write + Seek` / `Read + Seek` とバイト列で、パスは持たない。
 //! どのファイルを入れるか、どの符号化で読むかは呼び出し側（`koeru-package`）が決める。
 //!
 //! # エントリ名は ASCII に閉じている
 //!
-//! `DEC-PKG-009`。CP932 と UTF-8 でバイト列が同じなので、プロファイルで
+//! `DEC-FXD3A4`。CP932 と UTF-8 でバイト列が同じなので、プロファイルで
 //! 変えるものが無い。EFS フラグも立てない——ASCII しか無いところに
 //! 「UTF-8 でないと読めない」と宣言することになる。
 //!
 //! # 書いたら必ず読み戻す
 //!
-//! `TR-PKG-52` / `INV-PKG-103`。1つでも食い違えば失敗として扱う。
+//! `REQ-ZPR57G` / `INV-A8G31S`。1つでも食い違えば失敗として扱う。
 //! 読み戻しに通らなかったものを消すのは、書いた側（ファイルを持つ側）の仕事。
 //!
 //! # 同じ入力から同じバイト列が出る
 //!
 //! エントリの並びは渡した順で、更新時刻は `zip` の既定（時計を読まない）のまま。
-//! 2回書き出した ZIP は一致する（`TR-EDT-41`）。
+//! 2回書き出した ZIP は一致する（`REQ-E87SAD`）。
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -29,10 +29,10 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::text::{self, TextEncoding};
 use crate::wav;
 
-/// UAR のルート直下に置くインストール指示のファイル名（`TR-PKG-09`）。
+/// UAR のルート直下に置くインストール指示のファイル名（`REQ-J6VJAN`）。
 pub const INSTALL_FILE: &str = "install.txt";
 
-/// 圧縮方式（`TR-PKG-27`）。
+/// 圧縮方式（`REQ-ZB6SK4`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compression {
     /// 無圧縮。`.wav` と `.frq`。
@@ -52,7 +52,7 @@ pub enum ArchiveError {
     #[error("ZIP を組み立てられない")]
     Zip(#[from] zip::result::ZipError),
 
-    /// 読み戻し検証に通らなかった（`TR-PKG-52`）。
+    /// 読み戻し検証に通らなかった（`REQ-ZPR57G`）。
     #[error("読み戻し検証に通らなかった")]
     Verification { problem: VerifyProblem },
 }
@@ -75,18 +75,18 @@ impl koeru_failure::Failure for ArchiveError {
     }
 }
 
-/// 読み戻し検証で見つかった食い違い（`TR-PKG-52`）。
+/// 読み戻し検証で見つかった食い違い（`REQ-ZPR57G`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerifyProblem {
-    /// エントリ名が ASCII の外に出ている（`DEC-PKG-009`）。
+    /// エントリ名が ASCII の外に出ている（`DEC-FXD3A4`）。
     NonAsciiEntryName,
-    /// EFS フラグが立っている（`DEC-PKG-009`）。
+    /// EFS フラグが立っている（`DEC-FXD3A4`）。
     UnexpectedEfsFlag,
-    /// 音源ルートフォルダが1つに収まっていない（`TR-PKG-26`）。
+    /// 音源ルートフォルダが1つに収まっていない（`REQ-5RFCZX`）。
     NotSingleRoot,
-    /// エントリ名に `..` が入っている（`TR-PKG-26`）。
+    /// エントリ名に `..` が入っている（`REQ-5RFCZX`）。
     TraversingEntry,
-    /// 除外するはずのものが入っている（`TR-PKG-26`）。
+    /// 除外するはずのものが入っている（`REQ-5RFCZX`）。
     ExcludedEntry,
     /// 入っているはずのファイルが無い。
     MissingFile,
@@ -94,7 +94,7 @@ pub enum VerifyProblem {
     UnexpectedFile,
     /// テキストを指定した符号化で読み戻せない、または内容が一致しない。
     TextMismatch,
-    /// 配布 WAV が 44100 Hz / 16 bit / モノラルでない（`TR-PKG-20`）。
+    /// 配布 WAV が 44100 Hz / 16 bit / モノラルでない（`REQ-EN4WFF`）。
     WrongWavFormat,
     /// 中心ディレクトリを読めない。
     MalformedArchive,
@@ -121,7 +121,7 @@ impl VerifyProblem {
 
 type Result<T, E = ArchiveError> = std::result::Result<T, E>;
 
-/// 音源ルートフォルダを被せたエントリ名（`TR-PKG-26`）。
+/// 音源ルートフォルダを被せたエントリ名（`REQ-5RFCZX`）。
 #[must_use]
 pub fn entry_name(root: &str, path: &str) -> String {
     format!("{root}/{path}")
@@ -137,10 +137,10 @@ pub struct Entry<'a> {
     pub body: Cow<'a, [u8]>,
 }
 
-/// アーカイブを1つ書く（`TR-PKG-26`, `TR-PKG-27`）。
+/// アーカイブを1つ書く（`REQ-5RFCZX`, `REQ-ZB6SK4`）。
 ///
 /// エントリ名は `<配布名>/<相対パス>`。`install` を渡すと、その手前に
-/// `install.txt` を置く（`TR-PKG-09` の二層構造）。
+/// `install.txt` を置く（`REQ-J6VJAN` の二層構造）。
 ///
 /// `entries` は1つずつ取り出して書く。 素材を載せるときは、取り出すたびに読んで
 /// 渡せば、全部を一度に持たずに済む（3時間の収録では数百 MB になる）。 取り出す側の
@@ -184,7 +184,7 @@ fn options(c: Compression) -> SimpleFileOptions {
     SimpleFileOptions::default().compression_method(method)
 }
 
-/// 読み戻しが突き合わせる、入れたはずのもの（`TR-PKG-52`）。
+/// 読み戻しが突き合わせる、入れたはずのもの（`REQ-ZPR57G`）。
 #[derive(Debug, Clone)]
 pub struct Expect<'a> {
     /// 音源ルートフォルダ名。
@@ -195,11 +195,11 @@ pub struct Expect<'a> {
     ///
     /// 復号できるかだけを見ない。 それでは、別の内容でも正しい CP932 で
     /// ありさえすれば通る——改行が変わった `oto.ini` も、古いままの
-    /// `character.txt` も素通りする（`TR-PKG-52` の「内部モデルと一致する」）。
+    /// `character.txt` も素通りする（`REQ-ZPR57G` の「内部モデルと一致する」）。
     pub files: Vec<(&'a str, Option<&'a [u8]>)>,
-    /// 音源ルート直下に必ず入るファイル（`TR-PKG-01`, `TR-PKG-50`）。
+    /// 音源ルート直下に必ず入るファイル（`REQ-XNYX3G`, `REQ-31YX7E`）。
     pub required: &'a [&'a str],
-    /// 配布物に混ぜてはいけない名前（`TR-PKG-26`）。
+    /// 配布物に混ぜてはいけない名前（`REQ-5RFCZX`）。
     ///
     /// ディレクトリを列挙しないので普通は出てこない。 それでも見るのは、
     /// 素材のフォルダに OS が勝手に置くものを、将来だれかが拾ってきたときに
@@ -207,11 +207,11 @@ pub struct Expect<'a> {
     pub excluded: &'a [&'a str],
 }
 
-/// 書いたアーカイブを読み戻して確かめる（`TR-PKG-52`）。
+/// 書いたアーカイブを読み戻して確かめる（`REQ-ZPR57G`）。
 ///
 /// 見るのは5点。 エントリ名の符号化、EFS フラグ、階層、必須ファイル、
 /// テキストの再デコード。加えて配布 WAV のヘッダを見る——
-/// `TR-PKG-49` の「サンプリング周波数 ≠ 44100 / 量子化ビット数 ≠ 16」は、
+/// `REQ-PE3VX3` の「サンプリング周波数 ≠ 44100 / 量子化ビット数 ≠ 16」は、
 /// 素材ではなく出したものについての条件。
 ///
 /// `text_encoding` はエントリ名（`<配布名>/` を含む）から、テキストとして
@@ -421,7 +421,7 @@ const fn fail(problem: VerifyProblem) -> ArchiveError {
     ArchiveError::Verification { problem }
 }
 
-/// 配布 WAV のヘッダを見る（`TR-PKG-20`, `TR-PKG-49`）。
+/// 配布 WAV のヘッダを見る（`REQ-EN4WFF`, `REQ-PE3VX3`）。
 fn check_wav_header(head: &[u8; wav::HEADER_LEN]) -> Result<()> {
     match wav::parse_header(head) {
         Ok(info) if info.is_distribution() => Ok(()),
@@ -523,7 +523,7 @@ mod tests {
         assert!(names.iter().all(|n| n.starts_with("koeru/")));
     }
 
-    /// 同じ入力からは同じバイト列が出る（`TR-EDT-41`）。
+    /// 同じ入力からは同じバイト列が出る（`REQ-E87SAD`）。
     #[test]
     fn 同じ入力から同じバイト列が出る() {
         let f = files();
@@ -543,7 +543,7 @@ mod tests {
         check(&bytes, &expect_of(&f, Some(install))).expect("通る");
     }
 
-    /// `TR-PKG-27`。音は無圧縮、テキストは Deflate。
+    /// `REQ-ZB6SK4`。音は無圧縮、テキストは Deflate。
     #[test]
     fn 圧縮方式は指定どおりになる() {
         let f = files();
@@ -561,7 +561,7 @@ mod tests {
         }
     }
 
-    /// `DEC-PKG-009`。エントリ名は ASCII で、EFS フラグを立てない。
+    /// `DEC-FXD3A4`。エントリ名は ASCII で、EFS フラグを立てない。
     #[test]
     fn efs_フラグを立てない() {
         let f = files();
@@ -596,7 +596,7 @@ mod tests {
         assert_eq!(e.code(), "archive.missing_file");
     }
 
-    /// `TR-PKG-52` (5)。読み戻したテキストが、入れたものと違えば落ちる。
+    /// `REQ-ZPR57G` (5)。読み戻したテキストが、入れたものと違えば落ちる。
     ///
     /// 復号できるかだけを見ていると、別の内容でも正しい CP932 なら通る。
     #[test]

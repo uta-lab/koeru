@@ -1,0 +1,67 @@
+schema = 'decision'
+id = 'DEC-R9D5SA'
+constraint_label = '画面とデータのつなぎと、リアーキテクトの順番'
+constraint = '移行で同じ画面をもう一度つなぎ替えることがなく、契約の正本が SDL から動かないこと（DEC-NWRM7M）'
+title = 'リアーキテクトとデザインシステムを先に終え、画面とデータのつなぎは後にする'
+status = 'accepted'
+owner = 'dino3616'
+supersedes = ['DEC-DEH9HF']
+options = [
+  'リアーキテクトとデザインシステムを先に終え、画面とデータのつなぎは後にする',
+  '画面の刷新を先に終え、そのあいだリアーキテクトを止める（DEC-DEH9HF のまま）',
+  '画面のつなぎとリアーキテクトを並行して進める',
+]
+selected = 'リアーキテクトとデザインシステムを先に終え、画面とデータのつなぎは後にする'
+rationale = '''
+`DEC-DEH9HF` は画面の刷新を先にし、T09 以降の着手を止めていた。 画面を先に作ると、
+移行で同じ画面をもう一度つなぎ替えることになる。 順番を逆にし、T09 以降は再開する。
+
+## 順番
+
+先に終えるのは次の2つ。
+
+- リアーキテクト: `docs/reports/architecture/03-task-dag.md` の T08 の残り（T08e-3。書き出しの
+  ファイル処理を `koeru-runtime` へ移す）と、T09〜T17
+- デザインシステム: `docs/reports/design-system/implementation-plan.md` の D08、D10、D03、D04、
+  D05、D09
+
+後にする「画面とデータのつなぎ」は、刷新でまだ終わっていないつなぎを指す。 今ある操作を
+GraphQL へ移し、画面をつなぎ替える作業はこれに含まない。 そちらは移行そのもので、
+先に行うリアーキテクトの一部にあたる。
+
+## tauri-specta の例外
+
+`DEC-DEH9HF` の「SDL に先に書き、tauri-specta で運ぶ」例外は、残っている画面のためには
+使わない。 tauri-specta に新しい操作を足さない（`DEC-NWRM7M`）。 GraphQL の経路ができる前に
+足す必要が出たら、`DEC-NWRM7M` へ戻って判断する。
+
+既にあるコマンドは、T16 で tauri-specta を外すまで残る。 そのあいだは SDL の欄か Mutation と
+1対1のままにする。 移すときの一覧は、`meta/specs/application/README.md` の「旧コマンドからの移行」
+の表。
+
+本判断より前に書かれ、まだ main に入っていない音源のページ（S06、Issue #450〜#452）の変更が
+この例外で足しているイメージカラーの保存のコマンド `choose_image_color` も、既にあるものに含める。
+
+同じ変更が足す `reveal_project`（開いている音源のフォルダを見せる）も、本判断より前に書いたもの
+なので、既にあるものに含める。 こちらは desktop host の API で、SDL には足さない（`reveal_release`
+と同じ）。 SDL の欄や Mutation との1対1の対象ではない。
+
+## 引き受けること
+
+刷新でまだつないでいない画面がデータにつながるのは、移行とデザインシステムが終わったあとになる。
+'''
+review_triggers = [
+  'GraphQL の経路（T09〜T11）が組めず、移行の方式を決め直すことになったとき。 つなぎを後にする理由が変わる',
+  '経路ができる前に、tauri-specta に新しいコマンドを足さないと進められない作業が出たとき',
+  'tauri-specta の登録（crates/koeru-app/src/lib.rs）に、choose_image_color と reveal_project のほかに新しいコマンドが増えたとき',
+  'T17 と D09 まで終わり、後にしたつなぎを始めるとき。 順番の制約はそこで役目を終える',
+]
+affects_requirements = [
+  'REQ-1HEZ11',
+]
+affects_decisions = [
+  'DEC-NWRM7M',
+  'DEC-RM0QCP',
+  'DEC-582HQC',
+  'DEC-DEH9HF',
+]

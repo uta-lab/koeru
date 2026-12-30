@@ -1130,7 +1130,7 @@ fn args(a: &[&str]) -> Vec<String> {
 fn 引数は_at_と_from_だけで_base_と_to_は無い() {
     let ok = parse(&args(&[
         "--root",
-        "DEC-PLT-025",
+        "DEC-ZKQGJ0",
         "--root=docs/a.md",
         "--from",
         "origin/main",
@@ -1141,13 +1141,13 @@ fn 引数は_at_と_from_だけで_base_と_to_は無い() {
         "40",
     ]))
     .expect("読める");
-    assert_eq!(ok.roots, vec!["DEC-PLT-025", "docs/a.md"]);
+    assert_eq!(ok.roots, vec!["DEC-ZKQGJ0", "docs/a.md"]);
     assert_eq!(ok.from.as_deref(), Some("origin/main"));
     assert_eq!(ok.at.as_deref(), Some("HEAD"));
     assert_eq!(ok.format, Format::Json);
     assert_eq!(ok.budget, Some(40));
     // 既定は md、作業ツリー、比較なし。
-    let default = parse(&args(&["--root", "DEC-PLT-025"])).expect("読める");
+    let default = parse(&args(&["--root", "DEC-ZKQGJ0"])).expect("読める");
     assert_eq!(default.format, Format::Markdown);
     assert_eq!(
         (default.at, default.from, default.budget),
@@ -1178,7 +1178,7 @@ fn 実在する_meta_で落ちずに出る() {
         .expect("リポジトリの根");
     let at = RepoView::working_tree(root);
     for format in [Format::Markdown, Format::Json] {
-        let mut r = request(&["DEC-PLT-047"]);
+        let mut r = request(&["DEC-BB77KC"]);
         r.format = format;
         let out = execute(root, &r, &at, None);
         assert!(out.ok, "{}", out.text);
@@ -1186,12 +1186,12 @@ fn 実在する_meta_で落ちずに出る() {
             Format::Markdown => {
                 assert!(out.text.contains("### 1. 今回決めること"));
                 assert!(out.text.contains("### 8. 欠けている Context"));
-                assert!(out.text.contains("`DEC-PLT-047`"));
+                assert!(out.text.contains("`DEC-BB77KC`"));
             }
             Format::Json => {
                 let v: Value = serde_json::from_str(&out.text).expect("JSON");
-                assert!(ids(&v, "items").contains("DEC-PLT-047"));
-                assert_eq!(item(&v, "DEC-PLT-047")["kind"], "decision");
+                assert!(ids(&v, "items").contains("DEC-BB77KC"));
+                assert_eq!(item(&v, "DEC-BB77KC")["kind"], "decision");
             }
         }
     }

@@ -1,12 +1,12 @@
-//! サブバンクの枠の口（`DEC-RCL-018`）。 SDL の `RecordingFacet.subbanks`・`voiceColors` と、
+//! サブバンクの枠の口（`DEC-SN979J`）。 SDL の `RecordingFacet.subbanks`・`voiceColors` と、
 //! 枠を足す・付け替える・並べ替える・担当音域を直す・消す Mutation を、GraphQL へ移すまで
-//! tauri-specta で運ぶ（`DEC-PLT-063`）。
+//! tauri-specta で運ぶ（`DEC-R9D5SA`）。
 //!
 //! 型と欄の名前は SDL（`meta/specs/application/schema/recording.graphql`）に合わせる。 入力の
 //! `lease`・`operationId`・`baseRevision` と payload の `receipt` は運ばない。 ここには
 //! 貸与も受領証も無い。 落とした欄は `meta/specs/application/README.md` の移行の表が挙げる。
 //!
-//! **どれも `open_project` を呼ばない**（`TR-REC-30`）。 開いている収録セッションは続く。
+//! **どれも `open_project` を呼ばない**（`REQ-RJ3JMN`）。 開いている収録セッションは続く。
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -42,7 +42,7 @@ impl From<koeru_core::alias::Method> for RecordingMethod {
     }
 }
 
-/// 音高（`Tone`）。 画面に出すのは `name` で、MIDI 番号は出さない（`TR-REC-25`）。
+/// 音高（`Tone`）。 画面に出すのは `name` で、MIDI 番号は出さない（`REQ-RBX08S`）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 pub struct Tone {
     pub midi: i32,
@@ -58,7 +58,7 @@ impl Tone {
     }
 }
 
-/// 担当音域（`ToneRange`、`TR-RCL-31`）。
+/// 担当音域（`ToneRange`、`REQ-9TS7B7`）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 pub struct ToneRange {
     pub low: Tone,
@@ -73,7 +73,7 @@ pub struct SubbankProgress {
     /// 採用テイクのある行。
     pub recorded_rows: u32,
     pub rows: u32,
-    /// 固定の見積もり（`DEC-RCL-013`）。
+    /// 固定の見積もり（`DEC-7GMPAZ`）。
     pub remaining_seconds: u32,
 }
 
@@ -91,7 +91,7 @@ pub struct Subbank {
     pub tone: Tone,
     pub tone_range: ToneRange,
     pub progress: SubbankProgress,
-    /// 確定したテイクがあれば true。 方式を変えられない（`TR-RCL-30`）。
+    /// 確定したテイクがあれば true。 方式を変えられない（`REQ-8HS7D5`）。
     pub has_takes: bool,
 }
 
@@ -257,7 +257,7 @@ fn rejected(r: &SubbankRefusal) -> Option<Problem> {
     })
 }
 
-/// その操作の union に無い断りが来た。 実装の欠陥で、結果ではない（`DEC-PLT-038`）。
+/// その操作の union に無い断りが来た。 実装の欠陥で、結果ではない（`DEC-F4THVT`）。
 fn unexpected() -> AppError {
     AppError::new(
         "subbank.unexpected_refusal",
@@ -318,7 +318,7 @@ escalates!(
 
 // ## 読み
 
-/// 枠を並びの順で（`RecordingFacet.subbanks`）。 並びが録る順の既定（`TR-RCL-28`）。
+/// 枠を並びの順で（`RecordingFacet.subbanks`）。 並びが録る順の既定（`REQ-TWR4K4`）。
 #[tauri::command(async)]
 pub fn subbanks(state: State<'_, AppState>) -> Result<Vec<Subbank>> {
     Ok(lock(&state)?.subbanks()?.iter().map(Subbank::of).collect())
@@ -364,7 +364,7 @@ pub enum AddSubbankOutcome {
     OperationIdReused(OperationIdReused),
 }
 
-/// 枠を足す（`Mutation.addSubbank`、`TR-RCL-28`）。 足した枠は未収録から始まる。
+/// 枠を足す（`Mutation.addSubbank`、`REQ-TWR4K4`）。 足した枠は未収録から始まる。
 #[tauri::command(async)]
 pub fn add_subbank(
     state: State<'_, AppState>,
@@ -411,9 +411,9 @@ pub struct ReviseSubbankInput {
     pub subbank: String,
     pub voice_color: Option<String>,
     pub clear_voice_color: Option<bool>,
-    /// 収録音階（MIDI）。 付け替えても音声は変えない（`TR-RCL-30`）。
+    /// 収録音階（MIDI）。 付け替えても音声は変えない（`REQ-8HS7D5`）。
     pub tone: Option<i32>,
-    /// 録ってある枠では断る（`TR-RCL-30`）。
+    /// 録ってある枠では断る（`REQ-8HS7D5`）。
     pub preset: Option<String>,
 }
 
@@ -437,7 +437,7 @@ pub enum ReviseSubbankOutcome {
     OperationIdReused(OperationIdReused),
 }
 
-/// 枠の声色・収録音階・方式を付け替える（`Mutation.reviseSubbank`、`TR-RCL-30`）。
+/// 枠の声色・収録音階・方式を付け替える（`Mutation.reviseSubbank`、`REQ-8HS7D5`）。
 #[tauri::command(async)]
 pub fn revise_subbank(
     state: State<'_, AppState>,
@@ -499,7 +499,7 @@ pub enum ReorderSubbanksOutcome {
     OperationIdReused(OperationIdReused),
 }
 
-/// 枠を並べ替える（`Mutation.reorderSubbanks`）。 並びが録る順の既定になる（`TR-RCL-28`）。
+/// 枠を並べ替える（`Mutation.reorderSubbanks`）。 並びが録る順の既定になる（`REQ-TWR4K4`）。
 #[tauri::command(async)]
 pub fn reorder_subbanks(
     state: State<'_, AppState>,
@@ -572,7 +572,7 @@ pub enum SetSubbankToneRangeOutcome {
     OperationIdReused(OperationIdReused),
 }
 
-/// 枠の担当音域を直す（`Mutation.setSubbankToneRange`、`TR-RCL-31`）。
+/// 枠の担当音域を直す（`Mutation.setSubbankToneRange`、`REQ-9TS7B7`）。
 #[tauri::command(async)]
 pub fn set_subbank_tone_range(
     state: State<'_, AppState>,
@@ -649,7 +649,7 @@ impl SubbankRemoved {
     }
 }
 
-/// 枠を消す（`Mutation.removeSubbank`、`TR-RCL-29`）。 その枠のテイクも消える。
+/// 枠を消す（`Mutation.removeSubbank`、`REQ-H6WX9Q`）。 その枠のテイクも消える。
 #[tauri::command(async)]
 pub fn remove_subbank(
     state: State<'_, AppState>,

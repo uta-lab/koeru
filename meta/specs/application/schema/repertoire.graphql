@@ -4,18 +4,18 @@
 # ## 読み
 
 extend type Query {
-  "取り込む前の曲ファイルの中身（`TR-RCL-12`）。 台帳へ入れない。"
+  "取り込む前の曲ファイルの中身（`REQ-HY9FJS`）。 台帳へ入れない。"
   songFileDrafts(input: SongFileDraftsInput!): SongFileDraftsResult!
 }
 
 type RepertoireFacet {
-  "曲バンクの曲。 手が届く順（`TR-RCL-17`）。"
+  "曲バンクの曲。 手が届く順（`REQ-WP18MC`）。"
   bank: [Song!]!
-  "取り込んだ曲すべて（`TR-RCL-12`）。"
+  "取り込んだ曲すべて（`REQ-HY9FJS`）。"
   songs: [Song!]!
   "この版に無ければ null。"
   song(id: SongId!): Song
-  "試唱の待ち時間の実測（`TR-SYN-33`）。"
+  "試唱の待ち時間の実測（`REQ-JB00FB`）。"
   previewLatency: [PreviewLatency!]!
 }
 
@@ -23,7 +23,7 @@ type Song {
   id: SongId!
   title: String!
   inBank: Boolean!
-  "利用許諾（`TR-RCL-12`）。 同梱分と持ち込み分を見分ける。"
+  "利用許諾（`REQ-HY9FJS`）。 同梱分と持ち込み分を見分ける。"
   license: String!
   noteCount: Int!
   moraCount: Int!
@@ -35,7 +35,7 @@ type Song {
   "いまのキー（`key.transpose`）で鳴る最低音と最高音。 音符が1つも無ければ null。"
   range: SongRange
   notes(window: WindowInput!): NotePage!
-  "この曲を歌うために、あと録る行（`TR-RCL-17`）。"
+  "この曲を歌うために、あと録る行（`REQ-WP18MC`）。"
   plan: SongPlan!
 }
 
@@ -48,20 +48,20 @@ enum Singability {
 type SongCoverage {
   covered: Int!
   required: Int!
-  "エイリアスの一覧は返さない。 数だけ（`TR-SYN-20`）。"
+  "エイリアスの一覧は返さない。 数だけ（`REQ-0G4YNG`）。"
   missingUnits: Int!
   missingRows: Int!
   estimatedSeconds: Float!
 }
 
 type SongKey {
-  "いま当てているキー（半音）。 本人が決めたときだけ動く（`DEC-SYN-012`）。"
+  "いま当てているキー（半音）。 本人が決めたときだけ動く（`DEC-0578FF`）。"
   transpose: Int!
   "勧めるキー（半音）。 当てていない。"
   recommendedTranspose: Int!
-  "収録音高から近いか（`TR-SYN-15`）。 偽でも鳴らせる。"
+  "収録音高から近いか（`REQ-111XHB`）。 偽でも鳴らせる。"
   nearRecordedTones: Boolean!
-  "足すと今のキーのまま届くようになる収録音高（`TR-RCL-22`）。 届いていれば null。"
+  "足すと今のキーのまま届くようになる収録音高（`REQ-65MQPB`）。 届いていれば null。"
   rescuingTone: Tone
 }
 
@@ -139,17 +139,17 @@ type SongDraft {
 # ## 意図
 
 extend type Mutation {
-  "UST / USTX を取り込む（`TR-RCL-12`）。 題は本人が決める。"
+  "UST / USTX を取り込む（`REQ-HY9FJS`）。 題は本人が決める。"
   importSongs(input: ImportSongsInput!): ImportSongsPayload!
   renameSong(input: RenameSongInput!): RenameSongPayload!
-  "曲のキーを決める（`TR-SYN-15`）。 自動では動かさない（`DEC-SYN-012`）。"
+  "曲のキーを決める（`REQ-111XHB`）。 自動では動かさない（`DEC-0578FF`）。"
   transposeSong(input: TransposeSongInput!): TransposeSongPayload!
   addSongToBank(input: AddSongToBankInput!): AddSongToBankPayload!
   "曲をバンクから外す。 曲そのものは消さない。"
   removeSongFromBank(input: RemoveSongFromBankInput!): RemoveSongFromBankPayload!
-  "選んだノートから録音リストを詰め直す（`TR-RCL-16`）。"
+  "選んだノートから録音リストを詰め直す（`REQ-3C7JZY`）。"
   repackRecordingList(input: RepackRecordingListInput!): RepackRecordingListPayload!
-  "曲を歌わせる（`TR-SYN-18`）。 先頭のフレーズができた時点で鳴りはじめる。"
+  "曲を歌わせる（`REQ-0QA00K`）。 先頭のフレーズができた時点で鳴りはじめる。"
   singSong(input: SingSongInput!): SingSongPayload!
 }
 
@@ -315,10 +315,10 @@ union SingSongOutcome =
 type SongPlaybackStarted {
   playback: PlaybackId!
   phrases: Int!
-  "鳴らせないので落としたフレーズ。 代わりの音を挿さない（`TR-SYN-18`）。"
+  "鳴らせないので落としたフレーズ。 代わりの音を挿さない（`REQ-0QA00K`）。"
   droppedPhrases: Int!
   durationMs: Float!
-  "音高の区画が切り替わった位置（`TR-SYN-16`）。 単音階では常に空。"
+  "音高の区画が切り替わった位置（`REQ-1MVSM3`）。 単音階では常に空。"
   pitchRegionSwitches: [PitchRegionSwitch!]!
 }
 

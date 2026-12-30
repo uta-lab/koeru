@@ -1,20 +1,20 @@
-//! 録音リストの生成（`TR-RCL-03`, `TR-RCL-08`, `TR-REC-33`, `TR-REC-34`, `TR-REC-35`）。
+//! 録音リストの生成（`REQ-QX54CN`, `REQ-W91TSH`, `REQ-E52E2D`, `REQ-0GKSWY`, `REQ-AQCN73`）。
 //!
 //! ファイル名は CP932 で表現でき、大小を無視して一意で、前後・連続・全角の空白を持たない
-//! （`TR-RCL-08`, `TR-REC-33`、`TR-REC-34`、`TR-REC-35`）。ここで作った名前がそのまま配布物に出る。（`TR-RCL-03` / `TR-RCL-08` / `TR-RCL-27`）。
+//! （`REQ-W91TSH`, `REQ-E52E2D`、`REQ-0GKSWY`、`REQ-AQCN73`）。ここで作った名前がそのまま配布物に出る。（`REQ-QX54CN` / `REQ-W91TSH` / `REQ-5TQH1Z`）。
 //!
 //! インベントリからアルゴリズムで生成する。 第三者の配布リストを同梱しない
-//! （`TR-RCL-02`）。
+//! （`REQ-MGBR8R`）。
 //!
 //! ## 決定性
 //!
 //! 同じプリセットと同じインベントリ版からは、行の順序を含めて常に同一のリストを得る
-//! （`TR-RCL-27`）。乱数を使わない。
+//! （`REQ-5TQH1Z`）。乱数を使わない。
 //!
 //! ## ファイル名
 //!
-//! 書き出しは ASCII 固定（`DEC-PKG-004`）。行テキストは日本語のまま持ち、
-//! ファイル名は行 ID から ASCII で生成する（`TR-RCL-08`）。
+//! 書き出しは ASCII 固定（`DEC-09Y1PE`）。行テキストは日本語のまま持ち、
+//! ファイル名は行 ID から ASCII で生成する（`REQ-W91TSH`）。
 
 use std::collections::BTreeSet;
 
@@ -26,13 +26,13 @@ use crate::presamp::Rules;
 /// 録音リストの1行。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
-    /// 行 ID。台帳との突き合わせはこれで行う（`TR-RCL-18`）。
+    /// 行 ID。台帳との突き合わせはこれで行う（`REQ-63528B`）。
     pub id: String,
-    /// 読み上げるテキスト。日本語のまま（`TR-RCL-08`）。
+    /// 読み上げるテキスト。日本語のまま（`REQ-W91TSH`）。
     pub text: String,
     /// この行が生む収録単位。
     pub units: Vec<Unit>,
-    /// ファイル名。ASCII 固定（`DEC-PKG-004`）。拡張子を含まない。
+    /// ファイル名。ASCII 固定（`DEC-09Y1PE`）。拡張子を含まない。
     pub file_stem: String,
 }
 
@@ -42,7 +42,7 @@ pub enum ReclistError {
     /// 1行あたりの単位数が範囲外。
     #[error("1行あたりの単位数 {got} が範囲外（1〜{max}）")]
     UnitsPerRow { got: usize, max: usize },
-    /// ファイル名の条件を満たせなかった（`TR-RCL-08`）。
+    /// ファイル名の条件を満たせなかった（`REQ-W91TSH`）。
     #[error("ファイル名の条件を満たせない行がある")]
     UnsafeFileName,
     /// その方式には行が短すぎる。
@@ -66,12 +66,12 @@ impl koeru_failure::Failure for ReclistError {
     }
 }
 
-/// 1行あたりの単位数の上限（`TR-RCL-03`）。
+/// 1行あたりの単位数の上限（`REQ-QX54CN`）。
 pub const MAX_UNITS_PER_ROW: usize = 8;
 /// 既定の単位数。
 pub const DEFAULT_UNITS_PER_ROW: usize = 5;
 
-/// 単独音の録音リストを生成する（`TR-RCL-03`）。
+/// 単独音の録音リストを生成する（`REQ-QX54CN`）。
 ///
 /// 同一行内の単位は子音行が揃うように並べる（例: か き く け こ）。
 /// インベントリが既にその順で並んでいるので、順に詰めるだけで揃う。
@@ -80,10 +80,10 @@ pub fn generate_single(set: UnitSet, per_row: usize) -> Result<Vec<Row>, Reclist
     single_for(&Rules::builtin(set), set, per_row, None)
 }
 
-/// 単独音を、欲しいエイリアスだけに絞って生成する（`TR-RCL-16`, `DEC-RCL-011`）。
+/// 単独音を、欲しいエイリアスだけに絞って生成する（`REQ-3C7JZY`, `DEC-1PBZ93`）。
 ///
 /// 単独音のエイリアスは仮名そのもの。 絞るのは単位の並びを間引くだけで、
-/// 子音行が揃う並び（`TR-RCL-03`）はそのまま保たれる。
+/// 子音行が揃う並び（`REQ-QX54CN`）はそのまま保たれる。
 fn single_for(
     rules: &Rules,
     set: UnitSet,
@@ -96,7 +96,7 @@ fn single_for(
             max: MAX_UNITS_PER_ROW,
         });
     }
-    // 綴りは `rules` から引く（`TR-SYN-36`）。 **仮名で突き合わせていた。**
+    // 綴りは `rules` から引く（`REQ-7JKQW6`）。 **仮名で突き合わせていた。**
     // 差し替えた表では要求集合が別の綴りで並ぶので、1行も作れなくなる。
     let all: Vec<Unit> = units(set)
         .into_iter()
@@ -134,7 +134,7 @@ fn single_for(
     Ok(rows)
 }
 
-/// 行頭に置いたときの綴り（`TR-SYN-36`）。
+/// 行頭に置いたときの綴り（`REQ-7JKQW6`）。
 fn head_cv(rules: &Rules, method: Method, kana: &str) -> String {
     rules
         .candidates(method, kana, None)
@@ -143,7 +143,7 @@ fn head_cv(rules: &Rules, method: Method, kana: &str) -> String {
         .unwrap_or_else(|| kana.to_owned())
 }
 
-/// 行の途中に置いたときの綴り（`TR-SYN-36`）。
+/// 行の途中に置いたときの綴り（`REQ-7JKQW6`）。
 fn mid_cv(rules: &Rules, method: Method, kana: &str, previous_vowel: &str) -> String {
     rules
         .candidates(method, kana, Some(previous_vowel))
@@ -152,11 +152,11 @@ fn mid_cv(rules: &Rules, method: Method, kana: &str, previous_vowel: &str) -> St
         .unwrap_or_else(|| kana.to_owned())
 }
 
-/// 行のエイリアスが、5値をどのモーラから導くか（`TR-ALN-19`, `TR-RCL-05`）。
+/// 行のエイリアスが、5値をどのモーラから導くか（`REQ-FVNPF2`, `REQ-2THZ3S`）。
 ///
 /// 綴りと違って、これは方式と並びだけで決まる。 利用者が `presamp.ini` で
 /// 変えられるのは綴りまでで、音素の時間位置は KOERU の規約プリセットが持つ
-/// （`TR-SYN-36` の「差し替えられるのはエイリアスの綴りまで」）。
+/// （`REQ-7JKQW6` の「差し替えられるのはエイリアスの綴りまで」）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Slot {
     /// モーラ1つの CV。
@@ -168,10 +168,10 @@ pub enum Slot {
 }
 
 impl Slot {
-    /// その綴りが乗るモーラ（`TR-ALN-26`）。
+    /// その綴りが乗るモーラ（`REQ-2MGP75`）。
     ///
     /// 渡りは直前のモーラの尾に乗る。 確信度を測る区間も、録り直しで固定値を
-    /// 当て直す基準（`DEC-ALN-019`）も、このモーラの境界から取る。
+    /// 当て直す基準（`DEC-RQXXA9`）も、このモーラの境界から取る。
     #[must_use]
     pub const fn mora(self) -> usize {
         match self {
@@ -181,17 +181,17 @@ impl Slot {
     }
 }
 
-/// 行が生むエイリアスと、その出どころ（`TR-RCL-18`）。
+/// 行が生むエイリアスと、その出どころ（`REQ-63528B`）。
 ///
 /// 行に持たせず、単位列と方式から導く。 同じ値を2箇所に置くと片方だけが変わる
-/// （`TR-RCL-01`）。綴りは `rules` が持つ（`TR-SYN-36`）。
+/// （`REQ-QSVF0D`）。綴りは `rules` が持つ（`REQ-7JKQW6`）。
 ///
 /// 並びは行の中での初出順。 順がぶれると、同じリストから違う差分が出る
-/// （`TR-RCL-27`）。
+/// （`REQ-5TQH1Z`）。
 ///
 /// 行が生む対象（[`crate::target::of_row`]）を描いて、同じ綴りを重ねずに並べたもの
-/// （`DEC-RCL-017`）。 連続音の先頭は `- CV`、以降は「直前の母音 CV」（`TR-SYN-12`）。
-/// CVVC の CV は先頭だけ語頭形、以降は素（`DEC-SYN-011`）——どちらも規則の描き方で決まる。
+/// （`DEC-TCD2G5`）。 連続音の先頭は `- CV`、以降は「直前の母音 CV」（`REQ-AQPB3Q`）。
+/// CVVC の CV は先頭だけ語頭形、以降は素（`DEC-AA2QMS`）——どちらも規則の描き方で決まる。
 #[must_use]
 pub fn row_entries(rules: &Rules, method: Method, line: &[Unit]) -> Vec<(String, Slot)> {
     let mut out: Vec<(String, Slot)> = Vec::new();
@@ -204,7 +204,7 @@ pub fn row_entries(rules: &Rules, method: Method, line: &[Unit]) -> Vec<(String,
     out
 }
 
-/// 行が生むエイリアスだけ（`TR-RCL-18`）。
+/// 行が生むエイリアスだけ（`REQ-63528B`）。
 #[must_use]
 pub fn row_aliases(rules: &Rules, method: Method, line: &[Unit]) -> Vec<String> {
     row_entries(rules, method, line)
@@ -213,12 +213,12 @@ pub fn row_aliases(rules: &Rules, method: Method, line: &[Unit]) -> Vec<String> 
         .collect()
 }
 
-/// 行に単位を足してよいか（`TR-RCL-07`）。
+/// 行に単位を足してよいか（`REQ-ZG1CWD`）。
 ///
 /// 見るのは (b) 同一 CV の3連続と (c) 撥音の連続だけ。 (a) のモーラ数は
 /// 呼び出し側のループが持つ。
 ///
-/// **被覆が制約に優先する**（`DEC-RCL-009`）。 守ると覆えなくなる辺があるときは、
+/// **被覆が制約に優先する**（`DEC-2SV5BE`）。 守ると覆えなくなる辺があるときは、
 /// 呼び出し側がここを通さずに足す。辺「n ん」がその例で、母音クラス `n` を持つ
 /// 単位は「ん」だけなので、連続させないと永久に覆えない。
 fn may_append(table: &[Unit], line: &[usize], next: usize) -> bool {
@@ -265,12 +265,12 @@ fn check_per_row(per_row: usize, method: &'static str, min: usize) -> Result<(),
     Ok(())
 }
 
-/// 連続音の録音リストを生成する（`TR-RCL-04`）。
+/// 連続音の録音リストを生成する（`REQ-KV4AR5`）。
 ///
 /// 「先行母音クラス × CV 単位」を有向辺とみなし、1行を有向路として全辺を覆う。
 ///
 /// 段が2つある。 第1段で全単位を1度ずつ行頭に置く——行の先頭は `- CV` を生む
-/// 唯一の位置なので、語頭 CV を全種そろえるにはここしかない（`TR-RCL-21`）。
+/// 唯一の位置なので、語頭 CV を全種そろえるにはここしかない（`REQ-KCSH19`）。
 /// 第2段で、第1段が拾い切れなかった辺を短い行で回収する。
 ///
 /// 第2段の行は語頭 CV を重複して生む。 始点の母音を作る単位を行頭に置くしかなく、
@@ -280,7 +280,7 @@ pub fn generate_sequential(set: UnitSet, per_row: usize) -> Result<Vec<Row>, Rec
     sequential_for(&Rules::builtin(set), set, per_row, None)
 }
 
-/// 連続音を、欲しいエイリアスだけに絞って生成する（`TR-RCL-16`, `DEC-RCL-011`）。
+/// 連続音を、欲しいエイリアスだけに絞って生成する（`REQ-3C7JZY`, `DEC-1PBZ93`）。
 ///
 /// `wanted` が `None` なら全部。 与えれば、そこに載っている綴りだけを狙う。
 fn sequential_for(
@@ -359,7 +359,7 @@ fn extend_sequential(
     }
 }
 
-/// CVVC の録音リストを生成する（`TR-RCL-05`）。
+/// CVVC の録音リストを生成する（`REQ-2THZ3S`）。
 ///
 /// 1行で3種を同時に回収する。 先頭の `- CV`、以降の素の CV、隣接から出る VC、
 /// 行末の語尾。どれか1種だけを狙うと行数が3倍になる。
@@ -375,7 +375,7 @@ pub fn generate_cvvc(
     cvvc_for(rules, set, per_row, None)
 }
 
-/// CVVC を、欲しいエイリアスだけに絞って生成する（`TR-RCL-16`, `DEC-RCL-011`）。
+/// CVVC を、欲しいエイリアスだけに絞って生成する（`REQ-3C7JZY`, `DEC-1PBZ93`）。
 fn cvvc_for(
     rules: &Rules,
     set: UnitSet,
@@ -519,22 +519,22 @@ fn extend_cvvc(
     }
 }
 
-/// 選んだノート群を歌えるようにする最小の行を詰め直す（`TR-RCL-16`, `DEC-RCL-011`）。
+/// 選んだノート群を歌えるようにする最小の行を詰め直す（`REQ-3C7JZY`, `DEC-1PBZ93`）。
 ///
 /// > 曲先行のミニ音源は、選んだノート群が要求するエイリアスだけを被覆する行として
 /// > 詰め直す。フルリストの部分集合に限らない
 ///
 /// **部分集合に限ると読む量が跳ね上がる。** 行の途中でやめられないので、
-/// 9 単位が欲しくても 27 モーラ読むことになる（`DEC-RCL-011` の実測）。
+/// 9 単位が欲しくても 27 モーラ読むことになる（`DEC-1PBZ93` の実測）。
 ///
 /// 詰め直した行が生むエイリアスの綴りは、フルリストの行が生むものと同じ。
-/// カバレッジはエイリアスで数えるので（`TR-PKG-22`）、**録った分はそのまま
+/// カバレッジはエイリアスで数えるので（`REQ-ZR7EKJ`）、**録った分はそのまま
 /// フル方式の被覆に効く。** 録り直しにはならない。
 ///
 /// 行 ID は `p` で始まる。 プリセットから生成した行（`s` / `q` / `c`）と ID が
 /// ぶつからない。**出どころは ID では見分けない**——録った綴りに合わせて
-/// フルリストの残りを組み直すとき（`DEC-RCL-016`）もこの生成器を通るので、
-/// 出どころは台帳の `rows.origin` が持つ（`TR-RCL-18` (g)）。
+/// フルリストの残りを組み直すとき（`DEC-V4M7BS`）もこの生成器を通るので、
+/// 出どころは台帳の `rows.origin` が持つ（`REQ-63528B` (g)）。
 ///
 /// **続きは中身から決める。** 一度は `p001` から順に振っていたが、
 /// 2回目の詰め直しが同じ番号を作り、`rows.id` は主鍵なので
@@ -544,7 +544,7 @@ fn extend_cvvc(
 /// 同じ行は同じ ID になる。 選び直した範囲が前と重なっていれば、
 /// そこは同じ行——増やさずに済む（台帳側は衝突を無視して入れる）。
 ///
-/// 決定性は保つ（`TR-RCL-27`）。 同じ `required` からは常に同じリストを得る。
+/// 決定性は保つ（`REQ-5TQH1Z`）。 同じ `required` からは常に同じリストを得る。
 ///
 /// # Errors
 ///
@@ -579,7 +579,7 @@ pub fn repack(
     Ok(rows)
 }
 
-/// 詰め直した行の ID（`TR-RCL-18`, `DEC-RCL-011`）。
+/// 詰め直した行の ID（`REQ-63528B`, `DEC-1PBZ93`）。
 ///
 /// `p` ＋ 読み上げる文字列の指紋。 **番号で振らない**——2回目の詰め直しが
 /// 同じ番号を作り、主鍵に当たって落ちる。
@@ -588,7 +588,7 @@ pub fn repack(
 /// 衝突は現実的に起きない。同じ文字列なら同じ ID になるので、
 /// 同じ行を2度入れようとしても増えない。
 ///
-/// ファイル名になる（`TR-RCL-08`）。 16 進と `p` だけなので ASCII の条件を満たす。
+/// ファイル名になる（`REQ-W91TSH`）。 16 進と `p` だけなので ASCII の条件を満たす。
 fn packed_id(text: &str) -> String {
     use sha2::{Digest as _, Sha256};
     let digest = Sha256::digest(text.as_bytes());
@@ -599,7 +599,7 @@ fn packed_id(text: &str) -> String {
     id
 }
 
-/// ファイル名の条件を確かめる（`TR-RCL-08`）。
+/// ファイル名の条件を確かめる（`REQ-W91TSH`）。
 ///
 /// 文字・予約名・長さの規則は [`crate::names`] が持つ。 ここで見るのは
 /// 「リストの中で一意か」だけ——他は録音リストに固有の条件ではない。
@@ -626,12 +626,12 @@ fn validate_file_names(rows: &[Row]) -> Result<(), ReclistError> {
 mod tests {
     use super::*;
 
-    /// 既定の綴り（`TR-SYN-36`）。 差し替えていない音源はこれを通る。
+    /// 既定の綴り（`REQ-7JKQW6`）。 差し替えていない音源はこれを通る。
     fn builtin_rules() -> Rules {
         Rules::builtin(UnitSet::Core)
     }
 
-    /// 中核 102 単位が全部リストに入る（`DEC-RCL-004`）。
+    /// 中核 102 単位が全部リストに入る（`DEC-J3YHF1`）。
     #[test]
     fn 中核セットの全単位が行に入る() {
         let rows = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -649,7 +649,7 @@ mod tests {
         assert!(rows.len() <= 60, "行数が過大でない: {} 行", rows.len());
     }
 
-    /// 同一行内の単位は子音行が揃う（`TR-RCL-03`）。
+    /// 同一行内の単位は子音行が揃う（`REQ-QX54CN`）。
     #[test]
     fn 行の中で子音が揃う() {
         for r in generate_single(UnitSet::Core, 5).expect("生成できる") {
@@ -663,7 +663,7 @@ mod tests {
         }
     }
 
-    /// 生成が決定的（`TR-RCL-27`）。
+    /// 生成が決定的（`REQ-5TQH1Z`）。
     #[test]
     fn 何度生成しても同じになる() {
         let a = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -671,7 +671,7 @@ mod tests {
         assert_eq!(a, b);
     }
 
-    /// ファイル名は ASCII で一意（`TR-RCL-08` / `DEC-PKG-004`）。
+    /// ファイル名は ASCII で一意（`REQ-W91TSH` / `DEC-09Y1PE`）。
     #[test]
     fn ファイル名は_ascii_で一意() {
         let rows = generate_single(UnitSet::Extended, 5).expect("生成できる");
@@ -682,7 +682,7 @@ mod tests {
         }
     }
 
-    /// 読み上げるテキストは日本語のまま（`TR-RCL-08`）。
+    /// 読み上げるテキストは日本語のまま（`REQ-W91TSH`）。
     #[test]
     fn 読み上げテキストは日本語のまま() {
         let rows = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -723,7 +723,7 @@ mod tests {
         out
     }
 
-    /// 連続音は全辺を覆う（`TR-RCL-04`）。
+    /// 連続音は全辺を覆う（`REQ-KV4AR5`）。
     ///
     /// 語頭 CV 144 ＋ 先行母音 6 × CV 144 = 1008。
     #[test]
@@ -755,7 +755,7 @@ mod tests {
         );
     }
 
-    /// CVVC は CV・VC・語尾を覆う（`TR-RCL-05`）。
+    /// CVVC は CV・VC・語尾を覆う（`REQ-2THZ3S`）。
     ///
     /// 語頭 CV 144 ＋ 素の CV 144 ＋ VC 180 ＋ 語尾 6 = 474。
     #[test]
@@ -778,7 +778,7 @@ mod tests {
         assert_eq!(got.len(), table.len() * 2 + 180 + vowels.len());
     }
 
-    /// 行数の下限は語頭 CV の種類数（`DEC-RCL-009`）。
+    /// 行数の下限は語頭 CV の種類数（`DEC-2SV5BE`）。
     ///
     /// 語頭 CV は行の先頭にしか出ない。 これを下回る生成は、どこかの語頭を落としている。
     #[test]
@@ -793,7 +793,7 @@ mod tests {
         assert!(moras <= 480, "モーラ数が過大: {moras}");
     }
 
-    /// 同じエイリアスを1行の中で二度作らない（`TR-ALN-20` (6)）。
+    /// 同じエイリアスを1行の中で二度作らない（`REQ-JM8TNV` (6)）。
     ///
     /// 同一 WAV 内で重複すると、oto がどちらを指すか決められない。
     #[test]
@@ -816,7 +816,7 @@ mod tests {
         }
     }
 
-    /// 制約 (b) と (c) を守る。 ただし被覆が優先する（`DEC-RCL-009`）。
+    /// 制約 (b) と (c) を守る。 ただし被覆が優先する（`DEC-2SV5BE`）。
     ///
     /// 「ん」の連続は辺「n ん」を覆う行にだけ出る。 それ以外に出たら制約の取りこぼし。
     #[test]
@@ -842,7 +842,7 @@ mod tests {
         assert_eq!(nn_rows, 1, "「ん」の連続は辺「n ん」を覆う1行だけ");
     }
 
-    /// 生成が決定的（`TR-RCL-27`）。
+    /// 生成が決定的（`REQ-5TQH1Z`）。
     #[test]
     fn 方式を広げても生成は決定的() {
         assert_eq!(
@@ -868,7 +868,7 @@ mod tests {
         ));
     }
 
-    /// 単独音のエイリアスは仮名そのもの（`TR-SYN-12`）。
+    /// 単独音のエイリアスは仮名そのもの（`REQ-AQPB3Q`）。
     #[test]
     fn 単独音の行が生むのは仮名だけ() {
         let rows = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -877,7 +877,7 @@ mod tests {
         assert!(got.contains("か"));
     }
 
-    /// 予約名を弾く（`TR-RCL-08`）。
+    /// 予約名を弾く（`REQ-W91TSH`）。
     #[test]
     fn 予約名は弾かれる() {
         let rows = vec![Row {
@@ -892,7 +892,7 @@ mod tests {
         );
     }
 
-    /// 大文字小文字だけが違う名前も重複として弾く（`TR-REC-34`）。
+    /// 大文字小文字だけが違う名前も重複として弾く（`REQ-0GKSWY`）。
     #[test]
     fn 大文字小文字だけの違いも重複扱い() {
         let mk = |s: &str| Row {
@@ -913,7 +913,7 @@ mod repack_tests {
     use super::*;
     use crate::song::{Note, Provenance, Song};
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn builtin_rules() -> Rules {
         Rules::builtin(UnitSet::Core)
     }
@@ -947,7 +947,7 @@ mod repack_tests {
             .collect()
     }
 
-    /// 選んだ音だけを覆う（`TR-RCL-16`, `DEC-RCL-011`）。
+    /// 選んだ音だけを覆う（`REQ-3C7JZY`, `DEC-1PBZ93`）。
     #[test]
     fn 選んだ音だけを覆う() {
         let s = song(&["さ", "く", "ら"], &[60, 60, 62]);
@@ -960,7 +960,7 @@ mod repack_tests {
         }
     }
 
-    /// 部分集合よりずっと短い（`DEC-RCL-011` の実測）。
+    /// 部分集合よりずっと短い（`DEC-1PBZ93` の実測）。
     #[test]
     fn 部分集合より短い() {
         let s = song(&["さ", "く", "ら"], &[60, 60, 62]);
@@ -991,7 +991,7 @@ mod repack_tests {
         );
     }
 
-    /// 出どころが分かる行 ID（`TR-RCL-18`）。
+    /// 出どころが分かる行 ID（`REQ-63528B`）。
     ///
     /// プリセットから生成した行（`s` / `q` / `c`）と混ざらない。
     #[test]
@@ -1008,7 +1008,7 @@ mod repack_tests {
         assert!(rows.iter().all(|r| r.file_stem.is_ascii()));
     }
 
-    /// 同じ選択からは常に同じリスト（`TR-RCL-27`, `DEC-RCL-011`）。
+    /// 同じ選択からは常に同じリスト（`REQ-5TQH1Z`, `DEC-1PBZ93`）。
     #[test]
     fn 同じ選択からは同じリスト() {
         let s = song(&["さ", "く", "ら"], &[60, 60, 62]);
@@ -1033,7 +1033,7 @@ mod repack_tests {
         );
     }
 
-    /// 詰め直した行のエイリアスは、フルリストの綴りと同じ（`DEC-RCL-011`）。
+    /// 詰め直した行のエイリアスは、フルリストの綴りと同じ（`DEC-1PBZ93`）。
     ///
     /// **これが「録り直しにならない」の根拠。** 綴りが同じなので、
     /// カバレッジ（エイリアスで数える）にそのまま効く。

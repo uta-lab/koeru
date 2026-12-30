@@ -17,7 +17,7 @@ type Story = StoryObj<typeof meta>;
 export const 普通: Story = {
   play: async ({ canvasElement }) => {
     /*
-     * 判定語を出さない（`DEC-REC-008`、`Q-REC-004`）。
+     * 判定語を出さない（`DEC-9RGPBB`、`Q-7A2QBZ`）。
      * 区分も持たない——`low` / `high` / `optimum` があると、
      * 支援技術に「よい範囲かどうか」が届く。
      */

@@ -1,6 +1,6 @@
 # 背後の仕事と project の変更の通知。
 #
-# 観測をやめること（unsubscribe）と仕事を止めること（`cancelJob`）は別（`DEC-PLT-036`）。
+# 観測をやめること（unsubscribe）と仕事を止めること（`cancelJob`）は別（`DEC-RM0QCP`）。
 # 変更の通知は落とさず、欠けたら Query で取り直す。
 
 subscription WatchProjectEvents($lease: ProjectLease!, $after: EventCursor) {

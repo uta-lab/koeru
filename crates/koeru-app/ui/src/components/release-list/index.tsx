@@ -9,12 +9,12 @@ type ReleaseListProps = {
 };
 
 /**
- * これまでに作った配り物（`TR-PKG-44`）。
+ * これまでに作った配り物（`REQ-DVG4ZR`）。
  *
  * 記録は消えない。 一度書いたものは変わらない（スキーマのトリガが止める）。
  * 同じ呼び名で2回作っても、連番が違うので別のものとして残る。
  *
- * 場所は出さない（`TR-PKG-45`）。 名前だけを出し、置き場所は OS の
+ * 場所は出さない（`REQ-KW0AR4`）。 名前だけを出し、置き場所は OS の
  * ファイルマネージャに見せてもらう——**フォルダ操作を要求しないが、
  * 到達経路は残す。** 作れるのに手が届かないと、配り物として成立しない。
  *
@@ -36,7 +36,7 @@ export const ReleaseList = ({ voiceId }: ReleaseListProps) => {
             <span className="select-text font-mono text-xs text-slate-12">{r.archive_name}</span>
             <span className="text-xs text-slate-11">
               {/*
-                本人が付けた札を出す（`TR-PKG-44`）。 ファイル名は ASCII に
+                本人が付けた札を出す（`REQ-DVG4ZR`）。 ファイル名は ASCII に
                 落とすので、`正式版` のような札は名前の側から消える
                 ——**そうすると、日本語の札を付けた回は連番でしか見分けられない。**
               */}

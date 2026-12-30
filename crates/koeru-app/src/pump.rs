@@ -1,6 +1,6 @@
-//! リングから排出してディスクへ落とす層（`TR-REC-19`, `TR-REC-20`）。
+//! リングから排出してディスクへ落とす層（`REQ-GDEXJ3`, `REQ-9CQ937`）。
 //!
-//! ストリームはテイクごとに開閉しない（`REQ-REC-102`）。収録画面に入った時点で
+//! ストリームはテイクごとに開閉しない（`OBL-FF7RYJ`）。収録画面に入った時点で
 //! 開き、フレーズ間も止めない。ここはその前提の上で、
 //! 録音開始の指示より前の音を捨てないために居る。
 //!
@@ -8,7 +8,7 @@
 //!
 //! 人は「録音」を押してから息を吸わない。押した瞬間にはもう発声が始まっている。
 //! 指示の時点から書き始めると、語頭の子音が欠ける。子音が欠けた素材は
-//! oto の導出も合成も救えないので、構造的に起こらないようにする（`TR-REC-19`）。
+//! oto の導出も合成も救えないので、構造的に起こらないようにする（`REQ-GDEXJ3`）。
 //!
 //! 常に直近 [`PREROLL_CAPACITY_MS`] を持ち回し、開始の指示で
 //! [`PREROLL_MS`] ぶんを先に書き込む。終了の指示のあとも [`TAIL_MS`] ぶん書き続ける。
@@ -17,8 +17,8 @@
 //!
 //! 起点は [`Pump::position`] で指示を受けた時点に取り、[`Pump::start_take`] へ渡す。
 //! 排出スレッドが開始を受け取った時点から遡ると、そのあいだに台帳へ予定を書く時間
-//! （`DEC-REC-010`）のぶんだけ起点が後ろへずれ、遡ったはずの 500ms が欠ける。
-//! 位置は通算のフレーム数で持つ（`DEC-REC-007`）。
+//! （`DEC-D5XY1C`）のぶんだけ起点が後ろへずれ、遡ったはずの 500ms が欠ける。
+//! 位置は通算のフレーム数で持つ（`DEC-4D16GJ`）。
 //!
 //! # 時計を使わない
 //!
@@ -27,12 +27,12 @@
 //!
 //! # 44100 へ落とすのはここ
 //!
-//! キャプチャはデバイスのネイティブレートで受ける（`TR-REC-02`、`TR-REC-05`）。
+//! キャプチャはデバイスのネイティブレートで受ける（`REQ-GV2THK`、`REQ-0MPFZQ`）。
 //! リングから出した直後に1回だけ 44100 へ変換し、以降はすべてマスターの時間軸で扱う。
 //! プリロールもピークも検査用の収集も、書き出すテイクも、全部 44100。
 //!
 //! ここより下流でレートを持ち回らない。 持ち回ると、どこかで取り違える——
-//! 実際、変換そのものが抜けていて 48000 Hz のマスターが書かれていた（`DEC-REC-006`）。
+//! 実際、変換そのものが抜けていて 48000 Hz のマスターが書かれていた（`DEC-XW9FX7`）。
 //! `write_distribution` はヘッダに 44100 と書くだけなので、そのまま配ると
 //! 44100 と名乗る 48000 の音になる。
 
@@ -47,13 +47,13 @@ use koeru_audio::resample::Resampler;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{ring, wav};
 
-/// 常時保持する長さ（ミリ秒）。`TR-REC-19` の下限は 1000ms。
+/// 常時保持する長さ（ミリ秒）。`REQ-GDEXJ3` の下限は 1000ms。
 pub const PREROLL_CAPACITY_MS: u64 = 1500;
 
-/// 開始の指示から遡る長さ（ミリ秒、`TR-REC-19`）。
+/// 開始の指示から遡る長さ（ミリ秒、`REQ-GDEXJ3`）。
 pub const PREROLL_MS: u64 = 500;
 
-/// 終了の指示から延ばす長さ（ミリ秒、`TR-REC-19`）。
+/// 終了の指示から延ばす長さ（ミリ秒、`REQ-GDEXJ3`）。
 pub const TAIL_MS: u64 = 500;
 
 /// 1回の排出で読む長さ。
@@ -62,7 +62,7 @@ const CHUNK: usize = 8192;
 /// キャプチャのネイティブレートのフレーム数を、マスター（44100 Hz）へ換算する。
 ///
 /// [`Resampler`] と同じ比（`to_hz / from_hz`）で換算するだけで、実際に変換するわけでは
-/// ない——欠落の位置（`TR-REC-07`）をマスターの時間軸に大まかに揃えるための、
+/// ない——欠落の位置（`REQ-H70YXC`）をマスターの時間軸に大まかに揃えるための、
 /// 丸めた近似値。 位相までは持ち回さないので、pump 自身の変換結果とは
 /// 1サンプル前後ずれうる。 端数は切り捨てる。
 #[must_use]
@@ -79,7 +79,7 @@ pub fn native_frames_to_master(native_frames: u64, device_rate_hz: u32) -> u64 {
     master
 }
 
-/// 波形の1目盛りの長さ（ミリ秒、`TR-REC-43`）。
+/// 波形の1目盛りの長さ（ミリ秒、`REQ-H6C037`）。
 ///
 /// 画面の更新間隔より細かくする。 粗いと、目盛りが1つ増えるまで絵が動かない。
 const ENVELOPE_STEP_MS: u64 = 5;
@@ -90,16 +90,16 @@ const ENVELOPE_STEPS: usize = (PREROLL_CAPACITY_MS / ENVELOPE_STEP_MS) as usize;
 /// 排出するものが無いときに待つ時間。
 const IDLE_SLEEP_MS: u64 = 2;
 
-/// いま流れている音の包絡（`TR-REC-43`）。
+/// いま流れている音の包絡（`REQ-H6C037`）。
 ///
 /// 波形そのものは持たない。 目盛りごとの min/max だけを積む。
 ///
-/// リングを丸ごと写す形をやめた経緯と実測は `DEC-PLT-017`。
+/// リングを丸ごと写す形をやめた経緯と実測は `DEC-3A2BDH`。
 #[derive(Debug, Default)]
 pub struct Envelope {
     /// 目盛りごとの min/max。古いものが先頭。
     pub steps: VecDeque<(f32, f32)>,
-    /// フルスケールに達した回数（`TR-REC-16` の定義）。
+    /// フルスケールに達した回数（`REQ-XBTGR5` の定義）。
     ///
     /// **画面に数えさせない。** 目盛りは 1.5 秒ぶんの窓を丸ごと渡すので、
     /// 1つの割れが 30 回ぶんの通知に残り続ける——画面側で「窓が割れているか」を
@@ -107,7 +107,7 @@ pub struct Envelope {
     /// ここは流れてくるサンプルを直接見ているので、連続長で正しく数えられる。
     ///
     /// 数えはじめはストリームを開いたとき。 テイクごとの数は
-    /// `TakeMetrics::full_scale_runs` が持つ（`TR-REC-16` の正本はあちら）。
+    /// `TakeMetrics::full_scale_runs` が持つ（`REQ-XBTGR5` の正本はあちら）。
     pub clipped_runs: u64,
     /// 排出しはじめてからの通算フレーム数。単調に増える。
     ///
@@ -145,7 +145,7 @@ pub struct Finished {
     pub path: PathBuf,
     /// 書き込んだサンプル（プリロールを含む）。
     pub samples: Vec<f32>,
-    /// プリロールから持ってきたフレーム数（`TR-REC-19`）。
+    /// プリロールから持ってきたフレーム数（`REQ-GDEXJ3`）。
     pub preroll_frames: usize,
 }
 
@@ -169,12 +169,12 @@ pub struct Pump {
     handle: Option<JoinHandle<()>>,
     /// いま何サンプル保持しているか。待っているだけの状態を見分けるのに使う。
     held: Arc<Mutex<usize>>,
-    /// いま流れている音の包絡（`TR-REC-43`）。
+    /// いま流れている音の包絡（`REQ-H6C037`）。
     envelope: Arc<Mutex<Envelope>>,
-    /// 直近に流れてきた音のピーク。入力が届いているかの判定に使う（`TR-REC-17`）。
+    /// 直近に流れてきた音のピーク。入力が届いているかの判定に使う（`REQ-FW99Z9`）。
     /// 読むたびに 0 へ戻すので、「前回見てから今までの最大」になる。
     recent_peak: Arc<Mutex<f32>>,
-    /// 検査のあいだだけ、流れてきたものを丸ごと溜める（`TR-REC-24`）。
+    /// 検査のあいだだけ、流れてきたものを丸ごと溜める（`REQ-6BHMK8`）。
     /// 録音とは別の経路。 テイクの中身には混ぜない。
     probe: Arc<Mutex<Option<Vec<f32>>>>,
     /// リングへ入れた通算フレーム数（マスターの時間軸）。
@@ -204,7 +204,7 @@ pub enum PumpError {
     /// rename は済んだが、置き場所のディレクトリを fsync できなかった。
     ///
     /// WAV は確定した名前でそこにある。 ただ電源を失うと名前ごと消えうるので、
-    /// 台帳には載せない（`DEC-REC-004`）。
+    /// 台帳には載せない（`DEC-HJJJT1`）。
     #[error("テイクの置き場所を永続化できなかった")]
     SyncDir(#[source] std::io::Error),
 }
@@ -233,7 +233,7 @@ impl Pump {
     ///
     /// `device_rate_hz` はキャプチャが実際に開けたレート。
     /// ここで 44100 へ落とすので、外へ出るものはすべてマスターの時間軸
-    /// （`TR-REC-02`）。
+    /// （`REQ-GV2THK`）。
     #[must_use]
     pub fn start(consumer: ring::Consumer, device_rate_hz: u32) -> Self {
         let (cmd_tx, cmd_rx) = channel();
@@ -272,7 +272,7 @@ impl Pump {
 
     /// いまのリングの位置。 リングへ入れた通算フレーム数（マスターの時間軸）。
     ///
-    /// 録音の指示を受けたらまずここを読み、[`Self::start_take`] へ渡す（`TR-REC-19`）。
+    /// 録音の指示を受けたらまずここを読み、[`Self::start_take`] へ渡す（`REQ-GDEXJ3`）。
     #[must_use]
     pub fn position(&self) -> u64 {
         self.position.load(Ordering::Acquire)
@@ -288,15 +288,15 @@ impl Pump {
         held as u64 * 1000 / u64::from(self.rate_hz).max(1)
     }
 
-    /// いま流れている音の包絡（`TR-REC-43`）。
+    /// いま流れている音の包絡（`REQ-H6C037`）。
     ///
     /// 直近 [`PREROLL_CAPACITY_MS`] を `buckets` 個の min/max に畳んで返す。
     /// あわせて、通算フレーム数を返す——画面はこれで古い応答を捨てる。
     ///
     /// 録音していなくても出る。 収録画面に入った時点からリングは回っていて
-    /// （`TR-REC-19`）、「マイクが拾っているか」は録る前に知りたい。
+    /// （`REQ-GDEXJ3`）、「マイクが拾っているか」は録る前に知りたい。
     ///
-    /// 読んでも消えない。 ピーク（`TR-REC-17`）と違って、
+    /// 読んでも消えない。 ピーク（`REQ-FW99Z9`）と違って、
     /// これは今の状態であって、区間の集計ではない。
     #[must_use]
     pub fn envelope(&self) -> (Vec<(f32, f32)>, u64, u64) {
@@ -305,19 +305,19 @@ impl Pump {
             .map_or_else(|_| (Vec::new(), 0, 0), |g| g.sample())
     }
 
-    /// 包絡そのものの持ち手（`TR-REC-43`）。
+    /// 包絡そのものの持ち手（`REQ-H6C037`）。
     ///
     /// アプリの状態ロックの外から読むために出す。 テイクの確定はアライメントを
     /// 含めて数秒かかるので、同じロックを通すとその間ずっと波形が止まる。
     ///
     /// 止まること自体が問題。 巻き戻りの原因はロックではない
-    /// （`DEC-PLT-017` が3つの原因を分けている）。
+    /// （`DEC-3A2BDH` が3つの原因を分けている）。
     #[must_use]
     pub fn envelope_handle(&self) -> Arc<Mutex<Envelope>> {
         Arc::clone(&self.envelope)
     }
 
-    /// 前回見てから今までの入力ピーク。読むと 0 へ戻る（`TR-REC-17`）。
+    /// 前回見てから今までの入力ピーク。読むと 0 へ戻る（`REQ-FW99Z9`）。
     ///
     /// ストリームを止めずに測る。 止めて測ると、そのぶんプリロールが途切れる。
     #[must_use]
@@ -329,7 +329,7 @@ impl Pump {
         })
     }
 
-    /// 検査のための収集を始める（`TR-REC-24`）。
+    /// 検査のための収集を始める（`REQ-6BHMK8`）。
     ///
     /// 録音とは別の経路。 テイクの中身には混ざらない。
     pub fn begin_probe(&self) {
@@ -349,7 +349,7 @@ impl Pump {
     /// テイクを始める。 `from`（指示を受けた時点の [`Self::position`]）から
     /// [`PREROLL_MS`] 遡った位置を頭にし、そこから今までのぶんを先に書き込む。
     ///
-    /// レートは受け取らない。 マスターは常に 44100（`TR-REC-01`, `TR-REC-02`）で、
+    /// レートは受け取らない。 マスターは常に 44100（`REQ-988SS4`, `REQ-GV2THK`）で、
     /// 呼び出し側が別の値を渡せると、そこが壊れる口になる。
     pub fn start_take(&self, path: PathBuf, from: u64) -> Result<(), PumpError> {
         let (tx, rx) = channel();
@@ -402,11 +402,11 @@ struct Recording {
 struct Shared {
     /// 保持しているプリロールのフレーム数。
     held: Arc<Mutex<usize>>,
-    /// いま流れている音の包絡（`TR-REC-43`）。
+    /// いま流れている音の包絡（`REQ-H6C037`）。
     envelope: Arc<Mutex<Envelope>>,
-    /// 前回見てから今までの入力ピーク（`TR-REC-17`）。
+    /// 前回見てから今までの入力ピーク（`REQ-FW99Z9`）。
     peak: Arc<Mutex<f32>>,
-    /// 検査のための収集（`TR-REC-24`）。
+    /// 検査のための収集（`REQ-6BHMK8`）。
     probe: Arc<Mutex<Option<Vec<f32>>>>,
     /// リングへ入れた通算フレーム数（[`Pump::position`]）。
     position: Arc<AtomicU64>,
@@ -424,9 +424,9 @@ fn run(
     let preroll_want = (u64::from(MASTER_RATE_HZ) * PREROLL_MS / 1000) as usize;
     let tail_want = (u64::from(MASTER_RATE_HZ) * TAIL_MS / 1000) as usize;
 
-    // キャプチャからマスターまでの、ただ1回の変換（`TR-REC-02`）。
+    // キャプチャからマスターまでの、ただ1回の変換（`REQ-GV2THK`）。
     // テイクごとに作り直さない。 収録中ストリームは開きっぱなしなので
-    // （`REQ-REC-102`）、位相を持ち回さないとテイクの継ぎ目に段差が出る。
+    // （`OBL-FF7RYJ`）、位相を持ち回さないとテイクの継ぎ目に段差が出る。
     let mut conv = match Resampler::to_master(device_rate_hz) {
         Ok(c) => c,
         // 変換器を作れないので排出を始めない。書きかけも作らない。
@@ -446,7 +446,7 @@ fn run(
     let mut ring_buf: VecDeque<f32> = VecDeque::with_capacity(cap + CHUNK);
     let mut buf = vec![0.0_f32; CHUNK];
     let mut converted: Vec<f32> = Vec::with_capacity(CHUNK);
-    // 波形の目盛り（`TR-REC-43`）。積み上げ中のものと、まとまったもの。
+    // 波形の目盛り（`REQ-H6C037`）。積み上げ中のものと、まとまったもの。
     let step_samples = (u64::from(MASTER_RATE_HZ) * ENVELOPE_STEP_MS / 1000).max(1) as usize;
     let mut step = (0.0_f32, 0.0_f32);
     let mut step_filled = 0_usize;
@@ -454,7 +454,7 @@ fn run(
     // まだ公開していないフレーム数。 目盛りが揃った回にまとめて足す。
     // 揃わなかった回のぶんを落とすと、通算が実時間から少しずつずれる。
     let mut carried = 0_u64;
-    // 割れた回数（`TR-REC-16`）。塊の切れ目で連続を切らないよう持ち越す。
+    // 割れた回数（`REQ-XBTGR5`）。塊の切れ目で連続を切らないよう持ち越す。
     let mut clip = koeru_core::analysis::FullScaleCounter::default();
     let mut rec: Option<Recording> = None;
     // リングへ入れた通算フレーム数。 `ring_buf` が持つのは `[total - len, total)`。
@@ -466,7 +466,7 @@ fn run(
             Ok(Cmd::Start { path, from, reply }) => {
                 match wav::PartialTake::create(&path, MASTER_RATE_HZ) {
                     Ok(mut part) => {
-                        // 押した瞬間より前の音を先に書く（`TR-REC-19`）。 指示のあとに
+                        // 押した瞬間より前の音を先に書く（`REQ-GDEXJ3`）。 指示のあとに
                         // 流れてきたぶんも、もう録音の中身なので続けて書く。
                         let head = head_from(&ring_buf, total, from, preroll_want as u64);
                         let written = part.write(&head.samples);
@@ -517,7 +517,7 @@ fn run(
             std::thread::sleep(std::time::Duration::from_millis(IDLE_SLEEP_MS));
             continue;
         }
-        // ここで 1 回だけ 44100 へ落とす（`TR-REC-02`）。
+        // ここで 1 回だけ 44100 へ落とす（`REQ-GV2THK`）。
         // 以降はすべてマスターの時間軸。塊の切れ目で段差は出ない。
         converted.clear();
         conv.push(&buf[..n], &mut converted);
@@ -537,11 +537,11 @@ fn run(
         if let Ok(mut g) = shared.held.lock() {
             *g = ring_buf.len();
         }
-        // 波形の目盛りを積む（`TR-REC-43`）。
+        // 波形の目盛りを積む（`REQ-H6C037`）。
         // 写すのは目盛りだけ。 生の音を写すと、排出が実時間に追いつかない。
         carried += got.len() as u64;
         for v in got {
-            // 割れた回数は連続長で数える（`TR-REC-16`）。塊をまたいで持ち越す。
+            // 割れた回数は連続長で数える（`REQ-XBTGR5`）。塊をまたいで持ち越す。
             clip.push(*v);
             step.0 = step.0.min(*v);
             step.1 = step.1.max(*v);
@@ -561,7 +561,7 @@ fn run(
             while g.steps.len() > ENVELOPE_STEPS {
                 g.steps.pop_front();
             }
-            // 数えるのは変換後のフレーム（`n` は入力のぶんで 8.8% 多い、`TR-REC-02`）。
+            // 数えるのは変換後のフレーム（`n` は入力のぶんで 8.8% 多い、`REQ-GV2THK`）。
             // 持ち越したぶんも足す。 目盛りが揃わなかった回を落とさない。
             g.position += carried;
             carried = 0;
@@ -609,7 +609,7 @@ fn run(
 /// 録音の頭。
 struct Head {
     samples: Vec<f32>,
-    /// そのうち指示より前のフレーム数（`TR-REC-19` のプリロール）。
+    /// そのうち指示より前のフレーム数（`REQ-GDEXJ3` のプリロール）。
     preroll_frames: usize,
 }
 
@@ -641,7 +641,7 @@ fn head_from(ring: &VecDeque<f32>, total: u64, from: u64, preroll: u64) -> Head 
 /// 確定は WAV の fsync と rename、そのあと置き場所のディレクトリの fsync。
 /// ディレクトリを fsync しないと、電源を失ったときに rename ごと消えうる。
 /// 止められたときの確定（台帳には載らず孤児になる）も同じ手順を通す——孤児も
-/// 本人が採るまで残す録音（`REQ-REC-006`）。
+/// 本人が採るまで残す録音（`OBL-1Z8DAG`）。
 fn finalize(rec: &mut Option<Recording>) {
     let Some(r) = rec.take() else { return };
     let Recording {

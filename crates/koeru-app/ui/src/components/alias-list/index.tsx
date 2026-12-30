@@ -5,7 +5,7 @@ import { Chip } from "~/components/chip";
 /** 綴りの表示状態。 1つの綴りが同じ回で「未読 → 編集済み」のように移る。 */
 export type AliasStatus = "unread" | "confirmed" | "edited";
 
-/** 左の一覧の行1つ。 鍵は `(行, 綴り)` を Rust 側が1つに畳んだもの（`TR-ALN-26`）。 */
+/** 左の一覧の行1つ。 鍵は `(行, 綴り)` を Rust 側が1つに畳んだもの（`REQ-2MGP75`）。 */
 export type AliasRow = {
   /** 選んだときに `onSelect` へ渡る鍵。 中央の確認面はこれで何を見るかを決める。 */
   key: string;
@@ -31,14 +31,14 @@ type AliasListProps = {
 type Sort = "none" | "asc" | "desc";
 
 /**
- * S08 原音設定の左の列（`TR-ALN-26`、`TR-ALN-30`、ボード
+ * S08 原音設定の左の列（`REQ-2MGP75`、`REQ-SPXC84`、ボード
  * `docs/reports/ux/redesign-canvas/boards/S08-Review.dc.html`）。
  *
  * 検索・未読の絞り込み・確信度の並べ替えを持つ。選んだ綴りは中央の
  * 確認面が扱う（部品の外へ `onSelect` で返す）。
  *
  * ショートカットのチップを出さない（`⌘F` など）。 Tab と Enter / Space、
- * 矢印キーで動かせる（`TR-PLT-25`）。
+ * 矢印キーで動かせる（`REQ-2G2CY3`）。
  *
  * 色だけで言わない（`docs/reports/ux/direction.md`）。 未読は点と
  * 「未読」の読み上げ、編集済みは字で言う。
@@ -217,7 +217,7 @@ export const AliasList = ({ aliases, selected, onSelect }: AliasListProps) => {
                         aria-hidden="true"
                         /*
                           未読の印は声の色。 画面全体の「音源ごとに1色」の
-                          約束に乗る（`DEC-PLT-069`）。声が無い音源では
+                          約束に乗る（`DEC-W0WJQA`）。声が無い音源では
                           `bg-voice` が解決せず、透明になる。
                         */
                         className="block size-2 shrink-0 rounded-full bg-voice"

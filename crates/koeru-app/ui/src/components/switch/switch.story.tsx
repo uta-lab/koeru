@@ -4,7 +4,7 @@ import { expect, fn, userEvent, within } from "storybook/test";
 import { Switch } from ".";
 
 /*
- * 切っている・入っている・押せないを全部出す（`DEC-PLT-022`）。
+ * 切っている・入っている・押せないを全部出す（`DEC-0YHGND`）。
  * 1つだけ出すと、残りの軌道と縁の配色は axe に一度も当たらない。
  */
 const meta = {

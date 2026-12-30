@@ -16,7 +16,7 @@ const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /// 引き直しの上限。 空きは10億近くあるので、ここに届くのは乱数の側が壊れたとき。
 const ATTEMPTS: usize = 1000;
 
-/// 使われていない opaque の ID を1つ出す（`DEC-PLT-048`）。
+/// 使われていない opaque の ID を1つ出す（`DEC-FDA2XB`）。
 ///
 /// 番号と違い、並行する2本のブランチが同じ ID を取ることがまず無い。
 pub(crate) fn new_id(root: &Path, entries: &[Entry], prefix: &str, mut rep: Report) -> ExitCode {

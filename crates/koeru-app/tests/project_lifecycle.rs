@@ -1,4 +1,4 @@
-//! プロジェクトの開閉と貸与（`DEC-PLT-034`、`DEC-PLT-044`、T05b-2）。
+//! プロジェクトの開閉と貸与（`DEC-PN82FW`、`DEC-J1GMM7`、T05b-2）。
 //!
 //! `Studio` の台帳の書き手は `ProjectRuntime` が持つ。 開く・移る・閉じるたびに
 //! 貸与（世代）が切り替わり、プロジェクトの寿命を持つ写しが持ち越されないことを、
@@ -6,7 +6,7 @@
 //! （`tests/device_loss.rs` と同じ手順）。
 //!
 //! `Studio::open` は MFA のモデルを読むので、書いていない OS 向けの組み立て
-//! （`koeru_force_unsupported_backend`）では設計どおり失敗する（`DEC-ALN-016`）。
+//! （`koeru_force_unsupported_backend`）では設計どおり失敗する（`DEC-281C1R`）。
 //! `tests/methods.rs` と同じくモジュールごと外す。
 
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]

@@ -2,7 +2,7 @@
 //!
 //! やることは2つ。
 //!
-//! - 記録の欄から、正規の relation の edge を作れる形に組み立てる（`DEC-PLT-048`）。
+//! - 記録の欄から、正規の relation の edge を作れる形に組み立てる（`DEC-FDA2XB`）。
 //!   組み立てるのは読んだ記録の写しで、meta のファイルは書き換えない
 //!   - FSL の contract を記録として加える（id と宣言の場所だけ。 FSL の ID は meta の記録では
 //!     ないが、node と出どころを持たせるため）。 REQ との関係（`formalizes`、contract から REQ。
@@ -75,7 +75,7 @@ pub(crate) enum DesignIssue {
     /// 部品の採否の語が、知っている語彙に無い。
     UnknownStatus { id: Id, raw: String },
     /// 同じ種類のファイルが改名され、ID が変わった。 ID は内容を直しても変わらない
-    /// （`DEC-PLT-048`）ので、付け直しか置き換えかを人が確かめる。
+    /// （`DEC-FDA2XB`）ので、付け直しか置き換えかを人が確かめる。
     IdentityChanged {
         from: Id,
         to: Id,
@@ -264,7 +264,7 @@ impl Design {
     /// 変更は上書きとして扱わない（保守者の決定）。
     ///
     /// **同じ変更の中で**、その判断の `meaning_preserving_edits`（意味を変えない修正の記録）が
-    /// 1件以上増えていれば、上書きとして出さない（`DEC-PLT-048`）。 増えていなければ出す。
+    /// 1件以上増えていれば、上書きとして出さない（`DEC-FDA2XB`）。 増えていなければ出す。
     /// 記録の中身が本当に意味を変えていないかは、人がレビューで確かめる。
     pub(crate) fn overwritten_decisions(&self, new: &Design) -> Vec<DesignIssue> {
         let mut out = Vec::new();
@@ -293,7 +293,7 @@ impl Design {
     }
 
     /// `self` を古い版、`new` を新しい版として、「内容を直したら ID が変わった」を見る
-    /// （`DEC-PLT-048`）。 `renames` は2つの版のあいだの git の改名検出の結果
+    /// （`DEC-FDA2XB`）。 `renames` は2つの版のあいだの git の改名検出の結果
     /// （[`RepoView::renames_from`]）。
     ///
     /// 同じ種類（同じ schema）の1件1ファイルの記録が改名され、ID が違っていれば
@@ -415,7 +415,7 @@ fn string_array(values: Vec<String>) -> toml::Value {
 }
 
 /// 部品の `supports_requirements` を、採用なら `implements_requirements`、それ以外
-/// （知らない採否の語を含む）なら `unadopted_requirements` に振り分ける（`DEC-PLT-048`）。
+/// （知らない採否の語を含む）なら `unadopted_requirements` に振り分ける（`DEC-FDA2XB`）。
 fn lift_components(all: &mut [Entry]) {
     for e in all
         .iter_mut()
@@ -439,7 +439,7 @@ fn lift_components(all: &mut [Entry]) {
 }
 
 /// 試験の `contracts` を、要件を指すものは `targets_requirements`、FSL の contract を指すものは
-/// `targets_formal_contracts`、残りは `other_contracts` に振り分ける（`DEC-PLT-048` の5。
+/// `targets_formal_contracts`、残りは `other_contracts` に振り分ける（`DEC-FDA2XB` の5。
 /// 契約への `targets` は、その残りを D02 で決めた）。 要件は、技術要件と、定量の要件（上限）の両方。
 fn lift_suites(all: &mut [Entry], fsl: &BTreeSet<String>) {
     let mut requirements: BTreeSet<String> = BTreeSet::new();

@@ -1,6 +1,6 @@
 name: playwright follow
 
-# Playwright のブラウザは nixpkgs の `playwright-driver` から出る（`DEC-PLT-033`）。
+# Playwright のブラウザは nixpkgs の `playwright-driver` から出る（`DEC-EPMMM5`）。
 # npm の版はそれに揃っていないと、入っていないブラウザを探して落ちる。
 # 揃える先は nixpkgs が決めるので、ここに判断は無い。だから人にやらせない。
 #

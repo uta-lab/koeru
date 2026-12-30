@@ -1,4 +1,4 @@
-//! テイクの解析が `JobRuntime` を通ること（`DEC-PLT-047`、T07b-2）。
+//! テイクの解析が `JobRuntime` を通ること（`DEC-BB77KC`、T07b-2）。
 //!
 //! 確定の応答は当面、解析を待つ。 その間の仕事は `JobRuntime` の作業スレッドで走り、
 //! 台帳へ置くのは公開（`JobRuntime::publish`）の `admit` だけ。 実音声なしで、次を確かめる。
@@ -8,12 +8,12 @@
 //! - project を移ると旧貸与の仕事が取り消される（A → B → A）
 //! - 待ち数が状態ロックの外から読める
 //!
-//! 計算は、台帳を読むだけの合成音。 構造しか見ない（`EVID-ALN-001`）。 前景の lane の作業
+//! 計算は、台帳を読むだけの合成音。 構造しか見ない（`EVID-Q7BSV7`）。 前景の lane の作業
 //! スレッドは1本なので、**その1本を関門で塞いでおけば、解析は必ず待ちに並ぶ**。 `sleep` に
 //! 頼らず、塞ぐ・放すを試験の側から決める。
 //!
 //! `Studio::open` は MFA のモデルを読むので、書いていない OS 向けの組み立て
-//! （`koeru_force_unsupported_backend`）では設計どおり失敗する（`DEC-ALN-016`）。
+//! （`koeru_force_unsupported_backend`）では設計どおり失敗する（`DEC-281C1R`）。
 //! `tests/project_lifecycle.rs` と同じくモジュールごと外す。
 
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
@@ -217,7 +217,7 @@ fn 再推定は背景の_lane_に載り応答の形は変わらない() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// 同じ入力なら、同じ oto・確信度・計測になる（`TR-ALN-29`）。 作業スレッドで走っても
+/// 同じ入力なら、同じ oto・確信度・計測になる（`REQ-75FAYQ`）。 作業スレッドで走っても
 /// 結果は揺れない。
 #[test]
 fn 同じ入力なら作業スレッドで走っても同じ結果になる() {
@@ -392,7 +392,7 @@ fn project_を移ると旧貸与の仕事が取り消される() {
 }
 
 /// 待ち数は状態ロックの外から読める。 確定が状態ロックを握って解析を待つあいだも、
-/// `pending_count` は返る（`TR-SYN-33`）。
+/// `pending_count` は返る（`REQ-JB00FB`）。
 #[test]
 fn 待ち数は状態ロックの外から読める() {
     let (studio, root, row) = opened("lockfree");

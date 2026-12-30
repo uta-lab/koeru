@@ -123,7 +123,7 @@ export const 音源を開いた: Story = {
  * 外枠を畳んで開き直しても、音源を開き直さない。
  *
  * 木の読みが `openProjectQuery` を観測する側だと、木が付き直すたびに取り直しが走り、
- * 収録セッションが始め直しになる（`TR-REC-30`）。
+ * 収録セッションが始め直しになる（`REQ-RJ3JMN`）。
  */
 export const 畳んで開き直す: Story = {
   beforeEach: 開く,

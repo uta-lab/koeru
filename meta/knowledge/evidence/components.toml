@@ -21,33 +21,33 @@ name = 'snfa（推論経路の自前移植）'
 purpose = '日本語音素の強制アライメント。同梱可能な最小構成の一次候補'
 license = 'コード ISC / 日本語重み `jp.npz` は Public Domain 宣言（stft.py・util.py は librosa 由来の ISC、viterbi.py は torchaudio 由来の BSD-2-Clause）'
 status = '採用候補'
-decided_by = 'DEC-ALN-001'
+decided_by = 'DEC-K43D4C'
 domains = [
   'align',
 ]
 supports_requirements = [
-  'TR-ALN-03',
-  'TR-ALN-10',
+  'REQ-20TXB2',
+  'REQ-D55Z2F',
 ]
-note = '[Risk] 重みの Public Domain 宣言に法的文書が伴わず SPDX も付かない。→ Q-ALN-003'
+note = '[Risk] 重みの Public Domain 宣言に法的文書が伴わず SPDX も付かない。→ Q-9BKYJY'
 
 [[component]]
 id = 'CMP-002'
 name = 'Julius segmentation-kit + libjulius'
 purpose = '日本語音素セグメンテーション。ライセンスが明確な代替経路'
-license = 'segmentation-kit: MIT（リポジトリ全体。ただし License.md は音響モデルを明示列挙していない → DEC-ALN-004 で判断して通した）/ Julius 本体: BSD-3-Clause'
+license = 'segmentation-kit: MIT（リポジトリ全体。ただし License.md は音響モデルを明示列挙していない → DEC-EW4BS8 で判断して通した）/ Julius 本体: BSD-3-Clause'
 status = '不採用'
-decided_by = 'DEC-ALN-015'
+decided_by = 'DEC-EKA8R0'
 domains = [
   'align',
 ]
 supports_requirements = [
-  'TR-ALN-02',
-  'TR-ALN-06',
-  'TR-ALN-10',
-  'TR-ALN-01',
+  'REQ-2B8XSG',
+  'REQ-3VP426',
+  'REQ-D55Z2F',
+  'REQ-VX9NCN',
 ]
-note = '''退避経路（DEC-ALN-008 で一次経路は MFA になった）。**`.binhmm` の同梱は DEC-ALN-004 で
+note = '''退避経路（DEC-5G2CEN で一次経路は MFA になった）。**`.binhmm` の同梱は DEC-EW4BS8 で
 判断して通した**——リポジトリ全体が MIT で配られている事実を受け取った。学習コーパスの出所は未確認のまま。
 MFA が覆ったときの戻り先として同梱を続ける（3.6MB）'''
 
@@ -57,29 +57,29 @@ name = 'MFA 日本語辞書 v3.0.0'
 purpose = '辞書 FST の語彙。同梱する'
 license = 'CC BY 4.0'
 status = '採用'
-decided_by = 'DEC-ALN-008'
+decided_by = 'DEC-5G2CEN'
 domains = [
   'align',
 ]
 supports_requirements = [
-  'TR-ALN-05',
+  'REQ-BD6SHY',
 ]
-note = '帰属表示付きで同梱する（DEC-ALN-008）。499,793 語 / 61 音素'
+note = '帰属表示付きで同梱する（DEC-5G2CEN）。499,793 語 / 61 音素'
 
 [[component]]
 id = 'CMP-004'
 name = 'MFA 日本語音響モデル v3.0.0'
 purpose = '日本語音素の強制アライメント。一次経路'
-license = 'CC BY 4.0 表示（上流コーパスに GlobalPhone Japanese = ELRA 有償・再配布不可、TEDxJP-10K = CC BY-NC-ND が含まれる。DEC-ALN-008 で判断して通した）'
+license = 'CC BY 4.0 表示（上流コーパスに GlobalPhone Japanese = ELRA 有償・再配布不可、TEDxJP-10K = CC BY-NC-ND が含まれる。DEC-5G2CEN で判断して通した）'
 status = '採用'
-decided_by = 'DEC-ALN-008'
+decided_by = 'DEC-5G2CEN'
 domains = [
   'align',
 ]
 supports_requirements = [
-  'TR-ALN-05',
+  'REQ-BD6SHY',
 ]
-note = '''一次経路（DEC-ALN-008）。展開後 97.0MiB、うち 95.8MiB が `final.alimdl` と `final.mdl`（EVID-ALN-001 の実測）。
+note = '''一次経路（DEC-5G2CEN）。展開後 97.0MiB、うち 95.8MiB が `final.alimdl` と `final.mdl`（EVID-Q7BSV7 の実測）。
 CC BY 4.0 なので帰属表示・ライセンスへのリンク・変更の明示がアプリ内に要る。
 覆ったときの戻り先は Julius（CMP-002）'''
 
@@ -93,8 +93,8 @@ domains = [
   'align',
 ]
 supports_requirements = [
-  'TR-ALN-20',
-  'TR-ALN-24',
+  'REQ-JM8TNV',
+  'REQ-K17FQ5',
 ]
 note = '表示を残せば自由に利用可'
 
@@ -108,8 +108,8 @@ domains = [
   'align',
 ]
 supports_requirements = [
-  'TR-ALN-21',
-  'TR-EDT-36',
+  'REQ-6H4HS6',
+  'REQ-QVQYZ2',
 ]
 
 [[component]]
@@ -118,7 +118,7 @@ name = 'SOFA'
 purpose = '歌声専用アライメント。境界確率ヘッドと確信度出力の参照設計 / 歌声専用アライメント。境界信頼度の参照設計'
 license = 'コード MIT / 配布 ckpt は明示なし（Unknown）'
 status = '不適'
-decided_by = 'DEC-ALL-001'
+decided_by = 'DEC-E24D4Q'
 domains = [
   'align',
   'platform',
@@ -131,7 +131,7 @@ name = 'HubertFA'
 purpose = '歌声向け強制アライメント'
 license = 'コード Apache-2.0 / 配布モデルは明示なし（Unknown）'
 status = '不適'
-decided_by = 'DEC-ALL-001'
+decided_by = 'DEC-E24D4Q'
 domains = [
   'align',
 ]
@@ -143,7 +143,7 @@ name = 'narabas'
 purpose = '日本語音素の強制アライメント（wav2vec2 ベース）'
 license = 'MIT（学習済みモデルもリポジトリ同梱）'
 status = '不適'
-decided_by = 'DEC-ALL-001'
+decided_by = 'DEC-E24D4Q'
 domains = [
   'align',
 ]
@@ -155,7 +155,7 @@ name = 'torchaudio forced_align + MMS_FA'
 purpose = 'CTC 強制アライメント API と多言語モデル'
 license = 'コード BSD-2-Clause / MMS_FA モデルは CC-BY-NC 4.0（非商用）'
 status = '不適'
-decided_by = 'DEC-ALL-002'
+decided_by = 'DEC-2DTTZE'
 domains = [
   'align',
 ]
@@ -166,7 +166,7 @@ name = 'BFA'
 purpose = '音素レベルのタイムスタンプ抽出、確信度付き'
 license = 'GPL-3.0'
 status = '不適'
-decided_by = 'DEC-ALL-003'
+decided_by = 'DEC-M4E052'
 domains = [
   'align',
 ]
@@ -177,7 +177,7 @@ name = 'Charsiu / MAPS'
 purpose = 'フレーム分類型アライナ / サブフレーム境界推定手法の参照'
 license = 'MIT（学習済みモデルの条件は別途）'
 status = '不適'
-decided_by = 'DEC-ALL-001'
+decided_by = 'DEC-E24D4Q'
 domains = [
   'align',
 ]
@@ -198,7 +198,7 @@ name = 'MAUS / WebMAUS'
 purpose = '日本語アライメントの比較対象'
 license = 'Unknown（Web サービス）'
 status = '不適'
-decided_by = 'DEC-ALL-006'
+decided_by = 'DEC-J9MZ3Z'
 domains = [
   'align',
 ]
@@ -210,11 +210,11 @@ name = 'PyInstaller'
 purpose = 'Python 依存を残す場合の配布手段'
 license = 'GPL-2.0 with exception（生成物には制約なし）'
 status = '不適'
-decided_by = 'DEC-ALL-006'
+decided_by = 'DEC-J9MZ3Z'
 domains = [
   'align',
 ]
-note = 'TR-PLT-07 / TR-ALN-01 に反する'
+note = 'REQ-4VGVSG / REQ-VX9NCN に反する'
 
 [[component]]
 id = 'CMP-016'
@@ -227,8 +227,8 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-EDT-10',
-  'TR-SYN-21',
+  'REQ-GG2KV1',
+  'REQ-FR0HET',
 ]
 
 [[component]]
@@ -242,8 +242,8 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-REC-01',
-  'TR-REC-02',
+  'REQ-988SS4',
+  'REQ-GV2THK',
 ]
 
 [[component]]
@@ -256,7 +256,7 @@ domains = [
   'editor',
 ]
 supports_requirements = [
-  'TR-EDT-38',
+  'REQ-HE7ZJ4',
 ]
 note = 'ただし3分岐の自前実装で足りる場合は不要'
 
@@ -270,7 +270,7 @@ domains = [
   'editor',
 ]
 supports_requirements = [
-  'TR-EDT-20',
+  'REQ-N2PWG7',
 ]
 
 [[component]]
@@ -283,7 +283,7 @@ domains = [
   'editor',
 ]
 supports_requirements = [
-  'TR-EDT-30',
+  'REQ-E43NK5',
 ]
 note = '初期スコープ外'
 
@@ -298,9 +298,9 @@ domains = [
   'reclist',
 ]
 supports_requirements = [
-  'TR-PLT-11',
-  'TR-EDT-18',
-  'TR-EDT-27',
+  'REQ-HYAT18',
+  'REQ-0RQVS6',
+  'REQ-C7SGHD',
 ]
 
 [[component]]
@@ -309,7 +309,7 @@ name = 'setParam'
 purpose = '機能の基準線（自動推定、ゼロクロス吸着、F1〜F5、確認再生、合成試聴、テーブル範囲編集） / 既存の自動推定の規約と入力仕様の参照'
 license = 'GPL（作者が snack に倣って GPL と明記）'
 status = '不適'
-decided_by = 'DEC-ALL-005'
+decided_by = 'DEC-JMD3DT'
 domains = [
   'align',
   'editor',
@@ -322,7 +322,7 @@ name = 'KiraOtoToolbox'
 purpose = '一括編集の必須集合を決めるための仕様源（5カテゴリ19ツール）'
 license = 'GPL-3.0'
 status = '不適'
-decided_by = 'DEC-ALL-005'
+decided_by = 'DEC-JMD3DT'
 domains = [
   'editor',
 ]
@@ -334,7 +334,7 @@ name = 'snack'
 purpose = 'setParam の音声処理基盤'
 license = 'GPL'
 status = '不適'
-decided_by = 'DEC-ALL-005'
+decided_by = 'DEC-JMD3DT'
 domains = [
   'editor',
 ]
@@ -345,7 +345,7 @@ name = 'FFTW'
 purpose = 'FFT'
 license = 'GPL または商用'
 status = '不適'
-decided_by = 'DEC-ALL-003'
+decided_by = 'DEC-M4E052'
 domains = [
   'editor',
 ]
@@ -356,7 +356,7 @@ name = 'uchardet'
 purpose = '文字コード判定（ネイティブ）'
 license = 'MPL-1.1'
 status = '不適'
-decided_by = 'DEC-ALL-003'
+decided_by = 'DEC-M4E052'
 domains = [
   'editor',
 ]
@@ -378,7 +378,7 @@ name = 'Apache Tika (text module) / GraalVM JavaScript'
 purpose = '文字コード判定 / スクリプト（JVM）'
 license = 'Unknown'
 status = '不適'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'editor',
 ]
@@ -390,7 +390,7 @@ name = 'jDSP'
 purpose = 'JVM での FFT・窓関数'
 license = 'MIT'
 status = '不適'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'editor',
 ]
@@ -407,9 +407,9 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-EDT-10',
-  'TR-EDT-12',
-  'TR-SYN-21',
+  'REQ-GG2KV1',
+  'REQ-NZ6BNG',
+  'REQ-FR0HET',
 ]
 
 [[component]]
@@ -422,9 +422,9 @@ domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-03',
-  'TR-PKG-29',
-  'TR-PKG-32',
+  'REQ-JNP2BR',
+  'REQ-Z3XAW6',
+  'REQ-Y1E33Z',
 ]
 note = '`serde_yaml` は保守終了のため後継を選ぶ'
 
@@ -439,8 +439,8 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-REC-01',
-  'TR-PKG-20',
+  'REQ-988SS4',
+  'REQ-EN4WFF',
 ]
 
 [[component]]
@@ -454,11 +454,11 @@ domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-REC-27',
-  'TR-REC-28',
-  'TR-REC-31',
-  'TR-PKG-38',
-  'TR-PKG-41',
+  'REQ-Y3Q5A5',
+  'REQ-SBRJ8T',
+  'REQ-BH5TQ4',
+  'REQ-PNC59S',
+  'REQ-VMD52F',
 ]
 
 [[component]]
@@ -477,13 +477,13 @@ name = 'tracing ＋ tracing-subscriber'
 purpose = '構造化ログとトレースの基盤'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PLT-009'
+decided_by = 'DEC-HD1KK2'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-53',
-  'TR-PKG-55',
+  'REQ-J62SV0',
+  'REQ-VJPVP3',
 ]
 
 [[component]]
@@ -492,7 +492,7 @@ name = 'SharpZipLib'
 purpose = 'CP932 エントリ名の ZIP 生成の代替'
 license = 'MIT'
 status = '不適'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'packaging',
 ]
@@ -507,7 +507,7 @@ domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-26',
+  'REQ-5RFCZX',
 ]
 
 [[component]]
@@ -520,14 +520,14 @@ domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-14',
-  'TR-PKG-15',
-  'TR-PKG-26',
-  'TR-PKG-27',
-  'TR-PKG-52',
-  'TR-PKG-24',
-  'TR-PKG-25',
-  'TR-PKG-47',
+  'REQ-ZX1AJV',
+  'REQ-B5ZJ2X',
+  'REQ-5RFCZX',
+  'REQ-ZB6SK4',
+  'REQ-ZPR57G',
+  'REQ-Z29XFW',
+  'REQ-T5MVAR',
+  'REQ-7HGJNY',
 ]
 note = '既存音源の取り込みを範囲に含める場合。rar / 7z は crate のライセンスを個別に確認する'
 
@@ -537,23 +537,23 @@ name = 'encoding_rs'
 purpose = 'CP932 の読み書き'
 license = '(Apache-2.0 OR MIT) AND BSD-3-Clause'
 status = '採用'
-decided_by = 'DEC-PLT-013'
+decided_by = 'DEC-GAY6PX'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PLT-08',
-  'TR-PKG-13',
-  'TR-PKG-17',
-  'TR-EDT-38',
-  'TR-REC-33',
-  'TR-RCL-08',
-  'TR-RCL-24',
-  'TR-PKG-02',
-  'TR-PKG-09',
-  'TR-PKG-12',
-  'TR-PKG-16',
-  'TR-PKG-48',
+  'REQ-26D5TW',
+  'REQ-AHWPJ5',
+  'REQ-1CK36H',
+  'REQ-HE7ZJ4',
+  'REQ-E52E2D',
+  'REQ-W91TSH',
+  'REQ-VTHXG3',
+  'REQ-8JNXM3',
+  'REQ-J6VJAN',
+  'REQ-P17Y7Y',
+  'REQ-SCB5W6',
+  'REQ-KDPNQ7',
 ]
 
 [[component]]
@@ -562,7 +562,7 @@ name = 'rusqlite'
 purpose = 'プロジェクト永続化'
 license = 'MIT'
 status = '不適'
-decided_by = 'DEC-REC-004'
+decided_by = 'DEC-HJJJT1'
 domains = [
   'packaging',
 ]
@@ -573,12 +573,12 @@ name = 'tracing + tracing-opentelemetry'
 purpose = '計装'
 license = 'MIT / Apache-2.0'
 status = '採用候補'
-decided_by = 'DEC-PLT-009'
+decided_by = 'DEC-HD1KK2'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-56',
+  'REQ-DEEM8M',
 ]
 
 [[component]]
@@ -591,8 +591,8 @@ domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-56',
-  'TR-PKG-57',
+  'REQ-DEEM8M',
+  'REQ-5FHFXS',
 ]
 
 [[component]]
@@ -601,7 +601,7 @@ name = 'SkiaSharp'
 purpose = '波形・スペクトログラム描画'
 license = 'MIT'
 status = '不適'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'platform',
 ]
@@ -613,7 +613,7 @@ name = 'PortAudio'
 purpose = '音声入出力（miniaudio の代替） / 音声 I/O（代替）'
 license = 'MIT 相当（LICENSE.txt 実物確認）'
 status = '不適'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'platform',
   'recording',
@@ -626,7 +626,7 @@ name = 'OpenUtau'
 purpose = 'UTAU 形式 I/O、phonemizer、Classic 層の仕様と実装 / oto.ini / prefix.map / character.txt の書式仕様、CheckOto の11条件の検証規則、原音設定ビューの実装 / エイリアス文法（VCV / CVVC / presamp / prefix.map）とフォールバック探索順の参照実装 / UTAU パッケージ仕様の参照実装 / 配布物の検証仕様の一次資料（同梱対象ではない） / 単独音 / VCV / CVVC のエイリアス列生成 / 音源ディレクトリ読み込み、prefix.map → subbank 展開、presamp のエイリアス優先順位、FREQ0003 の読み書き'
 license = 'MIT'
 status = '参照のみ'
-decided_by = 'DEC-PLT-011'
+decided_by = 'DEC-KRY7CZ'
 domains = [
   'editor',
   'packaging',
@@ -636,15 +636,15 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-PLT-10',
-  'TR-RCL-12',
-  'TR-RCL-20',
-  'TR-SYN-11',
-  'TR-SYN-12',
-  'TR-PKG-31',
-  'TR-RCL-02',
+  'REQ-4N4GA8',
+  'REQ-HY9FJS',
+  'REQ-MH6FCN',
+  'REQ-F5473X',
+  'REQ-AQPB3Q',
+  'REQ-93P067',
+  'REQ-MGBR8R',
 ]
-note = '仕様参照のみ。vendoring はしない（DEC-PLT-011）。C# なので Rust へは移植ではなく書き直しになる / 仕様と振る舞いの参照のみ（DEC-PLT-011） / 仕様参照のみ。移植はしない（DEC-PLT-011） / 音源形式の読み書きの仕様参照のみ。互換は OpenUtau で読み込めることを CI で検証して担保する / 検査項目という機能的事実の参照のみ。元から参照のみ / 日本語 phonemizer は仕様を参照して自前実装する（TR-SYN-11）。移植はしない / 同上。Classic 層の振る舞いを仕様として参照する'
+note = '仕様参照のみ。vendoring はしない（DEC-KRY7CZ）。C# なので Rust へは移植ではなく書き直しになる / 仕様と振る舞いの参照のみ（DEC-KRY7CZ） / 仕様参照のみ。移植はしない（DEC-KRY7CZ） / 音源形式の読み書きの仕様参照のみ。互換は OpenUtau で読み込めることを CI で検証して担保する / 検査項目という機能的事実の参照のみ。元から参照のみ / 日本語 phonemizer は仕様を参照して自前実装する（REQ-F5473X）。移植はしない / 同上。Classic 層の振る舞いを仕様として参照する'
 
 [[component]]
 id = 'CMP-046'
@@ -652,7 +652,7 @@ name = 'NetSparkleUpdater'
 purpose = '直接ダウンロード経路の自動更新（appcast 方式）'
 license = 'MIT'
 status = '不適'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'platform',
 ]
@@ -668,7 +668,7 @@ domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-16',
+  'REQ-767T61',
 ]
 
 [[component]]
@@ -677,16 +677,16 @@ name = 'ONNX Runtime（ort 経由、CPU のみ）'
 purpose = '推論ランタイム / ONNX Runtime の Rust バインディング'
 license = 'Apache-2.0 / MIT（本体は MIT）'
 status = '採用'
-decided_by = 'DEC-SYN-004'
+decided_by = 'DEC-H0JJVA'
 domains = [
   'platform',
   'synth',
 ]
 supports_requirements = [
-  'TR-PLT-19',
-  'TR-SYN-22',
+  'REQ-RW7E51',
+  'REQ-KVA8A7',
 ]
-note = 'SwiftF0 の推論に必要（DEC-SYN-004）。アライナは自前実装が既定なので、ONNX を積む理由は SwiftF0 だけ（TR-ALN-02）'
+note = 'SwiftF0 の推論に必要（DEC-H0JJVA）。アライナは自前実装が既定なので、ONNX を積む理由は SwiftF0 だけ（REQ-2B8XSG）'
 
 [[component]]
 id = 'CMP-049'
@@ -694,7 +694,7 @@ name = 'Qt 6'
 purpose = 'GUI（対抗案）'
 license = 'Community Edition は GPL / LGPL、別に商用。混在不可（qt.io/licensing 実物確認）'
 status = '不適'
-decided_by = 'DEC-ALL-004'
+decided_by = 'DEC-DC70XC'
 domains = [
   'platform',
 ]
@@ -706,7 +706,7 @@ name = 'JUCE 9'
 purpose = '音声 I/O を含むアプリフレームワーク / 音声 I/O を含むフレームワーク'
 license = 'AGPLv3 と商用のデュアル'
 status = '不適'
-decided_by = 'DEC-ALL-004'
+decided_by = 'DEC-DC70XC'
 domains = [
   'platform',
   'recording',
@@ -730,7 +730,7 @@ name = 'SwiftUI + WinUI 3 の OS 別実装'
 purpose = 'GUI（対抗案）'
 license = '各 SDK 利用条項（第三者への再配布ライセンスではない）'
 status = '不適'
-decided_by = 'DEC-ALL-006'
+decided_by = 'DEC-J9MZ3Z'
 domains = [
   'platform',
 ]
@@ -745,7 +745,7 @@ domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-13',
+  'REQ-BX4XNZ',
 ]
 
 [[component]]
@@ -758,7 +758,7 @@ domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-13',
+  'REQ-BX4XNZ',
 ]
 
 [[component]]
@@ -771,7 +771,7 @@ domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-14',
+  'REQ-PPB27T',
 ]
 
 [[component]]
@@ -784,7 +784,7 @@ domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-13',
+  'REQ-BX4XNZ',
 ]
 
 [[component]]
@@ -797,7 +797,7 @@ domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-16',
+  'REQ-767T61',
 ]
 
 [[component]]
@@ -806,7 +806,7 @@ name = 'UTF.Unknown'
 purpose = '既存音源フォルダの文字コード推定'
 license = 'MPL-1.1 / GPL-2.0+ / LGPL-2.1+ のトライライセンス（README 実物確認。GitHub API は license: null）'
 status = '不適'
-decided_by = 'DEC-ALL-003'
+decided_by = 'DEC-M4E052'
 domains = [
   'platform',
 ]
@@ -818,14 +818,14 @@ name = 'MFA 3.x（Python アプリケーション本体）'
 purpose = '強制アライメント。モデルと辞書だけを取り出して使う'
 license = 'コード MIT / 日本語音響モデル・辞書は CC BY 4.0 表示'
 status = '不適'
-decided_by = 'DEC-ALN-008'
+decided_by = 'DEC-5G2CEN'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-ALN-05',
+  'REQ-BD6SHY',
 ]
-note = '''アプリケーションとしては採らない（Python を要するため。TR-ALN-01 / TR-PLT-07）。
+note = '''アプリケーションとしては採らない（Python を要するため。REQ-VX9NCN / REQ-4VGVSG）。
 ただし従来の記録「Python / Conda / Kaldi ランタイムを要する」は Kaldi について不正確だった——
 MFA 3.0 は kalpy 経由で Kaldi の共有ライブラリを直接呼ぶ形になっており、Kaldi 単体は Apache-2.0 の
 C++ ライブラリとして Rust からも呼べる（CMP-130）。PostgreSQL も 3.x では既定オフで SQLite。
@@ -837,15 +837,15 @@ name = 'Rust 1.101 / edition 2024'
 purpose = '実行基盤。FFI でネイティブライブラリを直接呼べる'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-06',
-  'TR-PLT-07',
-  'TR-PLT-21',
-  'TR-PLT-02',
+  'REQ-FR68RC',
+  'REQ-4VGVSG',
+  'REQ-N4XM6G',
+  'REQ-12135S',
 ]
 
 [[component]]
@@ -854,19 +854,19 @@ name = 'Tauri'
 purpose = 'GUI。フロントは WebView、描画は Canvas / WebGL'
 license = 'Apache-2.0 / MIT'
 status = '採用'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-03',
-  'TR-PLT-09',
-  'TR-PLT-21',
-  'TR-PLT-29',
-  'TR-PLT-18',
-  'TR-PLT-24',
-  'TR-PLT-26',
-  'TR-EDT-23',
+  'REQ-1HEZ11',
+  'REQ-44SKJZ',
+  'REQ-N4XM6G',
+  'REQ-E65GR8',
+  'REQ-86XPJ4',
+  'REQ-ZBQ99V',
+  'REQ-15PZAJ',
+  'REQ-ERNH01',
 ]
 
 [[component]]
@@ -875,17 +875,17 @@ name = 'WebView2（固定バージョン同梱）'
 purpose = 'Windows の WebView。環境依存を排除する代わりに約180MB 増える'
 license = 'Microsoft ソフトウェア ライセンス条項（再頒布可）'
 status = '採用'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-03',
-  'TR-PLT-12',
-  'TR-PLT-19',
-  'TR-PLT-26',
-  'TR-PLT-29',
-  'TR-EDT-23',
+  'REQ-1HEZ11',
+  'REQ-XFZVY4',
+  'REQ-RW7E51',
+  'REQ-15PZAJ',
+  'REQ-E65GR8',
+  'REQ-ERNH01',
 ]
 
 [[component]]
@@ -898,9 +898,9 @@ domains = [
   'reclist',
 ]
 supports_requirements = [
-  'TR-RCL-13',
-  'TR-SYN-10',
-  'TR-RCL-07',
+  'REQ-F508AH',
+  'REQ-99XF4M',
+  'REQ-ZG1CWD',
 ]
 
 [[component]]
@@ -909,11 +909,11 @@ name = 'jpreprocess-naist-jdic'
 purpose = 'jpreprocess 用の日本語辞書'
 license = 'BSD-3-Clause'
 status = '不適'
-decided_by = 'DEC-RCL-010'
+decided_by = 'DEC-ZCVA3J'
 domains = [
   'reclist',
 ]
-note = '''支えていた歌詞の g2p の技術要件を DEC-RCL-010 で落とした。 辞書を同梱する理由が無くなった。
+note = '''支えていた歌詞の g2p の技術要件を DEC-ZCVA3J で落とした。 辞書を同梱する理由が無くなった。
 席は残す——要る場面が来たときに、下調べからやり直さないため。展開で約 20MB。'''
 
 [[component]]
@@ -926,7 +926,7 @@ domains = [
   'reclist',
 ]
 supports_requirements = [
-  'TR-RCL-04',
+  'REQ-KV4AR5',
 ]
 
 [[component]]
@@ -939,8 +939,8 @@ domains = [
   'reclist',
 ]
 supports_requirements = [
-  'TR-RCL-03',
-  'TR-RCL-05',
+  'REQ-QX54CN',
+  'REQ-2THZ3S',
 ]
 
 [[component]]
@@ -949,11 +949,11 @@ name = 'lindera / vibrato'
 purpose = '形態素解析（読み付与の代替）'
 license = 'MIT / MIT OR Apache-2.0'
 status = '不適'
-decided_by = 'DEC-RCL-010'
+decided_by = 'DEC-ZCVA3J'
 domains = [
   'reclist',
 ]
-note = '支えていた歌詞の g2p の技術要件を DEC-RCL-010 で落とした。 IPADIC で約 50MB。'
+note = '支えていた歌詞の g2p の技術要件を DEC-ZCVA3J で落とした。 IPADIC で約 50MB。'
 
 [[component]]
 id = 'CMP-068'
@@ -977,7 +977,7 @@ domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-PLT-11',
+  'REQ-HYAT18',
 ]
 
 [[component]]
@@ -997,7 +997,7 @@ name = 'hikari one crystal ja'
 purpose = '多音階連続音音源の規模とエイリアス構成の実測データ'
 license = 'Unknown'
 status = '不適'
-decided_by = 'DEC-ALL-002'
+decided_by = 'DEC-2DTTZE'
 domains = [
   'reclist',
 ]
@@ -1008,7 +1008,7 @@ name = 'reclist-gen-cvvc / new_cvvc_generator'
 purpose = 'CVVC 録音リスト生成器'
 license = 'Unknown'
 status = '不適'
-decided_by = 'DEC-ALL-002'
+decided_by = 'DEC-2DTTZE'
 domains = [
   'reclist',
 ]
@@ -1033,8 +1033,8 @@ domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-REC-08',
-  'TR-REC-09',
+  'REQ-BS19BB',
+  'REQ-YJTNG5',
 ]
 
 [[component]]
@@ -1047,7 +1047,7 @@ domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-REC-11',
+  'REQ-6TJV2S',
 ]
 
 [[component]]
@@ -1060,7 +1060,7 @@ domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-REC-11',
+  'REQ-6TJV2S',
 ]
 note = '下記 [Unknown]'
 
@@ -1074,7 +1074,7 @@ domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-REC-12',
+  'REQ-8CAXSF',
 ]
 
 [[component]]
@@ -1087,7 +1087,7 @@ domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-REC-02',
+  'REQ-GV2THK',
 ]
 
 [[component]]
@@ -1096,7 +1096,7 @@ name = 'cpal'
 purpose = '音声 I/O（対抗案）'
 license = 'Apache-2.0'
 status = '不適'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'recording',
 ]
@@ -1108,7 +1108,7 @@ name = 'RtAudio'
 purpose = '音声 I/O（C++）'
 license = 'MIT 類似（改変版の扱いに関する条項あり。原文の逐語確認が未了）'
 status = '不適'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'recording',
 ]
@@ -1120,7 +1120,7 @@ name = 'alsa-lib'
 purpose = 'ALSA デバイスへの直接アクセス'
 license = 'LGPL-2.1'
 status = '不適'
-decided_by = 'DEC-ALL-007'
+decided_by = 'DEC-QM0QGJ'
 domains = [
   'recording',
 ]
@@ -1132,7 +1132,7 @@ name = 'libsoxr'
 purpose = 'リサンプル'
 license = 'LGPL-2.1 以降'
 status = '不適'
-decided_by = 'DEC-ALL-003'
+decided_by = 'DEC-M4E052'
 domains = [
   'recording',
 ]
@@ -1144,7 +1144,7 @@ name = 'miniaudio（FFI）'
 purpose = '音声 I/O。WASAPI / CoreAudio / ALSA / PulseAudio を1つの API で扱う / 音声入出力。WASAPI / CoreAudio / ALSA / PulseAudio を単一ヘッダで抽象化 / 音声 I/O 抽象（WASAPI / CoreAudio / ALSA / PulseAudio / JACK） / 録音・再生の音声入出力'
 license = 'Public Domain または MIT No Attribution の選択制'
 status = '不適'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'platform',
   'recording',
@@ -1161,7 +1161,7 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-SYN-22',
+  'REQ-KVA8A7',
 ]
 
 [[component]]
@@ -1174,9 +1174,9 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-SYN-02',
-  'TR-SYN-25',
-  'TR-EDT-15',
+  'REQ-0QA9JC',
+  'REQ-S2YZD7',
+  'REQ-F34AR0',
 ]
 
 [[component]]
@@ -1189,8 +1189,8 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-SYN-06',
-  'TR-SYN-07',
+  'REQ-MC94YV',
+  'REQ-YVQJ9D',
 ]
 note = 'NOTICE 保持'
 
@@ -1204,7 +1204,7 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-ALN-02',
+  'REQ-2B8XSG',
 ]
 note = '配布物から外せる'
 
@@ -1214,7 +1214,7 @@ name = 'WanaKana-net / csharp-kana'
 purpose = 'かな・ローマ字の相互変換と正規化'
 license = 'MIT / Apache-2.0'
 status = '不適'
-decided_by = 'DEC-PLT-001'
+decided_by = 'DEC-DYYYE9'
 domains = [
   'synth',
 ]
@@ -1230,7 +1230,7 @@ domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-SYN-08',
+  'REQ-BP2GAA',
 ]
 note = 'Python 実装のため同梱経路にはならない'
 
@@ -1240,11 +1240,11 @@ name = 'ttk592/spline'
 purpose = 'worldline の `effects.cpp` が使う三次スプライン補間'
 license = 'GPL-2.0-or-later（デュアルライセンスの提示なし）'
 status = '不適'
-decided_by = 'DEC-ALL-003'
+decided_by = 'DEC-M4E052'
 domains = [
   'synth',
 ]
-note = '自前実装で置換。→ DEC-PLT-002'
+note = '自前実装で置換。→ DEC-07PYTX'
 
 [[component]]
 id = 'CMP-091'
@@ -1252,7 +1252,7 @@ name = 'moresampler'
 purpose = 'UTAU 向け高品質 resampler / 既存到達水準の参照'
 license = 'Unknown（公式サイト非公開で readme.txt の規約を実物確認できていない）'
 status = '不適'
-decided_by = 'DEC-ALL-002'
+decided_by = 'DEC-2DTTZE'
 domains = [
   'align',
   'synth',
@@ -1265,7 +1265,7 @@ name = 'UTAU 同梱 resampler.exe'
 purpose = 'UTAU 標準の resampler'
 license = 'Unknown'
 status = '不適'
-decided_by = 'DEC-ALL-002'
+decided_by = 'DEC-2DTTZE'
 domains = [
   'synth',
 ]
@@ -1288,18 +1288,18 @@ name = 'WORLD（C++ を自前 FFI で束縛）'
 purpose = '分析・合成 / 合成コアの基礎 / 合成コアの基礎。F0 推定（DIO / Harvest）、スペクトル包絡（CheapTrick）、非周期性指標（D4C）、合成'
 license = '修正 BSD 3条項（LICENSE.txt 実物確認）'
 status = '採用'
-decided_by = 'DEC-SYN-001'
+decided_by = 'DEC-YQHP7C'
 domains = [
   'platform',
   'synth',
 ]
 supports_requirements = [
-  'TR-SYN-06',
-  'TR-SYN-21',
-  'TR-SYN-22',
-  'TR-SYN-31',
-  'TR-SYN-23',
-  'TR-PKG-05',
+  'REQ-MC94YV',
+  'REQ-FR0HET',
+  'REQ-KVA8A7',
+  'REQ-SZ9TQ7',
+  'REQ-JQKEK7',
+  'REQ-BZ2WHV',
 ]
 
 [[component]]
@@ -1308,11 +1308,11 @@ name = 'worldline'
 purpose = 'resampler。AGPL-3.0 を選んだため取り込める / UTAU classic 引数互換の resampler ＋ フレーズ単位合成 API。周波数表の読み込み、時間伸縮、フラグ処理'
 license = 'MIT（推移的依存に GPL-2.0-or-later を含むため除去が前提）'
 status = '不適'
-decided_by = 'DEC-PLT-011'
+decided_by = 'DEC-KRY7CZ'
 domains = [
   'synth',
 ]
-note = '取れない。`openutau/OpenUtau/cpp` の中にあり、OpenUtau のコードである（DEC-PLT-011: OpenUtau は仕様として参照するだけで、コードを取り込まない）。DEC-PLT-011 を決めた時点では見えていなかった帰結。UTAU 互換 resampler は WORLD の上に自前で書く（TR-SYN-08 が引数一式を定義済み）'
+note = '取れない。`openutau/OpenUtau/cpp` の中にあり、OpenUtau のコードである（DEC-KRY7CZ: OpenUtau は仕様として参照するだけで、コードを取り込まない）。DEC-KRY7CZ を決めた時点では見えていなかった帰結。UTAU 互換 resampler は WORLD の上に自前で書く（REQ-BP2GAA が引数一式を定義済み）'
 
 [[component]]
 id = 'CMP-096'
@@ -1320,7 +1320,7 @@ name = 'Rust-WORLD'
 purpose = 'WORLD の Rust 束縛（対抗案）'
 license = 'MIT'
 status = '不適'
-decided_by = 'DEC-SYN-001'
+decided_by = 'DEC-YQHP7C'
 domains = [
   'synth',
 ]
@@ -1337,13 +1337,13 @@ domains = [
   'editor',
 ]
 supports_requirements = [
-  'TR-PLT-04',
-  'TR-EDT-09',
-  'TR-EDT-11',
-  'TR-EDT-12',
-  'TR-EDT-13',
+  'REQ-BV92MN',
+  'REQ-ZA79ED',
+  'REQ-23WW9C',
+  'REQ-NZ6BNG',
+  'REQ-WXS4X3',
 ]
-note = 'Tauri なので描画面は既に手元にある。 TR-PLT-04 の「アプリが所有する単一の描画面」に素直に当たる。ソース矩形の変換だけで再描画する要求（TR-EDT-12）も drawImage で満たせる。→ Q-PLT-004'
+note = 'Tauri なので描画面は既に手元にある。 REQ-BV92MN の「アプリが所有する単一の描画面」に素直に当たる。ソース矩形の変換だけで再描画する要求（REQ-NZ6BNG）も drawImage で満たせる。→ Q-S4JC9D'
 
 [[component]]
 id = 'CMP-098'
@@ -1356,11 +1356,11 @@ domains = [
   'editor',
 ]
 supports_requirements = [
-  'TR-PLT-04',
-  'TR-EDT-09',
-  'TR-EDT-12',
+  'REQ-BV92MN',
+  'REQ-ZA79ED',
+  'REQ-NZ6BNG',
 ]
-note = 'Skia のラスタライザ部分の Rust 移植。GPU を要さない。→ Q-PLT-004'
+note = 'Skia のラスタライザ部分の Rust 移植。GPU を要さない。→ Q-S4JC9D'
 
 [[component]]
 id = 'CMP-099'
@@ -1373,11 +1373,11 @@ domains = [
   'editor',
 ]
 supports_requirements = [
-  'TR-PLT-04',
-  'TR-EDT-09',
-  'TR-EDT-12',
+  'REQ-BV92MN',
+  'REQ-ZA79ED',
+  'REQ-NZ6BNG',
 ]
-note = 'WebView と別のサーフェスを持つことになるため、Tauri との統合コストが未確認。 → Q-PLT-004'
+note = 'WebView と別のサーフェスを持つことになるため、Tauri との統合コストが未確認。 → Q-S4JC9D'
 
 [[component]]
 id = 'CMP-100'
@@ -1389,7 +1389,7 @@ domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-16',
+  'REQ-767T61',
 ]
 note = 'Tauri 公式。署名鍵の運用と、Flatpak では使わない前提の確認が要る'
 
@@ -1399,14 +1399,14 @@ name = 'Flatpak / flatpak-builder'
 purpose = 'Linux の配布形態。WebKitGTK のディストリビューション依存を runtime に吸収する'
 license = 'LGPL-2.1-or-later（ランタイムは含めて配布しない）'
 status = '条件付き'
-decided_by = 'DEC-PLT-007'
+decided_by = 'DEC-PS2W9Z'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-15',
+  'REQ-QPPV2T',
 ]
-note = 'Flatpak を使わない Linux 利用者には配布経路が無い（TR-PLT-15 の [Risk]）。deb / AppImage を併載しない判断の帰結'
+note = 'Flatpak を使わない Linux 利用者には配布経路が無い（REQ-QPPV2T の [Risk]）。deb / AppImage を併載しない判断の帰結'
 
 [[component]]
 id = 'CMP-102'
@@ -1414,14 +1414,14 @@ name = 'cargo-deny'
 purpose = '依存ライセンスの許諾リスト検証。禁止した条項の再混入をビルドで落とす'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-PLT-002'
+decided_by = 'DEC-07PYTX'
 domains = [
   'platform',
   'synth',
 ]
 supports_requirements = [
-  'TR-PLT-22',
-  'TR-SYN-07',
+  'REQ-TW1WJD',
+  'REQ-YVQJ9D',
 ]
 note = '既にリポジトリで使っている（`deny.toml`、CI）。台帳に載っていなかった'
 
@@ -1436,10 +1436,10 @@ domains = [
   'align',
 ]
 supports_requirements = [
-  'TR-PLT-22',
-  'TR-ALN-31',
+  'REQ-TW1WJD',
+  'REQ-PK0Y62',
 ]
-note = 'crate は覆えるが、モデル重みと辞書は覆えない。 TR-ALN-31 の台帳は components.toml が持ち、表記へ流し込む経路だけをこれが担う'
+note = 'crate は覆えるが、モデル重みと辞書は覆えない。 REQ-PK0Y62 の台帳は components.toml が持ち、表記へ流し込む経路だけをこれが担う'
 
 [[component]]
 id = 'CMP-104'
@@ -1451,12 +1451,12 @@ domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-25',
-  'TR-PLT-27',
-  'TR-PLT-28',
-  'TR-PLT-31',
+  'REQ-2G2CY3',
+  'REQ-M30C5A',
+  'REQ-5AXVRG',
+  'REQ-JCWB6W',
 ]
-note = '自動で測れるのは一部だけ。 キーボード完結・ドラッグの代替・状態通知の妥当性は手動確認に残る（TR-PLT-25）'
+note = '自動で測れるのは一部だけ。 キーボード完結・ドラッグの代替・状態通知の妥当性は手動確認に残る（REQ-2G2CY3）'
 
 [[component]]
 id = 'CMP-105'
@@ -1468,9 +1468,9 @@ domains = [
   'editor',
 ]
 supports_requirements = [
-  'TR-EDT-40',
+  'REQ-26B3PS',
 ]
-note = '自身の書き込みで通知しない仕組みが要る（TR-EDT-40）。監視の除外はライブラリ側では解けないので、書き込み中の抑止はアプリで持つ'
+note = '自身の書き込みで通知しない仕組みが要る（REQ-26B3PS）。監視の除外はライブラリ側では解けないので、書き込み中の抑止はアプリで持つ'
 
 [[component]]
 id = 'CMP-106'
@@ -1483,11 +1483,11 @@ domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-PKG-11',
-  'TR-REC-32',
-  'TR-PKG-48',
+  'REQ-N4GQGY',
+  'REQ-BF3CAC',
+  'REQ-KDPNQ7',
 ]
-note = 'macOS のファイルシステムが NFD を返すため、読み戻した名前ではなく内部モデルを正とする（TR-PKG-11）'
+note = 'macOS のファイルシステムが NFD を返すため、読み戻した名前ではなく内部モデルを正とする（REQ-N4GQGY）'
 
 [[component]]
 id = 'CMP-107'
@@ -1495,15 +1495,15 @@ name = 'SwiftF0'
 purpose = 'F0 推定。周波数表の生成と試唱のピッチ解析'
 license = 'MIT（コードと `model.onnx` を含むリポジトリ全体。LICENSE に例外規定なし）'
 status = '採用'
-decided_by = 'DEC-SYN-004'
+decided_by = 'DEC-H0JJVA'
 domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-SYN-21',
-  'TR-SYN-22',
+  'REQ-FR0HET',
+  'REQ-KVA8A7',
 ]
-note = '[Risk] 学習コーパスに非商用限定が含まれる。 MDB-stem-synth は CC BY-NC 4.0、MIR-1K はライセンス非公開。著者の MIT 表示を額面どおり受け取る判断（DEC-SYN-004）。異議が示されたら Harvest へ戻す。95,842 パラメータ、model.onnx は 398KB'
+note = '[Risk] 学習コーパスに非商用限定が含まれる。 MDB-stem-synth は CC BY-NC 4.0、MIR-1K はライセンス非公開。著者の MIT 表示を額面どおり受け取る判断（DEC-H0JJVA）。異議が示されたら Harvest へ戻す。95,842 パラメータ、model.onnx は 398KB'
 
 [[component]]
 id = 'CMP-108'
@@ -1511,37 +1511,37 @@ name = 'windows-rs'
 purpose = 'Windows API の Rust 束縛。WASAPI（IAudioClient2 / IAudioEffectsManager / IMMNotificationClient）へ直接到達する'
 license = 'Apache-2.0 / MIT'
 status = '採用'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'recording',
   'platform',
 ]
 supports_requirements = [
-  'TR-EDT-19',
-  'TR-PLT-05',
-  'TR-PLT-18',
-  'TR-REC-03',
-  'TR-REC-04',
-  'TR-REC-05',
-  'TR-REC-06',
-  'TR-REC-07',
-  'TR-REC-08',
-  'TR-REC-09',
-  'TR-REC-14',
-  'TR-REC-15',
-  'TR-REC-16',
-  'TR-REC-17',
-  'TR-REC-19',
-  'TR-REC-22',
-  'TR-REC-23',
-  'TR-REC-24',
-  'TR-REC-26',
-  'TR-REC-39',
-  'TR-REC-40',
-  'TR-SYN-03',
-  'TR-SYN-28',
-  'TR-SYN-29',
-  'TR-SYN-35',
+  'REQ-9H710V',
+  'REQ-A9SEAV',
+  'REQ-86XPJ4',
+  'REQ-4GQKKD',
+  'REQ-6N8YEM',
+  'REQ-0MPFZQ',
+  'REQ-9FWDSQ',
+  'REQ-H70YXC',
+  'REQ-BS19BB',
+  'REQ-YJTNG5',
+  'REQ-XT9T78',
+  'REQ-8MDQTW',
+  'REQ-XBTGR5',
+  'REQ-FW99Z9',
+  'REQ-GDEXJ3',
+  'REQ-4JHRSD',
+  'REQ-XED0WY',
+  'REQ-6BHMK8',
+  'REQ-EDR6KC',
+  'REQ-NSFE14',
+  'REQ-9PAPR3',
+  'REQ-XY15X1',
+  'REQ-AP7V9X',
+  'REQ-00R2P0',
+  'REQ-K9XWSQ',
 ]
 note = 'Microsoft の公式リポジトリ。 Windows API 全体を生成した束縛なので、必要な COM インタフェースは定義上すべて出ている'
 
@@ -1551,7 +1551,7 @@ name = 'coreaudio-rs / coreaudio-sys'
 purpose = 'macOS CoreAudio の Rust 束縛。AUHAL 入力と AudioObjectID へ直接到達する'
 license = 'Apache-2.0 / MIT'
 status = '不適'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'recording',
   'platform',
@@ -1564,34 +1564,34 @@ name = 'pipewire-rs'
 purpose = 'Linux の音声 I/O。PipeWire ノードへ直接接続し node.rate / node.latency を明示指定する'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'recording',
   'platform',
 ]
 supports_requirements = [
-  'TR-EDT-19',
-  'TR-PLT-05',
-  'TR-REC-03',
-  'TR-REC-05',
-  'TR-REC-06',
-  'TR-REC-07',
-  'TR-REC-12',
-  'TR-REC-14',
-  'TR-REC-15',
-  'TR-REC-16',
-  'TR-REC-17',
-  'TR-REC-19',
-  'TR-REC-22',
-  'TR-REC-23',
-  'TR-REC-24',
-  'TR-REC-26',
-  'TR-REC-39',
-  'TR-REC-40',
-  'TR-SYN-03',
-  'TR-SYN-28',
-  'TR-SYN-29',
-  'TR-SYN-35',
+  'REQ-9H710V',
+  'REQ-A9SEAV',
+  'REQ-4GQKKD',
+  'REQ-0MPFZQ',
+  'REQ-9FWDSQ',
+  'REQ-H70YXC',
+  'REQ-8CAXSF',
+  'REQ-XT9T78',
+  'REQ-8MDQTW',
+  'REQ-XBTGR5',
+  'REQ-FW99Z9',
+  'REQ-GDEXJ3',
+  'REQ-4JHRSD',
+  'REQ-XED0WY',
+  'REQ-6BHMK8',
+  'REQ-EDR6KC',
+  'REQ-NSFE14',
+  'REQ-9PAPR3',
+  'REQ-XY15X1',
+  'REQ-AP7V9X',
+  'REQ-00R2P0',
+  'REQ-K9XWSQ',
 ]
 note = 'freedesktop.org の公式リポジトリ（gitlab.freedesktop.org/pipewire/pipewire-rs）。PipeWire が無い環境では ALSA の hw: へ直接接続する経路が別に要る'
 
@@ -1601,15 +1601,15 @@ name = 'objc2 / objc2-av-foundation'
 purpose = 'macOS の AVCaptureDevice マイクモード検知（activeMicrophoneMode / preferredMicrophoneMode）'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'recording',
 ]
 supports_requirements = [
-  'TR-REC-11',
-  'TR-PLT-18',
+  'REQ-6TJV2S',
+  'REQ-86XPJ4',
 ]
-note = 'マイクモード検知（TR-REC-11）とマイク権限（TR-PLT-18）だけに使う。 CoreAudio の HAL は素の C API なので自前束縛（CMP-112）で足りたが、AVCaptureDevice は Objective-C なので同じ手が使えない。[Risk] 個人のリポジトリ（madsmtm）。ただし Tauri が objc2 / objc2-app-kit / objc2-foundation / objc2-web-kit を既に引くので、アプリの依存木は増えない'
+note = 'マイクモード検知（REQ-6TJV2S）とマイク権限（REQ-86XPJ4）だけに使う。 CoreAudio の HAL は素の C API なので自前束縛（CMP-112）で足りたが、AVCaptureDevice は Objective-C なので同じ手が使えない。[Risk] 個人のリポジトリ（madsmtm）。ただし Tauri が objc2 / objc2-app-kit / objc2-foundation / objc2-web-kit を既に引くので、アプリの依存木は増えない'
 
 [[component]]
 id = 'CMP-112'
@@ -1617,16 +1617,16 @@ name = 'CoreAudio HAL の自前束縛'
 purpose = 'macOS のデバイス列挙・永続識別子（DeviceUID）・生死判定。objc2 を通さない'
 license = '自前（KOERU の一部。AGPL-3.0-or-later）'
 status = '採用'
-decided_by = 'DEC-REC-001'
+decided_by = 'DEC-8AYKHJ'
 domains = [
   'recording',
   'platform',
 ]
 supports_requirements = [
-  'TR-REC-03',
-  'TR-REC-04',
+  'REQ-4GQKKD',
+  'REQ-6N8YEM',
 ]
-note = 'Apple の interop で組織がメンテしている crate 族が存在しないため、ここだけ自前で持つ。 AudioObjectGetPropertyData 系は素の C API で、宣言は約100行。AVCaptureDevice（マイクモード検知、TR-REC-11）は Objective-C なので自前では書けず、そこだけ未決'
+note = 'Apple の interop で組織がメンテしている crate 族が存在しないため、ここだけ自前で持つ。 AudioObjectGetPropertyData 系は素の C API で、宣言は約100行。AVCaptureDevice（マイクモード検知、REQ-6TJV2S）は Objective-C なので自前では書けず、そこだけ未決'
 
 [[component]]
 id = 'CMP-113'
@@ -1634,16 +1634,16 @@ name = 'UTAU 互換 resampler の自前実装'
 purpose = 'oto の5値で切り出し、時間伸縮とピッチ変更を行って1音を返す。WORLD の上に建てる'
 license = '自前（KOERU の一部。AGPL-3.0-or-later）'
 status = '採用'
-decided_by = 'DEC-SYN-005'
+decided_by = 'DEC-4T4ESC'
 domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-SYN-05',
-  'TR-SYN-08',
-  'TR-SYN-09',
+  'REQ-BDYV6W',
+  'REQ-BP2GAA',
+  'REQ-4RV2WG',
 ]
-note = 'worldline が OpenUtau のコードで取れないため（DEC-PLT-011）。仕様は TR-SYN-08 が定義済みの引数一式'
+note = 'worldline が OpenUtau のコードで取れないため（DEC-KRY7CZ）。仕様は REQ-BP2GAA が定義済みの引数一式'
 
 [[component]]
 id = 'CMP-114'
@@ -1651,18 +1651,18 @@ name = 'WAV 入出力の自前実装'
 purpose = 'マスター（44100 Hz / 32 bit float）と配布用（44100 Hz / 16 bit / モノラル）の読み書き'
 license = '自前（KOERU の一部。AGPL-3.0-or-later）'
 status = '採用'
-decided_by = 'DEC-SYN-005'
+decided_by = 'DEC-4T4ESC'
 domains = [
   'recording',
   'synth',
   'packaging',
 ]
 supports_requirements = [
-  'TR-REC-01',
-  'TR-REC-02',
-  'TR-PKG-20',
+  'REQ-988SS4',
+  'REQ-GV2THK',
+  'REQ-EN4WFF',
 ]
-note = '`hound` も `dr_wav` も個人のリポジトリ。KOERU が要る形式は TR-REC-01 / TR-REC-02 で固定されており、汎用の読み書きが要らない'
+note = '`hound` も `dr_wav` も個人のリポジトリ。KOERU が要る形式は REQ-988SS4 / REQ-GV2THK で固定されており、汎用の読み書きが要らない'
 
 [[component]]
 id = 'CMP-115'
@@ -1670,12 +1670,12 @@ name = 'cc'
 purpose = '同梱した WORLD の C++ をビルドする'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-SYN-006'
+decided_by = 'DEC-7XBXT1'
 domains = [
   'synth',
 ]
 supports_requirements = [
-  'TR-SYN-06',
+  'REQ-MC94YV',
 ]
 note = 'rust-lang org。ビルド時のみの依存で、配布物には入らない'
 
@@ -1685,24 +1685,24 @@ name = 'diesel / diesel_migrations'
 purpose = 'プロジェクト DB（SQLite）のスキーマ管理とクエリ'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-REC-004'
+decided_by = 'DEC-HJJJT1'
 domains = [
   'recording',
   'reclist',
   'packaging',
 ]
 supports_requirements = [
-  'TR-REC-27',
-  'TR-REC-28',
-  'TR-REC-31',
-  'TR-RCL-18',
-  'TR-RCL-23',
-  'TR-REC-29',
-  'TR-REC-30',
-  'TR-PKG-41',
-  'TR-PKG-42',
+  'REQ-Y3Q5A5',
+  'REQ-SBRJ8T',
+  'REQ-BH5TQ4',
+  'REQ-63528B',
+  'REQ-65FD1C',
+  'REQ-R0V2KM',
+  'REQ-RJ3JMN',
+  'REQ-VMD52F',
+  'REQ-NM3H6P',
 ]
-note = 'diesel-rs は Organization、Apache-2.0。マイグレーションは実行ファイルへ埋め込み、外部ファイルに依存しない（TR-PLT-20）'
+note = 'diesel-rs は Organization、Apache-2.0。マイグレーションは実行ファイルへ埋め込み、外部ファイルに依存しない（REQ-3WGS3C）'
 
 [[component]]
 id = 'CMP-117'
@@ -1710,15 +1710,15 @@ name = 'libsqlite3-sys（bundled）'
 purpose = 'SQLite 本体。同梱してビルドし、OS の libsqlite3 に依存しない'
 license = 'MIT（SQLite 本体は Public Domain）'
 status = '採用'
-decided_by = 'DEC-REC-004'
+decided_by = 'DEC-HJJJT1'
 domains = [
   'recording',
   'packaging',
 ]
 supports_requirements = [
-  'TR-PLT-07',
+  'REQ-4VGVSG',
 ]
-note = 'bundled 機能で SQLite を同梱する。 OS 側の版に依存すると、TR-PLT-20 のオフライン完結と TR-PLT-07 の外部インストール禁止が保てない'
+note = 'bundled 機能で SQLite を同梱する。 OS 側の版に依存すると、REQ-3WGS3C のオフライン完結と REQ-4VGVSG の外部インストール禁止が保てない'
 
 [[component]]
 id = 'CMP-118'
@@ -1726,12 +1726,12 @@ name = 'uuid'
 purpose = 'プロジェクトディレクトリの不変な名前'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-PKG-006'
+decided_by = 'DEC-13QKR2'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-38',
+  'REQ-PNC59S',
 ]
 note = 'uuid-rs は Organization。 v4 のみ使う。既定機能を切って getrandom 経由の生成だけを引く'
 
@@ -1741,13 +1741,13 @@ name = 'sha2（RustCrypto）'
 purpose = '生成した oto.ini と規約本文の内容ハッシュ'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-PKG-006'
+decided_by = 'DEC-13QKR2'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-44',
-  'TR-PKG-48',
+  'REQ-DVG4ZR',
+  'REQ-KDPNQ7',
 ]
 note = 'RustCrypto は Organization。 外部ツールでの編集をハッシュの不一致から検出する経路に使う'
 
@@ -1757,12 +1757,12 @@ name = 'toml_edit'
 purpose = '人間可読な manifest の読み書き'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-PKG-006'
+decided_by = 'DEC-13QKR2'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-38',
+  'REQ-PNC59S',
 ]
 note = 'toml-rs は Organization。 serde を要さず、コメントを保ったまま往復できる。manifest は「人が見て中身が判別できる」ために置くものなので、説明のコメントが消えると意味が薄れる'
 
@@ -1772,16 +1772,16 @@ name = 'zip'
 purpose = 'ライブラリ書き出し（.koerulib）と、配布パッケージ（.zip / .uar）の生成と読み戻し検証'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PKG-006'
+decided_by = 'DEC-13QKR2'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-09',
-  'TR-PKG-26',
-  'TR-PKG-27',
-  'TR-PKG-47',
-  'TR-PKG-52',
+  'REQ-J6VJAN',
+  'REQ-5RFCZX',
+  'REQ-ZB6SK4',
+  'REQ-7HGJNY',
+  'REQ-ZPR57G',
 ]
 note = 'zip-rs は Organization、活発。deflate だけに絞る（bzip2 / lzma / zstd / AES は引かない）。配布 ZIP は UTAU 側が読める必要があるので、圧縮方式を広げる利点がない'
 
@@ -1791,12 +1791,12 @@ name = 'unicode-normalization'
 purpose = 'NFC 正規化。macOS が NFD で返すファイル名を揃える'
 license = 'MIT / Apache-2.0'
 status = '採用'
-decided_by = 'DEC-PLT-013'
+decided_by = 'DEC-GAY6PX'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-48',
+  'REQ-KDPNQ7',
 ]
 note = 'unicode-rs は Organization。 揃えないと、同じ「が」が別の文字列として二重に台帳へ載る'
 
@@ -1806,14 +1806,14 @@ name = 'vgpu（vercel-labs）'
 purpose = '波形・スペクトログラム描画の代替候補'
 license = 'MIT'
 status = '不適'
-decided_by = 'DEC-PLT-014'
+decided_by = 'DEC-EP3G20'
 domains = [
   'platform',
 ]
 note = '''WebGPU 専用。Tauri の WebView では OS ごとに揃わない。
-Linux の WebKitGTK は対応状況が確認できず、TR-PLT-01 が Linux を対象に含めている以上、
+Linux の WebKitGTK は対応状況が確認できず、REQ-AC7FP7 が Linux を対象に含めている以上、
 ここに敷くと Linux で波形が出ない。用途もシェーダ・3D・GPU テンソル寄りで、
-TR-PLT-04 が要る min/max 包絡と STFT テクスチャとは重ならない'''
+REQ-BV92MN が要る min/max 包絡と STFT テクスチャとは重ならない'''
 
 [[component]]
 id = 'CMP-124'
@@ -1821,12 +1821,12 @@ name = 'React / TanStack Start（SPA モード）'
 purpose = 'WebView 側の描画と画面遷移'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PLT-015'
+decided_by = 'DEC-1ASN8V'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-03',
+  'REQ-1HEZ11',
 ]
 note = 'SPA モードで使う。 Tauri の中にサーバは無いので SSR は要らない。起動時に配るのは殻だけで、あとは全部クライアントで組む。出力は `dist/client`'
 
@@ -1836,14 +1836,14 @@ name = 'Tailwind CSS'
 purpose = 'スタイルの記述'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PLT-015'
+decided_by = 'DEC-1ASN8V'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-03',
+  'REQ-1HEZ11',
 ]
-note = '相対単位を既定にするので、文字の拡大と行間の変更で内容が失われにくい（TR-PLT-34）。トークンは @theme に集め、色は役割の名前で引く（DEC-PLT-069）'
+note = '相対単位を既定にするので、文字の拡大と行間の変更で内容が失われにくい（REQ-X4V2MB）。トークンは @theme に集め、色は役割の名前で引く（DEC-W0WJQA）'
 
 [[component]]
 id = 'CMP-126'
@@ -1851,18 +1851,18 @@ name = 'Radix Primitives'
 purpose = 'アクセシビリティを担保する部品'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PLT-015'
+decided_by = 'DEC-1ASN8V'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-26',
-  'TR-PLT-27',
-  'TR-PLT-28',
-  'TR-PLT-29',
+  'REQ-15PZAJ',
+  'REQ-M30C5A',
+  'REQ-5AXVRG',
+  'REQ-E65GR8',
 ]
-note = '''名前・役割・値の公開とフォーカス管理を部品側が持つ（TR-PLT-29）。
-配色は Radix Colors から取らない（DEC-PLT-069）'''
+note = '''名前・役割・値の公開とフォーカス管理を部品側が持つ（REQ-E65GR8）。
+配色は Radix Colors から取らない（DEC-W0WJQA）'''
 
 [[component]]
 id = 'CMP-127'
@@ -1881,11 +1881,11 @@ name = 'valibot'
 purpose = '画面が受け取る値の検査'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PLT-015'
+decided_by = 'DEC-1ASN8V'
 domains = [
   'platform',
 ]
-note = 'UUID として読めない識別子を画面の入口で止める（TR-PLT-23）。奥まで運ぶと「そのプロジェクトが無い」になり、原因が遠くなる'
+note = 'UUID として読めない識別子を画面の入口で止める（REQ-9KCCX1）。奥まで運ぶと「そのプロジェクトが無い」になり、原因が遠くなる'
 
 [[component]]
 id = 'CMP-129'
@@ -1893,16 +1893,16 @@ name = 'bun / vite-plus'
 purpose = 'フロントの依存解決とビルド・検査'
 license = 'MIT / 商用（vite-plus）'
 status = '採用'
-decided_by = 'DEC-PLT-015'
+decided_by = 'DEC-1ASN8V'
 domains = [
   'platform',
 ]
 note = '''開発時のみ。配布物には入らない。 ただし貢献者がビルドするのに要るので、
-AGPL で「Made to be handed on」を原則に置いている以上、入手性は注意して見る（DEC-PLT-015）。
+AGPL で「Made to be handed on」を原則に置いている以上、入手性は注意して見る（DEC-1ASN8V）。
 設定も lock も `crates/koeru-app/ui` の中に閉じる。 モノレポにしない。
 Tauri のコマンドと画面は一体のもので、別のワークスペースに切ると2箇所を行き来することになる。
 範囲が `ui/` に閉じているので、手書きの `docs/` と meta/ を巻き込むこともない。
-Node は使わない。 bun が node を兼ねる（DEC-PLT-060）'''
+Node は使わない。 bun が node を兼ねる（DEC-E9JE7J）'''
 
 [[component]]
 id = 'CMP-130'
@@ -1910,22 +1910,22 @@ name = 'Kaldi（共有ライブラリ、CPU のみ）'
 purpose = 'GMM-HMM の強制アライメント。MFA モデルを読んで Viterbi を回す'
 license = 'Apache-2.0'
 status = '採用'
-decided_by = 'DEC-ALN-008'
+decided_by = 'DEC-5G2CEN'
 domains = [
   'align',
   'platform',
 ]
 supports_requirements = [
-  'TR-ALN-02',
-  'TR-ALN-05',
-  'TR-ALN-06',
-  'TR-ALN-10',
+  'REQ-2B8XSG',
+  'REQ-BD6SHY',
+  'REQ-3VP426',
+  'REQ-D55Z2F',
 ]
 note = '''C++ なので Rust からは C シム経由で呼ぶ（pybind11 で kalpy がやっていることの Rust 版）。
-Apache-2.0 は `deny.toml` の allow に載っており、DEC-PLT-002（AGPL-3.0-or-later）と両立する。
+Apache-2.0 は `deny.toml` の allow に載っており、DEC-07PYTX（AGPL-3.0-or-later）と両立する。
 conda-forge のパッケージは linux-64 で約33MB / osx-arm64 で約28MB（圧縮）だが、
 同梱するのは GMM アライメントに要る部分だけ。 OpenFst（Apache-2.0）を推移的に引く。
-→ EVID-ALN-001'''
+→ EVID-Q7BSV7'''
 
 [[component]]
 id = 'CMP-131'
@@ -1933,12 +1933,12 @@ name = 'Noto Sans JP（可変フォント）'
 purpose = 'UI に同梱する日本語の本文書体。3 OS で顔を揃え、珍しい漢字の音源名でも豆腐を出さない'
 license = 'SIL Open Font License 1.1'
 status = '採用'
-decided_by = 'DEC-PLT-026'
+decided_by = 'DEC-88MWYJ'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-09',
+  'REQ-44SKJZ',
 ]
 
 [[component]]
@@ -1947,7 +1947,7 @@ name = 'cn'
 purpose = '外から入ったクラスと部品のクラスを、後勝ちで畳む'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PLT-030'
+decided_by = 'DEC-AZN4T6'
 domains = [
   'platform',
 ]
@@ -1961,12 +1961,12 @@ name = '@shadcn/lint'
 purpose = 'デザインシステムの規則を機械で見る。部品へ注入してよいクラスを contract で絞る'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PLT-031'
+decided_by = 'DEC-PRV3ME'
 domains = [
   'platform',
 ]
 supports_requirements = [
-  'TR-PLT-31',
+  'REQ-JCWB6W',
 ]
 note = '''開発時のみ。配布物には入らない。 oxlint の JS plugin として走らせる
 ——ESLint 経路は `@typescript-eslint/parser` が TypeScript 7.0 を拒否するので使えない。
@@ -1980,14 +1980,14 @@ name = 'motion（AnimateView）'
 purpose = '画面の入れ替わりの動きを持つ。View Transition の層を、CSS ではなく JS から指す'
 license = 'MIT'
 status = '採用'
-decided_by = 'DEC-PLT-032'
+decided_by = 'DEC-B8NSBS'
 domains = [
   'platform',
 ]
 note = '''入口は `motion/react-animate-view` で、`motion/react` からは出ていない。
 React と React DOM 19.3 以上を要求する。 下げると `AnimateView` が例外を投げ、
 画面が出ない。
-名前を保つ置き方では、渡した値は消える側の層にしか当たらない（`EVID-PLT-003`）。
+名前を保つ置き方では、渡した値は消える側の層にしか当たらない（`EVID-N3K3ZA`）。
 入る側を動かす目的でこれを触らない'''
 
 [[component]]
@@ -1996,12 +1996,12 @@ name = 'image'
 purpose = '音源アイコンの元画像（PNG / JPEG）を読み、100×100 の BMP へ縮める'
 license = 'MIT OR Apache-2.0'
 status = '採用'
-decided_by = 'DEC-PKG-012'
+decided_by = 'DEC-Y97RRD'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-07',
+  'REQ-350GRR',
 ]
 note = '''image-rs は Organization。 default-features を切り、読む側は `png` と `jpeg`、
 書く側は `bmp` だけを引く。gif / tiff / webp / exr / avif は引かない——
@@ -2010,16 +2010,16 @@ note = '''image-rs は Organization。 default-features を切り、読む側は
 [[component]]
 id = 'CMP-136'
 name = 'tauri-plugin-opener'
-purpose = '書き出した配り物を、OS のファイルマネージャで見せる（TR-PKG-45 の到達経路 (1)）'
+purpose = '書き出した配り物を、OS のファイルマネージャで見せる（REQ-KW0AR4 の到達経路 (1)）'
 license = 'MIT OR Apache-2.0'
 status = '採用'
-decided_by = 'DEC-PKG-013'
+decided_by = 'DEC-YD2Y99'
 domains = [
   'packaging',
 ]
 supports_requirements = [
-  'TR-PKG-45',
+  'REQ-KW0AR4',
 ]
 note = '''tauri-apps org。 JS へは口を開けず、Rust の `reveal_item_in_dir` を呼ぶだけにする
 ——画面から任意のパスを開けるようにすると、通常モードにパスを出さないという
-TR-PKG-45 の条件が崩れる。Linux 向けに zbus 系を引くが、macOS / Windows の木には入らない'''
+REQ-KW0AR4 の条件が崩れる。Linux 向けに zbus 系を引くが、macOS / Windows の木には入らない'''

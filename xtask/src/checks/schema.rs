@@ -1,4 +1,4 @@
-//! canonical SDL と operation の検査（`DEC-PLT-035`, `DEC-PLT-040`）。
+//! canonical SDL と operation の検査（`DEC-NWRM7M`, `DEC-4X2A9Q`）。
 //!
 //! `specs/application/`（移したあとは `meta/specs/application/`）だけを読む。 Rust の実装も
 //! 画面も組み立てずに、契約を契約として検査するため。 GraphQL の仕様どおりかは apollo-compiler が見て、ここはその上に
@@ -7,7 +7,7 @@
 //! このファイルの「§」はその文書の節。
 //!
 //! main と PR のあいだの後方互換の差分はここで見ない。 GraphQL Inspector の役目
-//! （`DEC-PLT-040`）。 ここで捕まるのは、見本の operation が使っている欄を消した・
+//! （`DEC-4X2A9Q`）。 ここで捕まるのは、見本の operation が使っている欄を消した・
 //! 型を変えたときに operation の検証が落ちる、という使われ方からの検出だけ。
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,7 +27,7 @@ use crate::diagnostic::{Location, Report};
 use crate::knowledge::{list_of, str_of};
 use crate::repo::{RepoView, spec_dir};
 
-/// 契約のファイルの場所。 `specs/` は `meta/specs/` へ移る（`DEC-PLT-050`）ので、
+/// 契約のファイルの場所。 `specs/` は `meta/specs/` へ移る（`DEC-5S5M91`）ので、
 /// 作業ツリーを見て決める。
 struct Places {
     /// 契約は領域ごとのファイルに分かれていて、この下の `*.graphql` すべてで1つになる。
@@ -51,7 +51,7 @@ impl Places {
 ///
 /// 貸与は閉じれば死に、版は進み、操作の識別子は使い回されうる。 仕事は保持の期間を
 /// 過ぎると消える。 どれも利用者の手で普通に起きることなので、`errors[]` ではなく
-/// 結果として返す（`DEC-PLT-038`）。 これを取る root の欄は、対になる型を結果の union に持つ。
+/// 結果として返す（`DEC-F4THVT`）。 これを取る root の欄は、対になる型を結果の union に持つ。
 ///
 /// 識別子を一般に `ReferenceNotFound` と対にしない。 デバイスが消えたら `DeviceUnavailable`、
 /// 鳴り終えた再生は `PlaybackAlreadyEnded` のように、欄ごとに言い方が違う。
@@ -70,10 +70,10 @@ const STALE: &[(&str, &str)] = &[
 /// host が選んだパスを契約へ流すと、それが何でも読める権限になる。 小文字にして比べる。
 const PATH_SUFFIXES: &[&str] = &["path", "dir", "directory", "folder"];
 
-/// 組み込みの scalar。 識別子の欄にこれを使わない（`DEC-RCL-017`）。
+/// 組み込みの scalar。 識別子の欄にこれを使わない（`DEC-TCD2G5`）。
 const PLAIN_SCALARS: &[&str] = &["String", "Int", "Float", "Boolean"];
 
-/// 組み込みの `ID`。 どの欄にも使わない。 識別子は種類ごとの scalar にする（`DEC-PLT-042`）。
+/// 組み込みの `ID`。 どの欄にも使わない。 識別子は種類ごとの scalar にする（`DEC-XDD1RZ`）。
 /// 1つでも `ID` にすると、別の種類の識別子を渡しても文書の検証が通る。
 const BUILT_IN_ID: &str = "ID";
 
@@ -255,7 +255,7 @@ fn parse_schema(dir: &str, sources: &[(String, String)]) -> Result<Valid<Schema>
 
 /// operation の文書をすべて1つにまとめて検証する。
 ///
-/// fragment は部品の近くに置き、経路が operation に束ねる（`DEC-PLT-037`）。 文書を
+/// fragment は部品の近くに置き、経路が operation に束ねる（`DEC-582HQC`）。 文書を
 /// 1本ずつ検証すると、別の文書の fragment を使ったものが全部落ちる。
 fn parse_documents(
     dir: &str,
@@ -399,7 +399,7 @@ fn is_screaming(s: &str) -> bool {
 ///
 /// 形を揃えるのは、fragment と生成する型の名前がここから機械的に決まるため（§8）。
 /// パスは host の権限を契約へ持ち込む（§12）。 識別子を文字列にすると、エイリアスや
-/// 結合した文字列がそのまま鍵になる（`DEC-RCL-017`）。 組み込みの `ID` は種類を
+/// 結合した文字列がそのまま鍵になる（`DEC-TCD2G5`）。 組み込みの `ID` は種類を
 /// 区別しない（[`BUILT_IN_ID`]）。
 fn lint_names(schema: &Schema, out: &mut Findings) {
     let src = &schema.sources;
@@ -503,8 +503,8 @@ fn ty_location(ty: &ExtendedType) -> Option<SourceSpan> {
 
 /// root の欄は null を返さない。 Subscription は union を返す。
 ///
-/// null の伝播を状態の代わりにしない（`DEC-PLT-038`）。 Subscription が object を
-/// 返すと、貸与が切れた・続きが欠けたを値で言えず、`errors[]` へ落ちる（`DEC-PLT-036`）。
+/// null の伝播を状態の代わりにしない（`DEC-F4THVT`）。 Subscription が object を
+/// 返すと、貸与が切れた・続きが欠けたを値で言えず、`errors[]` へ落ちる（`DEC-RM0QCP`）。
 fn lint_roots(schema: &Schema, out: &mut Findings) {
     let src = &schema.sources;
     for (kind, root) in root_names(schema) {
@@ -542,7 +542,7 @@ fn upper_first(s: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Mutation の形（§6、`DEC-PLT-035`）。
+/// Mutation の形（§6、`DEC-NWRM7M`）。
 ///
 /// `x(input: XInput!): XPayload!` で、payload は `outcome: XOutcome!` の union を持つ。
 /// 確定を伴うものは `operationId` を取り、payload に受領証を持つ。 片方だけだと、

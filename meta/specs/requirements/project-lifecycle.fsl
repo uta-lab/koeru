@@ -4,17 +4,17 @@
 // 収録の入力経路（デバイス・効果・校正）は recording-input が持つ。
 //
 // ASSUME-1: 録音リストの各項目の状態は（未収録 / 採用テイクあり / 全テイク無効）の3値で、
-//           **これが単一の真実。** 完成もカバレッジもここから機械的に決まる（TR-REC-31、TR-PKG-33）。
-// ASSUME-2: テイクは世代として積み、削除も上書きもしない（TR-REC-21）。
+//           **これが単一の真実。** 完成もカバレッジもここから機械的に決まる（REQ-BH5TQ4、REQ-7Z970N）。
+// ASSUME-2: テイクは世代として積み、削除も上書きもしない（REQ-TZ67WK）。
 //           採用テイクは切り替えられるが、過去のテイクは残る。
-//           **例外は本人がサブバンクの枠を消したときだけで、その枠のテイクが消える**（TR-RCL-29）。
+//           **例外は本人がサブバンクの枠を消したときだけで、その枠のテイクが消える**（REQ-H6WX9Q）。
 // ASSUME-3: 項目数とテイク数は検証用に小さい有限値へ閉じる（表現上の仮定）。
 //           容量閾値を超えたときの削除候補の提示は、自動削除ではないので状態を変えない。
 // ASSUME-4: 検証範囲ではクラッシュを有限回に閉じる（表現上の仮定）。
-// ASSUME-5: クラッシュは、進行中のテイクを失うか、**復旧候補を1つ残すか**のどちらか（TR-REC-28）。
+// ASSUME-5: クラッシュは、進行中のテイクを失うか、**復旧候補を1つ残すか**のどちらか（REQ-SBRJ8T）。
 //           どちらになるかは書き込みがどこまで進んでいたかで決まるが、それは設計層の話。
-//           **要求層が言うのは「復旧候補は本人が選ぶまで消えない」まで**（TR-REC-31）。
-// ASSUME-6: 項目はサブバンクの枠に属し、枠は作ったあとに足せて、消せる（TR-RCL-28、TR-RCL-29）。
+//           **要求層が言うのは「復旧候補は本人が選ぶまで消えない」まで**（REQ-BH5TQ4）。
+// ASSUME-6: 項目はサブバンクの枠に属し、枠は作ったあとに足せて、消せる（REQ-TWR4K4、REQ-H6WX9Q）。
 //           ここでは1項目を1枠として扱い、`present` で枠が音源にあるかを持つ。
 //           1つの枠の項目が束になって足され、消えることは設計層の話で、要求層は言わない。
 // ASSUME-7: 枠を消す回数は検証用に小さい有限値へ閉じる（表現上の仮定）。
@@ -62,7 +62,7 @@ requirements KoeruProjectLifecycle {
     (exists i: ListItem { present[i] })
     and forall i: ListItem { present[i] => item[i] == Adopted }
 
-  @requirement("REQ-REC-001", "録音を開始すると、確定するまで進行中の項目が1つある")
+  @requirement("OBL-MXJ8BB", "録音を開始すると、確定するまで進行中の項目が1つある")
   fair action start_take(i: ListItem) {
     requires recording == none
     requires present[i]
@@ -71,7 +71,7 @@ requirements KoeruProjectLifecycle {
     recording = some(i)
   }
 
-  @requirement("REQ-REC-002", "取りこぼしのないテイクは世代として積まれ、その項目の採用テイクになる")
+  @requirement("OBL-GR7AME", "取りこぼしのないテイクは世代として積まれ、その項目の採用テイクになる")
   fair action finalize_valid_take() {
     requires recording is some(i)
     recording = none
@@ -79,7 +79,7 @@ requirements KoeruProjectLifecycle {
     item[i] = Adopted
   }
 
-  @requirement("REQ-REC-003", "取りこぼしを検出したテイクは無効として保存し、採用テイクにしない")
+  @requirement("OBL-FFEJF4", "取りこぼしを検出したテイクは無効として保存し、採用テイクにしない")
   action discard_invalid_take() {
     requires recording is some(i)
     recording = none
@@ -87,7 +87,7 @@ requirements KoeruProjectLifecycle {
     item[i] = if takes[i] > 0 then Adopted else AllInvalid
   }
 
-  @requirement("REQ-REC-005", "録り直しても過去のテイクは残り、採用をいつでも戻せる")
+  @requirement("OBL-4QY0YN", "録り直しても過去のテイクは残り、採用をいつでも戻せる")
   action readopt_earlier_take(i: ListItem) {
     requires recording == none
     requires present[i]
@@ -95,14 +95,14 @@ requirements KoeruProjectLifecycle {
     item[i] = Adopted
   }
 
-  @requirement("REQ-PKG-001", "完成した音源は配布 ZIP として書き出せる。書き出しは項目の状態を変えない")
+  @requirement("OBL-N9EXF1", "完成した音源は配布 ZIP として書き出せる。書き出しは項目の状態を変えない")
   action export_zip() {
     requires complete()
     requires recording == none
     handoff = Exported
   }
 
-  @requirement("REQ-PKG-002", "完成後も録り足せる。無効テイクを積んでも採用は外れない")
+  @requirement("OBL-0VD2KC", "完成後も録り足せる。無効テイクを積んでも採用は外れない")
   action record_more_after_complete(i: ListItem) {
     requires complete()
     requires recording == none
@@ -111,7 +111,7 @@ requirements KoeruProjectLifecycle {
     invalid[i] = invalid[i] + 1
   }
 
-  @requirement("REQ-REC-004", "異常終了で失われるのは進行中のテイクだけで、確定済みは残る")
+  @requirement("OBL-WNE3D7", "異常終了で失われるのは進行中のテイクだけで、確定済みは残る")
   action crash_losing_take() {
     requires recording != none
     requires crashes < MAX_CRASHES
@@ -119,7 +119,7 @@ requirements KoeruProjectLifecycle {
     crashes = crashes + 1
   }
 
-  @requirement("REQ-REC-006", "確定まで進んでいたテイクは、クラッシュしても復旧候補として残る")
+  @requirement("OBL-1Z8DAG", "確定まで進んでいたテイクは、クラッシュしても復旧候補として残る")
   action crash_leaving_recoverable() {
     requires recording is some(i)
     requires crashes < MAX_CRASHES
@@ -128,7 +128,7 @@ requirements KoeruProjectLifecycle {
     crashes = crashes + 1
   }
 
-  @requirement("REQ-REC-007", "復旧候補は本人が採ることができる")
+  @requirement("OBL-QS42WG", "復旧候補は本人が採ることができる")
   action recover_take(i: ListItem) {
     requires recording == none
     requires present[i]
@@ -139,7 +139,7 @@ requirements KoeruProjectLifecycle {
     item[i] = Adopted
   }
 
-  @requirement("REQ-REC-007", "復旧候補は本人が捨てることができる")
+  @requirement("OBL-QS42WG", "復旧候補は本人が捨てることができる")
   action discard_recoverable(i: ListItem) {
     requires recording == none
     requires recoverable[i] > 0
@@ -147,15 +147,15 @@ requirements KoeruProjectLifecycle {
     discarded[i] = discarded[i] + 1
   }
 
-  @requirement("REQ-RCL-101", "作ったあとでも、サブバンクの枠を足せる。足した枠は未収録から始まる")
+  @requirement("OBL-80E8VY", "作ったあとでも、サブバンクの枠を足せる。足した枠は未収録から始まる")
   action add_subbank(i: ListItem) {
     requires not present[i]
     present[i] = true
   }
 
-  // 復旧候補が残っている枠は消せない。 先に採るか捨てる（REQ-REC-007）。
+  // 復旧候補が残っている枠は消せない。 先に採るか捨てる（OBL-QS42WG）。
   // 消したことを復旧候補の「捨てた」に数えると、本人が選んでいない候補が消える。
-  @requirement("REQ-RCL-102", "本人はサブバンクの枠を消せる。消すと、その枠のテイクも消える")
+  @requirement("OBL-NH6355", "本人はサブバンクの枠を消せる。消すと、その枠のテイクも消える")
   action remove_subbank(i: ListItem) {
     requires recording == none
     requires present[i]
@@ -175,60 +175,60 @@ requirements KoeruProjectLifecycle {
     }
   }
 
-  @requirement("INV-PKG-001", "完成は項目の状態だけで決まり、書き出し履歴を一切参照しない")
+  @requirement("INV-Y8VPSX", "完成は項目の状態だけで決まり、書き出し履歴を一切参照しない")
   invariant CompletionIgnoresHandoff {
     complete() => forall i: ListItem { present[i] => item[i] == Adopted }
   }
 
-  @requirement("INV-RCL-103", "録っている項目の枠は、音源にある")
+  @requirement("INV-NDE29M", "録っている項目の枠は、音源にある")
   invariant RecordingIsPresent {
     forall i: ListItem { recording == some(i) => present[i] }
   }
 
-  @requirement("INV-RCL-101", "音源に無い枠の項目は、テイクも無効テイクも復旧候補も持たない")
+  @requirement("INV-28KFTC", "音源に無い枠の項目は、テイクも無効テイクも復旧候補も持たない")
   invariant AbsentHasNothing {
     forall i: ListItem {
       (not present[i]) => (item[i] == Unrecorded and takes[i] == 0 and invalid[i] == 0 and recoverable[i] == 0)
     }
   }
 
-  @requirement("INV-REC-001", "採用テイクを持つ項目は、確定したテイクを1件以上持つ")
+  @requirement("INV-N3S2C2", "採用テイクを持つ項目は、確定したテイクを1件以上持つ")
   invariant AdoptedImpliesTake {
     forall i: ListItem { item[i] == Adopted => takes[i] > 0 }
   }
 
-  @requirement("INV-REC-002", "全テイク無効の項目は、確定したテイクを持たない")
+  @requirement("INV-7C5NN9", "全テイク無効の項目は、確定したテイクを持たない")
   invariant AllInvalidHasNoTake {
     forall i: ListItem { item[i] == AllInvalid => takes[i] == 0 }
   }
 
-  @requirement("INV-REC-003", "未収録の項目は、確定したテイクも無効テイクも持たない")
+  @requirement("INV-WG3KGK", "未収録の項目は、確定したテイクも無効テイクも持たない")
   invariant UnrecordedHasNothing {
     forall i: ListItem { item[i] == Unrecorded => (takes[i] == 0 and invalid[i] == 0) }
   }
 
-  @requirement("INV-REC-005", "確定したテイクが減るのは、本人がその枠を消したときだけ")
+  @requirement("INV-VD5RB4", "確定したテイクが減るのは、本人がその枠を消したときだけ")
   trans TakesAreNeverLost {
     forall i: ListItem { takes[i] >= old(takes[i]) or removed[i] > old(removed[i]) }
   }
 
-  @requirement("INV-RCL-102", "枠を消しても、ほかの枠のテイクは減らない")
+  @requirement("INV-SS117D", "枠を消しても、ほかの枠のテイクは減らない")
   trans RemovalTouchesOnlyItsSubbank {
     forall i: ListItem { removed[i] == old(removed[i]) => takes[i] >= old(takes[i]) }
   }
 
-  @requirement("INV-PKG-002", "書き出せるのは完成しているときだけ")
+  @requirement("INV-5SWMDT", "書き出せるのは完成しているときだけ")
   trans ExportOnlyWhenComplete {
     (handoff != old(handoff)) => complete()
   }
 
-  @requirement("REQ-PKG-001", "書き出しは項目の状態を変えない")
+  @requirement("OBL-N9EXF1", "書き出しは項目の状態を変えない")
   trans ExportDoesNotChangeItems {
     (handoff != old(handoff)) => forall i: ListItem { item[i] == old(item[i]) }
   }
 
-  @requirement("REQ-REC-004", "異常終了でも、確定したテイクの数は減らない")
-  @requirement("REQ-REC-007", "復旧候補が消えるのは、本人が採ったか捨てたときだけ")
+  @requirement("OBL-WNE3D7", "異常終了でも、確定したテイクの数は減らない")
+  @requirement("OBL-QS42WG", "復旧候補が消えるのは、本人が採ったか捨てたときだけ")
   trans RecoverableNeverVanishesOnItsOwn {
     forall i: ListItem {
       recoverable[i] >= old(recoverable[i])
@@ -246,39 +246,39 @@ requirements KoeruProjectLifecycle {
     (crashes != old(crashes)) => forall i: ListItem { takes[i] == old(takes[i]) }
   }
 
-  @requirement("REQ-VIS-001", "公開操作なしに完成状態へ到達できる")
+  @requirement("OBL-VP6TRC", "公開操作なしに完成状態へ到達できる")
   reachable CompleteWhileUnpublished {
     complete() and handoff == NotExported
   }
 
-  @requirement("REQ-SYN-001", "すべての項目が揃う前でも、採用テイクを持つ項目が現れる")
+  @requirement("OBL-B9KNX0", "すべての項目が揃う前でも、採用テイクを持つ項目が現れる")
   reachable PartiallyRecorded {
     (exists i: ListItem { item[i] == Adopted }) and not complete()
   }
 
-  @requirement("REQ-REC-003", "全テイク無効の項目が生じうる")
+  @requirement("OBL-FFEJF4", "全テイク無効の項目が生じうる")
   reachable ItemCanBeAllInvalid {
     exists i: ListItem { item[i] == AllInvalid }
   }
 
-  @requirement("REQ-RCL-101", "書き出したあとに枠を足すと未完成に戻り、手渡しの状態は残る")
+  @requirement("OBL-80E8VY", "書き出したあとに枠を足すと未完成に戻り、手渡しの状態は残る")
   reachable SubbankAddedAfterExport {
     handoff == Exported and not complete()
   }
 
-  @requirement("REQ-RCL-102", "枠を消して足し直すと、また録れる")
+  @requirement("OBL-NH6355", "枠を消して足し直すと、また録れる")
   reachable RecordedAgainAfterRemoval {
     exists i: ListItem { removed[i] > 0 and takes[i] > 0 }
   }
 
-  forbidden FB-PKG-001 "完成していない音源は書き出せない" {
+  forbidden FB-JJDM6F "完成していない音源は書き出せない" {
     start_take(0)
     finalize_valid_take()
     export_zip()
     expect rejected
   }
 
-  forbidden FB-REC-001 "無効テイクだけでは完成に到達しない" {
+  forbidden FB-E30Q5E "無効テイクだけでは完成に到達しない" {
     start_take(0)
     discard_invalid_take()
     start_take(1)
@@ -287,7 +287,7 @@ requirements KoeruProjectLifecycle {
     expect rejected
   }
 
-  forbidden FB-RCL-101 "枠をすべて消した音源は書き出せない" {
+  forbidden FB-WAAFR6 "枠をすべて消した音源は書き出せない" {
     remove_subbank(0)
     remove_subbank(1)
     export_zip()

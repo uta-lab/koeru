@@ -4,10 +4,10 @@
 // 利用計測は telemetry-consent が持つ。ここで扱うのは
 // 「何を満たせば書き出してよいか、失敗したら何を残さないか」。
 //
-// ASSUME-1: 書き出し前検証の項目（TR-PKG-49 の約20条件）は、通ったか通らないかの
+// ASSUME-1: 書き出し前検証の項目（REQ-PE3VX3 の約20条件）は、通ったか通らないかの
 //           1つの述語に畳む。個々の条件は算法で、meta/knowledge/requirements が持つ。
 // ASSUME-2: 方式数は検証用に3へ閉じる（表現上の仮定）。
-// ASSUME-3: エイリアスの一意性（TR-PKG-19）は、衝突が無いという述語に畳む。
+// ASSUME-3: エイリアスの一意性（REQ-NG55S8）は、衝突が無いという述語に畳む。
 //
 // **方式の上下関係のグラフは method-downgrade.fsl が持つ。** 関心が別で、
 // どちらも小さく保てる。
@@ -40,34 +40,34 @@ requirements KoeruPackagingExport {
     destructive_ops = 0
   }
 
-  @requirement("REQ-PKG-102", "対象方式のエイリアス表を素材が100%被覆できたときだけ、書き出せる状態になる")
+  @requirement("OBL-DR0VW6", "対象方式のエイリアス表を素材が100%被覆できたときだけ、書き出せる状態になる")
   fair action coverage_becomes_complete(m: Method) {
     requires not covered[m]
     covered[m] = true
   }
 
-  @requirement("REQ-PKG-103", "エイリアスが音源全体で衝突していたら、書き出し前検証は通らない")
+  @requirement("OBL-FTE7BT", "エイリアスが音源全体で衝突していたら、書き出し前検証は通らない")
   action alias_collision_found() {
     requires alias_unique
     alias_unique = false
     validated = false
   }
 
-  @requirement("REQ-PKG-104", "書き出し前に全件検査し、1件でも該当すれば書き出しを実行しない")
+  @requirement("OBL-7SQXD3", "書き出し前に全件検査し、1件でも該当すれば書き出しを実行しない")
   fair action validate() {
     requires alias_unique
     requires not validated
     validated = true
   }
 
-  @requirement("REQ-PKG-104", "検証で違反が見つかれば、書き出せる状態から外れる")
+  @requirement("OBL-7SQXD3", "検証で違反が見つかれば、書き出せる状態から外れる")
   action validation_failed() {
     requires validated
     requires zip == NoZip
     validated = false
   }
 
-  @requirement("REQ-PKG-105", "検証を通り、被覆できている方式だけを ZIP にする")
+  @requirement("OBL-7ZW7JC", "検証を通り、被覆できている方式だけを ZIP にする")
   fair action build_zip(m: Method) {
     requires validated
     requires covered[m]
@@ -76,7 +76,7 @@ requirements KoeruPackagingExport {
     zip = Built
   }
 
-  @requirement("REQ-PKG-106", "生成した ZIP を読み戻して検証する")
+  @requirement("OBL-1MTJD6", "生成した ZIP を読み戻して検証する")
   fair action verify_zip(m: Method) {
     requires zip == Built
     requires covered[m]
@@ -84,19 +84,19 @@ requirements KoeruPackagingExport {
     exported[m] = true
   }
 
-  @requirement("REQ-PKG-106", "読み戻し検証に失敗したら、書き出しを失敗として扱い ZIP を残さない")
+  @requirement("OBL-1MTJD6", "読み戻し検証に失敗したら、書き出しを失敗として扱い ZIP を残さない")
   action zip_verification_failed() {
     requires zip == Built
     zip = NoZip
   }
 
-  @requirement("REQ-PKG-105", "下位方式のパッケージは、独立した音源ルート・独立した ZIP として作る")
+  @requirement("OBL-7ZW7JC", "下位方式のパッケージは、独立した音源ルート・独立した ZIP として作る")
   action finish_export() {
     requires zip == Verified
     zip = NoZip
   }
 
-  @requirement("REQ-PKG-107", "破壊的な操作の直前に自動スナップショットを取る")
+  @requirement("OBL-81SX01", "破壊的な操作の直前に自動スナップショットを取る")
   action destructive_operation() {
     requires zip == NoZip
     requires snapshots < MAX_SNAPSHOTS
@@ -110,47 +110,47 @@ requirements KoeruPackagingExport {
     snapshots <= MAX_SNAPSHOTS
   }
 
-  @requirement("INV-PKG-107", "破壊的な操作の数と、取ったスナップショットの数は一致する")
+  @requirement("INV-6E1ZNQ", "破壊的な操作の数と、取ったスナップショットの数は一致する")
   invariant DestructiveMatchesSnapshots {
     destructive_ops == snapshots
   }
 
-  @requirement("INV-PKG-102", "書き出せたのは、被覆できている方式だけ")
+  @requirement("INV-GN3Q8A", "書き出せたのは、被覆できている方式だけ")
   invariant ExportedImpliesCovered {
     forall m: Method { exported[m] => covered[m] }
   }
 
-  @requirement("INV-PKG-103", "読み戻し検証を通っていない ZIP は残らない")
+  @requirement("INV-A8G31S", "読み戻し検証を通っていない ZIP は残らない")
   invariant NoUnverifiedZipLeft {
     (zip == Verified) => exists m: Method { exported[m] }
   }
 
-  @requirement("INV-PKG-104", "エイリアスが衝突している間は、書き出せる状態にならない")
+  @requirement("INV-QZ25SQ", "エイリアスが衝突している間は、書き出せる状態にならない")
   invariant NoValidationWithCollision {
     validated => alias_unique
   }
 
-  @requirement("REQ-PKG-107", "破壊的な操作は、必ずスナップショットを1つ増やす")
+  @requirement("OBL-81SX01", "破壊的な操作は、必ずスナップショットを1つ増やす")
   trans DestructiveTakesSnapshot {
     (destructive_ops != old(destructive_ops)) => snapshots > old(snapshots)
   }
 
-  @requirement("REQ-PKG-104", "破壊的な操作のあとは、検証をやり直す")
+  @requirement("OBL-7SQXD3", "破壊的な操作のあとは、検証をやり直す")
   trans DestructiveInvalidatesValidation {
     (destructive_ops != old(destructive_ops)) => not validated
   }
 
-  @requirement("REQ-PKG-105", "被覆できている方式を書き出せる")
+  @requirement("OBL-7ZW7JC", "被覆できている方式を書き出せる")
   reachable CanExport {
     exists m: Method { exported[m] }
   }
 
-  @requirement("REQ-PKG-106", "読み戻し検証に失敗して ZIP を残さない経路が存在する")
+  @requirement("OBL-1MTJD6", "読み戻し検証に失敗して ZIP を残さない経路が存在する")
   reachable ZipDiscardedOnFailure {
     zip == NoZip and validated and exists m: Method { covered[m] and not exported[m] }
   }
 
-  acceptance AC-PKG-101 "被覆できた方式を、検証して書き出し、読み戻して確かめる" {
+  acceptance ACC-33TBZB "被覆できた方式を、検証して書き出し、読み戻して確かめる" {
     coverage_becomes_complete(0)
     validate()
     build_zip(0)
@@ -158,26 +158,26 @@ requirements KoeruPackagingExport {
     expect exported[0] and zip == Verified
   }
 
-  acceptance AC-PKG-102 "破壊的な操作はスナップショットを取り、検証をやり直させる" {
+  acceptance ACC-7Y4RH3 "破壊的な操作はスナップショットを取り、検証をやり直させる" {
     coverage_becomes_complete(0)
     validate()
     destructive_operation()
     expect snapshots == 1 and not validated
   }
 
-  forbidden FB-PKG-101 "被覆できていない方式は書き出せない" {
+  forbidden FB-THR4MM "被覆できていない方式は書き出せない" {
     validate()
     build_zip(0)
     expect rejected
   }
 
-  forbidden FB-PKG-102 "検証を通らないまま書き出せない" {
+  forbidden FB-J6NJV7 "検証を通らないまま書き出せない" {
     coverage_becomes_complete(0)
     build_zip(0)
     expect rejected
   }
 
-  forbidden FB-PKG-103 "エイリアスが衝突している間は検証を通せない" {
+  forbidden FB-P7SDVA "エイリアスが衝突している間は検証を通せない" {
     alias_collision_found()
     validate()
     expect rejected

@@ -1,6 +1,6 @@
 # 配布。 配布に出す値を読み書きし、書き出しの計画を作ってから確定する。
 #
-# 画像の中身は選んだときだけ運ぶ。 在り処は返らない（`TR-PKG-45`）。
+# 画像の中身は選んだときだけ運ぶ。 在り処は返らない（`REQ-KW0AR4`）。
 
 query DistributionOverview($lease: ProjectLease!) {
   project(lease: $lease) {

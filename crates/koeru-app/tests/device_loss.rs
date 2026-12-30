@@ -1,11 +1,11 @@
-//! デバイス消失時の破棄と、同一デバイス復帰の検知（`TR-REC-04`, `REQ-REC-109`, `DEC-REC-011`）。
+//! デバイス消失時の破棄と、同一デバイス復帰の検知（`REQ-6N8YEM`, `OBL-EJS1H4`, `DEC-7E2BE7`）。
 //!
 //! 実機のマイクは使わない。 `test-hooks` の入口で選択済みデバイスと収録中の
 //! 予定を直接作り、`Studio::check_device` を呼ぶ——生死の答えだけを差し込み、
 //! そこから先の判断（`device_transition` 以降）は本番と共通の経路を通す。
 //!
 //! `Studio::open` は MFA のモデルを読むので、書いていない OS 向けの組み立て
-//! （`koeru_force_unsupported_backend`）では設計どおり失敗する（`DEC-ALN-016`）。
+//! （`koeru_force_unsupported_backend`）では設計どおり失敗する（`DEC-281C1R`）。
 //! ほかの実機ハーネス（`tests/vertical_slice.rs`）と同じくモジュールごと外す。
 
 // 実機ハーネス（抜き差しの1本）が人向けの出力を使う。 手順を画面に出す必要が
@@ -124,7 +124,7 @@ fn 同じ識別子が戻ると再オープンを試みるが失敗しても選�
         "実機が無いので再オープンは失敗する。ここではそれ自体を確かめる"
     );
 
-    // **再オープンに失敗しても選択と `Lost` を手放さない**（`REQ-REC-109`）。
+    // **再オープンに失敗しても選択と `Lost` を手放さない**（`OBL-EJS1H4`）。
     // `same_device_returned` は `mac::open` が成功するまで呼ばない
     // （`Studio::open_armed_stream` の doc）ので、ここで巻き戻る先が無い。
     assert_eq!(

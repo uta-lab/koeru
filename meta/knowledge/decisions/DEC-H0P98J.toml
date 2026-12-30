@@ -1,0 +1,17 @@
+schema = 'decision'
+id = 'DEC-H0P98J'
+title = '完成状態と手渡し状態を直交させる'
+constraint_label = '完成'
+constraint = '非公開のまま完成できる状態を正規の完成形として残す'
+status = 'accepted'
+owner = 'dino3616'
+options = ["完成に公開を含める", "完成と手渡しを直交させる"]
+selected = '完成と手渡しを直交させる'
+rationale = """
+ビジョンの「非公開のまま完成できる状態を、正規の完成形として残す」を、状態として担保する。
+coverage_state は録音カバレッジから機械的に決まり、handoff_state は書き出し履歴から決まる。
+完成判定は coverage_state のみを参照する。
+"""
+review_triggers = ["完成の定義（必須エイリアス100%被覆）が方式ごとに割れたとき"]
+affects_requirements = ["REQ-7Z970N", "REQ-993MGY"]
+affects_fsl = ["INV-Y8VPSX", "INV-5SWMDT", "OBL-VP6TRC", "OBL-N9EXF1", "OBL-0VD2KC"]

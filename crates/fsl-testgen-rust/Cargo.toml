@@ -6,7 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "fsl-testgen の Rust 用の生成先と、生成した試験・fslc drive が使う実行時の契約（DEC-PLT-066）"
+description = "fsl-testgen の Rust 用の生成先と、生成した試験・fslc drive が使う実行時の契約（DEC-3Q4MW2）"
 
 [lints]
 workspace = true

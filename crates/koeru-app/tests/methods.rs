@@ -1,8 +1,8 @@
-//! 方式プリセットを選んでプロジェクトを作る（`TR-RCL-01`, `TR-REC-36`, `TR-RCL-26`）。
+//! 方式プリセットを選んでプロジェクトを作る（`REQ-QSVF0D`, `REQ-8KSMYN`, `REQ-M5YW6F`）。
 //!
 //! 音を鳴らさない。 ただし MFA を組んでいない OS では走らない（下の `cfg`）。
 
-// MFA を組んでいない OS では KOERU が起動しない（`DEC-ALN-016`）。
+// MFA を組んでいない OS では KOERU が起動しない（`DEC-281C1R`）。
 // `Studio::open` が設計どおり失敗するので、ここは走らせない——
 // その契約そのものは `align.rs` の単体試験が見ている。
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
@@ -26,7 +26,7 @@ fn studio(tag: &str) -> (Studio, std::path::PathBuf) {
     (s, root)
 }
 
-/// 既定は単独音のまま（`TR-RCL-01`）。
+/// 既定は単独音のまま（`REQ-QSVF0D`）。
 #[test]
 fn 既定は単独音() {
     let (mut s, _root) = studio("default");
@@ -37,11 +37,11 @@ fn 既定は単独音() {
     assert_eq!(
         m.inventory_version,
         Some(koeru_core::inventory::INVENTORY_VERSION),
-        "作成時の版を記録する（`TR-RCL-02`）"
+        "作成時の版を記録する（`REQ-MGBR8R`）"
     );
 }
 
-/// 連続音を選ぶと、台帳がエイリアスで被覆を持つ（`TR-PKG-22`）。
+/// 連続音を選ぶと、台帳がエイリアスで被覆を持つ（`REQ-ZR7EKJ`）。
 #[test]
 fn 連続音のプロジェクトが作れる() {
     let (mut s, _root) = studio("seq");
@@ -51,16 +51,16 @@ fn 連続音のプロジェクトが作れる() {
     s.open_project(id).expect("開ける");
     let mut l = Ledger::open(s.project_dir().expect("開いている").db_path()).expect("開ける");
     assert_eq!(l.recording_tones().expect("引ける").len(), 1);
-    // 語頭 CV が台帳に入っている（`TR-RCL-21`）。
+    // 語頭 CV が台帳に入っている（`REQ-KCSH19`）。
     let aliases = l.all_aliases().expect("引ける");
     assert!(aliases.contains("- あ"), "語頭 CV がある");
     assert!(aliases.contains("a か"), "VCV がある");
 }
 
-/// 多音階は音高ごとにディレクトリと行集合を持つ（`TR-REC-36`, `TR-RCL-26`）。
+/// 多音階は音高ごとにディレクトリと行集合を持つ（`REQ-8KSMYN`, `REQ-M5YW6F`）。
 ///
-/// **音高は方式とは別に選ぶ**（`TR-RCL-01`）。 ここで渡しているのは
-/// `TR-RCL-06` の推奨値だが、本数も音高も本人が決められる。
+/// **音高は方式とは別に選ぶ**（`REQ-QSVF0D`）。 ここで渡しているのは
+/// `REQ-4RW96S` の推奨値だが、本数も音高も本人が決められる。
 #[test]
 fn 多音階は音高ごとに分かれる() {
     let (mut s, _root) = studio("multi");
@@ -75,7 +75,7 @@ fn 多音階は音高ごとに分かれる() {
         koeru_core::project::Method::MultiPitchSequential
     );
 
-    // 音高ごとのサブディレクトリ。名前は ASCII の英語音名（`TR-REC-36`）。
+    // 音高ごとのサブディレクトリ。名前は ASCII の英語音名（`REQ-8KSMYN`）。
     for name in ["G3", "D4", "A4"] {
         let d = dir.audio_dir().join(name);
         assert!(d.is_dir(), "{name} のディレクトリが無い");
@@ -95,7 +95,7 @@ fn 多音階は音高ごとに分かれる() {
     );
 }
 
-/// 多音階の提示順は台帳の行 ID で、低い音高から並ぶ（`TR-SYN-19`, `TR-RCL-26`）。
+/// 多音階の提示順は台帳の行 ID で、低い音高から並ぶ（`REQ-H7KYYF`, `REQ-M5YW6F`）。
 ///
 /// 素の行 ID で返していた。 台帳の `s001@G3` と一致せず、録る順が常に
 /// 正準順へ落ちていた。
@@ -138,7 +138,7 @@ fn 知らないプリセットは断る() {
     assert_eq!(e.code, "preset.unknown");
 }
 
-/// 本数も音高も本人が決める（`TR-RCL-01`）。間隔で咎めない。
+/// 本数も音高も本人が決める（`REQ-QSVF0D`）。間隔で咎めない。
 #[test]
 fn 収録音高は本人が決める() {
     let (mut s, _root) = studio("tones");
@@ -151,7 +151,7 @@ fn 収録音高は本人が決める() {
     assert_eq!(l.recording_tones().expect("引ける"), [60, 62]);
 }
 
-/// 鳴らせない音高は断る。`prefix.map` が覆うのは C-1〜G9（`DEC-RCL-019`）。
+/// 鳴らせない音高は断る。`prefix.map` が覆うのは C-1〜G9（`DEC-Q5WJYJ`）。
 #[test]
 fn 鳴らせない音高は断る() {
     let (mut s, _root) = studio("badtones");
@@ -175,10 +175,10 @@ fn 鳴らせない音高は断る() {
     );
 }
 
-/// 多音階の配布物は、音高ごとに区画と oto.ini を分ける（`TR-ALN-22`, `TR-PKG-04`）。
+/// 多音階の配布物は、音高ごとに区画と oto.ini を分ける（`REQ-7PAXA8`, `REQ-49912V`）。
 ///
 /// **1区画にまとめると、フォルダ間でエイリアスが衝突する。** 3音高の「か」が
-/// 同じ名前で3つ並び、`TR-PKG-19` の一意性を割る。
+/// 同じ名前で3つ並び、`REQ-NG55S8` の一意性を割る。
 #[test]
 fn 多音階は音高ごとに区画を分ける() {
     use koeru_package::bank::{Character, Readme, Subbank, VoiceBank};
@@ -214,7 +214,7 @@ fn 多音階は音高ごとに区画を分ける() {
         rules: koeru_core::presamp::Rules::builtin(koeru_core::inventory::UnitSet::Core),
     };
 
-    // サフィックスは音階名。 一括で付く（`TR-ALN-22`）。
+    // サフィックスは音階名。 一括で付く（`REQ-7PAXA8`）。
     assert_eq!(
         bank.subbanks
             .iter()
@@ -222,13 +222,13 @@ fn 多音階は音高ごとに区画を分ける() {
             .collect::<Vec<_>>(),
         ["G3", "D4", "A4"]
     );
-    // フォルダ名は ASCII の英語音名（`TR-REC-36`）。
+    // フォルダ名は ASCII の英語音名（`REQ-8KSMYN`）。
     for s in &bank.subbanks {
         let f = s.folder.as_deref().expect("多音階はフォルダを持つ");
         assert!(f.is_ascii(), "{f}");
     }
 
-    // prefix.map は 128 行で、収録音高から floor 割り当てで作る（`TR-RCL-06`）。
+    // prefix.map は 128 行で、収録音高から floor 割り当てで作る（`REQ-4RW96S`）。
     let map = character::prefix_map(&bank).expect("多音階なら出る");
     assert_eq!(map.lines().count(), 128);
     assert!(map.lines().next().is_some_and(|l| l.ends_with("G3")));
@@ -241,7 +241,7 @@ fn 多音階は音高ごとに区画を分ける() {
     );
 }
 
-/// 書き出す `oto.ini` の綴りは、その方式のもの（`TR-SYN-12`, `TR-RCL-18`）。
+/// 書き出す `oto.ini` の綴りは、その方式のもの（`REQ-AQPB3Q`, `REQ-63528B`）。
 ///
 /// **仮名をそのまま並べていた。** 連続音を選んでも配られる `oto.ini` は
 /// 単独音のもので、受け取った側は `a か` を1つも引けなかった。
@@ -270,7 +270,7 @@ fn 連続音の書き出しは文脈つきの綴りになる() {
     );
 }
 
-/// CVVC は CV・VC・語尾の3種を書き出す（`TR-RCL-05`）。
+/// CVVC は CV・VC・語尾の3種を書き出す（`REQ-2THZ3S`）。
 ///
 /// **CV しか作っていなかった。** 渡りも語尾も `oto.ini` に入らないので、
 /// CVVC を選んだ意味が無くなる。
@@ -299,7 +299,7 @@ fn cvvc_の書き出しは渡りと語尾を持つ() {
     );
 }
 
-/// 作るときに選んだ `presamp.ini` が綴りを決める（`TR-SYN-36`, `DEC-SYN-013`）。
+/// 作るときに選んだ `presamp.ini` が綴りを決める（`REQ-7JKQW6`, `DEC-99N2X1`）。
 ///
 /// **作ったあとで置かせていた。** 台帳は作った瞬間に既定の表で綴りを書くので、
 /// あとから置いた表の綴りは台帳と噛み合わず、一度も効かなかった。
@@ -330,7 +330,7 @@ fn 選んだ_presamp_が綴りを決める() {
         !aliases.iter().any(|a| a.starts_with("- ")),
         "既定の語頭形が混ざらない"
     );
-    // 書いていない表は既定で埋まる（`TR-SYN-36`）。 所属表が空のままだと
+    // 書いていない表は既定で埋まる（`REQ-7JKQW6`）。 所属表が空のままだと
     // `%v%` が空文字になり、先頭が空白の綴りができる。
     assert!(
         aliases.iter().all(|a| !a.starts_with(' ')),
@@ -355,7 +355,7 @@ fn 選んだ_presamp_が綴りを決める() {
     );
 }
 
-/// あとから書き換えた `presamp.ini` は戻し、中身を別名で残して知らせる（`DEC-SYN-013`）。
+/// あとから書き換えた `presamp.ini` は戻し、中身を別名で残して知らせる（`DEC-99N2X1`）。
 #[test]
 fn 書き換えた_presamp_は戻して知らせる() {
     let (mut s, root) = studio("presamp-restore");
@@ -372,7 +372,7 @@ fn 書き換えた_presamp_は戻して知らせる() {
     )
     .expect("置ける");
     // 同じ Studio を開き直しても、同じ音源なら `Open` を作り直さない
-    // （`TR-REC-30`）。読ませるには開き直しが要るので、別の Studio で開く。
+    // （`REQ-RJ3JMN`）。読ませるには開き直しが要るので、別の Studio で開く。
     let mut s = Studio::open(root).expect("開ける");
     s.open_project(id).expect("開ける");
 
@@ -431,11 +431,11 @@ fn exported_aliases(s: &mut Studio) -> Vec<String> {
         .collect()
 }
 
-/// 録る順は「次に何を録るか」に効く（`TR-SYN-19`, `TR-REC-18`）。
+/// 録る順は「次に何を録るか」に効く（`REQ-H7KYYF`, `REQ-VCSD03`）。
 ///
 /// **一覧の並び替えだけに使っていた。** 次のフレーズの札も録音の開始も
 /// 台帳の正準順で引いていたので、モードを切り替えても録る順は動かなかった。
-/// `TR-SYN-19` は「変わるのは『次に何を録るか』の並びだけ」と定めている。
+/// `REQ-H7KYYF` は「変わるのは『次に何を録るか』の並びだけ」と定めている。
 #[test]
 fn 録る順が次のフレーズに効く() {
     use koeru_core::order::Mode;
@@ -455,7 +455,7 @@ fn 録る順が次のフレーズに効く() {
         "次のフレーズは提示順の先頭"
     );
 
-    // 曲バンク優先へ戻すと、先頭も変わる。 切り替えは可逆（`TR-SYN-19`）。
+    // 曲バンク優先へ戻すと、先頭も変わる。 切り替えは可逆（`REQ-H7KYYF`）。
     s.set_recording_order(Mode::SongBankFirst).expect("戻せる");
     let (mode, bank_order) = s.recording_order().expect("引ける");
     assert_eq!(mode, Mode::SongBankFirst);
@@ -471,7 +471,7 @@ fn 録る順が次のフレーズに効く() {
     );
 }
 
-/// 詰め直した行を録ると、原音設定も被覆も増える（`DEC-RCL-016`）。
+/// 詰め直した行を録ると、原音設定も被覆も増える（`DEC-V4M7BS`）。
 ///
 /// **何も増えなかった。** 綴りの持ち主を「台帳に先に入った行」にしていたので、
 /// フルリストのあとに足した詰め直しの行は綴りを1つも持たなかった。
@@ -501,7 +501,7 @@ fn 詰め直した行を録ると被覆が増える() {
     );
 }
 
-/// 詰め直した行を録ったら、フルリストの残りでその綴りを読ませない（`DEC-RCL-016`）。
+/// 詰め直した行を録ったら、フルリストの残りでその綴りを読ませない（`DEC-V4M7BS`）。
 ///
 /// **二度読ませていた。** 曲の行で `さ` を録っても、フルリストの「さしすせそ」は
 /// 録る行として残り、`さ` をもう一度読ませた。
@@ -547,7 +547,7 @@ fn 詰め直した行を録るとフルリストの残りを組み直す() {
     );
 }
 
-/// 詰め直すときは、もう録ってある綴りを除く（`DEC-RCL-016`）。
+/// 詰め直すときは、もう録ってある綴りを除く（`DEC-V4M7BS`）。
 #[test]
 fn 詰め直しは録った綴りを除く() {
     let (mut s, _root) = studio("repack-skip");
@@ -578,7 +578,7 @@ fn 詰め直しは録った綴りを除く() {
     }
 }
 
-/// 提示順は台帳の行を並べる。 詰め直した行も並ぶ（`TR-SYN-19`, `DEC-RCL-016`）。
+/// 提示順は台帳の行を並べる。 詰め直した行も並ぶ（`REQ-H7KYYF`, `DEC-V4M7BS`）。
 #[test]
 fn 詰め直した行も提示順に並ぶ() {
     let (mut s, _root) = studio("repack-order");

@@ -1,13 +1,13 @@
-//! 本人が選ぶイメージカラー（`DEC-PLT-069`、`DEC-PLT-065`）。
+//! 本人が選ぶイメージカラー（`DEC-W0WJQA`、`DEC-DE1SN0`）。
 //!
 //! 選べる11色の名前は Radix の色相から取った。 色の値は画面が持つ。 台帳に残すのは [`ImageColor::as_str`] が返す
 //! 小文字の名前で、SDL の綴り（`LIME` など）とは別に持つ。 台帳の値が、画面へ運ぶ綴りの
 //! 変更に引きずられないようにするため。
 //!
 //! 選んでいない状態は、この型では持たない。 `Option<ImageColor>` の `None` がそれで、
-//! 声から作る色で塗る（`DEC-PLT-027`）。
+//! 声から作る色で塗る（`DEC-V1HS9G`）。
 
-/// 選べるイメージカラー。 並びは `DEC-PLT-069` の表の順。
+/// 選べるイメージカラー。 並びは `DEC-W0WJQA` の表の順。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ImageColor {
     Lime,
@@ -24,7 +24,7 @@ pub enum ImageColor {
 }
 
 impl ImageColor {
-    /// 選べる色のすべて。 `DEC-PLT-069` の表の順。
+    /// 選べる色のすべて。 `DEC-W0WJQA` の表の順。
     pub const ALL: [Self; 11] = [
         Self::Lime,
         Self::Green,

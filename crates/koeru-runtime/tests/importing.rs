@@ -1,5 +1,5 @@
 //! 曲の取り込み（`importing`）を、本物のプロジェクトと SQLite（WAL）で確かめる
-//! （T08d、`DEC-PLT-054`、`TR-RCL-12`）。
+//! （T08d、`DEC-BGMMZ0`、`REQ-HY9FJS`）。
 //!
 //! 音を鳴らさず、ウィンドウも要らないので、どの OS でも走る。 画面側の経路
 //! （`Studio::import_songs`）は `koeru-app` の `tests/import_song.rs` が見る。
@@ -100,7 +100,7 @@ fn song_ids(rt: &ProjectRuntime) -> Vec<String> {
     v
 }
 
-/// 版。 等しいかだけを比べる（`DEC-PLT-043`）。
+/// 版。 等しいかだけを比べる（`DEC-N1VRYK`）。
 fn revision(rt: &ProjectRuntime) -> koeru_core::db::Revision {
     rt.writer(rt.lease())
         .expect("書ける")

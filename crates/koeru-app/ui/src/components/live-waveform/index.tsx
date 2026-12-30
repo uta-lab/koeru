@@ -13,14 +13,14 @@ import { useEnvelopeStream } from "~/lib/use-envelope-stream";
 const LEVEL_STEPS = 10;
 
 /**
- * いま入ってきている音（`TR-REC-43`）。
+ * いま入ってきている音（`REQ-H6C037`）。
  *
- * 録る前から動く。 ストリームは音源を開いた時点で開いていて（`TR-REC-19`）、
+ * 録る前から動く。 ストリームは音源を開いた時点で開いていて（`REQ-GDEXJ3`）、
  * 「マイクが拾っているか」は録る前に知りたい。
  *
- * 評価はしない（`TR-REC-16`）。出すのは観測だけで、良し悪しを付けない。
+ * 評価はしない（`REQ-XBTGR5`）。出すのは観測だけで、良し悪しを付けない。
  *
- * アプリが所有する単一の描画面へ直接描く（`TR-PLT-04`）。 包絡の受け方は
+ * アプリが所有する単一の描画面へ直接描く（`REQ-BV92MN`）。 包絡の受け方は
  * `useEnvelopeStream` が持つ。
  */
 export const LiveWaveform = () => {
@@ -37,12 +37,12 @@ export const LiveWaveform = () => {
   /** 縦線の位置。 窓（1.5 秒）全体のいちばん大きいところ。 */
   const [peak, setPeak] = useState(0);
   /**
-   * 割れた回数。数えるだけで、止めも警告もしない（`DEC-REC-008`）。
+   * 割れた回数。数えるだけで、止めも警告もしない（`DEC-9RGPBB`）。
    *
    * **数えるのは Rust 側。** `steps` は 1.5 秒ぶんの窓を丸ごと運ぶので、
    * 通知ごとに「窓が割れているか」を数えると1つの割れが約 30 回に膨らむ
    * ——**割れた回数ではなく更新の回数**になっていた。**踏んだ。**
-   * 定義（3 サンプル以上の連続）は `TR-REC-16` が持つ。
+   * 定義（3 サンプル以上の連続）は `REQ-XBTGR5` が持つ。
    */
   const [clipped, setClipped] = useState(0);
 
@@ -79,7 +79,7 @@ export const LiveWaveform = () => {
      * 入れ替わるたびに目盛りと列の対応がずれて**絵が揺れる**——
      * 「速度が一定じゃない」に見える。1本1列なら、10 本ずれれば 10 列ずれるだけ。
      *
-     * 計算量は目盛りの本数に比例する（`TR-PLT-04`）。
+     * 計算量は目盛りの本数に比例する（`REQ-BV92MN`）。
      */
     const barW = w / v.length;
     for (let i = 0; i < v.length; i += 1) {
@@ -121,7 +121,7 @@ export const LiveWaveform = () => {
     <div className="flex flex-col gap-3">
       {/*
         同じ購読からメーターも駆動する。 canvas は `role="img"` なので、
-        支援技術へ値を届けるのはメーターのほう（`TR-PLT-29`）。
+        支援技術へ値を届けるのはメーターのほう（`REQ-E65GR8`）。
         別の経路にすると、目に見える波形だけが動いてメーターが止まる。
       */}
       <canvas
