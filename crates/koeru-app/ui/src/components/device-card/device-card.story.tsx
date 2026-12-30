@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn, mocked } from "storybook/test";
+import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { DeviceCard } from ".";
 import { api } from "~/lib/ipc";
@@ -7,7 +7,13 @@ import { api } from "~/lib/ipc";
 const meta = {
   title: "領域/DeviceCard",
   component: DeviceCard,
-  args: { deviceId: undefined, armed: false, onDeviceChange: fn(), onArmed: fn(), onStatus: fn() },
+  args: {
+    deviceId: undefined,
+    armed: false,
+    onDeviceChange: fn(),
+    onArmedChange: fn(),
+    onStatus: fn(),
+  },
   decorators: [(Story) => <div className="w-96">{Story()}</div>],
   beforeEach: () => {
     mocked(api.listDevices).mockResolvedValue([
@@ -34,4 +40,31 @@ export const 選んだあと: Story = { args: { deviceId: "builtin", armed: true
  */
 export const 選ばれているが開いていない: Story = {
   args: { deviceId: "builtin", armed: false },
+};
+
+/** 音が届かないマイクを選ぶと、Rust はストリームを閉じる。 開いたとは扱わない。 */
+export const 音が届かない: Story = {
+  args: { deviceId: "builtin", armed: true },
+  beforeEach: () => {
+    mocked(api.armDevice).mockResolvedValue("Standard");
+    mocked(api.probeInput).mockResolvedValue(0);
+    mocked(api.estimateSpace).mockResolvedValue({
+      remaining_rows: 10,
+      rows_that_fit: 10,
+      sufficient: true,
+      required_bytes: 1,
+      available_bytes: 2,
+    });
+  },
+  play: async ({ canvasElement, args }) => {
+    const trigger = await within(canvasElement).findByRole("combobox", { name: "マイク" });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    const option = await within(document.body).findByRole("option", { name: "USB オーディオ" });
+    await userEvent.click(option);
+    await waitFor(() => expect(args.onStatus).toHaveBeenLastCalledWith("音が届いていません"));
+    await expect(args.onArmedChange).toHaveBeenLastCalledWith(false);
+    // 開いたままだと、Radix が残りを `aria-hidden` にした状態で axe に当たる。
+    await waitFor(() => expect(within(document.body).queryByRole("listbox")).toBeNull());
+  },
 };

@@ -534,8 +534,8 @@ package = 'koeru-app'
 target = 'device_loss'
 platforms = ['macos']
 backends = ['native']
-min_cases = 7
-manual = 1
+min_cases = 9
+manual = 2
 contracts = ['REQ-6N8YEM', 'OBL-EJS1H4', 'INV-AQ1W32', 'DEC-7E2BE7']
 
 [[suite]]
@@ -594,13 +594,13 @@ contracts = ['DEC-NWRM7M']
 
 [[suite]]
 id = 'SUITE-APP-021'
-title = 'Studio のロックを握ったままでも曲の一覧と音声の環境を IPC から読め、音声の操作の断りが旧コマンドと同じになる'
+title = 'Studio のロックを握ったままでも曲の一覧と音声の環境を IPC から読め、音声の操作の断りが旧コマンドと同じになり、操作のあとロックの外の持ち手が揃う'
 runner = 'cargo'
 package = 'koeru-app'
 target = 'graphql_lock'
 platforms = ['macos']
 backends = ['native']
-min_cases = 3
+min_cases = 4
 contracts = ['DEC-NWRM7M', 'DEC-J1GMM7', 'REQ-HY9FJS']
 
 # ## fsl-testgen-rust、koeru-conformance

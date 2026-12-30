@@ -46,26 +46,31 @@ impl<R: Runtime> Host<R> {
         self.0.try_state::<AppState>().ok_or_else(unavailable)
     }
 
-    /// `Studio` のロックを取って `run` を回す。
+    /// `Studio` のロックを取って `run` を回し、ロックの外の持ち手を揃え直す。
+    ///
+    /// ストリームを落とす操作（開く、入力の確認）は失敗しても落としていることがあるので、
+    /// 結果を見ず、操作も選ばずに毎回揃える（[`AppState::follow_stream`]）。
     fn locked<T>(
         &self,
-        run: impl FnOnce(&AppState, &mut MutexGuard<'_, Studio>) -> Result<T, AudioError>,
+        run: impl FnOnce(&mut MutexGuard<'_, Studio>) -> Result<T, AudioError>,
     ) -> Result<T, AudioError> {
         let state = self.state()?;
         let mut studio = state.lock_studio().map_err(failure)?;
-        run(&state, &mut studio)
+        let result = run(&mut studio);
+        state.follow_stream(&studio);
+        result
     }
 
     fn in_project<T>(
         &self,
         project: &ProjectLease,
-        run: impl FnOnce(&AppState, &mut MutexGuard<'_, Studio>) -> Result<T, AudioError>,
+        run: impl FnOnce(&mut MutexGuard<'_, Studio>) -> Result<T, AudioError>,
     ) -> Result<T, AudioError> {
-        self.locked(|state, studio| {
+        self.locked(|studio| {
             if studio.open_lease() != Some(*project) {
                 return Err(AudioError::ProjectLeaseExpired);
             }
-            run(state, studio)
+            run(studio)
         })
     }
 
@@ -74,7 +79,7 @@ impl<R: Runtime> Host<R> {
         input: InputLeaseId,
         run: impl FnOnce(&mut MutexGuard<'_, Studio>) -> Result<T, AudioError>,
     ) -> Result<T, AudioError> {
-        self.locked(|_, studio| {
+        self.locked(|studio| {
             current_input(studio, input)?;
             run(studio)
         })
@@ -148,9 +153,9 @@ impl<R: Runtime> AudioHost for Host<R> {
     }
 
     fn arm(&self, project: &ProjectLease, device: &str) -> Result<InputLease, AudioError> {
-        self.in_project(project, |state, studio| {
+        self.in_project(project, |studio| {
             let device = koeru_audio::DeviceId::new(device.to_owned());
-            let mode = state.arm_device(studio, &device).map_err(failure)?;
+            let mode = studio.arm_device(&device).map_err(failure)?;
             // ストリームは開いている。 ここから後の失敗は、確定したあとのもの。
             let committed = |e: AppError| failure(e.with_outcome(Outcome::Committed));
             let gain_drift = studio.gain_drift().map_err(committed)?;
@@ -182,7 +187,7 @@ impl<R: Runtime> AudioHost for Host<R> {
         input: InputLeaseId,
         duration_ms: u64,
     ) -> Result<Calibrated, AudioError> {
-        self.in_project(project, |_, studio| {
+        self.in_project(project, |studio| {
             current_input(studio, input)?;
             let seconds = Duration::from_millis(duration_ms).as_secs_f64();
             let c = studio.calibrate(seconds).map_err(failure)?;
@@ -215,7 +220,7 @@ impl<R: Runtime> AudioHost for Host<R> {
         project: &ProjectLease,
         input: InputLeaseId,
     ) -> Result<ChannelSource, AudioError> {
-        self.in_project(project, |_, studio| {
+        self.in_project(project, |studio| {
             current_input(studio, input)?;
             studio.use_mixed_channels().map_err(failure)?;
             studio.channel_source().ok_or_else(unavailable)
@@ -236,7 +241,7 @@ impl<R: Runtime> AudioHost for Host<R> {
     }
 
     fn play_take(&self, project: &ProjectLease, take: i32) -> Result<Started, AudioError> {
-        self.in_project(project, |_, studio| {
+        self.in_project(project, |studio| {
             studio.play_take(take).map_err(failure)?;
             started(studio)
         })
@@ -249,14 +254,14 @@ impl<R: Runtime> AudioHost for Host<R> {
         tone: i32,
         length_ms: f64,
     ) -> Result<Started, AudioError> {
-        self.in_project(project, |_, studio| {
+        self.in_project(project, |studio| {
             studio.preview(take, tone, length_ms).map_err(failure)?;
             started(studio)
         })
     }
 
     fn stop_playback(&self, playback: PlaybackId) -> Result<bool, AudioError> {
-        self.locked(|_, studio| {
+        self.locked(|studio| {
             if studio
                 .clip()
                 .is_some_and(|c| c.id == playback && c.is_playing())

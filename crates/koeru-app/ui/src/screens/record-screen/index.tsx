@@ -10,7 +10,7 @@ import { RecordStage, type StagePhase } from "~/components/record-stage";
 import { RecordToolbar } from "~/components/record-toolbar";
 import { TakeSwitch, takeName } from "~/components/take-switch";
 import { api, errorMessage, type ProgressView, type RenameTakeInput } from "~/lib/ipc";
-import { PROBE_MS } from "~/lib/levels";
+import { hasInput, PROBE_MS } from "~/lib/levels";
 import {
   autoAdvanceQuery,
   chosenDeviceQuery,
@@ -138,7 +138,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
     }
     await api.armDevice(want);
     const peak = await api.probeInput(PROBE_MS);
-    if (peak <= 0) {
+    if (!hasInput(peak)) {
       throw new Error("マイクから音が届いていません。設定で確かめてください。");
     }
   };
@@ -250,7 +250,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
     mutationFn: async (next: string) => {
       await api.armDevice(next);
       const peak = await api.probeInput(PROBE_MS);
-      if (peak <= 0) throw new Error("マイクから音が届いていません。");
+      if (!hasInput(peak)) throw new Error("マイクから音が届いていません。");
     },
     onMutate: (next) => {
       setDeviceId(next);

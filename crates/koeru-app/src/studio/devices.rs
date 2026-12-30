@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use koeru_audio::backend::current as mac;
 use koeru_audio::wav::MASTER_RATE_HZ;
-use koeru_audio::{Device, DeviceId, Session, wav};
+use koeru_audio::{Device, DeviceId, Effects, Gain, Session, wav};
 // `Outcome` は収録の校正（`calibration::Outcome`）が名乗っているので、確定の状態は
 // `koeru_failure::Outcome` と書く。
 use koeru_core::calibration::{self, Calibration, Outcome};
@@ -38,15 +38,14 @@ impl Studio {
     }
 
     /// デバイス一覧が変わった回数だけを、ロックを取らずに読むための持ち手
-    /// （`lease` の一部、`REQ-6N8YEM`）。
+    /// （`REQ-6N8YEM`）。 `AppState::follow_stream` が写しを取る。
     ///
-    /// `commands::arm_device` が呼んで `AppState` へ渡す。 ストリームを
-    /// 開いていなければ見張りも無いので `None`。
+    /// デバイスを選んでいなければ `None`。 見失っているあいだは `Some` のまま。
     #[must_use]
     pub fn device_watch_handle(&self) -> Option<mac::DeviceListChangedHandle> {
-        self.lease
+        self.watch
             .as_ref()
-            .map(CaptureLease::device_list_changed_handle)
+            .map(mac::DeviceWatch::device_list_changed_handle)
     }
 
     /// 開いているストリームを落とす。
@@ -62,6 +61,7 @@ impl Studio {
         // 状態機械も作り直す。 未選択からしか `select_device` へ進めない。
         self.session = Session::new();
         self.device = None;
+        self.watch = None;
     }
 
     /// 入力デバイスを挙げる。
@@ -142,6 +142,7 @@ impl Studio {
          * ——再オープンに失敗しても選択を手放さない（`OBL-EJS1H4`）。
          */
         self.device = None;
+        self.watch = None;
 
         // 状態機械を作り直す。 `recording-input.fsl` の `select_device` は
         // 未選択からしか進めない（`proved`）。マイクの選び直しは、その機械から見れば
@@ -210,19 +211,7 @@ impl Studio {
 
         // 状態機械を手順どおりに進める。 ここまで来れば `mac::open` は成功している
         // ので、FSL の遷移を踏んでよい。
-        match origin {
-            SelectionOrigin::Fresh => self.session.select_device(device.clone())?,
-            SelectionOrigin::Returned => self.session.same_device_returned(device)?,
-        }
-        self.session.open_stream()?;
-        if mode.is_clean() {
-            self.session.effects_all_disabled()?;
-        } else {
-            self.session.effects_some_remain()?;
-            // 提示は一度だけ（`REQ-8CAXSF`）。何度も出すと録音の邪魔になる。
-            self.session.show_prompt_once()?;
-        }
-        self.session.calibrate_gain()?;
+        advance_opened(&mut self.session, device, origin, mode.is_clean())?;
 
         // アプリが触る前のゲインを覚えておく（`REQ-8MDQTW`）。
         // 終了時にここへ戻す。戻せないと、利用者のマイクの設定を勝手に変えたままになる。
@@ -243,18 +232,17 @@ impl Studio {
         // ここから排出が回り、プリロールが溜まりはじめる。
         cap.arm();
         let pump = Pump::start(consumer, format.sample_rate_hz);
-        // 着脱の見張りも同じ寿命で始める（`REQ-6N8YEM`）。 見張りスレッド
-        // （`lib.rs`）がロックを取らずに読める持ち手は、コマンド側
-        // （`commands::arm_device`）がここから引いて `AppState` へ渡す。
-        let watch = mac::watch(device);
-        self.lease = Some(CaptureLease::new(cap, pump, watch));
+        self.lease = Some(CaptureLease::new(cap, pump));
+        // 戻ったデバイスも見張り直す。 過負荷の通知は挿し直す前の実体に付いている。
+        self.watch = Some(mac::watch(device));
         self.estimate_space()?;
         Ok(mode)
     }
 
-    /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。    /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。
+    /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。
     ///
     /// 権限が無いと macOS は無音を返す。 成否ではなく中身を見る。
+    /// 届いていなければストリームを落とし、選ぶ前へ戻す（`OBL-RVQ1MV`）。
     ///
     /// ストリームは開いたまま測る。止めて測ると、そのぶんプリロールが途切れる
     /// （`REQ-GDEXJ3`）。
@@ -269,10 +257,11 @@ impl Studio {
         std::thread::sleep(std::time::Duration::from_millis(ms));
         let peak = self.pump().ok_or_else(no_stream)?.take_peak();
 
-        if peak > 1e-6 {
-            self.session.input_is_alive()?;
-        } else {
-            self.session.input_is_dead()?;
+        settle_liveness(&mut self.session, &mut self.lease, peak > 1e-6)?;
+        if self.lease.is_none() {
+            // 次に開くマイクは台帳から引ける（[`Self::chosen_device`]）。
+            self.device = None;
+            self.watch = None;
         }
         Ok(peak)
     }
@@ -613,6 +602,7 @@ impl Studio {
     fn on_device_lost(&mut self) {
         tracing::warn!("選択済みデバイスを見失った");
         let active = self.recording.take();
+        // 見張り（`self.watch`）は落とさない。 落とすと、戻ってきたことに気づけない。
         self.lease = None;
         if let Some(active) = active {
             self.discard_lost_capture(&active.capture);
@@ -688,5 +678,114 @@ impl Studio {
         }
         self.probe_input(DEVICE_RETURN_PROBE_MS)?;
         Ok(())
+    }
+}
+
+/// 開いたストリームのぶん、状態機械を進める。
+///
+/// 効果の列挙・手順の提示・校正は、機械を作り直すまで1度きり（`recording-input.fsl`）。
+/// 見失っていたデバイスが戻ったときは済んでいるので飛ばす。 やり直すと機械が断り、
+/// 選択だけが戻ってストリームの無い状態で残る。
+fn advance_opened(
+    session: &mut Session,
+    device: &DeviceId,
+    origin: SelectionOrigin,
+    clean: bool,
+) -> Result<()> {
+    match origin {
+        SelectionOrigin::Fresh => session.select_device(device.clone())?,
+        SelectionOrigin::Returned => session.same_device_returned(device)?,
+    }
+    session.open_stream()?;
+    if session.effects() == Effects::Unknown {
+        if clean {
+            session.effects_all_disabled()?;
+        } else {
+            session.effects_some_remain()?;
+            // 提示は一度だけ（`REQ-8CAXSF`）。何度も出すと録音の邪魔になる。
+            session.show_prompt_once()?;
+        }
+    }
+    if session.gain() == Gain::NotCalibrated {
+        session.calibrate_gain()?;
+    }
+    Ok(())
+}
+
+/// 入力が届いていたかを状態機械へ伝える。 届いていなければストリームも手放す。
+///
+/// 手放さないと、状態機械は未選択なのに `chosen_device` が「開いている」と答える。
+/// 画面は開き直さずに録り始め、断られ続ける。
+fn settle_liveness<S>(session: &mut Session, stream: &mut Option<S>, alive: bool) -> Result<()> {
+    if alive {
+        session.input_is_alive()?;
+    } else {
+        session.input_is_dead()?;
+        *stream = None;
+    }
+    Ok(())
+}
+
+/// 実機も台帳も要らない。 書いていない OS 向けの組み立てでも同じ数だけ通る。
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 選んで開き、入力が届いて、録れるところまで。
+    fn ready(clean: bool) -> (Session, DeviceId) {
+        let device = DeviceId::new("試験のマイク");
+        let mut session = Session::new();
+        advance_opened(&mut session, &device, SelectionOrigin::Fresh, clean).expect("開ける");
+        session.input_is_alive().expect("届いている");
+        session.estimate_space(1, 2).expect("残量がある");
+        (session, device)
+    }
+
+    #[test]
+    fn 挿し直したマイクで続きを録れる() {
+        for clean in [true, false] {
+            let (mut session, device) = ready(clean);
+            session.start_take().expect("録れる");
+            session.device_lost().expect("見失う");
+
+            advance_opened(&mut session, &device, SelectionOrigin::Returned, clean)
+                .expect("戻ったマイクを開き直せる");
+            session.input_is_alive().expect("届いている");
+            session.start_take().expect("続きを録れる");
+        }
+    }
+
+    #[test]
+    fn 挿し直しても加工の手順を出し直さない() {
+        let (mut session, device) = ready(false);
+        assert_eq!(session.prompts_shown(), 1);
+        session.device_lost().expect("見失う");
+        // 抜いているあいだに加工が切られていても、最初に列挙した結果のまま。
+        advance_opened(&mut session, &device, SelectionOrigin::Returned, true)
+            .expect("戻ったマイクを開き直せる");
+        assert_eq!(session.prompts_shown(), 1);
+        assert_eq!(session.effects(), Effects::SomeRemain);
+    }
+
+    #[test]
+    fn 音が届いていなければストリームを手放す() {
+        let device = DeviceId::new("試験のマイク");
+        let mut session = Session::new();
+        advance_opened(&mut session, &device, SelectionOrigin::Fresh, true).expect("開ける");
+        let mut stream = Some(());
+        settle_liveness(&mut session, &mut stream, false).expect("確かめられる");
+        assert_eq!(session.device(), Device::NotSelected);
+        assert_eq!(stream, None, "開いていると答えない");
+    }
+
+    #[test]
+    fn 音が届いていればストリームを持ち続ける() {
+        let device = DeviceId::new("試験のマイク");
+        let mut session = Session::new();
+        advance_opened(&mut session, &device, SelectionOrigin::Fresh, true).expect("開ける");
+        let mut stream = Some(());
+        settle_liveness(&mut session, &mut stream, true).expect("確かめられる");
+        assert_eq!(session.device(), Device::Selected);
+        assert_eq!(stream, Some(()));
     }
 }

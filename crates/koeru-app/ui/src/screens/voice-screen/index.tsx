@@ -32,7 +32,7 @@ import { VoiceHeader, type VoiceTab } from "~/components/voice-header";
 import { VoicePortrait } from "~/components/voice-portrait";
 import { VoiceSettings } from "~/components/voice-settings";
 import { api, errorMessage, type ProgressView } from "~/lib/ipc";
-import { PROBE_MS } from "~/lib/levels";
+import { hasInput, PROBE_MS } from "~/lib/levels";
 import {
   autoAdvanceQuery,
   chosenDeviceQuery,
@@ -238,7 +238,7 @@ const VoiceBody = ({
      * 設定の面の手順（開く → 確かめる）と同じものを、ここでも通す。
      */
     const peak = await api.probeInput(PROBE_MS);
-    if (peak <= 0) {
+    if (!hasInput(peak)) {
       throw new Error("マイクから音が届いていません。設定で確かめてください。");
     }
     setArmed(true);
@@ -592,7 +592,7 @@ const VoiceBody = ({
                       setDeviceId(next);
                       setError(null);
                     }}
-                    onArmed={() => setArmed(true)}
+                    onArmedChange={setArmed}
                     onStatus={setStatus}
                   />
                 </Suspense>

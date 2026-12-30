@@ -186,3 +186,41 @@ fn 音声の操作の断りは_旧コマンドと同じ_code_になる() {
     assert_eq!(payload["outcome"]["code"], arm_code, "{armed}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// GraphQL の音声の操作は、終わりにロックの外の持ち手を揃え直す。
+///
+/// `probeInput` は入力が無音だとストリームを落とす。 揃えないと、前のストリームの包絡と
+/// 見張りを読み続ける。 `probeInput` は実機の入力が無いとそこまで届かないので、同じ
+/// 出入り口を通る `playTake` で見る。
+#[test]
+fn 音声の操作のあとは_見張りの持ち手が揃っている() {
+    let root =
+        std::env::temp_dir().join(format!("koeru-graphql-audio-follow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut studio = Studio::open(root.join("library")).expect("ライブラリを開ける");
+    let id = studio.create_project("試験").expect("作れる");
+    let (app, window) = support::app(&root, &json!({ "h-play": PLAY }));
+    app.manage(AppState::new(studio));
+    let state = app.state::<AppState>();
+    state.open_project(id).expect("開ける");
+    let lease = state
+        .project_runtime()
+        .expect("開いている")
+        .lease()
+        .to_string();
+    {
+        let mut held = state.test_lock_studio();
+        held.test_select_device(&koeru_audio::DeviceId::new(
+            "koeru-no-such-device".to_owned(),
+        ))
+        .expect("選べる");
+        held.test_set_device_alive(true);
+    }
+
+    support::execute(&window, "h-play", json!({ "lease": lease })).expect("運び口が応答を返すこと");
+
+    let mut seen = None;
+    state.check_device_list(&mut seen).expect("確かめられる");
+    assert!(seen.is_some(), "見張りの持ち手がロックの外へ出ていない");
+    let _ = std::fs::remove_dir_all(&root);
+}
