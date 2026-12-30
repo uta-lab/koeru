@@ -33,6 +33,10 @@ central directory・data descriptor・ZIP64 の境界を自分で保守するこ
 「バイト列として扱う」と書いていたが、公開 API は文字列だけを受ける。 8.6 でも
 9.0 でも同じ（`start_file<S: ToString>`）。
 ASCII に閉じたので実害は無いが、要件の前提が部品と食い違っていた。
+
+`zip` の圧縮の機能は deflate だけを引く。 bzip2 / lzma / zstd / AES は引かない。 配布の ZIP は
+UTAU の側で読める必要があり、方式を広げる利点が無い。 どのファイルを無圧縮で格納するかは
+`REQ-ZB6SK4` が持つ。
 '''
 review_triggers = [
   'エントリ名に非 ASCII を入れる必要が出たとき（ここで書いたことが全て崩れる）',
