@@ -29,7 +29,7 @@ impl Studio {
     /// `lease` を1つのフィールドへ集約する前（T06c より前）は `capture` という
     /// 欄を直接持っていた。 既存の呼び出し側をそのまま読める形にするための口。
     pub(super) fn capture(&self) -> Option<&mac::Capture> {
-        self.lease.as_ref().map(CaptureLease::capture)
+        self.lease.as_ref().and_then(CaptureLease::capture)
     }
 
     /// 開いている排出スレッド（`lease` の一部）。

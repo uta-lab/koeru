@@ -54,6 +54,8 @@ tauri-plugin-opener = "2.7.3"
 [dev-dependencies]
 # 合成結果の音高を測る。鳴らせただけでは音高が合っているか分からない。
 koeru-synth = { path = "../koeru-synth" }
+# 台帳の書き込みを途中で断らせる（`tests/take_protocol.rs`）。 本体は `koeru-core` 越しに触る。
+diesel.workspace = true
 
 # ウィンドウを出さずに IPC を通す（`tests/support/`）。 Windows では Tauri のランタイムへ
 # リンクした試験が読み込めないので、そこでは入れない（`tests/bindings.rs`）。

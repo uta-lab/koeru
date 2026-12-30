@@ -603,6 +603,17 @@ backends = ['native']
 min_cases = 1
 contracts = ['DEC-NWRM7M', 'DEC-J1GMM7', 'REQ-HY9FJS']
 
+[[suite]]
+id = 'SUITE-APP-022'
+title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'take_protocol'
+platforms = ['macos']
+backends = ['native']
+min_cases = 13
+contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
+
 # ## fsl-testgen-rust、koeru-conformance
 
 [[suite]]

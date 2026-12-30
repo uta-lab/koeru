@@ -9,8 +9,9 @@ use koeru_core::db::{CaptureId, FinalizedTake, NewIntent, SessionSnapshot};
 use koeru_runtime::time::now_rfc3339;
 
 use super::{ActiveCapture, Studio, TakeResult};
-use crate::capture_lease::TakeGuard;
+use crate::capture_lease::{CaptureLease, CountedSource, TakeGuard};
 use crate::error::{AppError, Result};
+use crate::pump::Pump;
 use crate::take_analysis::TakeFacts;
 
 impl Studio {
@@ -229,6 +230,39 @@ impl Studio {
             guard: TakeGuard::default(),
         });
         Ok((capture, path))
+    }
+
+    // ## テスト用（`tests/take_protocol.rs`）
+
+    /// 実機無しで、録れるところまで進める。 音は、返したリングへ試験が流す。
+    ///
+    /// 排出スレッド・ファイルの確定・台帳は本物を通す。 代わりを置くのは OS の
+    /// ストリームと、コールバックが数えたものだけ。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_open_input(
+        &mut self,
+        id: &DeviceId,
+    ) -> Result<(koeru_audio::ring::Producer, CountedSource)> {
+        self.test_session()?;
+        self.test_select_device(id)?;
+        self.session.open_stream()?;
+        self.session.effects_all_disabled()?;
+        self.session.calibrate_gain()?;
+        self.session.input_is_alive()?;
+        let (tx, rx) = koeru_audio::ring::channel(MASTER_RATE_HZ as usize);
+        let source = CountedSource::default();
+        self.lease = Some(CaptureLease::counted(
+            source.clone(),
+            Pump::start(rx, MASTER_RATE_HZ),
+        ));
+        self.estimate_space()?;
+        Ok((tx, source))
+    }
+
+    /// テスト用。 状態機械だけを作り直し、録音中だったことを忘れさせる。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_forget_session(&mut self) {
+        self.session = Session::new();
     }
 
     // ## テスト用（`tests/analysis_jobs.rs`）

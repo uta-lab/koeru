@@ -56,7 +56,7 @@ impl Studio {
     /// 進行中のテイクは最後まで録りきる。 止めるのは次を始めるところだけ。
     #[tracing::instrument(skip(self))]
     pub fn has_room_for_one_more(&mut self) -> Result<bool> {
-        self.capture().ok_or_else(no_stream)?;
+        self.lease.as_ref().ok_or_else(no_stream)?;
         let rate = MASTER_RATE_HZ;
         let root = self.opened()?.dir().root().to_path_buf();
         // 引けない環境では止めない。
@@ -633,7 +633,7 @@ impl Studio {
         {
             return Ok(Finish::RecoveryRequired);
         }
-        self.capture().ok_or_else(no_stream)?;
+        self.lease.as_ref().ok_or_else(no_stream)?;
         // ここから先で返るときは、予定を録音中のまま残さない（`settle_capture`）。
         let (row_id, guard) = self
             .recording

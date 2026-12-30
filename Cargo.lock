@@ -2179,6 +2179,7 @@ dependencies = [
 name = "koeru-app"
 version = "0.0.0"
 dependencies = [
+ "diesel",
  "koeru-align",
  "koeru-audio",
  "koeru-core",
