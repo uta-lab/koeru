@@ -162,7 +162,7 @@ fn check_procedure(
     procedure: &Procedure,
     work: &Path,
     fslc: &mut Fslc,
-) -> Result<Option<&'static str>, Failure> {
+) -> Result<Option<String>, Failure> {
     let mut calls: Vec<Value> = procedure
         .setup
         .iter()
@@ -172,18 +172,23 @@ fn check_procedure(
     let by_spec = fslc.replay(&calls)?.is_some();
     calls.pop();
     let Some(before) = fslc.replay(&calls)? else {
-        return Ok(Some("仕様が、最後の手より前で断る"));
+        return Ok(Some("仕様が、最後の手より前で断る".to_owned()));
     };
-    let ran = procedure.run(work).map_err(|e| e.report())?;
-    Ok(if before != Value::from(ran.before) {
-        Some("最後の手の直前の状態が、仕様と違う")
+    let ran = match procedure.run(work) {
+        Ok(ran) => ran,
+        // 実装が壊れて手順を進められないときも、残りの結果を見せる。
+        Err(e) => return Ok(Some(e.report())),
+    };
+    let problem = if before != Value::from(ran.before) {
+        "最後の手の直前の状態が、仕様と違う"
     } else if by_spec != (procedure.accepted_by == Side::Spec) {
-        Some("仕様の答えが、一覧と違う")
+        "仕様の答えが、一覧と違う"
     } else if ran.accepted != (procedure.accepted_by == Side::Implementation) {
-        Some("実装の答えが、一覧と違う。 直っていれば一覧から消す")
+        "実装の答えが、一覧と違う。 直っていれば一覧から消す"
     } else {
-        None
-    })
+        return Ok(None);
+    };
+    Ok(Some(problem.to_owned()))
 }
 
 /// 計画を action ごとに分け、walk と合わせて並べて走らせる。
