@@ -289,7 +289,7 @@ const 録ってから設定を開く = async (canvasElement: HTMLElement, record
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole("button", { name: "録る" }));
   await waitFor(recorded);
-  await userEvent.click(await canvas.findByRole("link", { name: "設定" }));
+  await userEvent.click(await canvas.findByRole("button", { name: "設定" }));
   return canvas.findByRole("button", { name: "合わせる" });
 };
 
