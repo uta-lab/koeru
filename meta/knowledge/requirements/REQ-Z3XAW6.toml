@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-Z3XAW6'
+title = '推奨音域を機械可読な形でも出す'
+confidence = 'Fact'
+depends_on = [
+  'REQ-49912V',
+  'REQ-JM685Q',
+]
+statement = '多音階音源では、推奨音域を character.yaml の subbanks.tone_ranges として機械可読な形でも出す。単一音階音源では subbanks を持たないため、readme.txt の自由文のみとする。'

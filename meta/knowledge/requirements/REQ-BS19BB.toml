@@ -1,0 +1,16 @@
+schema = 'requirement'
+id = 'REQ-BS19BB'
+title = 'Windows で、開いたキャプチャストリームに適用中の効果を列挙する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-0MPFZQ',
+  'REQ-RJ3JMN',
+]
+formalized_as = [
+  'OBL-8AVT1T',
+]
+statement = 'キャプチャストリームを開いた後、IAudioClient::GetService で IAudioEffectsManager を取得し、GetAudioEffects で適用中の効果を列挙する。少なくとも AUDIO_EFFECT_TYPE_AUTOMATIC_GAIN_CONTROL、AUDIO_EFFECT_TYPE_NOISE_SUPPRESSION、AUDIO_EFFECT_TYPE_DEEP_NOISE_SUPPRESSION、AUDIO_EFFECT_TYPE_ACOUSTIC_ECHO_CANCELLATION、AUDIO_EFFECT_TYPE_BEAMFORMING、AUDIO_EFFECT_TYPE_CONSTANT_TONE_REMOVAL、AUDIO_EFFECT_TYPE_DYNAMIC_RANGE_COMPRESSION、AUDIO_EFFECT_TYPE_EQUALIZER の有無を判別し、結果（id、state、canSetState）をセッションメタデータに記録する。RegisterAudioEffectsChangedNotificationCallback で変化も監視し、収録中に効果構成が変わったらセッション境界を切る。IAudioEffectsManager が使えない環境（Windows Build 22000 未満）では、列挙不能であることを記録する。'
+notes = [
+  'Build 22000 未満（Windows 10）では列挙手段がなく、加工の有無が不明なまま収録される',
+  'APO が IAudioSystemEffects3 を実装していない場合、効果があっても列挙に現れない',
+]

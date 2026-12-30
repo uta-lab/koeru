@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-FR68RC'
+title = 'ネイティブライブラリとの FFI 境界'
+confidence = 'Fact'
+depends_on = [
+  'REQ-1HEZ11',
+  'REQ-A9SEAV',
+]
+statement = '音声解析・合成・推論のネイティブライブラリはプロセス内で呼べる共有ライブラリとして同梱し、GUI 言語から直接 FFI で呼ぶ。境界を跨ぐデータは PCM バッファとパラメータ構造体に限定し、ファイル経由やプロセス間 IPC を通さない。3 OS × 対象アーキテクチャ分をリリース資産に同梱し実行時ダウンロードしない'

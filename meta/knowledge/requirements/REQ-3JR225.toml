@@ -1,0 +1,15 @@
+schema = 'requirement'
+id = 'REQ-3JR225'
+title = '編集操作は制約を破らない'
+confidence = 'Fact'
+depends_on = [
+  'REQ-0SYJPZ',
+  'REQ-HAKV06',
+]
+formalized_as = [
+  'OBL-QEET5X',
+  'OBL-M0A93R',
+  'INV-F5BE3M',
+  'FB-14SF62',
+]
+statement = 'ドラッグおよびキーによる境界設定は、REQ-0SYJPZ の制約を破る位置で停止する（境界同士が最小距離を保つ）。最小距離は既定 3ms とし、オーバーラップのみ負値を許す。数値の直接入力とインポートでは制約違反を許すが、該当エントリを警告表示する。制約を外す設定（無制約編集）を上級モードに持つ。'

@@ -1,0 +1,13 @@
+schema = 'requirement'
+id = 'REQ-6TJV2S'
+title = 'macOS ではマイクモードを検知し、音声処理ユニットを使わない'
+confidence = 'Fact'
+depends_on = [
+  'REQ-0MPFZQ',
+  'REQ-RJ3JMN',
+]
+statement = '入力は AUHAL（kAudioUnitSubType_HALOutput の入力エレメント）で開き、kAudioUnitSubType_VoiceProcessingIO は一切使わない。AVCaptureDevice.activeMicrophoneMode と preferredMicrophoneMode（いずれも macOS 12.0 以降、読み取り専用、KVO 対応）を監視し、standard 以外（voiceIsolation / wideSpectrum）が選択されている場合はセッションメタデータに記録する。standard へ戻すことはアプリからできないため、AVCaptureDevice.showSystemUserInterface(.microphoneModes) で該当 UI を開いて本人に選ばせる形にとどめる。マイクモードが収録中に変化したらセッション境界を切る。'
+notes = [
+  'AVCaptureDevice の値が AUHAL 経由の素の HAL キャプチャに反映されるかは [Unknown]。反映されない場合、加工されているのに standard と報告される可能性がある',
+  'macOS 12 未満では検知手段がない',
+]

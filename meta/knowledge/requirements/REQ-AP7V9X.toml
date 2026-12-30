@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-AP7V9X'
+title = '音声出力バックエンド'
+confidence = 'Fact'
+depends_on = [
+  'REQ-BDYV6W',
+]
+statement = '試唱の再生は録音と同一のオーディオバックエンド（miniaudio）で行い、録音デバイスを保持したまま再生できる。出力デバイスの切り替え・喪失時は再生を停止して復帰し、アプリケーションを落とさない。'

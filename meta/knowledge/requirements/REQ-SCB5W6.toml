@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-SCB5W6'
+title = 'ファイル名に使える文字を制限する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-P17Y7Y',
+]
+statement = "生成する WAV 名・フォルダ名・ZIP エントリ名は、次を全て満たす文字だけで構成する。(1) ASCII 英数字・ハイフン・アンダースコアである（DEC-09Y1PE）、(2) Windows の予約文字 < > : \" / \\ | ? * と NUL および制御文字（1–31）を含まない、(3) 末尾がスペースまたはピリオドでない、(4) CON / PRN / AUX / NUL / COM1–COM9 / LPT1–LPT9 とその上付き数字変種を基底名としない、(5) oto.ini のパーサを壊す = と , を含まない。読み込む音源のファイル名にはこの制限を課さない。 日本語ファイル名の既存音源を開けること。"

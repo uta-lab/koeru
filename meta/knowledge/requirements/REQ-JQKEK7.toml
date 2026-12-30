@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-JQKEK7'
+title = '周波数表の同梱（配布用）'
+confidence = 'Fact'
+depends_on = [
+  'REQ-FR0HET',
+]
+statement = '配布パッケージには全サンプルぶんの `_wav.frq` を同梱する。他エンジン固有の周波数表（moresampler の .mrq、vs4u の .vs4ufrq 等）は生成も同梱もしない'

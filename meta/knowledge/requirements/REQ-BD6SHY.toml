@@ -1,0 +1,15 @@
+schema = 'requirement'
+id = 'REQ-BD6SHY'
+title = 'MFA の音響モデルと辞書を同梱し、Kaldi を直接呼ぶ。MFA アプリは同梱しない'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-VX9NCN',
+]
+statement = '''MFA 日本語音響モデル v3.4.3 を出荷物に同梱し、一次経路とする（DEC-5G2CEN、DEC-5RKQW3）。MFA というアプリケーションは同梱しない——サブプロセスとしても起動しない。使うのは (a) 音響モデル（`final.alimdl` / `final.mdl` / `tree` / `lda.mat` / `phones.txt`、`acoustic/` 全体で 96.2MiB）と (b) Kaldi の共有ライブラリ（Apache-2.0）だけで、C シム経由で Rust から直接呼ぶ。辞書（`japanese_mfa.dict`、CC BY 4.0、37,895 語 / 78 音素）は帰属表示付きで同梱する。モデルは CC BY 4.0 なので、帰属表示・ライセンスへのリンク・変更の明示がアプリ内のライセンス表記に要る（REQ-PK0Y62）。[Risk] 学習コーパスに LaboroTV Japanese（非商用）、GlobalPhone Japanese（ELRA の有償ライセンス、再配布不可）、MagicData ASR-SJapDuSC（CC BY-NC-ND）が含まれ、合わせて公表された学習時間の 92.1% を占める。DEC-5G2CEN で判断して通し、DEC-5RKQW3 でも継続した。 MFA を評価の基準線として使う従来の位置づけは、MFA 自身が本番になったことで消えた——比較する上位の基準線が存在しないため、到達水準を宣言しない（TGT-ALN-007）'''
+notes = [
+  'デコーダは自前実装しない。 Kaldi の共有ライブラリを C シム経由で呼ぶ（DEC-5G2CEN）。crates.io に Kaldi の GMM-HMM モデルを読む crate は存在しないため、自前実装を選ぶなら fMLLR まで書くことになる',
+  '**特徴パイプラインはモデルのバイナリから確定した**（EVID-Q7BSV7）。MFCC(13) → CMVN → splice(±3)=91 → LDA+MLLT(40×91) → 40 → fMLLR。`final.mdl` の `<DIMENSION>` が 40 で、Δ+ΔΔ の 39 ではない。**`meta.json` の `uses_splices` / `uses_deltas` はこのモデルの実態を表しておらず、当てにならない**',
+  'モデルは 16kHz を前提にしている（`sample_frequency: 16000`）。KOERU のマスターは 44100 Hz なので、アライメントの入口でダウンサンプルが要る。フレーム分解能は 10ms で、REQ-3VP426 の 2ms はサブフレーム補間で作る',
+  'Kaldi の C++ を Rust から呼ぶには C シムが要る（pybind11 で kalpy がやっていることの Rust 版）。この工数が [Unknown]',
+  '同じベンチマーク論文が「言語内でのモデル適応の改善は無視できる程度」と報告しており、ユーザーごとの適応で精度を稼ぐ余地は小さい',
+]

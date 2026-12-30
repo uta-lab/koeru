@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-BDYV6W'
+title = '既定の合成コアを同梱し、外部エンジンは本人が指したものだけを使う'
+confidence = 'Fact'
+depends_on = [
+  'REQ-Q7K7RG',
+]
+statement = '既定の合成コアはアプリ本体と同一の配布物に同梱し、何も選ばなくても試唱できる状態から始める。 KOERU が外部エンジンを配布・同梱・実行時ダウンロードすることはない。ただし、本人がローカルに持っている resampler を指して使うことはできる（REQ-K9XWSQ）。既定のまま使う経路と、外部を指す経路の両方を持つ。Wine を KOERU が用意することはしない'

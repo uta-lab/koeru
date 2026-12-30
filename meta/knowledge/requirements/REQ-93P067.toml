@@ -1,0 +1,6 @@
+schema = 'requirement'
+id = 'REQ-93P067'
+title = '配布物に KOERU 固有の情報を混ぜない'
+confidence = 'Assumption'
+depends_on = []
+statement = '生成する配布パッケージに、KOERU のバージョン、プロジェクト ID、生成ログ、宣伝文、免責文を含めない。配布物は UTAU / OpenUtau が解釈するファイルとユーザーが書いた文章のみで構成する。'

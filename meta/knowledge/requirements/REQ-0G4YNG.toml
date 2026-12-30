@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-0G4YNG'
+title = '不足の提示と評価軸の排除'
+confidence = 'Fact'
+depends_on = [
+  'REQ-BRF7M1',
+]
+statement = '不足エイリアスは「エイリアス名の一覧」ではなく「あと N 項目録ると『曲名』が歌えるようになる」という形で提示する。試唱結果に対する品質スコア、良し悪しの判定、他音源との比較、上達度の表示を一切行わない'

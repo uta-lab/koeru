@@ -1,0 +1,13 @@
+schema = 'requirement'
+id = 'REQ-8CAXSF'
+title = 'Linux では経路を明示し、サーバ側の変換・加工を経由しない'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-0MPFZQ',
+  'REQ-RJ3JMN',
+]
+statement = 'Linux では、PipeWire が動作している場合は PipeWire ノードへ直接接続し、node.rate と node.latency を明示指定する（例: node.latency = 441/44100）。エコーキャンセル・ノイズ抑制のフィルタノード（module-echo-cancel 相当や filter-chain）を経由するノードは入力候補から除外する。PipeWire が無い環境では ALSA の hw: デバイスへ直接接続し、plug: 経由の暗黙変換を使わない。実際に接続した経路の種別（PipeWire ノード / ALSA hw / ALSA plug）をセッションメタデータに記録する。'
+notes = [
+  'Linux では Windows の IAudioEffectsManager に相当する「適用中の効果を列挙する」手段がなく、加工の有無を保証できない',
+  'hw: 直結は他アプリと排他になり、ガイド音の再生と両立しない構成があり得る',
+]

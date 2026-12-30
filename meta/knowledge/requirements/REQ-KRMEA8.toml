@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-KRMEA8'
+title = 'oto.ini を作業ファイルにしない'
+confidence = 'Fact'
+depends_on = [
+  'REQ-PNC59S',
+]
+statement = 'タイミング5値とエイリアスは DB を正とする。oto.ini は書き出し時に生成する派生物として扱い、プロジェクトディレクトリ内に作業ファイルとして置かない'

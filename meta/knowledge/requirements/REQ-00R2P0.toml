@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-00R2P0'
+title = '試唱の音量'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-AP7V9X',
+]
+statement = '試唱の出力は、録音時の入力レベルによらず一定のラウドネスに揃える。ピーク正規化ではなく区間ラウドネスで揃え、いかなる場合もクリップさせない。'

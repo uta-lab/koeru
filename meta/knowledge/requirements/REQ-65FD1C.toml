@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-65FD1C'
+title = '録音を行単位で中断・再開でき、再開点と経過を台帳から復元する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-WP18MC',
+  'REQ-63528B',
+]
+statement = '録音を行単位で中断・再開でき、再開点と経過を台帳から復元する'
+notes = [
+  'セッションをまたぐと録音の声質が不連続になり、行単位で再開できても音源としては破綻する（docs も未決事項として挙げている）',
+]

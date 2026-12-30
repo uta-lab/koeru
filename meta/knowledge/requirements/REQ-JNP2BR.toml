@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-JNP2BR'
+title = 'character.yaml を必ず同時生成する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-8JNXM3',
+  'REQ-P17Y7Y',
+]
+statement = 'character.yaml を必ず同時生成する。書き出すキーを name / localized_names / singer_type / text_file_encoding / image / portrait / portrait_opacity / portrait_height / author / voice / web / version / sample / default_phonemizer / symbol_set / subbanks / use_filename_as_alias に限定し、未知のキーを追加しない。default_phonemizer には同梱した presamp.ini を読む phonemizer を書く（DEC-34S7W5）。 これを書かないと、受け取った側がどの規則で鳴らすかを選べてしまい、KOERU の中での解決と一致しない'

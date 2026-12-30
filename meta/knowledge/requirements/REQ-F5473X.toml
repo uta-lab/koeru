@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-F5473X'
+title = 'phonemizer は仕様を参照して自前実装し、差し替え可能な形に保つ'
+confidence = 'Fact'
+depends_on = [
+  'REQ-99XF4M',
+]
+statement = '単独音 / 連続音(VCV) / CVVC の日本語 phonemizer は、OpenUtau の公開された振る舞いを仕様として参照し、自前実装する。コードは移植しない（REQ-4N4GA8）。「直前・直後の音符を参照して音素列とエイリアス候補列を返す」という抽象の形は保つ。 この形を保つのは、OpenUtau と同じ入力に同じ出力を返すことを検証できるようにするためであり、同時に利用者が別の phonemizer を接続する差し替え点にもなる（REQ-K9XWSQ）'

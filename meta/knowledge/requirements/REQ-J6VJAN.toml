@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-J6VJAN'
+title = 'install.txt と UAR の生成規則'
+confidence = 'Fact'
+depends_on = []
+statement = 'install.txt には type=voiceset、folder=<インストール先ディレクトリ名。省略不可>、contentsdir=<アーカイブ内の格納先ディレクトリ名。同階層なら省略可>、description=<1行の説明。省略可> の4項目のみを書く。install.txt はアーカイブのルート直下に置き、音源フォルダをその下に置く二層構造にする。この形を拡張子 .uar で出し、UTAU 本体へのドラッグ&ドロップでインストールできるようにする。ZIP と UAR は同じ音源ルートフォルダを包み、中身を違えない（DEC-7VG621）。'
+notes = [
+  'ZIP と UAR の2種類を出すと、受け手にどちらを使うか選ばせることになる',
+]

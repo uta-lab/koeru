@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-AHWPJ5'
+title = 'CP932 を実行時登録なしで使い、変換できない文字を検出する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-P17Y7Y',
+]
+statement = 'CP932（Windows-31J）の符号化・復号は、**実行時のプロバイダ登録にも OS のロケール設定にも依存しない形で持つ。** `encoding_rs` の `SHIFT_JIS`（実体は Windows-31J）のように、ライブラリへ静的に含まれるものを使う。**符号化できない文字を黙って置換文字に落とさない。** エンコード時は不可逆な変換が起きた位置を呼び出し側へ返し、REQ-N4GQGY / REQ-Z3X6MZ の警告に使う。起動時に既知文字列の往復変換で健全性を検査し、失敗したら classic 互換と両対応の書き出しを無効化する。'

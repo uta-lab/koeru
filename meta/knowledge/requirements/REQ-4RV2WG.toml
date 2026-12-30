@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-4RV2WG'
+title = '試唱でのフラグ固定'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-BP2GAA',
+]
+statement = '試唱では音色フラグ（g / Mt / Mb / Mv / P / O 相当）を既定値に固定し UI に露出しない。試唱の設定値を oto や配布パッケージへ書き込むこともしない'

@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-XNYX3G'
+title = '音源ルートの必須成果物'
+confidence = 'Fact'
+depends_on = []
+statement = '音源ルート直下に character.txt を必ず生成する（最低限 name= を書く）。WAV を含む各フォルダに oto.ini を1つ生成する。readme.txt を音源ルート直下に生成する'
+notes = [
+  'character.txt を生成しないと、他のファイルが全て正しくても音源として一切読まれない',
+]

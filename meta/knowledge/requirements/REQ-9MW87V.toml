@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-9MW87V'
+title = '全変更を単一のコマンド層に通す'
+confidence = 'Fact'
+depends_on = [
+  'REQ-N35BF0',
+]
+formalized_as = [
+  'OBL-VEX1B6',
+]
+statement = '5値の変更、エイリアス変更、一括編集、通常モードでの「これで合っている」確認、外部インポートによる上書き — すべてを可逆なコマンドオブジェクトとして表現し、undo/redo・由来の更新・信頼度の無効化をコマンド層で一元的に行う。通常モードの確認操作も undo できること。'

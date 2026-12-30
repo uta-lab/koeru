@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-49912V'
+title = '多音階は prefix.map と subbanks を同内容で両方生成する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-JNP2BR',
+]
+statement = '多音階では prefix.map を「音階名 TAB prefix TAB suffix」の1行1音階で生成し、同じ割り当てを character.yaml の subbanks（color / prefix / suffix / tone_ranges）としても生成する。tone_ranges は "C3-C4" または "C5" の形式で書く'

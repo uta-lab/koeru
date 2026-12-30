@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-E43NK5'
+title = 'スクリプトによる一括編集は初期スコープに含めない'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-C7SGHD',
+]
+statement = '任意コードによる一括編集（JavaScript 等）は初期スコープに含めない。ただし REQ-C7SGHD の12種はすべて同一の内部一括編集 API の上に実装し、その API がエントリ配列とパラメータ辞書を受けて配列を書き換える形（vLabeler の macro スクリプトと同型）であること。後からその API をスクリプトへ開放しても、12種の実装を書き換えずに済むこと。'
+notes = [
+  '12種の列挙が不足していた場合、逃げ道がないため、その1操作のためにハルが外部ツールへ出る',
+]

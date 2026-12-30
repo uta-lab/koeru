@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-MC94YV'
+title = '合成コアの選定とライセンス条件'
+confidence = 'Fact'
+depends_on = [
+  'REQ-BDYV6W',
+]
+statement = '合成コアは WORLD（BSD-3-Clause）を基礎とする。`@spline` の除去と自前実装は不要になった（AGPL-3.0 を選んだため worldline の GPL-2.0-or-later をそのまま取り込める）。F0 推定のみ WORLD の Harvest から SwiftF0 に差し替える（学習コーパスのライセンス監査を前提条件とし、不合格なら Harvest に戻る）。CheapTrick・D4C・合成は WORLD のまま。ニューラルボコーダへの置き換えは採らない'
+notes = [
+  'spline を差し替えるとテンション処理の音が変わる可能性がある',
+  '「MIT の OpenUtau から持ってくれば安全」という前提で設計を進めると、配布直前に作り直しが発生する',
+]

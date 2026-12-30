@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-ADPMC9'
+title = '接頭辞・接尾辞とエイリアスの整合検査'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-JF94WD',
+  'REQ-C7SGHD',
+]
+statement = 'prefix.map の接頭辞・接尾辞を変更したとき、対応する音階の oto.ini のエイリアスと不整合になるエントリを検出して警告し、エイリアス側を追随させる一括編集（REQ-C7SGHD の (2)）を同じ画面から提示する。逆に、エイリアスの接辞を一括変更したときも prefix.map との不整合を検出する。'

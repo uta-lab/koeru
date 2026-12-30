@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-S2YZD7'
+title = '解析結果のキャッシュ方針'
+confidence = 'Fact'
+depends_on = [
+  'REQ-0QA9JC',
+  'REQ-FR0HET',
+]
+statement = '永続化するのは周波数表（F0 と amp）だけとする。スペクトル包絡と非周期性指標は永続化せず、音符ごとに必要区間だけ算出する。算出結果はメモリ上の上限付き LRU に保持し、フレーズ単位の合成済み波形をディスクへキャッシュする'

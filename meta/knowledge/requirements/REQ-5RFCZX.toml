@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-5RFCZX'
+title = 'ZIP の構造と除外対象'
+confidence = 'Fact'
+depends_on = [
+  'REQ-ZX1AJV',
+]
+statement = 'ZIP は音源ルートフォルダ1つを内包する単層構造とし、パス区切りを / に統一する。`__MACOSX`、`.DS_Store`、`Thumbs.db`、`desktop.ini`、KOERU のプロジェクトファイル、DB、レンダーキャッシュ、スナップショットを除外する。エントリに `..` を含めない'

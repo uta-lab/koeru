@@ -1,0 +1,18 @@
+schema = 'requirement'
+id = 'REQ-6BHMK8'
+title = 'ガイド音の回り込みを、出力デバイスの種別で構造的に避ける'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-4JHRSD',
+  'REQ-XED0WY',
+]
+formalized_as = [
+  'OBL-A9JAGG',
+  'INV-05B33B',
+  'FB-DZQ8D3',
+]
+statement = '収録開始前に出力エンドポイントの種別を判定する（Windows: `PKEY_AudioEndpoint_FormFactor` の Headphones / Headset / Speakers、macOS: `kAudioDevicePropertyTransportType` と `kAudioDevicePropertyDataSource`）。スピーカと判定された場合、ガイド音・音高提示・モニタリングを再生しない。[Fact] FormFactor / TransportType はドライバの自己申告であり、`UnknownFormFactor` が正規値として存在する。判定結果は記録するが、安全側の根拠として使わない。 FormFactor が Headphones でもヘッドホンが装着されている保証はないため、出力経路の判定だけでは回り込み対策として不十分である。回り込みは録音側でしか確認できない。 したがって、収録前に一度だけ、ガイドを鳴らしながら1秒キャプチャし、ガイドの既知信号との相関でリークの有無を確認するセットアップ工程を持つ。既知の再生信号との相関を使うため声質評価を一切含まず、REQ-FW99Z9（入力経路の生死判定）と同じ性質の静的な経路検査なので、リアルタイム品質判定をスコープ外とする方針と衝突しない。種別を判定できない場合は、収録開始前に一度だけ「イヤホンやヘッドホンを使っているか」を確認し、回答をプロジェクトに保存して同一出力デバイスでは再確認しない。判定結果と回答をセッションメタデータに記録する。[Risk] この検査を置かない場合、全テイクにガイドが混入した音源が完成に到達しうる。'
+notes = [
+  'FormFactor / TransportType の値はドライバ実装依存で、ヘッドホン端子をスピーカと申告するデバイスがある',
+  'Bluetooth イヤホンは判定できても、開放型では漏れる',
+]

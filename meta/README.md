@@ -4,7 +4,7 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 
 | 何の正本か | 場所 | ID |
 |---|---|---|
-| 満たさなければ製品が成立しない条件 | `knowledge/requirements/{領域}.toml` | `REQ-{乱数6字}` |
+| 満たさなければ製品が成立しない条件 | `knowledge/requirements/REQ-*.toml` | `REQ-{乱数6字}` |
 | 何を選び、なぜ選び、何が起きたら覆すか | `knowledge/decisions/DEC-*.toml` | `DEC-{乱数6字}` |
 | まだ決まっていないこと | `knowledge/questions/Q-*.toml` | `Q-{乱数6字}` |
 | 判断の根拠。調査資料、実測 | `knowledge/evidence/EVID-*.toml` | `EVID-{乱数6字}` |
@@ -26,7 +26,7 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 
 | schema | 置き場所 | 形 |
 |---|---|---|
-| `requirement-set` | `knowledge/requirements/` | `[[requirement]]` の配列 |
+| `requirement` | `knowledge/requirements/` | 1件1ファイル。`REQ-*` |
 | `decision` | `knowledge/decisions/` | 1件1ファイル。`DEC-*` |
 | `question` | `knowledge/questions/` | 1件1ファイル。`Q-*` |
 | `evidence` | `knowledge/evidence/` | 1件1ファイル。`EVID-*` |
@@ -47,7 +47,6 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 なかったのと同じ故障で、次のものはいずれも検査が落とす。
 
 - `schema` を書き忘れる / 知らない `schema` を書く / 置き場所と形が合わない
-- 要件がどちらにも属さない。 支える部品を `supports_requirements` で指すか、要件側で `needs_component = false` を宣言する。両方は矛盾
 - 部品の採否を「採用」「不適」に決めたのに `decided_by` を書かない（理由と撤回条件が残らない）
 - `id` が無い（1件1ファイルでも、収集ファイルの1件でも。 資格の表の行を除く）
 - `id` の接頭辞が形と合わない / `id` が重複する
@@ -113,7 +112,7 @@ cargo xtask touched          # main との差分が引いている ID を、本�
 ```bash
 cargo xtask check-meta       # 必須項目と、参照先 ID の実在
 cargo xtask check-budgets    # 配分の合計が上限を超えていないか
-cargo xtask check-coverage   # 全要件が「支える部品がある」か「外部部品が要らない」のどちらかか
+cargo xtask check-coverage   # 要件ごとに、形式・部品・試験のどれが覆うかを並べる。 覆われない要件があっても落とさない
 cargo xtask check-profile ID # 未決の論点がリリースを塞いでいないか
 cargo xtask check-portfolio  # 試験の target がどれも suite に登録されているか
 cargo xtask test-receipt     # 試験を走らせ、件数を suite と突き合わせて受領証を書く

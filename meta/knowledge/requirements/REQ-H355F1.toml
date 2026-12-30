@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-H355F1'
+title = 'エイリアスの検証'
+confidence = 'Fact'
+depends_on = [
+  'REQ-HE7ZJ4',
+]
+statement = 'エイリアスに対して次を検出して警告する。前後の空白、2つ以上の空白、全角空白の混入、Unicode 正規形が NFC でないこと、Shift-JIS（CP932）で表現できない文字の混入、他エントリとの重複、大文字小文字の違いだけで衝突する重複。参照している wav ファイル名についても、NFC でないこと・実ファイルとの大文字小文字の不一致を検出する。'

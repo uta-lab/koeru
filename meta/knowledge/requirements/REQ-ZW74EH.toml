@@ -1,0 +1,18 @@
+schema = 'requirement'
+id = 'REQ-ZW74EH'
+title = '加工を無効化できない場合の扱いを、指摘ではなく一度きりの提示に限定する'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-BS19BB',
+  'REQ-YJTNG5',
+]
+formalized_as = [
+  'OBL-XB7JGV',
+  'INV-N0VJX3',
+  'FB-DN5DNR',
+]
+statement = 'REQ-BS19BB で適応処理（AGC / NS / Deep NS / AEC / DRC）が検出され、かつ canSetState が true の効果については、SetAudioEffectState(AUDIO_EFFECT_STATE_OFF) を試み、AUDCLNT_E_EFFECT_NOT_AVAILABLE および AUDCLNT_E_EFFECT_STATE_READ_ONLY は失敗として扱う。無効化できない効果が残った場合、収録開始前に一度だけ、OS の設定で切る手順を提示する。提示は収録中には出さず、テイクごとの警告や品質評価は出さない。ユーザーが提示を閉じた選択はプロジェクトに記録し、同一デバイス・同一効果構成では再提示しない。エンドポイントのプロパティストア（PKEY_AudioEndpoint_Disable_SysFx 等）をアプリが書き換えてシステム全体の設定を永続変更してはならない。'
+notes = [
+  'ユーザーが提示を無視した場合、AGC が乗った素材で音源が完成する',
+  '提示文から専門用語を排除しつつ、OS 設定の場所を伝えるのは難しい',
+]

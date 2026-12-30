@@ -1,0 +1,6 @@
+schema = 'requirement'
+id = 'REQ-HE7ZJ4'
+title = 'oto.ini の文字コード'
+confidence = 'Fact'
+depends_on = []
+statement = '書き出しは既定 Shift-JIS（CP932）とする。CP932 で表現できない文字がエイリアスまたはファイル名に含まれる場合は書き出し前に警告し、BOM なし UTF-8 と1行目の `#Charset:UTF-8` 宣言を付ける選択肢を出す。読み込みは1行目の `#Charset:` 宣言を最優先し、無ければ character.txt の文字コード指定、それも無ければ文字コード判定にかける。判定結果は必ずユーザが上書きできること。判定に失敗した状態で黙って読み進めないこと。'

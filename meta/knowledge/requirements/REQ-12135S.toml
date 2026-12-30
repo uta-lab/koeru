@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-12135S'
+title = 'CPU アーキテクチャ別ビルドの範囲'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-AC7FP7',
+]
+statement = 'win-x64、osx-arm64、osx-x64、linux-x64 の4構成をリリース資産として出すこと。win-arm64 は Windows on ARM 上の x64 エミュレーションで録音・試唱・原音設定編集が動作することを確認した上で、専用ビルドを出さない判断を許容する。x86（32bit）ビルドは出さない。macOS は universal2 単一バイナリではなく arm64 / x64 別ビルドとし、ダウンロードサイズを増やさないこと。'
+notes = [
+  '[Risk] win-arm64 でネイティブ音声 I/O ライブラリがエミュレーション下で期待通り動かない場合、録音という中核機能が黙って壊れる。エミュレーション動作確認を出荷前チェックに入れないと発見が公開後になる。',
+]

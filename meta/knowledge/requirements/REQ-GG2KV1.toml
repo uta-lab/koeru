@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-GG2KV1'
+title = 'スペクトログラムの解析パラメータ'
+confidence = 'Fact'
+depends_on = [
+  'REQ-ZA79ED',
+]
+statement = 'STFT は既定で窓長 512 サンプル（128〜4096 で可変）、ホップ長は時間分解能 2.5ms 以下になる値（48kHz で 110 サンプル以下、44.1kHz で 101 サンプル以下）、窓関数は Blackman-Harris 既定（Hamming / Hann / 矩形 / Bartlett / Blackman / 三角も選択可）、強度は dB 表示で下限 -20dB・上限 55dB を既定とする。周波数軸は既定でメルまたは対数ワープ表示とし、線形表示も選べる。表示上限周波数は既定 20kHz、5kHz〜ナイキストで可変。'

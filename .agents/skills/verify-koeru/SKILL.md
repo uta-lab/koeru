@@ -240,7 +240,7 @@ fslc lint meta/specs/ --project meta/specs/id-policy.toml   # ID 規約
 fslc chain meta/specs/fsl-project.toml                   # 各層の検証と、層の継ぎ目の refine
 cargo xtask check-meta          # meta の参照先が実在するか
 cargo xtask check-budgets       # 配分の合計が上限を超えていないか
-cargo xtask check-coverage      # 全要件に技術が当たっているか
+cargo xtask check-coverage      # 要件ごとに、何が覆うかを並べる。 覆われない要件があっても落とさない
 cargo xtask check-references          # 文書とコメントの ID 参照が実体に解決するか
 cargo xtask index-decisions --check   # 判断記録の索引が古くないか
 cargo xtask check-schema        # canonical SDL と見本の operation と能力の表（DEC-NWRM7M）

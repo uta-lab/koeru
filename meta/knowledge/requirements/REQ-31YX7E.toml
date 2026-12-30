@@ -1,0 +1,10 @@
+schema = 'requirement'
+id = 'REQ-31YX7E'
+title = 'Info 相当の警告を生成側で発生させない'
+confidence = 'Fact'
+depends_on = [
+  'REQ-JNP2BR',
+  'REQ-P4Q2K4',
+  'REQ-EN4WFF',
+]
+statement = 'character.yaml 不在、非モノラル、エイリアスの前後スペース・複数スペース・全角スペース・NFD は、生成側で発生させない。受け手の検証画面に Info が1件も出ないパッケージを既定の出力とする。'

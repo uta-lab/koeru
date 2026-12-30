@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-Y3Q5A5'
+title = 'プロジェクトを1ディレクトリに閉じ、原本と成果物を分離する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-GV2THK',
+]
+statement = '1プロジェクト＝1ディレクトリとし、`masters/`（不変のマスター WAV）、`index`（SQLite、WAL モード）、`reclist/`（採用リストのスナップショット）、`build/`（配布用に生成した再生成可能な成果物）に分ける。`build/` は毎回作り直してよく、`masters/` と `index` を上書きしてはならない。別マシンへコピーしただけで収録を再開できる'
+notes = [
+  'masters と build の二重持ちで容量が増える',
+  'SQLite ファイルはクラウド同期フォルダ上で壊れやすい',
+]
