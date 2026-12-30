@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use koeru_model::consent::Consent;
-use koeru_runtime::privacy::PrivacyStore;
+use koeru_runtime::OperationId;
+use koeru_runtime::privacy::{Choice, PrivacyStore};
 
 use crate::error::{AppError, FailureAction, FailureClass, FailureOutcome, Result};
 
@@ -134,7 +135,15 @@ pub fn choose_privacy_consent(
     store: State<'_, PrivacyStore>,
     input: ChoosePrivacyConsentInput,
 ) -> ChoosePrivacyConsentPayload {
-    let outcome = match store.choose(input.subject.into(), input.granted) {
+    // この口は `operationId` を受け取らないので、呼ぶたびに別の操作として書く。
+    let operation = OperationId::generate();
+    let chosen = store
+        .choose(&operation, input.subject.into(), input.granted)
+        .and_then(|choice| match choice {
+            Choice::Chosen { settings, .. } | Choice::Replayed { settings, .. } => Ok(settings),
+            Choice::OperationIdReused { .. } => store.load(),
+        });
+    let outcome = match chosen {
         Ok(p) => ChoosePrivacyConsentOutcome::PrivacyConsentChosen {
             privacy: PrivacySettings::of(&p),
         },
@@ -178,14 +187,14 @@ mod tests {
 
         let failed = ChoosePrivacyConsentPayload {
             outcome: ChoosePrivacyConsentOutcome::StorageProblem(StorageProblem::of(
-                koeru_runtime::privacy::PrivacyError::Write(std::io::Error::from(
+                koeru_runtime::privacy::PrivacyError::Read(std::io::Error::from(
                     std::io::ErrorKind::PermissionDenied,
                 )),
             )),
         };
         let json = serde_json::to_value(&failed).expect("書ける");
         assert_eq!(json["outcome"]["__typename"], "StorageProblem");
-        assert_eq!(json["outcome"]["code"], "privacy.unwritable");
+        assert_eq!(json["outcome"]["code"], "privacy.unreadable");
     }
 
     #[test]
