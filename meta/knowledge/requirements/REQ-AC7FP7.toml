@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-AC7FP7'
+title = '対応 OS の範囲と最小バージョン'
+confidence = 'Assumption'
+depends_on = []
+statement = 'Windows x64 を第一級の対応環境とし全機能が動作する。macOS（Apple Silicon）を第二の対応環境とし同一機能セットを提供する。Linux x64 は録音・原音設定・書き出しの中核機能のみを対象とし、配布形態と保証水準を分けて明示する。UTAU 本体の同梱・起動は行わない'
+notes = [
+  '[Risk] 今の UTAU の利用者は Windows が大半で、Linux の割合は [Unknown]（EVID-M4JECT）。Linux 対応の工数が、使われない機能に消える可能性がある。逆に Windows 単独に絞ると、vLabeler / RecStar / OpenUtau がすべてクロスプラットフォームである環境で唯一の Windows 専用ツールになり、ハルの乗り換え判断で不利になる。',
+  '[Risk] Linux の保証水準を下げる判断は、Linux ユーザーが実は無視できない比率だった場合に取り返しづらい（配布後に対応を追加するより、最初から入れる方が安い）。',
+  '[Unmet] いま Windows と Linux では起動しない。 Kaldi を macOS にしか組んでおらず、MFA を使えないときはエラーで止めると決めた（DEC-281C1R）。「Windows x64 を第一級とし全機能が動作する」は、Kaldi の移植が終わるまで満たされない。',
+]

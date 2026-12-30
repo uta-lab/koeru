@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-NM3H6P'
+title = '中断・再開で復元する内容'
+confidence = 'Fact'
+depends_on = [
+  'REQ-PNC59S',
+  'REQ-VMD52F',
+]
+statement = 'アプリの終了・クラッシュ後の再開で、選択した方式、録音済み項目、次に録音すべき項目、残り項目数、カバレッジ、上級モードでの編集途中の状態を復元する。復元処理は WAV の全走査を要求しない。WAV の長さ・ピーク・波形サムネイルは録音時に算出して DB に保存する。'

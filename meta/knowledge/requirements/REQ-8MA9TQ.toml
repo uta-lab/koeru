@@ -1,0 +1,13 @@
+schema = 'requirement'
+id = 'REQ-8MA9TQ'
+title = '上級モードへの入口と可逆性'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-N35BF0',
+  'REQ-808YPM',
+]
+formalized_as = [
+  'OBL-512CYB',
+  'ACC-B22TVW',
+]
+statement = '上級モードは通常モードの画面から1操作で開けること。開いたことがプロジェクトの状態を変えないこと（開いただけで確認済みになったり、モードが固定されたりしない）。通常モードに戻る操作も1操作であること。上級モードの存在は通常モードの画面上で発見できるが、通常モードの主動線を邪魔しないこと。'

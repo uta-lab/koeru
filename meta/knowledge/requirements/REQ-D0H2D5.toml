@@ -1,0 +1,16 @@
+schema = 'requirement'
+id = 'REQ-D0H2D5'
+title = '下位方式書き出しの可否をエイリアス被覆で判定する'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-ZR7EKJ',
+]
+formalized_as = [
+  'OBL-DR0VW6',
+  'INV-GN3Q8A',
+  'FB-THR4MM',
+]
+statement = '下位方式への書き出しは、対象方式が要求するエイリアス表を既存素材のエイリアス集合が100%被覆できるときのみ許可する。1件でも不足する場合は書き出しを実行せず、不足エイリアスを全件列挙する。部分的なパッケージを出さない。'
+notes = [
+  '被覆はしているが品質が実用に達しないケースを、この判定は検出できない',
+]

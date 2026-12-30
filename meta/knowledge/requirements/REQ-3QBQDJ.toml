@@ -1,0 +1,20 @@
+schema = 'requirement'
+id = 'REQ-3QBQDJ'
+title = '利用計測は既定オフのオプトインとする'
+confidence = 'Fact'
+depends_on = [
+  'REQ-J62SV0',
+]
+formalized_as = [
+  'OBL-Q1D52P',
+  'OBL-CXB7NE',
+  'OBL-K7KNP3',
+  'OBL-Q5X2ZD',
+  'INV-9N2QDF',
+  'FB-SAQ280',
+  'FB-11MABP',
+]
+statement = '利用計測は既定オフのオプトインとする。 初回起動時に同意を求め、同意が無い限り送信経路を開かない。同意はいつでも撤回でき、撤回後は送信しない。同意ダイアログを、プロジェクト作成と最初の録音より前に挟まない（REQ-4AA6YM の4操作を侵さない）。'
+notes = [
+  'ソラの実在規模、方式ごとの所要時間の妥当性、上級モードが vLabeler の粒度に届いたかを、リリース後に確かめる手段が無くなる',
+]

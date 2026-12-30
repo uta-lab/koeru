@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-QPPV2T'
+title = 'Linux の配布形態'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-AC7FP7',
+  'REQ-A9SEAV',
+]
+statement = 'Linux は Flatpak の1形態で配布する。 WebKitGTK のディストリビューション依存を Flatpak runtime に吸収できることが理由で、Tauri を選んだ以上ここが最大のリスクになる。deb / AppImage / rpm を初期リリースで併載しない。[Risk] AppImage 形式を採らないため、Flatpak を使わない利用者には配布経路が無い。Linux が中核機能のみの第三対応環境である位置づけと整合するが、比率が読めていないことは残る。ランタイムを内包し追加パッケージの導入を要求しないこと、音声バックエンドは PulseAudio / PipeWire 経由で動くことは変わらない。'

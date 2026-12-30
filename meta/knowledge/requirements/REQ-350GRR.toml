@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-350GRR'
+title = 'アイコンと立ち絵を役割で分ける'
+confidence = 'Assumption'
+depends_on = []
+statement = 'character.txt の image= が指す音源アイコンは 100×100 の BMP を生成する。立ち絵は character.yaml の portrait / portrait_opacity / portrait_height でのみ指定し、character.txt には書かない。'
+notes = [
+  'classic UTAU が PNG を表示できるかは一次仕様として確認できていない。BMP に固定することで安全側に倒す',
+]

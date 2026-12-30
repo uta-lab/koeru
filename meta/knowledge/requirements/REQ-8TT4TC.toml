@@ -1,0 +1,15 @@
+schema = 'requirement'
+id = 'REQ-8TT4TC'
+title = '通常モードの確認待ちに制約違反を必ず含める'
+confidence = 'Fact'
+depends_on = [
+  'REQ-4ATPWS',
+  'REQ-0SYJPZ',
+]
+formalized_as = [
+  'INV-1RQJ00',
+  'OBL-J8H1VZ',
+  'FB-C9YWT5',
+  'ACC-154JCW',
+]
+statement = '制約違反が残っているエントリは、確認待ちの上限（REQ-585TAP の合計所要時間）の枠外として通常モードでも必ず全件を確認待ちに出す。上限は要確認スコアによる選別にのみ適用する。制約違反が残っている状態では通常モードの完成表示を「完成」にしない'

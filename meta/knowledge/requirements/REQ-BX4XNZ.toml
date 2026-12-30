@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-BX4XNZ'
+title = 'Windows の直接ダウンロード経路と署名'
+confidence = 'Fact'
+depends_on = [
+  'REQ-XFZVY4',
+]
+statement = '直接ダウンロードを主配布経路とする。実行ファイルとインストーラは Microsoft Trusted Root Program の CA に連なる証明書で Authenticode 署名する。無署名・自己署名で配布しない。署名 ID はリリースをまたいで同一にする。EV 証明書を SmartScreen 回避目的で購入しない。初期リリースで警告が出ることを前提に、配布ページで両経路の実際の画面を事前に見せる'
+notes = [
+  '[Risk] 直接ダウンロード経路が主経路になってしまうと、ミナは「Windows によって PC が保護されました」に当たる。この経路を併設すること自体が、Store 経路の優位を薄める可能性がある。',
+  '[Risk] Azure Artifact Signing（旧 Trusted Signing、月額約9.99ドル、ハードウェアトークン不要）の日本からの利用可否について、Microsoft の2つの公式ページが矛盾した記述をしている。使えるかと、使えないときの候補は Q-E7GANY が持つ。',
+]

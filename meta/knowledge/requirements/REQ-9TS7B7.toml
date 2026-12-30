@@ -1,0 +1,13 @@
+schema = 'requirement'
+id = 'REQ-9TS7B7'
+title = 'サブバンクの枠ごとに担当音域を持ち、既定は floor 割り当て、本人が直せる'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-4RW96S',
+  'REQ-VQ3NW7',
+  'REQ-TWR4K4',
+]
+statement = '枠は担当音域（下端と上端。C-1〜G9）を持つ。 既定は、同じ声色の枠のあいだで REQ-4RW96S の floor 割り当てを当てた範囲。 本人は枠ごとに下端と上端を直せ、既定へ戻せる。直した範囲は、歌えるかの判定（REQ-M5YW6F）・代用の解決（REQ-VQ3NW7）・試唱・書き出す範囲（prefix.map と character.yaml の subbanks）のすべてが同じく使う。 どれか1つだけが既定を読むことはない。 例外は、配布物がその書き出しに限って範囲を上書きしたときだけ（REQ-VN9RZ3）。同じ声色の範囲が重なるとき、隙間があるときにどの枠が歌うかは Q-JE4KDK。'
+notes = [
+  '範囲を広げるほど1枠あたりのシフト量が増え、REQ-65MQPB の許容を超えたノートは音域外になる。 直した範囲が歌える曲の数を減らしうる',
+]

@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-T8WFF9'
+title = '一括編集の適用範囲とプレビュー'
+confidence = 'Fact'
+depends_on = [
+  'REQ-C7SGHD',
+  'REQ-N684FA',
+]
+statement = 'すべての一括編集は (a) プロジェクト全体、(b) 現在の音階、(c) 絞り込み結果、(d) 明示的な選択、のいずれかを対象に指定できること。実行前に「変更されるエントリ数と、最初の20件の before / after」を表示し、実行後に変更件数のレポートを出し、1件の undo で完全に戻せること。設定は名前を付けて保存・読み込みできること。'

@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-CWYFK3'
+title = '進捗表示に配布を含めない'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-7Z970N',
+]
+statement = '進捗ゲージ・チェックリスト・完了表示のいずれの分母にも、書き出し・公開・配布・作者情報の入力を含めない。「公開」「配布」「作者」「規約」の語を必須ステップとして通常モードに出さない。'

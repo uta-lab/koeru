@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-Q7K7RG'
+title = '試唱パイプラインの工程定義とローカル完結'
+confidence = 'Fact'
+depends_on = []
+statement = '試唱は「課題曲（音符列＋歌詞）→ 音素列生成 → エイリアス解決 → サンプル選択 → タイミング算出 → resample → クロスフェード連結 → 再生」の7工程で構成し、全工程を KOERU プロセス内で実行する。外部プロセス（.exe、Wine、Python インタプリタ）の起動とネットワーク通信を一切行わない'
+notes = [
+  '外部 resampler を後から差せる口を残すと、ユーザーが moresampler を入れた場合の挙動差をサポートすることになる',
+]

@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-BF3CAC'
+title = 'ファイル名を NFC に正規化し、書き込み後に読み戻して検証する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-E52E2D',
+]
+statement = 'WAV ファイル名およびディレクトリ名は、生成時に Unicode NFC（正規合成形）へ正規化する。macOS では、ファイル作成後に readdir / URL 列挙で名前を読み戻し、NFC であることを検証する。分解形になっていた場合はリネームして NFC に直す。プロジェクト全体の書き出し前にも、全ファイル名の NFC 検証を通す。'
+notes = [
+  '正規化非依存のファイルシステム上では、NFC 名で作成しても列挙で分解形が返る経路があり得る。検証の実装は OS ごとに要検証',
+]

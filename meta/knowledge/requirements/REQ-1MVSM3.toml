@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-1MVSM3'
+title = '多音階音源での subbank 切り替え'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-6P2SDA',
+]
+statement = '多音階音源では、音符ごとに subbank の音域レンジで引き当てる。subbank の切り替えは音符境界でのみ行い、1 音符の途中で切り替えない。フレーズ内で切り替わった位置は記録し、原音設定側の確認対象として参照できるようにする。'

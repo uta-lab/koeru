@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-VMD52F'
+title = 'メタデータ更新をトランザクショナルにする'
+confidence = 'Fact'
+depends_on = [
+  'REQ-PNC59S',
+]
+statement = 'メタデータの更新をトランザクショナルに行う。SQLite を WAL モードで使うか、一時ファイルへ書いてからアトミックな rename で置き換える。プロセスが強制終了しても直前にコミットされた一貫した状態で開ける。部分的に書かれた manifest が残る状態を作らない'

@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-Z3X6MZ'
+title = '外部ツールへの受け渡しはフォルダを開くまで'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-26B3PS',
+]
+statement = '現在の音階の oto.ini があるフォルダを OS のファイラで開く操作を持つ。外部ツールを KOERU 内から起動するプラグイン登録機構は初期スコープに含めない。'

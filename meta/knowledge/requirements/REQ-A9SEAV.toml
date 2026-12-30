@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-A9SEAV'
+title = '音声入出力の実装方式'
+confidence = 'Fact'
+depends_on = [
+  'REQ-1HEZ11',
+]
+statement = '録音入力と再生出力は GUI ランタイム付属の音声 API に依存せず、OS ネイティブ音声 API（WASAPI / CoreAudio / ALSA・PulseAudio）を叩くネイティブライブラリ経由で実装する。デバイス列挙・レートとビット深度の選択・抜き差し検知を3 OS で同一 API で扱う。最低 44.1kHz / 16bit を保証し 48kHz / 24bit を選択できる'
+notes = [
+  '[Risk] 録音品質のリアルタイム判定は初期スコープ外と決まっているため、入力レベルの異常はユーザーには試唱まで見えない。音声 I/O 層が入力レベルを取れない実装だと、後からスコープに入れる際に層を作り直すことになる。',
+  '[Risk] Linux は ALSA / PulseAudio / PipeWire の3系統が混在しており、ネイティブライブラリ側のバックエンド選択が環境依存で外れると「Linux では録音できない」が起きる。',
+]

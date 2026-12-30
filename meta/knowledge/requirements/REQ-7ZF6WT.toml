@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-7ZF6WT'
+title = 'oto.ini に #Charset: 行を書かない'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-P17Y7Y',
+]
+statement = '生成する oto.ini の先頭に #Charset: 行を書かない。読み込み側（既存音源の取り込みを実装する場合）は、先頭10行以内の #Charset: 行を解釈する。'
+notes = [
+  '書かない選択により、character.yaml を読まない古いツールでは符号化の宣言が一切残らない',
+]

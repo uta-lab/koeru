@@ -1,0 +1,15 @@
+schema = 'requirement'
+id = 'REQ-5KJJ6R'
+title = 'キャッシュの無効化範囲'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-0QA9JC',
+]
+formalized_as = [
+  'OBL-YEE94N',
+  'OBL-3H7JEE',
+  'ACC-A8819D',
+  'ACC-52875M',
+  'ACC-CRF4XP',
+]
+statement = 'サンプルの内容（録り直し）、oto の5値、prefix.map / subbank、課題曲の音符列、合成コアのバージョンのいずれかが変わったフレーズのキャッシュを破棄する。破棄は該当フレーズ単位に限り曲全体を再合成しない。破棄はするが再構築は遅延・オンデマンドとする（次に試唱されたときに行う。要件どうしの衝突の全件再推定を参照）'

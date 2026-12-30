@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-ZX1AJV'
+title = 'ZIP エントリ名の符号化を明示する'
+confidence = 'Fact'
+depends_on = [
+  'REQ-AHWPJ5',
+]
+statement = 'ZIP エントリ名は内部モデル（UTF-8 / NFC）から組み立て、ASCII 英数字・ハイフン・アンダースコアと区切りの / だけで構成されていることを書き出し前に検査する（DEC-FXD3A4）。収まらない名前を暗黙に変換・置換せず、書き出し前検証で止める（REQ-1CK36H）。エントリ名の符号化はプロファイルで変えない。ASCII の範囲では CP932 と UTF-8 のバイト列が一致するため、符号化の宣言（EFS フラグ）も立てない。'

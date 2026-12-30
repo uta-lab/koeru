@@ -1,0 +1,13 @@
+schema = 'requirement'
+id = 'REQ-BRF7M1'
+title = '課題曲ごとの必要エイリアス集合とカバレッジ'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-AQPB3Q',
+]
+formalized_as = [
+  'OBL-B9KNX0',
+  'OBL-DS2MR5',
+  'INV-PVE5XW',
+]
+statement = '課題曲ごとに、REQ-99XF4M、REQ-F5473X、REQ-AQPB3Q、REQ-6P2SDA の解決処理を「録音済みサンプルが1件も無い状態」で走らせ、必要エイリアス集合を事前に算出して曲データへ埋め込む。録音の進行にあわせ、必要エイリアス集合と録音済みエイリアス集合の差分から、曲ごとの充足率と不足エイリアス一覧を更新する。この更新は録音1件の確定ごとに 100 ms 以内に完了する。'

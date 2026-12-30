@@ -1,0 +1,13 @@
+schema = 'requirement'
+id = 'REQ-PE3VX3'
+title = '書き出し前検証で止める Error の一覧'
+confidence = 'Fact'
+depends_on = [
+  'REQ-NG55S8',
+  'REQ-EN4WFF',
+]
+formalized_as = [
+  'OBL-7SQXD3',
+  'FB-J6NJV7',
+]
+statement = '書き出し前に全件検査し、1件でも該当すれば書き出しを実行しない。character.txt 不在 / oto の行形式不正 / WAV 不在 / WAV 長が 0 以下 / サンプリング周波数 ≠ 44100 / 量子化ビット数 ≠ 16 / offset<0 / offset>WAV長 / preutter<0 / offset+preutter>WAV長 / consonant<0 / offset+consonant>WAV長 / offset+overlap>WAV長 / cutoff位置<offset+preutter / cutoff位置<offset+overlap / cutoff位置≤offset+consonant / cutoff位置>WAV長 / エイリアスの全体重複 / WAV 名の NFD / 小文字化衝突 / oto.ini の参照と実ファイル名の大小不一致。追加で `.frq` のフレーム数 × 256 が WAV サンプル長を覆っているか、無声フレームが 0 になっているかの2項目を加える（録音時に作ると決めたため）。さらにフルスケール到達サンプル数の集計を書き出し直前に一度だけ提示する関門を置く（recording 領域の残存リスク対策）'

@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-7Z970N'
+title = '完成状態と手渡し状態を直交させる'
+confidence = 'Fact'
+depends_on = [
+  'REQ-993MGY',
+]
+formalized_as = [
+  'INV-Y8VPSX',
+  'OBL-VP6TRC',
+]
+statement = 'プロジェクトの状態を2つの独立した軸で持つ。`coverage_state` は録音カバレッジ・原音設定の解決状況・検証結果から機械的に決まる。`handoff_state` は書き出し履歴の有無から決まる。完成判定は `coverage_state` のみを参照し `handoff_state` を一切参照しない'

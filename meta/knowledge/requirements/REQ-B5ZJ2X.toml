@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-B5ZJ2X'
+title = 'ZIP エントリ名を内部モデルから組み立てる'
+confidence = 'Fact'
+depends_on = [
+  'REQ-N4GQGY',
+  'REQ-ZX1AJV',
+]
+statement = 'ZIP エントリ名と oto.ini の `<wav>` 欄は、内部モデル（NFC）の文字列から組み立てる。ディレクトリ列挙の戻り値をそのままエントリ名や oto.ini の参照に使わない。 ファイルシステムが返す名前は正規化形が環境で変わるため、内部モデルを正とする。書き出し後、生成した ZIP を読み戻してエントリ名が内部モデルとバイト単位で一致することを検査する。'

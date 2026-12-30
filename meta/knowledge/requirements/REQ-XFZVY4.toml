@@ -1,0 +1,14 @@
+schema = 'requirement'
+id = 'REQ-XFZVY4'
+title = 'Windows の主配布経路'
+confidence = 'Fact'
+depends_on = [
+  'REQ-AC7FP7',
+  'REQ-1HEZ11',
+]
+statement = 'Windows の主配布経路を直接ダウンロードとする。実行ファイルとインストーラは Microsoft Trusted Root Program の CA に連なる証明書で Authenticode 署名し、無署名・自己署名で配布しない。署名 ID はリリースをまたいで同一にする。EV 証明書を SmartScreen 回避目的で購入しない。WebView2 は固定バージョンを同梱し、実行環境のランタイム有無に依存しない（配布サイズは約180MB 増える）。マイク使用は OS のプライバシー設定にアプリ単位の項目として現れるようにする。Microsoft Store（MSIX）経路は取らない。 AGPL-3.0 および LGPL 部品と Store の再署名・改ざん保護が両立しないためで、これは配布形態の選択ではなくライセンス上の帰結である。'
+notes = [
+  '[Risk] スマホの検索結果から Store のアプリページへ辿り、PC 側の Store アプリを開くまでの導線自体が段差になる。Store が段差ゼロにするのはインストール実行時の警告だけで、Store に到達させるまでの摩擦は消えない。',
+  '[Risk] WebView2 の固定バージョン同梱で配布サイズが約180MB 増える。120MB のダウンロードサイズ予算はこの構成では成立しないため、予算側を積み直す必要がある。',
+  '[Risk] 直接ダウンロードでは初期リリースで SmartScreen の警告が出る。署名の実績が貯まるまで解消しないため、配布ページで実際の画面を事前に見せる前提で設計する。',
+]

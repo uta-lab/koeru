@@ -1,0 +1,10 @@
+schema = 'requirement'
+id = 'REQ-993MGY'
+title = '完成の定義'
+confidence = 'Fact'
+depends_on = []
+formalized_as = [
+  'INV-Y8VPSX',
+  'OBL-0VD2KC',
+]
+statement = '完成 = 選択した方式の必須エイリアス表を100%被覆し、全 oto が書き出し前検証を通り、表示名が設定されている状態。制作者名義・利用規約・web・アイコン・sample・立ち絵は完成の必要条件にしない'

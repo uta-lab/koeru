@@ -1,0 +1,6 @@
+schema = 'requirement'
+id = 'REQ-SZ9TQ7'
+title = '合成へ渡すサンプルの条件'
+confidence = 'Fact'
+depends_on = []
+statement = '合成へ渡す WAV は 44100 Hz / 16 bit / モノラルであることを前提とする。この条件を満たさない WAV を試唱のために変換して通すことはせず、録音側の設定不備として扱う。'

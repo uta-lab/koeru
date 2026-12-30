@@ -1,0 +1,9 @@
+schema = 'requirement'
+id = 'REQ-ZBQ99V'
+title = 'ショートカット中心操作の OS 差の吸収'
+confidence = 'Fact'
+depends_on = [
+  'REQ-BV92MN',
+  'REQ-HYAT18',
+]
+statement = '原音設定の上級モードは、キーボードだけで5値の編集、エントリ間の移動、再生範囲の指定、ズームを完結できること。修飾キーは OS の慣習に合わせて割り当て（Windows / Linux の Ctrl に対して macOS は Command）、同一の意味を持つ操作が OS をまたいで同一のキーに見えること。キーバインドはユーザーが変更でき、変更内容がプロジェクトではなくアプリ設定として保存されること。'

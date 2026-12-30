@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-AKCX89'
+title = '利用規約は本人が書いた本文をそのまま同梱する'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-JM685Q',
+]
+statement = '利用規約は本人が書いた本文をそのまま同梱する。設問からの生成も、KOERU が用意した雛形も持たない（DEC-SQGG0K）。未記入でも書き出しを止めず、その場合は readme.txt に規約の節を出さない'

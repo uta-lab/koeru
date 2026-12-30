@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-42KEBN'
+title = '周波数表の用途の分離'
+confidence = 'Fact'
+depends_on = [
+  'REQ-FR0HET',
+]
+statement = '周波数表は (a) 合成時の F0 推定の代替、(b) 原音の音程ゆらぎを合成へ再現する処理（modulation）、の 2 用途で使う。(b) では oto の offset / consonant / cutoff で切り出した区間の F0 と平均 F0 との差を音高差として保持し、子音部と伸縮部を分けて扱う。'

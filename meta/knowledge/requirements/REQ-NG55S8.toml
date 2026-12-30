@@ -1,0 +1,16 @@
+schema = 'requirement'
+id = 'REQ-NG55S8'
+title = 'エイリアスを音源全体で一意にする'
+confidence = 'Fact'
+depends_on = [
+  'REQ-49912V',
+]
+formalized_as = [
+  'OBL-FTE7BT',
+  'INV-QZ25SQ',
+  'FB-P7SDVA',
+]
+statement = 'エイリアスは音源全体（全 oto.ini 横断）で一意にする。多音階でサブフォルダを分けた場合も、各サブフォルダのエイリアスに prefix.map と同じ prefix / suffix を必ず付与し、フォルダ間で同名エイリアスが生じないようにする。'
+notes = [
+  '多音階の書き出しで最も踏みやすい罠。実装時に必ず多音階の検証ケースを用意する',
+]

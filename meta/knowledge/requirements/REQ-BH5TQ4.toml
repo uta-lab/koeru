@@ -1,0 +1,18 @@
+schema = 'requirement'
+id = 'REQ-BH5TQ4'
+title = '録音リストに対するカバレッジ状態を単一の真実として持つ'
+confidence = 'Fact'
+depends_on = [
+  'REQ-TZ67WK',
+  'REQ-Y3Q5A5',
+]
+formalized_as = [
+  'INV-N3S2C2',
+  'INV-7C5NN9',
+  'INV-WG3KGK',
+  'OBL-QS42WG',
+]
+statement = '録音リストの各項目の状態を（未収録／採用テイクあり／全テイク無効）の3値で保持し採用テイク ID を持つ。この状態は SQLite 上の単一テーブルを真実とし、`masters/` のファイル存在をスキャンして導出しない。 試唱の可否・再開位置・書き出しの可否をすべてここから決める。整合性は起動時に検証し、不整合は提示して自動修復しない'
+notes = [
+  'SQLite が壊れた場合の復旧経路が必要（masters/ の WAV とファイル名から再構築できる設計にしておく）',
+]

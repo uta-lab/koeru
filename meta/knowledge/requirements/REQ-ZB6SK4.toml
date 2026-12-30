@@ -1,0 +1,11 @@
+schema = 'requirement'
+id = 'REQ-ZB6SK4'
+title = 'WAV は無圧縮、テキストと画像は Deflate'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-5RFCZX',
+]
+statement = 'ZIP エントリの圧縮方式をエントリ種別で分ける。.wav と .frq は無圧縮（Store）、テキスト・YAML・画像は Deflate で格納する。'
+notes = [
+  '配布ファイルサイズが数%大きくなる',
+]

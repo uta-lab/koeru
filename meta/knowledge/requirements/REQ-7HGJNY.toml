@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-7HGJNY'
+title = 'ライブラリのバックアップと移行を1操作にする'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-PNC59S',
+]
+statement = 'ライブラリ全体を1つのアーカイブに書き出し、別の PC で取り込める機能を持つ。このアーカイブは配布パッケージとは別の拡張子・別の導線とし、UI 上でも取り違えられない表現にする。'

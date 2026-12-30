@@ -1,0 +1,8 @@
+schema = 'requirement'
+id = 'REQ-AYV660'
+title = 'oto.ini の WAV 参照はフォルダ内の相対名のみ'
+confidence = 'Fact'
+depends_on = [
+  'REQ-XNYX3G',
+]
+statement = "oto.ini の <wav> 欄には同一フォルダ内のファイル名のみを書き、/ と \\ を含めない。WAV を含むフォルダごとに oto.ini を1つ置き、1つの oto.ini が別フォルダの WAV を参照しない。"

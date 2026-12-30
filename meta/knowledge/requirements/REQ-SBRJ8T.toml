@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-SBRJ8T'
+title = 'テイクを即時に永続化し、異常終了で完了テイクを失わない'
+confidence = 'Fact'
+depends_on = [
+  'REQ-Y3Q5A5',
+]
+formalized_as = ['OBL-WNE3D7', 'OBL-1Z8DAG', 'OBL-QS42WG']
+statement = 'テイクごとに `.wav.part` へストリーミング書き込みし、終了時に seek してサイズを確定させ fsync 後にアトミックな rename で最終ファイル名にする。SQLite へのコミットは rename 成功後。異常終了で `.part` が残った場合、次回起動時にファイル長からデータ長を復元して復旧可能なテイクとして提示する。`masters/` の WAV は書き込み完了後に読み取り専用にする。fsync と rename が成功したあと SQLite へのコミットが済む前に異常終了した場合、`masters/` に確定済みの WAV があるのに `index` に行が無い状態が残る。次回起動時の整合性検証（REQ-BH5TQ4）でこれを検出し、`.part` と同じく復旧可能なテイクとして提示する。提示のみを行い、DB へ自動で書き戻さない'
+notes = [
+  'fsync をテイクごとに行うため、テイク境界で数十〜数百 ms のディスク待ちが入り得る。連続収録の送りをブロックしない設計が必要',
+]
