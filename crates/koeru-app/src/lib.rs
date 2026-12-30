@@ -16,6 +16,7 @@ pub mod capture_lease;
 pub mod commands;
 pub mod error;
 pub mod external;
+pub mod graphql;
 pub mod latency;
 pub mod packaging;
 pub mod playback_lease;
@@ -242,9 +243,15 @@ pub fn run() {
                 let root = data.join("library");
 
                 // 同意は製品全体で1つ。 ライブラリの外に置く（`koeru_runtime::privacy`）。
-                app.manage(koeru_runtime::privacy::PrivacyStore::at(
+                let privacy = std::sync::Arc::new(koeru_runtime::privacy::PrivacyStore::at(
                     data.join(PRIVACY_FILE),
                 ));
+                app.manage(std::sync::Arc::clone(&privacy));
+                graphql::manage(
+                    app.handle(),
+                    privacy,
+                    graphql::operations().expect("operation の一覧を読めること"),
+                );
 
                 let fs_kind = storage::filesystem_kind(&root);
                 if !fs_kind.is_promised() {
@@ -267,7 +274,7 @@ pub fn run() {
                 Ok(())
             }
         })
-        .invoke_handler(specta_builder.invoke_handler())
+        .invoke_handler(graphql::invoke_handler(specta_builder.invoke_handler()))
         .build(tauri::generate_context!())
         .expect("Tauri を起動できること");
 

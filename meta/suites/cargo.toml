@@ -582,6 +582,27 @@ backends = ['native']
 min_cases = 7
 contracts = ['DEC-SN979J', 'REQ-49912V', 'REQ-NG55S8', 'REQ-Z3XAW6', 'REQ-MH6FCN', 'REQ-AQPB3Q']
 
+[[suite]]
+id = 'SUITE-APP-020'
+title = 'GraphQL の運び口が、IPC から契約の実行まで届く。 一覧に無い operation は実行しない'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'graphql_transport'
+platforms = ['macos', 'linux']
+min_cases = 3
+contracts = ['DEC-NWRM7M']
+
+[[suite]]
+id = 'SUITE-APP-021'
+title = 'Studio のロックを握ったままでも、曲の一覧を IPC から読める'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'graphql_lock'
+platforms = ['macos']
+backends = ['native']
+min_cases = 1
+contracts = ['DEC-NWRM7M', 'DEC-J1GMM7', 'REQ-HY9FJS']
+
 # ## fsl-testgen-rust、koeru-conformance
 
 [[suite]]

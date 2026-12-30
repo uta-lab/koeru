@@ -9,6 +9,8 @@
 //! 状態は `AppState` の外に置く（Tauri の別の managed state）。 `studio` のロックを
 //! 取らないので、テイクの確定中でも設定の面が待たされない。
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -124,7 +126,7 @@ impl StorageProblem {
 
 /// 同意と送った記録（`Query.privacy`）。 project を開かずに読める。
 #[tauri::command(async)]
-pub fn privacy(store: State<'_, PrivacyStore>) -> Result<PrivacySettings> {
+pub fn privacy(store: State<'_, Arc<PrivacyStore>>) -> Result<PrivacySettings> {
     let p = store.load().map_err(AppError::from_failure)?;
     Ok(PrivacySettings::of(&p))
 }
@@ -132,7 +134,7 @@ pub fn privacy(store: State<'_, PrivacyStore>) -> Result<PrivacySettings> {
 /// 1つの同意を本人が選ぶ（`Mutation.choosePrivacyConsent`）。 もう片方は動かない。
 #[tauri::command(async)]
 pub fn choose_privacy_consent(
-    store: State<'_, PrivacyStore>,
+    store: State<'_, Arc<PrivacyStore>>,
     input: ChoosePrivacyConsentInput,
 ) -> ChoosePrivacyConsentPayload {
     // この口は `operationId` を受け取らないので、呼ぶたびに別の操作として書く。
