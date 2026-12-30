@@ -38,16 +38,20 @@ type LaneKeyboardProps = {
 /*
  * 鍵の見た目。 白鍵と黒鍵、押せるかどうかで変わる。
  *
- * 選んだ鍵は塗りが段 11 で、字は段 1。 色相を持たせない（`docs/reports/ux/direction.md`）。
- * 押していない鍵の地は `bg-key-*`（`globals.css`）。 黒鍵は明暗どちらでも白鍵より暗い。
+ * 選んだ鍵は主ボタンと同じ塗り（`DEC-PLT-069`）。 色相を持たせない
+ * （`docs/reports/ux/direction.md`）。 押していない鍵の地は `bg-key-*`（`globals.css`）。
+ * 黒鍵は明暗どちらでも白鍵より暗い。
+ *
+ * 白鍵は塗りだけで、枠線を引かない。 鍵の境は `gap-px` のすき間が言う。 黒鍵は白鍵に
+ * 重なるので、地の色の縁で切り離す。
  */
 const keyStyle = tv({
   variants: {
-    black: { true: "", false: "" },
+    black: { true: "border border-key-black", false: "" },
     state: {
-      idle: "",
-      selected: "border-slate-11 bg-slate-11 text-slate-1 hover:bg-slate-12",
-      locked: "cursor-not-allowed opacity-45",
+      idle: "text-2 hover:text-1",
+      selected: "bg-primary text-ink hover:bg-primary-hover",
+      locked: "cursor-not-allowed text-2 opacity-45",
     },
   },
   compoundVariants: [
@@ -184,7 +188,7 @@ export const LaneKeyboard = ({
             onToggle(midi);
           }
         }}
-        className={`flex items-end justify-center border border-slate-7 font-mono text-xs tabular-nums focus-visible:z-20 ${
+        className={`flex items-end justify-center font-mono text-xs font-semibold tabular-nums focus-visible:z-20 ${
           black
             ? "absolute top-0 left-0 z-10 h-3/5 w-7/10 -translate-x-1/2 rounded-b-md pb-1"
             : "relative h-full w-full rounded-b-md pb-2"

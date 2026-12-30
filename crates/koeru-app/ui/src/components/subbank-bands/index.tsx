@@ -170,9 +170,9 @@ export const SubbankBands = ({
   return (
     <section aria-labelledby={headingId} className="@container flex flex-col gap-3">
       <div className="flex items-end gap-4">
-        <h2 id={headingId} className="text-xl font-semibold text-1">
+        <h2 id={headingId} className="text-xl font-black text-1">
           サブバンク{" "}
-          <span className="font-mono text-sm font-normal text-2 tabular-nums">{count}</span>
+          <span className="font-mono text-md font-normal text-3 tabular-nums">{count}</span>
         </h2>
         {/*
          * 全部の表の列の見出し。 支援技術には表ごとの見出し（`thead`）が届くので、
@@ -182,7 +182,7 @@ export const SubbankBands = ({
           <div
             aria-hidden="true"
             data-columns
-            className="ml-auto hidden w-54 pr-2 pl-1 text-xs font-semibold text-2 @min-[58rem]:flex @min-[68.25rem]:w-85 @min-[68.25rem]:pr-4 @min-[68.25rem]:pl-2"
+            className="ml-auto hidden w-54 pr-2 pl-1 text-xs font-semibold text-3 @min-[58rem]:flex @min-[68.25rem]:w-85 @min-[68.25rem]:pr-4 @min-[68.25rem]:pl-2"
           >
             <span className={`shrink-0 ${COLUMN.tone}`}>音階</span>
             <span className={`shrink-0 ${COLUMN.method}`}>方式</span>
@@ -261,7 +261,7 @@ export const SubbankBands = ({
         <button
           type="button"
           onClick={() => setDraft({ name: "", method: DRAFT_METHOD })}
-          className="flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-sm text-2 hover:bg-surface-2 hover:text-1"
+          className="flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-md text-soft hover:bg-surface-1 hover:text-1"
         >
           <span aria-hidden="true">＋</span>
           レーンを追加する
@@ -305,7 +305,7 @@ const ShiftButton = ({
     aria-label={direction === "left" ? "鍵盤を左へ送る" : "鍵盤を右へ送る"}
     disabled={disabled}
     onClick={onClick}
-    className="pointer-events-auto mx-0.5 flex w-6 shrink-0 items-center justify-center rounded-md bg-surface-3 text-1 hover:bg-slate-5 disabled:pointer-events-none disabled:opacity-45"
+    className="pointer-events-auto mx-0.5 flex w-6 shrink-0 items-center justify-center rounded-md bg-surface-3 text-soft hover:bg-surface-4 hover:text-1 disabled:pointer-events-none disabled:opacity-45"
   >
     <ArrowIcon direction={direction} />
   </button>
@@ -391,7 +391,7 @@ const BandCard = ({
   const label = band.voiceColor ?? "声色なし";
 
   return (
-    <div className={`bg-surface-2 ${CARD}`}>
+    <div className={`bg-surface-1 ${CARD}`}>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {lanes.map((lane, index) => (
           <LaneRow
@@ -465,7 +465,7 @@ const BandCard = ({
             <col className={COLUMN.rows} />
           </colgroup>
           {/* 右に並ぶときは、見出しは「サブバンク」の行に1つだけ出す。 */}
-          <thead className="text-xs text-2 @min-[58rem]:sr-only">
+          <thead className="text-xs text-3 @min-[58rem]:sr-only">
             <tr>
               <th scope="col" className="text-left font-semibold">
                 音階
@@ -487,7 +487,7 @@ const BandCard = ({
                 <th scope="row" className="text-left font-mono text-sm font-semibold text-1">
                   {toneName(s.tone)}
                 </th>
-                <td className="text-2">{methodName(s.method)}</td>
+                <td className="text-xs text-2">{methodName(s.method)}</td>
                 <td className="pr-2">
                   <meter
                     className="koeru-coverage block h-1 w-full"
@@ -499,9 +499,9 @@ const BandCard = ({
                     {s.recordedRows} / {s.rows}
                   </meter>
                 </td>
-                <td className="text-right font-mono text-1 tabular-nums">
+                <td className="text-right font-mono text-soft tabular-nums">
                   {s.recordedRows}
-                  <span className="text-2"> / {s.rows}</span>
+                  <span className="text-3"> / {s.rows}</span>
                 </td>
               </tr>
             ))}
@@ -555,7 +555,7 @@ const VoiceColorName = ({
           if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
           if (event.key === "Escape") setDraft(null);
         }}
-        className="h-8 w-full rounded-md border border-line bg-surface-1 px-2.5 text-sm font-semibold text-1 select-text placeholder:font-normal placeholder:text-2 disabled:opacity-45"
+        className="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-md font-semibold text-1 select-text placeholder:font-normal placeholder:text-3 disabled:opacity-45"
       />
     </>
   );
@@ -585,7 +585,7 @@ const LaneMenu = ({
     <div className="relative shrink-0">
       <Button
         ref={toggle}
-        variant="ghost"
+        variant="quiet"
         size="icon-sm"
         aria-label={`${label} の操作`}
         aria-expanded={open}
@@ -598,7 +598,7 @@ const LaneMenu = ({
       {open && (
         <ul
           id={listId}
-          className="absolute top-full right-0 z-40 mt-1 flex w-max flex-col rounded-lg border border-line bg-surface-3 p-1 shadow-lg"
+          className="absolute top-full right-0 z-40 mt-1 flex w-max flex-col rounded-lg border border-line bg-surface-2 p-1 shadow-lg"
         >
           {items.map(({ subbank, name }) => (
             <li key={subbank.id}>
@@ -614,7 +614,7 @@ const LaneMenu = ({
                   setOpen(false);
                   onRemove(subbank);
                 }}
-                className="h-8 w-full rounded-md px-3 text-left text-sm text-rec hover:bg-surface-2"
+                className="h-8 w-full rounded-md px-3 text-left text-sm text-rec hover:bg-surface-1"
               >
                 {name} を消す
               </button>
@@ -667,7 +667,7 @@ const DraftCard = ({
                 // oxlint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
                 onChange={(event) => onDraftChange({ ...draft, name: event.target.value })}
-                className="h-8 w-full rounded-md border border-line bg-surface-1 px-2.5 text-sm font-semibold text-1 select-text placeholder:font-normal placeholder:text-2"
+                className="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-md font-semibold text-1 select-text placeholder:font-normal placeholder:text-3"
               />
               <Segment
                 aria-label="新しいレーンの方式"
@@ -697,7 +697,7 @@ const DraftCard = ({
         />
       </div>
       <div className={SIDE}>
-        <p className="text-xs text-balance text-2">鍵を押すと、その音階の枠ができます。</p>
+        <p className="text-xs text-balance text-3">鍵を押すと、その音階の枠ができます。</p>
         <Button variant="quiet" size="sm" onClick={onDiscard}>
           やめる
         </Button>

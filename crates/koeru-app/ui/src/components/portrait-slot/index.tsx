@@ -33,7 +33,7 @@ const ImageIcon = () => (
 /**
  * 音源のページの立ち絵の枠（S06）。 押すとファイルを選び、ドロップでも置ける。
  *
- * 絵には手を入れない（`DEC-PLT-062`）。 枠に収まるように縮めるだけで、切り抜かない
+ * 絵には手を入れない（`DEC-PLT-069`）。 枠に収まるように縮めるだけで、切り抜かない
  * （`object-contain`）。 縦長のまま置く。
  *
  * ファイルの入力は見せない。 枠そのものを押す的にして、入力は押したときに開く。
@@ -64,16 +64,18 @@ export const PortraitSlot = ({ image, onFile, onClear, busy = false }: PortraitS
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
         className={cx(
-          "flex h-45 w-33 flex-col items-center justify-center gap-2 rounded-xl text-sm text-2 disabled:opacity-45",
+          "flex h-45 w-33 flex-col items-center justify-center gap-2 rounded-xl text-xs text-2 disabled:opacity-45",
           image === null
-            ? "border border-dashed hover:bg-surface-2 hover:text-1"
+            ? "border border-dashed bg-surface-0 hover:bg-surface-2 hover:text-1"
             : "border border-transparent",
           over ? "border-slate-12" : image === null && "border-line-strong",
         )}
       >
         {image === null ? (
           <>
-            <ImageIcon />
+            <span className="text-3">
+              <ImageIcon />
+            </span>
             立ち絵を置く
           </>
         ) : (

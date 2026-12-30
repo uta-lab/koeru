@@ -66,9 +66,9 @@ export const VoiceSongs = ({ songs, playing, preparing, onPlay, onStop }: VoiceS
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-xl font-semibold text-1">
+      <h2 id={headingId} className="text-xl font-black text-1">
         歌える曲{" "}
-        <span className="font-mono text-sm font-normal text-2 tabular-nums">
+        <span className="font-mono text-md font-normal text-3 tabular-nums">
           {singable} / {songs.length}
         </span>
       </h2>
@@ -82,7 +82,7 @@ export const VoiceSongs = ({ songs, playing, preparing, onPlay, onStop }: VoiceS
             return (
               <li
                 key={song.id}
-                className="flex min-w-0 items-center gap-3 rounded-xl bg-surface-2 px-4 py-3"
+                className="flex min-w-0 items-center gap-3 rounded-xl bg-surface-1 px-4 py-3"
               >
                 {canPlay ? (
                   <button
@@ -90,7 +90,7 @@ export const VoiceSongs = ({ songs, playing, preparing, onPlay, onStop }: VoiceS
                     disabled={preparing !== null && preparing !== song.id}
                     aria-busy={preparing === song.id || undefined}
                     onClick={() => (isPlaying ? onStop() : onPlay(song.id))}
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-voice-ink hover:bg-primary-hover disabled:opacity-45"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-voice-fill text-voice-ink hover:bg-voice-fill-hover disabled:opacity-45"
                   >
                     <PlayIcon stop={isPlaying} />
                     <span className="sr-only">
@@ -102,10 +102,8 @@ export const VoiceSongs = ({ songs, playing, preparing, onPlay, onStop }: VoiceS
                   <span
                     aria-hidden="true"
                     className={cx(
-                      "size-9 shrink-0 rounded-full border-2",
-                      song.status === "out_of_range"
-                        ? "border-dashed border-line"
-                        : "border-line-strong",
+                      "size-9 shrink-0 rounded-full border-2 border-line-strong",
+                      song.status === "out_of_range" && "border-dashed",
                     )}
                   />
                 )}
@@ -117,17 +115,28 @@ export const VoiceSongs = ({ songs, playing, preparing, onPlay, onStop }: VoiceS
                   <span
                     className={cx(
                       "truncate text-sm font-semibold",
-                      song.status === "out_of_range" ? "text-2" : "text-1",
+                      song.status === "out_of_range" ? "text-3" : "text-1",
                     )}
                   >
                     {song.title}
                   </span>
                   <span className="flex min-w-0 flex-wrap gap-x-2 text-xs">
                     {song.range !== null && (
-                      <span className="shrink-0 font-mono text-2 tabular-nums">{song.range}</span>
+                      <span className="shrink-0 font-mono text-3 tabular-nums">{song.range}</span>
                     )}
-                    {/* 切らずに折り返す。 末尾が「あと何行」で、切ると言うことが消える。 */}
-                    <span className={canPlay ? "font-semibold text-1" : "text-2"}>
+                    {/*
+                      切らずに折り返す。 末尾が「あと何行」で、切ると言うことが消える。
+                      声が無い音源では `text-voice` が解決せず、字の色に落ちる。
+                    */}
+                    <span
+                      className={
+                        canPlay
+                          ? "font-semibold text-voice"
+                          : song.status === "out_of_range"
+                            ? "text-3"
+                            : "text-soft"
+                      }
+                    >
                       {statusText(song)}
                     </span>
                   </span>

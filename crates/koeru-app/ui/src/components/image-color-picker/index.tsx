@@ -11,7 +11,7 @@ type ImageColorPickerProps = {
 };
 
 /**
- * 音源のイメージカラーを11色から選ぶ（`DEC-PLT-062`）。 名前の下にいつも並べ、開く操作を持たない。
+ * 音源のイメージカラーを11色から選ぶ（`DEC-PLT-069`）。 名前の下にいつも並べ、開く操作を持たない。
  *
  * radio ではなく押下状態のボタンにする。 選んでいる色をもう一度押すと声から作る色へ
  * 戻すので、選んだものを外せない radio とは合わない（`DEC-PLT-065`）。 そのぶん、
@@ -20,7 +20,8 @@ type ImageColorPickerProps = {
  * 各色に名前を付ける（`TR-PLT-28`）。 名前は読み上げ専用の字で持ち、`aria-label` に
  * しない——見えている字が無い点でも、名前の出どころを `Avatar` と揃えておく。
  *
- * 選んでいるかは輪で言う。 輪は字の色（段 12）で、色相を持たない。
+ * 選んでいるかは輪で言う。 輪は `text-1` の色で、色相を持たない。 丸との間を地の色で
+ * 2px 空ける（S06）。
  */
 export const ImageColorPicker = ({
   value,
@@ -28,7 +29,7 @@ export const ImageColorPicker = ({
   disabled = false,
 }: ImageColorPickerProps) => (
   <div className="flex items-center gap-3">
-    <ul aria-label="イメージカラー" className="flex flex-wrap items-center gap-1">
+    <ul aria-label="イメージカラー" className="flex flex-wrap items-center gap-px">
       {IMAGE_COLORS.map((color) => {
         const on = color === value;
         return (
@@ -39,7 +40,7 @@ export const ImageColorPicker = ({
               disabled={disabled}
               onClick={() => onValueChange(on ? null : color)}
               className={cx(
-                "flex size-8 items-center justify-center rounded-full border-2 disabled:opacity-45",
+                "flex size-7 items-center justify-center rounded-full border-2 disabled:opacity-45",
                 on ? "border-slate-12" : "border-transparent hover:border-line-strong",
               )}
             >
@@ -60,6 +61,6 @@ export const ImageColorPicker = ({
       })}
     </ul>
     {/* 見えている字でも言う。 色だけで、いまどれを使っているかを伝えない。 */}
-    <p className="text-xs text-2">{value === null ? "声から" : IMAGE_COLOR_NAMES[value]}</p>
+    <p className="text-xs text-3">{value === null ? "声から" : IMAGE_COLOR_NAMES[value]}</p>
   </div>
 );

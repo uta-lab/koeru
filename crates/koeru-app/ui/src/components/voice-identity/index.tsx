@@ -173,7 +173,9 @@ export const VoiceIdentity = ({
 
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" size="sm" onClick={onReveal}>
-              <FolderIcon />
+              <span className="text-2">
+                <FolderIcon />
+              </span>
               Finder で表示
             </Button>
             {next !== null && (
@@ -196,10 +198,10 @@ export const VoiceIdentity = ({
  */
 const Count = ({ label, value, total }: { label: string; value: number; total?: number }) => (
   <div className="flex flex-col-reverse gap-1">
-    <dt className="text-xs text-2">{label}</dt>
+    <dt className="text-xs text-3">{label}</dt>
     <dd className="m-0 font-mono text-2xl font-semibold text-1 tabular-nums">
       {value}
-      {total !== undefined && <span className="text-base font-normal text-2"> / {total}</span>}
+      {total !== undefined && <span className="text-base text-3"> / {total}</span>}
     </dd>
   </div>
 );
