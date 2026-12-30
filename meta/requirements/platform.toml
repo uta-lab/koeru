@@ -189,8 +189,8 @@ depends_on = [
 ]
 statement = 'macOS 版は Developer ID Application 証明書で署名し、Hardened Runtime を有効にし、notarization を通し、ticket を DMG に staple して配布する。Info.plist の NSMicrophoneUsageDescription を日本語で設定し、マイク入力エンタイトルメントを付与する。ダブルクリック起動でマイク許可ダイアログが実際に出ることを毎リリース確認する'
 notes = [
-  '[Risk] Windows は Store で第一印象の段差をゼロにできるが、macOS で同等にするには Mac App Store が必要で、App Sandbox 下では UTAU 音源フォルダへの自由な書き出しと外部 resampler 実行が制約を受ける。結果として「Windows は段差ゼロ・macOS は段差あり」という非対称が残る。',
-  '[Risk] 「開くことを許可」ボタンの1時間の表示期限は、初めて触る人が手順を調べている間に消える。macOS 側の初回起動体験は Windows より確実に悪い。',
+  '[Risk] macOS で、Windows の Store 版のように確認なしで開けるようにするには Mac App Store が必要で、App Sandbox 下では UTAU 音源フォルダへの自由な書き出しと外部 resampler 実行が制約を受ける。公証して直接配るかぎり、初回に開いてよいかの確認が1回出る差は残る。',
+  '[Fact] App Store 外のアプリを許す設定の macOS では、公証したアプリを初めて開くときに出るのは、開いてよいかの確認（https://support.apple.com/en-us/102445）。「システム設定 > プライバシーとセキュリティ」から開き直す手順は、公証していないか開発元を特定できないアプリのもので、そのボタンが約1時間で使えなくなるのもこの手順の話（https://support.apple.com/guide/mac-help/open-an-app-by-overriding-security-settings-mh40617/mac）。',
 ]
 
 [[requirement]]

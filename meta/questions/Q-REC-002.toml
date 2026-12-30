@@ -29,10 +29,13 @@ how_to_close = '''
 (5) xrun の検出、(6) マイク権限の取得と拒否からの回復。
 「できた / できなかった」ではなく、できなかった場合に何が記録されるかまで確かめる。
 
-macOS は6点すべて通った（EVID-REC-001）。残るのは Windows と Linux。
+macOS は6点すべて通った（EVID-REC-001）。残るのは Windows と Linux と、6点に入っていない macOS の1つ。
 - Windows: `AUDCLNT_STREAMOPTIONS_RAW` をドライバが尊重するか
 - Linux: PipeWire のフィルタノードを避けて素のノードへ繋げるか、
   PipeWire が無い環境で ALSA `hw:` へ直接繋げるか
+- macOS: 読み取ったマイクモードが、AUHAL で録った音に実際に反映されているか。
+  [Unknown] 反映されないなら、Voice Isolation で加工されていても standard と報告されうるので、
+  TR-REC-11 の検知は空振りになる。実機で確かめる
 
 **(4) の「収録中のデバイス消失」は macOS でも経路を通しただけで、
 実際に抜線して確かめてはいない。**
