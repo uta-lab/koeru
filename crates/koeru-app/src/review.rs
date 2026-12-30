@@ -1,4 +1,4 @@
-//! 確認キューを台帳と繋ぐ（`TR-ALN-25`〜`27`, `TR-ALN-30`）。
+//! 確認キューを台帳と繋ぐ（`TR-ALN-25`、`TR-ALN-26`、`TR-ALN-27`, `TR-ALN-30`）。
 //!
 //! 状態機械そのものは [`koeru_align::review::ReviewQueue`] が持ち、
 //! その正本は `specs/requirements/align-review.fsl`。ここがするのは、
@@ -16,7 +16,7 @@
 //! oto はプロジェクトのデータで、DB を正とする（`TR-PKG-40`）。
 //! キューは開いている間だけ持つ写しで、遷移の可否を判定する係。
 //! **判定をキューに任せ、値の保存を台帳に任せる。** 両方に判定を書くと、
-//! 片方だけが `INV-ALN-001`〜`004` を守る形になる。
+//! 片方だけが `INV-ALN-001`、`INV-ALN-002`、`INV-ALN-003`、`INV-ALN-004` を守る形になる。
 
 use std::collections::HashMap;
 

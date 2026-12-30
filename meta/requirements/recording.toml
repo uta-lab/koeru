@@ -18,7 +18,7 @@ domain_risks = [
   '[Unknown] macOS の AVCaptureDevice のマイクモード値が、AUHAL 経由の素の HAL キャプチャに反映されるかが不明。 反映されない場合、Voice Isolation で加工されているのに standard と報告される可能性があり、TR-REC-11 の検知は空振りになる。実機での検証が必要。',
   '[Unknown] プロジェクトディレクトリがクラウド同期フォルダに置かれた場合の扱いが未決。 SQLite の破損と、macOS 側で分解形のファイル名が持ち込まれる経路の両方のリスクがある。同期対象外への配置を強制するか、案内にとどめるかを決める必要がある。',
   '[Unknown] ディスク枯渇時の書き込み失敗に対する要件がない。 TR-REC-21 がプロジェクト総容量 4GB 超過時の削除候補提示を持つのみで、3時間の収録中に OS のディスクが埋まって書き込みが失敗する経路（TR-REC-28 の `.part` 書き込み、TR-EDT-15 のディスクキャッシュ、TR-SYN-25 の解析キャッシュ）に対する検知・停止・保全の要件が存在しない。→ TR-REC-28 に「書き込み失敗と空き容量閾値を検知したら収録を停止し、確定済みテイクを保全し、原因と復帰手順を提示する」を追加する。リアルタイム品質判定ではなくデータ完全性の破綻なので、スコープ外制約と衝突しない。',
-  '実装に入る前に、音声 I/O の技術スパイクを 3 OS で通す。 確認するのは (1) デバイス列挙、(2) 44.1kHz でのキャプチャ、(3) RAW ストリーム要求の成否と OS 側音響効果の検出、(4) 収録中のデバイス消失、(5) xrun の検出、(6) マイク権限の取得と拒否からの回復、の6点。miniaudio の抽象化だけで足りるのか、バックエンド固有 API へ降りる必要があるのかは、この実測で決める。 TR-REC-05 / 09 / 24 の前提がここで崩れる可能性があり、崩れたときに動くのは要件であって決定ではない。',
+  '実装に入る前に、音声 I/O の技術スパイクを 3 OS で通す。 確認するのは (1) デバイス列挙、(2) 44.1kHz でのキャプチャ、(3) RAW ストリーム要求の成否と OS 側音響効果の検出、(4) 収録中のデバイス消失、(5) xrun の検出、(6) マイク権限の取得と拒否からの回復、の6点。miniaudio の抽象化だけで足りるのか、バックエンド固有 API へ降りる必要があるのかは、この実測で決める。 TR-REC-05 / TR-REC-09 / TR-REC-24 の前提がここで崩れる可能性があり、崩れたときに動くのは要件であって決定ではない。',
 ]
 
 [[requirement]]
@@ -586,7 +586,7 @@ depends_on = [
   'TR-REC-09',
   'TR-REC-11',
 ]
-statement = '音声 I/O は各 OS の API を直接叩き、抽象レイヤを挟まない（DEC-REC-001）。束ねる相手は組織がメンテしているものに限る。Windows は windows-rs（Microsoft）、macOS は coreaudio-rs（RustAudio org）、Linux は pipewire-rs（freedesktop.org 公式）。抽象レイヤを採らない理由は、TR-REC-08〜12 が要求する制御をどの抽象も出さないから。 `IAudioEffectsManager` / `GetAudioEffects`、`IAudioClient2::SetClientProperties`、`AVCaptureDevice.activeMicrophoneMode`、PipeWire のノード選択はいずれもバックエンド固有で、抽象が省いてくれるのはデバイス列挙とコールバックの配管だけ。肝心なところは3回書くことになる。 自前で持つのは (a) キャプチャのフォーマット明示指定とレート変換の回避、(b) デバイスの着脱・既定変更・ルート変更の通知、(c) ロックフリーのリングバッファ、(d) xrun の検出、の4つ。[Risk] macOS の AVCaptureDevice には objc2 が要り、これは個人のリポジトリ'
+statement = '音声 I/O は各 OS の API を直接叩き、抽象レイヤを挟まない（DEC-REC-001）。束ねる相手は組織がメンテしているものに限る。Windows は windows-rs（Microsoft）、macOS は coreaudio-rs（RustAudio org）、Linux は pipewire-rs（freedesktop.org 公式）。抽象レイヤを採らない理由は、TR-REC-08、TR-REC-09、TR-REC-10、TR-REC-11、TR-REC-12 が要求する制御をどの抽象も出さないから。 `IAudioEffectsManager` / `GetAudioEffects`、`IAudioClient2::SetClientProperties`、`AVCaptureDevice.activeMicrophoneMode`、PipeWire のノード選択はいずれもバックエンド固有で、抽象が省いてくれるのはデバイス列挙とコールバックの配管だけ。肝心なところは3回書くことになる。 自前で持つのは (a) キャプチャのフォーマット明示指定とレート変換の回避、(b) デバイスの着脱・既定変更・ルート変更の通知、(c) ロックフリーのリングバッファ、(d) xrun の検出、の4つ。[Risk] macOS の AVCaptureDevice には objc2 が要り、これは個人のリポジトリ'
 notes = [
   'ネイティブハンドルに直接触る実装は、抽象レイヤのバージョン更新で壊れやすい',
   '(e) を優先すると言語・GUI フレームワークの選択が制約される',

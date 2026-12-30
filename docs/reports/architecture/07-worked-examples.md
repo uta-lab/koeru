@@ -52,7 +52,7 @@
 
 ## C. M6で境界をドラッグ中、古い再推定結果が戻る
 
-**1. Requirement / change:** TR-EDT-01/04/20/21/25/43–46。absolute sample、snap、位置保持mode、1gesture1undo、数値/importのinvalid許容、manual/confirmed保護を同じmodelで実現する。[R15]
+**1. Requirement / change:** TR-EDT-01、TR-EDT-04、TR-EDT-20、TR-EDT-21、TR-EDT-25、TR-EDT-43、TR-EDT-44、TR-EDT-45、TR-EDT-46。absolute sample、snap、位置保持mode、1gesture1undo、数値/importのinvalid許容、manual/confirmed保護を同じmodelで実現する。[R15]
 
 **2. Owner:** model::editingが変換と制約。runtime::editing/project writerが現在revision・provenance・historyを確定。Reactはgesture/focus、WASMはpreview。
 
@@ -76,7 +76,7 @@
 
 ## D. M6の条件選択＋フィールド式による一括編集
 
-**1. Requirement / change:** TR-EDT-27–30。12種に加えた13番目の制限された式、20件before/after preview、1回のundo、5000entriesの性能。任意JS runtimeの導入ではない。[R15]
+**1. Requirement / change:** TR-EDT-27、TR-EDT-28、TR-EDT-29、TR-EDT-30。12種に加えた13番目の制限された式、20件before/after preview、1回のundo、5000entriesの性能。任意JS runtimeの導入ではない。[R15]
 
 **2. Owner:** pure editing transformとbounded expression evaluatorがpolicy。project editingが対象集合・revision・historyを所有。
 
@@ -100,7 +100,7 @@
 
 ## E. 外部OTOの非破壊importと外部変更監視
 
-**1. Requirement / change:** TR-EDT-01/36–41。unknown lines、blank/0、encoding、cutoffsign/WAV lengthを保存し、無編集roundtripで1byteも変えない。external editは由来/確認/scoreを既定policyで更新する。[R15]
+**1. Requirement / change:** TR-EDT-01、TR-EDT-36、TR-EDT-37、TR-EDT-38、TR-EDT-39、TR-EDT-40、TR-EDT-41。unknown lines、blank/0、encoding、cutoffsign/WAV lengthを保存し、無編集roundtripで1byteも変えない。external editは由来/確認/scoreを既定policyで更新する。[R15]
 
 **2. Owner:** formatsがlossless syntax、runtime importerが解釈とasset resolution、editing ownerが変更の意味、watcher adapterが外部変化検出。
 

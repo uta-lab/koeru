@@ -1,9 +1,9 @@
-//! `check-meta` の一部: 2つの版のあいだで、記録が消えていないか。 切り替えの PR では中身も。
+//! `check-meta` の一部: 切り替えの PR で、記録とその中身が前の版と同じか。
 //!
 //! 切り替え（`DEC-PLT-058`: 置き場所の移動、ID の付け直し、技術要件の分割）は機械の書き換えで、
 //! 記録の意味を1つも変えない。 そのため切り替えの PR では、置き場所と ID だけを読み替えて、
-//! 記録・仕様・引用が前の版と同じかを確かめる。 ふだんの PR では、消してはならない記録が
-//! 消えたことだけを見る。
+//! 記録・仕様・引用が前の版と同じかを確かめる。 ふだんの PR では消えた ID を1行で知らせる。
+//! 記録を消してよいのは ID を付け直したあとで、それまでは削除も落とす（`DEC-PLT-068`）。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -17,9 +17,6 @@ use crate::knowledge::{
 use crate::repo::{
     META_DIR, MOVED_SPEC_DIR, RENAMES_PATH, RepoView, SPEC_DIR, ViewError, spec_dir,
 };
-
-/// 消さずに、置き換えか決着を書いて残す記録。
-const KEPT_SCHEMAS: &[&str] = &["decision", "question", "evidence", "design-hypothesis"];
 
 /// 比べる1つの版。
 pub(crate) struct Version<'v> {
@@ -113,7 +110,8 @@ fn flatten_paths(text: &str) -> String {
         .replace("meta/specs/", "specs/")
 }
 
-/// 記録が消えていないかを見る。 切り替えの PR なら、中身と引用も突き合わせて `true` を返す。
+/// 切り替えの PR なら、記録・中身・引用を突き合わせて `true` を返す。 ふだんの PR なら、消えた ID を
+/// 見て `false` を返す。
 ///
 /// `replaced` は、別の検査が「ID が変わった」と報告した記録。 二重に出さない。
 pub(crate) fn check_transition(
@@ -147,7 +145,7 @@ pub(crate) fn check_transition(
         );
     }
     if !switching {
-        check_losses(old, new, &was, &now, replaced, rep);
+        note_removed(old, new, &was, &now, replaced, rep);
         return false;
     }
 
@@ -200,8 +198,10 @@ pub(crate) fn check_transition(
     true
 }
 
-/// ふだんの PR。 消してはならない記録は落とし、ほかは知らせる。
-fn check_losses(
+/// ふだんの PR。 消えた ID を知らせる。 付け直したあとの版では、記録を消してよく、残った引用だけを
+/// 欄の行き先の検査と `check-references` が落とす。 付け直す前の版では、記録の削除そのものも
+/// 落とす（[`refuse_removal`]）。
+fn note_removed(
     old: &Version<'_>,
     new: &Version<'_>,
     was: &BTreeMap<String, Item<'_>>,
@@ -209,34 +209,54 @@ fn check_losses(
     replaced: &BTreeSet<String>,
     rep: &mut Report,
 ) {
-    let removed: BTreeSet<String> = with_schema(&new.entries, "decision")
-        .flat_map(|e| list_of(&e.table, "removes_requirements"))
+    let mut gone: Vec<&str> = was
+        .keys()
+        .filter(|id| !now.contains_key(*id) && !replaced.contains(*id))
+        .map(String::as_str)
         .collect();
-    let mut gone: Vec<&str> = Vec::new();
-    for (id, item) in was {
-        // `removes_requirements` で取り除けるのは技術要件だけ。 判断や問いを書いても消せない。
-        let allowed = is_requirement(item.schema) && removed.contains(id);
-        if now.contains_key(id) || replaced.contains(id) || allowed {
-            continue;
-        }
-        let how = if KEPT_SCHEMAS.contains(&item.schema) {
-            "消さずに、置き換えか決着をその記録に書いて残す"
-        } else if is_requirement(item.schema) {
-            "取り除くなら、その判断の removes_requirements に書く"
-        } else {
-            gone.push(id);
-            continue;
-        };
-        rep.error_code(
-            "meta.record-lost",
-            format!("{}: `{id}` が消えた。 {how}", old.rel(item.path)),
-        );
+    if !old.is_renumbered(was) {
+        refuse_removal(old, new, was, &gone, rep);
     }
     gone.extend(old.fsl.difference(&new.fsl).map(String::as_str));
     if !gone.is_empty() {
         rep.note_code(
             "meta.record-removed",
             format!("基準から消えた ID {} 件: {}", gone.len(), gone.join(", ")),
+        );
+    }
+}
+
+/// ID を付け直すまでは、判断・問い・調査・仮説・技術要件の記録を消させない（`DEC-PLT-068`）。
+/// 番号が使い回されるうえ、この形の版には、残った引用を検査が見ない場所がある。
+fn refuse_removal(
+    old: &Version<'_>,
+    new: &Version<'_>,
+    was: &BTreeMap<String, Item<'_>>,
+    gone: &[&str],
+    rep: &mut Report,
+) {
+    let removed: BTreeSet<String> = with_schema(&new.entries, "decision")
+        .flat_map(|e| list_of(&e.table, "removes_requirements"))
+        .collect();
+    for &id in gone {
+        let item = &was[id];
+        let how = match item.schema {
+            // `removes_requirements` で取り除けるのは技術要件だけ。 判断や問いを書いても消せない。
+            schema if is_requirement(schema) => {
+                if removed.contains(id) {
+                    continue;
+                }
+                " 取り除くなら、その判断の removes_requirements に書く"
+            }
+            "decision" | "question" | "evidence" | "design-hypothesis" => "",
+            _ => continue,
+        };
+        rep.error_code(
+            "meta.record-lost",
+            format!(
+                "{}: `{id}` が消えた。 ID を付け直すまでは消さない（`DEC-PLT-068`）。{how}",
+                old.rel(item.path)
+            ),
         );
     }
 }

@@ -557,6 +557,14 @@ fn 存在しない調査と仮説を指す参照は落ちる() {
             "verification.unknown-hypothesis"
         ]
     );
+    // 反証の側に挙げた調査も、支持の側と同じに実在を見る。
+    let fx = Fx::new().hyp(
+        H_COMPREHENSION,
+        "semantic-comprehension",
+        &[],
+        &["EVID-E00099"],
+    );
+    assert_eq!(fx.codes(), ["verification.unknown-evidence"]);
 }
 
 /// 検査は仮説の真偽（`assessment`）を決めない。 支持の資格が無い調査が挙がっても、
