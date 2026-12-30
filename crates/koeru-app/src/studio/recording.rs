@@ -1,19 +1,18 @@
 //! 収録。残量の見積もり、録る順、ガイドと音高の提示、テイクの開始と確定、採用と名前。
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use koeru_audio::backend::current as mac;
 use koeru_audio::wav::MASTER_RATE_HZ;
-use koeru_core::db::{CaptureId, Commit, CommitRequest, NewIntent, OperationId};
+use koeru_core::db::{CaptureId, OperationId};
 use koeru_core::guide::{self, GuideSpec, GuideTempo};
 use koeru_failure::Class;
 use koeru_model::id::SubbankId;
+use koeru_runtime::recording::{self, Finished, Setup, SpaceEstimate, TakePort, Written};
 use koeru_runtime::time::now_rfc3339;
 
-use super::{
-    ActiveCapture, Finish, GuideTempoChange, SpaceEstimate, Studio, TakeResult, no_stream,
-    song_status_of,
-};
+use super::{ActiveCapture, Finish, GuideTempoChange, Studio, TakeResult, no_stream};
 use crate::capture_lease::{TakeGaps, TakeGuard};
 use crate::error::{AppError, Result};
 use crate::pump::PREROLL_MS;
@@ -23,47 +22,15 @@ use crate::take_analysis::TakeFacts;
 impl Studio {
     /// 残り全部を録り切れるかを見積もる（`OBL-ZD1SGQ`, `REQ-GF2NTS`）。
     ///
-    /// 入る分だけ録らせる。 3時間の収録の途中で埋まると、その日の作業を失う。
     /// 判定は状態機械が一度だけ行い、選ばせない。
-    ///
-    /// 残量を引けない環境では「足りる」として通す。 引けないだけで
-    /// 収録できなくなるほうが困る（`REQ-6BHMK8` は残量不足を止めるもので、
-    /// 残量が読めないことを止めるものではない）。
     #[tracing::instrument(skip(self))]
     pub fn estimate_space(&mut self) -> Result<SpaceEstimate> {
-        let rate = MASTER_RATE_HZ;
-        let root = self.opened()?.dir().root().to_path_buf();
-        let remaining = self.writer()?.remaining_rows()?;
-
-        let required = storage::required_bytes(remaining, rate);
-        let available = storage::available_bytes(&root);
+        let open = self.opened()?;
+        let available = storage::available_bytes(open.dir().root());
+        let estimate = SpaceEstimate::of(open.writer()?.remaining_rows()?, available);
         self.session
-            .estimate_space(required, available.unwrap_or(u64::MAX))?;
-
-        // 足りないときは「その残量で何件録れるか」を出す（`REQ-GF2NTS`）。
-        // 「足りません」だけでは、何を削れば足りるのか分からない。
-        let fits = available.map_or(remaining, |a| storage::rows_that_fit(a, rate));
-        Ok(SpaceEstimate {
-            remaining_rows: remaining,
-            required_bytes: required,
-            available_bytes: available,
-            rows_that_fit: fits.min(remaining),
-        })
-    }
-
-    /// 次のテイクを始めてよいだけの残量があるか（`REQ-GF2NTS`）。
-    ///
-    /// 進行中のテイクは最後まで録りきる。 止めるのは次を始めるところだけ。
-    #[tracing::instrument(skip(self))]
-    pub fn has_room_for_one_more(&mut self) -> Result<bool> {
-        self.lease.as_ref().ok_or_else(no_stream)?;
-        let rate = MASTER_RATE_HZ;
-        let root = self.opened()?.dir().root().to_path_buf();
-        // 引けない環境では止めない。
-        let Some(available) = storage::available_bytes(&root) else {
-            return Ok(true);
-        };
-        Ok(available >= storage::required_bytes(1, rate))
+            .estimate_space(estimate.required_bytes, available.unwrap_or(u64::MAX))?;
+        Ok(estimate)
     }
 
     /// 音高を鳴らす（`REQ-XED0WY` の音高提示）。
@@ -135,9 +102,6 @@ impl Studio {
     /// **一覧の並び替えだけに使っていた。** 次のフレーズの札も録音の開始も
     /// 台帳の正準順（`Ledger::next_row`）で引いていたので、モードを
     /// 切り替えても録る順は動かなかった。
-    ///
-    /// 提示順が空なら正準順へ落ちる。 提示は未収録の行だけを並べるので、
-    /// 除外や再生成で空になっても、録れる行が残っていれば録れる。
     pub(super) fn next_presented_row(&mut self) -> Result<Option<(String, String)>> {
         self.next_row_in(None)
     }
@@ -151,19 +115,18 @@ impl Studio {
     ///
     /// プロジェクトを開いていない、台帳を読めない。
     pub fn next_row_in(&mut self, subbank: Option<SubbankId>) -> Result<Option<(String, String)>> {
-        let (_, order) = self.recording_order_in(subbank)?;
-        let open = self.opened_mut()?;
-        for id in order {
-            // 提示順は台帳の行 ID で来る（多音階なら `s001@G3`）。 音高を
-            // 跨いだ並びは `recording_order` が決めるので、ここは先頭から引くだけ。
-            if let Some(text) = open.writer()?.unrecorded_row_text(&id)? {
-                return Ok(Some((id, text)));
-            }
-        }
-        match subbank {
-            Some(id) => open.writer()?.next_row_of(id).map_err(Into::into),
-            None => open.writer()?.next_row().map_err(Into::into),
-        }
+        let setup = self.setup()?;
+        let ledger = &mut *self.writer()?;
+        let order = recording::settle_order(ledger, &setup)?;
+        Ok(recording::next_row(ledger, &order, subbank)?)
+    }
+
+    /// 録る順と残りの計算が要る、いま開いている音源の作り方。
+    fn setup(&mut self) -> Result<Setup> {
+        Ok(Setup {
+            preset: self.current_preset()?,
+            rules: self.current_rules()?,
+        })
     }
 
     /// 全部の行と、そのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
@@ -216,87 +179,10 @@ impl Studio {
     /// プロジェクトを開いていない、台帳を読めない。
     #[tracing::instrument(skip(self))]
     pub fn recording_order(&mut self) -> Result<(koeru_core::order::Mode, Vec<String>)> {
-        let preset = self.current_preset()?;
-        let rules = self.current_rules()?;
-        let (stored, pinned) = self.writer()?.recording_order()?;
-        let status = song_status_of(&mut *self.writer()?, &rules, preset)?;
-        let empty = status.is_empty();
-        // 「完全」は必要単位がすべて収録済みのこと（`REQ-H7KYYF` の (a)）。
-        //
-        // **歌えるかで見ていた。** 歌えるかは音域も含むので、収録音高から遠い曲が
-        // 1つでもバンクにあると決して満たされず、自動の切り替えが起きなかった
-        // ——その曲の音域は、どの行を録っても変わらない。
-        let complete = !empty && status.iter().all(|s| s.missing_units == 0);
-
-        let mode = if pinned || !koeru_core::order::auto_switches(empty, complete) {
-            stored
-        } else {
-            koeru_core::order::Mode::CoverageEfficiency
-        };
-        if mode != stored {
-            // 自動の移行では `pinned` を立てない。 立てると本人が選んだことになる。
-            self.writer()?.set_recording_order(mode, false)?;
-        }
-
-        let rows = self.writer()?.rows_with_takes()?;
-        let recorded: std::collections::BTreeSet<String> = rows
-            .iter()
-            .filter(|r| r.adopted.is_some())
-            .map(|r| r.row_id.clone())
-            .collect();
-        let cells = self.writer()?.cells()?;
-        // 曲が要る綴りは、そのノートを受け持つ枠ごとに（`REQ-VQ3NW7`, `DEC-SN979J`, `DEC-9VVVG0`）。
-        let mut song_required: std::collections::BTreeMap<
-            koeru_model::id::SubbankId,
-            std::collections::BTreeSet<String>,
-        > = std::collections::BTreeMap::new();
-        let bank = self.writer()?.songs_in_bank()?;
-        for (_, song) in bank {
-            for (c, a) in song.required_by_cell(&rules, preset.set, &cells, cells.default_color()) {
-                song_required.entry(c).or_default().insert(a);
-            }
-        }
-        // 並べるのは台帳の行（`REQ-H7KYYF`, `DEC-V4M7BS`）。
-        //
-        // **プリセットから生成し直したリストを並べていた。** 詰め直した行も、
-        // 録った綴りに合わせて組み直した行も一度も並ばず、録り終えた綴りを
-        // もう一度読ませるフルリストの行が出続けた。
-        let listed = self.writer()?.listed_rows(preset.set)?;
-
-        // 枠ごとに並べ、枠の並びの順に繋ぐ（`REQ-M5YW6F`, `REQ-TWR4K4`）。
-        //
-        // **音高を跨いで1本で並べていた。** 被覆を和集合で渡したので、1音高を
-        // 録り終えると全部の綴りが揃ったことになり、残りの音高ではどの行も
-        // 点が 0——モードに関係なく正準順へ戻っていた。
-        //
-        // 枠の並びは録る順の既定で、移行した音源では収録音高の昇順と同じ。 並べ直すのは、
-        // 各枠の中だけ。 点数は枠の方式で数える——方式の違う枠の綴りを混ぜない。
-        let by_cell = self.writer()?.covered_aliases_by_cell()?;
-        let empty = std::collections::BTreeSet::new();
-        let mut order = Vec::new();
-        for cell in cells.as_slice() {
-            let here: Vec<koeru_core::reclist::Row> = listed
-                .iter()
-                .filter(|(c, _)| *c == cell.id)
-                .map(|(_, r)| r.clone())
-                .collect();
-            order.extend(koeru_core::order::present(
-                &rules,
-                mode,
-                cell.method,
-                &here,
-                &recorded,
-                by_cell.get(&cell.id).unwrap_or(&empty),
-                song_required.get(&cell.id).unwrap_or(&empty),
-            ));
-        }
-        Ok((mode, order))
+        self.recording_order_in(None)
     }
 
     /// 枠の中の録る順（`REQ-H7KYYF`, `DEC-SN979J`）。 `None` なら全部の枠を通した順。
-    ///
-    /// 並べ方は [`Studio::recording_order`] のまま。 枠で絞るのは、並べたあとに1回だけ。
-    /// 枠ごとに並べ直すと、曲バンク優先の点が枠をまたいで比べられなくなる。
     ///
     /// # Errors
     ///
@@ -306,18 +192,10 @@ impl Studio {
         &mut self,
         subbank: Option<SubbankId>,
     ) -> Result<(koeru_core::order::Mode, Vec<String>)> {
-        let (mode, mut order) = self.recording_order()?;
-        if let Some(id) = subbank {
-            let inside: std::collections::BTreeSet<String> = self
-                .writer()?
-                .rows_with_takes()?
-                .into_iter()
-                .filter(|r| r.subbank == id)
-                .map(|r| r.row_id)
-                .collect();
-            order.retain(|row| inside.contains(row));
-        }
-        Ok((mode, order))
+        let setup = self.setup()?;
+        let order = recording::settle_order(&mut *self.writer()?, &setup)?;
+        let rows = order.rows(subbank).map(str::to_owned).collect();
+        Ok((order.mode, rows))
     }
 
     /// 録る順を本人の操作で切り替える（`REQ-H7KYYF` の (b)）。
@@ -409,8 +287,7 @@ impl Studio {
     /// `finish_take` が採用を新しい方へ切り替える。過去のテイクは非採用として残り、
     /// [`Self::adopt_take`] でいつでも戻せる。
     ///
-    /// 書きかけを開く前に、どの行をどの収録セッションで録るかを台帳へ予定として書く
-    /// （`DEC-D5XY1C`）。 途中で落ちても、残った WAV がどの録音かを予定から示せる。
+    /// 書く順は [`koeru_runtime::ProjectRuntime::start_take`]。
     ///
     /// # Errors
     ///
@@ -418,150 +295,10 @@ impl Studio {
     /// 落ちたときの予定に印を付けられずに残っている。
     #[tracing::instrument(skip(self))]
     pub fn start_take_for(&mut self, row_id: &str) -> Result<String> {
-        if self.recording.is_some() {
-            return Err(AppError::new(
-                "app.already_recording",
-                Class::Rejected,
-                "すでに収録中",
-            ));
-        }
-        // ストリームが開いていることだけ確かめる。 レートは持ち回さない——
-        // マスターは常に 44100 で、変換は pump が1回だけ行う（`REQ-GV2THK`）。
-        self.require_stream()?;
-        // 遡る起点は指示の時点で取る（`REQ-GDEXJ3`）。 このあと台帳を読み、予定を書くので、
-        // 排出スレッドが開始を受け取った時点から遡ると、そのぶん語頭が欠ける。
-        let from = self.pump().ok_or_else(no_stream)?.position();
-        let (root, audio_dir, session_id) = {
-            let open = self.opened()?;
-            (
-                open.dir().root().to_path_buf(),
-                open.dir().audio_dir(),
-                open.session_id,
-            )
-        };
-        let row_id = row_id.to_owned();
-        // **知らない行では始めない。** 名前を打ち間違えたまま録ると、
-        // 台帳に載らないファイルができる。
-        self.writer()?.row_state(&row_id)?;
-
-        // 多音階では、収録開始前に対象音高の基準音を必ず鳴らす（`REQ-RBX08S`）。
-        //
-        // **省略できない。** 3本を行き来すると、いま何を録っているのかを
-        // 音で確かめる手が要る。回り込みが分かっているときは鳴らさない
-        // （`REQ-6BHMK8`。ガイドが録音に入る）。
-        let tones = self.writer()?.recording_tones()?;
-        if tones.len() > 1 {
-            let tone = self.writer()?.row_tone(&row_id)?;
-            self.play_tone_reference(tone)?;
-        }
-
-        // 世代を名前に入れる。 録り直しても既存の WAV を上書きしない（`REQ-G2ZAEP`）。
-        let generation = self.writer()?.takes_of(&row_id)?.len() + 1;
-        // 音高ごとのサブディレクトリへ置く（`REQ-8KSMYN`）。
-        // 収録後に別ディレクトリへ移す処理は持たない。
-        let dir = if tones.len() > 1 {
-            let tone = self.writer()?.row_tone(&row_id)?;
-            audio_dir.join(koeru_core::tone::name(tone))
-        } else {
-            audio_dir.clone()
-        };
-        // 孤児・書きかけ・予定が持つ名前を避ける。 同じ名前へ rename すると孤児を上書きする。
-        let path = koeru_core::capture::free_take_path(
-            &mut *self.writer()?,
-            &root,
-            &dir,
-            &row_id,
-            generation,
-        )
-        .map_err(AppError::from_failure)?;
-
-        // 残りが1テイクぶんを割ったら、次を始めさせない（`REQ-GF2NTS`）。
-        // 進行中のテイクは最後まで録りきるので、止めるのはここだけ。
-        if !self.has_room_for_one_more()? {
-            // 収録セッションの前提と同じ（`REQ-GF2NTS`）。 code を2つ名乗らない。
-            return Err(AppError::from(koeru_audio::SessionError::NotEnoughSpace)
-                .saying("保存先の残量が1テイクぶんを割った"));
-        }
-
-        // 遡れる分が足りないことは止める理由にしない。 記録して進む。
-        // 収録画面に入った直後は、まだプリロールが溜まりきっていない。
-        let held = self.preroll_ms();
-        if held < PREROLL_MS {
-            tracing::warn!(
-                held_ms = held,
-                want_ms = PREROLL_MS,
-                "プリロールが溜まりきっていない"
-            );
-        }
-
-        // 録る前に予定を書く（`DEC-D5XY1C`）。 どの行を、どの収録セッションで録るか。
-        let capture = CaptureId::generate();
-        self.writer()?.declare_capture(&NewIntent {
-            capture: &capture,
-            row_id: &row_id,
-            session_id,
-            rel_path: &koeru_core::capture::rel_path(&root, &path),
-            declared_at: &now_rfc3339(),
-        })?;
-        // ここから先で始められなければ、予定に場所を見て印を付ける。 付けないと予定が
-        // 録音中のまま残り、次の録音の予定を書けない。
-        let guard = match self.begin_capture(path, from) {
-            Ok(guard) => guard,
-            Err(e) => {
-                self.settle_capture(&capture);
-                return Err(e);
-            }
-        };
-
-        self.recording = Some(ActiveCapture {
-            row_id: row_id.clone(),
-            capture,
-            guard,
-        });
-        Ok(row_id)
-    }
-
-    /// 予定を書いたあと、状態機械を進めて書きかけを開く。
-    ///
-    /// このテイクの基準（`TakeGuard`）を、書きかけを開く直前に取る。 `from`
-    /// （プリロールの起点）はここより前、予定を書く前に読んだ値
-    /// （`REQ-GDEXJ3`）で、取り直さない。
-    fn begin_capture(&mut self, path: PathBuf, from: u64) -> Result<TakeGuard> {
-        self.session.start_take()?;
-        let lease = self.lease.as_ref().ok_or_else(no_stream)?;
-        let guard = TakeGuard::begin(lease, from);
-        lease
-            .pump()
-            .start_take(path, from)
-            .map_err(AppError::from_failure)?;
-        Ok(guard)
-    }
-
-    /// 確定できなかった録音の予定へ、場所に残ったものを見て印を付ける
-    /// （`koeru_core::capture::settle`）。
-    ///
-    /// 呼び出し側の失敗をそのまま返させるため、ここの失敗は記録だけする。
-    fn settle_capture(&mut self, capture: &CaptureId) {
-        let Ok(open) = self.opened() else { return };
-        let root = open.dir().root().to_path_buf();
-        let mut writer = match open.writer_raw() {
-            Ok(w) => w,
-            Err(e) => {
-                koeru_failure::record_failure(
-                    &e,
-                    koeru_failure::Outcome::NotCommitted,
-                    "capture.settle",
-                );
-                return;
-            }
-        };
-        if let Err(e) = koeru_core::capture::settle(&mut writer, &root, capture, &now_rfc3339()) {
-            koeru_failure::record_failure(
-                &e,
-                koeru_failure::Outcome::NotCommitted,
-                "capture.settle",
-            );
-        }
+        let open = self.opened()?;
+        let (runtime, lease, session) = (Arc::clone(&open.runtime), open.lease, open.session_id);
+        runtime.start_take(&lease, self, session, row_id)?;
+        Ok(row_id.to_owned())
     }
 
     /// 収録を止めて、テイクを確定させる。
@@ -621,83 +358,18 @@ impl Studio {
         operation: &OperationId,
         capture: &CaptureId,
     ) -> Result<Finish> {
-        // 送り直しは録音が止まったあとに来る。 「録音していない」と断る前に受領証で答える。
-        let answered = self.writer()?.answer_retry(operation, capture)?;
-        if let Some(answer) = answered {
-            return Ok(Finish::Answered(answer));
-        }
-        if !self
-            .recording
-            .as_ref()
-            .is_some_and(|active| active.capture == *capture)
-        {
-            return Ok(Finish::RecoveryRequired);
-        }
-        self.lease.as_ref().ok_or_else(no_stream)?;
-        // ここから先で返るときは、予定を録音中のまま残さない（`settle_capture`）。
-        let (row_id, guard) = self
-            .recording
-            .take()
-            .map(|active| (active.row_id, active.guard))
-            .unwrap_or_default();
-        let guide_offset = self.guide_offset_at_start.take();
-        // 台帳に載る前の失敗は、どこで落ちても何も確定していない。
-        let not_committed = |e: AppError| e.with_outcome(koeru_failure::Outcome::NotCommitted);
-
-        // 指示のあとも `TAIL_MS` ぶん書く（`REQ-GDEXJ3`）。ここで待つ。
-        let stopped = self
-            .pump()
-            .ok_or_else(no_stream)
-            .and_then(|p| p.finish_take().map_err(AppError::from));
-        let finished = match stopped {
-            Ok(f) => f,
-            Err(e) => {
-                self.settle_capture(capture);
-                return Err(not_committed(e));
-            }
-        };
-
-        // このテイクの中で増えたぶんの3つの数と、範囲に入った欠落の位置（`REQ-H70YXC`）。
-        let gaps = self
-            .lease
-            .as_ref()
-            .map_or_else(TakeGaps::default, |lease| guard.finish(lease));
-        let discontinuities = gaps.discontinuities;
-
-        // ## ここまででファイルは確定している。台帳はこの先
-        //
-        // 台帳に載らなければ、確定した WAV は孤児になる（`OBL-1Z8DAG`）。
-        if let Err(e) = self.session.finish_take() {
-            self.settle_capture(capture);
-            return Err(not_committed(e.into()));
-        }
-        // 無効化は、取りこぼし・不連続・レンダの失敗のどれかが増えたら（人が決めた）。
-        let invalidated = gaps.invalidates_take();
-        if invalidated {
-            tracing::warn!(
-                dropped = gaps.dropped,
-                discontinuities,
-                render_errors = gaps.render_errors,
-                "取りこぼしたテイクを無効として載せる"
-            );
-        }
-        // 行・収録セッション・WAV の場所は予定が持っている。 予定を閉じ、受領証を残すのも
-        // テイクの行と同じ一手（`project-storage.fsl` の ASSUME-9）。
-        let committed = self.writer()?.commit_capture(&CommitRequest {
-            operation,
-            capture,
-            frames: i64::try_from(finished.samples.len()).unwrap_or(i64::MAX),
-            recorded_at: &now_rfc3339(),
-            valid: !invalidated,
-        });
-        let receipt = match committed {
-            Ok(Commit::Committed(r)) => r,
-            Ok(Commit::Answered(a)) => return Ok(Finish::Answered(a)),
-            Err(e) => {
-                self.settle_capture(capture);
-                return Err(not_committed(e.into()));
-            }
-        };
+        let open = self.opened()?;
+        let (runtime, lease) = (Arc::clone(&open.runtime), open.lease);
+        let (receipt, row_id, written) =
+            match runtime.finish_take(&lease, self, operation, capture)? {
+                Finished::Committed {
+                    receipt,
+                    row_id,
+                    written,
+                } => (receipt, row_id, written),
+                Finished::Answered(answer) => return Ok(Finish::Answered(answer)),
+                Finished::RecoveryRequired => return Ok(Finish::RecoveryRequired),
+            };
         let take_id = receipt.take_id;
         self.seal_master_digest(take_id);
 
@@ -705,8 +377,13 @@ impl Studio {
         //
         // 入力を集める → 計算する → 受理して書く、の順。 計算は `JobRuntime` の作業スレッドで
         // 走り、応答は解析を待つ（`DEC-BB77KC`。待たずに応答する形は T09 / T12）。
-        let frames = finished.samples.len();
-        let duration_ms = frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
+        let Stopped {
+            finished,
+            gaps,
+            guide_offset,
+        } = written.facts;
+        let discontinuities = gaps.discontinuities;
+        let duration_ms = written.frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
         let preroll_ms = finished.preroll_frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
         let facts = TakeFacts {
             counts: koeru_core::db::TakeGapCounts {
@@ -748,7 +425,7 @@ impl Studio {
             discontinuities,
             dropped: gaps.dropped,
             render_errors: gaps.render_errors,
-            invalidated,
+            invalidated: !written.valid,
             metrics: derived.metrics,
             preroll_ms,
             followup,
@@ -778,5 +455,120 @@ impl Studio {
     ) -> Result<Option<koeru_core::db::Take>> {
         let label = label.map(str::trim).filter(|l| !l.is_empty());
         Ok(self.writer()?.set_take_label(take_id, label)?)
+    }
+}
+
+/// 止めた録音から、確定のあとの解析へ渡すもの。
+#[derive(Debug)]
+pub struct Stopped {
+    finished: crate::pump::Finished,
+    gaps: TakeGaps,
+    guide_offset: Option<i64>,
+}
+
+impl TakePort for Studio {
+    type Guard = TakeGuard;
+    type Facts = Stopped;
+    type Error = AppError;
+
+    fn active(&self) -> Option<&ActiveCapture> {
+        self.recording.as_ref()
+    }
+
+    fn mark(&mut self) -> Result<u64> {
+        if self.recording.is_some() {
+            return Err(AppError::new(
+                "app.already_recording",
+                Class::Rejected,
+                "すでに収録中",
+            ));
+        }
+        // ストリームが開いていることだけ確かめる。 レートは持ち回さない——
+        // マスターは常に 44100 で、変換は pump が1回だけ行う（`REQ-GV2THK`）。
+        self.require_stream()?;
+        Ok(self.pump().ok_or_else(no_stream)?.position())
+    }
+
+    fn play_tone_reference(&mut self, tone: i32) -> Result<()> {
+        Self::play_tone_reference(self, tone)
+    }
+
+    fn ensure_room(&mut self) -> Result<()> {
+        // 引けない環境では止めない。
+        let short = storage::available_bytes(self.opened()?.dir().root())
+            .is_some_and(|available| available < recording::required_bytes(1));
+        if short {
+            // 収録セッションの前提と同じ（`REQ-GF2NTS`）。 code を2つ名乗らない。
+            return Err(AppError::from(koeru_audio::SessionError::NotEnoughSpace)
+                .saying("保存先の残量が1テイクぶんを割った"));
+        }
+
+        // 遡れる分が足りないことは止める理由にしない。 記録して進む。
+        // 収録画面に入った直後は、まだプリロールが溜まりきっていない。
+        let held = self.preroll_ms();
+        if held < PREROLL_MS {
+            tracing::warn!(
+                held_ms = held,
+                want_ms = PREROLL_MS,
+                "プリロールが溜まりきっていない"
+            );
+        }
+        Ok(())
+    }
+
+    /// このテイクの基準（`TakeGuard`）を、書きかけを開く直前に取る。 `from` は取り直さない。
+    fn begin(&mut self, path: PathBuf, from: u64) -> Result<TakeGuard> {
+        self.session.start_take()?;
+        let lease = self.lease.as_ref().ok_or_else(no_stream)?;
+        let guard = TakeGuard::begin(lease, from);
+        lease.pump().start_take(path, from)?;
+        Ok(guard)
+    }
+
+    fn hold(&mut self, active: ActiveCapture) {
+        self.recording = Some(active);
+    }
+
+    fn ensure_open(&self) -> Result<()> {
+        self.lease.as_ref().map(|_| ()).ok_or_else(no_stream)
+    }
+
+    fn finalize(&mut self) -> Result<Written<Stopped>> {
+        let guard = self.recording.take().map(|a| a.guard).unwrap_or_default();
+        let guide_offset = self.guide_offset_at_start.take();
+        let lease = self.lease.as_ref().ok_or_else(no_stream)?;
+
+        // 指示のあとも `TAIL_MS` ぶん書く（`REQ-GDEXJ3`）。ここで待つ。
+        let finished = lease.pump().finish_take()?;
+        // このテイクの中で増えたぶんの3つの数と、範囲に入った欠落の位置（`REQ-H70YXC`）。
+        let gaps = guard.finish(lease);
+
+        // 無効化は、取りこぼし・不連続・レンダの失敗のどれかが増えたら（人が決めた）。
+        let invalidated = gaps.invalidates_take();
+        if invalidated {
+            tracing::warn!(
+                dropped = gaps.dropped,
+                discontinuities = gaps.discontinuities,
+                render_errors = gaps.render_errors,
+                "取りこぼしたテイクを無効として載せる"
+            );
+        }
+        Ok(Written {
+            frames: finished.samples.len(),
+            valid: !invalidated,
+            facts: Stopped {
+                finished,
+                gaps,
+                guide_offset,
+            },
+        })
+    }
+
+    fn settle(&mut self) -> Result<()> {
+        Ok(self.session.finish_take()?)
+    }
+
+    fn not_committed(e: AppError) -> AppError {
+        e.with_outcome(koeru_failure::Outcome::NotCommitted)
     }
 }

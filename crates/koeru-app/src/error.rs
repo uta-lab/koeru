@@ -174,6 +174,8 @@ from_failure!(
     koeru_runtime::RuntimeError,
     koeru_runtime::exporting::ExportError,
     koeru_runtime::importing::ImportError,
+    koeru_runtime::recording::TakeError,
+    koeru_runtime::recording::WindowError,
     // 背後の仕事の失敗（`DEC-F4THVT`、`DEC-BB77KC`）。 投入・待ち・公開の断りが
     // `jobs.*` の code のまま画面へ出る。
     koeru_runtime::jobs::JobError,

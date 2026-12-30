@@ -52,6 +52,7 @@ pub mod importing;
 pub mod jobs;
 pub mod lease;
 pub mod privacy;
+pub mod recording;
 pub mod review;
 pub mod runtime;
 pub mod session;

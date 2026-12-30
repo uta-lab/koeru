@@ -2,9 +2,9 @@
 //! プールを持つ。
 //!
 //! **第二の `Studio` にしない**（`docs/reports/architecture/03-task-dag.md` の
-//! T05 Architecture contract）。 ここが持つのは貸与・書き手・読み手プールの
-//! 3つだけで、重い DSP・native の待ち・GraphQL / Tauri の処理は持たない
-//! （`DEC-PN82FW` の実行域の表）。
+//! T05 Architecture contract）。 ここが持つのは貸与・書き手・読み手プールと、
+//! 貸与と同じ寿命の写し（[`crate::recording`] の `Held`）だけで、重い DSP・native の
+//! 待ち・GraphQL / Tauri の処理は持たない（`DEC-PN82FW` の実行域の表）。
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -41,6 +41,7 @@ pub struct ProjectRuntime {
     readers: Mutex<Vec<LedgerReader>>,
     closed: AtomicBool,
     self_weak: Weak<ProjectRuntime>,
+    pub(crate) recording: crate::recording::Held,
 }
 
 impl std::fmt::Debug for ProjectRuntime {
@@ -91,6 +92,7 @@ impl ProjectRuntime {
             readers: Mutex::new(Vec::new()),
             closed: AtomicBool::new(false),
             self_weak: weak.clone(),
+            recording: crate::recording::Held::default(),
         }))
     }
 

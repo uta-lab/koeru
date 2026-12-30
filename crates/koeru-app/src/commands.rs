@@ -37,12 +37,13 @@ use koeru_audio::backend::current as mac;
 use koeru_failure::Class;
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::jobs::JobRuntime;
+use koeru_runtime::recording::SpaceEstimate;
 
 pub mod distribution;
 pub mod subbank;
 
 use crate::error::{AppError, Result};
-use crate::studio::{Preflight, Progress, SpaceEstimate, Studio, TakeResult};
+use crate::studio::{Preflight, Progress, Studio, TakeResult};
 
 pub mod guide_tempo;
 pub mod image_color;

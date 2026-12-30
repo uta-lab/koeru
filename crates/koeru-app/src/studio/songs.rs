@@ -21,7 +21,7 @@ impl Studio {
         let preset = self.current_preset()?;
         let open = self.opened_mut()?;
         let rules = open.rules.clone();
-        song_status_of(&mut *open.writer()?, &rules, preset)
+        Ok(song_status_of(&mut *open.writer()?, &rules, preset)?)
     }
 
     /// その曲を歌うために、あと録る行（`REQ-3C7JZY`, `REQ-WP18MC`）。

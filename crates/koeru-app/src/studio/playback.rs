@@ -12,8 +12,8 @@ use koeru_runtime::jobs::{CoalesceKey, JobKind, JobSpec, OverflowPolicy, Priorit
 use koeru_synth::resampler::{FrequencyTable, RenderRequest, render};
 
 use super::{
-    DEFAULT_TONE_MIDI, LATENCY_MIN_SAMPLES, LatencyRow, MIPMAP_CACHE, Materials, PRERENDER_KEY,
-    StreamSink, Studio, SubbankSwitch, SungSong, no_song, unknown_take,
+    DEFAULT_TONE_MIDI, LATENCY_MIN_SAMPLES, LatencyRow, Materials, PRERENDER_KEY, StreamSink,
+    Studio, SubbankSwitch, SungSong, no_song, unknown_take,
 };
 use crate::error::{AppError, Result};
 use crate::latency::{self, Case, ms_u32};
@@ -168,18 +168,11 @@ impl Studio {
         to_ms: f64,
         pixels: usize,
     ) -> Result<Vec<(f32, f32)>> {
-        let (map, rate) = self.mipmap_of(take_id)?;
-        let at = |ms: f64| {
-            #[allow(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "位置はミリ秒から作る非負の値"
-            )]
-            let v = ((ms.max(0.0) / 1000.0) * f64::from(rate)) as usize;
-            v
-        };
-        Ok(map
-            .window(at(from_ms), at(to_ms), pixels)
+        let take = self.writer()?.take(take_id)?.ok_or_else(unknown_take)?;
+        Ok(self
+            .opened()?
+            .runtime
+            .waveform_window(&take, from_ms, to_ms, pixels)?
             .into_iter()
             .map(|v| (v.min, v.max))
             .collect())
@@ -197,47 +190,11 @@ impl Studio {
         columns: usize,
         rows: usize,
     ) -> Result<waveform::Spectrogram> {
-        let (samples, rate) = self.samples_of(take_id)?;
-        let at = |ms: f64| {
-            #[allow(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "位置はミリ秒から作る非負の値"
-            )]
-            let v = ((ms.max(0.0) / 1000.0) * f64::from(rate)) as usize;
-            v
-        };
-        Ok(waveform::spectrogram(
-            &samples,
-            at(from_ms),
-            at(to_ms),
-            columns,
-            rows,
-        ))
-    }
-
-    /// テイクの段を積む。一度積んだら持ち回す。
-    fn mipmap_of(&mut self, take_id: i32) -> Result<(Arc<waveform::Mipmap>, u32)> {
-        if let Some((map, rate)) = self.opened()?.caches.mipmaps.get(&take_id) {
-            return Ok((Arc::clone(map), *rate));
-        }
-        let (samples, rate) = self.samples_of(take_id)?;
-        let map = Arc::new(waveform::Mipmap::build(&samples));
-        // 上限を置く。 3時間ぶんの段を全部持つとメモリが尽きる。
-        let mipmaps = &mut self.opened_mut()?.caches.mipmaps;
-        if mipmaps.len() >= MIPMAP_CACHE {
-            mipmaps.clear();
-        }
-        mipmaps.insert(take_id, (Arc::clone(&map), rate));
-        Ok((map, rate))
-    }
-
-    /// テイクの波形を読む。
-    fn samples_of(&mut self, take_id: i32) -> Result<(Vec<f32>, u32)> {
-        let root = self.opened()?.dir().root().to_path_buf();
         let take = self.writer()?.take(take_id)?.ok_or_else(unknown_take)?;
-        let w = wav::read(root.join(&take.rel_path))?;
-        Ok((w.samples, w.rate_hz))
+        Ok(self
+            .opened()?
+            .runtime
+            .spectrogram_window(&take, from_ms, to_ms, columns, rows)?)
     }
 
     /// 録れたものをそのまま鳴らす（`REQ-H6C037`）。

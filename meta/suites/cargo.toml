@@ -345,6 +345,16 @@ platforms = ['macos', 'linux', 'windows']
 min_cases = 11
 contracts = ['DEC-BGMMZ0', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-HY9FJS']
 
+[[suite]]
+id = 'SUITE-RUNTIME-006'
+title = '収録の手順と読みを、本物のプロジェクトと SQLite で確かめる（入力の側の1手ごとの台帳、途中で落ちたときの印、送り直し、録る順、波形の窓）'
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'recording'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 16
+contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-GDEXJ3', 'REQ-H70YXC', 'REQ-H7KYYF', 'REQ-BV92MN']
+
 # ## koeru-graphql
 
 [[suite]]

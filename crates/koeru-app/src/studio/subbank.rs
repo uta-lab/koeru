@@ -5,39 +5,14 @@
 //!
 //! 断る理由は値で返す（`DEC-F4THVT`）。 [`AppError`] になるのは台帳やファイルを扱えないときだけ。
 
-use koeru_core::db::subbank::{
-    NewSubbank, PresetChange, SubbankRecord, SubbankRefusal, SubbankRevision,
-};
+use koeru_core::db::subbank::{NewSubbank, PresetChange, SubbankRefusal, SubbankRevision};
 use koeru_core::preset::MethodPreset;
 use koeru_model::id::SubbankId;
-use koeru_model::subbank::{ToneRange, ToneRangeError, VoiceColor, default_ranges};
+use koeru_model::subbank::{ToneRange, ToneRangeError, VoiceColor};
+pub use koeru_runtime::recording::SubbankSummary;
 
-use super::{Studio, preset_of};
+use super::Studio;
 use crate::error::Result;
-
-/// 画面に出す枠の1つ（SDL の `Subbank`）。
-#[derive(Debug, Clone, PartialEq)]
-pub struct SubbankSummary {
-    pub id: SubbankId,
-    /// `None` は声色なし。
-    pub voice_color: Option<VoiceColor>,
-    pub method: koeru_core::alias::Method,
-    /// 作ったときの方式プリセット。 古い project の枠は持たない。
-    pub preset_id: Option<String>,
-    /// 収録音階（MIDI）。
-    pub tone: i32,
-    /// 担当音域。 直していなければ floor 割り当ての既定（`REQ-9TS7B7`）。
-    pub range: ToneRange,
-    /// 本人が直した範囲か。
-    pub range_edited: bool,
-    pub rows: usize,
-    /// 採用テイクのある行。
-    pub recorded_rows: usize,
-    /// 固定の見積もり（`DEC-7GMPAZ`）。
-    pub remaining_seconds: f64,
-    /// 確定したテイクの数。 無効にしたものも数える——消すと一緒に消えるので。
-    pub takes: usize,
-}
 
 /// 入力のどこが通らなかったか（SDL の `InputViolation`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,26 +108,11 @@ impl Studio {
     /// プロジェクトを開いていない、台帳を読めない。
     #[tracing::instrument(skip(self))]
     pub fn subbanks(&mut self) -> Result<Vec<SubbankSummary>> {
-        let project = preset_of(&self.opened()?.dir().read_manifest()?);
-        let mut ledger = self.writer()?;
-        let records = ledger.subbanks()?;
-        let keys: Vec<(Option<&VoiceColor>, i32)> = records
-            .iter()
-            .map(|s| (s.voice_color.as_ref(), s.tone))
-            .collect();
-        let defaults = default_ranges(&keys);
-        let mut out = Vec::with_capacity(records.len());
-        for (s, default) in records.iter().zip(defaults) {
-            let set = s
-                .preset_id
-                .as_deref()
-                .and_then(koeru_core::preset::by_id)
-                .unwrap_or(project)
-                .set;
-            let left = ledger.unrecorded_rows_of(s.id, set)?;
-            out.push(summary(s, default, &left));
-        }
-        Ok(out)
+        let project = self.current_preset()?;
+        Ok(koeru_runtime::recording::subbanks(
+            &mut *self.writer()?,
+            project,
+        )?)
     }
 
     /// 枠を足す（SDL の `addSubbank`、`REQ-TWR4K4`）。 足した枠は未収録から始まる。
@@ -383,26 +343,6 @@ impl Studio {
             }
         }
         Ok(())
-    }
-}
-
-fn summary(
-    s: &SubbankRecord,
-    default: ToneRange,
-    left: &[koeru_core::reclist::Row],
-) -> SubbankSummary {
-    SubbankSummary {
-        id: s.id,
-        voice_color: s.voice_color.clone(),
-        method: s.method,
-        preset_id: s.preset_id.clone(),
-        tone: s.tone,
-        range: s.edited_range.unwrap_or(default),
-        range_edited: s.edited_range.is_some(),
-        rows: s.rows,
-        recorded_rows: s.recorded_rows,
-        remaining_seconds: koeru_core::pace::fixed_seconds(s.method, left, 1),
-        takes: s.takes,
     }
 }
 

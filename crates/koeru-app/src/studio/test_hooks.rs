@@ -362,8 +362,13 @@ impl Studio {
     /// 返すのは（波形の段の数、集めた F0 系列の数、探索下限が決まっているか）。
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn test_project_caches(&self) -> Result<(usize, usize, bool)> {
-        let c = &self.opened()?.caches;
-        Ok((c.mipmaps.len(), c.observed_f0.len(), c.f0_floor.is_some()))
+        let open = self.opened()?;
+        let c = &open.caches;
+        Ok((
+            open.runtime.cached_waveforms()?,
+            c.observed_f0.len(),
+            c.f0_floor.is_some(),
+        ))
     }
 
     /// テスト用。 話者音域の写しを埋める。 本番は `derive_take` が溜める。

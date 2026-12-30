@@ -28,18 +28,20 @@ use koeru_audio::backend::current as mac;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{Device, DeviceId, Session};
 use koeru_core::analysis::{TakeAnalysis, TakeMetrics};
-use koeru_core::db::{Answer, CaptureId, Ledger, Receipt};
+use koeru_core::db::{Answer, Ledger, Receipt};
 use koeru_core::guide::GuideTempo;
 use koeru_core::leak::LeakCheck;
 use koeru_core::oto::Oto;
-use koeru_core::project::{CoverageState, HandoffState, Library, Manifest, Method, ProjectDir};
-use koeru_core::song::{self, Song, SongStatus};
+use koeru_core::project::{CoverageState, HandoffState, Library, Manifest, ProjectDir};
+use koeru_core::song;
 use koeru_core::voice::{self, VoiceTint};
-use koeru_core::waveform;
 use koeru_failure::{Class, Failure};
 use koeru_model::image_color::ImageColor;
 use koeru_runtime::importing;
 use koeru_runtime::jobs::{JobId, JobRuntime};
+use koeru_runtime::recording::{
+    cell_presets, full_lists_by_cell, manifest_method, preset_of, rules_of, song_status_of,
+};
 use koeru_runtime::time::now_rfc3339;
 use koeru_runtime::{ProjectLease, ProjectRuntime, WriterGuard};
 use uuid::Uuid;
@@ -82,11 +84,6 @@ const PRERENDER_KEY: &str = "prerender_songs";
 ///
 /// 3回では中央値も p95 も意味が無い。
 const LATENCY_MIN_SAMPLES: usize = 10;
-
-/// 段を持ち回すテイクの数（`REQ-BV92MN`）。
-///
-/// 上限を置く。 3時間ぶんの段を全部持つとメモリが尽きる。
-const MIPMAP_CACHE: usize = 8;
 
 /// リングの容量（サンプル）。8秒ぶん。
 ///
@@ -381,8 +378,6 @@ struct ProjectCaches {
     observed_f0: Vec<Vec<f64>>,
     /// 話者音域から決めた探索下限。まだ分からなければ `None`。
     f0_floor: Option<f64>,
-    /// テイクごとの波形の段（`REQ-BV92MN`）。上限を置いて持ち回す。
-    mipmaps: HashMap<i32, (Arc<waveform::Mipmap>, u32)>,
 }
 
 impl ProjectCaches {
@@ -391,19 +386,12 @@ impl ProjectCaches {
             song_cache: Arc::new(Mutex::new(PhraseCache::new())),
             observed_f0: Vec::new(),
             f0_floor: None,
-            mipmaps: HashMap::new(),
         }
     }
 }
 
-/// 録音している1回。 台帳の予定と同じ識別子を持つ（`DEC-D5XY1C`）。
-#[derive(Debug, Clone)]
-struct ActiveCapture {
-    row_id: String,
-    capture: CaptureId,
-    /// このテイクの基準（`REQ-H70YXC`）。`Studio::xrun_baseline` を置き換える（T06c）。
-    guard: TakeGuard,
-}
+/// 録音している1回。 `guard` はこのテイクの基準（`REQ-H70YXC`）。
+type ActiveCapture = koeru_runtime::recording::ActiveCapture<TakeGuard>;
 
 /// 録音を確定する要求の結果（`DEC-NWRM7M`、`DEC-F4THVT`）。
 #[derive(Debug)]
@@ -540,27 +528,6 @@ impl Failure for Unfinished {
 
     fn class(&self) -> Class {
         self.failure.class.into()
-    }
-}
-
-/// 残量の見積もり（`REQ-GF2NTS`）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SpaceEstimate {
-    /// まだ録っていない行の数。
-    pub remaining_rows: u64,
-    /// 残り全部に要るバイト数。
-    pub required_bytes: u64,
-    /// 保存先の空き。引けなければ `None`。
-    pub available_bytes: Option<u64>,
-    /// その残量で録りきれる件数（`REQ-GF2NTS`）。
-    pub rows_that_fit: u64,
-}
-
-impl SpaceEstimate {
-    /// 残り全部を録りきれるか。
-    #[must_use]
-    pub const fn is_sufficient(&self) -> bool {
-        self.rows_that_fit >= self.remaining_rows
     }
 }
 
@@ -972,22 +939,6 @@ fn subbank_preset(
         .and_then(|p| koeru_core::preset::by_id(&p)))
 }
 
-/// プロジェクトのエイリアス規則（`REQ-7JKQW6`, `DEC-34S7W5`, `DEC-99N2X1`）。
-///
-/// 台帳の写しから組む。 写しを持たない古いプロジェクトは同梱の既定。
-///
-/// **音源フォルダの `presamp.ini` を読まない。** あれは本人が中身を見るための控えで、
-/// あとから書き換えられうる。台帳の綴りは作ったときの表で書かれている。
-fn rules_of(
-    ledger: &mut Ledger,
-    set: koeru_core::inventory::UnitSet,
-) -> Result<koeru_core::presamp::Rules> {
-    Ok(ledger.presamp_snapshot()?.map_or_else(
-        || koeru_core::presamp::Rules::builtin(set),
-        |t| koeru_core::presamp::parse(&t).or_builtin(set),
-    ))
-}
-
 /// ライブラリの一覧に出す migration の状態（`DEC-32RA06`）。
 ///
 /// **`Studio` の外に置く。** 開いていない音源にも呼ぶので `self` に紐づかない
@@ -1005,132 +956,6 @@ fn library_migration_state(dir: &koeru_core::project::ProjectDir) -> LibraryMigr
         Ok(koeru_core::db::MigrationState::Newer) => LibraryMigrationState::Newer,
         Err(_) => LibraryMigrationState::Unknown,
     }
-}
-
-/// manifest から方式プリセットを引く（`REQ-QSVF0D`）。
-///
-/// **`Studio` の外に置く。** ライブラリの一覧は、開いていない音源の manifest と
-/// 台帳をその場で読むので、`self` に紐づいていると呼べない。
-///
-/// manifest が持つのは識別子だけ。 古いプロジェクトは識別子を持たないので、
-/// 方式から引く（`Manifest::preset_id` は後から足した）。
-fn preset_of(manifest: &Manifest) -> koeru_core::preset::MethodPreset {
-    let multi = matches!(manifest.method, Method::MultiPitchSequential);
-    manifest
-        .preset_id
-        .as_deref()
-        .and_then(koeru_core::preset::by_id)
-        .unwrap_or_else(|| {
-            koeru_core::preset::builtin()
-                .into_iter()
-                .find(|p| manifest_method(p, multi) == manifest.method)
-                .unwrap_or_else(|| {
-                    koeru_core::preset::by_id("single")
-                        .unwrap_or_else(|| unreachable!("同梱プリセットに single がある"))
-                })
-        })
-}
-
-/// manifest に書く方式（`REQ-QSVF0D`）。
-///
-/// 多音階かどうかで別の名前になる。 `project::Method` は方式と音階数を
-/// 1つの列挙で持っているので、ここで畳む。
-fn manifest_method(p: &koeru_core::preset::MethodPreset, multi_pitch: bool) -> Method {
-    match (p.method, multi_pitch) {
-        (koeru_core::alias::Method::Single, _) => Method::Single,
-        (koeru_core::alias::Method::Cvvc, _) => Method::Cvvc,
-        (koeru_core::alias::Method::Sequential, false) => Method::Sequential,
-        (koeru_core::alias::Method::Sequential, true) => Method::MultiPitchSequential,
-    }
-}
-
-/// 曲ごとの状態を、開いた台帳から求める（`REQ-WP18MC`, `REQ-TX88WX`, `REQ-0G4YNG`）。
-///
-/// [`Studio`] の外に置く。 ライブラリの一覧は、開いていない音源の台帳を
-/// その場で開いて読むので、`self` に紐づいていると呼べない。
-fn song_status_of(
-    ledger: &mut Ledger,
-    rules: &koeru_core::presamp::Rules,
-    preset: koeru_core::preset::MethodPreset,
-) -> Result<Vec<SongStatus>> {
-    // 綴りで突き合わせる（`REQ-63528B`）。 **仮名で引いていた**ので、
-    // 連続音や CVVC では必要集合と交わらず、曲が永久に「歌えない」ままだった。
-    //
-    // 枠ごとに渡す（`REQ-M5YW6F`, `DEC-SN979J`, `DEC-9VVVG0`）。 試唱と同じく、ノートごとに
-    // そのノートが使える枠だけで、その枠の方式で解く。
-    let cells = ledger.cells()?;
-    let covered = ledger.covered_aliases_by_cell()?;
-    let songs: Vec<(String, Song)> = ledger.songs_in_bank()?;
-    // あと何行かは、フルリストの部分集合として数える（`REQ-3C7JZY`）。
-    // 詰め直さないので、ここで渡すのは枠がいま使っている録音リストそのもの。
-    let full_lists = full_lists_by_cell(ledger, rules, &cells, preset)?;
-    Ok(song::status_of(
-        &songs,
-        rules,
-        &cells,
-        cells.default_color(),
-        &covered,
-        preset.set,
-        &full_lists,
-    ))
-}
-
-/// 枠ごとの方式プリセット（`REQ-QSVF0D`, `DEC-SN979J`）。
-///
-/// 枠が作られたときのプリセットを引く。 持たない枠（移行前の古い project から作った枠）は
-/// project のプリセットへ倒す。 ただし枠の方式と合わないときは、その方式の同梱プリセットを
-/// 使う——**方式の違う録音リストで、あと何行かを数えない。**
-fn cell_presets(
-    ledger: &mut Ledger,
-    project: koeru_core::preset::MethodPreset,
-) -> Result<std::collections::BTreeMap<koeru_model::id::SubbankId, koeru_core::preset::MethodPreset>>
-{
-    Ok(ledger
-        .subbanks()?
-        .into_iter()
-        .map(|s| {
-            let preset = s
-                .preset_id
-                .as_deref()
-                .and_then(koeru_core::preset::by_id)
-                .filter(|p| p.method == s.method)
-                .or_else(|| Some(project).filter(|p| p.method == s.method))
-                .or_else(|| {
-                    koeru_core::preset::builtin()
-                        .into_iter()
-                        .find(|p| p.method == s.method)
-                })
-                .unwrap_or(project);
-            (s.id, preset)
-        })
-        .collect())
-}
-
-/// 枠ごとの録音リスト（その枠の方式プリセットが作るもの、`REQ-3C7JZY`）。
-fn full_lists_by_cell(
-    ledger: &mut Ledger,
-    rules: &koeru_core::presamp::Rules,
-    cells: &koeru_model::subbank::Cells,
-    project: koeru_core::preset::MethodPreset,
-) -> Result<std::collections::BTreeMap<koeru_model::id::SubbankId, Vec<koeru_core::reclist::Row>>> {
-    let presets = cell_presets(ledger, project)?;
-    // 同じプリセットの枠が並ぶ（声色違いなど）。 リストの生成は枠の数だけ繰り返さない。
-    let mut made: std::collections::BTreeMap<&'static str, Vec<koeru_core::reclist::Row>> =
-        std::collections::BTreeMap::new();
-    let mut out = std::collections::BTreeMap::new();
-    for cell in cells.as_slice() {
-        let preset = presets.get(&cell.id).copied().unwrap_or(project);
-        if !made.contains_key(preset.id) {
-            made.insert(
-                preset.id,
-                preset.reclist(rules).map_err(AppError::from_failure)?,
-            );
-        }
-        if let Some(list) = made.get(preset.id) {
-            out.insert(cell.id, list.clone());
-        }
-    }
-    Ok(out)
 }
 
 /// 環と色を、開いた台帳から求める（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。
