@@ -755,6 +755,23 @@ mod tests {
         );
     }
 
+    /// 規模の記録（`meta/verification/workloads/`）が、1音階あたりの値として書いている数。
+    ///
+    /// 生成の仕方を変えて数が動いたら、規模の記録と `REQ-KV4AR5` も直す。
+    #[test]
+    fn 規模の記録が使う行数とモーラ数は動かない() {
+        let count = |rows: &[Row]| {
+            let moras: usize = rows.iter().map(|r| r.units.len()).sum();
+            (rows.len(), moras)
+        };
+        // `workload:continuous-8mora-3pitch`
+        let sequential = generate_sequential(UnitSet::Extended, 8).expect("生成できる");
+        assert_eq!(count(&sequential), (312, 1176));
+        // `workload:single-core-1pitch`。 子音が変わる所でも行を切るので、102 / 5 より多い。
+        let single = generate_single(UnitSet::Core, DEFAULT_UNITS_PER_ROW).expect("生成できる");
+        assert_eq!(count(&single), (29, 102));
+    }
+
     /// CVVC は CV・VC・語尾を覆う（`REQ-2THZ3S`）。
     ///
     /// 語頭 CV 144 ＋ 素の CV 144 ＋ VC 180 ＋ 語尾 6 = 474。
