@@ -15,15 +15,15 @@ rationale = '''
 alsa-lib は LGPL-2.1。**LGPL は動的リンクなら取り込めるが、署名済みの単一バイナリ配布と
 Store 配布では、その動的リンクの前提自体が崩れる。**
 
-miniaudio が実行時に dlopen で ALSA へ到達する経路を使う。**KOERU 側は alsa-lib を
-直接リンクしない。** 台帳の status「不適」は、直接の依存として採らないという意味。
+Linux のバックエンドは、ALSA が要るなら実行時に dlopen で到達する。**KOERU 側は alsa-lib を
+直接リンクしない。** Linux のバックエンドはまだ書いていない。
 
-Linux は Flatpak 1形態と決めており（DEC-PS2W9Z）、ランタイム側が ALSA / PipeWire を
+Linux は Flatpak 1形態と決めており（DEC-R8YA6P）、ランタイム側が ALSA / PipeWire を
 持つため、この経路で足りる。
 '''
 review_triggers = [
   'Flatpak 以外の Linux 配布形態を採ることにしたとき',
-  'miniaudio の dlopen 経路が使えない環境が出たとき',
+  'dlopen の経路が使えない環境が出たとき',
 ]
 affects_components = [
   'CMP-081',

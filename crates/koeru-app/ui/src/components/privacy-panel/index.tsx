@@ -2,10 +2,22 @@ import { type ReactNode, useId } from "react";
 
 import { Button } from "~/components/button";
 import { Switch } from "~/components/switch";
-import type { ConsentState, ConsentSubject, PrivacySettings } from "~/lib/ipc";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+import type { ConsentState, ConsentSubject } from "~/gql/graphql";
+
+/** この部品が読む欄。 使う側はこれを operation に並べ、中身には触らない（`DEC-582HQC`）。 */
+const PrivacyPanelFragment = graphql(`
+  fragment PrivacyPanel_PrivacySettings on PrivacySettings {
+    usage
+    crashReports
+    lastSentAt
+  }
+`);
 
 type PrivacyPanelProps = {
-  settings: PrivacySettings;
+  settings: FragmentType<typeof PrivacyPanelFragment>;
+  /** 返事を待っている選択。 そのスイッチだけ、押した向きを出す。 無ければ `null`。 */
+  choosing: { subject: ConsentSubject; granted: boolean } | null;
   /** 本人が1つのスイッチを切り替えた。 もう片方は動かさない（`REQ-5FHFXS`）。 */
   onChoose: (subject: ConsentSubject, granted: boolean) => void;
   /** 保存できなかったとき、本人に見せる文。 無ければ `null`。 */
@@ -44,10 +56,13 @@ const sentAt = (iso: string | null): ReactNode => {
  *
  * 見出しは `h2`。 画面の `h1` は設定そのもので、その下に置かれる。
  */
-export const PrivacyPanel = ({ settings, onChoose, problem }: PrivacyPanelProps) => {
+export const PrivacyPanel = ({ settings, choosing, onChoose, problem }: PrivacyPanelProps) => {
   const sendId = useId();
   const recordId = useId();
   const reasonId = useId();
+  const { usage, crashReports, lastSentAt } = getFragmentData(PrivacyPanelFragment, settings);
+  const isOn = (subject: ConsentSubject, saved: ConsentState) =>
+    choosing?.subject === subject ? choosing.granted : isGranted(saved);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-baseline gap-3">
@@ -68,14 +83,14 @@ export const PrivacyPanel = ({ settings, onChoose, problem }: PrivacyPanelProps)
             <Switch
               label="利用状況"
               description="画面への到達・離脱した場所"
-              checked={isGranted(settings.usage)}
+              checked={isOn("USAGE", usage)}
               onCheckedChange={(granted) => onChoose("USAGE", granted)}
             />
           </li>
           <li className="px-4 py-3">
             <Switch
               label="クラッシュ報告"
-              checked={isGranted(settings.crashReports)}
+              checked={isOn("CRASH_REPORTS", crashReports)}
               onCheckedChange={(granted) => onChoose("CRASH_REPORTS", granted)}
             />
           </li>
@@ -89,7 +104,7 @@ export const PrivacyPanel = ({ settings, onChoose, problem }: PrivacyPanelProps)
         <ul className="flex flex-col divide-y divide-slate-7 rounded-xl border border-slate-7 bg-slate-2">
           <li className="flex items-center justify-between gap-4 px-4 py-3">
             <span className="text-sm text-slate-12">最後に送った日時</span>
-            <span className="text-sm text-slate-11">{sentAt(settings.lastSentAt)}</span>
+            <span className="text-sm text-slate-11">{sentAt(lastSentAt)}</span>
           </li>
           <li className="flex items-center justify-between gap-4 px-4 py-3">
             <div className="flex min-w-0 flex-col gap-1">

@@ -46,7 +46,6 @@ use crate::studio::{Preflight, Progress, SpaceEstimate, Studio, TakeResult};
 
 pub mod guide_tempo;
 pub mod image_color;
-pub mod privacy;
 pub mod problem;
 pub mod takes;
 

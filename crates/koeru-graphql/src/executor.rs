@@ -1,0 +1,290 @@
+//! 一覧にある operation を1つ実行する。
+
+use std::fmt;
+use std::time::Instant;
+
+use async_graphql::{ErrorExtensionValues, Request, Response, ServerError};
+use koeru_failure::{Class, Failure, Outcome};
+use serde::Deserialize;
+
+use crate::context::Reads;
+use crate::inputs::Inputs;
+use crate::operations::{Kind, Operations};
+use crate::problem::Unexpected;
+use crate::{Schema, Services, builder};
+
+const PHASE: &str = "graphql.execute";
+
+/// 運び口が受け取る要求。 領域の操作が増えても形は変わらない。
+///
+/// 購読を足すときも、同じ hash と変数で引く（`DEC-RM0QCP`）。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExecuteRequest {
+    /// 一覧の hash。 文書そのものは受け取らない。
+    pub operation: String,
+    #[serde(default)]
+    pub variables: serde_json::Value,
+}
+
+/// resolver に届く前に断る理由。 どれも画面とアプリの組み立てがずれているか、画面の欠陥。
+#[derive(Debug, thiserror::Error)]
+enum RequestError {
+    #[error("一覧に無い operation は実行しない")]
+    UnknownOperation,
+    #[error("購読はこの口では実行できない")]
+    Subscription,
+    #[error("変数が契約の形に合わない")]
+    Invalid,
+}
+
+impl Failure for RequestError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownOperation => "graphql.unknown_operation",
+            Self::Subscription => "graphql.subscription_not_executable",
+            Self::Invalid => "graphql.invalid_request",
+        }
+    }
+
+    fn class(&self) -> Class {
+        Class::InvalidInput
+    }
+}
+
+/// resolver が [`Unexpected`] を付けずに返した失敗。 この層の欠陥。
+#[derive(Debug, thiserror::Error)]
+#[error("内部の誤りが起きた")]
+struct Unclassified;
+
+impl Failure for Unclassified {
+    fn code(&self) -> &'static str {
+        "graphql.internal"
+    }
+
+    fn class(&self) -> Class {
+        Class::Internal
+    }
+}
+
+/// 契約の実行。 アプリに1つ。
+pub struct Executor {
+    schema: Schema,
+    inputs: Inputs,
+    operations: Operations,
+}
+
+impl fmt::Debug for Executor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Executor").finish_non_exhaustive()
+    }
+}
+
+impl Executor {
+    #[must_use]
+    pub fn new(services: Services, operations: Operations) -> Self {
+        let schema = builder().data(services).finish();
+        Self {
+            inputs: Inputs::of(&schema.sdl()),
+            schema,
+            operations,
+        }
+    }
+
+    /// 実行する。 失敗も応答の `errors[]` で返す。
+    ///
+    /// resolver は SQLite とファイルを同期で読む。 画面や音のスレッドで回さない。
+    pub async fn execute(&self, request: ExecuteRequest) -> Response {
+        let Some(operation) = self.operations.find(&request.operation) else {
+            return refuse(&RequestError::UnknownOperation);
+        };
+        if operation.kind == Kind::Subscription {
+            return refuse(&RequestError::Subscription);
+        }
+        let Some(variables) = operation.variables(request.variables, &self.inputs) else {
+            return refuse(&RequestError::Invalid);
+        };
+        let started = Instant::now();
+        let mut inner = Request::new("").variables(variables);
+        inner.set_parsed_query(operation.document.clone());
+        if operation.kind == Kind::Query {
+            inner = inner.data(Reads::default());
+        }
+        let mut response = self.schema.execute(inner).await;
+        for error in &mut response.errors {
+            settle(error, operation.kind);
+        }
+        tracing::debug!(
+            operation = operation.name.as_str(),
+            kind = operation.kind.as_str(),
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "operation を実行した"
+        );
+        response
+    }
+}
+
+fn refuse(e: &RequestError) -> Response {
+    let mut error = ServerError::new(e.to_string(), None);
+    describe(&mut error, &Unexpected::of(e, Outcome::NotStarted, PHASE));
+    Response::from_errors(vec![error])
+}
+
+/// `errors[]` の1件に code などを付け、記録する。
+///
+/// 文は固定のものに差し替える。 async-graphql の文には、合わなかった値（歌詞やパス）が
+/// そのまま入る。
+fn settle(error: &mut ServerError, kind: Kind) {
+    // 実行に入る前の検証で落ちたものには、欄の位置が無い。
+    if error.source.is_none() && error.path.is_empty() {
+        let invalid = RequestError::Invalid;
+        error.message = invalid.to_string();
+        describe(error, &Unexpected::of(&invalid, Outcome::NotStarted, PHASE));
+        return;
+    }
+    let mut failure = error
+        .source::<Unexpected>()
+        .copied()
+        .unwrap_or_else(|| Unexpected::of(&Unclassified, unclassified_outcome(kind), PHASE));
+    // Mutation の結果の中の欄は、意図の resolver が返したあとに読む。 確定したあとかも
+    // しれないので「確定していない」と言わない。 読めた欄は `data` に残るので、隣に
+    // 受領証を取っていれば、確定が `data` から分かることがある。
+    if kind == Kind::Mutation && error.path.len() > 1 {
+        failure.outcome = Outcome::Unknown;
+    }
+    error.message = failure.to_string();
+    describe(error, &failure);
+}
+
+const fn unclassified_outcome(kind: Kind) -> Outcome {
+    match kind {
+        Kind::Query | Kind::Subscription => Outcome::NotCommitted,
+        Kind::Mutation => Outcome::Unknown,
+    }
+}
+
+fn describe(error: &mut ServerError, failure: &Unexpected) {
+    koeru_failure::record(failure.code, failure.class, failure.outcome, failure.phase);
+    let extensions = error
+        .extensions
+        .get_or_insert_with(ErrorExtensionValues::default);
+    extensions.set("code", failure.code);
+    extensions.set("class", failure.class.as_str());
+    extensions.set("outcome", failure.outcome.as_str());
+    extensions.set("action", failure.action.as_str());
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use async_graphql::PathSegment;
+
+    use super::*;
+
+    /// 結果の中の `path` の欄で起きた失敗に、付く code と確定の状態と文。
+    fn settled(kind: Kind, path: &[&str], known: Option<Unexpected>) -> (String, String, String) {
+        let mut error = ServerError::new("Data `歌詞` does not exist.", None);
+        error.source = known.map(|u| Arc::new(u) as _);
+        error.path = path
+            .iter()
+            .map(|name| PathSegment::Field((*name).to_owned()))
+            .collect();
+        settle(&mut error, kind);
+        let extensions = error.extensions.expect("code などが付くこと");
+        let text = |name: &str| match extensions.get(name) {
+            Some(async_graphql::Value::String(s)) => s.clone(),
+            other => panic!("{name} が文字列でない: {other:?}"),
+        };
+        (text("code"), text("outcome"), error.message)
+    }
+
+    fn not_committed() -> Unexpected {
+        Unexpected {
+            code: "repertoire.unreadable",
+            class: Class::Storage,
+            outcome: Outcome::NotCommitted,
+            action: Class::Storage.action(),
+            phase: "repertoire.read",
+        }
+    }
+
+    #[test]
+    fn mutation_の結果の中で読めなかった欄は_確定したか分からないと言う() {
+        let nested = ["openProject", "outcome", "project"];
+        let (code, outcome, _) = settled(Kind::Mutation, &nested, Some(not_committed()));
+        assert_eq!(code, "repertoire.unreadable");
+        assert_eq!(outcome, "unknown");
+
+        // 意図の resolver が自分で返した失敗と、読みの失敗は、持ち主の言うとおり。
+        for (kind, path) in [
+            (Kind::Mutation, &nested[..1]),
+            (Kind::Query, &["project", "repertoire"][..]),
+        ] {
+            let (_, outcome, _) = settled(kind, path, Some(not_committed()));
+            assert_eq!(outcome, "not_committed", "{path:?}");
+        }
+    }
+
+    /// 確定したあとに、結果の中の `project` を読めない意図。
+    struct Opened;
+
+    #[async_graphql::Object]
+    impl Opened {
+        async fn commit(&self) -> &str {
+            "COMMITTED"
+        }
+
+        async fn project(&self) -> Result<&str, Unexpected> {
+            Err(not_committed())
+        }
+    }
+
+    struct Read;
+
+    #[async_graphql::Object]
+    impl Read {
+        async fn nothing(&self) -> bool {
+            true
+        }
+    }
+
+    struct Open;
+
+    #[async_graphql::Object]
+    impl Open {
+        async fn open_project(&self) -> Opened {
+            Opened
+        }
+    }
+
+    #[test]
+    fn 結果の中の1つが読めなくても_読めた隣の欄は_data_に残る() {
+        let schema = async_graphql::Schema::new(Read, Open, async_graphql::EmptySubscription);
+        let mut response = futures_executor::block_on(
+            schema.execute("mutation { openProject { commit project } }"),
+        );
+        for error in &mut response.errors {
+            settle(error, Kind::Mutation);
+        }
+        let response = serde_json::to_value(&response).expect("応答を書けること");
+        assert_eq!(
+            response["data"],
+            serde_json::json!({ "openProject": { "commit": "COMMITTED" } })
+        );
+        let errors = response["errors"].as_array().expect("errors があること");
+        assert_eq!(errors.len(), 1, "{response}");
+        assert_eq!(errors[0]["extensions"]["code"], "repertoire.unreadable");
+        assert_eq!(errors[0]["extensions"]["outcome"], "unknown");
+    }
+
+    #[test]
+    fn 出どころの分からない失敗は_要求の誤りと呼ばず_元の文も出さない() {
+        for (kind, outcome) in [(Kind::Mutation, "unknown"), (Kind::Query, "not_committed")] {
+            let (code, got, message) = settled(kind, &["privacy"], None);
+            assert_eq!(code, "graphql.internal");
+            assert_eq!(got, outcome);
+            assert_eq!(message, "想定外の失敗が起きた");
+        }
+    }
+}

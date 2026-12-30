@@ -388,6 +388,9 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
     "midi",
     "ms",
     "notes",
+    // GraphQL の operation の名前（`koeru-graphql`）。 アプリに埋め込んだ一覧の固定の語で、
+    // 変数も文書も載せない。
+    "operation",
     "out_len",
     "per_row",
     "pixels",

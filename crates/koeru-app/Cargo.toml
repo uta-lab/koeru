@@ -32,6 +32,7 @@ koeru-audio = { path = "../koeru-audio" }
 koeru-core = { path = "../koeru-core" }
 koeru-failure = { path = "../koeru-failure" }
 koeru-formats = { path = "../koeru-formats" }
+koeru-graphql = { path = "../koeru-graphql" }
 koeru-model = { path = "../koeru-model" }
 koeru-package = { path = "../koeru-package" }
 koeru-runtime = { path = "../koeru-runtime" }
@@ -53,6 +54,11 @@ tauri-plugin-opener = "2.7.3"
 [dev-dependencies]
 # 合成結果の音高を測る。鳴らせただけでは音高が合っているか分からない。
 koeru-synth = { path = "../koeru-synth" }
+
+# ウィンドウを出さずに IPC を通す（`tests/support/`）。 Windows では Tauri のランタイムへ
+# リンクした試験が読み込めないので、そこでは入れない（`tests/bindings.rs`）。
+[target.'cfg(not(windows))'.dev-dependencies]
+tauri = { version = "2.13.1", features = ["test"] }
 
 # 保存先の残量を引く（OBL-ZD1SGQ）。libc は rust-lang org。
 [target.'cfg(unix)'.dependencies]
