@@ -89,7 +89,7 @@ fn drive(target: &Conformance, update: bool) -> Result<bool, Failure> {
         )
     };
 
-    let plan = testplan(&spec, &[])?;
+    let plan = testplan(&spec, &["--depth", &target.depth.to_string()])?;
     let slices = run_slices(target, &spec)?;
     let mut summary = drive::judge(&plan, &slices, target.exclusions, recorded.as_deref())
         .map_err(|e| format!("fslc の結果を読めない: {e}"))?;
@@ -206,7 +206,7 @@ fn run_slices(target: &Conformance, spec: &Path) -> Result<Vec<Slice>, Failure> 
                         let Some(action) = next else {
                             return Ok(done);
                         };
-                        done.push(run_slice(target.name, spec, &host, action)?);
+                        done.push(run_slice(target, spec, &host, action)?);
                     }
                 })
             })
@@ -219,19 +219,25 @@ fn run_slices(target: &Conformance, spec: &Path) -> Result<Vec<Slice>, Failure> 
     })
 }
 
-/// `action` の計画、`None` なら walk。 `name` は [`Conformance::name`]。
-fn run_slice(name: &str, spec: &Path, host: &Path, action: Option<&str>) -> Result<Slice, Failure> {
-    let focus = action.map_or_else(Vec::new, |a| vec!["--focus-action", a]);
-    let plan = action.map(|_| testplan(spec, &focus)).transpose()?;
+/// `action` の計画、`None` なら walk。
+fn run_slice(
+    target: &Conformance,
+    spec: &Path,
+    host: &Path,
+    action: Option<&str>,
+) -> Result<Slice, Failure> {
+    let depth = target.depth.to_string();
+    let scope = action.map_or_else(Vec::new, |a| vec!["--depth", &depth, "--focus-action", a]);
+    let plan = action.map(|_| testplan(spec, &scope)).transpose()?;
     // 除いた場面があれば失敗で終わるので、終了コードは見ない。 結果の JSON を一覧と突き合わせる。
     let outcome = Command::new("fslc")
         .arg("drive")
         .arg(spec)
         .args(["--cases", if action.is_some() { "plan" } else { "walk" }])
-        .args(&focus)
+        .args(&scope)
         .arg("--adapter-cmd")
         .arg(host)
-        .args(["wire", name])
+        .args(["wire", target.name])
         .output()?;
     let outcome = String::from_utf8(outcome.stdout)?;
     if !outcome.contains("\"failures\"") {
@@ -240,11 +246,11 @@ fn run_slice(name: &str, spec: &Path, host: &Path, action: Option<&str>) -> Resu
     Ok(Slice { plan, outcome })
 }
 
-fn testplan(spec: &Path, focus: &[&str]) -> Result<String, Failure> {
+fn testplan(spec: &Path, scope: &[&str]) -> Result<String, Failure> {
     let plan = Command::new("fslc")
         .arg("testplan")
         .arg(spec)
-        .args(focus)
+        .args(scope)
         .output()?;
     if !plan.status.success() {
         return Err(format!("fslc testplan が失敗した: {}", plan.status).into());

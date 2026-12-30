@@ -74,6 +74,7 @@ pub const CONFORMANCE: Conformance = Conformance {
     spec: &spec::SPEC,
     spec_path: "meta/specs/requirements/project-lifecycle.fsl",
     excluded_path: "crates/koeru-conformance/src/project_lifecycle/excluded.txt",
+    depth: 4,
     exclusions: exclusions::EXCLUSIONS,
     procedures: exclusions::PROCEDURES,
     serve,
