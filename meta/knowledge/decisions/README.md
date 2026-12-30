@@ -151,6 +151,7 @@
 | [DEC-TBV1Q1](DEC-TBV1Q1.toml) | 無声破裂音の分岐の事後検証 | 無声破裂音の閉鎖は直前の母音と比べて検証し、閾値は実測までの仮置きにする | accepted |
 | [DEC-TCD2G5](DEC-TCD2G5.toml) | 綴りを改名しても録ったものが外れない | 録る対象の identity は音高・役割・音素の文脈から導く構造の鍵にし、エイリアスはそれを固定した rules で描いた表現にする | accepted |
 | [DEC-TE77X0](DEC-TE77X0.toml) | oto の再導出の担当 | アライメント境界を保存し、下位方式の5値の再導出を align に置く | accepted |
+| [DEC-TNRJ1G](DEC-TNRJ1G.toml) | 移行の途中でも、契約と実装のずれを落とすこと | 移行のあいだだけ、実行時の SDL は「canonical から未実装の一覧を引いた残り」と一致すればよい | accepted |
 | [DEC-TTHX27](DEC-TTHX27.toml) | 指紋の持ち方 | 指紋は内容の SHA-256 で持ち、マスターの内容ハッシュは台帳の列が持つ | accepted |
 | [DEC-V1HS9G](DEC-V1HS9G.toml) | 声から色を導く規則 | 音高帯で色相の区画を選び、重心が区画の中の位置と彩度を決める。彩度の上限は色相ごとに sRGB から出す | accepted |
 | [DEC-V4M7BS](DEC-V4M7BS.toml) | 一度録った綴りを二度読ませない | 未収録の行を録った綴りに合わせて組み直し、重なった綴りは先に録った行が持つ | accepted |
@@ -173,4 +174,4 @@
 | [DEC-ZKQGJ0](DEC-ZKQGJ0.toml) | 画面の重心と視覚言語 | 中央に「育っていく声」を置く。声から決定的に形を生成し、ロゴも同じ規則から作る | accepted |
 | [DEC-ZQJND7](DEC-ZQJND7.toml) | 下位方式への移行 | 下位方式への書き出しを用意し、声質は検知せず素材の由来を提示する | superseded |
 
-163 件。
+164 件。

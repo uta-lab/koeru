@@ -23,6 +23,7 @@
  * （CC-BY はソフトウェアには推奨されないが、`caniuse-lite` はデータ表）。
  */
 const ALLOWED = new Set([
+  "(MIT OR Apache-2.0)",
   "0BSD",
   "Apache-2.0",
   "Apache-2.0 OR MIT",
@@ -49,10 +50,15 @@ const ALLOWED = new Set([
  *
  * 親の名前で許す。 `@yuku-*` を丸ごと通すのではなく、
  * `binding-` が付いたものだけに限る。
+ *
+ * `web-streams-*` は OS 別ではない。 `web-streams-polyfill`（graphql-codegen が引く）が
+ * 入口ごとに置いた版の無い manifest で、実体も条件も親のもの。
  */
 const NO_FIELD_OK: readonly { prefix: string; why: string }[] = [
   { prefix: "@yuku-codegen/binding-", why: "@yuku-codegen（MIT）の OS 別バイナリ" },
   { prefix: "@yuku-parser/binding-", why: "@yuku-parser（MIT）の OS 別バイナリ" },
+  { prefix: "web-streams-polyfill-es", why: "web-streams-polyfill（MIT）の入口" },
+  { prefix: "web-streams-ponyfill", why: "web-streams-polyfill（MIT）の入口" },
 ];
 
 // `pathname` にしない。空白や非 ASCII が `%20` のまま残る。

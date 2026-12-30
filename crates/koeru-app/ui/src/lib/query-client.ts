@@ -10,7 +10,15 @@ import { QueryClient } from "@tanstack/react-query";
 export const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {
+      mutations: { networkMode: "always" },
       queries: {
+        /*
+         * 回線が切れていても走らせる。 `mutations` の側も同じ。
+         *
+         * 既定（`"online"`）は、ブラウザがオフラインを告げると要求を止めて待つ。
+         * 相手は同じ端末の中なので、止めると保存が届かず、失敗とも出ない。
+         */
+        networkMode: "always",
         /*
          * 取り直しは無効化でだけ起こす。
          *

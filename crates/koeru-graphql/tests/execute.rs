@@ -1,0 +1,445 @@
+//! 契約の実行を、本物のファイルと SQLite で確かめる（`DEC-NWRM7M`）。
+//!
+//! 運び口（Tauri の IPC）を通した確認は `koeru-app` の `tests/graphql_transport.rs`。
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use koeru_core::project::{Library, Manifest, Method};
+use koeru_graphql::{
+    ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, Services,
+};
+use koeru_runtime::ProjectRuntime;
+use koeru_runtime::importing;
+use koeru_runtime::privacy::PrivacyStore;
+use serde_json::{Value, json};
+
+const PRIVACY: &str = "query Privacy { privacy { usage crashReports lastSentAt } }";
+
+const CHOOSE: &str = "
+mutation Choose($id: OperationId!, $subject: ConsentSubject!, $granted: Boolean!) {
+  choosePrivacyConsent(input: { operationId: $id, subject: $subject, granted: $granted }) {
+    receipt { operationId commit revision replayed }
+    outcome {
+      __typename
+      ... on PrivacyConsentChosen { privacy { usage crashReports } }
+      ... on Problem { code class commit actions message }
+      ... on OperationIdReused { operationId }
+    }
+  }
+}";
+
+const SONGS: &str = "
+query Songs($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      id lease revision
+      repertoire { songs { id title inBank license noteCount } }
+    }
+    ... on Problem { code class commit actions }
+  }
+}";
+
+/// 同じ貸与を別名で2回引く。
+const TWICE: &str = "
+query Twice($lease: ProjectLease!) {
+  a: project(lease: $lease) { ... on Project { revision repertoire { songs { title } } } }
+  b: project(lease: $lease) { ... on Project { revision repertoire { songs { title } } } }
+}";
+
+/// 省ける変数を1つ持つ。
+const CHOOSE_DEFAULT: &str = "
+mutation ChooseDefault($id: OperationId!, $granted: Boolean = true) {
+  choosePrivacyConsent(input: { operationId: $id, subject: USAGE, granted: $granted }) {
+    outcome { ... on PrivacyConsentChosen { privacy { usage } } }
+  }
+}";
+
+/// 入力型を丸ごと変数で受ける。
+const CHOOSE_INPUT: &str = "
+mutation ChooseInput($input: ChoosePrivacyConsentInput!) {
+  choosePrivacyConsent(input: $input) { receipt { commit } }
+}";
+
+/// 1つの要求に意図を2つ並べる。
+const CHOOSE_BOTH: &str = "
+mutation ChooseBoth($a: OperationId!, $b: OperationId!) {
+  a: choosePrivacyConsent(input: { operationId: $a, subject: USAGE, granted: true }) { receipt { commit } }
+  b: choosePrivacyConsent(input: { operationId: $b, subject: CRASH_REPORTS, granted: true }) { receipt { commit } }
+}";
+
+const WATCH: &str = "subscription Watch { anything }";
+
+/// 開いている project の枠。 試験が入れ替える。
+#[derive(Default)]
+struct Slot(Mutex<Option<Arc<ProjectRuntime>>>);
+
+impl OpenProjects for Slot {
+    fn current(&self) -> Option<Arc<ProjectRuntime>> {
+        self.0.lock().expect("毒されていないこと").clone()
+    }
+}
+
+struct Fixture {
+    root: PathBuf,
+    slot: Arc<Slot>,
+    executor: Executor,
+}
+
+impl Fixture {
+    fn new(tag: &str) -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "koeru-graphql-{tag}-{}-{}",
+            std::process::id(),
+            koeru_runtime::OperationId::generate().as_str()
+        ));
+        std::fs::create_dir_all(&root).expect("作れること");
+        let slot = Arc::new(Slot::default());
+        let operations = json!({
+            "privacy": PRIVACY,
+            "choose": CHOOSE,
+            "choose_default": CHOOSE_DEFAULT,
+            "choose_input": CHOOSE_INPUT,
+            "songs": SONGS,
+            "twice": TWICE,
+            "watch": WATCH,
+        });
+        let executor = Executor::new(
+            Services {
+                privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
+                projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
+            },
+            Operations::from_persisted(&operations.to_string()).expect("読めること"),
+        );
+        Self {
+            root,
+            slot,
+            executor,
+        }
+    }
+
+    fn open_project(&self) -> Arc<ProjectRuntime> {
+        let dir = Library::open(self.root.join("library"))
+            .expect("開けること")
+            .create(&Manifest {
+                display_name: "試験".to_owned(),
+                method: Method::Single,
+                item_count: 5,
+                derived_from: None,
+                preset_id: None,
+                inventory_version: None,
+            })
+            .expect("作れること");
+        koeru_core::db::Ledger::open(dir.db_path()).expect("台帳を作れること");
+        let runtime = ProjectRuntime::open(dir).expect("開けること");
+        *self.slot.0.lock().expect("毒されていないこと") = Some(Arc::clone(&runtime));
+        runtime
+    }
+
+    fn run(&self, operation: &str, variables: Value) -> Value {
+        let response = futures_executor::block_on(self.executor.execute(ExecuteRequest {
+            operation: operation.to_owned(),
+            variables,
+        }));
+        serde_json::to_value(response).expect("直列化できること")
+    }
+
+    fn choose(&self, id: &str, subject: &str, granted: bool) -> Value {
+        let response = self.run(
+            "choose",
+            json!({ "id": id, "subject": subject, "granted": granted }),
+        );
+        assert_eq!(response.get("errors"), None, "{response}");
+        response["data"]["choosePrivacyConsent"].clone()
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+fn operation_id() -> String {
+    koeru_runtime::OperationId::generate().as_str().to_owned()
+}
+
+const UST: &str = "[#SETTING]\r\nTempo=120\r\n[#0000]\r\nLength=480\r\nLyric=か\r\nNoteNum=60\r\n[#0001]\r\nLength=480\r\nLyric=さ\r\nNoteNum=62\r\n[#TRACKEND]\r\n";
+
+fn import(runtime: &ProjectRuntime, title: &str) {
+    let plan = importing::prepare(UST.as_bytes(), "a.ust").expect("読めること");
+    let done = importing::commit(
+        runtime,
+        runtime.lease(),
+        &koeru_runtime::OperationId::generate(),
+        &plan,
+        &[title.to_owned()],
+    )
+    .expect("取り込めること");
+    assert!(
+        matches!(done, importing::Outcome::Imported(_)),
+        "取り込めること: {done:?}"
+    );
+}
+
+#[test]
+fn 選んだ同意が_次の読みに出る() {
+    let f = Fixture::new("privacy");
+    assert_eq!(
+        f.run("privacy", Value::Null)["data"]["privacy"],
+        json!({ "usage": "NOT_ASKED", "crashReports": "NOT_ASKED", "lastSentAt": null })
+    );
+    let id = operation_id();
+    let payload = f.choose(&id, "CRASH_REPORTS", true);
+    assert_eq!(payload["receipt"]["operationId"], json!(id));
+    assert_eq!(payload["receipt"]["commit"], "COMMITTED");
+    assert_eq!(payload["receipt"]["replayed"], json!(false));
+    assert_eq!(
+        payload["outcome"],
+        json!({
+            "__typename": "PrivacyConsentChosen",
+            "privacy": { "usage": "NOT_ASKED", "crashReports": "GRANTED" },
+        })
+    );
+    assert_eq!(
+        f.run("privacy", Value::Null)["data"]["privacy"]["crashReports"],
+        "GRANTED"
+    );
+}
+
+#[test]
+fn 同じ操作の送り直しには同じ受領証と_今の値を返す() {
+    let f = Fixture::new("replay");
+    let id = operation_id();
+    let first = f.choose(&id, "USAGE", true);
+    f.choose(&operation_id(), "USAGE", false);
+    let again = f.choose(&id, "USAGE", true);
+    assert_eq!(again["receipt"]["replayed"], json!(true));
+    assert_eq!(again["receipt"]["revision"], first["receipt"]["revision"]);
+    assert_eq!(again["outcome"]["privacy"]["usage"], "REVOKED");
+}
+
+#[test]
+fn 同じ識別子で違う要求は_problem_として返る() {
+    let f = Fixture::new("reused");
+    let id = operation_id();
+    let first = f.choose(&id, "USAGE", true);
+    let reused = f.choose(&id, "USAGE", false);
+    let mut receipt = first["receipt"].clone();
+    receipt["replayed"] = json!(true);
+    assert_eq!(reused["receipt"], receipt, "先に処理した操作の受領証");
+    assert_eq!(
+        reused["outcome"],
+        json!({
+            "__typename": "OperationIdReused",
+            "code": "graphql.operation_id_reused",
+            "class": "CONFLICT",
+            "commit": "NOT_COMMITTED",
+            "actions": ["REFRESH"],
+            "message": "同じ操作の識別子で、違う要求が来た",
+            "operationId": id,
+        })
+    );
+}
+
+#[test]
+fn 書けない失敗は_payload_に出て_確定していない受領証が付く() {
+    let f = Fixture::new("unwritable");
+    let before = f.choose(&operation_id(), "USAGE", true);
+    // 一時ファイルの名前にディレクトリを置いて、書き込みだけを失敗させる。
+    std::fs::create_dir(f.root.join("privacy.json.tmp")).expect("作れること");
+    let failed = f.choose(&operation_id(), "USAGE", false);
+    assert_eq!(failed["outcome"]["__typename"], "StorageProblem");
+    assert_eq!(failed["outcome"]["code"], "privacy.unwritable");
+    assert_eq!(failed["outcome"]["commit"], "NOT_COMMITTED");
+    assert_eq!(failed["receipt"]["commit"], "NOT_COMMITTED");
+    assert_eq!(failed["receipt"]["revision"], before["receipt"]["revision"]);
+}
+
+#[test]
+fn 読めない同意は_errors_に_code_つきで出る() {
+    let f = Fixture::new("unreadable");
+    std::fs::create_dir(f.root.join("privacy.json")).expect("作れること");
+    let response = f.run("privacy", Value::Null);
+    assert_eq!(response["data"], Value::Null);
+    let error = &response["errors"][0];
+    assert_eq!(error["extensions"]["code"], "privacy.unreadable");
+    assert_eq!(error["extensions"]["outcome"], "not_committed");
+    assert_eq!(error["message"], "想定外の失敗が起きた");
+}
+
+#[test]
+fn 曲の一覧は_バンクの外の曲も含めて出る() {
+    let f = Fixture::new("songs");
+    let runtime = f.open_project();
+    import(&runtime, "一曲目");
+    import(&runtime, "二曲目");
+    // 台帳には同梱の曲も入っている。
+    let ledger = runtime
+        .writer(runtime.lease())
+        .expect("書き手を取れること")
+        .all_songs()
+        .expect("読めること");
+    let first = ledger
+        .iter()
+        .find(|(_, song, _)| song.title == "一曲目")
+        .expect("取り込んだ曲があること")
+        .0
+        .clone();
+    runtime
+        .writer(runtime.lease())
+        .expect("書き手を取れること")
+        .set_song_in_bank(&first, false)
+        .expect("外せること");
+
+    let lease = runtime.lease().to_string();
+    let response = f.run("songs", json!({ "lease": lease }));
+    assert_eq!(response.get("errors"), None, "{response}");
+    let project = &response["data"]["project"];
+    assert_eq!(project["__typename"], "Project");
+    assert_eq!(project["id"], json!(runtime.project_id().to_string()));
+    assert_eq!(project["lease"], json!(lease));
+    let songs = project["repertoire"]["songs"]
+        .as_array()
+        .expect("配列であること");
+    let ids: Vec<_> = songs.iter().map(|s| s["id"].clone()).collect();
+    let want: Vec<_> = ledger.iter().map(|(id, _, _)| json!(id)).collect();
+    assert_eq!(ids, want, "台帳と同じ曲が同じ順で出る");
+    let song = |title: &str| {
+        let s = songs
+            .iter()
+            .find(|s| s["title"] == title)
+            .unwrap_or_else(|| panic!("{title} が無い"));
+        (s["inBank"].clone(), s["noteCount"].clone())
+    };
+    assert_eq!(song("一曲目"), (json!(false), json!(2)));
+    assert_eq!(song("二曲目"), (json!(true), json!(2)));
+}
+
+#[test]
+fn 一つの要求の中では_別名で2回引いても同じ版を読む() {
+    let f = Fixture::new("twice");
+    let runtime = f.open_project();
+    import(&runtime, "一曲目");
+    let response = f.run("twice", json!({ "lease": runtime.lease().to_string() }));
+    assert_eq!(response["data"]["a"], response["data"]["b"], "{response}");
+    let before = response["data"]["a"]["revision"].clone();
+
+    import(&runtime, "二曲目");
+    let response = f.run("twice", json!({ "lease": runtime.lease().to_string() }));
+    assert_ne!(
+        response["data"]["a"]["revision"], before,
+        "次の要求は新しい版を読む"
+    );
+}
+
+#[test]
+fn 生きていない貸与は_どれも同じ_problem_になる() {
+    let f = Fixture::new("lease");
+    let expired = |lease: &str| {
+        let response = f.run("songs", json!({ "lease": lease }));
+        assert_eq!(response.get("errors"), None, "{response}");
+        assert_eq!(
+            response["data"]["project"],
+            json!({
+                "__typename": "ProjectLeaseExpired",
+                "code": "runtime.lease_expired",
+                "class": "CONFLICT",
+                "commit": "NOT_COMMITTED",
+                "actions": ["REFRESH"],
+            }),
+            "{lease}"
+        );
+    };
+    let unknown = operation_id();
+    // どれも開いていない。
+    expired(&unknown);
+    let runtime = f.open_project();
+    let old = runtime.lease().to_string();
+    // 別の貸与、貸与の形をしていない文字列。
+    expired(&unknown);
+    expired("not-a-lease");
+    // 別の project へ移った。
+    f.open_project();
+    expired(&old);
+    // 枠に残ったまま閉じた。
+    let last = f.slot.current().expect("開いていること");
+    last.close(last.lease()).expect("閉じられること");
+    expired(&last.lease().to_string());
+}
+
+#[test]
+fn 一覧に無い_operation_と購読は実行しない() {
+    let f = Fixture::new("manifest");
+    let code = |operation: &str| {
+        let response = f.run(operation, Value::Null);
+        assert_eq!(response["data"], Value::Null);
+        response["errors"][0]["extensions"]["code"].clone()
+    };
+    // hash の代わりに文書を送っても通らない。
+    assert_eq!(code(PRIVACY), "graphql.unknown_operation");
+    assert_eq!(code("watch"), "graphql.subscription_not_executable");
+}
+
+#[test]
+fn 意図を2つ並べた_operation_は_一覧に入らない() {
+    let read = Operations::from_persisted(&json!({ "both": CHOOSE_BOTH }).to_string());
+    assert!(
+        matches!(read, Err(OperationsError::ManyIntents)),
+        "{read:?}"
+    );
+}
+
+#[test]
+fn 省いた変数には_文書の既定値が入る() {
+    let f = Fixture::new("omitted");
+    let response = f.run("choose_default", json!({ "id": operation_id() }));
+    assert_eq!(response.get("errors"), None, "{response}");
+    assert_eq!(
+        response["data"]["choosePrivacyConsent"]["outcome"]["privacy"]["usage"],
+        "GRANTED"
+    );
+}
+
+#[test]
+fn 変数の形が違う要求は_何も書かずに断る() {
+    // 合わなかった値は、文に出さない（歌詞やパスのことがある）。
+    const VALUE: &str = "ひみつの値";
+    let f = Fixture::new("variables");
+    for (operation, variables) in [
+        ("choose", json!({})),
+        (
+            "choose",
+            json!({ "id": VALUE, "subject": "USAGE", "granted": true }),
+        ),
+        (
+            "choose",
+            json!({ "id": operation_id(), "subject": VALUE, "granted": true }),
+        ),
+        (
+            "choose",
+            json!({ "id": operation_id(), "subject": "USAGE" }),
+        ),
+        (
+            "choose",
+            json!({ "id": null, "subject": "USAGE", "granted": true }),
+        ),
+        // `granted` は省いてよい。 省いても、隣の `id` の誤りは見逃さない。
+        ("choose_default", json!({ "id": VALUE })),
+        ("choose_input", json!({ "input": VALUE })),
+        ("choose_input", json!({ "input": { "operationId": VALUE } })),
+        ("songs", json!({ "lease": [VALUE] })),
+    ] {
+        let response = f.run(operation, variables);
+        let error = &response["errors"][0];
+        assert_eq!(
+            error["extensions"]["code"], "graphql.invalid_request",
+            "{response}"
+        );
+        assert_eq!(error["extensions"]["outcome"], "not_started");
+        assert_eq!(error["message"], "変数が契約の形に合わない");
+        assert!(!response.to_string().contains(VALUE), "{response}");
+    }
+    assert!(!f.root.join("privacy.json").exists());
+}

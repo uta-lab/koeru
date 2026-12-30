@@ -3981,6 +3981,11 @@ impl LedgerSnapshot {
         songs_in_bank(self.conn())
     }
 
+    /// 取り込んだ曲すべて。 [`Ledger::all_songs`] と同じ版。
+    pub fn all_songs(&mut self) -> Result<Vec<(String, Song, bool)>> {
+        songs_query(self.conn(), false)
+    }
+
     /// テイクを1件引く。無ければ `None`。 [`Ledger::take`] と同じ版。
     pub fn take(&mut self, take_id: i32) -> Result<Option<Take>> {
         take(self.conn(), take_id)
