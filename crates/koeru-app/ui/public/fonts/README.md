@@ -18,4 +18,4 @@ Zen Kaku Gothic New（7,737）より広いという結論は変わらない。
 
 **このファイルを見ている検査は無い。** `cargo deny check` は Cargo の依存、
 `check-licenses.ts` は JS の依存を見ていて、どちらもここへ当たらない。
-当面の検査点は部品台帳の `CMP-131` だけ（`DEC-88MWYJ` の「検査の穴」）。
+許諾の確認は `EVID-KW9AYT` に記録してある（`DEC-88MWYJ` の「検査の穴」）。

@@ -431,7 +431,7 @@ pub(crate) const NOT_TRAVERSED: &[(&str, &str)] = &[
     ),
     (
         "runs_with",
-        "Probe が使う workload。 検証の面（D02・D07c）が読むもので、判断の文脈には広げない",
+        "Probe と定量の要件が前提にする workload。 検証の面（D02・D07c）と Budget View が読むもので、判断の文脈には広げない",
     ),
     (
         "produces",
@@ -439,7 +439,7 @@ pub(crate) const NOT_TRAVERSED: &[(&str, &str)] = &[
     ),
     (
         "derived_from",
-        "調査が由来する観測・資源。 Level 2 の出どころで、判断の文脈には広げない",
+        "調査が由来する観測・資源と、規模の数の出どころ。 Level 2 の出どころで、判断の文脈には広げない",
     ),
     (
         "implements",

@@ -21,6 +21,9 @@ rationale = '''
 雑音下（PTDBNoisy）では 74.0% 対 65.3% で約 9 ポイント開く。**
 KOERU の想定録音条件（イヤホンマイク・家庭のノイズ）は後者に近い。
 
+CREPE は平均 85.3% で、同じ表の SwiftF0 に届かない（https://github.com/lars76/pitch-benchmark/blob/87982db236ac7fd05bf2cda4ed39331bafecb7fc/README.md 。
+上流の今の表は指標が違うので、版を固定した）。 pYIN（libpyin）も採らない。 退避は Harvest が受け持つ。
+
 [Risk] 学習コーパスに非商用限定が含まれる。 MDB-stem-synth は CC BY-NC 4.0（元の MedleyDB は
 CC BY-NC-SA 3.0）、MIR-1K はライセンス非公開で利用には著者への直接連絡が要る。
 NSynth（CC BY 4.0）と PTDB-TUG（ODbL）は問題ない。
