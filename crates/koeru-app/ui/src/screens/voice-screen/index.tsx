@@ -218,6 +218,8 @@ const VoiceBody = ({
    */
   const ensureArmed = async () => {
     const now = await api.chosenDevice();
+    // 挿し直しで開いた・抜けて閉じたことを、設定の面の「合わせる」にも写す。
+    setArmed(now.armed);
     if (now.armed) return;
     /*
      * 画面で選んでいるほうを優先する。

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, waitFor } from "storybook/test";
+import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
 import { api } from "~/lib/ipc";
@@ -7,6 +7,9 @@ import type { RowTakesView, SongView, VoiceStateView } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
 
 const ID = "11111111-1111-4111-8111-111111111111";
+// 取得した値は音源ごとに残る。 途中で変わる場面は、ほかの story と分ける。
+const REOPENED_ID = "11111111-1111-4111-8111-111111111112";
+const SILENT_ID = "11111111-1111-4111-8111-111111111113";
 
 const voice: VoiceStateView = {
   display_name: "ミナ",
@@ -267,6 +270,50 @@ export const 収録中に開き直した: Story = {
     await waitFor(() => expect(canvasElement.textContent).toContain("止める"));
     // 収録中に「録る」を出さない（`REQ-F5HF3B`）。
     await expect(canvasElement.textContent).not.toContain("「録る」は止めるまで");
+  },
+};
+
+/** 面を開いたあとに、Rust の側でマイクが開いた・閉じた。 */
+const マイクが変わった = (armed: { before: boolean; after: boolean }, peak: number) => () => {
+  台帳();
+  mocked(api.chosenDevice)
+    .mockReset()
+    .mockResolvedValueOnce({ id: "builtin", armed: armed.before, recording: false })
+    .mockResolvedValue({ id: "builtin", armed: armed.after, recording: false });
+  mocked(api.armDevice).mockResolvedValue("Standard");
+  mocked(api.probeInput).mockResolvedValue(peak);
+  mocked(api.startTake).mockReset().mockResolvedValue("s004");
+};
+
+const 録ってから設定を開く = async (canvasElement: HTMLElement, recorded: () => void) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole("button", { name: "録る" }));
+  await waitFor(recorded);
+  await userEvent.click(await canvas.findByRole("link", { name: "設定" }));
+  return canvas.findByRole("button", { name: "合わせる" });
+};
+
+/** 挿し直したマイクは Rust が開き直す。 録れるなら、レベルも合わせられる。 */
+export const 挿し直しで開いた: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${REOPENED_ID}&tab=sound`),
+  beforeEach: マイクが変わった({ before: false, after: true }, 0.1),
+  play: async ({ canvasElement }) => {
+    const calibrate = await 録ってから設定を開く(canvasElement, () =>
+      expect(api.startTake).toHaveBeenCalled(),
+    );
+    await expect(calibrate).toBeEnabled();
+  },
+};
+
+/** 抜けたマイクを開き直しても音が届かなければ、レベルは合わせられない。 */
+export const 抜けたあと音が届かない: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${SILENT_ID}&tab=sound`),
+  beforeEach: マイクが変わった({ before: true, after: false }, 0),
+  play: async ({ canvasElement }) => {
+    const calibrate = await 録ってから設定を開く(canvasElement, () =>
+      expect(canvasElement.textContent).toContain("音が届いていません"),
+    );
+    await expect(calibrate).toBeDisabled();
   },
 };
 

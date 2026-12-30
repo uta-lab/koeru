@@ -148,6 +148,7 @@ impl AppState {
         let (progress, runtime) = {
             let mut s = lock(self)?;
             let opened = s.open_project(id);
+            self.follow_stream(&s);
             // 失敗しても枠は `Studio` の実際の状態から取る。 別の音源へ移るのに
             // 失敗したら前の音源が開いたままなので、枠も前のまま
             // （`Studio::open_project`）。
@@ -171,7 +172,12 @@ impl AppState {
     ///
     /// [`Studio::close_project`] の失敗。 閉じられなかったときは枠も触らない。
     pub fn close_project(&self) -> Result<()> {
-        lock(self)?.close_project()?;
+        {
+            let mut s = lock(self)?;
+            let closed = s.close_project();
+            self.follow_stream(&s);
+            closed?;
+        }
         self.set_project_runtime(None);
         Ok(())
     }
