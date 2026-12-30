@@ -50,6 +50,7 @@ use std::path::Path;
 pub mod guide;
 pub mod image_color;
 pub mod intent;
+pub mod operation;
 pub mod shelf;
 pub mod song_import;
 pub mod subbank;

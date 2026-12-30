@@ -406,6 +406,16 @@ diesel::table! {
 }
 
 diesel::table! {
+    /// 確定を伴う意図の受領証（`DEC-NWRM7M`）。 同じ `operation_id` の送り直しに答える。
+    operation_receipts (operation_id) {
+        operation_id -> Text,
+        request -> Text,
+        result -> Text,
+        revision -> BigInt,
+    }
+}
+
+diesel::table! {
     /// project の版（`DEC-N1VRYK`）。 1行だけで、他の全表への AFTER トリガーが進める。
     /// 大小・差分に意味は無い（`meta/specs/application/schema/shared.graphql` の `Revision`）。
     project_revision (id) {
@@ -467,4 +477,5 @@ diesel::allow_tables_to_appear_in_same_query!(
     distribution_subbanks,
     release_adoptions,
     image_color_settings,
+    operation_receipts,
 );
