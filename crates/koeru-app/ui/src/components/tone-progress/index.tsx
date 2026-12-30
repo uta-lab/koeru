@@ -1,7 +1,7 @@
 import { Card } from "~/components/card";
 
 type ToneProgress = {
-  /** 英語音名（`TR-REC-25`）。 */
+  /** 英語音名（`REQ-RBX08S`）。 */
   tone: string;
   done: number;
   total: number;
@@ -12,7 +12,7 @@ type ToneProgressProps = {
 };
 
 /**
- * 音高ごとの消化率（`TR-RCL-26`）。
+ * 音高ごとの消化率（`REQ-M5YW6F`）。
  *
  * > 進捗表示では「いま歌える曲の数」を音高を跨いだ実際の判定結果で出し、
  * > 音高ごとの消化率は詳細表示に置く

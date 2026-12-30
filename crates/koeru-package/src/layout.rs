@@ -1,4 +1,4 @@
-//! 枠（`DEC-RCL-018`）を、配布物のどの区画へ置くか。
+//! 枠（`DEC-SN979J`）を、配布物のどの区画へ置くか。
 //!
 //! 区画の名前（フォルダ名と音階サフィックス）は、枠の属性のうち音源の中で値が分かれている軸から
 //! 作る。 軸が1つしか値を持たないなら、その軸は名前に出さない——声色が1つしか無い音源の
@@ -12,7 +12,7 @@ use koeru_model::id::SubbankId;
 use koeru_model::subbank::{Cell, Cells};
 use koeru_model::tone;
 
-/// 区画の名前に出す方式の綴り。 ASCII のみ——フォルダ名と音階サフィックスになる（`TR-PKG-16`）。
+/// 区画の名前に出す方式の綴り。 ASCII のみ——フォルダ名と音階サフィックスになる（`REQ-SCB5W6`）。
 #[must_use]
 pub const fn method_tag(m: Method) -> &'static str {
     match m {
@@ -25,7 +25,7 @@ pub const fn method_tag(m: Method) -> &'static str {
 /// 枠ごとの区画の名前。 区画を分けないなら `None`。
 ///
 /// 返す並びは [`Cells`] の並びではなく、高さの低い順（同じ高さは枠の並び順）。 枠の並びは
-/// 録る順の既定（`TR-RCL-28`）で、本人が変えられる。 並べ替えるたびに配布物の
+/// 録る順の既定（`REQ-TWR4K4`）で、本人が変えられる。 並べ替えるたびに配布物の
 /// エントリ順が動くと、同じ素材の書き出しが別物に見える。
 #[must_use]
 pub fn labels(cells: &Cells) -> Option<Vec<(SubbankId, String)>> {

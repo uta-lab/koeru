@@ -1,0 +1,2587 @@
+# ID の付け直しの一覧。 `cargo xtask migrate renumber` が作る。 次の PR で消す。
+
+schema = 'id-renames'
+
+[[rename]]
+from = 'AC-ALN-001'
+to = 'ACC-5A428H'
+
+[[rename]]
+from = 'AC-ALN-002'
+to = 'ACC-12H7J2'
+
+[[rename]]
+from = 'AC-ALN-003'
+to = 'ACC-8GF7VJ'
+
+[[rename]]
+from = 'AC-ALN-004'
+to = 'ACC-SAG2EH'
+
+[[rename]]
+from = 'AC-EDT-001'
+to = 'ACC-B22TVW'
+
+[[rename]]
+from = 'AC-EDT-002'
+to = 'ACC-154JCW'
+
+[[rename]]
+from = 'AC-PKG-101'
+to = 'ACC-33TBZB'
+
+[[rename]]
+from = 'AC-PKG-102'
+to = 'ACC-7Y4RH3'
+
+[[rename]]
+from = 'AC-PKG-103'
+to = 'ACC-NT2DA6'
+
+[[rename]]
+from = 'AC-PLT-001'
+to = 'ACC-9K4YZY'
+
+[[rename]]
+from = 'AC-PLT-002'
+to = 'ACC-Q2GS6J'
+
+[[rename]]
+from = 'AC-RCL-001'
+to = 'ACC-V5GQE6'
+
+[[rename]]
+from = 'AC-RCL-002'
+to = 'ACC-BZ0FQJ'
+
+[[rename]]
+from = 'AC-REC-101'
+to = 'ACC-AA2MKR'
+
+[[rename]]
+from = 'AC-SYN-101'
+to = 'ACC-A8819D'
+
+[[rename]]
+from = 'AC-SYN-102'
+to = 'ACC-52875M'
+
+[[rename]]
+from = 'AC-SYN-103'
+to = 'ACC-M53CYX'
+
+[[rename]]
+from = 'AC-SYN-104'
+to = 'ACC-CRF4XP'
+
+[[rename]]
+from = 'AC-SYN-105'
+to = 'ACC-E8G66C'
+
+[[rename]]
+from = 'DEC-ALL-001'
+to = 'DEC-E24D4Q'
+
+[[rename]]
+from = 'DEC-ALL-002'
+to = 'DEC-2DTTZE'
+
+[[rename]]
+from = 'DEC-ALL-003'
+to = 'DEC-M4E052'
+
+[[rename]]
+from = 'DEC-ALL-004'
+to = 'DEC-DC70XC'
+
+[[rename]]
+from = 'DEC-ALL-005'
+to = 'DEC-JMD3DT'
+
+[[rename]]
+from = 'DEC-ALL-006'
+to = 'DEC-J9MZ3Z'
+
+[[rename]]
+from = 'DEC-ALL-007'
+to = 'DEC-QM0QGJ'
+
+[[rename]]
+from = 'DEC-ALL-008'
+to = 'DEC-8V7GYR'
+
+[[rename]]
+from = 'DEC-ALL-009'
+to = 'DEC-7G0YDM'
+
+[[rename]]
+from = 'DEC-ALL-010'
+to = 'DEC-SNH0Q3'
+
+[[rename]]
+from = 'DEC-ALN-001'
+to = 'DEC-K43D4C'
+
+[[rename]]
+from = 'DEC-ALN-002'
+to = 'DEC-T2G8H1'
+
+[[rename]]
+from = 'DEC-ALN-003'
+to = 'DEC-KQJG7M'
+
+[[rename]]
+from = 'DEC-ALN-004'
+to = 'DEC-EW4BS8'
+
+[[rename]]
+from = 'DEC-ALN-005'
+to = 'DEC-HSA9RB'
+
+[[rename]]
+from = 'DEC-ALN-006'
+to = 'DEC-8KVDY9'
+
+[[rename]]
+from = 'DEC-ALN-007'
+to = 'DEC-H54VHF'
+
+[[rename]]
+from = 'DEC-ALN-008'
+to = 'DEC-5G2CEN'
+
+[[rename]]
+from = 'DEC-ALN-009'
+to = 'DEC-Q3ZEZM'
+
+[[rename]]
+from = 'DEC-ALN-010'
+to = 'DEC-CE4M4H'
+
+[[rename]]
+from = 'DEC-ALN-011'
+to = 'DEC-YKSF0M'
+
+[[rename]]
+from = 'DEC-ALN-012'
+to = 'DEC-M49HDJ'
+
+[[rename]]
+from = 'DEC-ALN-013'
+to = 'DEC-5X407T'
+
+[[rename]]
+from = 'DEC-ALN-014'
+to = 'DEC-TE77X0'
+
+[[rename]]
+from = 'DEC-ALN-015'
+to = 'DEC-EKA8R0'
+
+[[rename]]
+from = 'DEC-ALN-016'
+to = 'DEC-281C1R'
+
+[[rename]]
+from = 'DEC-ALN-017'
+to = 'DEC-P4KK0K'
+
+[[rename]]
+from = 'DEC-ALN-018'
+to = 'DEC-TBV1Q1'
+
+[[rename]]
+from = 'DEC-ALN-019'
+to = 'DEC-RQXXA9'
+
+[[rename]]
+from = 'DEC-ALN-020'
+to = 'DEC-AWC03S'
+
+[[rename]]
+from = 'DEC-ALN-021'
+to = 'DEC-5RKQW3'
+
+[[rename]]
+from = 'DEC-EDT-003'
+to = 'DEC-YV1J07'
+
+[[rename]]
+from = 'DEC-EDT-004'
+to = 'DEC-VGD9QK'
+
+[[rename]]
+from = 'DEC-PKG-001'
+to = 'DEC-H0P98J'
+
+[[rename]]
+from = 'DEC-PKG-002'
+to = 'DEC-MDKZM5'
+
+[[rename]]
+from = 'DEC-PKG-003'
+to = 'DEC-NNB894'
+
+[[rename]]
+from = 'DEC-PKG-004'
+to = 'DEC-09Y1PE'
+
+[[rename]]
+from = 'DEC-PKG-005'
+to = 'DEC-SYN7DP'
+
+[[rename]]
+from = 'DEC-PKG-006'
+to = 'DEC-13QKR2'
+
+[[rename]]
+from = 'DEC-PKG-007'
+to = 'DEC-DC5MGR'
+
+[[rename]]
+from = 'DEC-PKG-008'
+to = 'DEC-S4WCKF'
+
+[[rename]]
+from = 'DEC-PKG-009'
+to = 'DEC-FXD3A4'
+
+[[rename]]
+from = 'DEC-PKG-010'
+to = 'DEC-7VG621'
+
+[[rename]]
+from = 'DEC-PKG-011'
+to = 'DEC-SQGG0K'
+
+[[rename]]
+from = 'DEC-PKG-012'
+to = 'DEC-Y97RRD'
+
+[[rename]]
+from = 'DEC-PKG-013'
+to = 'DEC-YD2Y99'
+
+[[rename]]
+from = 'DEC-PKG-014'
+to = 'DEC-ZBN070'
+
+[[rename]]
+from = 'DEC-PKG-015'
+to = 'DEC-WPP6JQ'
+
+[[rename]]
+from = 'DEC-PKG-016'
+to = 'DEC-2Q60RX'
+
+[[rename]]
+from = 'DEC-PKG-017'
+to = 'DEC-V5BG41'
+
+[[rename]]
+from = 'DEC-PKG-018'
+to = 'DEC-XA52CJ'
+
+[[rename]]
+from = 'DEC-PLT-001'
+to = 'DEC-DYYYE9'
+
+[[rename]]
+from = 'DEC-PLT-002'
+to = 'DEC-07PYTX'
+
+[[rename]]
+from = 'DEC-PLT-003'
+to = 'DEC-52CEVG'
+
+[[rename]]
+from = 'DEC-PLT-004'
+to = 'DEC-R8YA6P'
+
+[[rename]]
+from = 'DEC-PLT-005'
+to = 'DEC-62TMP8'
+
+[[rename]]
+from = 'DEC-PLT-006'
+to = 'DEC-2AQBPY'
+
+[[rename]]
+from = 'DEC-PLT-007'
+to = 'DEC-PS2W9Z'
+
+[[rename]]
+from = 'DEC-PLT-008'
+to = 'DEC-PCJCM7'
+
+[[rename]]
+from = 'DEC-PLT-009'
+to = 'DEC-HD1KK2'
+
+[[rename]]
+from = 'DEC-PLT-010'
+to = 'DEC-E6HE5K'
+
+[[rename]]
+from = 'DEC-PLT-011'
+to = 'DEC-KRY7CZ'
+
+[[rename]]
+from = 'DEC-PLT-012'
+to = 'DEC-T2CSD0'
+
+[[rename]]
+from = 'DEC-PLT-013'
+to = 'DEC-GAY6PX'
+
+[[rename]]
+from = 'DEC-PLT-014'
+to = 'DEC-EP3G20'
+
+[[rename]]
+from = 'DEC-PLT-015'
+to = 'DEC-1ASN8V'
+
+[[rename]]
+from = 'DEC-PLT-016'
+to = 'DEC-NZY5W7'
+
+[[rename]]
+from = 'DEC-PLT-017'
+to = 'DEC-3A2BDH'
+
+[[rename]]
+from = 'DEC-PLT-018'
+to = 'DEC-1NYC76'
+
+[[rename]]
+from = 'DEC-PLT-019'
+to = 'DEC-91E294'
+
+[[rename]]
+from = 'DEC-PLT-020'
+to = 'DEC-9TNYZ4'
+
+[[rename]]
+from = 'DEC-PLT-021'
+to = 'DEC-W5K06V'
+
+[[rename]]
+from = 'DEC-PLT-022'
+to = 'DEC-0YHGND'
+
+[[rename]]
+from = 'DEC-PLT-023'
+to = 'DEC-FKB574'
+
+[[rename]]
+from = 'DEC-PLT-024'
+to = 'DEC-M2SG2E'
+
+[[rename]]
+from = 'DEC-PLT-025'
+to = 'DEC-ZKQGJ0'
+
+[[rename]]
+from = 'DEC-PLT-026'
+to = 'DEC-88MWYJ'
+
+[[rename]]
+from = 'DEC-PLT-027'
+to = 'DEC-V1HS9G'
+
+[[rename]]
+from = 'DEC-PLT-028'
+to = 'DEC-06T0NC'
+
+[[rename]]
+from = 'DEC-PLT-029'
+to = 'DEC-BSXC76'
+
+[[rename]]
+from = 'DEC-PLT-030'
+to = 'DEC-AZN4T6'
+
+[[rename]]
+from = 'DEC-PLT-031'
+to = 'DEC-PRV3ME'
+
+[[rename]]
+from = 'DEC-PLT-032'
+to = 'DEC-B8NSBS'
+
+[[rename]]
+from = 'DEC-PLT-033'
+to = 'DEC-EPMMM5'
+
+[[rename]]
+from = 'DEC-PLT-034'
+to = 'DEC-PN82FW'
+
+[[rename]]
+from = 'DEC-PLT-035'
+to = 'DEC-NWRM7M'
+
+[[rename]]
+from = 'DEC-PLT-036'
+to = 'DEC-RM0QCP'
+
+[[rename]]
+from = 'DEC-PLT-037'
+to = 'DEC-582HQC'
+
+[[rename]]
+from = 'DEC-PLT-038'
+to = 'DEC-F4THVT'
+
+[[rename]]
+from = 'DEC-PLT-039'
+to = 'DEC-60V7MK'
+
+[[rename]]
+from = 'DEC-PLT-040'
+to = 'DEC-4X2A9Q'
+
+[[rename]]
+from = 'DEC-PLT-041'
+to = 'DEC-32RA06'
+
+[[rename]]
+from = 'DEC-PLT-042'
+to = 'DEC-XDD1RZ'
+
+[[rename]]
+from = 'DEC-PLT-043'
+to = 'DEC-N1VRYK'
+
+[[rename]]
+from = 'DEC-PLT-044'
+to = 'DEC-J1GMM7'
+
+[[rename]]
+from = 'DEC-PLT-045'
+to = 'DEC-8ZMQVV'
+
+[[rename]]
+from = 'DEC-PLT-046'
+to = 'DEC-59N7NF'
+
+[[rename]]
+from = 'DEC-PLT-047'
+to = 'DEC-BB77KC'
+
+[[rename]]
+from = 'DEC-PLT-048'
+to = 'DEC-FDA2XB'
+
+[[rename]]
+from = 'DEC-PLT-049'
+to = 'DEC-3E0Q1W'
+
+[[rename]]
+from = 'DEC-PLT-050'
+to = 'DEC-5S5M91'
+
+[[rename]]
+from = 'DEC-PLT-051'
+to = 'DEC-9A08DR'
+
+[[rename]]
+from = 'DEC-PLT-052'
+to = 'DEC-A8ZMX9'
+
+[[rename]]
+from = 'DEC-PLT-053'
+to = 'DEC-TTHX27'
+
+[[rename]]
+from = 'DEC-PLT-054'
+to = 'DEC-BGMMZ0'
+
+[[rename]]
+from = 'DEC-PLT-058'
+to = 'DEC-GR0QPN'
+
+[[rename]]
+from = 'DEC-PLT-059'
+to = 'DEC-FBV5BE'
+
+[[rename]]
+from = 'DEC-PLT-060'
+to = 'DEC-E9JE7J'
+
+[[rename]]
+from = 'DEC-PLT-061'
+to = 'DEC-DEH9HF'
+
+[[rename]]
+from = 'DEC-PLT-062'
+to = 'DEC-4GF36N'
+
+[[rename]]
+from = 'DEC-PLT-063'
+to = 'DEC-R9D5SA'
+
+[[rename]]
+from = 'DEC-PLT-065'
+to = 'DEC-DE1SN0'
+
+[[rename]]
+from = 'DEC-PLT-066'
+to = 'DEC-3Q4MW2'
+
+[[rename]]
+from = 'DEC-PLT-068'
+to = 'DEC-2Y18YQ'
+
+[[rename]]
+from = 'DEC-PLT-069'
+to = 'DEC-W0WJQA'
+
+[[rename]]
+from = 'DEC-RCL-001'
+to = 'DEC-Q7WQHM'
+
+[[rename]]
+from = 'DEC-RCL-002'
+to = 'DEC-AAE1TA'
+
+[[rename]]
+from = 'DEC-RCL-003'
+to = 'DEC-3P3WKK'
+
+[[rename]]
+from = 'DEC-RCL-004'
+to = 'DEC-J3YHF1'
+
+[[rename]]
+from = 'DEC-RCL-005'
+to = 'DEC-1TTK13'
+
+[[rename]]
+from = 'DEC-RCL-006'
+to = 'DEC-QBZSZ2'
+
+[[rename]]
+from = 'DEC-RCL-007'
+to = 'DEC-ZQJND7'
+
+[[rename]]
+from = 'DEC-RCL-008'
+to = 'DEC-83ZKM3'
+
+[[rename]]
+from = 'DEC-RCL-009'
+to = 'DEC-2SV5BE'
+
+[[rename]]
+from = 'DEC-RCL-010'
+to = 'DEC-ZCVA3J'
+
+[[rename]]
+from = 'DEC-RCL-011'
+to = 'DEC-1PBZ93'
+
+[[rename]]
+from = 'DEC-RCL-012'
+to = 'DEC-A57FF2'
+
+[[rename]]
+from = 'DEC-RCL-013'
+to = 'DEC-7GMPAZ'
+
+[[rename]]
+from = 'DEC-RCL-014'
+to = 'DEC-J1C7RV'
+
+[[rename]]
+from = 'DEC-RCL-015'
+to = 'DEC-7RA3B1'
+
+[[rename]]
+from = 'DEC-RCL-016'
+to = 'DEC-V4M7BS'
+
+[[rename]]
+from = 'DEC-RCL-017'
+to = 'DEC-TCD2G5'
+
+[[rename]]
+from = 'DEC-RCL-018'
+to = 'DEC-SN979J'
+
+[[rename]]
+from = 'DEC-RCL-019'
+to = 'DEC-Q5WJYJ'
+
+[[rename]]
+from = 'DEC-REC-001'
+to = 'DEC-8AYKHJ'
+
+[[rename]]
+from = 'DEC-REC-002'
+to = 'DEC-2XANVN'
+
+[[rename]]
+from = 'DEC-REC-003'
+to = 'DEC-N41WVV'
+
+[[rename]]
+from = 'DEC-REC-004'
+to = 'DEC-HJJJT1'
+
+[[rename]]
+from = 'DEC-REC-005'
+to = 'DEC-7K3K46'
+
+[[rename]]
+from = 'DEC-REC-006'
+to = 'DEC-XW9FX7'
+
+[[rename]]
+from = 'DEC-REC-007'
+to = 'DEC-4D16GJ'
+
+[[rename]]
+from = 'DEC-REC-008'
+to = 'DEC-9RGPBB'
+
+[[rename]]
+from = 'DEC-REC-009'
+to = 'DEC-P21MMF'
+
+[[rename]]
+from = 'DEC-REC-010'
+to = 'DEC-D5XY1C'
+
+[[rename]]
+from = 'DEC-REC-011'
+to = 'DEC-7E2BE7'
+
+[[rename]]
+from = 'DEC-REC-012'
+to = 'DEC-0XVAY6'
+
+[[rename]]
+from = 'DEC-REC-013'
+to = 'DEC-1GBD8D'
+
+[[rename]]
+from = 'DEC-SYN-001'
+to = 'DEC-YQHP7C'
+
+[[rename]]
+from = 'DEC-SYN-002'
+to = 'DEC-AWGSF7'
+
+[[rename]]
+from = 'DEC-SYN-003'
+to = 'DEC-RJB979'
+
+[[rename]]
+from = 'DEC-SYN-004'
+to = 'DEC-H0JJVA'
+
+[[rename]]
+from = 'DEC-SYN-005'
+to = 'DEC-4T4ESC'
+
+[[rename]]
+from = 'DEC-SYN-006'
+to = 'DEC-7XBXT1'
+
+[[rename]]
+from = 'DEC-SYN-007'
+to = 'DEC-CYMSR8'
+
+[[rename]]
+from = 'DEC-SYN-008'
+to = 'DEC-5RXFBS'
+
+[[rename]]
+from = 'DEC-SYN-009'
+to = 'DEC-V4SRN2'
+
+[[rename]]
+from = 'DEC-SYN-010'
+to = 'DEC-34S7W5'
+
+[[rename]]
+from = 'DEC-SYN-011'
+to = 'DEC-AA2QMS'
+
+[[rename]]
+from = 'DEC-SYN-012'
+to = 'DEC-0578FF'
+
+[[rename]]
+from = 'DEC-SYN-013'
+to = 'DEC-99N2X1'
+
+[[rename]]
+from = 'DEC-SYN-014'
+to = 'DEC-9VVVG0'
+
+[[rename]]
+from = 'DEC-TEL-001'
+to = 'DEC-SX20K7'
+
+[[rename]]
+from = 'EVID-ALN-001'
+to = 'EVID-Q7BSV7'
+
+[[rename]]
+from = 'EVID-BENCH-001'
+to = 'EVID-88H4FQ'
+
+[[rename]]
+from = 'EVID-LIC-001'
+to = 'EVID-KW9AYT'
+
+[[rename]]
+from = 'EVID-PLT-001'
+to = 'EVID-M9YWQK'
+
+[[rename]]
+from = 'EVID-PLT-002'
+to = 'EVID-H06NNJ'
+
+[[rename]]
+from = 'EVID-PLT-003'
+to = 'EVID-N3K3ZA'
+
+[[rename]]
+from = 'EVID-PLT-004'
+to = 'EVID-X87JG4'
+
+[[rename]]
+from = 'EVID-PLT-005'
+to = 'EVID-0RPQNJ'
+
+[[rename]]
+from = 'EVID-REC-001'
+to = 'EVID-0SYS2B'
+
+[[rename]]
+from = 'EVID-SYN-001'
+to = 'EVID-9SQ2BG'
+
+[[rename]]
+from = 'EVID-SYN-002'
+to = 'EVID-EVM6TD'
+
+[[rename]]
+from = 'EVID-TECH-001'
+to = 'EVID-N8YANF'
+
+[[rename]]
+from = 'EVID-USER-001'
+to = 'EVID-XJQJY0'
+
+[[rename]]
+from = 'EVID-UX-001'
+to = 'EVID-Q47AJP'
+
+[[rename]]
+from = 'EVID-UX-002'
+to = 'EVID-HAJV62'
+
+[[rename]]
+from = 'EVID-UX-003'
+to = 'EVID-KC4Y2N'
+
+[[rename]]
+from = 'EVID-UX-004'
+to = 'EVID-KSNFA6'
+
+[[rename]]
+from = 'FB-ALN-001'
+to = 'FB-NS5M65'
+
+[[rename]]
+from = 'FB-ALN-002'
+to = 'FB-69XSG2'
+
+[[rename]]
+from = 'FB-ALN-003'
+to = 'FB-ER8B5R'
+
+[[rename]]
+from = 'FB-ALN-004'
+to = 'FB-00E9AQ'
+
+[[rename]]
+from = 'FB-EDT-001'
+to = 'FB-C9YWT5'
+
+[[rename]]
+from = 'FB-EDT-002'
+to = 'FB-14SF62'
+
+[[rename]]
+from = 'FB-EDT-003'
+to = 'FB-QWZ6XD'
+
+[[rename]]
+from = 'FB-PKG-001'
+to = 'FB-JJDM6F'
+
+[[rename]]
+from = 'FB-PKG-101'
+to = 'FB-THR4MM'
+
+[[rename]]
+from = 'FB-PKG-102'
+to = 'FB-J6NJV7'
+
+[[rename]]
+from = 'FB-PKG-103'
+to = 'FB-P7SDVA'
+
+[[rename]]
+from = 'FB-PKG-104'
+to = 'FB-FT1SJ6'
+
+[[rename]]
+from = 'FB-PKG-105'
+to = 'FB-EHDV6Z'
+
+[[rename]]
+from = 'FB-PLT-001'
+to = 'FB-P2WX7H'
+
+[[rename]]
+from = 'FB-PLT-002'
+to = 'FB-5HG6AS'
+
+[[rename]]
+from = 'FB-PLT-003'
+to = 'FB-XPA5SW'
+
+[[rename]]
+from = 'FB-RCL-101'
+to = 'FB-WAAFR6'
+
+[[rename]]
+from = 'FB-REC-001'
+to = 'FB-E30Q5E'
+
+[[rename]]
+from = 'FB-REC-101'
+to = 'FB-4BVYZ6'
+
+[[rename]]
+from = 'FB-REC-102'
+to = 'FB-4H2CG0'
+
+[[rename]]
+from = 'FB-REC-103'
+to = 'FB-FSQJ8N'
+
+[[rename]]
+from = 'FB-REC-104'
+to = 'FB-DN5DNR'
+
+[[rename]]
+from = 'FB-REC-105'
+to = 'FB-DZQ8D3'
+
+[[rename]]
+from = 'FB-REC-106'
+to = 'FB-N8V1WB'
+
+[[rename]]
+from = 'FB-REC-107'
+to = 'FB-Y1MDNM'
+
+[[rename]]
+from = 'FB-SYN-101'
+to = 'FB-DT63XA'
+
+[[rename]]
+from = 'FB-SYN-102'
+to = 'FB-XZY3KB'
+
+[[rename]]
+from = 'FB-SYN-103'
+to = 'FB-SA9D8K'
+
+[[rename]]
+from = 'FB-TEL-001'
+to = 'FB-GV3CRH'
+
+[[rename]]
+from = 'FB-TEL-002'
+to = 'FB-SAQ280'
+
+[[rename]]
+from = 'FB-TEL-003'
+to = 'FB-V42DZ0'
+
+[[rename]]
+from = 'FB-TEL-004'
+to = 'FB-11MABP'
+
+[[rename]]
+from = 'INV-ALN-001'
+to = 'INV-7GK2P2'
+
+[[rename]]
+from = 'INV-ALN-002'
+to = 'INV-A5TE05'
+
+[[rename]]
+from = 'INV-ALN-003'
+to = 'INV-4Q5G7H'
+
+[[rename]]
+from = 'INV-ALN-004'
+to = 'INV-PA4P17'
+
+[[rename]]
+from = 'INV-EDT-001'
+to = 'INV-1RQJ00'
+
+[[rename]]
+from = 'INV-EDT-002'
+to = 'INV-F5BE3M'
+
+[[rename]]
+from = 'INV-PKG-001'
+to = 'INV-Y8VPSX'
+
+[[rename]]
+from = 'INV-PKG-002'
+to = 'INV-5SWMDT'
+
+[[rename]]
+from = 'INV-PKG-102'
+to = 'INV-GN3Q8A'
+
+[[rename]]
+from = 'INV-PKG-103'
+to = 'INV-A8G31S'
+
+[[rename]]
+from = 'INV-PKG-104'
+to = 'INV-QZ25SQ'
+
+[[rename]]
+from = 'INV-PKG-105'
+to = 'INV-HBF0FS'
+
+[[rename]]
+from = 'INV-PKG-106'
+to = 'INV-QAT0AM'
+
+[[rename]]
+from = 'INV-PKG-107'
+to = 'INV-6E1ZNQ'
+
+[[rename]]
+from = 'INV-PLT-001'
+to = 'INV-G51CG4'
+
+[[rename]]
+from = 'INV-PLT-002'
+to = 'INV-Z51NDS'
+
+[[rename]]
+from = 'INV-PLT-003'
+to = 'INV-4T57A6'
+
+[[rename]]
+from = 'INV-RCL-001'
+to = 'INV-5NF04X'
+
+[[rename]]
+from = 'INV-RCL-002'
+to = 'INV-JM07XQ'
+
+[[rename]]
+from = 'INV-RCL-101'
+to = 'INV-28KFTC'
+
+[[rename]]
+from = 'INV-RCL-102'
+to = 'INV-SS117D'
+
+[[rename]]
+from = 'INV-RCL-103'
+to = 'INV-NDE29M'
+
+[[rename]]
+from = 'INV-REC-001'
+to = 'INV-N3S2C2'
+
+[[rename]]
+from = 'INV-REC-002'
+to = 'INV-7C5NN9'
+
+[[rename]]
+from = 'INV-REC-003'
+to = 'INV-WG3KGK'
+
+[[rename]]
+from = 'INV-REC-005'
+to = 'INV-VD5RB4'
+
+[[rename]]
+from = 'INV-REC-101'
+to = 'INV-AQ1W32'
+
+[[rename]]
+from = 'INV-REC-102'
+to = 'INV-TYR5YZ'
+
+[[rename]]
+from = 'INV-REC-103'
+to = 'INV-XACQ68'
+
+[[rename]]
+from = 'INV-REC-104'
+to = 'INV-KM8PZ8'
+
+[[rename]]
+from = 'INV-REC-105'
+to = 'INV-05B33B'
+
+[[rename]]
+from = 'INV-REC-106'
+to = 'INV-MRYH28'
+
+[[rename]]
+from = 'INV-REC-107'
+to = 'INV-EYS6TR'
+
+[[rename]]
+from = 'INV-REC-108'
+to = 'INV-N0VJX3'
+
+[[rename]]
+from = 'INV-REC-201'
+to = 'INV-CMQ9GD'
+
+[[rename]]
+from = 'INV-REC-202'
+to = 'INV-W4RE26'
+
+[[rename]]
+from = 'INV-SYN-101'
+to = 'INV-XAPVQ6'
+
+[[rename]]
+from = 'INV-SYN-102'
+to = 'INV-Q5TVPY'
+
+[[rename]]
+from = 'INV-SYN-103'
+to = 'INV-PVE5XW'
+
+[[rename]]
+from = 'INV-SYN-104'
+to = 'INV-CD99NF'
+
+[[rename]]
+from = 'INV-TEL-001'
+to = 'INV-8AMA6P'
+
+[[rename]]
+from = 'INV-TEL-002'
+to = 'INV-9DZ1AB'
+
+[[rename]]
+from = 'INV-TEL-003'
+to = 'INV-9N2QDF'
+
+[[rename]]
+from = 'Q-ALN-001'
+to = 'Q-HF5WKK'
+
+[[rename]]
+from = 'Q-ALN-003'
+to = 'Q-9BKYJY'
+
+[[rename]]
+from = 'Q-ALN-004'
+to = 'Q-K7VSC2'
+
+[[rename]]
+from = 'Q-EDT-001'
+to = 'Q-WJT9B0'
+
+[[rename]]
+from = 'Q-PKG-002'
+to = 'Q-64J4PA'
+
+[[rename]]
+from = 'Q-PKG-003'
+to = 'Q-X3X4HY'
+
+[[rename]]
+from = 'Q-PKG-004'
+to = 'Q-7VEXZM'
+
+[[rename]]
+from = 'Q-PLT-004'
+to = 'Q-S4JC9D'
+
+[[rename]]
+from = 'Q-PLT-005'
+to = 'Q-5AGZP4'
+
+[[rename]]
+from = 'Q-PLT-006'
+to = 'Q-6JSSKP'
+
+[[rename]]
+from = 'Q-PLT-007'
+to = 'Q-C5Y7E6'
+
+[[rename]]
+from = 'Q-RCL-004'
+to = 'Q-N5K70M'
+
+[[rename]]
+from = 'Q-RCL-005'
+to = 'Q-JE4KDK'
+
+[[rename]]
+from = 'Q-REC-002'
+to = 'Q-QYVE14'
+
+[[rename]]
+from = 'Q-REC-003'
+to = 'Q-GF7EWF'
+
+[[rename]]
+from = 'Q-REC-004'
+to = 'Q-7A2QBZ'
+
+[[rename]]
+from = 'Q-REC-005'
+to = 'Q-N6V4N2'
+
+[[rename]]
+from = 'Q-SYN-001'
+to = 'Q-ZMZ3PB'
+
+[[rename]]
+from = 'Q-TEL-001'
+to = 'Q-993ARZ'
+
+[[rename]]
+from = 'REQ-ALN-001'
+to = 'OBL-WD7MQG'
+
+[[rename]]
+from = 'REQ-ALN-002'
+to = 'OBL-SC0NM9'
+
+[[rename]]
+from = 'REQ-ALN-003'
+to = 'OBL-JCJA18'
+
+[[rename]]
+from = 'REQ-ALN-004'
+to = 'OBL-5YMBRK'
+
+[[rename]]
+from = 'REQ-ALN-005'
+to = 'OBL-53EWQ2'
+
+[[rename]]
+from = 'REQ-ALN-006'
+to = 'OBL-1KF4J4'
+
+[[rename]]
+from = 'REQ-ALN-007'
+to = 'OBL-Y26XVS'
+
+[[rename]]
+from = 'REQ-ALN-008'
+to = 'OBL-ACQ1GX'
+
+[[rename]]
+from = 'REQ-ALN-009'
+to = 'OBL-8XMT2S'
+
+[[rename]]
+from = 'REQ-ALN-010'
+to = 'OBL-2D74VR'
+
+[[rename]]
+from = 'REQ-EDT-001'
+to = 'OBL-QEET5X'
+
+[[rename]]
+from = 'REQ-EDT-002'
+to = 'OBL-M0A93R'
+
+[[rename]]
+from = 'REQ-EDT-003'
+to = 'OBL-J8H1VZ'
+
+[[rename]]
+from = 'REQ-EDT-004'
+to = 'OBL-VEX1B6'
+
+[[rename]]
+from = 'REQ-EDT-005'
+to = 'OBL-PDJP5W'
+
+[[rename]]
+from = 'REQ-EDT-006'
+to = 'OBL-512CYB'
+
+[[rename]]
+from = 'REQ-EDT-007'
+to = 'OBL-96BKHM'
+
+[[rename]]
+from = 'REQ-PKG-001'
+to = 'OBL-N9EXF1'
+
+[[rename]]
+from = 'REQ-PKG-002'
+to = 'OBL-0VD2KC'
+
+[[rename]]
+from = 'REQ-PKG-003'
+to = 'OBL-0XZ1G3'
+
+[[rename]]
+from = 'REQ-PKG-102'
+to = 'OBL-DR0VW6'
+
+[[rename]]
+from = 'REQ-PKG-103'
+to = 'OBL-FTE7BT'
+
+[[rename]]
+from = 'REQ-PKG-104'
+to = 'OBL-7SQXD3'
+
+[[rename]]
+from = 'REQ-PKG-105'
+to = 'OBL-7ZW7JC'
+
+[[rename]]
+from = 'REQ-PKG-106'
+to = 'OBL-1MTJD6'
+
+[[rename]]
+from = 'REQ-PKG-107'
+to = 'OBL-81SX01'
+
+[[rename]]
+from = 'REQ-PKG-108'
+to = 'OBL-5MZK59'
+
+[[rename]]
+from = 'REQ-PKG-109'
+to = 'OBL-C94Z5P'
+
+[[rename]]
+from = 'REQ-PLT-001'
+to = 'OBL-YCFME7'
+
+[[rename]]
+from = 'REQ-PLT-002'
+to = 'OBL-HNV2EZ'
+
+[[rename]]
+from = 'REQ-PLT-003'
+to = 'OBL-KAB7AY'
+
+[[rename]]
+from = 'REQ-PLT-004'
+to = 'OBL-DJJG15'
+
+[[rename]]
+from = 'REQ-RCL-001'
+to = 'OBL-4EXN5A'
+
+[[rename]]
+from = 'REQ-RCL-002'
+to = 'OBL-F8DK2S'
+
+[[rename]]
+from = 'REQ-RCL-003'
+to = 'OBL-ES7QMH'
+
+[[rename]]
+from = 'REQ-RCL-004'
+to = 'OBL-W2AEZG'
+
+[[rename]]
+from = 'REQ-RCL-101'
+to = 'OBL-80E8VY'
+
+[[rename]]
+from = 'REQ-RCL-102'
+to = 'OBL-NH6355'
+
+[[rename]]
+from = 'REQ-REC-001'
+to = 'OBL-MXJ8BB'
+
+[[rename]]
+from = 'REQ-REC-002'
+to = 'OBL-GR7AME'
+
+[[rename]]
+from = 'REQ-REC-003'
+to = 'OBL-FFEJF4'
+
+[[rename]]
+from = 'REQ-REC-004'
+to = 'OBL-WNE3D7'
+
+[[rename]]
+from = 'REQ-REC-005'
+to = 'OBL-4QY0YN'
+
+[[rename]]
+from = 'REQ-REC-006'
+to = 'OBL-1Z8DAG'
+
+[[rename]]
+from = 'REQ-REC-007'
+to = 'OBL-QS42WG'
+
+[[rename]]
+from = 'REQ-REC-101'
+to = 'OBL-92PDHY'
+
+[[rename]]
+from = 'REQ-REC-102'
+to = 'OBL-FF7RYJ'
+
+[[rename]]
+from = 'REQ-REC-103'
+to = 'OBL-8AVT1T'
+
+[[rename]]
+from = 'REQ-REC-104'
+to = 'OBL-XB7JGV'
+
+[[rename]]
+from = 'REQ-REC-105'
+to = 'OBL-K891S4'
+
+[[rename]]
+from = 'REQ-REC-106'
+to = 'OBL-RVQ1MV'
+
+[[rename]]
+from = 'REQ-REC-107'
+to = 'OBL-A9JAGG'
+
+[[rename]]
+from = 'REQ-REC-108'
+to = 'OBL-TN4B8M'
+
+[[rename]]
+from = 'REQ-REC-109'
+to = 'OBL-EJS1H4'
+
+[[rename]]
+from = 'REQ-REC-110'
+to = 'OBL-ZD1SGQ'
+
+[[rename]]
+from = 'REQ-SYN-001'
+to = 'OBL-B9KNX0'
+
+[[rename]]
+from = 'REQ-SYN-101'
+to = 'OBL-DS2MR5'
+
+[[rename]]
+from = 'REQ-SYN-102'
+to = 'OBL-53TGAQ'
+
+[[rename]]
+from = 'REQ-SYN-103'
+to = 'OBL-F0BXNV'
+
+[[rename]]
+from = 'REQ-SYN-104'
+to = 'OBL-AH0BM1'
+
+[[rename]]
+from = 'REQ-SYN-105'
+to = 'OBL-YEE94N'
+
+[[rename]]
+from = 'REQ-SYN-106'
+to = 'OBL-3H7JEE'
+
+[[rename]]
+from = 'REQ-SYN-107'
+to = 'OBL-5J0VVD'
+
+[[rename]]
+from = 'REQ-TEL-001'
+to = 'OBL-Q1D52P'
+
+[[rename]]
+from = 'REQ-TEL-002'
+to = 'OBL-8DJMTR'
+
+[[rename]]
+from = 'REQ-TEL-003'
+to = 'OBL-71PXK4'
+
+[[rename]]
+from = 'REQ-TEL-004'
+to = 'OBL-CXB7NE'
+
+[[rename]]
+from = 'REQ-TEL-005'
+to = 'OBL-K7KNP3'
+
+[[rename]]
+from = 'REQ-TEL-006'
+to = 'OBL-Q5X2ZD'
+
+[[rename]]
+from = 'REQ-TEL-007'
+to = 'OBL-1DYWBT'
+
+[[rename]]
+from = 'REQ-VIS-001'
+to = 'OBL-VP6TRC'
+
+[[rename]]
+from = 'TR-ALN-01'
+to = 'REQ-VX9NCN'
+
+[[rename]]
+from = 'TR-ALN-02'
+to = 'REQ-2B8XSG'
+
+[[rename]]
+from = 'TR-ALN-03'
+to = 'REQ-20TXB2'
+
+[[rename]]
+from = 'TR-ALN-05'
+to = 'REQ-BD6SHY'
+
+[[rename]]
+from = 'TR-ALN-06'
+to = 'REQ-3VP426'
+
+[[rename]]
+from = 'TR-ALN-07'
+to = 'REQ-0B3MRE'
+
+[[rename]]
+from = 'TR-ALN-08'
+to = 'REQ-VVYQ10'
+
+[[rename]]
+from = 'TR-ALN-09'
+to = 'REQ-5T4R8Q'
+
+[[rename]]
+from = 'TR-ALN-10'
+to = 'REQ-D55Z2F'
+
+[[rename]]
+from = 'TR-ALN-11'
+to = 'REQ-FJ1VPQ'
+
+[[rename]]
+from = 'TR-ALN-12'
+to = 'REQ-V4H976'
+
+[[rename]]
+from = 'TR-ALN-13'
+to = 'REQ-PF8FEG'
+
+[[rename]]
+from = 'TR-ALN-14'
+to = 'REQ-2QW4Y0'
+
+[[rename]]
+from = 'TR-ALN-15'
+to = 'REQ-VHXR91'
+
+[[rename]]
+from = 'TR-ALN-16'
+to = 'REQ-6J5W2S'
+
+[[rename]]
+from = 'TR-ALN-17'
+to = 'REQ-5AMRFW'
+
+[[rename]]
+from = 'TR-ALN-18'
+to = 'REQ-788TAQ'
+
+[[rename]]
+from = 'TR-ALN-19'
+to = 'REQ-FVNPF2'
+
+[[rename]]
+from = 'TR-ALN-20'
+to = 'REQ-JM8TNV'
+
+[[rename]]
+from = 'TR-ALN-21'
+to = 'REQ-6H4HS6'
+
+[[rename]]
+from = 'TR-ALN-22'
+to = 'REQ-7PAXA8'
+
+[[rename]]
+from = 'TR-ALN-23'
+to = 'REQ-FRFKX4'
+
+[[rename]]
+from = 'TR-ALN-24'
+to = 'REQ-K17FQ5'
+
+[[rename]]
+from = 'TR-ALN-25'
+to = 'REQ-585TAP'
+
+[[rename]]
+from = 'TR-ALN-26'
+to = 'REQ-2MGP75'
+
+[[rename]]
+from = 'TR-ALN-27'
+to = 'REQ-1ZH3EF'
+
+[[rename]]
+from = 'TR-ALN-28'
+to = 'REQ-V30392'
+
+[[rename]]
+from = 'TR-ALN-29'
+to = 'REQ-75FAYQ'
+
+[[rename]]
+from = 'TR-ALN-30'
+to = 'REQ-SPXC84'
+
+[[rename]]
+from = 'TR-ALN-31'
+to = 'REQ-PK0Y62'
+
+[[rename]]
+from = 'TR-ALN-32'
+to = 'REQ-FRYQ4R'
+
+[[rename]]
+from = 'TR-ALN-33'
+to = 'REQ-N1HMCP'
+
+[[rename]]
+from = 'TR-ALN-34'
+to = 'REQ-B7E6YV'
+
+[[rename]]
+from = 'TR-EDT-01'
+to = 'REQ-A90CFX'
+
+[[rename]]
+from = 'TR-EDT-02'
+to = 'REQ-3JFQPK'
+
+[[rename]]
+from = 'TR-EDT-03'
+to = 'REQ-N35BF0'
+
+[[rename]]
+from = 'TR-EDT-04'
+to = 'REQ-9MW87V'
+
+[[rename]]
+from = 'TR-EDT-05'
+to = 'REQ-F0K62G'
+
+[[rename]]
+from = 'TR-EDT-06'
+to = 'REQ-82128F'
+
+[[rename]]
+from = 'TR-EDT-07'
+to = 'REQ-4ATPWS'
+
+[[rename]]
+from = 'TR-EDT-08'
+to = 'REQ-808YPM'
+
+[[rename]]
+from = 'TR-EDT-09'
+to = 'REQ-ZA79ED'
+
+[[rename]]
+from = 'TR-EDT-10'
+to = 'REQ-GG2KV1'
+
+[[rename]]
+from = 'TR-EDT-11'
+to = 'REQ-23WW9C'
+
+[[rename]]
+from = 'TR-EDT-12'
+to = 'REQ-NZ6BNG'
+
+[[rename]]
+from = 'TR-EDT-13'
+to = 'REQ-WXS4X3'
+
+[[rename]]
+from = 'TR-EDT-14'
+to = 'REQ-JMFA7X'
+
+[[rename]]
+from = 'TR-EDT-15'
+to = 'REQ-F34AR0'
+
+[[rename]]
+from = 'TR-EDT-16'
+to = 'REQ-CEAQ6X'
+
+[[rename]]
+from = 'TR-EDT-17'
+to = 'REQ-P8ZAKA'
+
+[[rename]]
+from = 'TR-EDT-18'
+to = 'REQ-0RQVS6'
+
+[[rename]]
+from = 'TR-EDT-19'
+to = 'REQ-9H710V'
+
+[[rename]]
+from = 'TR-EDT-20'
+to = 'REQ-N2PWG7'
+
+[[rename]]
+from = 'TR-EDT-21'
+to = 'REQ-7N270W'
+
+[[rename]]
+from = 'TR-EDT-22'
+to = 'REQ-R9WZ4Y'
+
+[[rename]]
+from = 'TR-EDT-23'
+to = 'REQ-ERNH01'
+
+[[rename]]
+from = 'TR-EDT-24'
+to = 'REQ-N684FA'
+
+[[rename]]
+from = 'TR-EDT-25'
+to = 'REQ-555C6Q'
+
+[[rename]]
+from = 'TR-EDT-26'
+to = 'REQ-2ND9MN'
+
+[[rename]]
+from = 'TR-EDT-27'
+to = 'REQ-C7SGHD'
+
+[[rename]]
+from = 'TR-EDT-28'
+to = 'REQ-T8WFF9'
+
+[[rename]]
+from = 'TR-EDT-29'
+to = 'REQ-YZA1KD'
+
+[[rename]]
+from = 'TR-EDT-30'
+to = 'REQ-E43NK5'
+
+[[rename]]
+from = 'TR-EDT-31'
+to = 'REQ-H355F1'
+
+[[rename]]
+from = 'TR-EDT-32'
+to = 'REQ-B55Y4Y'
+
+[[rename]]
+from = 'TR-EDT-33'
+to = 'REQ-JF94WD'
+
+[[rename]]
+from = 'TR-EDT-34'
+to = 'REQ-ADPMC9'
+
+[[rename]]
+from = 'TR-EDT-35'
+to = 'REQ-CFGME4'
+
+[[rename]]
+from = 'TR-EDT-36'
+to = 'REQ-QVQYZ2'
+
+[[rename]]
+from = 'TR-EDT-37'
+to = 'REQ-6HKDC4'
+
+[[rename]]
+from = 'TR-EDT-38'
+to = 'REQ-HE7ZJ4'
+
+[[rename]]
+from = 'TR-EDT-39'
+to = 'REQ-HAKV06'
+
+[[rename]]
+from = 'TR-EDT-40'
+to = 'REQ-26B3PS'
+
+[[rename]]
+from = 'TR-EDT-41'
+to = 'REQ-E87SAD'
+
+[[rename]]
+from = 'TR-EDT-42'
+to = 'REQ-Z3X6MZ'
+
+[[rename]]
+from = 'TR-EDT-43'
+to = 'REQ-0SYJPZ'
+
+[[rename]]
+from = 'TR-EDT-44'
+to = 'REQ-3JR225'
+
+[[rename]]
+from = 'TR-EDT-45'
+to = 'REQ-8TT4TC'
+
+[[rename]]
+from = 'TR-EDT-46'
+to = 'REQ-3BS0RX'
+
+[[rename]]
+from = 'TR-EDT-47'
+to = 'REQ-8MA9TQ'
+
+[[rename]]
+from = 'TR-PKG-01'
+to = 'REQ-XNYX3G'
+
+[[rename]]
+from = 'TR-PKG-02'
+to = 'REQ-8JNXM3'
+
+[[rename]]
+from = 'TR-PKG-03'
+to = 'REQ-JNP2BR'
+
+[[rename]]
+from = 'TR-PKG-04'
+to = 'REQ-49912V'
+
+[[rename]]
+from = 'TR-PKG-05'
+to = 'REQ-BZ2WHV'
+
+[[rename]]
+from = 'TR-PKG-06'
+to = 'REQ-WKX48W'
+
+[[rename]]
+from = 'TR-PKG-07'
+to = 'REQ-350GRR'
+
+[[rename]]
+from = 'TR-PKG-08'
+to = 'REQ-AYV660'
+
+[[rename]]
+from = 'TR-PKG-09'
+to = 'REQ-J6VJAN'
+
+[[rename]]
+from = 'TR-PKG-10'
+to = 'REQ-FZZJ2J'
+
+[[rename]]
+from = 'TR-PKG-11'
+to = 'REQ-N4GQGY'
+
+[[rename]]
+from = 'TR-PKG-12'
+to = 'REQ-P17Y7Y'
+
+[[rename]]
+from = 'TR-PKG-13'
+to = 'REQ-AHWPJ5'
+
+[[rename]]
+from = 'TR-PKG-14'
+to = 'REQ-ZX1AJV'
+
+[[rename]]
+from = 'TR-PKG-15'
+to = 'REQ-B5ZJ2X'
+
+[[rename]]
+from = 'TR-PKG-16'
+to = 'REQ-SCB5W6'
+
+[[rename]]
+from = 'TR-PKG-17'
+to = 'REQ-1CK36H'
+
+[[rename]]
+from = 'TR-PKG-18'
+to = 'REQ-P4Q2K4'
+
+[[rename]]
+from = 'TR-PKG-19'
+to = 'REQ-NG55S8'
+
+[[rename]]
+from = 'TR-PKG-20'
+to = 'REQ-EN4WFF'
+
+[[rename]]
+from = 'TR-PKG-21'
+to = 'REQ-7ZF6WT'
+
+[[rename]]
+from = 'TR-PKG-22'
+to = 'REQ-ZR7EKJ'
+
+[[rename]]
+from = 'TR-PKG-23'
+to = 'REQ-D0H2D5'
+
+[[rename]]
+from = 'TR-PKG-24'
+to = 'REQ-Z29XFW'
+
+[[rename]]
+from = 'TR-PKG-25'
+to = 'REQ-T5MVAR'
+
+[[rename]]
+from = 'TR-PKG-26'
+to = 'REQ-5RFCZX'
+
+[[rename]]
+from = 'TR-PKG-27'
+to = 'REQ-ZB6SK4'
+
+[[rename]]
+from = 'TR-PKG-28'
+to = 'REQ-JM685Q'
+
+[[rename]]
+from = 'TR-PKG-29'
+to = 'REQ-Z3XAW6'
+
+[[rename]]
+from = 'TR-PKG-30'
+to = 'REQ-AKCX89'
+
+[[rename]]
+from = 'TR-PKG-31'
+to = 'REQ-93P067'
+
+[[rename]]
+from = 'TR-PKG-32'
+to = 'REQ-Y1E33Z'
+
+[[rename]]
+from = 'TR-PKG-33'
+to = 'REQ-7Z970N'
+
+[[rename]]
+from = 'TR-PKG-34'
+to = 'REQ-993MGY'
+
+[[rename]]
+from = 'TR-PKG-35'
+to = 'REQ-CWYFK3'
+
+[[rename]]
+from = 'TR-PKG-36'
+to = 'REQ-0NZ93M'
+
+[[rename]]
+from = 'TR-PKG-37'
+to = 'REQ-KBGD0X'
+
+[[rename]]
+from = 'TR-PKG-38'
+to = 'REQ-PNC59S'
+
+[[rename]]
+from = 'TR-PKG-39'
+to = 'REQ-G2ZAEP'
+
+[[rename]]
+from = 'TR-PKG-40'
+to = 'REQ-KRMEA8'
+
+[[rename]]
+from = 'TR-PKG-41'
+to = 'REQ-VMD52F'
+
+[[rename]]
+from = 'TR-PKG-42'
+to = 'REQ-NM3H6P'
+
+[[rename]]
+from = 'TR-PKG-43'
+to = 'REQ-D53Q35'
+
+[[rename]]
+from = 'TR-PKG-44'
+to = 'REQ-DVG4ZR'
+
+[[rename]]
+from = 'TR-PKG-45'
+to = 'REQ-KW0AR4'
+
+[[rename]]
+from = 'TR-PKG-46'
+to = 'REQ-WS5XTK'
+
+[[rename]]
+from = 'TR-PKG-47'
+to = 'REQ-7HGJNY'
+
+[[rename]]
+from = 'TR-PKG-48'
+to = 'REQ-KDPNQ7'
+
+[[rename]]
+from = 'TR-PKG-49'
+to = 'REQ-PE3VX3'
+
+[[rename]]
+from = 'TR-PKG-50'
+to = 'REQ-31YX7E'
+
+[[rename]]
+from = 'TR-PKG-51'
+to = 'REQ-96JNRE'
+
+[[rename]]
+from = 'TR-PKG-52'
+to = 'REQ-ZPR57G'
+
+[[rename]]
+from = 'TR-PKG-53'
+to = 'REQ-J62SV0'
+
+[[rename]]
+from = 'TR-PKG-54'
+to = 'REQ-3QBQDJ'
+
+[[rename]]
+from = 'TR-PKG-55'
+to = 'REQ-VJPVP3'
+
+[[rename]]
+from = 'TR-PKG-56'
+to = 'REQ-DEEM8M'
+
+[[rename]]
+from = 'TR-PKG-57'
+to = 'REQ-5FHFXS'
+
+[[rename]]
+from = 'TR-PKG-58'
+to = 'REQ-J4D5M9'
+
+[[rename]]
+from = 'TR-PKG-59'
+to = 'REQ-VN9RZ3'
+
+[[rename]]
+from = 'TR-PKG-60'
+to = 'REQ-X1F7AX'
+
+[[rename]]
+from = 'TR-PKG-61'
+to = 'REQ-F0PM6D'
+
+[[rename]]
+from = 'TR-PLT-01'
+to = 'REQ-AC7FP7'
+
+[[rename]]
+from = 'TR-PLT-02'
+to = 'REQ-12135S'
+
+[[rename]]
+from = 'TR-PLT-03'
+to = 'REQ-1HEZ11'
+
+[[rename]]
+from = 'TR-PLT-04'
+to = 'REQ-BV92MN'
+
+[[rename]]
+from = 'TR-PLT-05'
+to = 'REQ-A9SEAV'
+
+[[rename]]
+from = 'TR-PLT-06'
+to = 'REQ-FR68RC'
+
+[[rename]]
+from = 'TR-PLT-07'
+to = 'REQ-4VGVSG'
+
+[[rename]]
+from = 'TR-PLT-08'
+to = 'REQ-26D5TW'
+
+[[rename]]
+from = 'TR-PLT-09'
+to = 'REQ-44SKJZ'
+
+[[rename]]
+from = 'TR-PLT-10'
+to = 'REQ-4N4GA8'
+
+[[rename]]
+from = 'TR-PLT-11'
+to = 'REQ-HYAT18'
+
+[[rename]]
+from = 'TR-PLT-12'
+to = 'REQ-XFZVY4'
+
+[[rename]]
+from = 'TR-PLT-13'
+to = 'REQ-BX4XNZ'
+
+[[rename]]
+from = 'TR-PLT-14'
+to = 'REQ-PPB27T'
+
+[[rename]]
+from = 'TR-PLT-15'
+to = 'REQ-QPPV2T'
+
+[[rename]]
+from = 'TR-PLT-16'
+to = 'REQ-767T61'
+
+[[rename]]
+from = 'TR-PLT-17'
+to = 'REQ-4AA6YM'
+
+[[rename]]
+from = 'TR-PLT-18'
+to = 'REQ-86XPJ4'
+
+[[rename]]
+from = 'TR-PLT-19'
+to = 'REQ-RW7E51'
+
+[[rename]]
+from = 'TR-PLT-20'
+to = 'REQ-3WGS3C'
+
+[[rename]]
+from = 'TR-PLT-21'
+to = 'REQ-N4XM6G'
+
+[[rename]]
+from = 'TR-PLT-22'
+to = 'REQ-TW1WJD'
+
+[[rename]]
+from = 'TR-PLT-23'
+to = 'REQ-9KCCX1'
+
+[[rename]]
+from = 'TR-PLT-24'
+to = 'REQ-ZBQ99V'
+
+[[rename]]
+from = 'TR-PLT-25'
+to = 'REQ-2G2CY3'
+
+[[rename]]
+from = 'TR-PLT-26'
+to = 'REQ-15PZAJ'
+
+[[rename]]
+from = 'TR-PLT-27'
+to = 'REQ-M30C5A'
+
+[[rename]]
+from = 'TR-PLT-28'
+to = 'REQ-5AXVRG'
+
+[[rename]]
+from = 'TR-PLT-29'
+to = 'REQ-E65GR8'
+
+[[rename]]
+from = 'TR-PLT-30'
+to = 'REQ-972J4M'
+
+[[rename]]
+from = 'TR-PLT-31'
+to = 'REQ-JCWB6W'
+
+[[rename]]
+from = 'TR-PLT-32'
+to = 'REQ-DPMCQ4'
+
+[[rename]]
+from = 'TR-PLT-33'
+to = 'REQ-R27PMY'
+
+[[rename]]
+from = 'TR-PLT-34'
+to = 'REQ-X4V2MB'
+
+[[rename]]
+from = 'TR-RCL-01'
+to = 'REQ-QSVF0D'
+
+[[rename]]
+from = 'TR-RCL-02'
+to = 'REQ-MGBR8R'
+
+[[rename]]
+from = 'TR-RCL-03'
+to = 'REQ-QX54CN'
+
+[[rename]]
+from = 'TR-RCL-04'
+to = 'REQ-KV4AR5'
+
+[[rename]]
+from = 'TR-RCL-05'
+to = 'REQ-2THZ3S'
+
+[[rename]]
+from = 'TR-RCL-06'
+to = 'REQ-4RW96S'
+
+[[rename]]
+from = 'TR-RCL-07'
+to = 'REQ-ZG1CWD'
+
+[[rename]]
+from = 'TR-RCL-08'
+to = 'REQ-W91TSH'
+
+[[rename]]
+from = 'TR-RCL-09'
+to = 'REQ-859NB4'
+
+[[rename]]
+from = 'TR-RCL-11'
+to = 'REQ-2X53XQ'
+
+[[rename]]
+from = 'TR-RCL-12'
+to = 'REQ-HY9FJS'
+
+[[rename]]
+from = 'TR-RCL-13'
+to = 'REQ-F508AH'
+
+[[rename]]
+from = 'TR-RCL-15'
+to = 'REQ-VQ3NW7'
+
+[[rename]]
+from = 'TR-RCL-16'
+to = 'REQ-3C7JZY'
+
+[[rename]]
+from = 'TR-RCL-17'
+to = 'REQ-WP18MC'
+
+[[rename]]
+from = 'TR-RCL-18'
+to = 'REQ-63528B'
+
+[[rename]]
+from = 'TR-RCL-19'
+to = 'REQ-TX88WX'
+
+[[rename]]
+from = 'TR-RCL-20'
+to = 'REQ-MH6FCN'
+
+[[rename]]
+from = 'TR-RCL-21'
+to = 'REQ-KCSH19'
+
+[[rename]]
+from = 'TR-RCL-22'
+to = 'REQ-65MQPB'
+
+[[rename]]
+from = 'TR-RCL-23'
+to = 'REQ-65FD1C'
+
+[[rename]]
+from = 'TR-RCL-24'
+to = 'REQ-VTHXG3'
+
+[[rename]]
+from = 'TR-RCL-25'
+to = 'REQ-XZ0PTZ'
+
+[[rename]]
+from = 'TR-RCL-26'
+to = 'REQ-M5YW6F'
+
+[[rename]]
+from = 'TR-RCL-27'
+to = 'REQ-5TQH1Z'
+
+[[rename]]
+from = 'TR-RCL-28'
+to = 'REQ-TWR4K4'
+
+[[rename]]
+from = 'TR-RCL-29'
+to = 'REQ-H6WX9Q'
+
+[[rename]]
+from = 'TR-RCL-30'
+to = 'REQ-8HS7D5'
+
+[[rename]]
+from = 'TR-RCL-31'
+to = 'REQ-9TS7B7'
+
+[[rename]]
+from = 'TR-REC-01'
+to = 'REQ-988SS4'
+
+[[rename]]
+from = 'TR-REC-02'
+to = 'REQ-GV2THK'
+
+[[rename]]
+from = 'TR-REC-03'
+to = 'REQ-4GQKKD'
+
+[[rename]]
+from = 'TR-REC-04'
+to = 'REQ-6N8YEM'
+
+[[rename]]
+from = 'TR-REC-05'
+to = 'REQ-0MPFZQ'
+
+[[rename]]
+from = 'TR-REC-06'
+to = 'REQ-9FWDSQ'
+
+[[rename]]
+from = 'TR-REC-07'
+to = 'REQ-H70YXC'
+
+[[rename]]
+from = 'TR-REC-08'
+to = 'REQ-BS19BB'
+
+[[rename]]
+from = 'TR-REC-09'
+to = 'REQ-YJTNG5'
+
+[[rename]]
+from = 'TR-REC-10'
+to = 'REQ-ZW74EH'
+
+[[rename]]
+from = 'TR-REC-11'
+to = 'REQ-6TJV2S'
+
+[[rename]]
+from = 'TR-REC-12'
+to = 'REQ-8CAXSF'
+
+[[rename]]
+from = 'TR-REC-13'
+to = 'REQ-QFXNT9'
+
+[[rename]]
+from = 'TR-REC-14'
+to = 'REQ-XT9T78'
+
+[[rename]]
+from = 'TR-REC-15'
+to = 'REQ-8MDQTW'
+
+[[rename]]
+from = 'TR-REC-16'
+to = 'REQ-XBTGR5'
+
+[[rename]]
+from = 'TR-REC-17'
+to = 'REQ-FW99Z9'
+
+[[rename]]
+from = 'TR-REC-18'
+to = 'REQ-VCSD03'
+
+[[rename]]
+from = 'TR-REC-19'
+to = 'REQ-GDEXJ3'
+
+[[rename]]
+from = 'TR-REC-20'
+to = 'REQ-9CQ937'
+
+[[rename]]
+from = 'TR-REC-21'
+to = 'REQ-TZ67WK'
+
+[[rename]]
+from = 'TR-REC-22'
+to = 'REQ-4JHRSD'
+
+[[rename]]
+from = 'TR-REC-23'
+to = 'REQ-XED0WY'
+
+[[rename]]
+from = 'TR-REC-24'
+to = 'REQ-6BHMK8'
+
+[[rename]]
+from = 'TR-REC-25'
+to = 'REQ-RBX08S'
+
+[[rename]]
+from = 'TR-REC-26'
+to = 'REQ-EDR6KC'
+
+[[rename]]
+from = 'TR-REC-27'
+to = 'REQ-Y3Q5A5'
+
+[[rename]]
+from = 'TR-REC-28'
+to = 'REQ-SBRJ8T'
+
+[[rename]]
+from = 'TR-REC-29'
+to = 'REQ-R0V2KM'
+
+[[rename]]
+from = 'TR-REC-30'
+to = 'REQ-RJ3JMN'
+
+[[rename]]
+from = 'TR-REC-31'
+to = 'REQ-BH5TQ4'
+
+[[rename]]
+from = 'TR-REC-32'
+to = 'REQ-BF3CAC'
+
+[[rename]]
+from = 'TR-REC-33'
+to = 'REQ-E52E2D'
+
+[[rename]]
+from = 'TR-REC-34'
+to = 'REQ-0GKSWY'
+
+[[rename]]
+from = 'TR-REC-35'
+to = 'REQ-AQCN73'
+
+[[rename]]
+from = 'TR-REC-36'
+to = 'REQ-8KSMYN'
+
+[[rename]]
+from = 'TR-REC-37'
+to = 'REQ-BSEF8W'
+
+[[rename]]
+from = 'TR-REC-38'
+to = 'REQ-KME3K6'
+
+[[rename]]
+from = 'TR-REC-39'
+to = 'REQ-NSFE14'
+
+[[rename]]
+from = 'TR-REC-40'
+to = 'REQ-9PAPR3'
+
+[[rename]]
+from = 'TR-REC-41'
+to = 'REQ-GF2NTS'
+
+[[rename]]
+from = 'TR-REC-42'
+to = 'REQ-F5HF3B'
+
+[[rename]]
+from = 'TR-REC-43'
+to = 'REQ-H6C037'
+
+[[rename]]
+from = 'TR-SYN-01'
+to = 'REQ-Q7K7RG'
+
+[[rename]]
+from = 'TR-SYN-02'
+to = 'REQ-0QA9JC'
+
+[[rename]]
+from = 'TR-SYN-03'
+to = 'REQ-XY15X1'
+
+[[rename]]
+from = 'TR-SYN-04'
+to = 'REQ-A6W13F'
+
+[[rename]]
+from = 'TR-SYN-05'
+to = 'REQ-BDYV6W'
+
+[[rename]]
+from = 'TR-SYN-06'
+to = 'REQ-MC94YV'
+
+[[rename]]
+from = 'TR-SYN-07'
+to = 'REQ-YVQJ9D'
+
+[[rename]]
+from = 'TR-SYN-08'
+to = 'REQ-BP2GAA'
+
+[[rename]]
+from = 'TR-SYN-09'
+to = 'REQ-4RV2WG'
+
+[[rename]]
+from = 'TR-SYN-10'
+to = 'REQ-99XF4M'
+
+[[rename]]
+from = 'TR-SYN-11'
+to = 'REQ-F5473X'
+
+[[rename]]
+from = 'TR-SYN-12'
+to = 'REQ-AQPB3Q'
+
+[[rename]]
+from = 'TR-SYN-13'
+to = 'REQ-6P2SDA'
+
+[[rename]]
+from = 'TR-SYN-14'
+to = 'REQ-GVDXQ6'
+
+[[rename]]
+from = 'TR-SYN-15'
+to = 'REQ-111XHB'
+
+[[rename]]
+from = 'TR-SYN-16'
+to = 'REQ-1MVSM3'
+
+[[rename]]
+from = 'TR-SYN-17'
+to = 'REQ-BRF7M1'
+
+[[rename]]
+from = 'TR-SYN-18'
+to = 'REQ-0QA00K'
+
+[[rename]]
+from = 'TR-SYN-19'
+to = 'REQ-H7KYYF'
+
+[[rename]]
+from = 'TR-SYN-20'
+to = 'REQ-0G4YNG'
+
+[[rename]]
+from = 'TR-SYN-21'
+to = 'REQ-FR0HET'
+
+[[rename]]
+from = 'TR-SYN-22'
+to = 'REQ-KVA8A7'
+
+[[rename]]
+from = 'TR-SYN-23'
+to = 'REQ-JQKEK7'
+
+[[rename]]
+from = 'TR-SYN-24'
+to = 'REQ-42KEBN'
+
+[[rename]]
+from = 'TR-SYN-25'
+to = 'REQ-S2YZD7'
+
+[[rename]]
+from = 'TR-SYN-26'
+to = 'REQ-5KJJ6R'
+
+[[rename]]
+from = 'TR-SYN-27'
+to = 'REQ-E923SW'
+
+[[rename]]
+from = 'TR-SYN-28'
+to = 'REQ-AP7V9X'
+
+[[rename]]
+from = 'TR-SYN-29'
+to = 'REQ-00R2P0'
+
+[[rename]]
+from = 'TR-SYN-30'
+to = 'REQ-MJYN12'
+
+[[rename]]
+from = 'TR-SYN-31'
+to = 'REQ-SZ9TQ7'
+
+[[rename]]
+from = 'TR-SYN-32'
+to = 'REQ-2EM14Y'
+
+[[rename]]
+from = 'TR-SYN-33'
+to = 'REQ-JB00FB'
+
+[[rename]]
+from = 'TR-SYN-34'
+to = 'REQ-2BNB31'
+
+[[rename]]
+from = 'TR-SYN-35'
+to = 'REQ-K9XWSQ'
+
+[[rename]]
+from = 'TR-SYN-36'
+to = 'REQ-7JKQW6'

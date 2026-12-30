@@ -8,7 +8,7 @@
 名前から違う。この文書は作り直す前の姿を事実として残すもので、いまの画面の説明ではない
 （いまの画面は [direction.md](direction.md) と `docs/reports/ux/canvas`）。
 
-観察した事実そのものは `EVID-UX-001` が持つ。 ここは読みどころの説明で、数値と観察の出どころは Evidence 側にある。
+観察した事実そのものは `EVID-Q47AJP` が持つ。 ここは読みどころの説明で、数値と観察の出どころは Evidence 側にある。
 
 ## 画面
 
@@ -25,29 +25,29 @@
 
 | 部品 | 引いている要件 |
 |---|---|
-| `Announcer` | `TR-PLT-29` |
-| `Button` | `TR-PLT-26` `TR-PLT-28` |
-| `CalibrationCard` | `TR-REC-14` `TR-REC-15` `TR-REC-16` |
-| `Card` / `CardTitle` | `TR-PLT-29` |
-| `CardSkeleton` | `TR-PLT-29` |
+| `Announcer` | `REQ-E65GR8` |
+| `Button` | `REQ-15PZAJ` `REQ-5AXVRG` |
+| `CalibrationCard` | `REQ-XT9T78` `REQ-8MDQTW` `REQ-XBTGR5` |
+| `Card` / `CardTitle` | `REQ-E65GR8` |
+| `CardSkeleton` | `REQ-E65GR8` |
 | `Elapsed` | — |
-| `ErrorBoundary` | `TR-PLT-29` |
-| `InputSetup` | `TR-REC-19` `TR-REC-24` `TR-REC-41` `TR-REC-43` |
-| `LeakCard` | `TR-REC-24` |
-| `LevelMeter` | `TR-PLT-28` `TR-PLT-29` |
-| `LiveWaveform` | `TR-PLT-04` `TR-PLT-29` `TR-REC-16` `TR-REC-19` `TR-REC-43` |
-| `RouteError` | `TR-PKG-45` `TR-PLT-29` |
+| `ErrorBoundary` | `REQ-E65GR8` |
+| `InputSetup` | `REQ-GDEXJ3` `REQ-6BHMK8` `REQ-GF2NTS` `REQ-H6C037` |
+| `LeakCard` | `REQ-6BHMK8` |
+| `LevelMeter` | `REQ-5AXVRG` `REQ-E65GR8` |
+| `LiveWaveform` | `REQ-BV92MN` `REQ-E65GR8` `REQ-XBTGR5` `REQ-GDEXJ3` `REQ-H6C037` |
+| `RouteError` | `REQ-KW0AR4` `REQ-E65GR8` |
 | `Select` 一式 | — |
-| `SongList` | `TR-RCL-17` `TR-RCL-19` `TR-SYN-18` `TR-SYN-20` `TR-SYN-33` |
-| `Spinner` | `TR-PLT-29` |
-| `TakeInspector` | `TR-ALN-33` `TR-PLT-04` `TR-PLT-32` |
-| `TakeList` | `TR-RCL-25` `TR-REC-21` `TR-REC-43` |
-| `LibraryScreen` | `TR-PKG-35` |
-| `RecordScreen` | `TR-PKG-35` `TR-PKG-45` `TR-PLT-04` `TR-PLT-29` `TR-RCL-19` `TR-RCL-25` `TR-REC-07` `TR-REC-16` `TR-REC-20` `TR-REC-24` `TR-REC-43` |
+| `SongList` | `REQ-WP18MC` `REQ-TX88WX` `REQ-0QA00K` `REQ-0G4YNG` `REQ-JB00FB` |
+| `Spinner` | `REQ-E65GR8` |
+| `TakeInspector` | `REQ-N1HMCP` `REQ-BV92MN` `REQ-DPMCQ4` |
+| `TakeList` | `REQ-XZ0PTZ` `REQ-TZ67WK` `REQ-H6C037` |
+| `LibraryScreen` | `REQ-CWYFK3` |
+| `RecordScreen` | `REQ-CWYFK3` `REQ-KW0AR4` `REQ-BV92MN` `REQ-E65GR8` `REQ-TX88WX` `REQ-XZ0PTZ` `REQ-H70YXC` `REQ-XBTGR5` `REQ-9CQ937` `REQ-6BHMK8` `REQ-H6C037` |
 
 `PROFILE-M2` の要件のうち、画面側が引いているのは3分の1弱。残りは音声 I/O・合成・パッケージングの内部で、画面に出る面を持たない。
 
-`PROFILE-M2` の外を4件引いている。`TR-ALN-27` `TR-ALN-33` `TR-RCL-09` は録り直しと原音設定の読み出しで、収録の縦切りが必然的に触る。`TR-PLT-32` は M2 の適合範囲に入っていないが `TakeInspector` が先に満たしている。
+`PROFILE-M2` の外を4件引いている。`REQ-1ZH3EF` `REQ-N1HMCP` `REQ-859NB4` は録り直しと原音設定の読み出しで、収録の縦切りが必然的に触る。`REQ-DPMCQ4` は M2 の適合範囲に入っていないが `TakeInspector` が先に満たしている。
 
 ## 目で見て分かったこと
 
@@ -55,7 +55,7 @@ Storybook の story を実寸で描いて確認した。
 
 **収録画面は、いちばん重要なものが3番目にある。** 画面の上半分を「マイク」が占め、その下に「いま録るところ」が来る。KOERU の中核は録ることなので、視線が最初に当たるのは録音の準備になっている。準備は一度済めば二度と要らないが、置き場所は毎回同じ。
 
-進捗がいちばん小さい。 `18 / 142 音（13%） · 1 / 3 曲が歌える` は見出しの下の等幅小文字で、画面上でもっとも目立たない要素のひとつ。`TR-RCL-19` が「常時両方出す」を求めた結果は満たしているが、大きさの指定は要件に無い。
+進捗がいちばん小さい。 `18 / 142 音（13%） · 1 / 3 曲が歌える` は見出しの下の等幅小文字で、画面上でもっとも目立たない要素のひとつ。`REQ-TX88WX` が「常時両方出す」を求めた結果は満たしているが、大きさの指定は要件に無い。
 
 カードが1種類しかない。 準備・録音・確認・一覧・報酬が、同じ枠線・同じ角丸・同じ背景に載る。段が違うことを示すのは見出しの文字だけ。
 
@@ -65,34 +65,34 @@ Storybook の story を実寸で描いて確認した。
 
 ## 要件との食い違い
 
-**5件とも閉じた。** どう解いたかは判断記録の側にある——`Q-REC-003` と `Q-REC-004` は
-`DEC-REC-009`、`Q-RCL-004` は `DEC-RCL-006`、`Q-PKG-002` の完成表示は `DEC-PKG-007` と
-`DEC-RCL-006`、`Q-PKG-003` は `DEC-PKG-007`。以下は起票した時点の記述をそのまま残す。
+**5件とも閉じた。** どう解いたかは判断記録の側にある——`Q-GF7EWF` と `Q-7A2QBZ` は
+`DEC-P21MMF`、`Q-N5K70M` は `DEC-QBZSZ2`、`Q-64J4PA` の完成表示は `DEC-DC5MGR` と
+`DEC-QBZSZ2`、`Q-X3X4HY` は `DEC-DC5MGR`。以下は起票した時点の記述をそのまま残す。
 
-### 1. 収録画面に録音リストの項目 ID が出ている（`Q-REC-003`）
+### 1. 収録画面に録音リストの項目 ID が出ている（`Q-GF7EWF`）
 
 `TakeList` が行の識別子（`s001` など）を等幅で表示し、テイク・聴く・録り直しの3つの `aria-label` すべてに読み上げ用として入れている。
 
-`TR-REC-18` の「発声を待っている面には項目 ID・ファイル名・エイリアス・oto などの内部表現を出さない」に当たるかどうかは、「発声を待っている面」を収録画面全体と読むか「いま録るところ」のカードだけと読むかで変わる。読み上げに入っている分、支援技術の利用者には確実に届く。
+`REQ-VCSD03` の「発声を待っている面には項目 ID・ファイル名・エイリアス・oto などの内部表現を出さない」に当たるかどうかは、「発声を待っている面」を収録画面全体と読むか「いま録るところ」のカードだけと読むかで変わる。読み上げに入っている分、支援技術の利用者には確実に届く。
 
-### 2. 一覧に到達度が無い（`Q-RCL-004`）
+### 2. 一覧に到達度が無い（`Q-N5K70M`）
 
 `LibraryScreen` は項目数だけを出す。カバレッジも歌える曲数も無い。
 
-`TR-RCL-19` の「どちらかを隠さない」が一覧にも掛かるなら、いまの一覧は両方とも隠している。収録画面にしか掛からないなら食い違いではない。ただし `docs/product-vision.md` は進捗の見せ方を製品全体の方針として書いている。
+`REQ-TX88WX` の「どちらかを隠さない」が一覧にも掛かるなら、いまの一覧は両方とも隠している。収録画面にしか掛からないなら食い違いではない。ただし `docs/product-vision.md` は進捗の見せ方を製品全体の方針として書いている。
 
-### 3. 完成の状態は画面まで届いているのに、読まれていない（`Q-PKG-002`）
+### 3. 完成の状態は画面まで届いているのに、読まれていない（`Q-64J4PA`）
 
 `ProgressView` は `coverage`（完成状態）と `handoff`（手渡し状態）を持ち、Rust から画面まで渡っている。**この2つを読んでいるのは story の固定値だけで、どの部品も描いていない。** 一覧の見出しは「作りかけ」だけで、完成を表す置き場所が無い。
 
-`TR-PKG-34` が完成の条件を定め、`TR-PKG-36` の「完成条件を満たしていれば一覧上で完成として表示し」が一覧での表示を求めている。非公開のまま完成できることは `docs/product-vision.md` の中核のひとつで、その出口が画面に存在しない。値が来ていないのではなく、受け取って捨てている。
+`REQ-993MGY` が完成の条件を定め、`REQ-0NZ93M` の「完成条件を満たしていれば一覧上で完成として表示し」が一覧での表示を求めている。非公開のまま完成できることは `docs/product-vision.md` の中核のひとつで、その出口が画面に存在しない。値が来ていないのではなく、受け取って捨てている。
 
-### 4. ライブメーターだけが判定している（`Q-REC-004`）
+### 4. ライブメーターだけが判定している（`Q-7A2QBZ`）
 
 `LevelMeter` が入力レベルに「割れている」「小さすぎる」「ちょうどよい」を出す。一方、確定したテイクにはピーク・長さ・前後の余白を生の数値で出すだけで、評価語が無い。**同じ画面の中で、鳴っている音は判定され、録れた音は判定されない。**
 
-`DEC-REC-008` は観測をフラットに報告するだけにすると決めたので、揃えるならメーター側になる。ただし語は色を文字で補うために置いてあるので、語だけ消すと判定が色だけに残る。
+`DEC-9RGPBB` は観測をフラットに報告するだけにすると決めたので、揃えるならメーター側になる。ただし語は色を文字で補うために置いてあるので、語だけ消すと判定が色だけに残る。
 
-### 5. 改名の口が無い（`Q-PKG-003`）
+### 5. 改名の口が無い（`Q-X3X4HY`）
 
 一覧が「あとから変えられます。絵文字や記号も使えます。」と書いているが、生成された commands に改名が無い。画面の文言が、実装されていない機能を約束している。

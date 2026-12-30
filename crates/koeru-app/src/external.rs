@@ -1,20 +1,20 @@
-//! 本人が指した resampler を呼ぶ（`TR-SYN-35`）。
+//! 本人が指した resampler を呼ぶ（`REQ-K9XWSQ`）。
 //!
 //! これが唯一、外部プロセスを起動する場所。
-//! `TR-SYN-01` は「外部プロセス（`.exe`、Wine、Python インタプリタ）の起動と
+//! `REQ-Q7K7RG` は「外部プロセス（`.exe`、Wine、Python インタプリタ）の起動と
 //! ネットワーク通信を一切行わない」と定めているが、
-//! 本人が明示的に指した resampler だけは別（`TR-SYN-35`）。
+//! 本人が明示的に指した resampler だけは別（`REQ-K9XWSQ`）。
 //!
 //! # 探さない・入れない・更新しない
 //!
-//! KOERU は候補を探索せず、自動導入もせず、更新もしない（`TR-SYN-35`）。
+//! KOERU は候補を探索せず、自動導入もせず、更新もしない（`REQ-K9XWSQ`）。
 //! 指すのは常に本人の明示的な操作。勝手に見つけて使うと、
 //! どのエンジンで鳴っているか分からないまま声を評価させることになる。
 //!
 //! # プロジェクトに焼き付けない
 //!
 //! 実行可能ファイルはアプリ設定として持ち、プロジェクトに絶対パスで記録しない
-//! （`TR-SYN-35`）。プロジェクトを別のマシンや別の OS で開いたとき、
+//! （`REQ-K9XWSQ`）。プロジェクトを別のマシンや別の OS で開いたとき、
 //! 解決できなければ**既定のコアへ戻し、そのことを提示する。黙って別の音で鳴らさない。**
 
 use std::path::{Path, PathBuf};
@@ -58,7 +58,7 @@ impl koeru_failure::Failure for ExternalError {
     }
 }
 
-/// UTAU classic resampler の引数（`TR-SYN-08`, `TR-SYN-35`）。
+/// UTAU classic resampler の引数（`REQ-BP2GAA`, `REQ-K9XWSQ`）。
 ///
 /// KOERU 独自の引数を足さない。 足すと、既存の resampler が受け取れない。
 #[derive(Debug, Clone, PartialEq)]
@@ -81,7 +81,7 @@ pub struct ClassicArgs {
 }
 
 impl ClassicArgs {
-    /// UTAU classic resampler の順序で並べる（`TR-SYN-35`）。
+    /// UTAU classic resampler の順序で並べる（`REQ-K9XWSQ`）。
     ///
     /// `resampler in.wav out.wav tone velocity flags offset length consonant cutoff volume modulation tempo pitch`
     #[must_use]
@@ -96,7 +96,7 @@ impl ClassicArgs {
             format!("{:.3}", self.length_ms),
             format!("{:.3}", self.oto.consonant_ms),
             format!("{:.3}", self.oto.cutoff_ms),
-            // 音量は 100 固定。試唱のフラグは既定に固定する（`TR-SYN-09`）。
+            // 音量は 100 固定。試唱のフラグは既定に固定する（`REQ-4RV2WG`）。
             "100".to_owned(),
             format!("{:.0}", self.modulation),
             // テンポ。UTAU は `!120.0` の形で渡す。
@@ -122,7 +122,7 @@ pub fn tone_name(midi: i32) -> String {
     format!("{name}{octave}")
 }
 
-/// 指された resampler が使えるか（`TR-SYN-35`）。
+/// 指された resampler が使えるか（`REQ-K9XWSQ`）。
 ///
 /// **解決できなければ既定のコアへ戻す。** 黙って別の音で鳴らさない。
 #[must_use]
@@ -130,7 +130,7 @@ pub fn is_usable(path: Option<&Path>) -> bool {
     path.is_some_and(|p| p.is_file())
 }
 
-/// 外部 resampler を1音ぶん呼ぶ（`TR-SYN-35`）。
+/// 外部 resampler を1音ぶん呼ぶ（`REQ-K9XWSQ`）。
 ///
 /// ここだけが外部プロセスを起動する。 呼ぶのは本人が指したときだけ。
 ///
@@ -190,7 +190,7 @@ mod tests {
         assert_eq!(tone_name(61), "C#4");
     }
 
-    /// KOERU 独自の引数を足さない（`TR-SYN-35`）。
+    /// KOERU 独自の引数を足さない（`REQ-K9XWSQ`）。
     /// classic resampler の順序どおり13個。
     #[test]
     fn 引数の並びが_classic_と同じ() {
@@ -204,7 +204,7 @@ mod tests {
         assert_eq!(v[11], "!120.0");
     }
 
-    /// 解決できなければ使わない（`TR-SYN-35`）。
+    /// 解決できなければ使わない（`REQ-K9XWSQ`）。
     #[test]
     fn 見つからなければ使えない() {
         assert!(!is_usable(None));

@@ -5,7 +5,7 @@ import { LastTake } from ".";
 import { api } from "~/lib/ipc";
 import type { OtoView, TakeView } from "~/lib/ipc";
 
-/** 1行から5音取れた（`TR-RCL-03`）。 */
+/** 1行から5音取れた（`REQ-QX54CN`）。 */
 const otos: OtoView[] = ["た", "ち", "つ", "て", "と"].map((alias, i) => ({
   alias,
   offset_ms: 120 + i * 600,
@@ -71,7 +71,7 @@ type Story = StoryObj<typeof meta>;
 export const 録れた: Story = {
   play: async ({ canvasElement }) => {
     /*
-     * 評価語を出さない（`DEC-REC-008`）。測った値だけを出す。
+     * 評価語を出さない（`DEC-9RGPBB`）。測った値だけを出す。
      * 単位も省かない（`docs/reports/ux/direction.md`）。
      */
     const text = canvasElement.textContent ?? "";

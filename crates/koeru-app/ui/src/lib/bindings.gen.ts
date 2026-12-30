@@ -11,64 +11,64 @@ export const commands = {
 	/**
 	 * ライブラリの中身を挙げる。
 	 * 
-	 * 音源ごとに台帳を読む（`Q-RCL-004`）。 名前と項目数だけを返していたときは、
+	 * 音源ごとに台帳を読む（`Q-N5K70M`）。 名前と項目数だけを返していたときは、
 	 * 一覧に到達度も歌える曲も無く、どれを再開すべきかが開くまで分からなかった。
 	 */
 	listProjects: (options?: InvokeOptions) => typedError<ProjectView[], AppError>(__TAURI_INVOKE("list_projects", undefined, options)),
 	/**
-	 * 選べる作り方（`TR-RCL-11`）。
+	 * 選べる作り方（`REQ-2X53XQ`）。
 	 * 
 	 * プリセットは `koeru_core::preset` が正本。 数はそこから導く——
-	 * 所要時間も到達点も値として持たない（`TR-RCL-01`）。
+	 * 所要時間も到達点も値として持たない（`REQ-QSVF0D`）。
 	 * 
-	 * **収録音高の本数を受け取る。** 方式と音高は別の選択で（`TR-RCL-01`）、
-	 * 本数は所要時間にだけ効く。リストは本数を変えても同じ（`TR-RCL-26`）。
+	 * **収録音高の本数を受け取る。** 方式と音高は別の選択で（`REQ-QSVF0D`）、
+	 * 本数は所要時間にだけ効く。リストは本数を変えても同じ（`REQ-M5YW6F`）。
 	 * 
-	 * **差が5分未満のものを2つ並べない**（`TR-RCL-11`）。並べると、選ぶ側は
+	 * **差が5分未満のものを2つ並べない**（`REQ-2X53XQ`）。並べると、選ぶ側は
 	 * 「どちらでもいい」と読む。畳むのは `pace::distinct_offers`。
 	 */
 	methodPresets: (tones: number, options?: InvokeOptions) => typedError<MethodPresetView[], AppError>(__TAURI_INVOKE("method_presets", { tones }, options)),
 	/**
-	 * 収録音高の推奨値（`TR-RCL-06`）。
+	 * 収録音高の推奨値（`REQ-4RW96S`）。
 	 * 
-	 * 推奨であって制約ではない。 本数も音高も本人が決める（`TR-RCL-01`）ので、
+	 * 推奨であって制約ではない。 本数も音高も本人が決める（`REQ-QSVF0D`）ので、
 	 * ここが返すのは「迷ったらこれ」の出発点だけ。
 	 */
 	toneSuggestions: (options?: InvokeOptions) => __TAURI_INVOKE<ToneSuggestionView[]>("tone_suggestions", undefined, options),
 	/**
-	 * 選べる収録音高（`TR-RCL-06`, `TR-REC-25`）。
+	 * 選べる収録音高（`REQ-4RW96S`, `REQ-RBX08S`）。
 	 * 
-	 * `prefix.map` が覆う C-1〜G9 の 128 半音（`DEC-RCL-019`）。
+	 * `prefix.map` が覆う C-1〜G9 の 128 半音（`DEC-Q5WJYJ`）。
 	 * 画面に MIDI 番号を出さないので、名前を添えて返す。
 	 */
 	toneOptions: (options?: InvokeOptions) => __TAURI_INVOKE<ToneOptionView[]>("tone_options", undefined, options),
 	/**
 	 * プロジェクトを作る。
 	 * 
-	 * 方式プリセットを選ばせる（`TR-RCL-01`, `TR-RCL-11`）。 画面が出した
+	 * 方式プリセットを選ばせる（`REQ-QSVF0D`, `REQ-2X53XQ`）。 画面が出した
 	 * [`method_presets`] の `id` をそのまま渡す。
 	 * 
-	 * `presamp` は本人が選んだ `presamp.ini` の中身（`DEC-SYN-013`）。 選ばなければ
+	 * `presamp` は本人が選んだ `presamp.ini` の中身（`DEC-99N2X1`）。 選ばなければ
 	 * `null` で、同梱の既定になる。ここで固定し、あとから変える道は無い。
 	 */
 	createProject: (displayName: string, presetId: string, tones: number[], presamp: number[] | null, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("create_project", { displayName, presetId, tones, presamp }, options)),
 	/**
-	 * 表示名を変える（`DEC-PKG-007`）。
+	 * 表示名を変える（`DEC-DC5MGR`）。
 	 * 
 	 * 動くのは表示名だけ。 ディレクトリ名は不変の UUID なので、パスは動かない。
 	 */
 	renameProject: (id: string, displayName: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_project", { id, displayName }, options)),
-	/** 開いている音源の環と色（`DEC-PLT-025`, `DEC-PLT-027`）。 */
+	/** 開いている音源の環と色（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。 */
 	voiceState: (options?: InvokeOptions) => typedError<VoiceStateView, AppError>(__TAURI_INVOKE("voice_state", undefined, options)),
 	/** プロジェクトを開く。 */
 	openProject: (id: string, options?: InvokeOptions) => typedError<ProgressView, AppError>(__TAURI_INVOKE("open_project", { id }, options)),
 	/**
-	 * 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-SYN-013`）。
+	 * 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
 	 * 
 	 * 戻していなければ `null`。 本人が閉じるまで同じ名前を返す。
 	 */
 	presampNotice: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("presamp_notice", undefined, options)),
-	/** 戻したことを知らせる札を下ろす（`DEC-SYN-013`）。 */
+	/** 戻したことを知らせる札を下ろす（`DEC-99N2X1`）。 */
 	dismissPresampNotice: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("dismiss_presamp_notice", undefined, options)),
 	/** いまの進み具合。 */
 	progress: (options?: InvokeOptions) => typedError<ProgressView, AppError>(__TAURI_INVOKE("progress", undefined, options)),
@@ -81,11 +81,11 @@ export const commands = {
 	/**
 	 * デバイスを選び、ストリームを開く。
 	 * 
-	 * 返るのは、OS 側の音声加工が残っているかどうか（`TR-REC-11`）。
+	 * 返るのは、OS 側の音声加工が残っているかどうか（`REQ-6TJV2S`）。
 	 */
 	armDevice: (deviceId: string, options?: InvokeOptions) => typedError<MicModeView, AppError>(__TAURI_INVOKE("arm_device", { deviceId }, options)),
 	/**
-	 * 入力が届いているかを確かめる（`TR-REC-17`）。
+	 * 入力が届いているかを確かめる（`REQ-FW99Z9`）。
 	 * 
 	 * 権限が無いと macOS は無音を返す。 成否ではなくピークを見る。
 	 */
@@ -98,52 +98,52 @@ export const commands = {
 	 */
 	startTake: (subbank: string | null, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("start_take", { subbank }, options)),
 	/**
-	 * 行を指定して録り直す（`TR-REC-21`, `TR-RCL-25`, `TR-ALN-27`）。
+	 * 行を指定して録り直す（`REQ-TZ67WK`, `REQ-XZ0PTZ`, `REQ-1ZH3EF`）。
 	 * 
 	 * 既存のテイクを消さない。 世代を1つ足して積み、採用を新しい方へ切り替える。
 	 */
 	startRetake: (rowId: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("start_retake", { rowId }, options)),
 	rowsWithTakes: (options?: InvokeOptions) => typedError<RowTakesView[], AppError>(__TAURI_INVOKE("rows_with_takes", undefined, options)),
 	/**
-	 * いまの録る順と、その並び（`TR-SYN-19`）。
+	 * いまの録る順と、その並び（`REQ-H7KYYF`）。
 	 * 
 	 * `subbank` を指すと、その枠の行だけ。 先頭が、その枠で次に録る行。
 	 */
 	recordingOrder: (subbank: string | null, options?: InvokeOptions) => typedError<RecordingOrderView, AppError>(__TAURI_INVOKE("recording_order", { subbank }, options)),
-	/** 録る順を切り替える（`TR-SYN-19` の (b)）。可逆。 */
+	/** 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。 */
 	setRecordingOrder: (mode: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_recording_order", { mode }, options)),
-	/** 枠を並びの順で（`RecordingFacet.subbanks`）。 並びが録る順の既定（`TR-RCL-28`）。 */
+	/** 枠を並びの順で（`RecordingFacet.subbanks`）。 並びが録る順の既定（`REQ-TWR4K4`）。 */
 	subbanks: (options?: InvokeOptions) => typedError<Subbank[], AppError>(__TAURI_INVOKE("subbanks", undefined, options)),
 	/** 声色ごとに枠を束ねたもの（`RecordingFacet.voiceColors`）。 */
 	voiceColors: (options?: InvokeOptions) => typedError<VoiceColor[], AppError>(__TAURI_INVOKE("voice_colors", undefined, options)),
-	/** 枠を足す（`Mutation.addSubbank`、`TR-RCL-28`）。 足した枠は未収録から始まる。 */
+	/** 枠を足す（`Mutation.addSubbank`、`REQ-TWR4K4`）。 足した枠は未収録から始まる。 */
 	addSubbank: (input: AddSubbankInput, options?: InvokeOptions) => typedError<AddSubbankPayload, AppError>(__TAURI_INVOKE("add_subbank", { input }, options)),
-	/** 枠の声色・収録音階・方式を付け替える（`Mutation.reviseSubbank`、`TR-RCL-30`）。 */
+	/** 枠の声色・収録音階・方式を付け替える（`Mutation.reviseSubbank`、`REQ-8HS7D5`）。 */
 	reviseSubbank: (input: ReviseSubbankInput, options?: InvokeOptions) => typedError<ReviseSubbankPayload, AppError>(__TAURI_INVOKE("revise_subbank", { input }, options)),
-	/** 枠を並べ替える（`Mutation.reorderSubbanks`）。 並びが録る順の既定になる（`TR-RCL-28`）。 */
+	/** 枠を並べ替える（`Mutation.reorderSubbanks`）。 並びが録る順の既定になる（`REQ-TWR4K4`）。 */
 	reorderSubbanks: (input: ReorderSubbanksInput, options?: InvokeOptions) => typedError<ReorderSubbanksPayload, AppError>(__TAURI_INVOKE("reorder_subbanks", { input }, options)),
-	/** 枠の担当音域を直す（`Mutation.setSubbankToneRange`、`TR-RCL-31`）。 */
+	/** 枠の担当音域を直す（`Mutation.setSubbankToneRange`、`REQ-9TS7B7`）。 */
 	setSubbankToneRange: (input: SetSubbankToneRangeInput, options?: InvokeOptions) => typedError<SetSubbankToneRangePayload, AppError>(__TAURI_INVOKE("set_subbank_tone_range", { input }, options)),
-	/** 枠を消す（`Mutation.removeSubbank`、`TR-RCL-29`）。 その枠のテイクも消える。 */
+	/** 枠を消す（`Mutation.removeSubbank`、`REQ-H6WX9Q`）。 その枠のテイクも消える。 */
 	removeSubbank: (input: RemoveSubbankInput, options?: InvokeOptions) => typedError<RemoveSubbankPayload, AppError>(__TAURI_INVOKE("remove_subbank", { input }, options)),
 	/**
-	 * 採用テイクを切り替える（`TR-RCL-25`）。
+	 * 採用テイクを切り替える（`REQ-XZ0PTZ`）。
 	 * 
 	 * カバレッジは変わらない。 変わるのは原音設定の値だけ。
 	 */
 	adoptTake: (rowId: string, takeId: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("adopt_take", { rowId, takeId }, options)),
-	/** そのテイクの原音設定を、エイリアスごとに引く（`TR-ALN-33`）。 */
+	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
 	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
 	/**
-	 * 録れたものをそのまま鳴らす（`TR-REC-43`）。合成を通さない。
+	 * 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。
 	 * 
 	 * 返すのは長さ（ミリ秒）。
 	 */
 	playTake: (takeId: number, options?: InvokeOptions) => typedError<Finite, AppError>(__TAURI_INVOKE("play_take", { takeId }, options)),
 	/**
-	 * いま入ってきている音の包絡を送り続ける（`TR-REC-43`）。
+	 * いま入ってきている音の包絡を送り続ける（`REQ-H6C037`）。
 	 * 
-	 * `invoke` で引かせず Channel で送る理由は `DEC-PLT-017`。
+	 * `invoke` で引かせず Channel で送る理由は `DEC-3A2BDH`。
 	 * 
 	 * この関数が固有に守っているのは2つ。`studio` のロックを取らないので、
 	 * テイクの確定（アライメントを含む）のあいだも波形が止まらない。
@@ -151,7 +151,7 @@ export const commands = {
 	 */
 	streamEnvelope: (onFrame: Channel<EnvelopeView>, options?: InvokeOptions) => __TAURI_INVOKE<number>("stream_envelope", { onFrame }, options),
 	/**
-	 * 波形を送るのをやめる（`TR-REC-43`）。
+	 * 波形を送るのをやめる（`REQ-H6C037`）。
 	 * 
 	 * 止める相手を名指しする。 ただ世代を進めるだけにすると、
 	 * 画面が作り直されたときに新しい流れを殺してしまう——
@@ -163,126 +163,126 @@ export const commands = {
 	finishTake: (options?: InvokeOptions) => typedError<TakeView, AppError>(__TAURI_INVOKE("finish_take", undefined, options)),
 	/** 収録済みのテイクを、指定した音高で鳴らす。 */
 	preview: (takeId: number, midi: number, lengthMs: Finite, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preview", { takeId, midi, lengthMs }, options)),
-	/** プリロールがどれだけ溜まっているか（ミリ秒、`TR-REC-19`）。 */
+	/** プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。 */
 	prerollMs: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preroll_ms", undefined, options)),
-	/** 残量を見積もる（`TR-REC-41`）。 */
+	/** 残量を見積もる（`REQ-GF2NTS`）。 */
 	estimateSpace: (options?: InvokeOptions) => typedError<SpaceView, AppError>(__TAURI_INVOKE("estimate_space", undefined, options)),
 	/**
-	 * 入力レベルを校正する（`TR-REC-14`）。
+	 * 入力レベルを校正する（`REQ-XT9T78`）。
 	 * 
 	 * 関門にしない。 収束しなくても収録に進める。
 	 */
 	calibrate: (seconds: Finite, options?: InvokeOptions) => typedError<CalibrationView, AppError>(__TAURI_INVOKE("calibrate", { seconds }, options)),
 	/**
-	 * 保存してある校正と、いまのゲインの差（`TR-REC-15`）。
+	 * 保存してある校正と、いまのゲインの差（`REQ-8MDQTW`）。
 	 * 
 	 * 勝手に戻さない。 差があることを返すだけ。
 	 */
 	gainDrift: (options?: InvokeOptions) => typedError<[Finite, Finite] | null, AppError>(__TAURI_INVOKE("gain_drift", undefined, options)),
-	/** 保存してあるゲインへ戻す（`TR-REC-15`）。本人が選んだときだけ呼ぶ。 */
+	/** 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。 */
 	restoreSavedGain: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("restore_saved_gain", undefined, options)),
 	/**
-	 * 次のフレーズへ進むまでの長さ（ミリ秒、`TR-REC-20`）。
+	 * 次のフレーズへ進むまでの長さ（ミリ秒、`REQ-9CQ937`）。
 	 * 
 	 * 単独音はガイドを使わないので固定長。 発話の検出結果を条件にしない。
 	 */
 	autoAdvanceMs: (options?: InvokeOptions) => __TAURI_INVOKE<Finite>("auto_advance_ms", undefined, options),
 	/**
-	 * 出力がどこへ出ているらしいか（`TR-REC-24`）。
+	 * 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
 	 * 
 	 * 一次の足切りでしかない。 ドライバの自己申告なので、
 	 * 実際の回り込みは [`check_guide_leak`] が録った音で確かめる。
 	 */
 	outputKind: (options?: InvokeOptions) => typedError<OutputKindView, AppError>(__TAURI_INVOKE("output_kind", undefined, options)),
 	/**
-	 * ガイドを鳴らしながら録って、回り込みを確かめる（`TR-REC-24`）。
+	 * ガイドを鳴らしながら録って、回り込みを確かめる（`REQ-6BHMK8`）。
 	 * 
 	 * これを置かないと、全テイクにガイドが混入した音源が完成に到達しうる。
 	 */
 	checkGuideLeak: (midi: number, options?: InvokeOptions) => typedError<LeakView, AppError>(__TAURI_INVOKE("check_guide_leak", { midi }, options)),
 	/**
-	 * 音高を鳴らす（`TR-REC-23` の音高提示）。
+	 * 音高を鳴らす（`REQ-XED0WY` の音高提示）。
 	 * 
 	 * 回り込みが確かめられていなければ鳴らさない。
 	 */
 	playPitch: (midi: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("play_pitch", { midi }, options)),
-	/** 曲ごとの状態を、手が届く順に返す（`TR-RCL-17`）。 */
+	/** 曲ごとの状態を、手が届く順に返す（`REQ-WP18MC`）。 */
 	songStatus: (options?: InvokeOptions) => typedError<SongView[], AppError>(__TAURI_INVOKE("song_status", undefined, options)),
 	/**
-	 * その曲を歌うために、あと録る行（`TR-RCL-17`）。
+	 * その曲を歌うために、あと録る行（`REQ-WP18MC`）。
 	 * 
-	 * 曲から、その行の収録へ直接入るための口（`DEC-PLT-024` の横移動）。
+	 * 曲から、その行の収録へ直接入るための口（`DEC-M2SG2E` の横移動）。
 	 */
 	songPlan: (id: string, options?: InvokeOptions) => typedError<SongPlanView, AppError>(__TAURI_INVOKE("song_plan", { id }, options)),
 	/**
-	 * 取り込む前に中身を見る（`TR-RCL-12`）。**台帳へ入れない。**
+	 * 取り込む前に中身を見る（`REQ-HY9FJS`）。**台帳へ入れない。**
 	 * 
 	 * 題を決めさせるために要る。 ファイル名から採った候補を返し、
 	 * 本人が打ち直してから [`import_songs`] が確定させる。
 	 */
 	songFilePreview: (bytes: number[], fileName: string, options?: InvokeOptions) => typedError<SongDraftView[], AppError>(__TAURI_INVOKE("song_file_preview", { bytes, fileName }, options)),
 	/**
-	 * UST / USTX を取り込む（`TR-RCL-12`）。主経路はこれ。
+	 * UST / USTX を取り込む（`REQ-HY9FJS`）。主経路はこれ。
 	 * 
 	 * **題は本人が決める。** `titles` は [`song_file_preview`] が返した並びと
 	 * 同じ長さで、同じ順。空の題は受け取らない。
 	 */
 	importSongs: (bytes: number[], fileName: string, titles: string[], options?: InvokeOptions) => typedError<ImportedSongView[], AppError>(__TAURI_INVOKE("import_songs", { bytes, fileName, titles }, options)),
-	/** 曲の題を変える（`TR-RCL-12`）。 */
+	/** 曲の題を変える（`REQ-HY9FJS`）。 */
 	renameSong: (id: string, title: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_song", { id, title }, options)),
 	/**
-	 * 取り込んだ曲すべて（`TR-RCL-12`）。曲バンクを組み替える画面が読む。
+	 * 取り込んだ曲すべて（`REQ-HY9FJS`）。曲バンクを組み替える画面が読む。
 	 * 
 	 * 歌える曲の一覧（[`song_status`]）とは別。 あちらはバンクの中だけを見せる。
 	 */
 	allSongs: (options?: InvokeOptions) => typedError<BankSongView[], AppError>(__TAURI_INVOKE("all_songs", undefined, options)),
 	/**
-	 * 曲のキーを決める（`TR-SYN-15`, `DEC-SYN-012`）。
+	 * 曲のキーを決める（`REQ-111XHB`, `DEC-0578FF`）。
 	 * 
 	 * **自動では動かさない。** 勧めはするが、当てるのは本人の操作だけ。
 	 */
 	setSongTranspose: (id: string, semitones: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_song_transpose", { id, semitones }, options)),
-	/** 曲をバンクから外す／戻す（`TR-RCL-12`）。曲そのものは消さない。 */
+	/** 曲をバンクから外す／戻す（`REQ-HY9FJS`）。曲そのものは消さない。 */
 	setSongInBank: (id: string, inBank: boolean, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_song_in_bank", { id, inBank }, options)),
 	/**
-	 * 選んだノート群から録音リストを詰め直す（`TR-RCL-16`, `DEC-RCL-011`）。
+	 * 選んだノート群から録音リストを詰め直す（`REQ-3C7JZY`, `DEC-1PBZ93`）。
 	 * 
 	 * 複数の曲から範囲を選べる。 返すのは足した行の数。
 	 */
 	repackForSelection: (selections: SongSelection[], options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("repack_for_selection", { selections }, options)),
-	/** 曲のノート列（`TR-RCL-12`）。範囲を選ぶ画面が読む。 */
+	/** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶ画面が読む。 */
 	songNotes: (id: string, options?: InvokeOptions) => typedError<NoteView[], AppError>(__TAURI_INVOKE("song_notes", { id }, options)),
 	/**
-	 * 曲を歌わせる（`TR-SYN-01`、`TR-SYN-02`、`TR-SYN-03`、`TR-SYN-04`, `TR-SYN-18`）。
+	 * 曲を歌わせる（`REQ-Q7K7RG`、`REQ-0QA9JC`、`REQ-XY15X1`、`REQ-A6W13F`, `REQ-0QA00K`）。
 	 * 
 	 * 先頭フレーズができた時点で鳴りはじめる。 曲全体の合成を待たない。
 	 */
 	singSong: (id: string, options?: InvokeOptions) => typedError<SungSongView, AppError>(__TAURI_INVOKE("sing_song", { id }, options)),
 	/**
-	 * 背後で待っている仕事の数（`TR-SYN-33`, `TR-SYN-34`）。
+	 * 背後で待っている仕事の数（`REQ-JB00FB`, `REQ-2BNB31`）。
 	 * 
 	 * 「録音終了 → 試唱ボタン活性化」の間に、無言の待ち時間を作らない。
 	 * 画面はこれを見て、進んでいることを出す。
 	 */
 	pendingWork: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("pending_work", undefined, options)),
-	/** 試唱の待ち時間を返す（`TR-SYN-33`）。 */
+	/** 試唱の待ち時間を返す（`REQ-JB00FB`）。 */
 	latencyReport: (options?: InvokeOptions) => typedError<LatencyView[], AppError>(__TAURI_INVOKE("latency_report", undefined, options)),
 	/**
-	 * 見えている範囲の波形（`TR-PLT-04`）。
+	 * 見えている範囲の波形（`REQ-BV92MN`）。
 	 * 
 	 * 上下の組を画素数ぶん返す。 読む量は画素数に比例し、範囲の広さには比例しない。
 	 */
 	waveformWindow: (takeId: number, fromMs: Finite, toMs: Finite, pixels: number, options?: InvokeOptions) => typedError<([Finite, Finite])[], AppError>(__TAURI_INVOKE("waveform_window", { takeId, fromMs, toMs, pixels }, options)),
 	/**
-	 * 見えている範囲のスペクトログラムを作る（`TR-PLT-04`）。
+	 * 見えている範囲のスペクトログラムを作る（`REQ-BV92MN`）。
 	 * 
 	 * 素材ファイル全体を先に計算しない。
 	 */
 	spectrogramWindow: (takeId: number, fromMs: Finite, toMs: Finite, columns: number, rows: number, options?: InvokeOptions) => typedError<SpectrogramView, AppError>(__TAURI_INVOKE("spectrogram_window", { takeId, fromMs, toMs, columns, rows }, options)),
-	/** 書き出す前の関門（`TR-REC-16`, `TR-REC-32`）。 */
+	/** 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
 	preflight: (options?: InvokeOptions) => typedError<PreflightView, AppError>(__TAURI_INVOKE("preflight", undefined, options)),
 	/**
-	 * 全チャンネルを混ぜる（`TR-REC-06`）。
+	 * 全チャンネルを混ぜる（`REQ-9FWDSQ`）。
 	 * 
 	 * 全チャンネルに有意な信号があるときだけ選べる。
 	 */
@@ -292,50 +292,50 @@ export const commands = {
 	/** 確認の進み具合を読む。 */
 	reviewSummary: (options?: InvokeOptions) => typedError<ReviewSummaryView, AppError>(__TAURI_INVOKE("review_summary", undefined, options)),
 	/**
-	 * 採用テイクのエントリ全部を、手が届く順に（`TR-ALN-26`）。
+	 * 採用テイクのエントリ全部を、手が届く順に（`REQ-2MGP75`）。
 	 * 
 	 * 確認待ちが先、済んだものが後ろ。 確定したものも返すのは、固定が
-	 * そのあとも残るため（`REQ-ALN-007`）。
+	 * そのあとも残るため（`OBL-Y26XVS`）。
 	 */
 	reviewQueue: (options?: InvokeOptions) => typedError<ReviewItemView[], AppError>(__TAURI_INVOKE("review_queue", undefined, options)),
-	/** 1件ずつ確認して確定させる（`REQ-ALN-008`）。 */
+	/** 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。 */
 	confirmEntry: (key: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("confirm_entry", { key }, options)),
-	/** まとめて確認する（`REQ-ALN-010`）。返るのは確定させた件数。 */
+	/** まとめて確認する（`OBL-2D74VR`）。返るのは確定させた件数。 */
 	confirmAllEntries: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("confirm_all_entries", undefined, options)),
 	/**
-	 * 個別確認をやめる（`REQ-ALN-010`, `INV-ALN-004`）。
+	 * 個別確認をやめる（`OBL-2D74VR`, `INV-PA4P17`）。
 	 * 
 	 * `mode` は `batch` か `suggest_rerecord`。上限を超えていなければ通らない。
 	 */
 	switchReviewMode: (mode: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("switch_review_mode", { mode }, options)),
 	/**
-	 * 5値のどれかを人が直す。その値だけを固定する（`REQ-ALN-005`, `TR-ALN-30`）。
+	 * 5値のどれかを人が直す。その値だけを固定する（`OBL-53EWQ2`, `REQ-SPXC84`）。
 	 * 
 	 * `slot` は `offset` / `consonant` / `cutoff` / `preutterance` / `overlap`。
 	 */
 	editOtoValue: (key: string, slot: string, value: Finite, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("edit_oto_value", { key, slot, value }, options)),
-	/** 固定を解いて自動へ戻す（`REQ-ALN-006`）。 */
+	/** 固定を解いて自動へ戻す（`OBL-1KF4J4`）。 */
 	revertOtoValue: (key: string, slot: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("revert_oto_value", { key, slot }, options)),
-	/** oto を直すのではなく録り直す（`REQ-ALN-009`, `TR-ALN-27`）。 */
+	/** oto を直すのではなく録り直す（`OBL-8XMT2S`, `REQ-1ZH3EF`）。 */
 	rerecordEntry: (key: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rerecord_entry", { key }, options)),
 	/**
-	 * 書き出し前の検証（`TR-ALN-20`）。
+	 * 書き出し前の検証（`REQ-JM8TNV`）。
 	 * 
 	 * 返るのは `(直した件数, 止まっているエイリアス)`。
 	 */
 	validateOtos: (options?: InvokeOptions) => typedError<[number, string[]], AppError>(__TAURI_INVOKE("validate_otos", undefined, options)),
 	/**
-	 * `oto.ini` を書き出す（`TR-ALN-21`, `REQ-PKG-003`）。
+	 * `oto.ini` を書き出す（`REQ-6H4HS6`, `OBL-0XZ1G3`）。
 	 * 
-	 * 確認が残っている間は通らない（`INV-ALN-003`）。
+	 * 確認が残っている間は通らない（`INV-4Q5G7H`）。
 	 * 
 	 * `encoding` は `cp932`（既定）か `utf8`。 知らない名前は既定へ倒す
 	 * ——書き出しを止めるほどのことではなく、既定が UTAU 互換だから。
 	 */
 	exportOtos: (encoding: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_otos", { encoding }, options)),
-	/** モデルが変わったせいで古くなった推定（`TR-ALN-29`）。返るのは行 ID。 */
+	/** モデルが変わったせいで古くなった推定（`REQ-75FAYQ`）。返るのは行 ID。 */
 	staleTakes: (options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("stale_takes", undefined, options)),
-	/** 同梱しているモデルのライセンス表記（`TR-ALN-31`）。 */
+	/** 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。 */
 	modelNotice: (options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("model_notice", undefined, options)),
 	/** 配布に出す値を読む。 */
 	packageSettings: (options?: InvokeOptions) => typedError<PackageSettingsView, AppError>(__TAURI_INVOKE("package_settings", undefined, options)),
@@ -346,14 +346,14 @@ export const commands = {
 	 */
 	setPackageSettings: (input: PackageSettingsView, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_settings", { input }, options)),
 	/**
-	 * 音源アイコンの元画像を入れ替える（`TR-PKG-07`, `DEC-PKG-012`）。
+	 * 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。
 	 * 
 	 * 受け取った時点で 100×100 の BMP にできるかを確かめる。 書き出しまで
 	 * 黙っていると、選んだ画像が使えないことに最後の一歩で気づく。
 	 */
 	setPackageIcon: (bytes: number[] | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_icon", { bytes }, options)),
 	/**
-	 * 立ち絵を入れ替える（`TR-PKG-07`）。
+	 * 立ち絵を入れ替える（`REQ-350GRR`）。
 	 * 
 	 * 受け取った時点で PNG へ揃える。 配布物に入る名前は `portrait.png` に
 	 * 固定してあるので、JPEG をそのまま持つと中身と拡張子が食い違う。
@@ -364,62 +364,62 @@ export const commands = {
 	packageIcon: (options?: InvokeOptions) => typedError<number[] | null, AppError>(__TAURI_INVOKE("package_icon", undefined, options)),
 	/** 立ち絵を返す。選んでいなければ `None`。 */
 	packagePortrait: (options?: InvokeOptions) => typedError<number[] | null, AppError>(__TAURI_INVOKE("package_portrait", undefined, options)),
-	/** いま書き出せるか（`TR-PKG-49`, `TR-PKG-51`）。 */
+	/** いま書き出せるか（`REQ-PE3VX3`, `REQ-96JNRE`）。 */
 	packageState: (options?: InvokeOptions) => typedError<PackageStateView, AppError>(__TAURI_INVOKE("package_state", undefined, options)),
-	/** 配布物に入るファイルの一覧（`TR-PKG-28` の同梱物）。 */
+	/** 配布物に入るファイルの一覧（`REQ-JM685Q` の同梱物）。 */
 	packageContents: (options?: InvokeOptions) => typedError<PackageFileView[], AppError>(__TAURI_INVOKE("package_contents", undefined, options)),
 	/**
-	 * 書き出す（`REQ-PKG-105`, `REQ-PKG-106`）。
+	 * 書き出す（`OBL-7ZW7JC`, `OBL-1MTJD6`）。
 	 * 
 	 * 版の札は受け取らない。 配布に出す値として保存してあるものを使う。
 	 */
 	exportPackage: (options?: InvokeOptions) => typedError<ExportedView, AppError>(__TAURI_INVOKE("export_package", undefined, options)),
 	/**
-	 * 下位方式へ書き出す（`TR-PKG-23`, `TR-PKG-24`, `TR-PKG-25`）。
+	 * 下位方式へ書き出す（`REQ-D0H2D5`, `REQ-Z29XFW`, `REQ-T5MVAR`）。
 	 * 
 	 * 独立した音源ルート・独立した ZIP。 同一 ZIP へ同梱しない。
-	 * 5値は対象方式の規約プリセットで作り直す（`TR-ALN-34`）。
+	 * 5値は対象方式の規約プリセットで作り直す（`REQ-B7E6YV`）。
 	 * 
 	 * 受け取るのは作り方の識別子だけ。 出せるかどうかは Rust が被覆から判定する
 	 * ——画面の関門を通らずに叩かれても素通りさせない。
 	 */
 	exportDowngrade: (method: string, options?: InvokeOptions) => typedError<ExportedView, AppError>(__TAURI_INVOKE("export_downgrade", { method }, options)),
-	/** 書き出しの履歴（`TR-PKG-44`）。新しい順。 */
+	/** 書き出しの履歴（`REQ-DVG4ZR`）。新しい順。 */
 	releases: (options?: InvokeOptions) => typedError<ReleaseView[], AppError>(__TAURI_INVOKE("releases", undefined, options)),
 	/**
-	 * 書き出したものを、OS のファイルマネージャで見せる（`TR-PKG-45`）。
+	 * 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
 	 * 
 	 * 渡すのは連番だけ。 在り処は Rust が台帳から引く。
 	 */
 	revealRelease: (seq: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_release", { seq }, options)),
 	/**
-	 * 開いている音源のフォルダを、OS のファイルマネージャで見せる（`TR-PKG-45`）。
+	 * 開いている音源のフォルダを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
 	 * 
 	 * 渡すものは無い。 在り処は Rust が開いている音源から引く。
 	 */
 	revealProject: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_project", undefined, options)),
 	/** 配布物を足した順で（`DistributionFacet.distributions`）。 少なくとも1つ。 */
 	distributions: (options?: InvokeOptions) => typedError<Distribution[], AppError>(__TAURI_INVOKE("distributions", undefined, options)),
-	/** 配布物を写して足す（`Mutation.duplicateDistribution`、`TR-PKG-58`）。 名前は「〇〇 のコピー」。 */
+	/** 配布物を写して足す（`Mutation.duplicateDistribution`、`REQ-J4D5M9`）。 名前は「〇〇 のコピー」。 */
 	duplicateDistribution: (input: DuplicateDistributionInput, options?: InvokeOptions) => typedError<DuplicateDistributionPayload, AppError>(__TAURI_INVOKE("duplicate_distribution", { input }, options)),
 	/**
 	 * 配布物の名前・入れる枠・担当音域・規約・下書きの番号を直す（`Mutation.reviseDistribution`、
-	 * `TR-PKG-58`、`TR-PKG-59`、`TR-PKG-60`）。 渡したものだけ変える。
+	 * `REQ-J4D5M9`、`REQ-VN9RZ3`、`REQ-X1F7AX`）。 渡したものだけ変える。
 	 * 
-	 * 担当音域を直しても、枠の担当音域は変わらない（`TR-PKG-59`）。
+	 * 担当音域を直しても、枠の担当音域は変わらない（`REQ-VN9RZ3`）。
 	 */
 	reviseDistribution: (input: ReviseDistributionInput, options?: InvokeOptions) => typedError<ReviseDistributionPayload, AppError>(__TAURI_INVOKE("revise_distribution", { input }, options)),
 	/**
-	 * 配布物を消す（`Mutation.removeDistribution`、`TR-PKG-58`）。 書き出しの記録と ZIP は残す
-	 * （`TR-PKG-44`）。 最後の1つは消せない。
+	 * 配布物を消す（`Mutation.removeDistribution`、`REQ-J4D5M9`）。 書き出しの記録と ZIP は残す
+	 * （`REQ-DVG4ZR`）。 最後の1つは消せない。
 	 */
 	removeDistribution: (input: RemoveDistributionInput, options?: InvokeOptions) => typedError<RemoveDistributionPayload, AppError>(__TAURI_INVOKE("remove_distribution", { input }, options)),
 	/**
 	 * 配布物と版を選んで書き出す（`Mutation.prepareExport` → `Mutation.commitExport`、
-	 * `TR-PKG-58`、`TR-PKG-60`）。
+	 * `REQ-J4D5M9`、`REQ-X1F7AX`）。
 	 * 
 	 * 書き出し済みの番号を選ぶと、同じ番号で記録を1件足す。 前の ZIP は消さない
-	 * （`DEC-PKG-018`、`TR-PKG-44`）。
+	 * （`DEC-XA52CJ`、`REQ-DVG4ZR`）。
 	 */
 	exportDistribution: (input: ExportDistributionInput, options?: InvokeOptions) => typedError<ExportDistributionPayload, AppError>(__TAURI_INVOKE("export_distribution", { input }, options)),
 	/**
@@ -431,7 +431,7 @@ export const commands = {
 	/**
 	 * 確定したテイクの音高の記録（`Take.pitch`）。
 	 * 
-	 * 解析がまだ置いていなければ `null`。 録っている途中には引かない（`DEC-PLT-036`）。
+	 * 解析がまだ置いていなければ `null`。 録っている途中には引かない（`DEC-RM0QCP`）。
 	 */
 	takePitch: (take: number, options?: InvokeOptions) => typedError<PitchTrack | null, AppError>(__TAURI_INVOKE("take_pitch", { take }, options)),
 	/** ガイドのテンポ（`RecordingFacet.guideTempo`）。 */
@@ -526,26 +526,26 @@ export type AppError = {
 	message: string,
 };
 
-/**  曲バンクの1曲（`TR-RCL-12`）。 */
+/**  曲バンクの1曲（`REQ-HY9FJS`）。 */
 export type BankSongView = {
 	id: string,
 	title: string,
 	/**  ノートの数。休符は入らない。 */
 	notes: number,
-	/**  曲バンクに入っているか（`TR-RCL-12`）。 */
+	/**  曲バンクに入っているか（`REQ-HY9FJS`）。 */
 	in_bank: boolean,
-	/**  利用許諾（`TR-RCL-12` (f)）。 */
+	/**  利用許諾（`REQ-HY9FJS` (f)）。 */
 	license: string,
 };
 
-/**  画面へ返す校正の結果（`TR-REC-14`）。 */
+/**  画面へ返す校正の結果（`REQ-XT9T78`）。 */
 export type CalibrationView = {
 	/**  決めたゲイン（0.0〜1.0）。触れなければ `null`。 */
 	gain: number | null,
 	/**
 	 *  `hardware` / `software` / `unavailable`。
 	 * 
-	 *  `hardware` 以外では自動調整しない（`TR-REC-14`）。
+	 *  `hardware` 以外では自動調整しない（`REQ-XT9T78`）。
 	 *  画面は OS 設定での調整を1回だけ案内する。
 	 */
 	control: GainControlView,
@@ -596,7 +596,7 @@ export type ChoosePrivacyConsentPayload = {
 	outcome: ChoosePrivacyConsentOutcome,
 };
 
-/**  この音源で選ばれているマイク（`TR-REC-03`）。 */
+/**  この音源で選ばれているマイク（`REQ-4GQKKD`）。 */
 export type ChosenDeviceView = {
 	/**  選ばれているマイクの識別子。一度も選んでいなければ `None`。 */
 	id: string | null,
@@ -614,7 +614,7 @@ export type ConsentSubject = "USAGE" | "CRASH_REPORTS";
 
 /**  画面へ返すデバイス。 */
 export type DeviceView = {
-	/**  永続識別子（`TR-REC-03`）。同一性の判定はこれで行う。 */
+	/**  永続識別子（`REQ-4GQKKD`）。同一性の判定はこれで行う。 */
 	id: string,
 	/**  表示名。一覧に出すためだけ。 */
 	name: string,
@@ -625,20 +625,20 @@ export type Distribution = {
 	/**  `DistributionId`。 wire では文字列で、画面は中身を解釈しない。 */
 	id: string,
 	name: string,
-	/**  音源ルートフォルダ名（`DEC-PKG-008`）。 配布物のあいだで重ならない。 */
+	/**  音源ルートフォルダ名（`DEC-S4WCKF`）。 配布物のあいだで重ならない。 */
 	archiveName: string,
 	/**  入れる枠。 並びは `subbanks` と同じ。 */
 	subbanks: PackagedSubbank[],
-	/**  声色ごとに、入れた枠のどれも受け持たない高さ（`TR-PKG-59`）。 */
+	/**  声色ごとに、入れた枠のどれも受け持たない高さ（`REQ-VN9RZ3`）。 */
 	uncovered: UncoveredRange[],
 	/**  この配布物だけの利用規約。 `null` なら音源の規約。 */
 	terms: string | null,
-	/**  次に書き出す版の番号（`TR-PKG-60`）。 下書きが無ければ `null`。 */
+	/**  次に書き出す版の番号（`REQ-X1F7AX`）。 下書きが無ければ `null`。 */
 	draftVersion: string | null,
 	/**  この配布物の書き出し。 新しい順。 */
 	releases: Release[],
 	/**
-	 *  最後に書き出したあとに採用が変わった、入れた枠の行（`TR-PKG-61`）。
+	 *  最後に書き出したあとに採用が変わった、入れた枠の行（`REQ-F0PM6D`）。
 	 *  書き出していなければ `null`。
 	 */
 	rowsChangedSinceRelease: number | null,
@@ -667,7 +667,7 @@ export type DistributionRevised = {
 	distribution: Distribution,
 };
 
-/**  下位方式の書き出し1件（`TR-PKG-24`, `TR-PKG-25`）。 */
+/**  下位方式の書き出し1件（`REQ-Z29XFW`, `REQ-T5MVAR`）。 */
 export type DowngradeView = {
 	/**  書き出す作り方。 */
 	method: string,
@@ -703,7 +703,7 @@ export type DuplicateDistributionPayload = {
 	outcome: DuplicateDistributionOutcome,
 };
 
-/**  画面へ返す、いま流れている音の包絡（`TR-REC-43`）。 */
+/**  画面へ返す、いま流れている音の包絡（`REQ-H6C037`）。 */
 export type EnvelopeView = {
 	/**
 	 *  目盛りごとの min/max。畳まずにそのまま渡す。
@@ -715,7 +715,7 @@ export type EnvelopeView = {
 	 *  排出しはじめてからのマスターの通算サンプル数。単調に増える。
 	 * 
 	 *  画面が古い応答を捨てるための番号ではない。 Channel が順序を保証するので
-	 *  （`DEC-PLT-017`）、この経路に古い応答は届かない。進んでいないフレームを
+	 *  （`DEC-3A2BDH`）、この経路に古い応答は届かない。進んでいないフレームを
 	 *  送らないための比較に使う。
 	 * 
 	 *  TS では `number` にする。 JS の数値は f64 で、正確に持てるのは 2^53 まで。
@@ -723,7 +723,7 @@ export type EnvelopeView = {
 	 */
 	position: number | null,
 	/**
-	 *  ストリームを開いてから、フルスケールに達した回数（`TR-REC-16` の定義）。
+	 *  ストリームを開いてから、フルスケールに達した回数（`REQ-XBTGR5` の定義）。
 	 * 
 	 *  **画面に数えさせない。** `steps` は 1.5 秒ぶんの窓を丸ごと渡すので、
 	 *  1つの割れが 30 回ぶんの通知に残る——通知ごとに「窓が割れているか」を
@@ -740,10 +740,10 @@ export type ExportDistributionInput = {
 	distribution: string | null,
 	/**
 	 *  省くと下書きの番号。 下書きが無ければ、最後の版の末尾を1つ上げた番号。
-	 *  書き出し済みの番号なら、同じ番号で記録を1件足す（`TR-PKG-60`）。
+	 *  書き出し済みの番号なら、同じ番号で記録を1件足す（`REQ-X1F7AX`）。
 	 */
 	version: string | null,
-	/**  省くと音源の方式。 下位の方式なら独立した音源として出す（`TR-PKG-24`）。 */
+	/**  省くと音源の方式。 下位の方式なら独立した音源として出す（`REQ-Z29XFW`）。 */
 	method: RecordingMethod | null,
 };
 
@@ -769,9 +769,9 @@ export type ExportDistributionPayload = {
 };
 
 /**
- *  書き出した結果（`TR-PKG-44`）。
+ *  書き出した結果（`REQ-DVG4ZR`）。
  * 
- *  **在り処は返さない**（`TR-PKG-45`）。 通常モードの画面にパスを出さない。
+ *  **在り処は返さない**（`REQ-KW0AR4`）。 通常モードの画面にパスを出さない。
  *  置き場所を見せる経路は [`reveal_release`] が持ち、受け渡すのは連番だけ。
  */
 export type ExportedView = {
@@ -791,7 +791,7 @@ export type FailureClass = "invalid_input" | "rejected" | "conflict" | "cancelle
 export type FailureOutcome = "not_started" | "not_committed" | "committed" | "unknown";
 
 /**
- *  検証で見つかった1件（`TR-PKG-49`, `TR-PKG-51`）。
+ *  検証で見つかった1件（`REQ-PE3VX3`, `REQ-96JNRE`）。
  * 
  *  文面は画面が持つ。 ここが返すのは種別と、どこの話かだけ。
  */
@@ -799,7 +799,7 @@ export type FindingView = {
 	/**  音源ルートからの相対パス。 */
 	file: string,
 	alias: string | null,
-	/**  その行の録った回へ入るための行 ID（`TR-PKG-51`）。 */
+	/**  その行の録った回へ入るための行 ID（`REQ-96JNRE`）。 */
 	row_id: string | null,
 	/**  種別。文面の対応は画面が持つ。 */
 	kind: string,
@@ -820,21 +820,21 @@ export type FindingView = {
 export type Finite = number;
 
 /**
- *  ゲインをどこで触れるか（`TR-REC-14`）。
+ *  ゲインをどこで触れるか（`REQ-XT9T78`）。
  * 
  *  これもバックエンドから写さない。理由は [`MicModeView`] と同じ。
  */
 export type GainControlView = 
 /**  ハードウェア側のボリューム。校正に使える。 */
 "Hardware" | 
-/**  ソフトウェア実装。校正に使わない（`TR-REC-14`）。 */
+/**  ソフトウェア実装。校正に使わない（`REQ-XT9T78`）。 */
 "Software" | 
 /**  読み書きできない。 */
 "Unavailable";
 
 /**
  *  ガイドのテンポ（`GuideTempo`）。 範囲と刻みも渡すので、画面は数を写さない
- *  （`DEC-REC-012`）。
+ *  （`DEC-0XVAY6`）。
  */
 export type GuideTempo = {
 	bpm: number,
@@ -843,7 +843,7 @@ export type GuideTempo = {
 	minBpm: number,
 	maxBpm: number,
 	stepBpm: number,
-	/**  発声を始めるまでの助走（`TR-REC-23`）。 画面のカウントはこれを拍で数える。 */
+	/**  発声を始めるまでの助走（`REQ-XED0WY`）。 画面のカウントはこれを拍で数える。 */
 	leadInMs: Finite,
 };
 
@@ -860,7 +860,7 @@ export type ImageColorChosen = {
 };
 
 /**
- *  取り込んだ曲（`TR-RCL-12`）。
+ *  取り込んだ曲（`REQ-HY9FJS`）。
  * 
  *  題をそのまま返す。 取り込んだ直後に本人が直せるようにするため、
  *  一覧を引き直さずに出せる形で返す。
@@ -888,7 +888,7 @@ export type InvalidRequest = {
 	violations: InputViolation[],
 };
 
-/**  試唱の待ち時間の実測（`TR-SYN-33`）。 */
+/**  試唱の待ち時間の実測（`REQ-JB00FB`）。 */
 export type LatencyView = {
 	/**  `First` / `Warm` / `Incremental` / `Replay`。 */
 	case: string,
@@ -902,7 +902,7 @@ export type LatencyView = {
 	meets: boolean | null,
 };
 
-/**  画面へ返す回り込みの検査結果（`TR-REC-24`）。 */
+/**  画面へ返す回り込みの検査結果（`REQ-6BHMK8`）。 */
 export type LeakView = {
 	/**  見つかった相関（0.0〜1.0）。 */
 	correlation: number,
@@ -913,7 +913,7 @@ export type LeakView = {
 };
 
 /**
- *  画面へ返す方式プリセット1つ（`TR-RCL-11`）。
+ *  画面へ返す方式プリセット1つ（`REQ-2X53XQ`）。
  * 
  *  選ぶときだけオブジェクトになるもの（`docs/reports/ux/ooui-model.md`）。
  *  選ばれたら音源の属性に落ちるので、永続する実体を持たない。
@@ -928,18 +928,18 @@ export type MethodPresetView = {
 	rows: number,
 	/**  そこから取れる音の数。カバレッジの分母になる。 */
 	units: number,
-	/**  全部読み終えるまでの見積もり（秒、`TR-RCL-09`）。 */
+	/**  全部読み終えるまでの見積もり（秒、`REQ-859NB4`）。 */
 	seconds: number,
-	/**  何周録るか。音階の数（`TR-RCL-26`）。 */
+	/**  何周録るか。音階の数（`REQ-M5YW6F`）。 */
 	passes: number,
-	/**  読み終えると何ができるか（`TR-RCL-11` の到達点）。 */
+	/**  読み終えると何ができるか（`REQ-2X53XQ` の到達点）。 */
 	reach: string,
-	/**  読み上げの難しさ（`TR-RCL-11`）。良し悪しではなく、何が起きるかを書く。 */
+	/**  読み上げの難しさ（`REQ-2X53XQ`）。良し悪しではなく、何が起きるかを書く。 */
 	reading: string,
 };
 
 /**
- *  OS 側の音声加工の状態（`TR-REC-11`）。
+ *  OS 側の音声加工の状態（`REQ-6TJV2S`）。
  * 
  *  バックエンドの `MicrophoneMode` を写さず、ここで定義する。
  *  書いていない OS では変種が減るので、写すと生成する TS が
@@ -961,11 +961,11 @@ export type NoteRange = {
 	to: number,
 };
 
-/**  曲の1ノート（`TR-RCL-12` (a)(b)）。 */
+/**  曲の1ノート（`REQ-HY9FJS` (a)(b)）。 */
 export type NoteView = {
 	/**  歌詞（1モーラぶん）。 */
 	lyric: string,
-	/**  音の高さ。英語音名（`TR-REC-25`）。 */
+	/**  音の高さ。英語音名（`REQ-RBX08S`）。 */
 	tone: string,
 	/**  長さ（ティック）。480 が4分音符。 */
 	ticks: number,
@@ -985,7 +985,7 @@ export type OperationIdReused = {
 	operationId: string,
 };
 
-/**  画面へ返す原音設定の1件（`TR-ALN-33`）。5値をそのまま渡す。 */
+/**  画面へ返す原音設定の1件（`REQ-N1HMCP`）。5値をそのまま渡す。 */
 export type OtoView = {
 	alias: string,
 	offset_ms: number,
@@ -997,7 +997,7 @@ export type OtoView = {
 };
 
 /**
- *  出力先の種別（`TR-REC-24`）。
+ *  出力先の種別（`REQ-6BHMK8`）。
  * 
  *  ドライバの自己申告なので、安全側の根拠にしない。
  *  回り込みは録音側でしか確かめられない。
@@ -1018,29 +1018,29 @@ export type PackageFileView = {
 };
 
 /**
- *  配布に出す値（`TR-PKG-02`, `TR-PKG-28`, `DEC-PKG-008`）。
+ *  配布に出す値（`REQ-8JNXM3`, `REQ-JM685Q`, `DEC-S4WCKF`）。
  * 
  *  画像そのものは返さない。 アイコンと立ち絵は別の口で取る——
  *  設定を1秒ごとに引く画面で、数 MB の画像を毎回運ばない。
  */
 export type PackageSettingsView = {
-	/**  音源ルートフォルダ名。ASCII 固定（`DEC-PKG-008`）。 */
+	/**  音源ルートフォルダ名。ASCII 固定（`DEC-S4WCKF`）。 */
 	distribution_name: string,
-	/**  書き出しプロファイル（`TR-PKG-12`）。 */
+	/**  書き出しプロファイル（`REQ-P17Y7Y`）。 */
 	profile: string,
 	author: string | null,
 	voice: string | null,
 	sample: string | null,
 	web: string | null,
 	version: string | null,
-	/**  音源アイコンを選んであるか（`TR-PKG-07`）。 */
+	/**  音源アイコンを選んであるか（`REQ-350GRR`）。 */
 	has_icon: boolean,
-	/**  立ち絵を選んであるか（`TR-PKG-07`）。 */
+	/**  立ち絵を選んであるか（`REQ-350GRR`）。 */
 	has_portrait: boolean,
 	portrait_opacity: number,
 	portrait_height: number,
 	tone_range_note: string | null,
-	/**  利用規約の本文（`DEC-PKG-011`）。未記入でも書き出しを止めない。 */
+	/**  利用規約の本文（`DEC-SQGG0K`）。未記入でも書き出しを止めない。 */
 	terms: string | null,
 	credit_example: string | null,
 	contact: string | null,
@@ -1048,47 +1048,47 @@ export type PackageSettingsView = {
 	character_note: string | null,
 };
 
-/**  いま書き出せるか（`TR-PKG-49`）。 */
+/**  いま書き出せるか（`REQ-PE3VX3`）。 */
 export type PackageStateView = {
 	may_export: boolean,
 	profile: string,
-	/**  使える書き出し方。CP932 が壊れていれば減る（`TR-PKG-13`）。 */
+	/**  使える書き出し方。CP932 が壊れていれば減る（`REQ-AHWPJ5`）。 */
 	available_profiles: string[],
 	/**  配布物に入るファイルの数。 */
 	file_count: number,
 	alias_count: number,
-	/**  そのまま出せる方式（`INV-PKG-105`）。 */
+	/**  そのまま出せる方式（`INV-HBF0FS`）。 */
 	exportable_methods: string[],
-	/**  この音源の方式に足りていない呼び名（`TR-PKG-23`）。全件返す。 */
+	/**  この音源の方式に足りていない呼び名（`REQ-D0H2D5`）。全件返す。 */
 	missing_aliases: string[],
 	/**
-	 *  この作り方に必要な音の表を持っているか（`TR-RCL-02`）。
+	 *  この作り方に必要な音の表を持っているか（`REQ-MGBR8R`）。
 	 * 
 	 *  持っていない作り方では被覆を確かめられないので、書き出せない。
 	 */
 	required_table_known: boolean,
 	/**
-	 *  原音設定の確認が済んでいるか（`INV-ALN-003`）。
+	 *  原音設定の確認が済んでいるか（`INV-4Q5G7H`）。
 	 * 
-	 *  素材の名前（`TR-REC-32`）はここに入らない。`preflight` が持つ。
+	 *  素材の名前（`REQ-BF3CAC`）はここに入らない。`preflight` が持つ。
 	 */
 	otos_ready: boolean,
 	findings: FindingView[],
 	unencodable: UnencodableView[],
-	/**  下位方式への書き出し（`TR-PKG-24`, `TR-PKG-25`）。 */
+	/**  下位方式への書き出し（`REQ-Z29XFW`, `REQ-T5MVAR`）。 */
 	downgrades: DowngradeView[],
 };
 
 /**  配布物が入れる枠1つ（`PackagedSubbank`）。 */
 export type PackagedSubbank = {
 	subbank: Subbank,
-	/**  この配布物で書く担当音域（`TR-PKG-59`）。 `edited` はこの配布物で直したときだけ true。 */
+	/**  この配布物で書く担当音域（`REQ-VN9RZ3`）。 `edited` はこの配布物で直したときだけ true。 */
 	toneRange: ToneRange,
 };
 
 export type PackagedSubbankInput = {
 	subbank: string,
-	/**  省くと枠の担当音域（`TR-RCL-31`）。 直してもこの配布物にだけ効く（`TR-PKG-59`）。 */
+	/**  省くと枠の担当音域（`REQ-9TS7B7`）。 直してもこの配布物にだけ効く（`REQ-VN9RZ3`）。 */
 	toneRange: ToneRangeInput | null,
 };
 
@@ -1100,9 +1100,9 @@ export type PitchTrack = {
 	hz: (Finite | null)[],
 };
 
-/**  画面へ返す「あと録る行」1件（`TR-RCL-17`）。 */
+/**  画面へ返す「あと録る行」1件（`REQ-WP18MC`）。 */
 export type PlanRowView = {
-	/**  行の識別子。**画面に出さない**（`TR-REC-18`）——録りに行くときに渡すだけ。 */
+	/**  行の識別子。**画面に出さない**（`REQ-VCSD03`）——録りに行くときに渡すだけ。 */
 	row_id: string,
 	/**  読み上げる文字列。 */
 	text: string,
@@ -1110,7 +1110,7 @@ export type PlanRowView = {
 	units: number,
 };
 
-/**  画面へ返す書き出し前の関門（`TR-REC-16`, `TR-REC-32`）。 */
+/**  画面へ返す書き出し前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
 export type PreflightView = {
 	/**  NFC へ直した名前の数。 */
 	renamed_to_nfc: number,
@@ -1159,26 +1159,26 @@ export type ProgressView = {
 	required: number,
 	/**  完成状態。 */
 	coverage: string,
-	/**  手渡し状態。完成判定はこれを見ない（`TR-PKG-33`）。 */
+	/**  手渡し状態。完成判定はこれを見ない（`REQ-7Z970N`）。 */
 	handoff: string,
-	/**  いま歌える曲の数（`TR-RCL-19`）。カバレッジと常に両方出す。 */
+	/**  いま歌える曲の数（`REQ-TX88WX`）。カバレッジと常に両方出す。 */
 	singable_songs: number,
 	/**  バンクに入っている曲の数。0 でも成立する。 */
 	songs_in_bank: number,
 	/**
-	 *  残り所要時間（秒、`TR-RCL-09`）。
+	 *  残り所要時間（秒、`REQ-859NB4`）。
 	 * 
-	 *  固定の見積もり。 実測では書き換えない（`DEC-RCL-013`）。
+	 *  固定の見積もり。 実測では書き換えない（`DEC-7GMPAZ`）。
 	 */
 	remaining_seconds: number,
 	/**
-	 *  残りの行数（`TR-RCL-09`）。多音階では音高の本数を掛けた数。
+	 *  残りの行数（`REQ-859NB4`）。多音階では音高の本数を掛けた数。
 	 * 
 	 *  時間と並べて出す。 時間は桁しか合っていないが、行数は数え上げなので正確。
 	 */
 	remaining_rows: number,
 	/**
-	 *  音高ごとの消化率（`TR-RCL-26`）。単音階では1件。
+	 *  音高ごとの消化率（`REQ-M5YW6F`）。単音階では1件。
 	 * 
 	 *  詳細表示に置く欄。 `singable_songs` は音高を跨いだ実際の判定結果で、
 	 *  これを足し合わせたものではない——1音高だけ録り終えても、
@@ -1204,14 +1204,14 @@ export type ProjectView = {
 export type RecordingMethod = "SINGLE" | "SEQUENTIAL" | "CVVC" | "MULTI_PITCH_SEQUENTIAL";
 
 /**
- *  全部の行と、そのテイク（`TR-REC-21`, `TR-RCL-25`）。
- *  録る順（`TR-SYN-19`）。
+ *  全部の行と、そのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
+ *  録る順（`REQ-H7KYYF`）。
  */
 export type RecordingOrderView = {
 	/**
 	 *  いまのモード。`SongBankFirst` か `CoverageEfficiency`。
 	 * 
-	 *  **どちらでいるかを常に表示する**（`TR-SYN-19`）。
+	 *  **どちらでいるかを常に表示する**（`REQ-H7KYYF`）。
 	 */
 	mode: string,
 	/**  次に録る順の行 ID。収録済みの行は入らない。 */
@@ -1232,13 +1232,13 @@ export type ReferenceNotFound = {
 	message: string,
 };
 
-/**  書き出しの記録1件（`Release`）。 在り処は持たない（`TR-PKG-45`）。 */
+/**  書き出しの記録1件（`Release`）。 在り処は持たない（`REQ-KW0AR4`）。 */
 export type Release = {
 	/**  `ReleaseId`。 wire では文字列で、画面は中身を解釈しない。 `reveal_release` に渡す連番。 */
 	id: string,
-	/**  書き出した配布物（`DistributionId`）。 配布物を消しても記録は残る（`TR-PKG-44`）。 */
+	/**  書き出した配布物（`DistributionId`）。 配布物を消しても記録は残る（`REQ-DVG4ZR`）。 */
 	distribution: string,
-	/**  同じ配布物の中で、同じ番号の記録が並ぶことがある（`TR-PKG-60`）。 */
+	/**  同じ配布物の中で、同じ番号の記録が並ぶことがある（`REQ-X1F7AX`）。 */
 	version: string,
 	method: RecordingMethod,
 	aliasCount: number,
@@ -1254,7 +1254,7 @@ export type ReleasePublished = {
 /**  書き出しの記録の検証の結果（`ReleaseValidation`）。 */
 export type ReleaseValidation = "PASSED" | "PASSED_WITH_WARNINGS" | "NOT_RUN";
 
-/**  書き出しの履歴1件（`TR-PKG-44`）。 */
+/**  書き出しの履歴1件（`REQ-DVG4ZR`）。 */
 export type ReleaseView = {
 	seq: number,
 	version: string,
@@ -1363,26 +1363,26 @@ export type ReorderSubbanksPayload = {
 	outcome: ReorderSubbanksOutcome,
 };
 
-/**  確認キューの1件（`TR-ALN-26`）。 */
+/**  確認キューの1件（`REQ-2MGP75`）。 */
 export type ReviewItemView = {
 	/**
 	 *  このエントリを指す鍵。確認・編集・録り直しに渡す。
 	 * 
 	 *  **`oto.alias` では指せない。** 多音階は同じ綴りを音高の数だけ持つ
-	 *  （`TR-ALN-22`）。中身を読まずにそのまま返す文字列として扱う。
+	 *  （`REQ-7PAXA8`）。中身を読まずにそのまま返す文字列として扱う。
 	 */
 	key: string,
-	/**  そのエイリアスを録った行。一覧の絞り込みに要る（`DEC-PLT-024`）。 */
+	/**  そのエイリアスを録った行。一覧の絞り込みに要る（`DEC-M2SG2E`）。 */
 	row_id: string,
-	/**  自動推定した5値（`TR-ALN-26` (2)）。エイリアスはこの中にある。 */
+	/**  自動推定した5値（`REQ-2MGP75` (2)）。エイリアスはこの中にある。 */
 	oto: OtoView,
-	/**  低確信度の主因（`TR-ALN-26` (3)）。内訳を持たなければ `null`。 */
+	/**  低確信度の主因（`REQ-2MGP75` (3)）。内訳を持たなければ `null`。 */
 	cause: string | null,
 	confidence: number,
 	/**  `not_estimated` | `auto_confirmed` | `in_queue` | `blocked`。 */
 	state: string,
 	/**
-	 *  固定されている値の名前（`TR-ALN-30`）。
+	 *  固定されている値の名前（`REQ-SPXC84`）。
 	 * 
 	 *  真偽の5つ組で渡さない。 画面が並びを覚えることになり、
 	 *  5値の順序が `oto.ini` と違う（`koeru_align::ini`）ことが二度目の取り違えを呼ぶ。
@@ -1390,19 +1390,19 @@ export type ReviewItemView = {
 	pinned: string[],
 };
 
-/**  確認の進み具合（`TR-ALN-25`, `TR-ALN-28`）。 */
+/**  確認の進み具合（`REQ-585TAP`, `REQ-V30392`）。 */
 export type ReviewSummaryView = {
 	/**  `individual` | `batch` | `suggest_rerecord`。 */
 	mode: string,
 	/**  確認待ちの件数。 */
 	pending: number,
-	/**  検証で止まっている件数（`TR-ALN-20`）。 */
+	/**  検証で止まっている件数（`REQ-JM8TNV`）。 */
 	blocked: number,
 	/**  確認にかかる見積もりの合計（秒）。 */
 	estimated_seconds: number,
-	/**  上限（秒）。`DEC-ALN-003` の合計5分。 */
+	/**  上限（秒）。`DEC-KQJG7M` の合計5分。 */
 	budget_seconds: number,
-	/**  上限を超えているか。超えるまで個別確認をやめられない（`INV-ALN-004`）。 */
+	/**  上限を超えているか。超えるまで個別確認をやめられない（`INV-PA4P17`）。 */
 	exceeds_budget: boolean,
 	/**  切り出しが1つも取れていない行の数。キューには現れないが書き出しは止まる。 */
 	missing: number,
@@ -1412,7 +1412,7 @@ export type ReviewSummaryView = {
 	unestimated: number,
 	/**  いま書き出してよいか。画面はこれを見る（件数から組み立て直さない）。 */
 	may_export: boolean,
-	/**  確認を飛ばせる経路を必ず出す方式か（`TR-ALN-28`）。 */
+	/**  確認を飛ばせる経路を必ず出す方式か（`REQ-V30392`）。 */
 	allows_skipping: boolean,
 	/**  その方式の到達水準。 */
 	reach: string,
@@ -1466,9 +1466,9 @@ export type ReviseSubbankInput = {
 	subbank: string,
 	voiceColor: string | null,
 	clearVoiceColor: boolean | null,
-	/**  収録音階（MIDI）。 付け替えても音声は変えない（`TR-RCL-30`）。 */
+	/**  収録音階（MIDI）。 付け替えても音声は変えない（`REQ-8HS7D5`）。 */
 	tone: number | null,
-	/**  録ってある枠では断る（`TR-RCL-30`）。 */
+	/**  録ってある枠では断る（`REQ-8HS7D5`）。 */
 	preset: string | null,
 };
 
@@ -1511,38 +1511,38 @@ export type RevisionConflict = {
 };
 
 /**
- *  環1本（`DEC-PLT-025`）。五十音の行ごとの被覆。
+ *  環1本（`DEC-ZKQGJ0`）。五十音の行ごとの被覆。
  * 
  *  名前を持たない。 環に要るのは順番と数だけで、行の名前は画面に出す
- *  文字列ではない（`TR-REC-18`）。
+ *  文字列ではない（`REQ-VCSD03`）。
  */
 export type RingView = {
 	covered: number,
 	total: number,
 };
 
-/**  画面へ返す「行と、その行のテイク」（`TR-REC-21`, `TR-RCL-25`）。 */
+/**  画面へ返す「行と、その行のテイク」（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。 */
 export type RowTakesView = {
 	row_id: string,
-	/**  行が属する枠（`DEC-RCL-018`）。 枠の `id` と同じ文字列。 */
+	/**  行が属する枠（`DEC-SN979J`）。 枠の `id` と同じ文字列。 */
 	subbank: string,
 	/**  読み上げる文字列。 */
 	text: string,
 	/**  `unrecorded` / `recorded` / `needs_retake` / `excluded`。 */
 	state: string,
-	/**  この行から取れる音の数。カバレッジは行ではなくこれで数える（`TR-RCL-19`）。 */
+	/**  この行から取れる音の数。カバレッジは行ではなくこれで数える（`REQ-TX88WX`）。 */
 	units: number,
-	/**  世代順。非採用も含む——いつでも採用を戻せる（`TR-REC-21`）。 */
+	/**  世代順。非採用も含む——いつでも採用を戻せる（`REQ-TZ67WK`）。 */
 	takes: TakeSummaryView[],
 	/**  いま採用しているテイクの ID。 */
 	adopted: number | null,
-	/**  その行のモーラ数（`TR-RCL-07`）。境界の区切りの数と一致する。 */
+	/**  その行のモーラ数（`REQ-ZG1CWD`）。境界の区切りの数と一致する。 */
 	moras: number,
 	/**
-	 *  難読音の数（`TR-RCL-07`）。拗音かつ外来音の拍。
+	 *  難読音の数（`REQ-ZG1CWD`）。拗音かつ外来音の拍。
 	 * 
 	 *  スコアの合成値は返さない。 重みに根拠が無いので、
-	 *  絶対値を画面に出さない（`TR-RCL-07` の `RowRisk`）。
+	 *  絶対値を画面に出さない（`REQ-ZG1CWD` の `RowRisk`）。
 	 */
 	risk_hard: number,
 	/**  この行を読むと録れる対象（SDL の `RecordingRow.targets`）。 行を作ったときの並び。 */
@@ -1550,7 +1550,7 @@ export type RowTakesView = {
 };
 
 /**
- *  行を読むと録れる対象の1つ（`RecordingTarget`、`DEC-RCL-017`）。
+ *  行を読むと録れる対象の1つ（`RecordingTarget`、`DEC-TCD2G5`）。
  * 
  *  運ぶのは綴りだけ。 SDL の `RecordingTarget` の他の欄（識別子、音高、形）は、
  *  台帳が対象を構造の鍵で持つようになってから足す。
@@ -1611,7 +1611,7 @@ export type SetSubbankToneRangePayload = {
 	outcome: SetSubbankToneRangeOutcome,
 };
 
-/**  取り込む前の1曲（`TR-RCL-12`）。まだ台帳に無い。 */
+/**  取り込む前の1曲（`REQ-HY9FJS`）。まだ台帳に無い。 */
 export type SongDraftView = {
 	/**
 	 *  ファイル名（と、複数あればトラック名）から採った題の候補。
@@ -1627,14 +1627,14 @@ export type SongDraftView = {
 	high: string | null,
 };
 
-/**  画面へ返す「その曲を歌うための計画」（`TR-RCL-16`, `TR-RCL-17`）。 */
+/**  画面へ返す「その曲を歌うための計画」（`REQ-3C7JZY`, `REQ-WP18MC`）。 */
 export type SongPlanView = {
 	rows: PlanRowView[],
 	/**  これで埋まる音の数。 */
 	covers: number,
 	/**  どの行にも無くて埋まらない音の数。0 でなければ、その作り方では歌えない。 */
 	unreachable: number,
-	/**  読むのに掛かる見積もり（秒、`TR-RCL-09`）。 */
+	/**  読むのに掛かる見積もり（秒、`REQ-859NB4`）。 */
 	seconds: Finite,
 };
 
@@ -1644,19 +1644,19 @@ export type SongRange = {
 	high: Tone,
 };
 
-/**  1曲ぶんの選択（`TR-RCL-12`）。 */
+/**  1曲ぶんの選択（`REQ-HY9FJS`）。 */
 export type SongSelection = {
 	song_id: string,
 	/**  選んだノートの範囲。空なら曲全体。 */
 	ranges: NoteRange[],
 };
 
-/**  画面へ返す曲の状態（`TR-RCL-17`, `TR-RCL-19`, `TR-SYN-20`）。 */
+/**  画面へ返す曲の状態（`REQ-WP18MC`, `REQ-TX88WX`, `REQ-0G4YNG`）。 */
 export type SongView = {
 	/**  バンクの中でこの曲を指す識別子。位置ではなくこれで指す。 */
 	id: string,
 	title: string,
-	/**  `Complete` / `WithFallback` / `Unavailable`（`TR-RCL-19`）。 */
+	/**  `Complete` / `WithFallback` / `Unavailable`（`REQ-TX88WX`）。 */
 	singability: string,
 	/**  「歌える」に含めてよいか。 */
 	singable: boolean,
@@ -1665,33 +1665,33 @@ export type SongView = {
 	/**  必要単位の数。 */
 	required: number,
 	/**
-	 *  あと何項目録れば完全になるか（`TR-SYN-20`）。
+	 *  あと何項目録れば完全になるか（`REQ-0G4YNG`）。
 	 * 
 	 *  エイリアス名の一覧は返さない。 出すのはこの数。
 	 */
 	missing_units: number,
-	/**  あと何行録れば完全になるか（`TR-RCL-16`, `TR-RCL-17`）。 */
+	/**  あと何行録れば完全になるか（`REQ-3C7JZY`, `REQ-WP18MC`）。 */
 	missing_rows: number,
-	/**  その行を録るのに掛かる推定時間（秒、`TR-RCL-09`）。 */
+	/**  その行を録るのに掛かる推定時間（秒、`REQ-859NB4`）。 */
 	seconds: number,
 	/**
-	 *  収録音高から近いか（`TR-SYN-15`）。
+	 *  収録音高から近いか（`REQ-111XHB`）。
 	 * 
 	 *  **偽でも鳴らせる。** 基準の ±7 半音・二乗平均 4 半音に実測の裏付けが
-	 *  無い（`DEC-SYN-012`）ので、押せなくするのではなく、どうなるかを先に言う。
+	 *  無い（`DEC-0578FF`）ので、押せなくするのではなく、どうなるかを先に言う。
 	 */
 	previewable: boolean,
 	/**
-	 *  いま指定されているキー（半音、`TR-SYN-15`）。0 なら書かれた調のまま。
+	 *  いま指定されているキー（半音、`REQ-111XHB`）。0 なら書かれた調のまま。
 	 * 
 	 *  **自動では動かない。** 変わるのは本人が `set_song_transpose` を
-	 *  呼んだときだけ（`DEC-SYN-012`）。
+	 *  呼んだときだけ（`DEC-0578FF`）。
 	 */
 	transpose: number,
-	/**  勧めるキー（半音、`TR-SYN-15`）。当てていない。提示するだけ。 */
+	/**  勧めるキー（半音、`REQ-111XHB`）。当てていない。提示するだけ。 */
 	recommended_transpose: number,
 	/**
-	 *  足すといまのキーのまま届くようになる収録音高（`TR-RCL-22`）。
+	 *  足すといまのキーのまま届くようになる収録音高（`REQ-65MQPB`）。
 	 * 
 	 *  届いているなら `null`。 英語音名で返す——画面に MIDI 番号を出さない。
 	 */
@@ -1702,7 +1702,7 @@ export type SongView = {
 	range: SongRange | null,
 };
 
-/**  画面へ返す残量の見積もり（`TR-REC-41`）。 */
+/**  画面へ返す残量の見積もり（`REQ-GF2NTS`）。 */
 export type SpaceView = {
 	/**  まだ録っていない行の数。 */
 	remaining_rows: number,
@@ -1725,7 +1725,7 @@ export type SpaceView = {
 	available_bytes: number | null,
 };
 
-/**  見えている範囲のスペクトログラム（`TR-PLT-04`）。 */
+/**  見えている範囲のスペクトログラム（`REQ-BV92MN`）。 */
 export type SpectrogramView = {
 	/**  列を並べた強度（0〜255）。 */
 	bins: number[],
@@ -1761,7 +1761,7 @@ export type Subbank = {
 	tone: Tone,
 	toneRange: ToneRange,
 	progress: SubbankProgress,
-	/**  確定したテイクがあれば true。 方式を変えられない（`TR-RCL-30`）。 */
+	/**  確定したテイクがあれば true。 方式を変えられない（`REQ-8HS7D5`）。 */
 	hasTakes: boolean,
 };
 
@@ -1779,7 +1779,7 @@ export type SubbankProgress = {
 	/**  採用テイクのある行。 */
 	recordedRows: number,
 	rows: number,
-	/**  固定の見積もり（`DEC-RCL-013`）。 */
+	/**  固定の見積もり（`DEC-7GMPAZ`）。 */
 	remainingSeconds: number,
 };
 
@@ -1788,30 +1788,30 @@ export type SubbankRemoved = {
 	removedTakes: number,
 };
 
-/**  区画が切り替わった1箇所（`TR-SYN-16`）。 */
+/**  区画が切り替わった1箇所（`REQ-1MVSM3`）。 */
 export type SubbankSwitchView = {
 	/**  切り替わった音符の位置（0 始まり）。 */
 	note_index: number,
-	/**  直前まで使っていた音の高さ。英語音名（`TR-REC-25`）。 */
+	/**  直前まで使っていた音の高さ。英語音名（`REQ-RBX08S`）。 */
 	from: string | null,
 	/**  ここから使う音の高さ。 */
 	to: string | null,
 };
 
-/**  画面へ返す試唱の結果（`TR-SYN-18`）。 */
+/**  画面へ返す試唱の結果（`REQ-0QA00K`）。 */
 export type SungSongView = {
 	title: string,
 	phrases: number,
 	/**
 	 *  鳴らせないので落としたフレーズの数。
 	 * 
-	 *  落とした位置には無音も別音も代替音も挿さない（`TR-SYN-18` (2)）。
+	 *  落とした位置には無音も別音も代替音も挿さない（`REQ-0QA00K` (2)）。
 	 */
 	dropped_phrases: number,
 	/**  鳴らす長さ（ミリ秒）。 */
 	duration_ms: number,
 	/**
-	 *  音の高さの区画が切り替わった位置（`TR-SYN-16`）。
+	 *  音の高さの区画が切り替わった位置（`REQ-1MVSM3`）。
 	 * 
 	 *  原音設定側の確認対象になる箇所。 単音階では常に空。
 	 */
@@ -1826,10 +1826,10 @@ export type TakeSummaryView = {
 	/**  波形のピーク（0.0〜1.0）。解析がまだなら `null`。 */
 	peak: Finite | null,
 	duration_ms: number,
-	/**  取りこぼしで自動的に無効にした（`TR-REC-07`）。 */
+	/**  取りこぼしで自動的に無効にした（`REQ-H70YXC`）。 */
 	invalid: boolean,
 	/**
-	 *  録った時刻（RFC 3339、`DEC-RCL-015`）。
+	 *  録った時刻（RFC 3339、`DEC-7RA3B1`）。
 	 * 
 	 *  **事実だけ。** 何回に跨るか・何日空いたかは集計しない——
 	 *  それは声質の推測材料になる。どう読むかは本人が決める。
@@ -1853,20 +1853,20 @@ export type TakeView = {
 	has_oto: boolean,
 	/**  境界の確信度。 */
 	confidence: number | null,
-	/**  取りこぼしの回数（`TR-REC-07`）。 */
+	/**  取りこぼしの回数（`REQ-H70YXC`）。 */
 	discontinuities: number,
 	/**  取りこぼしたので自動的に無効にした。 同じフレーズがもう一度出てくる。 */
 	invalidated: boolean,
-	/**  押した瞬間より前から何ミリ秒ぶん遡れたか（`TR-REC-19`）。 */
+	/**  押した瞬間より前から何ミリ秒ぶん遡れたか（`REQ-GDEXJ3`）。 */
 	preroll_ms: number,
 	/**  サンプルピーク（dBFS）。無音は `null`。 */
 	peak_dbfs: number | null,
-	/**  発声の前に確保できた無音（ミリ秒、`TR-REC-38`）。 */
+	/**  発声の前に確保できた無音（ミリ秒、`REQ-KME3K6`）。 */
 	leading_margin_ms: number,
-	/**  発声の後に確保できた無音（ミリ秒、`TR-REC-38`）。 */
+	/**  発声の後に確保できた無音（ミリ秒、`REQ-KME3K6`）。 */
 	trailing_margin_ms: number,
 	/**
-	 *  前後 300ms の無音マージンを確保できたか（`TR-REC-38`）。
+	 *  前後 300ms の無音マージンを確保できたか（`REQ-KME3K6`）。
 	 *  足りなくてもテイクは有効。 事実を伝えるだけ。
 	 */
 	has_required_margins: boolean,
@@ -1874,22 +1874,22 @@ export type TakeView = {
 	followup: AppError | null,
 };
 
-/**  音高（`Tone`）。 画面に出すのは `name` で、MIDI 番号は出さない（`TR-REC-25`）。 */
+/**  音高（`Tone`）。 画面に出すのは `name` で、MIDI 番号は出さない（`REQ-RBX08S`）。 */
 export type Tone = {
 	midi: number,
 	name: string,
 };
 
-/**  選べる音高1つ（`TR-REC-25`）。 */
+/**  選べる音高1つ（`REQ-RBX08S`）。 */
 export type ToneOptionView = {
 	midi: number,
 	/**  英語音名。画面に出すのはこちらで、MIDI 番号は出さない。 */
 	name: string,
 };
 
-/**  音高ひとつぶんの消化率（`TR-RCL-26`）。 */
+/**  音高ひとつぶんの消化率（`REQ-M5YW6F`）。 */
 export type ToneProgressView = {
-	/**  英語音名（`TR-REC-25`）。内部は MIDI で、画面に出すのはこちら。 */
+	/**  英語音名（`REQ-RBX08S`）。内部は MIDI で、画面に出すのはこちら。 */
 	tone: string,
 	/**  録り終えた行。 */
 	done: number,
@@ -1897,7 +1897,7 @@ export type ToneProgressView = {
 	total: number,
 };
 
-/**  担当音域（`ToneRange`、`TR-RCL-31`）。 */
+/**  担当音域（`ToneRange`、`REQ-9TS7B7`）。 */
 export type ToneRange = {
 	low: Tone,
 	high: Tone,
@@ -1912,7 +1912,7 @@ export type ToneRangeInput = {
 	high: number,
 };
 
-/**  収録音高の推奨値1件（`TR-RCL-06`）。 */
+/**  収録音高の推奨値1件（`REQ-4RW96S`）。 */
 export type ToneSuggestionView = {
 	label: string,
 	/**  なぜこれを勧めるか。1行。 */
@@ -1929,7 +1929,7 @@ export type UncoveredRange = {
 	high: Tone,
 };
 
-/**  CP932 で書けない箇所（`TR-PKG-17`）。 */
+/**  CP932 で書けない箇所（`REQ-1CK36H`）。 */
 export type UnencodableView = {
 	/**  `voice_name` / `character_field` / `alias` / `readme_section`。 */
 	place: string,
@@ -1963,7 +1963,7 @@ export type VoiceStateView = {
 	covered: number,
 	/**  必要な単位。 */
 	required: number,
-	/**  いま歌える曲の数（`TR-RCL-19`）。 */
+	/**  いま歌える曲の数（`REQ-TX88WX`）。 */
 	singable_songs: number,
 	/**  バンクに入っている曲の数。 */
 	songs_in_bank: number,
@@ -1972,14 +1972,14 @@ export type VoiceStateView = {
 	/**  声の色。1つも録れていなければ `None`——空いた席に色を付けない。 */
 	color: VoiceView | null,
 	/**
-	 *  本人が選んだイメージカラー（`DEC-PLT-065`）。 `None` は選んでいない。
+	 *  本人が選んだイメージカラー（`DEC-DE1SN0`）。 `None` は選んでいない。
 	 *  選んでいれば `color` に勝つ。 一覧でも、開いていない音源の値が載る。
 	 */
 	image_color: ImageColor | null,
 };
 
 /**
- *  声から作った色（`DEC-PLT-027`）。
+ *  声から作った色（`DEC-V1HS9G`）。
  * 
  *  彩度と明度をここで確定させない。 暗い面と明るい面で幅が違うので
  *  （明るい面のほうが sRGB に収まる彩度が狭い）、返すのは 0〜1 の位置だけに

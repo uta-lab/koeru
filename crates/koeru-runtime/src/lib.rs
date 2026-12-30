@@ -1,10 +1,10 @@
-//! KOERU の Application 層（`DEC-PLT-034`）。
+//! KOERU の Application 層（`DEC-PN82FW`）。
 //!
 //! project の単一の書き手（[`ProjectRuntime::writer`]）と、一貫した読み
 //! （[`ProjectRuntime::read`] が返す [`ProjectReadSession`]）を持つ。 永続化・
 //! 回復・単一の書き手・一貫した読みがここの持ち分で、Tauri・GraphQL・callback の
 //! 処理は持たない——それらは `koeru-app`（移行中）と、将来の `koeru-graphql` /
-//! `koeru-desktop` が持つ（`DEC-PLT-034` の crate 表）。
+//! `koeru-desktop` が持つ（`DEC-PN82FW` の crate 表）。
 //!
 //! # T05 のどこにあたるか
 //!
@@ -17,7 +17,7 @@
 //! - [`ProjectRuntime`] — 貸与・単一の書き手・読み手接続のプールを持つ。
 //!   第二の `Studio` にはしない
 //! - [`ProjectReadSession`] — 1つの版に固定した読みで、facet ごとに遅延解決する
-//!   （`DEC-PLT-044`）
+//!   （`DEC-J1GMM7`）
 //!
 //! `koeru-app` の `Studio` は T05b-2 でこれ経由に繋ぎ直した。 開く・移る・閉じるが
 //! 貸与を切り替え、台帳の書き込みはすべて [`ProjectRuntime::writer`] を通る。
@@ -32,13 +32,13 @@
 //! - [`jobs::JobRuntime::publish`] — 結果の受理の線形化点。 台帳へ書くのは
 //!   呼び出し側の `admit` が [`ProjectRuntime::writer`] を取るところだけ
 //!
-//! `workers.rs` の置き換えと `Studio` への接続は T07b-2。 判断は `DEC-PLT-047`。
+//! `workers.rs` の置き換えと `Studio` への接続は T07b-2。 判断は `DEC-BB77KC`。
 //!
 //! # T08 のどこにあたるか
 //!
 //! 曲の取り込み（T08d）は [`importing`]。 [`importing::prepare`] が何も書かずに読み、
 //! [`importing::commit`] が原文と一緒に1回の短い書き手のトランザクションで確定する。
-//! 判断は `DEC-PLT-054`。
+//! 判断は `DEC-BGMMZ0`。
 //!
 //! 書き出しのファイル入出力（T08e-3）は [`exporting`]。 仮の名前に書いて読み戻し、最終名へ移す。
 //! 台帳に記録するまでは確定せず、途中で落ちたら書き出す前に戻る。

@@ -43,7 +43,7 @@ const RootDocument = ({ children }: { children: ReactNode }) => (
 );
 
 /*
- * 画面の入れ替わりの量（`DEC-PLT-032`）。
+ * 画面の入れ替わりの量（`DEC-B8NSBS`）。
  *
  * 160ms は「入れ替わった」と分かる下限側に寄せてある。 延ばすと、押してから画面が
  * 使えるまでが実際に延びる——遷移中の画面は静止画で、押しても反応しない。
@@ -59,7 +59,7 @@ const screenTransition: Transition = { duration: 0.16, ease: [0.25, 0.1, 0.25, 1
  *
  * 名前を固定する。 中身が入れ替わっても同じ名前なら、React は消滅と出現ではなく
  * 1つの領域の変化として扱い、前後を同じ層で重ねて溶かす。名前を外すと層が2つに
- * 割れ、重なっているあいだ地の色が 25% 覗く（実測、`DEC-PLT-032`）。
+ * 割れ、重なっているあいだ地の色が 25% 覗く（実測、`DEC-B8NSBS`）。
  *
  * 入る側は動かせない。 名前を保つと `AnimateView` の区分では update で、そこへ
  * 渡した値は消える側の層にしか当たらない。入る側を動かすには層を割ることになり、
@@ -70,7 +70,7 @@ const screenTransition: Transition = { duration: 0.16, ease: [0.25, 0.1, 0.25, 1
  */
 const Screen = () => {
   /*
-   * 動きを減らす設定なら、遷移を始めない（`TR-PLT-33`）。
+   * 動きを減らす設定なら、遷移を始めない（`REQ-R27PMY`）。
    *
    * CSS では止められない。 `AnimateView` は疑似要素を WAAPI で動かすので、
    * `::view-transition-*` に `animation: none` を当てても効かない。実測した。

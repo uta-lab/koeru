@@ -4,7 +4,7 @@
 //! **第二の `Studio` にしない**（`docs/reports/architecture/03-task-dag.md` の
 //! T05 Architecture contract）。 ここが持つのは貸与・書き手・読み手プールの
 //! 3つだけで、重い DSP・native の待ち・GraphQL / Tauri の処理は持たない
-//! （`DEC-PLT-034` の実行域の表）。
+//! （`DEC-PN82FW` の実行域の表）。
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -35,7 +35,7 @@ pub struct ProjectRuntime {
     lease: ProjectLease,
     /// 開いたときの検証の結果（`koeru_core::capture::verify`）。 台帳には無い
     /// 値なので、書き手が版として持たず、開いた瞬間の不変な値として持ち回す
-    /// （`DEC-PLT-044`。免れない不変の `Arc` は台帳に無いものだけに限ると決めた）。
+    /// （`DEC-J1GMM7`。免れない不変の `Arc` は台帳に無いものだけに限ると決めた）。
     open_report: Arc<capture::Report>,
     writer: Mutex<Ledger>,
     readers: Mutex<Vec<LedgerReader>>,

@@ -9,17 +9,17 @@ type SongDetailProps = {
   /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
   voiceId: string;
   song: SongView;
-  /** その行から録りはじめる。曲から収録へ直接入る（`TR-RCL-17`）。 */
+  /** その行から録りはじめる。曲から収録へ直接入る（`REQ-WP18MC`）。 */
   onRecordFrom: (rowId: string) => void;
 };
 
 /**
- * 選んだ曲の、あと録る行（`TR-RCL-16`、`TR-RCL-17`）。
+ * 選んだ曲の、あと録る行（`REQ-3C7JZY`、`REQ-WP18MC`）。
  *
  * 行はフルリストの部分集合。 詰め直さないので、ここで録った分は
  * そのままフル方式の被覆になる。
  *
- * **曲から、その行の収録へ直接入る**（`DEC-PLT-024` の横移動）。
+ * **曲から、その行の収録へ直接入る**（`DEC-M2SG2E` の横移動）。
  * コレクションを経由せず、別のオブジェクトの詳細へ入る経路。
  */
 export const SongDetail = ({ voiceId, song, onRecordFrom }: SongDetailProps) => {

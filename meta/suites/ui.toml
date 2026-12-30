@@ -1,6 +1,6 @@
 schema = 'test-portfolio'
 
-# UI の試験の登録（`DEC-PLT-039`）。 `package` は ui のディレクトリ、`target` は `bun run` の名前。
+# UI の試験の登録（`DEC-60V7MK`）。 `package` は ui のディレクトリ、`target` は `bun run` の名前。
 # 件数は vitest の要約行（`Tests  207 passed (207)`）から数える（`cargo xtask test-receipt --runner bun`）。
 
 [[suite]]
@@ -11,4 +11,4 @@ package = 'crates/koeru-app/ui'
 target = 'test'
 platforms = ['macos', 'linux']
 min_cases = 200
-contracts = ['TR-PLT-25', 'TR-PLT-29', 'DEC-PLT-022']
+contracts = ['REQ-2G2CY3', 'REQ-E65GR8', 'DEC-0YHGND']

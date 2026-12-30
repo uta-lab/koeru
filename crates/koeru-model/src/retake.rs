@@ -1,4 +1,4 @@
-//! 録り直したテイクへ、固定した値を写す（`REQ-ALN-007`, `DEC-ALN-019`）。
+//! 録り直したテイクへ、固定した値を写す（`OBL-Y26XVS`, `DEC-RQXXA9`）。
 //!
 //! 5値のうち左ブランクだけがファイル先頭からの絶対位置で、残りは左ブランクからの
 //! 相対（[`Oto`]）。 発声が始まる時刻はテイクごとに違うので、固定した左ブランクを
@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use crate::oto::{Boundary, Oto};
 use crate::reclist::Slot;
 
-/// 前の世代で固定していた値（`REQ-ALN-007`）。
+/// 前の世代で固定していた値（`OBL-Y26XVS`）。
 ///
 /// 添字で持たない。 並びを取り違えると、固定した子音部が右ブランクへ写る。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -39,7 +39,7 @@ pub struct Pins {
 
 /// 2つのテイクで、その綴りが乗るモーラの発声の始まり（ミリ秒）。
 ///
-/// 境界を残していないテイク（`TR-ALN-34` より前に推定したもの、揃えられなかったもの）は
+/// 境界を残していないテイク（`REQ-B7E6YV` より前に推定したもの、揃えられなかったもの）は
 /// `None`。
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Onsets {
@@ -70,7 +70,7 @@ pub enum Unanchored {
     PreviousOnsetUnknown,
     /// 新しいテイクの発声の始まりが分からない。
     NextOnsetUnknown,
-    /// 当て直すとファイルの先頭より前を指す。 左ブランクは 0 以上（`TR-ALN-14`）。
+    /// 当て直すとファイルの先頭より前を指す。 左ブランクは 0 以上（`REQ-2QW4Y0`）。
     BeforeFileStart,
 }
 
@@ -95,7 +95,7 @@ pub struct Carried {
     pub anchor: Anchor,
 }
 
-/// 固定した値を新しいテイクへ写す（`DEC-ALN-019`）。
+/// 固定した値を新しいテイクへ写す（`DEC-RQXXA9`）。
 ///
 /// 固定していない値は `fresh`（新しい録音から導いたもの）のまま。
 #[must_use]
@@ -143,9 +143,9 @@ pub fn carry(previous: &Oto, fresh: &Oto, pins: Pins, onsets: Onsets) -> Carried
     }
 }
 
-/// 行の綴りごとに、乗るモーラの発声の始まり（`DEC-ALN-019`）。
+/// 行の綴りごとに、乗るモーラの発声の始まり（`DEC-RQXXA9`）。
 ///
-/// 境界はモーラの CV の綴りで残っている（`TR-ALN-34`）。 同じ CV が行に2度出ると、
+/// 境界はモーラの CV の綴りで残っている（`REQ-B7E6YV`）。 同じ CV が行に2度出ると、
 /// 綴りは先に出たモーラの1つしか残らない（[`crate::reclist::row_entries`] が重ねない）。
 /// そのモーラに乗る綴りは、別のモーラの始まりを借りずに外す——外したものは
 /// 絶対位置のまま写って確認へ戻る。

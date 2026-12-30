@@ -1,0 +1,36 @@
+schema = 'question'
+id = 'Q-S4JC9D'
+title = '波形とスペクトログラムをどこに描くか'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+旧スタックの残骸を外した結果、この枠が空になった。 SkiaSharp を候補に置いていたが
+C# バインディングで、Rust + Tauri（DEC-DYYYE9）では使えない。
+
+REQ-BV92MN は「GUI フレームワークの標準コントロールを組み合わせずに、アプリが所有する
+単一の描画面へ直接描く」と要求している。**原音設定エディタの中核 9 件（REQ-ZA79ED、REQ-GG2KV1、REQ-23WW9C、REQ-NZ6BNG、REQ-WXS4X3、REQ-JMFA7X、REQ-F34AR0、REQ-CEAQ6X、REQ-P8ZAKA）が
+この選択に載る。** ズーム段の切り替え時だけ STFT を再計算し、それ以外はソース矩形の変換で
+再描画する（REQ-NZ6BNG）という要求も、描画面の性質で実現方法が変わる。
+
+メモリ予算とも絡む。 Q-WJT9B0 が「多音階規模のスペクトログラム画像だけで editor の
+常駐上限を使い切る」と指摘しており、ビットマップをどこに持つかがそのまま予算に効く。
+'''
+how_to_close = '3候補（WebView の Canvas 2D / WebGL、tiny-skia、wgpu）から1つ選ぶ。判定条件は (1) REQ-NZ6BNG のソース矩形変換だけの再描画ができるか、(2) REQ-WXS4X3 のドラッグ中フレーム予算に入るか、(3) Q-WJT9B0 のメモリ配分に収まるか、の3点。実測で決める。'
+blocks_profiles = [
+  'PROFILE-M6',
+]
+affects_requirements = [
+  'REQ-BV92MN',
+  'REQ-ZA79ED',
+  'REQ-23WW9C',
+  'REQ-NZ6BNG',
+  'REQ-WXS4X3',
+  'REQ-F34AR0',
+  'REQ-CEAQ6X',
+]
+affects_questions = [
+  'Q-WJT9B0',
+]
+affects_decisions = [
+  'DEC-DYYYE9',
+]

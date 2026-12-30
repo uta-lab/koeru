@@ -13,7 +13,7 @@
 )]
 
 diesel::table! {
-    /// 収録セッション。録音条件のスナップショット（`TR-REC-30`）。
+    /// 収録セッション。録音条件のスナップショット（`REQ-RJ3JMN`）。
     sessions (id) {
         id -> Integer,
         started_at -> Text,
@@ -31,7 +31,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 枠（サブバンク、`DEC-RCL-018`）。 行はちょうど1つの枠に属する。
+    /// 枠（サブバンク、`DEC-SN979J`）。 行はちょうど1つの枠に属する。
     subbanks (id) {
         id -> Integer,
         voice_color -> Nullable<Text>,
@@ -45,7 +45,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 録音リストの行（`TR-RCL-18`）。
+    /// 録音リストの行（`REQ-63528B`）。
     rows (id) {
         id -> Text,
         text -> Text,
@@ -59,7 +59,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 録る順のモード（`TR-SYN-19`）。プロジェクトに1行。
+    /// 録る順のモード（`REQ-H7KYYF`）。プロジェクトに1行。
     recording_order (id) {
         id -> Integer,
         mode -> Text,
@@ -68,10 +68,10 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 行が生むエイリアス（`TR-RCL-18`, `TR-PKG-22`）。
+    /// 行が生むエイリアス（`REQ-63528B`, `REQ-ZR7EKJ`）。
     ///
     /// 単独音では仮名と同じだが、連続音と CVVC では違う。 書き出せる方式は
-    /// エイリアスの被覆で決まる（`TR-PKG-23`）ので、仮名の集合では足りない。
+    /// エイリアスの被覆で決まる（`REQ-D0H2D5`）ので、仮名の集合では足りない。
     row_aliases (row_id, alias) {
         row_id -> Text,
         alias -> Text,
@@ -80,7 +80,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// アライメントが出した境界（`TR-ALN-34`）。
+    /// アライメントが出した境界（`REQ-B7E6YV`）。
     take_boundaries (take_id, alias) {
         take_id -> Integer,
         alias -> Text,
@@ -101,7 +101,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// テイク。世代として積む（`TR-REC-21`）。
+    /// テイク。世代として積む（`REQ-TZ67WK`）。
     takes (id) {
         id -> Integer,
         row_id -> Text,
@@ -111,7 +111,7 @@ diesel::table! {
         recorded_at -> Text,
         invalid -> Integer,
         generation -> Integer,
-        /// マスターの内容の SHA-256（`DEC-PLT-053`）。 まだ計算していなければ NULL。
+        /// マスターの内容の SHA-256（`DEC-TTHX27`）。 まだ計算していなければ NULL。
         master_sha256 -> Nullable<Text>,
         /// 本人が付けた名前。 付けていなければ NULL で、空文字は置かない。
         label -> Nullable<Text>,
@@ -154,7 +154,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 綴りの表の写し（`TR-SYN-36`, `DEC-SYN-013`）。音源ごとに高々1行。
+    /// 綴りの表の写し（`REQ-7JKQW6`, `DEC-99N2X1`）。音源ごとに高々1行。
     presamp_snapshot (id) {
         id -> Integer,
         text -> Text,
@@ -162,7 +162,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 確認キューの進み方（`TR-ALN-25`）。音源ごとに1行。
+    /// 確認キューの進み方（`REQ-585TAP`）。音源ごとに1行。
     review_state (id) {
         id -> Integer,
         mode -> Text,
@@ -172,7 +172,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 推定を作った入力の指紋（`TR-ALN-29`）。
+    /// 推定を作った入力の指紋（`REQ-75FAYQ`）。
     take_fingerprints (take_id) {
         take_id -> Integer,
         audio -> Text,
@@ -184,7 +184,7 @@ diesel::table! {
 
 diesel::table! {
     /// 録音停止時に算出した解析値。書き出しと再開で WAV を再走査しない
-    /// （`TR-PKG-05`, `TR-PKG-42`）。
+    /// （`REQ-BZ2WHV`, `REQ-NM3H6P`）。
     take_analysis (take_id) {
         take_id -> Integer,
         peak -> Double,
@@ -197,7 +197,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 書き出し単位のリリースレコード（`TR-PKG-44`）。不変。
+    /// 書き出し単位のリリースレコード（`REQ-DVG4ZR`）。不変。
     releases (seq) {
         seq -> Integer,
         version -> Text,
@@ -208,13 +208,13 @@ diesel::table! {
         terms_hash -> Text,
         archive_name -> Text,
         released_at -> Text,
-        /// 書き出した配布物（`DEC-PKG-018`）。 消した配布物の番号も残る。
+        /// 書き出した配布物（`DEC-XA52CJ`）。 消した配布物の番号も残る。
         distribution_id -> Integer,
     }
 }
 
 diesel::table! {
-    /// 名前を付けて残す配布物（`DEC-PKG-018`）。
+    /// 名前を付けて残す配布物（`DEC-XA52CJ`）。
     distributions (id) {
         id -> Integer,
         name -> Text,
@@ -226,7 +226,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 配布物が入れる枠と、その配布物の書き出しに限った担当音域（`TR-PKG-59`）。
+    /// 配布物が入れる枠と、その配布物の書き出しに限った担当音域（`REQ-VN9RZ3`）。
     distribution_subbanks (distribution_id, subbank_id) {
         distribution_id -> Integer,
         subbank_id -> Integer,
@@ -236,7 +236,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 書き出した時点の採用テイク（`TR-PKG-61`）。 不変。
+    /// 書き出した時点の採用テイク（`REQ-F0PM6D`）。 不変。
     release_adoptions (release_seq, row_id) {
         release_seq -> Integer,
         row_id -> Text,
@@ -245,7 +245,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// テイクごとの計測値（`TR-REC-16`）と取りこぼし（`TR-REC-07`）。
+    /// テイクごとの計測値（`REQ-XBTGR5`）と取りこぼし（`REQ-H70YXC`）。
     take_metrics (take_id) {
         take_id -> Integer,
         peak_dbfs -> Double,
@@ -258,9 +258,9 @@ diesel::table! {
         discontinuities -> Integer,
         preroll_frames -> Integer,
         guide_offset_frames -> Nullable<BigInt>,
-        /// リングが満杯で捨てたサンプル数（`TR-REC-07`）。
+        /// リングが満杯で捨てたサンプル数（`REQ-H70YXC`）。
         dropped -> Integer,
-        /// レンダの失敗回数（`TR-REC-07`）。
+        /// レンダの失敗回数（`REQ-H70YXC`）。
         render_errors -> Integer,
         /// 欠落の固定長領域に収まらず、件数だけ数えたぶん。
         gaps_overflowed -> Integer,
@@ -268,7 +268,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// テイクごとの欠落の位置（`TR-REC-07` の「欠落の発生数と位置をメタデータに記録する」）。
+    /// テイクごとの欠落の位置（`REQ-H70YXC` の「欠落の発生数と位置をメタデータに記録する」）。
     take_gaps (take_id, ordinal) {
         take_id -> Integer,
         ordinal -> Integer,
@@ -280,7 +280,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 入力レベルの校正（`TR-REC-14`, `TR-REC-15`）。デバイスごとに1つ。
+    /// 入力レベルの校正（`REQ-XT9T78`, `REQ-8MDQTW`）。デバイスごとに1つ。
     calibrations (device_id) {
         device_id -> Text,
         gain -> Nullable<Float>,
@@ -317,7 +317,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 課題曲（`TR-RCL-12`）。曲バンクを持たない。
+    /// 課題曲（`REQ-HY9FJS`）。曲バンクを持たない。
     songs (id) {
         id -> Text,
         title -> Text,
@@ -333,7 +333,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 曲のノート（`TR-RCL-12` (a)(b)）。
+    /// 曲のノート（`REQ-HY9FJS` (a)(b)）。
     song_notes (song_id, ordinal) {
         song_id -> Text,
         ordinal -> Integer,
@@ -345,7 +345,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 録る前の予定（`DEC-REC-010`）。 テイクではない。
+    /// 録る前の予定（`DEC-D5XY1C`）。 テイクではない。
     capture_intents (id) {
         id -> Integer,
         capture_id -> Text,
@@ -360,7 +360,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// テイクを確定した操作の受領証（`DEC-PLT-035`）。
+    /// テイクを確定した操作の受領証（`DEC-NWRM7M`）。
     commit_receipts (operation_id) {
         operation_id -> Text,
         capture_id -> Text,
@@ -370,7 +370,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 取り込んだ曲の原文と受領証（`DEC-PLT-054`）。
+    /// 取り込んだ曲の原文と受領証（`DEC-BGMMZ0`）。
     song_imports (operation_id) {
         operation_id -> Text,
         file_name -> Text,
@@ -381,7 +381,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 1回の取り込みが作った曲（`DEC-PLT-054`）。
+    /// 1回の取り込みが作った曲（`DEC-BGMMZ0`）。
     song_import_songs (operation_id, ordinal) {
         operation_id -> Text,
         ordinal -> Integer,
@@ -390,7 +390,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// ガイドのテンポ（`TR-REC-23`, `DEC-REC-012`）。 音源に1行。 無ければ既定。
+    /// ガイドのテンポ（`REQ-XED0WY`, `DEC-0XVAY6`）。 音源に1行。 無ければ既定。
     guide_settings (id) {
         id -> Integer,
         tempo_bpm -> Integer,
@@ -398,7 +398,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// 本人が選んだイメージカラー（`DEC-PLT-065`）。 音源に1行。 無ければ選んでいない。
+    /// 本人が選んだイメージカラー（`DEC-DE1SN0`）。 音源に1行。 無ければ選んでいない。
     image_color_settings (id) {
         id -> Integer,
         color -> Text,
@@ -406,7 +406,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    /// project の版（`DEC-PLT-043`）。 1行だけで、他の全表への AFTER トリガーが進める。
+    /// project の版（`DEC-N1VRYK`）。 1行だけで、他の全表への AFTER トリガーが進める。
     /// 大小・差分に意味は無い（`meta/specs/application/schema/shared.graphql` の `Revision`）。
     project_revision (id) {
         id -> Integer,

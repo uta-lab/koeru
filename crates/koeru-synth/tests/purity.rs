@@ -1,5 +1,5 @@
 //! `koeru-synth` が計算だけを持ち、旧ドメイン層・DB・ファイルを
-//! 引き込まないことを確かめる（`DEC-PLT-034`）。
+//! 引き込まないことを確かめる（`DEC-PN82FW`）。
 //!
 //! 型では言えない。 `koeru-core` を1行足しても組み立ては通り、SQLite と圧縮と YAML が
 //! 合成器の依存に混ざる。 合成を別プロセスや WASM へ寄せる日に初めて落ちる。
@@ -80,7 +80,7 @@ fn 禁じた_crate_を引かない() {
         .collect();
     assert!(
         bad.is_empty(),
-        "引いてはいけない依存: {bad:?}（`DEC-PLT-034` の crate 表を見る）"
+        "引いてはいけない依存: {bad:?}（`DEC-PN82FW` の crate 表を見る）"
     );
 }
 
@@ -103,7 +103,7 @@ fn 本体のコードがファイルと時計に触らない() {
     assert!(found.is_empty(), "ファイルか時計に触っている: {found:?}");
 }
 
-/// 検査そのものを検査する（`DEC-PLT-039`）。 読み方が壊れると、上の検査は黙って通る。
+/// 検査そのものを検査する（`DEC-60V7MK`）。 読み方が壊れると、上の検査は黙って通る。
 #[test]
 fn 依存とソースの読み方が壊れていない() {
     let manifest = "[package]\nname = \"x\"\n\n[dependencies]\n# 注記\nthiserror.workspace = true\nkoeru-failure = { path = \"../koeru-failure\" }\n\n[dev-dependencies]\nkoeru-audio = { path = \"../koeru-audio\" }\n\n[build-dependencies]\ncc.workspace = true\n";

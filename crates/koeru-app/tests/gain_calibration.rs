@@ -1,4 +1,4 @@
-//! ゲイン校正の実機ハーネス（`TR-REC-14`, `TR-REC-15`）。
+//! ゲイン校正の実機ハーネス（`REQ-XT9T78`, `REQ-8MDQTW`）。
 //!
 //! CoreAudio の入力ボリュームを実際に読み書きできるかを確かめる。
 //! 触ったら必ず元へ戻す。 利用者のマイク設定を変えたままにしない。
@@ -27,7 +27,7 @@ fn 入力ゲインを読み書きして元へ戻す() {
         println!("{:?}: {:?} / ゲイン {now:?}", d.id, control);
 
         if !control.is_usable() {
-            // ソフトウェアのボリュームは校正に使えない（`TR-REC-14`）。
+            // ソフトウェアのボリュームは校正に使えない（`REQ-XT9T78`）。
             // 読めても書かない。
             assert!(
                 mac::write_gain(&d.id, 0.5).is_err(),
@@ -68,7 +68,7 @@ fn 入力ゲインを読み書きして元へ戻す() {
 fn 校正の判定は要件どおりの範囲() {
     use koeru_core::calibration::{Outcome, TARGET_MAX_DBFS, TARGET_MIN_DBFS, step};
 
-    // 範囲の内と外。-12 〜 -6 dBFS（`TR-REC-14`）。
+    // 範囲の内と外。-12 〜 -6 dBFS（`REQ-XT9T78`）。
     assert_eq!(step(-9.0, Some(0.5), 1), Outcome::Settled);
     assert!(matches!(
         step(TARGET_MIN_DBFS - 0.1, Some(0.5), 1),

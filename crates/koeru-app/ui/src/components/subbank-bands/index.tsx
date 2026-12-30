@@ -15,9 +15,9 @@ export type BandSubbank = {
   /** 収録音階（MIDI）。 */
   tone: number;
   method: RecordingMethod;
-  /** 確定したテイクがあるか。 あれば方式を変えられない（`TR-RCL-30`）。 */
+  /** 確定したテイクがあるか。 あれば方式を変えられない（`REQ-8HS7D5`）。 */
   hasTakes: boolean;
-  /** 消すと一緒に消えるテイクの数（`TR-RCL-29`）。 確かめるときに見せ、そのまま Rust へ渡す。 */
+  /** 消すと一緒に消えるテイクの数（`REQ-H6WX9Q`）。 確かめるときに見せ、そのまま Rust へ渡す。 */
   takes: number;
   recordedRows: number;
   rows: number;
@@ -34,7 +34,7 @@ export type Band = {
  * 方式と、それを作るプリセットの識別子。 並びはボードの段（単独音・連続音・CVVC）。
  *
  * 識別子は `koeru_model::preset::builtin` の `id`。 `method_presets` からは引かない
- * ——あちらは所要時間の差が小さいものを畳む（`TR-RCL-11`）ので、3つ揃って返るとは限らない。
+ * ——あちらは所要時間の差が小さいものを畳む（`REQ-2X53XQ`）ので、3つ揃って返るとは限らない。
  */
 const LANE_METHODS: readonly { method: RecordingMethod; preset: string }[] = [
   { method: "SINGLE", preset: "single" },
@@ -68,7 +68,7 @@ const fitView = (view: ToneSpan, whites: number): ToneSpan => {
 /**
  * 鍵盤の置き場に、鍵を縮めずに並ぶ白鍵の数。 測るまでは `null`。
  *
- * 白鍵の幅は 1.5rem（`LaneKeyboard` の `min-w-6`、`TR-PLT-31`）、鍵の間は 1px。
+ * 白鍵の幅は 1.5rem（`LaneKeyboard` の `min-w-6`、`REQ-JCWB6W`）、鍵の間は 1px。
  */
 const useFittingWhites = () => {
   const [whites, setWhites] = useState<number | null>(null);
@@ -288,7 +288,7 @@ export const SubbankBands = ({
 };
 
 /**
- * 鍵盤の脇に立てる、帯をまたぐ送りのボタン。 幅は 24px（`TR-PLT-31`）。
+ * 鍵盤の脇に立てる、帯をまたぐ送りのボタン。 幅は 24px（`REQ-JCWB6W`）。
  * `Button` は高さを `size` が持つので、帯の高さに伸びるこれは使えない。
  */
 const ShiftButton = ({
@@ -414,7 +414,7 @@ const BandCard = ({
                   options={LANE_METHODS.map((m) => ({
                     value: m.method,
                     label: methodName(m.method),
-                    // 録ったあとは変えられない（`TR-RCL-30`）。 同じ帯のほかの段の方式にも寄せない。
+                    // 録ったあとは変えられない（`REQ-8HS7D5`）。 同じ帯のほかの段の方式にも寄せない。
                     disabled:
                       pending ||
                       lane.subbanks.some((s) => s.hasTakes) ||

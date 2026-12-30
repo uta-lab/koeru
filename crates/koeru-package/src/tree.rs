@@ -1,11 +1,11 @@
-//! 音源ルートの組み立て（`TR-PKG-01`, `TR-PKG-08`, `TR-PKG-10`, `TR-PKG-27`）。
+//! 音源ルートの組み立て（`REQ-XNYX3G`, `REQ-AYV660`, `REQ-FZZJ2J`, `REQ-ZB6SK4`）。
 //!
 //! 出るのはファイルの一覧で、ディスクには何も書かない。 包むのは
 //! [`crate::archive`] の仕事で、ここは「何がどの名前でどう入るか」だけを決める。
 //!
 //! # ディレクトリ列挙から名前を作らない
 //!
-//! `TR-PKG-15`。ファイルシステムが返す名前は正規化形が環境で変わる。
+//! `REQ-B5ZJ2X`。ファイルシステムが返す名前は正規化形が環境で変わる。
 //! パスは全て [`crate::bank::VoiceBank`]（内部モデル）から組み立てる。
 
 use std::path::PathBuf;
@@ -23,11 +23,11 @@ use crate::readme;
 /// 配布物に入る1ファイル。
 #[derive(Debug, Clone)]
 pub struct PackagedFile {
-    /// 音源ルートフォルダを基点にした相対パス。区切りは `/`（`TR-PKG-26`）。
+    /// 音源ルートフォルダを基点にした相対パス。区切りは `/`（`REQ-5RFCZX`）。
     pub path: String,
     /// 中身。
     pub content: Content,
-    /// 圧縮方式（`TR-PKG-27`）。
+    /// 圧縮方式（`REQ-ZB6SK4`）。
     pub compression: Compression,
 }
 
@@ -36,20 +36,20 @@ pub struct PackagedFile {
 pub enum Content {
     /// 生成したバイト列（テキスト・BMP・PNG・`.frq`）。
     Bytes(Vec<u8>),
-    /// マスター WAV。包むときに 16 bit へ落とす（`TR-PKG-20`）。
+    /// マスター WAV。包むときに 16 bit へ落とす（`REQ-EN4WFF`）。
     ///
     /// 在り処の名前を持つだけで、開かない。 開いて 16 bit へ落とすのは包む側
     /// （ファイルを持つ層）で、全テイクを一度に載せない。 3時間の収録では数百 MB になる。
     Master(PathBuf),
 }
 
-/// 圧縮方式（`TR-PKG-27`）。 符号化は `koeru-formats` が持つので、再輸出。
+/// 圧縮方式（`REQ-ZB6SK4`）。 符号化は `koeru-formats` が持つので、再輸出。
 pub use koeru_formats::archive::Compression;
 
 /// 組み立てに失敗した理由。
 #[derive(Debug, thiserror::Error)]
 pub enum BuildError {
-    /// 生成する名前が `TR-PKG-16` の条件を満たさない。
+    /// 生成する名前が `REQ-SCB5W6` の条件を満たさない。
     #[error("生成する名前が使えない")]
     Name {
         /// 音源ルートからの相対パス、または区画の名前。
@@ -57,11 +57,11 @@ pub enum BuildError {
         problems: Vec<NameProblem>,
     },
 
-    /// 選んだプロファイルの符号化で書けない文字がある（`TR-PKG-17`）。
+    /// 選んだプロファイルの符号化で書けない文字がある（`REQ-1CK36H`）。
     #[error("この符号化で書けない文字がある")]
     Text(#[from] TextError),
 
-    /// 音源アイコンを作れない（`TR-PKG-07`）。
+    /// 音源アイコンを作れない（`REQ-350GRR`）。
     #[error("音源アイコンを作れない")]
     Icon(#[from] IconError),
 
@@ -94,14 +94,14 @@ impl koeru_failure::Failure for BuildError {
 
 type Result<T> = std::result::Result<T, BuildError>;
 
-/// 音源ルートの中身を組み立てる（`TR-PKG-01`）。
+/// 音源ルートの中身を組み立てる（`REQ-XNYX3G`）。
 ///
 /// 出る順は決まっている。 同じ音源からは同じ並びが出るので、
 /// 2回書き出したときに ZIP のエントリ順が動かない。
 ///
 /// # Errors
 ///
-/// 生成する名前が `TR-PKG-16` を満たさない、選んだ符号化で書けない文字が
+/// 生成する名前が `REQ-SCB5W6` を満たさない、選んだ符号化で書けない文字が
 /// ある、アイコンを変換できない。
 #[tracing::instrument(skip(bank), fields(profile = profile.as_str()))]
 pub fn build(bank: &VoiceBank, profile: Profile) -> Result<Vec<PackagedFile>> {
@@ -132,7 +132,7 @@ pub fn build(bank: &VoiceBank, profile: Profile) -> Result<Vec<PackagedFile>> {
                 });
             }
         }
-        // WAV を含むフォルダごとに oto.ini を1つ（`TR-PKG-01`）。
+        // WAV を含むフォルダごとに oto.ini を1つ（`REQ-XNYX3G`）。
         if !s.samples.is_empty() {
             files.push(PackagedFile {
                 path: format!("{prefix}oto.ini"),
@@ -143,7 +143,7 @@ pub fn build(bank: &VoiceBank, profile: Profile) -> Result<Vec<PackagedFile>> {
     }
 
     let mut root = Vec::new();
-    // 音素体系とエイリアス規則（`TR-RCL-24`）。受け取った側が同じ表で解決する
+    // 音素体系とエイリアス規則（`REQ-VTHXG3`）。受け取った側が同じ表で解決する
     // ための同梱物で、`character.yaml` の `default_phonemizer` がこれを指す。
     root.push(text_file(
         "presamp.ini",
@@ -155,7 +155,7 @@ pub fn build(bank: &VoiceBank, profile: Profile) -> Result<Vec<PackagedFile>> {
         &character::character_txt(&bank.character, icon.is_some()),
         profile,
     )?);
-    // `character.yaml` だけは常に UTF-8（`TR-PKG-12`）。
+    // `character.yaml` だけは常に UTF-8（`REQ-P17Y7Y`）。
     // (a) が CP932 にすると挙げているのは character.txt / oto.ini /
     // prefix.map / readme.txt の4つで、ここは入っていない。読むのは
     // OpenUtau だけで、`text_file_encoding` はこのファイル自身ではなく
@@ -196,7 +196,7 @@ pub fn build(bank: &VoiceBank, profile: Profile) -> Result<Vec<PackagedFile>> {
 
 /// 音源ルート直下に出しうるファイル。
 ///
-/// ここに並んでいないものは出ない。 `$read` を生成しないこと（`TR-PKG-10`）を、
+/// ここに並んでいないものは出ない。 `$read` を生成しないこと（`REQ-FZZJ2J`）を、
 /// 一覧として確かめられるようにしておく。
 pub const ROOT_FILES: [&str; 6] = [
     "character.txt",
@@ -207,7 +207,7 @@ pub const ROOT_FILES: [&str; 6] = [
     PORTRAIT_FILE,
 ];
 
-/// 区画の `oto.ini`（`TR-PKG-08`, `TR-PKG-19`）。
+/// 区画の `oto.ini`（`REQ-AYV660`, `REQ-NG55S8`）。
 ///
 /// `<wav>` 欄は同一フォルダ内のファイル名だけ。 区画の prefix / suffix を
 /// 付けたエイリアスで書く——付けないと、フォルダ間で同名になる。
@@ -238,7 +238,7 @@ fn encoded_file(path: &str, body: &str, enc: TextEncoding) -> Result<PackagedFil
     })
 }
 
-/// 生成する名前を全部見る（`TR-PKG-16`）。
+/// 生成する名前を全部見る（`REQ-SCB5W6`）。
 ///
 /// 区画のフォルダ名と WAV 名だけでなく、配布名（音源ルートフォルダ名）も
 /// 見る。ルート名が使えないと、ZIP のエントリが全部使えない。
@@ -275,7 +275,7 @@ fn check_names(bank: &VoiceBank) -> Result<()> {
     Ok(())
 }
 
-/// readme の同梱物一覧（`TR-PKG-28`）。
+/// readme の同梱物一覧（`REQ-JM685Q`）。
 ///
 /// 1ファイル1行にしない。 102 本の WAV 名を並べても受け手は読まないし、
 /// 名前が変わるたびに readme の差分が 100 行出る。
@@ -387,7 +387,7 @@ mod tests {
         }
     }
 
-    /// `TR-PKG-10` と `TR-PKG-06`。作らないものは一覧に出てこない。
+    /// `REQ-FZZJ2J` と `REQ-WKX48W`。作らないものは一覧に出てこない。
     #[test]
     fn 作らない形式は出ない() {
         let b = bank(vec![subbank(
@@ -404,7 +404,7 @@ mod tests {
         }
     }
 
-    /// `TR-PKG-27`。音は無圧縮、テキストは Deflate。
+    /// `REQ-ZB6SK4`。音は無圧縮、テキストは Deflate。
     #[test]
     fn 圧縮方式を種別で分ける() {
         let b = bank(vec![subbank(
@@ -422,7 +422,7 @@ mod tests {
         }
     }
 
-    /// `TR-PKG-01`。WAV を含むフォルダごとに oto.ini が1つ。
+    /// `REQ-XNYX3G`。WAV を含むフォルダごとに oto.ini が1つ。
     #[test]
     fn 多音階ではフォルダごとに_oto_ini_が出る() {
         let b = bank(vec![
@@ -437,7 +437,7 @@ mod tests {
         assert!(!p.contains(&"oto.ini"), "ルート直下には出さない");
     }
 
-    /// 同梱する `presamp.ini` は、その音源の表（`TR-RCL-24`, `TR-SYN-36`）。
+    /// 同梱する `presamp.ini` は、その音源の表（`REQ-VTHXG3`, `REQ-7JKQW6`）。
     ///
     /// **同梱の既定を書いていた。** 綴りを差し替えた音源では、配る
     /// `presamp.ini` だけが既定のまま出て、同じ配布物の `oto.ini` と
@@ -469,7 +469,7 @@ mod tests {
         assert!(text.contains("^ %CV%"), "{text}");
     }
 
-    /// `TR-PKG-08`。`<wav>` 欄はフォルダ内の相対名だけ。
+    /// `REQ-AYV660`。`<wav>` 欄はフォルダ内の相対名だけ。
     #[test]
     fn oto_ini_の_wav_欄に区切りを入れない() {
         let b = bank(vec![subbank(
@@ -491,7 +491,7 @@ mod tests {
         assert!(!text.contains('/') && !text.contains('\\'));
     }
 
-    /// `TR-PKG-12`。`character.yaml` だけは、どのプロファイルでも UTF-8。
+    /// `REQ-P17Y7Y`。`character.yaml` だけは、どのプロファイルでも UTF-8。
     #[test]
     fn character_yaml_は常に_utf8() {
         let mut b = bank(vec![subbank(
@@ -534,7 +534,7 @@ mod tests {
         }
     }
 
-    /// `TR-PKG-21`。生成する `oto.ini` に `#Charset:` を書かない。
+    /// `REQ-7ZF6WT`。生成する `oto.ini` に `#Charset:` を書かない。
     #[test]
     fn oto_ini_に_charset_行を書かない() {
         let b = bank(vec![subbank(
@@ -555,7 +555,7 @@ mod tests {
         assert!(!text.contains("#Charset:"), "{text}");
     }
 
-    /// `TR-PKG-19`。区画をまたいでエイリアスが衝突しない。
+    /// `REQ-NG55S8`。区画をまたいでエイリアスが衝突しない。
     #[test]
     fn 多音階の_oto_には接頭辞が付く() {
         let b = bank(vec![subbank(
@@ -597,7 +597,7 @@ mod tests {
         );
     }
 
-    /// `TR-PKG-17`。CP932 で書けない名前は、置換せずに止める。
+    /// `REQ-1CK36H`。CP932 で書けない名前は、置換せずに止める。
     #[test]
     fn cp932_で書けない音源名は止まる() {
         let mut b = bank(vec![subbank(

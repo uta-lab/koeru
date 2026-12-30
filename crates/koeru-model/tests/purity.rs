@@ -1,4 +1,4 @@
-//! `koeru-model` が入出力を持ち込まないことを確かめる（`DEC-PLT-034`）。
+//! `koeru-model` が入出力を持ち込まないことを確かめる（`DEC-PN82FW`）。
 //!
 //! 型では言えない。 `std::fs` を1行足しても組み立ては通り、WASM で呼ぶ日（M6）に
 //! 初めて落ちる。 それより前に、依存とソースの両方をここで見る。
@@ -22,7 +22,7 @@ const DEPENDENCIES_ALLOWED: [&str; 5] = [
 ///
 /// 時計も入れる。 同じ入力から同じ判断を返す kernel が現在時刻を読むと、
 /// 編集のドラッグ中の予測（WASM）と確定（native）で答えが割れる。 `Duration` は
-/// 値なので通す（確認に掛かる見込み時間、`TR-ALN-25`）。
+/// 値なので通す（確認に掛かる見込み時間、`REQ-585TAP`）。
 const STD_FORBIDDEN: [&str; 8] = [
     "std::fs",
     "std::io",
@@ -79,7 +79,7 @@ fn 組み立ての手順を持たない() {
     assert!(!crate_dir().join("build.rs").exists());
 }
 
-/// 検査そのものを検査する（`DEC-PLT-039`）。 読み方が壊れると、上の検査は黙って通る。
+/// 検査そのものを検査する（`DEC-60V7MK`）。 読み方が壊れると、上の検査は黙って通る。
 #[test]
 fn 依存とソースの読み方が壊れていない() {
     let manifest = "[package]\nname = \"x\"\n\n[dependencies]\n# 注記\nsha2.workspace = true\nkoeru-failure = { path = \"../koeru-failure\" }\n\n[dev-dependencies]\nzip = \"1\"\n\n[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\n";

@@ -1,18 +1,18 @@
-//! 書き出し前検証（`TR-PKG-49`, `TR-PKG-50`, `TR-PKG-17`, `TR-PKG-51`）。
+//! 書き出し前検証（`REQ-PE3VX3`, `REQ-31YX7E`, `REQ-1CK36H`, `REQ-96JNRE`）。
 //!
-//! 1件でも [`Finding`] が残っていれば書き出さない（`REQ-PKG-104`）。
+//! 1件でも [`Finding`] が残っていれば書き出さない（`OBL-7SQXD3`）。
 //! FSL はこれを「通ったか通らないか」の1つの述語に畳んでいて
 //! （`packaging-export.fsl` の ASSUME-1）、個々の条件はここが持つ。
 //!
 //! # どこを直せばよいかまで返す
 //!
-//! `TR-PKG-51`。ファイルパスと行番号だけを返して終わらない。
+//! `REQ-96JNRE`。ファイルパスと行番号だけを返して終わらない。
 //! [`Finding`] は「どの WAV の、どのエイリアスの、どの値が、どう不正か」を持つ。
 //!
 //! # フルスケール到達はここで数えない
 //!
-//! `TR-PKG-49` が求める関門は、録音時に台帳へ入れた計測値
-//! （`TR-REC-07`、`TR-REC-16`）から出す。 ここで WAV を走査し直すと、
+//! `REQ-PE3VX3` が求める関門は、録音時に台帳へ入れた計測値
+//! （`REQ-H70YXC`、`REQ-XBTGR5`）から出す。 ここで WAV を走査し直すと、
 //! 同じ規則が2箇所に置かれる。止めない関門でもあるので、
 //! 書き出しの可否を決めるこの層には要らない。
 
@@ -26,25 +26,25 @@ use koeru_model::names::{self, AliasProblem};
 use crate::bank::{Sample, Subbank, VoiceBank, decorate};
 use crate::profile::Profile;
 
-/// 検証の結果（`TR-PKG-49`）。
+/// 検証の結果（`REQ-PE3VX3`）。
 #[derive(Debug, Clone, Default)]
 pub struct Report {
     /// これがある間は書き出さない。
     pub findings: Vec<Finding>,
-    /// CP932 で書けない箇所（`TR-PKG-17`）。暗黙置換しないので、
+    /// CP932 で書けない箇所（`REQ-1CK36H`）。暗黙置換しないので、
     /// classic 互換と両対応では書き出しを止める。
     pub unencodable: Vec<Unencodable>,
 }
 
 impl Report {
-    /// 書き出してよいか（`REQ-PKG-104`）。
+    /// 書き出してよいか（`OBL-7SQXD3`）。
     #[must_use]
     pub fn may_export(&self) -> bool {
         self.findings.is_empty() && self.unencodable.is_empty()
     }
 }
 
-/// 見つかった違反1件（`TR-PKG-51`）。
+/// 見つかった違反1件（`REQ-96JNRE`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Finding {
     /// 音源ルートからの相対パス。
@@ -55,12 +55,12 @@ pub struct Finding {
     pub problem: Problem,
 }
 
-/// 違反の種類（`TR-PKG-49`, `TR-PKG-50`）。
+/// 違反の種類（`REQ-PE3VX3`, `REQ-31YX7E`）。
 #[derive(Debug, Clone, PartialEq)]
 pub enum Problem {
-    /// `character.txt` が無い（`TR-PKG-01`）。
+    /// `character.txt` が無い（`REQ-XNYX3G`）。
     CharacterTxtMissing,
-    /// `character.yaml` が無い（`TR-PKG-50`）。
+    /// `character.yaml` が無い（`REQ-31YX7E`）。
     CharacterYamlMissing,
     /// WAV が無い。
     WavMissing,
@@ -68,13 +68,13 @@ pub enum Problem {
     WavUnreadable,
     /// WAV 長が 0 以下。
     EmptyWav,
-    /// マスターが 44100 Hz でない（`TR-REC-02`）。
+    /// マスターが 44100 Hz でない（`REQ-GV2THK`）。
     WrongSampleRate { found: u32 },
     /// KOERU が扱わない形式。モノラルでない、または 16 bit / 32 bit float でない。
     UnsupportedFormat,
     /// oto の行として書けない（`=` や `,` がエイリアスに入っている）。
     MalformedOtoLine,
-    /// oto の5値が範囲外（`TR-EDT-43`）。
+    /// oto の5値が範囲外（`REQ-0SYJPZ`）。
     OtoValue {
         violation: koeru_model::oto::Violation,
     },
@@ -86,27 +86,27 @@ pub enum Problem {
     CutoffNotAfterConsonant,
     /// 右ブランクの位置が WAV 長を越えている。
     CutoffBeyondFile,
-    /// エイリアスが音源全体で重複している（`TR-PKG-19`）。
+    /// エイリアスが音源全体で重複している（`REQ-NG55S8`）。
     DuplicateAlias,
-    /// エイリアスの形が `TR-PKG-18` に反する。
+    /// エイリアスの形が `REQ-P4Q2K4` に反する。
     AliasShape { problem: AliasProblem },
     /// WAV 名が NFC でない。
     NfdName,
-    /// 小文字化すると衝突する WAV 名がある（`TR-PKG-20`）。
+    /// 小文字化すると衝突する WAV 名がある（`REQ-EN4WFF`）。
     CaseCollision,
-    /// 同じパスの素材が2つある（`TR-PKG-26`）。
+    /// 同じパスの素材が2つある（`REQ-5RFCZX`）。
     DuplicatePath,
-    /// 同じフォルダを2つの区画が使っている（`TR-PKG-01`, `TR-PKG-04`）。
+    /// 同じフォルダを2つの区画が使っている（`REQ-XNYX3G`, `REQ-49912V`）。
     DuplicateFolder,
-    /// `oto.ini` の参照と実ファイル名の大小が違う（`TR-PKG-20`）。
+    /// `oto.ini` の参照と実ファイル名の大小が違う（`REQ-EN4WFF`）。
     CaseMismatch,
-    /// `.frq` のフレーム数が WAV の長さを覆っていない（`TR-PKG-49`）。
+    /// `.frq` のフレーム数が WAV の長さを覆っていない（`REQ-PE3VX3`）。
     FrqTooShort { frames: u32, needed: u32 },
     /// `.frq` の書式が壊れている。
     FrqMalformed,
-    /// `.frq` に負または非数の F0 がある。無声は 0（`TR-PKG-49`）。
+    /// `.frq` に負または非数の F0 がある。無声は 0（`REQ-PE3VX3`）。
     FrqUnvoicedNotZero,
-    /// 周波数表が無い（`TR-PKG-05`）。同梱すると readme に書いてある。
+    /// 周波数表が無い（`REQ-BZ2WHV`）。同梱すると readme に書いてある。
     FrqMissing,
 }
 
@@ -143,18 +143,18 @@ impl Problem {
     }
 }
 
-/// CP932 で書けない箇所（`TR-PKG-17`）。
+/// CP932 で書けない箇所（`REQ-1CK36H`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Unencodable {
     /// どこに出ている文字か。
     pub place: Place,
     /// 書けなかった文字。重複は取り除いてある。
     pub chars: Vec<char>,
-    /// 代替案。無ければ本人が決める（`TR-PKG-17`）。
+    /// 代替案。無ければ本人が決める（`REQ-1CK36H`）。
     pub suggestion: Option<String>,
 }
 
-/// 書けない文字が出ている場所（`TR-PKG-51`）。
+/// 書けない文字が出ている場所（`REQ-96JNRE`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
     /// `character.txt` の `name=`。
@@ -165,11 +165,11 @@ pub enum Place {
     Alias { file: String, alias: String },
     /// `readme.txt` のその節。
     ReadmeSection { title: &'static str },
-    /// 同梱する `presamp.ini`（`TR-RCL-24`）。 差し替えた表（`TR-SYN-36`）から来る。
+    /// 同梱する `presamp.ini`（`REQ-VTHXG3`）。 差し替えた表（`REQ-7JKQW6`）から来る。
     Presamp,
 }
 
-/// マスター WAV1本について、呼び出し側が先に調べておく事実（`TR-PKG-49`）。
+/// マスター WAV1本について、呼び出し側が先に調べておく事実（`REQ-PE3VX3`）。
 ///
 /// 検証が要るのはヘッダの3つ（形式・レート・サンプル数）だけで、サンプルの値は見ない。
 /// ファイルを開くのは呼び出し側で、ここは開かない。 全テイクを読み直すと、画面の
@@ -228,7 +228,7 @@ pub fn collect_facts(bank: &VoiceBank, mut probe: impl FnMut(&Path) -> MasterFac
     facts
 }
 
-/// 書き出し前に全件検査する（`TR-PKG-49`）。
+/// 書き出し前に全件検査する（`REQ-PE3VX3`）。
 ///
 /// 素材の事実（`facts`）を見る。 台帳の値だけを見ると、素材が消えている・
 /// レートが違うといった、書き出したあとにしか分からない壊れ方を通す。
@@ -236,7 +236,7 @@ pub fn collect_facts(bank: &VoiceBank, mut probe: impl FnMut(&Path) -> MasterFac
 pub fn validate(bank: &VoiceBank, profile: Profile, facts: &MasterFacts) -> Report {
     let mut report = Report::default();
 
-    // `character.txt` と `character.yaml` は必ず生成する（`TR-PKG-01`, `TR-PKG-50`）。
+    // `character.txt` と `character.yaml` は必ず生成する（`REQ-XNYX3G`, `REQ-31YX7E`）。
     // 生成側の不具合でしか起きないが、検証項目として持つ——
     // 「作ったはずのものが入っていない」を、受け手より先に見つける。
     if bank.character.name.trim().is_empty() {
@@ -267,7 +267,7 @@ pub fn validate(bank: &VoiceBank, profile: Profile, facts: &MasterFacts) -> Repo
     report
 }
 
-/// 音源全体にかかる検査（`TR-PKG-19`, `TR-PKG-20`, `TR-PKG-18`）。
+/// 音源全体にかかる検査（`REQ-NG55S8`, `REQ-EN4WFF`, `REQ-P4Q2K4`）。
 fn check_names_and_aliases(bank: &VoiceBank, report: &mut Report) {
     // エイリアスの全体重複。 区画ごとに見ると、フォルダをまたいだ衝突を見逃す。
     let mut seen: BTreeMap<String, ()> = BTreeMap::new();
@@ -302,7 +302,7 @@ fn check_names_and_aliases(bank: &VoiceBank, report: &mut Report) {
         }
     }
 
-    // 区画のフォルダが重なっていないか（`TR-PKG-01`）。
+    // 区画のフォルダが重なっていないか（`REQ-XNYX3G`）。
     //
     // 重なると、`oto.ini` が同じ場所に2つ出る。 ZIP は同名のエントリを
     // 許すので包むところは通り、**展開した側でどちらか片方だけが残る。**
@@ -359,7 +359,7 @@ fn check_names_and_aliases(bank: &VoiceBank, report: &mut Report) {
                     problem: Problem::NfdName,
                 });
             }
-            // `oto.ini` の `<wav>` 欄は実ファイル名と完全一致（`TR-PKG-20`）。
+            // `oto.ini` の `<wav>` 欄は実ファイル名と完全一致（`REQ-EN4WFF`）。
             for e in &m.entries {
                 if e.file != m.file {
                     report.findings.push(Finding {
@@ -373,7 +373,7 @@ fn check_names_and_aliases(bank: &VoiceBank, report: &mut Report) {
     }
 }
 
-/// 素材1本の検査（`TR-PKG-49`）。
+/// 素材1本の検査（`REQ-PE3VX3`）。
 fn check_sample(s: &Subbank, m: &Sample, fact: MasterFact, report: &mut Report) {
     let path = format!("{}{}", s.path_prefix(), m.file);
     let mut push = |problem: Problem, alias: Option<String>| {
@@ -404,7 +404,7 @@ fn check_sample(s: &Subbank, m: &Sample, fact: MasterFact, report: &mut Report) 
         return;
     }
     // **44100 でないマスターを通さない。** 書き出しはレートを変換せずヘッダに 44100 と
-    // 書くので、通すと 44100 と名乗る別のレートの音が配られる（`TR-REC-02`）。
+    // 書くので、通すと 44100 と名乗る別のレートの音が配られる（`REQ-GV2THK`）。
     if rate_hz != koeru_formats::wav::DISTRIBUTION_RATE_HZ {
         push(Problem::WrongSampleRate { found: rate_hz }, None);
     }
@@ -442,14 +442,14 @@ fn check_sample(s: &Subbank, m: &Sample, fact: MasterFact, report: &mut Report) 
                 push(problem, None);
             }
         }
-        // 同梱すると readme に書いてある（`TR-PKG-06`）。 無いまま出すと、
-        // 説明書だけが嘘になる。録音時に作ると決めてあるので（`TR-PKG-05`）、
+        // 同梱すると readme に書いてある（`REQ-WKX48W`）。 無いまま出すと、
+        // 説明書だけが嘘になる。録音時に作ると決めてあるので（`REQ-BZ2WHV`）、
         // 無いのは作り損ねたということ。
         None => push(Problem::FrqMissing, None),
     }
 }
 
-/// `.frq` の2項目（`TR-PKG-49`）。
+/// `.frq` の2項目（`REQ-PE3VX3`）。
 ///
 /// 書式は `koeru_formats::frq` が持つ。ここで読むのは検証に要る3つだけ
 /// ——フレーム数、hop、f0 の値。
@@ -492,7 +492,7 @@ fn check_frq(bytes: &[u8], wav_frames: usize) -> Vec<Problem> {
     out
 }
 
-/// CP932 で書けない箇所を全件挙げる（`TR-PKG-17`）。
+/// CP932 で書けない箇所を全件挙げる（`REQ-1CK36H`）。
 fn unencodable_places(bank: &VoiceBank) -> Vec<Unencodable> {
     let mut out = Vec::new();
     let mut add = |place: Place, s: &str| {
@@ -552,7 +552,7 @@ fn unencodable_places(bank: &VoiceBank) -> Vec<Unencodable> {
 
     // 同梱する `presamp.ini` も CP932 で書く（`tree::build`）。 書くものそのものを見る。
     //
-    // **見ていなかった。** 差し替えた表（`TR-SYN-36`）に CP932 で書けない字が
+    // **見ていなかった。** 差し替えた表（`REQ-7JKQW6`）に CP932 で書けない字が
     // あると——使っていない節のテンプレートでも——組み立てが落ちる。ここで
     // 拾わないと検査は通り、書き出しの的は押せるのに、押すと必ず失敗した。
     add(
@@ -619,7 +619,7 @@ mod tests {
         }
     }
 
-    /// 1秒の WAV に見合う周波数表。 無いと違反になる（`TR-PKG-05`）。
+    /// 1秒の WAV に見合う周波数表。 無いと違反になる（`REQ-BZ2WHV`）。
     fn frq_for(ms: u32) -> Vec<u8> {
         let frames = (44_100_usize * ms as usize / 1000).div_ceil(256);
         frq_bytes(frames, &vec![220.0; frames])
@@ -828,7 +828,7 @@ mod tests {
         assert!(k.contains(&"package.oto_value"), "{k:?}");
     }
 
-    /// `TR-PKG-19`。区画をまたいだ重複も見つける。
+    /// `REQ-NG55S8`。区画をまたいだ重複も見つける。
     #[test]
     fn エイリアスの全体重複を見つける() {
         let d = tmp("dup");
@@ -910,7 +910,7 @@ mod tests {
         assert!(k.contains(&"package.cutoff_not_after_consonant"));
     }
 
-    /// `TR-PKG-05`。周波数表が無いまま出さない。readme が同梱すると書いている。
+    /// `REQ-BZ2WHV`。周波数表が無いまま出さない。readme が同梱すると書いている。
     #[test]
     fn 周波数表が無ければ止まる() {
         let d = tmp("nofrq");
@@ -921,7 +921,7 @@ mod tests {
         assert_eq!(kinds(&validate(&b, Profile::Both)), ["package.frq_missing"]);
     }
 
-    /// `TR-PKG-01`。区画のフォルダが重なると、`oto.ini` が同じ場所に2つ出る。
+    /// `REQ-XNYX3G`。区画のフォルダが重なると、`oto.ini` が同じ場所に2つ出る。
     #[test]
     fn 同じフォルダの区画を止める() {
         let d = tmp("dupfolder");
@@ -949,7 +949,7 @@ mod tests {
         assert!(k.contains(&"package.duplicate_folder"), "{k:?}");
     }
 
-    /// 区画をまたいで同じパスが出たら止める（`TR-PKG-26`）。
+    /// 区画をまたいで同じパスが出たら止める（`REQ-5RFCZX`）。
     ///
     /// ZIP は同名のエントリを許すので、包むところでは気づけない。
     #[test]
@@ -965,7 +965,7 @@ mod tests {
         assert!(k.contains(&"package.duplicate_path"), "{k:?}");
     }
 
-    /// `TR-PKG-17`。置換せずに、どこが書けないかを全件返す。
+    /// `REQ-1CK36H`。置換せずに、どこが書けないかを全件返す。
     #[test]
     fn cp932_で書けない箇所を全件挙げる() {
         let d = tmp("cp932");
@@ -993,7 +993,7 @@ mod tests {
         assert!(validate(&b, Profile::OpenUtau).may_export());
     }
 
-    /// 同梱する `presamp.ini` も CP932 で書けるかを見る（`TR-PKG-17`, `TR-SYN-36`）。
+    /// 同梱する `presamp.ini` も CP932 で書けるかを見る（`REQ-1CK36H`, `REQ-7JKQW6`）。
     ///
     /// **見ていなかった。** 差し替えた表の、使っていない節に書けない字があるだけで
     /// 組み立てが落ちるのに、検査は通り、書き出しの的が押せてしまっていた。

@@ -1,12 +1,12 @@
 //! テイクの解析を「入力を集める／計算する／受理して書く」の3段に分けたときの、真ん中の段。
 //!
 //! 計算は [`Studio`](crate::studio::Studio) も台帳の書き手も引数に取らない
-//! （`DEC-PLT-034`。計算の域は台帳へ書く権限を持たない）。 読むものは
+//! （`DEC-PN82FW`。計算の域は台帳へ書く権限を持たない）。 読むものは
 //! [`TakeAnalysisInput`] が所有した値で持ち、置くものは [`TakeAnalysisOutput`] が
 //! 置く順に並べて返す。 台帳とファイルへ置くのは `Studio::admit_take_analysis` だけ。
 //!
-//! 計算は `JobRuntime` の作業スレッドで走る（`DEC-PLT-047`、T07b-2）。 計算の中身も、
-//! 置く順序も以前と同じ（`TR-ALN-29`）。 増えたのは、区切りで取消の合図を見る点だけ
+//! 計算は `JobRuntime` の作業スレッドで走る（`DEC-BB77KC`、T07b-2）。 計算の中身も、
+//! 置く順序も以前と同じ（`REQ-75FAYQ`）。 増えたのは、区切りで取消の合図を見る点だけ
 //! ——F0 推定の前後と、アライメントの前後。 合図を見る関数は呼び出し側から受け取り
 //! （[`Checkpoint`]）、`JobRuntime` の型はここへ持ち込まない。
 //!
@@ -57,9 +57,9 @@ use crate::align::Chosen;
 use crate::capture_lease::{TakeGap, TakeGapKind};
 use crate::error::AppError;
 
-/// 解析の期限（投入から）。 過ぎたら失敗にし、自動でやり直さない（`DEC-PLT-047`）。
+/// 解析の期限（投入から）。 過ぎたら失敗にし、自動でやり直さない（`DEC-BB77KC`）。
 ///
-/// **仮の値で、根拠が無い**（`Q-PLT-006`）。 以前は期限が無かった。 短すぎれば、
+/// **仮の値で、根拠が無い**（`Q-6JSSKP`）。 以前は期限が無かった。 短すぎれば、
 /// 正当な解析を失敗にする。 長ければ、固まったエンジンを見つけるのが遅れる。
 /// 待ちの時間も含むので、長い解析の後ろに並んだものも同じ期限で数える。
 pub(crate) const ANALYSIS_DEADLINE: Duration = Duration::from_secs(5 * 60);
@@ -90,7 +90,7 @@ impl From<AppError> for Stop {
     }
 }
 
-/// 並べた文字列の指紋（`DEC-PLT-053`）。 中身は記録へ流さず、同じ値かどうかだけが言える。
+/// 並べた文字列の指紋（`DEC-TTHX27`）。 中身は記録へ流さず、同じ値かどうかだけが言える。
 ///
 /// 内容の SHA-256 で、`domain` が用途を分ける。 並べ方は `koeru_model::fingerprint::Canonical`
 /// が決めており、版や起動で値が変わらない。 **以前は `DefaultHasher` で、同じプロセスの中でしか
@@ -111,7 +111,7 @@ fn stamp_of<T>(read: &Result<T, AppError>, fingerprint: impl FnOnce(&T) -> Strin
     }
 }
 
-/// 読みの最初の音素。集団の鍵にする（`TR-ALN-12` (b)）。
+/// 読みの最初の音素。集団の鍵にする（`REQ-V4H976` (b)）。
 ///
 /// 音素へ写せない読みは `None`。 推測で既定の音素を当てない——
 /// 別の音素の集団に混ざると、その集団の中央値まで動く。
@@ -121,7 +121,7 @@ pub(crate) fn first_phoneme(reading: &str) -> Option<Phoneme> {
         .and_then(|p| p.first().copied())
 }
 
-/// 読みの最後の音素。母音長の集団の鍵にする（`TR-ALN-12` (b)）。
+/// 読みの最後の音素。母音長の集団の鍵にする（`REQ-V4H976` (b)）。
 ///
 /// 母音の長さは母音で決まる。 子音で束ねると、あ段とう段が同じ集団に入る。
 pub(crate) fn last_phoneme(reading: &str) -> Option<Phoneme> {
@@ -130,7 +130,7 @@ pub(crate) fn last_phoneme(reading: &str) -> Option<Phoneme> {
         .and_then(|p| p.last().copied())
 }
 
-/// 話者内一貫性（`TR-ALN-12`）の集団を引く読み。 CV の枠だけ返す。
+/// 話者内一貫性（`REQ-V4H976`）の集団を引く読み。 CV の枠だけ返す。
 ///
 /// 集団の鍵は音素で、音素は仮名から引く（`phoneme::phonemes_for` は仮名の辞書）。
 /// **綴りを渡していた。** `a か` も `- か` も `a k` も辞書に無いので、
@@ -147,7 +147,7 @@ pub(crate) fn consistency_reading(slot: Slot, line: &[Unit]) -> Option<&'static 
     }
 }
 
-/// 音素ごとに集めた測度の集団（`TR-ALN-12`）。
+/// 音素ごとに集めた測度の集団（`REQ-V4H976`）。
 ///
 /// 条文が挙げるのは「先行発声位置・子音長・母音長」。 oto からそれぞれを引く。
 ///
@@ -158,12 +158,12 @@ pub(crate) fn consistency_reading(slot: Slot, line: &[Unit]) -> Option<&'static 
 /// **子音長は先行発声位置の定数ずらしになる**（`derive_cv`: 子音長 =
 /// 先行発声 − 前余白マージン）。同じプリセットの中では中央値からの距離が
 /// 一致するので、別に測っても新しいことは言わない。それでも並べているのは、
-/// プリセットが混ざったプロジェクト（`TR-ALN-23` の編集）でずれるため。
+/// プリセットが混ざったプロジェクト（`REQ-FRFKX4` の編集）でずれるため。
 #[derive(Debug, Default)]
 pub(crate) struct Populations {
     /// (収録音高, 先頭音素) → 先行発声位置と子音長。
     ///
-    /// **音階を鍵に含める**（`TR-ALN-22` の「集団統計は音階内に閉じる」）。
+    /// **音階を鍵に含める**（`REQ-7PAXA8` の「集団統計は音階内に閉じる」）。
     /// 高音階と低音階では発声が変わるので、混ぜると全部が外れ値になる。
     /// `consistency::Population` は初めから音階を持っていたが、
     /// ここの集計が音素だけで畳んでいた。**踏んだ。**
@@ -194,15 +194,15 @@ impl Populations {
     }
 }
 
-/// 集団から見た、その推定の素直さ（`TR-ALN-12`）。
+/// 集団から見た、その推定の素直さ（`REQ-V4H976`）。
 ///
 /// 1.0 が「集団の真ん中」、0.0 が「大きく外れている」。
 /// 集団が集まっていなければ 1.0——序盤のテイクを外れ値にしない
-/// （`TR-ALN-10` notes）。
+/// （`REQ-D55Z2F` notes）。
 ///
 /// **3つの測度のうち、いちばん外れているものが決める。** どれか1つでも
 /// 集団から外れていれば見てほしいので、平均では薄まる。
-/// `tone` はそのテイクの収録音高（`TR-ALN-22`）。 集団は音階内に閉じる。
+/// `tone` はそのテイクの収録音高（`REQ-7PAXA8`）。 集団は音階内に閉じる。
 fn prior_of(pops: &Populations, tone: i32, reading: &str, o: &Oto, len_ms: f64) -> f64 {
     let score = |measure, value: f64, population: &[f64]| {
         consistency::deviation(measure, value, population).map_or(1.0, |d| d.prior_score())
@@ -227,11 +227,11 @@ fn prior_of(pops: &Populations, tone: i32, reading: &str, o: &Oto, len_ms: f64) 
 /// この音源の作り方と、綴りの表。 行を問わない。
 #[derive(Debug)]
 pub(crate) struct Setup {
-    /// 作り方（`TR-RCL-01`）。 原音設定の規約がこれで決まる。
+    /// 作り方（`REQ-QSVF0D`）。 原音設定の規約がこれで決まる。
     pub method: Method,
     /// 音素インベントリのセット。 行の単位を引くのに要る。
     pub set: UnitSet,
-    /// 綴りの表（`TR-SYN-36`）。 録音リストを入れたときと同じものを引く。
+    /// 綴りの表（`REQ-7JKQW6`）。 録音リストを入れたときと同じものを引く。
     pub rules: Rules,
 }
 
@@ -246,11 +246,11 @@ pub(crate) struct RowReads {
     /// 行の収録単位。 綴りを作るのに子音と母音クラスが要る。 並びは読み上げ順
     /// （`Ledger::row_units_of`）。
     pub line: Result<Vec<Unit>, AppError>,
-    /// 集団は行の中で変わらない。1度だけ作る（`TR-ALN-12`）。
+    /// 集団は行の中で変わらない。1度だけ作る（`REQ-V4H976`）。
     pub populations: Result<Populations, AppError>,
-    /// その行の収録音高。 集団は音階内に閉じる（`TR-ALN-22`）。
+    /// その行の収録音高。 集団は音階内に閉じる（`REQ-7PAXA8`）。
     pub tone: Result<i32, AppError>,
-    /// 5値を置くのは、この行が持ち主の綴りだけ（`TR-ALN-22`, `DEC-RCL-016`）。
+    /// 5値を置くのは、この行が持ち主の綴りだけ（`REQ-7PAXA8`, `DEC-V4M7BS`）。
     pub owned: Result<BTreeSet<String>, AppError>,
 }
 
@@ -266,7 +266,7 @@ impl RowReads {
     /// 確信度の成分 (3) にしか効かない。 変わっても、置く値の正しさ（持ち主の綴り・
     /// 境界・oto の組）は崩れない。 載せると、無関係なテイクの確定のたびに結果を捨てる。
     /// 持ち主（`owned`）は載せる——先に録った行が取れば、同じ綴りを二重に置く
-    /// （`DEC-RCL-016`）。
+    /// （`DEC-V4M7BS`）。
     fn stamp(&self, based: BasedOn) -> BasedOn {
         based
             .with(
@@ -349,12 +349,12 @@ pub(crate) fn re_estimate_based_on(take_id: i32, wav: &str, row: &RowReads) -> B
 /// テイクの派生物を作るのに要る、確定のときに分かっていたこと。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TakeFacts {
-    /// 取りこぼし・不連続・レンダの失敗の数（`TR-REC-07`）。
+    /// 取りこぼし・不連続・レンダの失敗の数（`REQ-H70YXC`）。
     pub counts: TakeGapCounts,
     /// 記録できた欠落の位置。 テイクの先頭からのマスター標本位置。
     pub gaps: Vec<TakeGap>,
     pub guide_offset: Option<i64>,
-    /// 押した瞬間より前から遡れたフレーム数（`TR-REC-19`）。
+    /// 押した瞬間より前から遡れたフレーム数（`REQ-GDEXJ3`）。
     pub preroll_frames: usize,
     pub duration_ms: f64,
 }
@@ -372,7 +372,7 @@ pub(crate) struct TakeAnalysisInput {
     /// マスターの標本。 **`Arc<Vec<f32>>` で持つ。** `Arc<[f32]>::from` は複写する。
     pub samples: Arc<Vec<f32>>,
     pub rate: u32,
-    /// F0 の条件（`TR-SYN-22`）。 音域を集めた数から決める。
+    /// F0 の条件（`REQ-KVA8A7`）。 音域を集めた数から決める。
     pub f0_purpose: f0::Purpose,
     pub f0_floor: Option<f64>,
     pub facts: TakeFacts,
@@ -394,14 +394,14 @@ impl TakeAnalysisInput {
     }
 }
 
-/// 計測値（`TR-REC-16`）と、欠落の記録（`TR-REC-07`）。
+/// 計測値（`REQ-XBTGR5`）と、欠落の記録（`REQ-H70YXC`）。
 #[derive(Debug)]
 pub(crate) struct Measured {
     pub metrics: TakeMetrics,
     pub counts: TakeGapCounts,
     pub preroll_frames: usize,
     pub guide_offset: Option<i64>,
-    /// 欠落の位置（`TR-REC-07` の「欠落の発生数と位置をメタデータに記録する」）。
+    /// 欠落の位置（`REQ-H70YXC` の「欠落の発生数と位置をメタデータに記録する」）。
     pub gaps: Vec<GapRecord>,
 }
 
@@ -412,9 +412,9 @@ pub(crate) struct EntryRow {
     pub oto: Oto,
     /// 合成スコア。
     pub score: f64,
-    /// 成分も残す（`TR-ALN-24`）。 合成からは作り直せない。
+    /// 成分も残す（`REQ-K17FQ5`）。 合成からは作り直せない。
     pub parts: ConfidenceParts,
-    /// 無声破裂音の分岐が閉鎖で確かめられなかった（`TR-ALN-16`, `DEC-ALN-018`）。
+    /// 無声破裂音の分岐が閉鎖で確かめられなかった（`REQ-6J5W2S`, `DEC-TBV1Q1`）。
     pub mismatch: bool,
 }
 
@@ -422,7 +422,7 @@ pub(crate) struct EntryRow {
 #[derive(Debug)]
 pub(crate) struct Entries {
     pub rows: Vec<EntryRow>,
-    /// 何で推定したかを残す（`TR-ALN-29`）。 モデルが変わったときに、黙って作り直さない
+    /// 何で推定したかを残す（`REQ-75FAYQ`）。 モデルが変わったときに、黙って作り直さない
     /// ための鍵。
     pub fingerprint: FingerprintRow,
     /// 画面へ返す、先頭の oto と確信度。 テイク全体の確信度は先頭モーラのものを出す。
@@ -432,7 +432,7 @@ pub(crate) struct Entries {
 /// 置く工程。 [`TakeAnalysisOutput::steps`] に置く順に並ぶ。
 #[derive(Debug)]
 pub(crate) enum Step {
-    /// 解析値と `.frq`（`TR-PKG-05`）。 `.frq` は素材ファイル全体を渡す（`DEC-SYN-008`）。
+    /// 解析値と `.frq`（`REQ-BZ2WHV`）。 `.frq` は素材ファイル全体を渡す（`DEC-5RXFBS`）。
     Analysis,
     /// アライナが揃えられなかった。 台帳には何も置かず、理由だけを記録する。
     ///
@@ -440,11 +440,11 @@ pub(crate) enum Step {
     /// code で残す。
     AlignmentFailed(AppError),
     Measured(Box<Measured>),
-    /// 境界（`TR-ALN-34`）。 5値は境界と規約プリセットから導く派生物なので、
+    /// 境界（`REQ-B7E6YV`）。 5値は境界と規約プリセットから導く派生物なので、
     /// 境界さえあれば規約を変えても作り直せる。
     Boundaries(Vec<(String, Boundary)>),
     Entries(Box<Entries>),
-    /// 確認キューへ入れる（`REQ-ALN-002`）。
+    /// 確認キューへ入れる（`OBL-SC0NM9`）。
     Enqueue,
 }
 
@@ -480,10 +480,10 @@ pub(crate) fn analyze_take(
 
     // ## 解析。録音停止時に確定させて、以後 WAV を読み直さない
     let f64s: Vec<f64> = input.samples.iter().map(|s| f64::from(*s)).collect();
-    // 試唱のために走らせる解析を、そのまま .frq へ回す（`TR-PKG-05`）。
+    // 試唱のために走らせる解析を、そのまま .frq へ回す（`REQ-BZ2WHV`）。
     // 書き出しのために推定し直さない。
     //
-    // 二段構え（`TR-SYN-22`）。最初の数テイクは DIO+StoneMask で即座に確定し、
+    // 二段構え（`REQ-KVA8A7`）。最初の数テイクは DIO+StoneMask で即座に確定し、
     // 話者音域が判明したら Harvest で引き直す。
     // `.frq` が要求するのは F0 と平均振幅だけなので、初期テイクの試唱には
     // DIO の精度で足りる。待たせないことのほうが効く。
@@ -525,14 +525,14 @@ fn plan(
 ) -> Result<(), Stop> {
     let rate = input.rate;
     let facts = &input.facts;
-    // この音源の作り方（`TR-RCL-01`）。 原音設定の規約がこれで決まる。
+    // この音源の作り方（`REQ-QSVF0D`）。 原音設定の規約がこれで決まる。
     let setup = loaded(&input.row.setup)?;
 
     steps.push(Step::Analysis);
 
     // ## 境界と oto
     //
-    // アライナを通す（`TR-ALN-03`）。 揃えられなければ原音設定を作らないだけで、
+    // アライナを通す（`REQ-20TXB2`）。 揃えられなければ原音設定を作らないだけで、
     // テイクの確定は取り消さない。 なぜ揃わなかったかは code で残す。
     checkpoint()?;
     let alignment = match loaded(&input.row.kana)
@@ -545,7 +545,7 @@ fn plan(
         }
     };
     checkpoint()?;
-    // 1ファイルに複数モーラが入る（`TR-RCL-03`、`DEC-ALN-013`）。
+    // 1ファイルに複数モーラが入る（`REQ-QX54CN`、`DEC-5X407T`）。
     // モーラごとに境界を取り出し、oto もモーラごとに作る。
     let kana = loaded(&input.row.kana)?;
     let readings: Vec<&str> = kana.iter().map(String::as_str).collect();
@@ -553,7 +553,7 @@ fn plan(
     // （`Ledger::row_units_of`）。
     let line = loaded(&input.row.line)?;
     let per_mora = alignment.as_ref().and_then(|a| per_mora(a, &readings));
-    // 計測（`TR-REC-16`）と無音マージン（`TR-REC-38`）はファイル全体で見る。
+    // 計測（`REQ-XBTGR5`）と無音マージン（`REQ-KME3K6`）はファイル全体で見る。
     let boundaries = per_mora.as_ref().and_then(|v| {
         Some(Boundaries {
             voice_start_ms: v.first()?.voice_start_ms,
@@ -562,7 +562,7 @@ fn plan(
         })
     });
 
-    // ## 計測（`TR-REC-16`）と無音マージン（`TR-REC-38`）
+    // ## 計測（`REQ-XBTGR5`）と無音マージン（`REQ-KME3K6`）
     // 測るだけ。判定も指摘もしない。
     let metrics = TakeMetrics::measure(
         &input.samples,
@@ -592,38 +592,38 @@ fn plan(
 
     if let Some(v) = per_mora {
         // 確信度はテイク全体で1つ。 事後確率があればそこから組み立てる
-        // （`TR-ALN-24` の成分 (1)(2)）。無ければ退避経路の計算へ落ちる。
+        // （`REQ-K17FQ5` の成分 (1)(2)）。無ければ退避経路の計算へ落ちる。
         // MFA が動いたのにパワー比で境界鋭さを測ると、
         // 要件の定義と違うものを記録することになる。
-        // 確信度はモーラごとに作る（`TR-ALN-26`）。
+        // 確信度はモーラごとに作る（`REQ-2MGP75`）。
         //
         // **ファイル全体で1つ作ってエントリ全部へ写さない。** 境界鋭さは
         // いちばん弱い境界で決まるので、1モーラが曖昧なだけで全部の
         // 確信度と主因が同じ値になり、**どのエントリを見ればよいかが消える。**
         // 音響異常度も同じで、範囲外の割れが混ざる。
 
-        // この音源の作り方の規約で導く（`TR-ALN-13`）。 単独音の規約で
+        // この音源の作り方の規約で導く（`REQ-PF8FEG`）。 単独音の規約で
         // 連続音の行を切ると、子音の扱いも母音の終端も別の位置になる。
         let preset = Preset::default_for(setup.method)
             .map_err(|e| AppError::from_failure(e).saying("規約プリセットを読めない"))?;
-        // 集団は行の中で変わらない。1度だけ作る（`TR-ALN-12`）。
+        // 集団は行の中で変わらない。1度だけ作る（`REQ-V4H976`）。
         let pops = loaded(&input.row.populations)?;
-        // 集団は音階内に閉じる（`TR-ALN-22`）。
+        // 集団は音階内に閉じる（`REQ-7PAXA8`）。
         let row_tone = *loaded(&input.row.tone)?;
 
-        // 行が生むエイリアスと、その5値の出どころ（`TR-RCL-18`）。
+        // 行が生むエイリアスと、その5値の出どころ（`REQ-63528B`）。
         //
         // **モーラと1対1で置いていた。** 連続音では綴りが仮名のまま
         // 配られ、CVVC では渡りも語尾も `oto.ini` に入らなかった。
         let entries = reclist::row_entries(&setup.rules, setup.method, line);
-        // 境界を残す（`TR-ALN-34`）。 5値は境界と規約プリセットから導く
+        // 境界を残す（`REQ-B7E6YV`）。 5値は境界と規約プリセットから導く
         // 派生物なので、境界さえあれば規約を変えても作り直せる。
         // **捨てていた。** プリセットを編集するだけで再アライメントが
-        // 走っていた——`TR-ALN-23` の「再アライメントを要求しない」と
-        // 食い違ったまま出荷されていた（`DEC-ALN-014`）。
+        // 走っていた——`REQ-FRFKX4` の「再アライメントを要求しない」と
+        // 食い違ったまま出荷されていた（`DEC-TE77X0`）。
         //
         // 置く名前はそのモーラの CV エイリアス。 モーラの添字を
-        // 名前にしない——下位方式へ書き出すとき（`TR-PKG-24`）に
+        // 名前にしない——下位方式へ書き出すとき（`REQ-Z29XFW`）に
         // 引き直すのは、この行の CV の綴りからになる。
         let saved: Vec<(String, Boundary)> = entries
             .iter()
@@ -634,7 +634,7 @@ fn plan(
             .collect();
         steps.push(Step::Boundaries(saved));
 
-        // 5値を置くのは、この行が持ち主の綴りだけ（`TR-ALN-22`, `DEC-RCL-016`）。
+        // 5値を置くのは、この行が持ち主の綴りだけ（`REQ-7PAXA8`, `DEC-V4M7BS`）。
         // 先に録った行が持つので、同じ音高で同じ綴りを既に録ってあれば
         // ここでは置かない。
         //
@@ -686,7 +686,7 @@ fn plan(
             .first()
             .map(|e| (e.oto, e.confidence.score()));
 
-        // 何で推定したかを残す（`TR-ALN-29`）。
+        // 何で推定したかを残す（`REQ-75FAYQ`）。
         // モデルが変わったときに、黙って作り直さないための鍵。
         let fp = koeru_align::determinism::Fingerprint::new(
             f64s,
@@ -716,12 +716,12 @@ fn plan(
     Ok(())
 }
 
-/// 1テイクをアライメントする（`TR-ALN-03`, `TR-ALN-10`）。
+/// 1テイクをアライメントする（`REQ-20TXB2`, `REQ-D55Z2F`）。
 ///
-/// 録音完了の直後に呼ぶ（`TR-ALN-10` の逐次推定）。
+/// 録音完了の直後に呼ぶ（`REQ-D55Z2F` の逐次推定）。
 ///
 /// `Alignment` をそのまま返す。 境界だけに畳んで返すと、
-/// 事後確率が捨てられて `TR-ALN-24` の成分 (1) 経路確信度が永久に出せない
+/// 事後確率が捨てられて `REQ-K17FQ5` の成分 (1) 経路確信度が永久に出せない
 /// （一度そう書いた）。呼び出し側が確信度を組み立てるのに要る。
 ///
 /// アライナが答えられなければ失敗を返す。 oto は付かず、エントリは未推定のまま
@@ -731,21 +731,21 @@ fn plan(
 /// 消したあとも、ここに2本残っていた——読みを音素へ写せないときと、
 /// テキスト逸脱以外で MFA が落ちたとき。どちらも無音だけの区間を作り、
 /// そこから5値を導いて、アライナを通していない値を推定済みとして
-/// 出していた（`DEC-ALN-016`）。
+/// 出していた（`DEC-281C1R`）。
 ///
 /// **失敗を `None` に潰していた。** 読みを音素へ写せないことも、推定が通らないことも、
 /// 台帳を読めないことも、呼び出し側には「発声が無い」としか見えなかった。
 /// 失敗は code ごと返し、続けるかどうかは呼び出し側が決める。
 ///
 /// テキスト逸脱も、それ以外の推定の失敗も、原音設定を作らない点では同じ扱い
-/// （`TR-ALN-09`）。 違うのは記録に残る code だけ。
+/// （`REQ-5T4R8Q`）。 違うのは記録に残る code だけ。
 pub(crate) fn align_samples(
     aligner: &Chosen,
     kana: &[String],
     samples: &[f64],
     rate: u32,
 ) -> Result<Alignment, AppError> {
-    // 読みは録音リストが持っている（`TR-ALN-07`。実行時に g2p を持ち込まない）。
+    // 読みは録音リストが持っている（`REQ-0B3MRE`。実行時に g2p を持ち込まない）。
     let readings: Vec<&str> = kana.iter().map(String::as_str).collect();
     let phonemes =
         koeru_align::phoneme::phonemes_for_all(&readings).map_err(AppError::from_failure)?;
@@ -761,7 +761,7 @@ pub(crate) fn align_samples(
 
 /// 行の5値と確信度を、境界から導くのに要るもの。
 struct EstimateArgs<'a> {
-    /// 行が生むエイリアスと出どころ（`TR-RCL-18`）。
+    /// 行が生むエイリアスと出どころ（`REQ-63528B`）。
     entries: &'a [(String, Slot)],
     owned: &'a BTreeSet<String>,
     per_mora: &'a [Boundaries],
@@ -788,7 +788,7 @@ pub(crate) struct EntryEstimate {
 struct Estimated {
     /// 持ち主のエイリアスだけ。 `entries` の並びのまま。
     entries: Vec<EntryEstimate>,
-    /// 閉鎖の短時間パワーで確かめられなかった分岐（`TR-ALN-16`, `DEC-ALN-018`）。
+    /// 閉鎖の短時間パワーで確かめられなかった分岐（`REQ-6J5W2S`, `DEC-TBV1Q1`）。
     mismatches: BTreeSet<String>,
 }
 
@@ -798,7 +798,7 @@ fn estimate_entries(a: &EstimateArgs<'_>) -> Estimated {
         koeru_align::derive::derive_row(a.entries, a.per_mora, a.line, a.duration_ms, a.preset)
             .into_iter()
             .collect();
-    // 無声破裂音の分岐を閉鎖の短時間パワーで確かめる（`TR-ALN-16`, `DEC-ALN-018`）。
+    // 無声破裂音の分岐を閉鎖の短時間パワーで確かめる（`REQ-6J5W2S`, `DEC-TBV1Q1`）。
     let mismatches = koeru_align::derive::closure_mismatches(
         a.entries, a.per_mora, a.line, a.f64s, a.rate, a.method, a.preset,
     );
@@ -811,7 +811,7 @@ fn estimate_entries(a: &EstimateArgs<'_>) -> Estimated {
         let Some(oto) = derived.get(alias).copied() else {
             continue;
         };
-        // 確信度は、その枠が乗っているモーラの区間で測る（`TR-ALN-26`）。
+        // 確信度は、その枠が乗っているモーラの区間で測る（`REQ-2MGP75`）。
         // 渡りは直前のモーラの尾に乗るので、そちらを見る。
         let Some(b) = a.per_mora.get(slot.mora()) else {
             continue;
@@ -819,11 +819,11 @@ fn estimate_entries(a: &EstimateArgs<'_>) -> Estimated {
         // 集団はそのモーラの仮名で引く（`consistency_reading`）。
         // 綴りは音素へ写せないので、渡すと集団が引けない。
         //
-        // 話者内一貫性（`TR-ALN-12`）。 成分 (3) を差し替える。
+        // 話者内一貫性（`REQ-V4H976`）。 成分 (3) を差し替える。
         // `from_alignment` は 1.0 を置いて「呼び出し側が集団を持ったときに
         // 差し替える」と書いている。**合成スコアに掛けない**——掛けると
         // 成分としては 1.0 のまま残り、保存した内訳が嘘になる。
-        // 集団が `MIN_SAMPLES` に満たなければ 1.0 のまま（`TR-ALN-10` notes）。
+        // 集団が `MIN_SAMPLES` に満たなければ 1.0 のまま（`REQ-D55Z2F` notes）。
         let prior = consistency_reading(*slot, a.line)
             .map_or(1.0, |k| prior_of(a.pops, a.tone, k, &oto, a.duration_ms));
         let mut c = span_confidence(a.alignment, a.f64s, a.rate, b, &cfg);
@@ -840,7 +840,7 @@ fn estimate_entries(a: &EstimateArgs<'_>) -> Estimated {
     }
 }
 
-/// 1モーラの区間で測った確信度（`TR-ALN-26`）。
+/// 1モーラの区間で測った確信度（`REQ-2MGP75`）。
 ///
 /// 事後確率があればそこから、無ければ退避経路で測る。 区間は発声の始まりから母音の終わりまで。
 ///
@@ -866,7 +866,7 @@ fn span_confidence(
     alignment
         .and_then(|a| from_alignment_span(a, part, from_ms, to_ms))
         .unwrap_or_else(|| {
-            // 退避経路もモーラの範囲で測る（`TR-ALN-26`）。
+            // 退避経路もモーラの範囲で測る（`REQ-2MGP75`）。
             // **ファイル全体の境界で測っていた。** MFA が無い環境
             //（書いていない OS、モデルが無いビルド）では、
             // 1モーラの曖昧さが全エントリへ伝播したままだった。
@@ -882,7 +882,7 @@ fn span_confidence(
         })
 }
 
-/// 推定し直しが読むもの全部（`REQ-ALN-007`, `TR-ALN-29`）。
+/// 推定し直しが読むもの全部（`OBL-Y26XVS`, `REQ-75FAYQ`）。
 #[derive(Debug)]
 pub(crate) struct ReEstimateInput {
     pub take_id: i32,
@@ -917,15 +917,15 @@ impl ReEstimateInput {
 #[derive(Debug)]
 pub(crate) struct ReEstimation {
     pub take_id: i32,
-    /// その行の収録音高。 キューの鍵は（音高, 綴り）（`TR-ALN-22`）。
+    /// その行の収録音高。 キューの鍵は（音高, 綴り）（`REQ-7PAXA8`）。
     pub tone: i32,
     pub entries: Vec<EntryEstimate>,
     pub mismatches: BTreeSet<String>,
 }
 
-/// そのテイクの oto を作り直す（`REQ-ALN-007`, `TR-ALN-29`）。
+/// そのテイクの oto を作り直す（`OBL-Y26XVS`, `REQ-75FAYQ`）。
 ///
-/// 台帳へは何も書かない。 固定されていない値だけを書き換える（`INV-ALN-001`）のは、
+/// 台帳へは何も書かない。 固定されていない値だけを書き換える（`INV-7GK2P2`）のは、
 /// 結果を受け取ったキューの側。
 ///
 /// 本人が推定し直しを求めたので、揃えられなければその理由を返す。
@@ -960,21 +960,21 @@ pub(crate) fn re_estimate(
         )
     })?;
 
-    // この音源の作り方の規約で導く（`TR-ALN-13`）。
+    // この音源の作り方の規約で導く（`REQ-PF8FEG`）。
     let setup = loaded(&input.row.setup)?;
     let preset = Preset::default_for(setup.method)
         .map_err(|e| AppError::from_failure(e).saying("規約プリセットを読めない"))?;
     let line = loaded(&input.row.line)?;
     let pops = loaded(&input.row.populations)?;
-    // 集団は音階内に閉じる（`TR-ALN-22`）。
+    // 集団は音階内に閉じる（`REQ-7PAXA8`）。
     let tone = *loaded(&input.row.tone)?;
 
-    // 行が生むエイリアスごとに1つ（`TR-RCL-18`）。 確定のときと同じ表を通す
+    // 行が生むエイリアスごとに1つ（`REQ-63528B`）。 確定のときと同じ表を通す
     // ——別の表で作り直すと、確認キューに無いエイリアスが生える。
     let entries = reclist::row_entries(&setup.rules, setup.method, line);
-    // 持ち主の綴りだけ。 確定のときと同じ絞り方を通す（`TR-ALN-22`, `DEC-RCL-016`）。
+    // 持ち主の綴りだけ。 確定のときと同じ絞り方を通す（`REQ-7PAXA8`, `DEC-V4M7BS`）。
     let owned = loaded(&input.row.owned)?;
-    // 境界が動いたので、閉鎖も確かめ直す（`DEC-ALN-018`）。 前の印を残さない。
+    // 境界が動いたので、閉鎖も確かめ直す（`DEC-TBV1Q1`）。 前の印を残さない。
     let estimated = estimate_entries(&EstimateArgs {
         entries: &entries,
         owned,
@@ -1005,7 +1005,7 @@ pub(crate) mod tests {
     /// 合成音。 モーラごとに「雑音の子音 + 倍音のある母音」を並べる。 乱数は使わない。
     ///
     /// **構造しか見られない。** 合成音ではアライナの境界が正しい位置に出るかは言えない
-    /// ——位置が全部ずれていても落ちない（`EVID-ALN-001`）。 実音声での確かめは
+    /// ——位置が全部ずれていても落ちない（`EVID-Q7BSV7`）。 実音声での確かめは
     /// `verify-koeru` の手順にある。
     pub(crate) fn synthetic_voice(moras: usize, f0_hz: f64) -> Vec<f32> {
         let rate = f64::from(koeru_audio::wav::MASTER_RATE_HZ);
@@ -1185,7 +1185,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// `Studio` も台帳も無しで呼べて、同じ入力から同じ出力になる（`TR-ALN-29`）。
+    /// `Studio` も台帳も無しで呼べて、同じ入力から同じ出力になる（`REQ-75FAYQ`）。
     ///
     /// 構造を見る試験。 境界の位置が正しいかは見ていない。
     #[cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
@@ -1202,11 +1202,11 @@ pub(crate) mod tests {
         assert!(matches!(a.steps.first(), Some(Step::Analysis)));
         assert!(matches!(a.steps.last(), Some(Step::Enqueue)));
         assert!(a.steps.iter().any(|s| matches!(s, Step::Measured(_))));
-        // `.frq` は素材ファイル全体を hop=256 で渡す（`DEC-SYN-008`）。 切り出さない。
+        // `.frq` は素材ファイル全体を hop=256 で渡す（`DEC-5RXFBS`）。 切り出さない。
         assert_eq!(a.analysis.hop_size(), 256);
     }
 
-    /// 計算が出した oto・境界・`.frq` を1つの指紋へ畳む（`DEC-PLT-053`）。
+    /// 計算が出した oto・境界・`.frq` を1つの指紋へ畳む（`DEC-TTHX27`）。
     ///
     /// 何も出ていなければ（境界も oto も空）、指紋が空の入力を畳んだだけになる。
     /// 呼び出し側が `otos` の非空を確かめる。
@@ -1232,9 +1232,9 @@ pub(crate) mod tests {
     }
 
     /// 同じ入力からの出力は同じ指紋になり、入力の音が変われば別の指紋になる
-    /// （`TR-ALN-29`）。 実モデルで走る。
+    /// （`REQ-75FAYQ`）。 実モデルで走る。
     ///
-    /// 出力の指紋は永続化しない（`DEC-PLT-053`）。 ここで使うだけ。
+    /// 出力の指紋は永続化しない（`DEC-TTHX27`）。 ここで使うだけ。
     #[cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
     #[test]
     fn 出力の指紋は入力が同じなら同じで_音が変われば変わる() {

@@ -1,21 +1,21 @@
 //! WORLD の束縛。
 //!
-//! 同梱した C++（`vendor/world`）を `extern "C"` で直接叩く（`DEC-SYN-001`）。
+//! 同梱した C++（`vendor/world`）を `extern "C"` で直接叩く（`DEC-YQHP7C`）。
 //! `Rust-WORLD` のような既存の束縛を採らないのは、必要な関数が5つしかなく、
-//! 束ねる相手を組織メンテのものに限るという方針（`DEC-REC-001`）に対して、
+//! 束ねる相手を組織メンテのものに限るという方針（`DEC-8AYKHJ`）に対して、
 //! この規模のものに例外を作らないため。
 //!
 //! ## 使う工程
 //!
 //! | 工程 | 関数 | 役割 |
 //! |---|---|---|
-//! | F0 推定 | `Dio` + `StoneMask` | 退避経路。既定は SwiftF0（`DEC-SYN-004`） |
-//! | F0 推定 | `Harvest` | 同上。話者音域が判明したあとに引き直す（`TR-SYN-22`） |
+//! | F0 推定 | `Dio` + `StoneMask` | 退避経路。既定は SwiftF0（`DEC-H0JJVA`） |
+//! | F0 推定 | `Harvest` | 同上。話者音域が判明したあとに引き直す（`REQ-KVA8A7`） |
 //! | スペクトル包絡 | `CheapTrick` | |
 //! | 非周期性指標 | `D4C` | |
 //! | 合成 | `Synthesis` | |
 //!
-//! CheapTrick・D4C・合成は WORLD のまま（`DEC-SYN-001`）。
+//! CheapTrick・D4C・合成は WORLD のまま（`DEC-YQHP7C`）。
 
 use std::os::raw::{c_double, c_int};
 
@@ -136,7 +136,7 @@ mod sys {
 /// WORLD のフレーム周期の既定（ミリ秒）。
 pub const DEFAULT_FRAME_PERIOD_MS: f64 = 5.0;
 
-/// F0 推定の手法（`TR-SYN-22`）。
+/// F0 推定の手法（`REQ-KVA8A7`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum F0Method {
     /// 速い。最初の数テイクはこれで即座に `.frq` を確定させる。
@@ -161,9 +161,9 @@ pub struct Analysis {
     pub sample_rate_hz: u32,
 }
 
-/// F0 だけを推定する（`.frq` の生成に使う。`TR-SYN-21`）。
+/// F0 だけを推定する（`.frq` の生成に使う。`REQ-FR0HET`）。
 ///
-/// `floor_hz` / `ceil_hz` は探索範囲。話者音域が判明したら下限を引き上げる（`TR-SYN-22`）。
+/// `floor_hz` / `ceil_hz` は探索範囲。話者音域が判明したら下限を引き上げる（`REQ-KVA8A7`）。
 #[tracing::instrument(skip(samples), fields(len = samples.len()))]
 #[must_use]
 pub fn estimate_f0(
@@ -260,7 +260,7 @@ pub fn estimate_f0(
 
 /// 与えた F0 でスペクトル包絡と非周期性指標を求める。
 ///
-/// F0 は外から渡す。 既定は SwiftF0（`DEC-SYN-004`）で、WORLD の推定は退避経路。
+/// F0 は外から渡す。 既定は SwiftF0（`DEC-H0JJVA`）で、WORLD の推定は退避経路。
 #[tracing::instrument(skip(samples, f0, time_axis), fields(frames = f0.len()))]
 #[must_use]
 pub fn analyze_with_f0(
@@ -337,7 +337,7 @@ pub fn analyze_with_f0(
 
 /// 分析結果から波形を合成する。
 ///
-/// `f0` を差し替えるとピッチが変わる。resampler はここを使う（`DEC-SYN-005`）。
+/// `f0` を差し替えるとピッチが変わる。resampler はここを使う（`DEC-4T4ESC`）。
 #[tracing::instrument(skip(analysis, f0), fields(frames = f0.len()))]
 #[must_use]
 pub fn synthesize(analysis: &Analysis, f0: &[f64], out_len: usize) -> Vec<f64> {
@@ -410,7 +410,7 @@ mod tests {
         );
     }
 
-    /// Harvest でも同じ答えになる（`TR-SYN-22` の退避経路）。
+    /// Harvest でも同じ答えになる（`REQ-KVA8A7` の退避経路）。
     #[test]
     fn harvest_でも基本周波数を当てられる() {
         let fs = 44_100;

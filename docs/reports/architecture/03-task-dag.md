@@ -4,7 +4,7 @@
 
 最終的に単一の新runtimeと単一のconsumer contractへ切り替える。productionで旧Specta/Tauri application surfaceと新GraphQL surfaceを恒久併用しない。旧data reader/migration fixture/read-only backupは互換・復旧のため残してよいが、旧write pathとapplication-specific Channel contractを残さない。
 
-本 DAG と Design System の作業を先に終え、画面の刷新でまだ終わっていない画面とデータのつなぎは後にする（`DEC-PLT-063`）。刷新で tauri-specta に足した操作は、`meta/specs/application/README.md` の「旧コマンドからの移行」の表に載り、T09〜T11 の対象に入る。
+本 DAG と Design System の作業を先に終え、画面の刷新でまだ終わっていない画面とデータのつなぎは後にする（`DEC-R9D5SA`）。刷新で tauri-specta に足した操作は、`meta/specs/application/README.md` の「旧コマンドからの移行」の表に載り、T09〜T11 の対象に入る。
 
 T00–T17のみをarchitecture refactoring deliverablesとする。M6/M7の新規機能実装、未完了要求の充足、milestone固有の品質・配布判定は本DAGの対象外とし、別の実装計画で管理する。ここでは既存機能の新contractへの移行、互換性・回帰検証、architecture boundaryの検証を行う。T13は既存のreview/edit経路を代表としてGraphQL/WASM/read modelの接続を検証し、M6の新規機能実装は行わない。T16のcutoverまでは既存機能の等価性とsafe rollback pathを維持する。
 
@@ -157,7 +157,7 @@ T15 の `xtask` 実装は、Design System 側の [implementation-plan](../design
 
 - **Objective:** queue/attempt/cancel/publication/backpressureを一つのprotocolへ集約する。
 - **Prerequisites:** T02,T03,T05。
-- **Architecture contract:** bounded items+bytes、immutable input stamp、per-attempt cancellation、ProjectRuntime admission、running FFIの強制停止を約束しない。lane は前景・試唱・背景の3本（`DEC-PLT-051`）。
+- **Architecture contract:** bounded items+bytes、immutable input stamp、per-attempt cancellation、ProjectRuntime admission、running FFIの強制停止を約束しない。lane は前景・試唱・背景の3本（`DEC-9A08DR`）。
 - **Owned / affected:** jobs、completion routing、derived cache publication。
 - **Must not change:** current priority semanticsを根拠なく変更、saved takeをqueue fullで失敗扱い、cancelled result publish。
 - **Tests:** deterministic schedule、old attempt、A→B→A、cancel before/after commit、coalesce、saturation。
@@ -173,7 +173,7 @@ T15 の `xtask` 実装は、Design System 側の [implementation-plan](../design
 
 - **Objective:** align/synth/import/exportを新identity/storage/jobsへ接続し、representationとsemantic selectionを分ける。
 - **Prerequisites:** T02,T04,T05,T06,T07。
-- **Architecture contract:** engines compute only、formats parse/encode、Application decides use/selection/export plan。immutable input/output fingerprints。素材の解決は用途（use-context）を受ける1つの resolver が持つ（`DEC-PLT-052`）。指紋は内容の SHA-256 で持ち、マスターの内容ハッシュは台帳の列が持つ（`DEC-PLT-053`）。取り込んだ曲は原文のバイト列を project に残し、OperationId で冪等にする（`DEC-PLT-054`）。
+- **Architecture contract:** engines compute only、formats parse/encode、Application decides use/selection/export plan。immutable input/output fingerprints。素材の解決は用途（use-context）を受ける1つの resolver が持つ（`DEC-A8ZMX9`）。指紋は内容の SHA-256 で持ち、マスターの内容ハッシュは台帳の列が持つ（`DEC-TTHX27`）。取り込んだ曲は原文のバイト列を project に残し、OperationId で冪等にする（`DEC-BGMMZ0`）。
 - **Owned / affected:** align/synth adapters、material resolution integration、song import、package/export workflows。
 - **Must not change:** actual external compatibility、real-audio quality evidence、lossless OTO、down-format behaviorをarchitecture都合で変更。
 - **Tests:** engine deterministic inputs、real audio harness receipts、OpenUtau parity、lossless roundtrip、export staging/publish faults。
@@ -184,12 +184,12 @@ T15 の `xtask` 実装は、Design System 側の [implementation-plan](../design
 - **Verification:** external-tool compatibility + real DB/assets + real engine selected cases。
 - **Evidence outputs:** compatibility matrix、quality receipts、export hashes。
 - **Human review / decision:** perceptual/quality thresholds、external conversion policy、licenses。
-  - 実音声の品質は合否の閾値を置かない（`DEC-ALN-007`）。実機ハーネスは SHA・WAV の指紋・数値を受領証に残し、聴感は人が記録する。
+  - 実音声の品質は合否の閾値を置かない（`DEC-H54VHF`）。実機ハーネスは SHA・WAV の指紋・数値を受領証に残し、聴感は人が記録する。
   - 外部形式への変換は今の出力を変えず、新しい変換も足さない。
   - 依存は足さない。実音声を fixture にするなら、そのとき同意と公開の可否を決める。
-  - engine が使えない環境で起動を止める挙動（`DEC-ALN-016`）は変えない。可用性を値にするところまで。
-  - 鍵は移行中の（音高, 綴り）のまま受け、綴りを鍵にする型を新しく増やさない（`DEC-RCL-017`）。retake の手編集の引き継ぎには触らない。
-  - 呼ばれていない外部 resampler と持ち出しの口は繋ぎも削りもしない（`Q-PLT-007`）。
+  - engine が使えない環境で起動を止める挙動（`DEC-281C1R`）は変えない。可用性を値にするところまで。
+  - 鍵は移行中の（音高, 綴り）のまま受け、綴りを鍵にする型を新しく増やさない（`DEC-TCD2G5`）。retake の手編集の引き継ぎには触らない。
+  - 呼ばれていない外部 resampler と持ち出しの口は繋ぎも削りもしない（`Q-C5Y7E6`）。
 
 ## T09 — Rust GraphQL adapter / schema parity
 

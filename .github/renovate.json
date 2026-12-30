@@ -11,13 +11,13 @@
   "lockFileMaintenance": { "enabled": true, "schedule": ["at any time"] },
   "packageRules": [
     {
-      "description": "major 以外は automerge する。ライセンスは cargo deny、挙動は CI が機械判定する。落ちた PR は人が直す（DEC-PLT-033）。",
+      "description": "major 以外は automerge する。ライセンスは cargo deny、挙動は CI が機械判定する。落ちた PR は人が直す（DEC-EPMMM5）。",
       "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
       "groupName": "all non-major dependencies",
       "automerge": true
     },
     {
-      "description": "major は PR を出さない。Dependency Dashboard に載せ、人が着手するものを選ぶ（DEC-PLT-033）。",
+      "description": "major は PR を出さない。Dependency Dashboard に載せ、人が着手するものを選ぶ（DEC-EPMMM5）。",
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true,
       "automerge": false,
@@ -25,7 +25,7 @@
       "labels": ["dependencies", "major"]
     },
     {
-      "description": "submodule は同梱の C++ とモデル（DEC-PLT-016, DEC-ALN-012）。アライメントと合成の劣化は CI で捕まらない（EVID-ALN-001）ので automerge しない。",
+      "description": "submodule は同梱の C++ とモデル（DEC-NZY5W7, DEC-M49HDJ）。アライメントと合成の劣化は CI で捕まらない（EVID-Q7BSV7）ので automerge しない。",
       "matchManagers": ["git-submodules"],
       "dependencyDashboardApproval": true,
       "automerge": false,
@@ -53,32 +53,32 @@
     },
     { "matchPackageNames": ["/^@radix-ui//"], "groupName": "radix" },
     {
-      "description": "Playwright のブラウザは nixpkgs から出る（DEC-PLT-033）。npm 側だけを上げると CI の版の突き合わせで必ず落ちるので、PR を出さない。nixpkgs が上がった lock file maintenance の PR の中で、playwright-follow ワークフローが npm 側を揃える。",
+      "description": "Playwright のブラウザは nixpkgs から出る（DEC-EPMMM5）。npm 側だけを上げると CI の版の突き合わせで必ず落ちるので、PR を出さない。nixpkgs が上がった lock file maintenance の PR の中で、playwright-follow ワークフローが npm 側を揃える。",
       "matchManagers": ["bun"],
       "matchDepNames": ["playwright"],
       "enabled": false
     },
     { "matchPackageNames": ["/^@tanstack//"], "groupName": "tanstack" },
     {
-      "description": "vite-plus は同梱の vitest と同じ版の vitest と @vitest/browser-playwright を peer に求め、vite の別名は vite-plus が依存する版の core を指す（core の版番号は vite-plus と揃わない）。1つだけ上がると install が解けない（DEC-PLT-022）。major でも束で出す。",
+      "description": "vite-plus は同梱の vitest と同じ版の vitest と @vitest/browser-playwright を peer に求め、vite の別名は vite-plus が依存する版の core を指す（core の版番号は vite-plus と揃わない）。1つだけ上がると install が解けない（DEC-0YHGND）。major でも束で出す。",
       "matchPackageNames": ["vite-plus", "@voidzero-dev/vite-plus-core", "vitest", "@vitest/browser-playwright"],
       "groupName": "vite-plus"
     },
     {
-      "description": "OpenUtau の alpha は prerelease（DEC-SYN-010 の層B）。既定の stable とは別に追う——綴りが変わるならそちらに先に出る。",
+      "description": "OpenUtau の alpha は prerelease（DEC-34S7W5 の層B）。既定の stable とは別に追う——綴りが変わるならそちらに先に出る。",
       "matchDepTypes": ["alpha"],
       "matchPackageNames": ["openutau/OpenUtau"],
       "ignoreUnstable": false
     },
     {
-      "description": "OpenUtau は phonemizer の突合相手（DEC-SYN-010 の層B）。版が上がると期待値のキャッシュが作り直され、綴りが変われば CI が落ちる。通れば automerge してよい。指紋は nix-hash-fix ワークフローが当てる。",
+      "description": "OpenUtau は phonemizer の突合相手（DEC-34S7W5 の層B）。版が上がると期待値のキャッシュが作り直され、綴りが変われば CI が落ちる。通れば automerge してよい。指紋は nix-hash-fix ワークフローが当てる。",
       "matchPackageNames": ["openutau/OpenUtau"],
       "automerge": true,
       "groupName": null,
       "labels": ["dependencies", "phonemizer"]
     },
     {
-      "description": "fsl-testgen は、仕様から作る試験の中身を決める（DEC-PLT-066）。検査の合否を決める道具が人の目を通らずに変わらないように、automerge しない。先頭の規則を打ち消すので、後ろに置く。",
+      "description": "fsl-testgen は、仕様から作る試験の中身を決める（DEC-3Q4MW2）。検査の合否を決める道具が人の目を通らずに変わらないように、automerge しない。先頭の規則を打ち消すので、後ろに置く。",
       "matchPackageNames": ["ymm-oss/fsl-testgen"],
       "automerge": false,
       "groupName": null
@@ -86,7 +86,7 @@
   ],
   "customManagers": [
     {
-      "description": "fslc は GitLab の release のバイナリ。flake.nix の版を追う。SHA-256 は nix-hash-fix ワークフローが当てる（DEC-PLT-033）。",
+      "description": "fslc は GitLab の release のバイナリ。flake.nix の版を追う。SHA-256 は nix-hash-fix ワークフローが当てる（DEC-EPMMM5）。",
       "customType": "regex",
       "managerFilePatterns": ["/^flake\\.nix$/"],
       "matchStrings": ["fslcVersion\\s*=\\s*\"(?<currentValue>v[0-9][0-9.]*)\""],
@@ -94,7 +94,7 @@
       "depNameTemplate": "fsl-lang/fsl"
     },
     {
-      "description": "fsl-testgen は GitHub の release のバイナリ。扱いは fslc と同じで、SHA-256 は nix-hash-fix ワークフローが当てる（DEC-PLT-066）。",
+      "description": "fsl-testgen は GitHub の release のバイナリ。扱いは fslc と同じで、SHA-256 は nix-hash-fix ワークフローが当てる（DEC-3Q4MW2）。",
       "customType": "regex",
       "managerFilePatterns": ["/^flake\\.nix$/"],
       "matchStrings": ["fslTestgenVersion\\s*=\\s*\"(?<currentValue>v[0-9][0-9.]*)\""],
@@ -102,7 +102,7 @@
       "depNameTemplate": "ymm-oss/fsl-testgen"
     },
     {
-      "description": "OpenUtau は綴りの突合相手（DEC-SYN-010）。チャンネルごとに1件。SHA-256 は nix-hash-fix ワークフローが当てる。",
+      "description": "OpenUtau は綴りの突合相手（DEC-34S7W5）。チャンネルごとに1件。SHA-256 は nix-hash-fix ワークフローが当てる。",
       "customType": "regex",
       "managerFilePatterns": ["/^crates/koeru-core/fixtures/phonemizer-parity/openutau\\.toml$/"],
       "matchStrings": ["name = \"(?<depType>[a-z]+)\"\\nversion = \"(?<currentValue>[^\"]+)\""],

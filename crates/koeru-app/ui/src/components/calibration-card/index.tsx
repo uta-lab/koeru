@@ -4,7 +4,7 @@ import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { api, errorMessage } from "~/lib/ipc";
 
-/** 校正に使う発声の長さ（秒）。3〜5秒（`TR-REC-14`）。 */
+/** 校正に使う発声の長さ（秒）。3〜5秒（`REQ-XT9T78`）。 */
 const SECONDS = 4;
 
 type CalibrationCardProps = {
@@ -14,16 +14,16 @@ type CalibrationCardProps = {
 };
 
 /**
- * 録るときの大きさを合わせる（`TR-REC-14`、`TR-REC-15`）。
+ * 録るときの大きさを合わせる（`REQ-XT9T78`、`REQ-8MDQTW`）。
  *
  * 関門にしない。 合わなくても録りはじめられる。
  * 3時間の収録の前に、レベル合わせで止められる方がよほど困る。
  *
- * ここだけは目標の範囲を持つ。 `Q-REC-004` で入力レベルの区分は外したが、
- * `TR-REC-14` の校正は「目標範囲へ寄せる」工程として定義されているので、
+ * ここだけは目標の範囲を持つ。 `Q-7A2QBZ` で入力レベルの区分は外したが、
+ * `REQ-XT9T78` の校正は「目標範囲へ寄せる」工程として定義されているので、
  * 範囲を示すのは判定ではなく手順。合ったかどうかも工程の結果として出す。
  *
- * 良し悪しは言わない（`TR-REC-16`）。 出すのは測った値と、次に何をすればよいか。
+ * 良し悪しは言わない（`REQ-XBTGR5`）。 出すのは測った値と、次に何をすればよいか。
  */
 export const CalibrationCard = ({ ready, onStatus }: CalibrationCardProps) => {
   /*
@@ -38,7 +38,7 @@ export const CalibrationCard = ({ ready, onStatus }: CalibrationCardProps) => {
     onSuccess: (c) => onStatus(c.settled ? "大きさが合いました" : "このまま進みます"),
   });
 
-  // 前回と違うゲインで開いたか（`TR-REC-15`）。勝手に戻さない。
+  // 前回と違うゲインで開いたか（`REQ-8MDQTW`）。勝手に戻さない。
   //
   // 失敗は出さない。 これは補助で、読めなければ「差は無い」として進める。
   const drift = useMutation({ mutationFn: () => api.gainDrift() });
@@ -89,7 +89,7 @@ export const CalibrationCard = ({ ready, onStatus }: CalibrationCardProps) => {
           </dl>
 
           {/*
-            ハードウェア以外では自動調整しない（`TR-REC-14`）。
+            ハードウェア以外では自動調整しない（`REQ-XT9T78`）。
             ソフトウェアのボリュームを上げても A/D の手前は変わらない。
           */}
           {result.control !== "Hardware" && (

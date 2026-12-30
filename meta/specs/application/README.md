@@ -1,7 +1,7 @@
 # consumer への契約（canonical SDL）
 
 KOERU が画面と、これから来る consumer（MCP・自動化・拡張）に約束する application の言葉。
-正本であることと、process 内で実行することは `DEC-PLT-035` が決めている。
+正本であることと、process 内で実行することは `DEC-NWRM7M` が決めている。
 設計の説明は [08-graphql-application-contract.md](../../../docs/reports/architecture/08-graphql-application-contract.md)。
 
 | ファイル | 何か |
@@ -20,16 +20,16 @@ SDL の description は規則を写さずに ID で引く。 FSL と食い違っ
   同じ版から読む。 画面の名前は型にも欄にも出さない
 - 大きいもの（波形・スペクトログラム・取り込む前のファイル）は root の窓の欄に置く。
   一覧は `WindowInput` で窓を切り、上限は `ApplicationInfo.limits` が返す
-- 予期できる結果は union で返す（`DEC-PLT-038`）。 失敗の形は interface `Problem` にそろえる
-- 識別子は種類ごとに scalar を分け、エイリアス・表示文・パスを鍵にしない（`DEC-RCL-017`）
-- 流し続けるものは Subscription で、届け方は持ち主ごとに違う（`DEC-PLT-036`）
+- 予期できる結果は union で返す（`DEC-F4THVT`）。 失敗の形は interface `Problem` にそろえる
+- 識別子は種類ごとに scalar を分け、エイリアス・表示文・パスを鍵にしない（`DEC-TCD2G5`）
+- 流し続けるものは Subscription で、届け方は持ち主ごとに違う（`DEC-RM0QCP`）
 
 Rust の実装が SDL を満たすかは T09 が runtime の SDL との一致で見る。 画面の operation と
 生成する型は T11 が見る。 ここにあるのは、実装が無くても検査できる部分だけ。
 
 ## 変え方
 
-規則は `DEC-PLT-035` の「変更の規則」にある。 ここでは写さない。
+規則は `DEC-NWRM7M` の「変更の規則」にある。 ここでは写さない。
 
 `schema/` はファイルを領域（面）ごとに分ける。 領域をまたいで使う語彙（識別子と量の scalar、
 `Problem` と共通の結果、`WindowInput`）は `shared.graphql`、root の型の本体は `project.graphql` が持ち、
@@ -38,7 +38,7 @@ Rust の実装が SDL を満たすかは T09 が runtime の SDL との一致で
 
 `@deprecated` には代わりに使うものを書く。 見本の operation は非推奨の欄を選ばない
 （どちらも `check-schema` が落とす）。 main と PR のあいだで壊れる変更を見つけるのは
-GraphQL Inspector の役目で（`DEC-PLT-040`）、npm の部品を入れる段で足す。
+GraphQL Inspector の役目で（`DEC-4X2A9Q`）、npm の部品を入れる段で足す。
 
 ## 検査
 
@@ -67,13 +67,13 @@ apollo-compiler が見て、その上に次を足す。 どれも根拠を `xtas
 ## 観測に載せてよいもの
 
 operation の名前・正規化した文書の hash・種類・契約の hash だけ。 文書の本文と変数は
-通常のトレースにも送信にも載せない（`DEC-PLT-009`）。 変数にはパス・歌詞・エイリアス・
+通常のトレースにも送信にも載せない（`DEC-HD1KK2`）。 変数にはパス・歌詞・エイリアス・
 題が入りうる。 契約の hash の作り方は operation の manifest と一緒に T10 で決める。
 
 ## 旧コマンドからの移行
 
 tauri-specta の 98 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
-新しい操作を tauri-specta に足さない（`DEC-PLT-035`）。 刷新の例外（`DEC-PLT-061`）は `DEC-PLT-063` が
+新しい操作を tauri-specta に足さない（`DEC-NWRM7M`）。 刷新の例外（`DEC-DEH9HF`）は `DEC-R9D5SA` が
 置き換えた。 例外で足したものは表の末尾か下の節に並び、GraphQL へ移すまで残る。
 
 | コマンド | 行き先 | 種類 |
@@ -155,21 +155,21 @@ tauri-specta の 98 のコマンド（`crates/koeru-app/src/lib.rs` の登録）
 | `export_package` | `Mutation.prepareExport` → `Mutation.commitExport` | Mutation |
 | `export_downgrade` | `Mutation.prepareExport`（`method` を指す） → `Mutation.commitExport` | Mutation |
 | `releases` | `DistributionFacet.releases` | Query |
-| `reveal_release` | desktop host の API。 渡すのは `ReleaseId` だけで、在り処は host が引く（`TR-PKG-45`） | host |
-| `rename_take` | `Mutation.renameTake`（`DEC-PLT-061` の例外で足した）。 口は `lease`・`operationId` を取らず、受領証と `ProjectLeaseExpired`・`OperationIdReused` の枝も持たない。 開いていなければ `app.no_project` の失敗 | Mutation |
-| `take_pitch` | `Take.pitch`（`DEC-PLT-061` の例外で足した）。 口は `Query.project` の `lease` を取らない。 テイクが無ければ `ledger.unknown_take` の失敗 | Query |
-| `guide_tempo` | `RecordingFacet.guideTempo`。 刷新のあいだの例外で足した（`DEC-PLT-061`） | Query |
-| `set_guide_tempo` | `Mutation.setGuideTempo`。 刷新のあいだの例外で足した（`DEC-PLT-061`）。 入力の `lease`・`operationId` は運ばず、それを照合する枝（`ProjectLeaseExpired`・`OperationIdReused`）と `receipt` も返さない | Mutation |
-| `privacy` | `Query.privacy`。 刷新のあいだの例外で足した（`DEC-PLT-061`） | Query |
-| `choose_privacy_consent` | `Mutation.choosePrivacyConsent`。 刷新のあいだの例外で足した（`DEC-PLT-061`）。 口では入力の `operationId` を運ばず、それを照合する枝（`OperationIdReused`）と `receipt` も返さない | Mutation |
-| `choose_image_color` | `Mutation.chooseImageColor`。 刷新のあいだの例外で足した（`DEC-PLT-061`）。 入力の `lease`・`operationId` は運ばず、受領証は返さない。 `OperationIdReused` は返らず、開いていないときは `ProjectLeaseExpired` を返す。 現在の値は `Project.voice` の `imageColor` で、`voice_state` と `list_projects` の `state` が運ぶ | Mutation |
-| `reveal_project` | desktop host の API。 渡すものは無く、開いている音源の在り処は host が引く（`reveal_release` と同じ。 `TR-PKG-45`）。 SDL には足さない | host |
+| `reveal_release` | desktop host の API。 渡すのは `ReleaseId` だけで、在り処は host が引く（`REQ-KW0AR4`） | host |
+| `rename_take` | `Mutation.renameTake`（`DEC-DEH9HF` の例外で足した）。 口は `lease`・`operationId` を取らず、受領証と `ProjectLeaseExpired`・`OperationIdReused` の枝も持たない。 開いていなければ `app.no_project` の失敗 | Mutation |
+| `take_pitch` | `Take.pitch`（`DEC-DEH9HF` の例外で足した）。 口は `Query.project` の `lease` を取らない。 テイクが無ければ `ledger.unknown_take` の失敗 | Query |
+| `guide_tempo` | `RecordingFacet.guideTempo`。 刷新のあいだの例外で足した（`DEC-DEH9HF`） | Query |
+| `set_guide_tempo` | `Mutation.setGuideTempo`。 刷新のあいだの例外で足した（`DEC-DEH9HF`）。 入力の `lease`・`operationId` は運ばず、それを照合する枝（`ProjectLeaseExpired`・`OperationIdReused`）と `receipt` も返さない | Mutation |
+| `privacy` | `Query.privacy`。 刷新のあいだの例外で足した（`DEC-DEH9HF`） | Query |
+| `choose_privacy_consent` | `Mutation.choosePrivacyConsent`。 刷新のあいだの例外で足した（`DEC-DEH9HF`）。 口では入力の `operationId` を運ばず、それを照合する枝（`OperationIdReused`）と `receipt` も返さない | Mutation |
+| `choose_image_color` | `Mutation.chooseImageColor`。 刷新のあいだの例外で足した（`DEC-DEH9HF`）。 入力の `lease`・`operationId` は運ばず、受領証は返さない。 `OperationIdReused` は返らず、開いていないときは `ProjectLeaseExpired` を返す。 現在の値は `Project.voice` の `imageColor` で、`voice_state` と `list_projects` の `state` が運ぶ | Mutation |
+| `reveal_project` | desktop host の API。 渡すものは無く、開いている音源の在り処は host が引く（`reveal_release` と同じ。 `REQ-KW0AR4`）。 SDL には足さない | host |
 
 コマンドの外で消えるもの。 `finish_take` が返していた波形のサムネイルは
 `Query.waveformWindow` を小さい画素数で読む。 行と確認の `key`（結合した文字列）は
 `RowId` / `EntryId` / `TargetId` に分かれる。
 
-### サブバンクの枠（`DEC-PLT-061` の例外）
+### サブバンクの枠（`DEC-DEH9HF` の例外）
 
 SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド。 型と欄の名前は SDL のまま。
 貸与・操作の識別子・読んだ版は運ばないので、入力から落とし、payload の `receipt` も持たない。
@@ -185,9 +185,9 @@ SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド
 | `set_subbank_tone_range` | `Mutation.setSubbankToneRange` | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
 | `remove_subbank` | `Mutation.removeSubbank` | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
 
-### 配布物と版（`DEC-PLT-061` の例外）
+### 配布物と版（`DEC-DEH9HF` の例外）
 
-SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド（`DEC-PKG-018`）。 型と欄の名前は
+SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド（`DEC-XA52CJ`）。 型と欄の名前は
 SDL のまま。 貸与・操作の識別子・読んだ版は運ばないので、入力から落とし、payload の `receipt` も
 持たない。 `OperationIdReused` と `RevisionConflict` は返らない。 開いていないときは
 `ProjectLeaseExpired` を返す。 これらの union は `StorageProblem` を持たないので、台帳やファイルの
@@ -201,7 +201,7 @@ SDL のまま。 貸与・操作の識別子・読んだ版は運ばないので
 |---|---|---|---|
 | `distributions` | `DistributionFacet.distributions` | Query | — |
 | `duplicate_distribution` | `Mutation.duplicateDistribution` | Mutation | `lease`・`operationId`・`receipt` |
-| `revise_distribution` | `Mutation.reviseDistribution`（入れる枠の担当音域もここで直す、`TR-PKG-59`） | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
+| `revise_distribution` | `Mutation.reviseDistribution`（入れる枠の担当音域もここで直す、`REQ-VN9RZ3`） | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
 | `remove_distribution` | `Mutation.removeDistribution` | Mutation | `lease`・`operationId`・`receipt` |
 | `export_distribution` | `Mutation.prepareExport`（`distribution`・`version`・`method` を指す） → `Mutation.commitExport`。 計画を作る手と確定する手を1回の呼び出しで行い、`ExportPlan` は運ばない。 書き出せない理由は `ExportBlocked` ではなく失敗で返る（何が足りないかは `package_state`） | Mutation | `lease`・`operationId`・`plan`・`profile`・`receipt` |
 
@@ -216,8 +216,8 @@ SDL のまま。 貸与・操作の識別子・読んだ版は運ばないので
 
 | 場所 | 判断 |
 |---|---|
-| 識別子の scalar、`ByteCount` / `SampleCount` / `SamplePosition`、`Base64Bytes`、`FileInput.name`、`capabilities.toml`、面の名前と説明の言語、互換の窓 | `DEC-PLT-042` |
-| `EntryBoundaries`、`ConfirmEntryInput` と境界の編集の `EditingSessionId` | `DEC-EDT-004` |
+| 識別子の scalar、`ByteCount` / `SampleCount` / `SamplePosition`、`Base64Bytes`、`FileInput.name`、`capabilities.toml`、面の名前と説明の言語、互換の窓 | `DEC-XDD1RZ` |
+| `EntryBoundaries`、`ConfirmEntryInput` と境界の編集の `EditingSessionId` | `DEC-VGD9QK` |
 
 まだ決めていないものは次の段で決める。 一括編集の残りの種類の入力の形（`BulkEditInput`）は T13、
 書き出し前の NFC 化を書き出しの計画だけで行うか（`preflight` の副作用）は T08。

@@ -5,17 +5,17 @@
 //! 「この OS ではまだ自動原音設定ができない」と表示できる。
 //!
 //! Windows と Linux は BLAS の引き方（`HAVE_OPENBLAS` など）を書けば通る見込み。
-//! 必要な Kaldi のモジュールは OS に依らない（`EVID-ALN-001`）。ここはその席。
+//! 必要な Kaldi のモジュールは OS に依らない（`EVID-Q7BSV7`）。ここはその席。
 
 use std::path::Path;
 
-/// モデルが前提とするサンプリング周波数（`EVID-ALN-001`）。
+/// モデルが前提とするサンプリング周波数（`EVID-Q7BSV7`）。
 pub const MODEL_SAMPLE_RATE_HZ: u32 = 16_000;
 
 /// フレーム進み幅（ミリ秒）。
 pub const FRAME_SHIFT_MS: f64 = 10.0;
 
-/// この OS で MFA を動かせるか（`DEC-PLT-038`）。 組んでいない OS では使えない。
+/// この OS で MFA を動かせるか（`DEC-F4THVT`）。 組んでいない OS では使えない。
 ///
 /// 理由の code と分類は [`MfaError::Unsupported`] と同じ。 失敗として返す口（[`MfaAligner::open`]）と
 /// 値として問う口（これ）で、2通りに言わない。

@@ -124,7 +124,7 @@ negative canaryは、canonical SDL/runtime schemaを1fieldずらす、GraphQL do
 
 現行 `BUDGET-*` / `TGT-*` は migration source として扱う。Target model では「破ったら product regression になる数値」は quantitative REQ、「この程度になるはず」という予測は HYP、実測値は EVID、代表 workload の選択は DEC / operational WORKLOAD に分ける。Budget の subtotal / mode peak / margin は Graph から計算する derived View であり、手書きの第二正本にしない。
 
-現在記録されている 1500MB はprocess全体のpeakで、WebViewを含む。既存allocationsの多くは未実測である。編集chartのmode allocationは416MB、undo200MB、編集中synth128MB。Requirement の個別上限と同時使用時allocationを混同しない。初回試唱30s枠・TR-SYN-33 median1.5sをcold/warm/8phrase条件と一緒に測る。古いminiaudioや旧alignの数値はcurrent engineの実測に転用しない。
+現在記録されている 1500MB はprocess全体のpeakで、WebViewを含む。既存allocationsの多くは未実測である。編集chartのmode allocationは416MB、undo200MB、編集中synth128MB。Requirement の個別上限と同時使用時allocationを混同しない。初回試唱30s枠・REQ-JB00FB median1.5sをcold/warm/8phrase条件と一緒に測る。古いminiaudioや旧alignの数値はcurrent engineの実測に転用しない。
 
 | 判断したいこと | 測定点 / workload | gateの方法 |
 |---|---|---|

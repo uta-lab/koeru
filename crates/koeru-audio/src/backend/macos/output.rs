@@ -1,6 +1,6 @@
-//! 出力エンドポイントの種別（macOS、`TR-REC-24`）。
+//! 出力エンドポイントの種別（macOS、`REQ-6BHMK8`）。
 //!
-//! 判定結果は記録するが、安全側の根拠には使わない（`TR-REC-24` の [Fact]）。
+//! 判定結果は記録するが、安全側の根拠には使わない（`REQ-6BHMK8` の [Fact]）。
 //! `TransportType` も `DataSource` もドライバの自己申告で、Unknown が正規値として存在する。
 //! ヘッドホンと申告していても、装着されている保証はない。
 //!
@@ -11,12 +11,12 @@
 use super::property_scalar;
 use super::sys;
 
-/// 出力がどこへ出ているらしいか（`TR-REC-24`）。
+/// 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputKind {
     /// ヘッドホン・イヤホンらしい。それでも装着の保証は無い。
     Headphones,
-    /// スピーカらしい。ガイド・音高提示・モニタリングを鳴らさない（`TR-REC-24`）。
+    /// スピーカらしい。ガイド・音高提示・モニタリングを鳴らさない（`REQ-6BHMK8`）。
     Speakers,
     /// 分からない。「スピーカではない」と読まない。
     /// 収録前に一度だけ本人へ確認する。

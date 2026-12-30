@@ -16,5 +16,5 @@ workspace = true
 serde_json.workspace = true
 toml = "1.2.3"
 # `check-schema` が canonical SDL と operation を、Rust の実装とも画面とも独立に
-# 検査する（`DEC-PLT-040`）。 koeru-* を引かないので、native も submodule も要らない。
+# 検査する（`DEC-4X2A9Q`）。 koeru-* を引かないので、native も submodule も要らない。
 apollo-compiler = "1.34.0"

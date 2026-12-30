@@ -1,10 +1,10 @@
 //! 一貫した読み（[`ProjectReadSession`]）と、そこから遅延解決する facet
-//! （`DEC-PLT-044`）。
+//! （`DEC-J1GMM7`）。
 //!
 //! # facet は台帳から作り直す。書き手が `Arc` で公開しない
 //!
-//! `DEC-PLT-043` の rationale は、`ReviewQueue` のような投影を書き手側から
-//! 版つき `Arc` スナップショットとして公開する形を予告していた。 `DEC-PLT-044`
+//! `DEC-N1VRYK` の rationale は、`ReviewQueue` のような投影を書き手側から
+//! 版つき `Arc` スナップショットとして公開する形を予告していた。 `DEC-J1GMM7`
 //! はこれを見直し、**台帳から導ける投影は、読みセッションの中でスナップショットから
 //! 遅延に組み直す**（書き手が公開する不変の `Arc` は、台帳に無いもの——
 //! 開いたときの検証結果（[`ProjectRuntime::open_report`](crate::ProjectRuntime::open_report)）
@@ -28,7 +28,7 @@
 //! 要る。T08 / T09）はここに無い。 台帳の読みだけでは組めない・まだ設計が
 //! 無いという理由でここに置いていないだけで、忘れているわけではない。
 //!
-//! `materials`（素材の解決の事実）は台帳の読みだけで組めるので、ここにある（`DEC-PLT-052`）。
+//! `materials`（素材の解決の事実）は台帳の読みだけで組めるので、ここにある（`DEC-A8ZMX9`）。
 
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Instant;
@@ -109,7 +109,7 @@ impl RepertoireFacet {
     }
 }
 
-/// 素材 facet。 試唱と書き出しが同じ候補を解くための事実（`DEC-PLT-052`）。
+/// 素材 facet。 試唱と書き出しが同じ候補を解くための事実（`DEC-A8ZMX9`）。
 ///
 /// 解くのは [`koeru_model::materials::resolve`]。 用途ごとの違いは `UseContext` が持つので、
 /// この facet は用途を知らない——事実を1つの版から組んで返すだけ。
@@ -147,7 +147,7 @@ impl MaterialsFacet {
         &self.material.tones
     }
 
-    /// 枠の並び（`TR-RCL-20`）。 素材の鍵の枠が、どの声色・方式・収録音階かを引く。
+    /// 枠の並び（`REQ-MH6FCN`）。 素材の鍵の枠が、どの声色・方式・収録音階かを引く。
     #[must_use]
     pub const fn cells(&self) -> &Cells {
         &self.material.cells
@@ -280,7 +280,7 @@ impl ProjectReadSession {
     }
 
     /// 確認 facet。 台帳から導ける投影なので、書き手側の `Arc` 公開を待たず
-    /// ここで組み直す（`DEC-PLT-044`）。
+    /// ここで組み直す（`DEC-J1GMM7`）。
     ///
     /// # Errors
     ///
@@ -308,7 +308,7 @@ impl ProjectReadSession {
         Ok(Arc::clone(self.repertoire.get_or_init(|| arc)))
     }
 
-    /// 素材 facet（`DEC-PLT-052`）。 台帳から導ける事実なので、ここで組み直す。
+    /// 素材 facet（`DEC-A8ZMX9`）。 台帳から導ける事実なので、ここで組み直す。
     ///
     /// 試唱が使う素材も、書き出しが配る素材も、この事実から同じ [`koeru_model::materials::resolve`]
     /// で解く。 版が固定されているので、解いた結果は同じセッションの他の facet と同じ時点のもの。
@@ -325,7 +325,7 @@ impl ProjectReadSession {
         Ok(Arc::clone(self.materials.get_or_init(|| arc)))
     }
 
-    /// サブバンクの枠を並びの順で（`DEC-RCL-018`）。 [`Self::materials`] と同じ版から読むので、
+    /// サブバンクの枠を並びの順で（`DEC-SN979J`）。 [`Self::materials`] と同じ版から読むので、
     /// 試唱の途中に枠が足されても消されても、解いた素材と枠の一覧はずれない。
     ///
     /// # Errors

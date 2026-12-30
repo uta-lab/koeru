@@ -1,13 +1,13 @@
 //! 入力デバイスの同一性。
 //!
-//! 識別子は表示名ではない（`TR-REC-03`）。Windows はエンドポイント ID 文字列、
+//! 識別子は表示名ではない（`REQ-4GQKKD`）。Windows はエンドポイント ID 文字列、
 //! macOS は `kAudioDevicePropertyDeviceUID`、Linux は ALSA / PipeWire のノード名。
 //! 表示名は本人が付けた名前を含みうるので、識別にも比較にも使わない。
 
 /// プロジェクトに固定する、デバイスの識別子。
 ///
 /// 復帰の判定（`same_device_returned`）はこの値の一致だけで決める。
-/// 別のデバイスへ自動で切り替えないことが `REQ-REC-109` の中身。
+/// 別のデバイスへ自動で切り替えないことが `OBL-EJS1H4` の中身。
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct DeviceId(String);
 
@@ -32,7 +32,7 @@ impl std::fmt::Debug for DeviceId {
     }
 }
 
-/// デバイス一覧に出す情報（`TR-REC-03`）。
+/// デバイス一覧に出す情報（`REQ-4GQKKD`）。
 #[derive(Debug, Clone)]
 pub struct DeviceInfo {
     pub id: DeviceId,

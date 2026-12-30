@@ -62,7 +62,7 @@ export const 何も選んでいない: Story = {
     const c = within(canvasElement);
     await expect(c.getByRole("toolbar", { name: "Normal CVVC の鍵盤" })).toBeVisible();
     await expect(c.getByRole("button", { name: "A3 を足す" })).toBeVisible();
-    // MIDI 番号を画面に出さない（`TR-REC-25`）。
+    // MIDI 番号を画面に出さない（`REQ-RBX08S`）。
     await expect(canvasElement.textContent).not.toContain("57");
   },
 };

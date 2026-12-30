@@ -31,7 +31,7 @@ const DEV_PORT = 1420;
  * 生成物。整形も lint もしない。
  *
  * `routeTree.gen.ts` は TanStack Router、`bindings.gen.ts` は
- * Rust のコマンド定義（`DEC-PLT-019`）から出る。 型検査には要るので
+ * Rust のコマンド定義（`DEC-91E294`）から出る。 型検査には要るので
  * リポジトリに置くが、手で直す対象ではない——直しても次の生成で消える。
  * 古くなっていないかは `cargo test -p koeru-app --test bindings` が見る。
  */
@@ -52,7 +52,7 @@ const config = defineConfig({
     ],
     /*
      * react と jsx-a11y は oxlint の既定でオフ。**入れる。**
-     * このリポジトリは a11y を `TR-PLT-25` / `TR-PLT-28` / `TR-PLT-29` で要求しているので、
+     * このリポジトリは a11y を `REQ-2G2CY3` / `REQ-5AXVRG` / `REQ-E65GR8` で要求しているので、
      * 手で見るものにしておく理由が無い。
      */
     plugins: ["typescript", "react", "jsx-a11y", "import", "promise"],
@@ -95,11 +95,11 @@ const config = defineConfig({
        *
        * `Button` に通すのは、置く側でなければ決められないものだけ——
        * 幅と、flex の中での振る舞い。 高さと内側の余白は通さない
-       * （`TR-PLT-31` の操作対象の大きさを呼び出し側が壊せる）。
+       * （`REQ-JCWB6W` の操作対象の大きさを呼び出し側が壊せる）。
        *
        * **幅は語で許し、値では許さない。** `w-*` を開けると `w-0` が通り、
        * `cn` の後勝ちで部品側の幅が消えて、24 CSS ピクセルを割る的ができる。
-       * 高さだけ塞いでも `TR-PLT-31` は守れない。`min-w-*` と `max-w-*` も
+       * 高さだけ塞いでも `REQ-JCWB6W` は守れない。`min-w-*` と `max-w-*` も
        * 同じ理由で通さない（`max-w-0`、`min-w-0`）。
        *
        * `flex-1` と `grow-*` / `shrink-*` は残す。 縮んでも min-content
@@ -221,7 +221,7 @@ const config = defineConfig({
         vite: { installDevServerMiddleware: true },
       }),
       /*
-       * React Compiler を通す（`DEC-PLT-018`）。
+       * React Compiler を通す（`DEC-1NYC76`）。
        *
        * `useMemo` / `useCallback` / `memo` を手で置かなくても、
        * コンパイラが読み取り専用の依存を見て等価な結果を出す。

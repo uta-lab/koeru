@@ -1,4 +1,4 @@
-//! 収録ペースと所要時間（`TR-RCL-09`, `TR-RCL-11`）。
+//! 収録ペースと所要時間（`REQ-859NB4`, `REQ-2X53XQ`）。
 //!
 //! 式は2本ある。 単独音は1項目＝1モーラなので「1単位あたりのサイクル × 単位数」、
 //! 行読み上げ（連続音 / CVVC）は「1行 12.0 秒＋モーラ超過分」。周期が違う。
@@ -6,18 +6,18 @@
 //! # 実測でペースを推定しない
 //!
 //! 一度は実装した。 直近20行の中央値から推定して残り時間へ効かせていたが、
-//! **落とした**（`DEC-RCL-013`）。選択画面が固定値・進行中が実測値という
+//! **落とした**（`DEC-7GMPAZ`）。選択画面が固定値・進行中が実測値という
 //! 二重表示になり、席を立った・数行だけ録った・録り直しが続いたといった
 //! 例外を数えはじめることになる。値の出どころが1本なら、その手当てが要らない。
 //!
 //! # 12.0 秒は実務値であって実測ではない
 //!
-//! `DEC-RCL-008` が「暫定値のまま確定する」と決めている。 置き換える条件は
+//! `DEC-83ZKM3` が「暫定値のまま確定する」と決めている。 置き換える条件は
 //! その判断記録の `review_triggers` が持つ。
 //!
 //! # 時間だけで示さない
 //!
-//! 残りは時間と件数の両方で出す（`TR-RCL-09`）。 固定値の見積もりは桁しか
+//! 残りは時間と件数の両方で出す（`REQ-859NB4`）。 固定値の見積もりは桁しか
 //! 合っていないので、時間だけ出すと精度を騙ることになる。
 //! 件数は数え上げなので正確で、本人が自分のペースを当てはめられる。
 
@@ -25,10 +25,10 @@ use crate::alias::Method;
 use crate::inventory::{Unit, UnitSet, units};
 use crate::reclist::Row;
 
-/// 1単位あたりの収録サイクル（秒、`TR-RCL-09`）。単独音の式で使う。
+/// 1単位あたりの収録サイクル（秒、`REQ-859NB4`）。単独音の式で使う。
 pub const SECONDS_PER_UNIT: f64 = 8.3;
 
-/// 行読み上げの1行あたり（秒、`TR-RCL-09`）。6モーラ以下のとき。
+/// 行読み上げの1行あたり（秒、`REQ-859NB4`）。6モーラ以下のとき。
 pub const SECONDS_PER_ROW_BASE: f64 = 12.0;
 
 /// 6モーラを超えた分の1モーラあたり（秒）。
@@ -37,22 +37,22 @@ pub const SECONDS_PER_EXTRA_MORA: f64 = 1.2;
 /// 1行あたりの基準モーラ数。
 const BASE_MORAS: usize = 6;
 
-/// 1回の録音セッションの想定長（秒）。`TR-RCL-11` (c) の回数を出すのに使う。
+/// 1回の録音セッションの想定長（秒）。`REQ-2X53XQ` (c) の回数を出すのに使う。
 ///
-/// [Unknown] 実測も根拠も無い。 `TR-REC-30` はセッションを切る条件（30 分の無操作）を
+/// [Unknown] 実測も根拠も無い。 `REQ-RJ3JMN` はセッションを切る条件（30 分の無操作）を
 /// 定めているが、1回の長さは定めていない。ここは表示のための刻みでしかなく、
 /// 所要時間そのものには効かない。
 pub const SESSION_SECONDS: f64 = 30.0 * 60.0;
 
-/// 所要時間（秒、`TR-RCL-09`）。
+/// 所要時間（秒、`REQ-859NB4`）。
 ///
 /// 固定値で計算する。 方式選択画面も残り時間も、同じこの式から出す
-/// （`DEC-RCL-013`）。`tones` は収録音高の本数——多音階は同じリストを
+/// （`DEC-7GMPAZ`）。`tones` は収録音高の本数——多音階は同じリストを
 /// 音高の数だけ録る。
 #[must_use]
 pub fn fixed_seconds(method: Method, rows: &[Row], tones: usize) -> f64 {
     let one_pass: f64 = match method {
-        // 単独音は単位ごとに数える（`TR-RCL-09` の (1)）。
+        // 単独音は単位ごとに数える（`REQ-859NB4` の (1)）。
         //
         // **行の長さから式を選んでいた。** `generate_single` は1行に
         // 5単位まで詰めるので、ほとんどの行が「行読み上げ」の枝に落ち、
@@ -60,7 +60,7 @@ pub fn fixed_seconds(method: Method, rows: &[Row], tones: usize) -> f64 {
         Method::Single => {
             rows.iter().map(|r| r.units.len()).sum::<usize>() as f64 * SECONDS_PER_UNIT
         }
-        // 行読み上げ（`TR-RCL-09` の (2)）。
+        // 行読み上げ（`REQ-859NB4` の (2)）。
         Method::Sequential | Method::Cvvc => rows
             .iter()
             .map(|r| {
@@ -76,7 +76,7 @@ pub fn fixed_seconds(method: Method, rows: &[Row], tones: usize) -> f64 {
     one_pass * tones.max(1) as f64
 }
 
-/// 1行の読み間違いリスク（`TR-RCL-07`）。
+/// 1行の読み間違いリスク（`REQ-ZG1CWD`）。
 ///
 /// 成分を持ったまま返す。 合成した1個の数だけを返すと、
 /// 「何が難しいのか」を画面が言えない。
@@ -90,7 +90,7 @@ pub struct RowRisk {
     pub moras: usize,
     /// 合成スコア。大きいほど読み間違えやすい。
     ///
-    /// [Unknown] 重みに根拠が無い。 `TR-RCL-07` は「難読音数、拗音数、モーラ数から
+    /// [Unknown] 重みに根拠が無い。 `REQ-ZG1CWD` は「難読音数、拗音数、モーラ数から
     /// 算出する」としか定めていない。並べ替えの鍵として使い、絶対値を見せない。
     pub score: f64,
 }
@@ -104,7 +104,7 @@ pub fn is_palatalized(u: &Unit) -> bool {
     u.kana.chars().any(|c| SMALL_KANA.contains(&c))
 }
 
-/// 行の読み間違いリスク（`TR-RCL-07`）。
+/// 行の読み間違いリスク（`REQ-ZG1CWD`）。
 ///
 /// 難読音は「拗音かつ外来音」。 中核セットに無い拗音の拍がそれに当たる
 /// （てゃ、でゅ、ヴぃ など）。拗音そのものは日本語の常用拍なので、
@@ -130,20 +130,20 @@ pub fn row_risk(row: &Row) -> RowRisk {
     }
 }
 
-/// 方式選択画面に出す1件（`TR-RCL-11`）。
+/// 方式選択画面に出す1件（`REQ-2X53XQ`）。
 ///
 /// 到達点の文言はここが持たない。 「歌える曲の範囲を具体語で1行」は画面の言葉で、
 /// 計算できるのは元になる数まで。
 #[derive(Debug, Clone, PartialEq)]
 pub struct MethodOffer {
     pub method: Method,
-    /// 所要時間1個。レンジではなく代表値（`TR-RCL-11` (a)）。
+    /// 所要時間1個。レンジではなく代表値（`REQ-2X53XQ` (a)）。
     pub seconds: f64,
-    /// 1回のセッションで区切った場合の想定回数（`TR-RCL-11` (c)）。
+    /// 1回のセッションで区切った場合の想定回数（`REQ-2X53XQ` (c)）。
     pub sessions: usize,
-    /// 1行あたりの平均モーラ数（`TR-RCL-11` (d)）。
+    /// 1行あたりの平均モーラ数（`REQ-2X53XQ` (d)）。
     pub moras_per_row: f64,
-    /// 難読音の含有率（`TR-RCL-11` (d)）。全モーラに対する割合。
+    /// 難読音の含有率（`REQ-2X53XQ` (d)）。全モーラに対する割合。
     pub hard_ratio: f64,
     /// 行数。到達点の説明を画面が組み立てるのに要る。
     pub rows: usize,
@@ -155,7 +155,7 @@ pub fn offer_of(rows: &[Row]) -> usize {
     rows.iter().map(|r| r.units.len()).sum()
 }
 
-/// 方式選択画面の1件を作る（`TR-RCL-11`）。
+/// 方式選択画面の1件を作る（`REQ-2X53XQ`）。
 #[must_use]
 pub fn offer(method: Method, rows: &[Row], tones: usize) -> MethodOffer {
     let seconds = fixed_seconds(method, rows, tones);
@@ -184,7 +184,7 @@ pub fn offer(method: Method, rows: &[Row], tones: usize) -> MethodOffer {
     }
 }
 
-/// 同じ画面に並べてよい組み合わせに絞る（`TR-RCL-11`）。
+/// 同じ画面に並べてよい組み合わせに絞る（`REQ-2X53XQ`）。
 ///
 /// > 所要時間の差が5分未満のプリセットを同一画面に2つ以上並べない
 ///
@@ -205,20 +205,20 @@ pub fn distinct_offers(mut offers: Vec<MethodOffer>) -> Vec<MethodOffer> {
     out
 }
 
-/// 同一画面に並べてよい所要時間の差（秒、`TR-RCL-11`）。
+/// 同一画面に並べてよい所要時間の差（秒、`REQ-2X53XQ`）。
 pub const MIN_OFFER_GAP_SECONDS: f64 = 5.0 * 60.0;
 
 #[cfg(test)]
 mod tests {
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn builtin_rules() -> crate::presamp::Rules {
         crate::presamp::Rules::builtin(UnitSet::Core)
     }
     use super::*;
     use crate::reclist::{generate_cvvc, generate_sequential, generate_single};
 
-    /// 音高の本数だけ掛かる（`TR-RCL-09`）。
+    /// 音高の本数だけ掛かる（`REQ-859NB4`）。
     #[test]
     fn 多音階は音高の本数だけ掛かる() {
         let rows = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -228,7 +228,7 @@ mod tests {
         assert!((fixed_seconds(Method::Single, &rows, 0) - one).abs() < 1e-9);
     }
 
-    /// 難読音は「拗音かつ外来音」（`TR-RCL-07`）。拗音そのものは常用拍。
+    /// 難読音は「拗音かつ外来音」（`REQ-ZG1CWD`）。拗音そのものは常用拍。
     #[test]
     fn 難読音は拗音かつ外来音だけ() {
         let all = units(UnitSet::Extended);
@@ -250,7 +250,7 @@ mod tests {
         assert_eq!((risk.palatalized, risk.hard, risk.moras), (2, 1, 3));
     }
 
-    /// 長い行はそれだけで読み間違えやすい（`TR-RCL-07`）。
+    /// 長い行はそれだけで読み間違えやすい（`REQ-ZG1CWD`）。
     #[test]
     fn モーラ数がスコアに効く() {
         let rows = generate_sequential(UnitSet::Extended, 8).expect("生成できる");
@@ -265,7 +265,7 @@ mod tests {
         assert!(row_risk(long).score > row_risk(short).score);
     }
 
-    /// 方式選択の1件が要件どおりの成分を持つ（`TR-RCL-11`）。
+    /// 方式選択の1件が要件どおりの成分を持つ（`REQ-2X53XQ`）。
     #[test]
     fn 方式選択の一件は代表値と到達点の材料を持つ() {
         let rows = generate_cvvc(&builtin_rules(), UnitSet::Extended, 8).expect("生成できる");
@@ -277,7 +277,7 @@ mod tests {
         assert!((0.0..=1.0).contains(&o.hard_ratio));
     }
 
-    /// 差が5分未満のものを2つ並べない（`TR-RCL-11`）。残すのは長いほう。
+    /// 差が5分未満のものを2つ並べない（`REQ-2X53XQ`）。残すのは長いほう。
     #[test]
     fn 近すぎる所要時間は並べない() {
         let mk = |method, seconds| MethodOffer {

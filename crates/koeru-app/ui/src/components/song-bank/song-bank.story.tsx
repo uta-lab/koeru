@@ -50,7 +50,7 @@ export const 持ち込んだ曲が並ぶ: Story = {
     await waitFor(() => expect(canvasElement.textContent).toContain("さくらさくら"));
 
     /*
-      外した曲も一覧に残る（`TR-RCL-12`）。
+      外した曲も一覧に残る（`REQ-HY9FJS`）。
       消すと、間違えて外した曲を戻す的がどこにも無くなる。
     */
     await expect(canvasElement.textContent).toContain("New Project — ハモリ");
@@ -71,7 +71,7 @@ export const 題を打ち直す: Story = {
     const open = await canvas.findByLabelText("New Project — 主旋律 の題を変える");
     await userEvent.click(open);
 
-    // 名札は見える字で置く（`TR-PLT-29`）。`placeholder` は名前にならない。
+    // 名札は見える字で置く（`REQ-E65GR8`）。`placeholder` は名前にならない。
     const field = await canvas.findByLabelText("題");
     await expect(field).toHaveValue("New Project — 主旋律");
 
@@ -81,7 +81,7 @@ export const 題を打ち直す: Story = {
 };
 
 /**
- * 題を決めてから入れる（`TR-RCL-12`）。
+ * 題を決めてから入れる（`REQ-HY9FJS`）。
  *
  * **選んだ瞬間に台帳へ入れない。** ファイル名がそのまま題になると、
  * `New Project` のような行が黙って並ぶ。
@@ -119,7 +119,7 @@ export const まだ一曲も無い: Story = {
     mocked(api.allSongs).mockResolvedValue([]);
   },
   play: async ({ canvasElement }) => {
-    // バンクが空でも成立する（`TR-RCL-12`）。欠けを失敗として描かない。
+    // バンクが空でも成立する（`REQ-HY9FJS`）。欠けを失敗として描かない。
     await waitFor(() => expect(canvasElement.textContent).toContain("まだ1曲もありません"));
   },
 };

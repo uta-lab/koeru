@@ -618,7 +618,7 @@ mod tests {
                 "reach-CompleteWhileUnpublished",
                 "reach_complete_while_unpublished_2",
             ),
-            ("forbidden_FB-PKG-001", "forbidden_fb_pkg_001"),
+            ("forbidden_FB-JJDM6F", "forbidden_fb_jjdm6_f"),
             ("完成", "case"),
             ("未完成", "case_2"),
             ("1st", "case_1st"),

@@ -1,6 +1,6 @@
-//! F0 推定の経路（`TR-SYN-22`）。
+//! F0 推定の経路（`REQ-KVA8A7`）。
 //!
-//! 退避経路（Harvest）は二段構えにする（`TR-SYN-22`）。
+//! 退避経路（Harvest）は二段構えにする（`REQ-KVA8A7`）。
 //!
 //! 1. 最初の数テイクは DIO + StoneMask で即座に `.frq` を確定する
 //! 2. 話者音域が判明して下限が引き上がったあと、Harvest で静かに引き直す
@@ -10,7 +10,7 @@
 //!
 //! # 試唱と配布で条件を分ける
 //!
-//! 試唱は速度優先、`.frq` とパッケージ書き出しは品質優先（`TR-SYN-22`）。
+//! 試唱は速度優先、`.frq` とパッケージ書き出しは品質優先（`REQ-KVA8A7`）。
 //! 同じ条件で回すと、試唱が遅いか、配布物が粗いかのどちらかになる。
 
 use crate::world::{self, F0Method};
@@ -23,7 +23,7 @@ pub const WIDE_FLOOR_HZ: f64 = 55.0;
 /// 探索上限（Hz）。
 pub const CEIL_HZ: f64 = 1100.0;
 
-/// 引き直しの前に集める最小のテイク数（`TR-SYN-22`）。
+/// 引き直しの前に集める最小のテイク数（`REQ-KVA8A7`）。
 ///
 /// これだけ録れば、その人の音域がだいたい見える。
 pub const RANGE_SAMPLE_TAKES: usize = 5;
@@ -33,7 +33,7 @@ pub const RANGE_SAMPLE_TAKES: usize = 5;
 /// 狭く取りすぎると、低い音を録ったときに範囲外へ落ちる。
 const FLOOR_MARGIN_SEMITONES: f64 = 5.0;
 
-/// どちらの条件で解析するか（`TR-SYN-22`）。
+/// どちらの条件で解析するか（`REQ-KVA8A7`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Purpose {
     /// 試唱。速度優先。 待たせないことのほうが効く。
@@ -55,7 +55,7 @@ pub struct Conditions {
     pub frame_period_ms: f64,
 }
 
-/// 条件を決める（`TR-SYN-22`）。
+/// 条件を決める（`REQ-KVA8A7`）。
 ///
 /// `known_floor_hz` は話者音域から分かった下限。まだ分からなければ `None`。
 #[must_use]
@@ -92,7 +92,7 @@ pub fn estimate(samples: &[f64], rate_hz: u32, c: &Conditions) -> (Vec<f64>, Vec
     )
 }
 
-/// 集まったテイクの F0 から、探索の下限を引き上げる（`TR-SYN-22`）。
+/// 集まったテイクの F0 から、探索の下限を引き上げる（`REQ-KVA8A7`）。
 ///
 /// テイクが足りないうちは引き上げない。 1本や2本では音域は見えない。
 ///
@@ -122,7 +122,7 @@ pub fn tighten_floor(observed_f0: &[Vec<f64>]) -> Option<f64> {
 mod tests {
     use super::*;
 
-    /// 試唱は速度優先、配布は品質優先（`TR-SYN-22`）。
+    /// 試唱は速度優先、配布は品質優先（`REQ-KVA8A7`）。
     #[test]
     fn 試唱と配布で手法が違う() {
         assert_eq!(
@@ -158,7 +158,7 @@ mod tests {
         assert!((c.floor_hz - WIDE_FLOOR_HZ).abs() < f64::EPSILON);
     }
 
-    /// テイクが足りないうちは引き上げない（`TR-SYN-22`）。
+    /// テイクが足りないうちは引き上げない（`REQ-KVA8A7`）。
     #[test]
     fn テイクが少ないうちは音域を決めない() {
         let few: Vec<Vec<f64>> = (0..RANGE_SAMPLE_TAKES - 1)

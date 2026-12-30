@@ -38,7 +38,7 @@ type LaneKeyboardProps = {
 /*
  * 鍵の見た目。 白鍵と黒鍵、押せるかどうかで変わる。
  *
- * 選んだ鍵は主ボタンと同じ塗り（`DEC-PLT-069`）。 色相を持たせない
+ * 選んだ鍵は主ボタンと同じ塗り（`DEC-W0WJQA`）。 色相を持たせない
  * （`docs/reports/ux/direction.md`）。 押していない鍵の地は `bg-key-*`（`globals.css`）。
  * 黒鍵は明暗どちらでも白鍵より暗い。
  *
@@ -109,7 +109,7 @@ export const ArrowIcon = ({ direction }: { direction: "left" | "right" }) => (
  * 選べない鍵は `aria-disabled`。 `disabled` にすると焦点が止まらず、矢印で動くときに
  * 飛び越える。 どの音階がなぜ押せないのかを、読み上げで確かめられるようにする。
  *
- * 鍵の幅は 24 CSS ピクセル以上（`TR-PLT-31`）。 窓が広すぎて収まらなければ、
+ * 鍵の幅は 24 CSS ピクセル以上（`REQ-JCWB6W`）。 窓が広すぎて収まらなければ、
  * 鍵を縮めず溢れる。 窓の幅は置く側が決める。
  */
 export const LaneKeyboard = ({

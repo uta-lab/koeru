@@ -1,4 +1,4 @@
--- 録る前の予定と、テイクを確定した受領証（DEC-REC-010、project-storage.fsl の ASSUME-8・9）。
+-- 録る前の予定と、テイクを確定した受領証（DEC-D5XY1C、project-storage.fsl の ASSUME-8・9）。
 --
 -- 予定はテイクではない。 テイクの行は今までどおり WAV を確定してから入る（ASSUME-5）。
 -- 孤児はこの予定を持つので、どの行・どの収録セッションの録音かを推し量らずに示せる。
@@ -7,7 +7,7 @@ CREATE TABLE capture_intents (
     -- 録音1回の識別子。 画面へ返す CaptureId（meta/specs/application/schema/shared.graphql）。
     capture_id  TEXT    NOT NULL UNIQUE,
     -- 行への外部キーを張らない。 張ると、ファイルを持たずに閉じた予定が残っている行を
-    -- 組み直し（DEC-RCL-016）で消せなくなる。 開いている予定の行は、組み直しの側が
+    -- 組み直し（DEC-V4M7BS）で消せなくなる。 開いている予定の行は、組み直しの側が
     -- 消す対象から外す（Ledger::untaken_rows）。
     row_id      TEXT    NOT NULL,
     session_id  INTEGER NOT NULL REFERENCES sessions(id),
@@ -34,7 +34,7 @@ CREATE TABLE capture_intents (
 CREATE UNIQUE INDEX one_open_capture ON capture_intents(state) WHERE state = 'open';
 CREATE INDEX idx_capture_intents_row ON capture_intents(row_id);
 
--- テイクを確定した操作の受領証（DEC-PLT-035）。 予定を閉じ、テイクの行を足すのと
+-- テイクを確定した操作の受領証（DEC-NWRM7M）。 予定を閉じ、テイクの行を足すのと
 -- 同じトランザクションで書く。 同じ operation_id の送り直しには、これから同じ結果を返す。
 CREATE TABLE commit_receipts (
     operation_id TEXT    PRIMARY KEY NOT NULL,

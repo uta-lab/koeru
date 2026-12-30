@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { tv } from "~/lib/tv";
 
 /**
- * 行の状態。 `RowTakesView.state` の語彙と同じ（`TR-RCL-18`）。
+ * 行の状態。 `RowTakesView.state` の語彙と同じ（`REQ-63528B`）。
  *
  * bindings は `string` で渡すので、画面が絞ってから渡す。 契約が SDL の列挙へ
- * 移れば、そのまま型で届く（`DEC-PLT-035`）。
+ * 移れば、そのまま型で届く（`DEC-NWRM7M`）。
  */
 export type RowStatus = "unrecorded" | "recorded" | "needs_retake" | "excluded";
 
@@ -185,7 +185,7 @@ type RowMarkProps = {
 };
 
 /**
- * 行の状態のしるし。 録音リストの行と、行の絞り込みの結果に置く（`TR-RCL-18`）。
+ * 行の状態のしるし。 録音リストの行と、行の絞り込みの結果に置く（`REQ-63528B`）。
  *
  * 角丸は全開（丸い札）。 曲と原音の札（角の小さい四角）と、形でも見分けがつく。
  */
@@ -202,12 +202,12 @@ type SongMarkProps =
   | { status: "ready" | "fallback" | "out_of_range" }
   | {
       status: "remaining";
-      /** あと何行録ると歌えるか（`TR-RCL-17`）。 */
+      /** あと何行録ると歌えるか（`REQ-WP18MC`）。 */
       rows: number;
     };
 
 /**
- * 曲の「歌えるか」のしるし（`TR-RCL-19`）。
+ * 曲の「歌えるか」のしるし（`REQ-TX88WX`）。
  *
  * 欠けを不足として書かない（`docs/reports/ux/direction.md`）。 品質の良し悪しも言わない。
  * 「あと N 行」は事実だけで、「未達」とは言わない。
@@ -224,7 +224,7 @@ export const SongMark = (props: SongMarkProps) => (
 type OriginMarkProps = { status: OriginStatus };
 
 /**
- * 原音設定のエイリアスの状態のしるし（`TR-ALN-26`）。
+ * 原音設定のエイリアスの状態のしるし（`REQ-2MGP75`）。
  *
  * 要確認だけが塗られる。 確認を待っているのは人で、機械が済ませたものは静かにする。
  */

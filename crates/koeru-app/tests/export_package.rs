@@ -6,7 +6,7 @@
 //! 形式的な契約は `meta/specs/requirements/packaging-export.fsl`。
 //! ここで見るのは、その契約どおりに実装が動くかどうか。
 
-// MFA を組んでいない OS では KOERU が起動しない（`DEC-ALN-016`）。
+// MFA を組んでいない OS では KOERU が起動しない（`DEC-281C1R`）。
 // `Studio::open` が設計どおり失敗するので、ここは走らせない——
 // その契約そのものは `align.rs` の単体試験が見ている。
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
@@ -33,7 +33,7 @@ fn library(tag: &str) -> PathBuf {
 
 /// 全行ぶんの素材を置いた音源を開く。
 ///
-/// **一部だけでは書き出せない**（`TR-PKG-23`、`INV-PKG-102`）。
+/// **一部だけでは書き出せない**（`REQ-D0H2D5`、`INV-GN3Q8A`）。
 /// 被覆が満ちていない音源は関門で止まるので、書き出しの試験は全行要る。
 fn seeded(tag: &str) -> Studio {
     let mut studio = partial(tag, usize::MAX);
@@ -81,7 +81,7 @@ fn 検証を通って_zip_と_uar_が出る() {
     assert_eq!(exported.release.seq, 1);
     assert_eq!(exported.release.archive_name, "000001-v1.0.zip");
 
-    // 音源ルートフォルダ1つを内包する単層構造（`TR-PKG-26`）。
+    // 音源ルートフォルダ1つを内包する単層構造（`REQ-5RFCZX`）。
     let names = entry_names(&exported.written.zip).expect("読める");
     let root = format!(
         "{}/",
@@ -98,16 +98,16 @@ fn 検証を通って_zip_と_uar_が出る() {
         );
     }
 
-    // UAR だけが install.txt を持つ（`TR-PKG-09`、`DEC-PKG-010`）。
+    // UAR だけが install.txt を持つ（`REQ-J6VJAN`、`DEC-7VG621`）。
     let uar = entry_names(&exported.written.uar).expect("読める");
     assert!(uar.contains(&"install.txt".to_owned()));
     assert!(!names.contains(&"install.txt".to_owned()));
     assert_eq!(names.len() + 1, uar.len(), "中身は同じ");
 }
 
-/// `TR-PKG-44`。書き出すたびに記録が1つ増え、名前は衝突しない。
+/// `REQ-DVG4ZR`。書き出すたびに記録が1つ増え、名前は衝突しない。
 ///
-/// 版の札は配布に出す値として保存してあるもの1つだけ（`DEC-PKG-010`）。
+/// 版の札は配布に出す値として保存してあるもの1つだけ（`DEC-7VG621`）。
 #[test]
 fn 書き出すたびに記録が増える() {
     let mut studio = seeded("releases");
@@ -187,7 +187,7 @@ fn 記録に落ちたら書き出す前の状態に戻る() {
     assert!(after == before, "中身も変わらない");
 }
 
-/// `TR-PKG-16`、`DEC-PKG-008`。使えない配布名は保存の時点で止める。
+/// `REQ-SCB5W6`、`DEC-S4WCKF`。使えない配布名は保存の時点で止める。
 #[test]
 fn 使えない配布名は保存させない() {
     let mut studio = seeded("name");
@@ -198,7 +198,7 @@ fn 使えない配布名は保存させない() {
     assert_eq!(e.code, "name.disallowed_chars");
 }
 
-/// `TR-PKG-23`、`INV-PKG-102`。部分的なパッケージを出さない。
+/// `REQ-D0H2D5`、`INV-GN3Q8A`。部分的なパッケージを出さない。
 #[test]
 fn 録りきっていないと書き出せない() {
     let mut studio = partial("partial", 2);
@@ -215,7 +215,7 @@ fn 録りきっていないと書き出せない() {
     );
 }
 
-/// `TR-PKG-12`。知らない書き出し方を既定へ倒さない。
+/// `REQ-P17Y7Y`。知らない書き出し方を既定へ倒さない。
 #[test]
 fn 知らない書き出し方は断る() {
     let mut studio = partial("profile", 1);
@@ -232,7 +232,7 @@ fn 知らない書き出し方は断る() {
     );
 }
 
-/// `TR-PKG-17`。CP932 で書けない名前は、置換せずに書き出しを止める。
+/// `REQ-1CK36H`。CP932 で書けない名前は、置換せずに書き出しを止める。
 #[test]
 fn cp932_で書けない名前は書き出しを止める() {
     let mut studio = seeded("cp932");
@@ -249,7 +249,7 @@ fn cp932_で書けない名前は書き出しを止める() {
         "package.validation_failed"
     );
 
-    // UTF-8 で出すなら通る（`TR-PKG-12`）。
+    // UTF-8 で出すなら通る（`REQ-P17Y7Y`）。
     let mut d = studio.package_settings().expect("引ける");
     d.profile = "openutau".to_owned();
     studio.set_package_settings(&d).expect("保存できる");
@@ -257,7 +257,7 @@ fn cp932_で書けない名前は書き出しを止める() {
     studio.export_package().expect("書き出せる");
 }
 
-/// `TR-PKG-28`、`DEC-PKG-011`。書いた節だけが説明書に出る。
+/// `REQ-JM685Q`、`DEC-SQGG0K`。書いた節だけが説明書に出る。
 #[test]
 fn 規約は未記入でも書き出せる() {
     let mut studio = seeded("terms");
@@ -267,7 +267,7 @@ fn 規約は未記入でも書き出せる() {
     studio.export_package().expect("規約が無くても書き出せる");
 }
 
-/// 連続音で録った音源から、単独音の配布物が出る（`TR-PKG-22`、`TR-PKG-23`、`TR-PKG-24`）。
+/// 連続音で録った音源から、単独音の配布物が出る（`REQ-ZR7EKJ`、`REQ-D0H2D5`、`REQ-Z29XFW`）。
 ///
 /// **可否を変換後の綴りで見ていた。** 連続音の素材が持つのは `- か` で、
 /// 単独音が要求するのは素の `か`。それを作り出すのが再導出なのに、
@@ -293,7 +293,7 @@ fn 連続音から単独音へ降りて書き出せる() {
     d.version = Some("v1".to_owned());
     studio.set_package_settings(&d).expect("保存できる");
 
-    // 画面が出す一覧に単独音が並ぶ（`TR-PKG-22`）。
+    // 画面が出す一覧に単独音が並ぶ（`REQ-ZR7EKJ`）。
     let state = studio.package_state().expect("引ける");
     assert!(
         state.downgrades.iter().any(|x| x.method == Method::Single),
@@ -309,13 +309,13 @@ fn 連続音から単独音へ降りて書き出せる() {
 
     // **2つの関門で止まっていた。** 語頭 CV の重複で `review.conflicting_alias`、
     // 越えたあとは綴りの重なりで `package.duplicate_alias`。
-    // 前者は綴りの持ち主を音高ごとに1行へ決めて（`DEC-ALN-017`、いまは `DEC-RCL-016`）、
-    // 後者は配る素材を綴りごとに1つ選んで（`DEC-PKG-014`）解いた。
+    // 前者は綴りの持ち主を音高ごとに1行へ決めて（`DEC-P4KK0K`、いまは `DEC-V4M7BS`）、
+    // 後者は配る素材を綴りごとに1つ選んで（`DEC-ZBN070`）解いた。
     let out = studio
         .export_downgrade(Method::Single)
         .expect("単独音へ降りて書き出せる");
 
-    // **綴りごとに1つ**（`TR-PKG-19`, `DEC-PKG-014`）。 同じ綴りを出せる素材は
+    // **綴りごとに1つ**（`REQ-NG55S8`, `DEC-ZBN070`）。 同じ綴りを出せる素材は
     // 30 以上あるので、選ばなければエイリアス数がその倍数に膨らむ。
     // 単独音の要求表と同じ数なら、1綴り1件で収まっている。
     let want = koeru_package::coverage::required(
@@ -331,7 +331,7 @@ fn 連続音から単独音へ降りて書き出せる() {
     );
     assert_eq!(out.release.method, Method::Single);
 
-    // 押す前に出す容量は、書き出しが実際に複製する素材の大きさ（`DEC-PLT-052`）。
+    // 押す前に出す容量は、書き出しが実際に複製する素材の大きさ（`DEC-A8ZMX9`）。
     // 一覧と書き出しが別の選び方をすると、出す数と作る量が食い違う。
     let root = studio
         .project_dir()
@@ -355,7 +355,7 @@ fn 連続音から単独音へ降りて書き出せる() {
     assert_eq!(estimated, copied, "概算は実際に複製する素材と同じ");
 }
 
-// ## 配布物と版（`DEC-PKG-018`）
+// ## 配布物と版（`DEC-XA52CJ`）
 
 use koeru_app_lib::studio::{DistributionDenied, PackagedSubbankChange, ReviseDistribution};
 use koeru_core::db::shelf::DistributionRefusal;
@@ -383,8 +383,8 @@ fn 旧い設定の口は先頭の配布物へ書く() {
     assert_eq!(again.version.as_deref(), Some("v2"));
 }
 
-/// `TR-PKG-60`。版は配布物ごとに数え、書き出し済みの番号を選ぶと、同じ番号で記録が1件増える。
-/// 前の ZIP は消えない（`TR-PKG-44`）。
+/// `REQ-X1F7AX`。版は配布物ごとに数え、書き出し済みの番号を選ぶと、同じ番号で記録が1件増える。
+/// 前の ZIP は消えない（`REQ-DVG4ZR`）。
 #[test]
 fn 版は配布物ごとに数え_書き出し済みの番号を選ぶと記録が1件増える() {
     let mut studio = seeded("shelf-versions");
@@ -471,7 +471,7 @@ fn 無い配布物へは書き出さない() {
     assert!(studio.releases().expect("引ける").is_empty());
 }
 
-/// `TR-PKG-61`。書き出していなければ「分からない」、書き出した直後は0。
+/// `REQ-F0PM6D`。書き出していなければ「分からない」、書き出した直後は0。
 #[test]
 fn 書き出したあとに採用が変わった行は_書き出すまで数えない() {
     let mut studio = seeded("shelf-changed");
@@ -486,7 +486,7 @@ fn 書き出したあとに採用が変わった行は_書き出すまで数え�
     );
 }
 
-/// `TR-PKG-59`。入れる枠を外すと、外した枠が受け持っていた高さが空く。 直した範囲はその配布物にだけ
+/// `REQ-VN9RZ3`。入れる枠を外すと、外した枠が受け持っていた高さが空く。 直した範囲はその配布物にだけ
 /// 効き、枠の担当音域は変わらない。
 #[test]
 fn 担当音域は配布物の書き出しに限って直せる() {
@@ -572,7 +572,7 @@ fn 担当音域は配布物の書き出しに限って直せる() {
     assert!(untouched[0].uncovered.is_empty());
 }
 
-/// 配布物の入力の誤りと断りは、何も書かずに値で返る（`DEC-PLT-038`）。
+/// 配布物の入力の誤りと断りは、何も書かずに値で返る（`DEC-F4THVT`）。
 #[test]
 fn 配布物の直しの誤りは何も書かずに断る() {
     let mut studio = seeded("shelf-denied");

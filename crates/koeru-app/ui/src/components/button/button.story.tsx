@@ -6,7 +6,7 @@ import { voiceStyle } from "~/lib/voice-color";
 import { Button } from ".";
 
 /*
- * 主・副・小の3種を、通常 / hover / 押せない / フォーカスの4状態で出す（`DEC-PLT-022`）。
+ * 主・副・小の3種を、通常 / hover / 押せない / フォーカスの4状態で出す（`DEC-0YHGND`）。
  *
  * 状態ごとに story を分ける。 1つだけ出すと、残りの配色は axe に一度も当たらない。
  * hover とフォーカスは `play` で実際に起こす——擬似クラスを属性で偽装すると、
@@ -49,7 +49,7 @@ const hovered: NonNullable<Story["play"]> = async ({ canvasElement }) => {
 };
 
 /**
- * キーボードで到達したとき、フォーカス環が出ること（`TR-PLT-27`）。
+ * キーボードで到達したとき、フォーカス環が出ること（`REQ-M30C5A`）。
  *
  * `.focus()` を直接呼ばない。 `:focus-visible` はキーボードの操作で来たときだけ当たるので、
  * Tab で渡して初めて本物の環が出る。

@@ -1,5 +1,5 @@
 # 音声の入出力。 入力デバイスを選んでストリームを開き、確かめ、校正する。 録れたものと
-# 音高を鳴らし、止める。 包絡と再生の経過は Subscription で流す（`DEC-PLT-036`）。
+# 音高を鳴らし、止める。 包絡と再生の経過は Subscription で流す（`DEC-RM0QCP`）。
 
 # ## 読み
 
@@ -15,17 +15,17 @@ union AudioEnvironmentResult =
 
 type AudioEnvironment {
   inputDevices: [InputDevice!]!
-  "出力先の種別（`TR-REC-24`）。 ドライバの申告で、回り込みが無いことの根拠にしない。"
+  "出力先の種別（`REQ-6BHMK8`）。 ドライバの申告で、回り込みが無いことの根拠にしない。"
   outputRoute: OutputRoute!
 }
 
-"選べる入力デバイス（`TR-REC-03`）。"
+"選べる入力デバイス（`REQ-4GQKKD`）。"
 type InputDevice {
   id: DeviceId!
   name: String!
   "OS の既定の入力か。"
   isDefault: Boolean!
-  "デバイスのネイティブのレート（Hz）。 マスターのレートとは別（`TR-REC-02`）。"
+  "デバイスのネイティブのレート（Hz）。 マスターのレートとは別（`REQ-GV2THK`）。"
   nativeSampleRate: Int!
   channelCount: Int!
 }
@@ -39,14 +39,14 @@ enum OutputRoute {
 type InputLease {
   id: InputLeaseId!
   device: DeviceId!
-  "OS 側の音声加工（`TR-REC-11`）。"
+  "OS 側の音声加工（`REQ-6TJV2S`）。"
   processing: MicProcessing!
-  "ゲインをどこで触れるか（`TR-REC-14`）。"
+  "ゲインをどこで触れるか（`REQ-XT9T78`）。"
   gainControl: GainControl!
-  "保存してある校正と、いまのゲインの差（`TR-REC-15`）。 差が無ければ null。 勝手に戻さない。"
+  "保存してある校正と、いまのゲインの差（`REQ-8MDQTW`）。 差が無ければ null。 勝手に戻さない。"
   gainDrift: GainDrift
   channels: ChannelSource!
-  "最後に確かめた回り込み（`TR-REC-24`）。 確かめていなければ null。"
+  "最後に確かめた回り込み（`REQ-6BHMK8`）。 確かめていなければ null。"
   lastGuideLeakCheck: GuideLeakCheck
 }
 
@@ -60,7 +60,7 @@ enum MicProcessing {
 
 enum GainControl {
   HARDWARE
-  "校正に使わない（`TR-REC-14`）。"
+  "校正に使わない（`REQ-XT9T78`）。"
   SOFTWARE
   UNAVAILABLE
 }
@@ -70,7 +70,7 @@ type GainDrift {
   currentGain: Float!
 }
 
-"どこからモノラルを作るか（`TR-REC-06`）。"
+"どこからモノラルを作るか（`REQ-9FWDSQ`）。"
 type ChannelSource {
   mixed: Boolean!
   "混ぜていないときに使っている1本。"
@@ -88,21 +88,21 @@ type GuideLeakCheck {
 # ## 意図
 
 extend type Mutation {
-  "マイクを選んでストリームを開く（`TR-REC-03`）。 選んだことは音源に残る。"
+  "マイクを選んでストリームを開く（`REQ-4GQKKD`）。 選んだことは音源に残る。"
   armInput(input: ArmInputInput!): ArmInputPayload!
-  "入力が届いているかを確かめる（`TR-REC-17`）。 成否ではなくピークを見る。"
+  "入力が届いているかを確かめる（`REQ-FW99Z9`）。 成否ではなくピークを見る。"
   probeInput(input: ProbeInputInput!): ProbeInputPayload!
-  "入力レベルを校正する（`TR-REC-14`）。 関門にしない。"
+  "入力レベルを校正する（`REQ-XT9T78`）。 関門にしない。"
   calibrateInput(input: CalibrateInputInput!): CalibrateInputPayload!
-  "保存してあるゲインへ戻す（`TR-REC-15`）。 本人が選んだときだけ。"
+  "保存してあるゲインへ戻す（`REQ-8MDQTW`）。 本人が選んだときだけ。"
   restoreSavedGain(input: RestoreSavedGainInput!): RestoreSavedGainPayload!
-  "全チャンネルを混ぜる（`TR-REC-06`）。"
+  "全チャンネルを混ぜる（`REQ-9FWDSQ`）。"
   mixInputChannels(input: MixInputChannelsInput!): MixInputChannelsPayload!
-  "ガイドを鳴らしながら録って、回り込みを確かめる（`TR-REC-24`）。"
+  "ガイドを鳴らしながら録って、回り込みを確かめる（`REQ-6BHMK8`）。"
   checkGuideLeak(input: CheckGuideLeakInput!): CheckGuideLeakPayload!
-  "音高を鳴らす（`TR-REC-23`）。 回り込みを確かめていなければ鳴らさない。"
+  "音高を鳴らす（`REQ-XED0WY`）。 回り込みを確かめていなければ鳴らさない。"
   playGuidePitch(input: PlayGuidePitchInput!): PlayGuidePitchPayload!
-  "録れたものをそのまま鳴らす（`TR-REC-43`）。 合成を通さない。"
+  "録れたものをそのまま鳴らす（`REQ-H6C037`）。 合成を通さない。"
   playTake(input: PlayTakeInput!): PlayTakePayload!
   "テイクを指定した音高で鳴らす。"
   auditionTake(input: AuditionTakeInput!): AuditionTakePayload!
@@ -145,7 +145,7 @@ union ProbeInputOutcome = InputProbed | InputLeaseEnded | DeviceUnavailable
 
 type InputProbed {
   peak: Float!
-  "入力が届いていると判定したか。 届いていないまま収録を始めない（`INV-REC-103`）。"
+  "入力が届いていると判定したか。 届いていないまま収録を始めない（`INV-XACQ68`）。"
   alive: Boolean!
 }
 
@@ -311,7 +311,7 @@ type PlaybackAlreadyEnded {
 # ## 観測
 
 extend type Subscription {
-  "入力の包絡（`TR-REC-43`）。 捨ててよい。 詰まったら古い観測を捨て、新しいものを送る。"
+  "入力の包絡（`REQ-H6C037`）。 捨ててよい。 詰まったら古い観測を捨て、新しいものを送る。"
   inputEnvelope(input: InputLeaseId!): InputEnvelopeEvent!
   "再生の経過。 捨ててよく、再送しない。"
   playbackEvents(playback: PlaybackId!): PlaybackEvent!
@@ -324,9 +324,9 @@ type InputEnvelopeFrame {
   position: SampleCount!
   "目盛りごと。 割り切れない本数へ畳まない。"
   steps: [EnvelopeStep!]!
-  "この貸与で、フルスケールに達した回数（`TR-REC-16`）。 画面に数えさせない。"
+  "この貸与で、フルスケールに達した回数（`REQ-XBTGR5`）。 画面に数えさせない。"
   clippedRuns: Int!
-  "溜まっているプリロール（`TR-REC-19`）。"
+  "溜まっているプリロール（`REQ-GDEXJ3`）。"
   prerollMs: Float!
   "前のフレームから、詰まって捨てた観測の数。"
   dropped: Int!

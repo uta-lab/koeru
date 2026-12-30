@@ -6,7 +6,7 @@
 //! これは回帰テストではなく、実機ハーネス。 `#[ignore]` なので既定では走らない。
 //! 実機で `--ignored` を付けて走らせる。 **マイクが無い・音が届かないなら落ちる。**
 //! 一度は黙って戻っていて、CI のマイクの無いランナーで毎回「通過」と数えられていた
-//! （`DEC-PLT-039`）。
+//! （`DEC-60V7MK`）。
 //! 何が起きたかを読むために標準出力を使う。ここだけ `print_stdout` を許す
 //! （出力は tracing に統一する規律は、アプリのコードに掛かるもの）。
 
@@ -14,7 +14,7 @@
 // 走らせた本人が数値を見て判断する。`tracing` へ出すと、
 // 既定のフィルタでは見えず、走らせた意味が無くなる。
 #![allow(clippy::print_stdout)]
-// macOS 専用。 他 OS のバックエンドはまだ無い（`DEC-REC-001` で後回しと決めた）。
+// macOS 専用。 他 OS のバックエンドはまだ無い（`DEC-8AYKHJ` で後回しと決めた）。
 // これを付け忘れて Windows / Linux の CI を落とした。
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
 
@@ -54,7 +54,7 @@ fn 録音してテイクのファイルを作る() {
         .or(devices.first())
         .expect("入力デバイスが無い。マイクをつないで走らせる");
 
-    // ## 状態機械の手順どおりに進める（`AC-REC-101`）
+    // ## 状態機械の手順どおりに進める（`ACC-AA2MKR`）
     let mut s = Session::new();
     s.select_device(dev.id.clone()).expect("デバイスを選ぶ");
 
@@ -73,7 +73,7 @@ fn 録音してテイクのファイルを作る() {
 
     s.calibrate_gain().expect("校正");
 
-    // ## 入力が届いているか（`TR-REC-17`）
+    // ## 入力が届いているか（`REQ-FW99Z9`）
     // 権限が無いと macOS は無音を返すので、成否ではなく中身を見る。
     cap.arm();
     std::thread::sleep(std::time::Duration::from_millis(300));
@@ -102,13 +102,13 @@ fn 録音してテイクのファイルを作る() {
     } else {
         s.input_is_dead().expect("死んでいる");
         cap.disarm();
-        // 収録しないのは製品として正しい（`TR-REC-17`）が、このハーネスは何も確かめていない。
+        // 収録しないのは製品として正しい（`REQ-FW99Z9`）が、このハーネスは何も確かめていない。
         panic!("入力が届いていない。マイクの権限と接続を確かめて走らせ直す");
     }
 
     s.estimate_space(1_000_000, u64::MAX).expect("残量");
 
-    // ## 収録（`REQ-REC-108`）
+    // ## 収録（`OBL-TN4B8M`）
     let mut path = std::env::temp_dir();
     path.push(format!("koeru-take-{}.wav", std::process::id()));
     let mut take =
@@ -135,7 +135,7 @@ fn 録音してテイクのファイルを作る() {
     }
     cap.disarm();
 
-    // ## 取りこぼしの判定（`TR-REC-07`）
+    // ## 取りこぼしの判定（`REQ-H70YXC`）
     let stats = cap.stats();
     println!(
         "捨て {} / 飛び {} / レンダ失敗 {} / 受け取り {} フレーム",
@@ -148,7 +148,7 @@ fn 録音してテイクのファイルを作る() {
     );
     assert!(stats.frames > 0, "コールバックが来ている");
 
-    // 欠落の位置（`TR-REC-07` の「欠落の発生数と位置をメタデータに記録する」）。
+    // 欠落の位置（`REQ-H70YXC` の「欠落の発生数と位置をメタデータに記録する」）。
     let gaps = cap.gaps();
     println!(
         "欠落の記録: {} 件（溢れ {}）",
@@ -165,7 +165,7 @@ fn 録音してテイクのファイルを作る() {
 
     // テイクの無効化は3つのどれかが増えたら（取りこぼし・不連続・レンダの失敗）。
     if stats.dropped > 0 || stats.discontinuities > 0 || stats.render_errors > 0 {
-        println!("取りこぼしがあるのでテイクを無効にする（TR-REC-07）");
+        println!("取りこぼしがあるのでテイクを無効にする（REQ-H70YXC）");
         take.discard().expect("捨てられる");
         s.finish_take().expect("状態は進める");
         return;

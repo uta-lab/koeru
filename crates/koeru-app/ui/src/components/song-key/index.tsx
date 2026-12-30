@@ -19,7 +19,7 @@ const label = (semitones: number) =>
 const CHOICES = Array.from({ length: 25 }, (_, i) => i - 12);
 
 /**
- * 曲のキー（`TR-SYN-15`, `DEC-SYN-012`）。
+ * 曲のキー（`REQ-111XHB`, `DEC-0578FF`）。
  *
  * **KOERU は勝手に移調しない。** 以前は収録音高に近づくよう曲全体を裏で
  * 動かし、その結果を「いま歌えます」と出していた。本人が「この曲でこの声は
@@ -71,7 +71,7 @@ export const SongKey = ({ song }: SongKeyProps) => {
       ) : (
         <>
           {/*
-            何が起きるかを書く。 良し悪しは言わない（`TR-SYN-20`）。
+            何が起きるかを書く。 良し悪しは言わない（`REQ-0G4YNG`）。
             「歌えない」ではなく「音を引き伸ばすので声が変わる」。
           */}
           <p className="text-sm text-slate-12">
@@ -94,7 +94,7 @@ export const SongKey = ({ song }: SongKeyProps) => {
               </li>
             )}
             {song.rescuing_tone !== null && (
-              // 収録音高は作成時に確定する（`TR-REC-25`）ので、いまからは足せない。
+              // 収録音高は作成時に確定する（`REQ-RBX08S`）ので、いまからは足せない。
               // 足せるように書かない——押せない道を示すことになる。
               <li className="text-xs text-slate-11">
                 キーを変えたくないなら、

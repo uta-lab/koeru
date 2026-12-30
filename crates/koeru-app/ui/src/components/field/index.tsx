@@ -11,7 +11,7 @@ type FieldProps = Omit<ComponentProps<"input">, "className" | "type"> & {
  * 文字を打つところ。
  *
  * 名札を必ず持つ。 `placeholder` は名前にならない——打ちはじめた瞬間に
- * 消えるので、あとから「これは何の欄か」を確かめられない（`TR-PLT-29`）。
+ * 消えるので、あとから「これは何の欄か」を確かめられない（`REQ-E65GR8`）。
  *
  * 打った字は選べる。 `globals.css` が `user-select: none` を敷いているので、
  * 打つところと読ませる文章だけ個別に戻す。

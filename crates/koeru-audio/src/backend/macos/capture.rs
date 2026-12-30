@@ -1,15 +1,15 @@
 //! macOS の入力キャプチャ（AUHAL）。
 //!
 //! `kAudioUnitSubType_HALOutput` で開き、`kAudioUnitSubType_VoiceProcessingIO` は
-//! 一切使わない（`TR-REC-11`）。後者は OS 側の音声処理ユニットを通してしまう。
+//! 一切使わない（`REQ-6TJV2S`）。後者は OS 側の音声処理ユニットを通してしまう。
 //!
 //! ## フォーマット
 //!
-//! デバイスのネイティブレートのまま 32 bit float で受ける（`TR-REC-02` / `TR-REC-05`）。
+//! デバイスのネイティブレートのまま 32 bit float で受ける（`REQ-GV2THK` / `REQ-0MPFZQ`）。
 //! OS に暗黙のサンプルレート変換をさせない。44100 Hz のマスターへ落とすのは
 //! 1回だけで、それはこの層より後ろで行う。
 //!
-//! ## コールバックの規律（`TR-REC-40`）
+//! ## コールバックの規律（`REQ-9PAPR3`）
 //!
 //! コールバック内でできるのは、事前確保済みバッファへの `AudioUnitRender` と、
 //! ロックフリーのリングバッファへの書き込みだけ。
@@ -82,7 +82,7 @@ fn check(status: sys::OSStatus, op: &'static str) -> Result<()> {
     Err(CaptureError::Unit { op, status })
 }
 
-/// 実際に開けたキャプチャの条件（`TR-REC-13` のスナップショットに残す）。
+/// 実際に開けたキャプチャの条件（`REQ-QFXNT9` のスナップショットに残す）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CaptureFormat {
     /// デバイスのネイティブレート。 OS に変換させないので、これがそのまま来る。
@@ -108,7 +108,7 @@ struct Shared {
     producer: std::cell::UnsafeCell<ring::Producer>,
     /// リングが捨てた数を、コールバックの外から読む口。
     ring_meter: ring::Meter,
-    /// タイムスタンプの飛び、レンダの失敗、受け取ったフレーム数（`TR-REC-07`）。
+    /// タイムスタンプの飛び、レンダの失敗、受け取ったフレーム数（`REQ-H70YXC`）。
     counters: CaptureCounters,
     /// レンダ先のバッファ。事前確保済みで、実行中は伸縮しない。
     scratch: Box<[std::cell::UnsafeCell<f32>]>,
@@ -116,10 +116,10 @@ struct Shared {
     channels: usize,
     /// 収録中か。止めている間もコールバックは来るので、ここで捨てる。
     armed: AtomicBool,
-    /// どのチャンネルをモノラルの元にするか（`TR-REC-06`）。
+    /// どのチャンネルをモノラルの元にするか（`REQ-9FWDSQ`）。
     /// [`MIX_ALL`] なら全チャンネルの平均。
     source: AtomicUsize,
-    /// チャンネルごとの二乗和（`TR-REC-06`）。
+    /// チャンネルごとの二乗和（`REQ-9FWDSQ`）。
     energy: ChannelEnergy,
 }
 
@@ -134,7 +134,7 @@ unsafe impl Sync for Shared {}
 
 /// 開いているキャプチャストリーム。
 ///
-/// 落とすと停止して解放する。 テイクごとに開閉しない（`REQ-REC-102`）ので、
+/// 落とすと停止して解放する。 テイクごとに開閉しない（`OBL-FF7RYJ`）ので、
 /// 収録画面を離れるまで持ち続ける。
 #[derive(Debug)]
 pub struct Capture {
@@ -146,7 +146,7 @@ pub struct Capture {
 // SAFETY: AudioUnit のハンドルは別スレッドから操作してよい。
 unsafe impl Send for Capture {}
 
-/// キャプチャを開く（`REQ-REC-102`）。
+/// キャプチャを開く（`OBL-FF7RYJ`）。
 ///
 /// 開くだけで、まだ収録は始まらない。 収録の開始は [`Capture::arm`]。
 #[tracing::instrument(skip(device))]
@@ -157,7 +157,7 @@ pub fn open(device: &crate::DeviceId, ring_capacity: usize) -> Result<(Capture, 
 
     let desc = sys::AudioComponentDescription {
         componentType: sys::kAudioUnitType_Output,
-        // HALOutput。VoiceProcessingIO は使わない（`TR-REC-11`）。
+        // HALOutput。VoiceProcessingIO は使わない（`REQ-6TJV2S`）。
         componentSubType: sys::kAudioUnitSubType_HALOutput,
         componentManufacturer: sys::kAudioUnitManufacturer_Apple,
         ..Default::default()
@@ -225,7 +225,7 @@ fn build(
         "EnableIO(output)",
     )?;
 
-    // 使うデバイスを固定する。既定デバイスへ暗黙に倒れないため（`TR-REC-04`）。
+    // 使うデバイスを固定する。既定デバイスへ暗黙に倒れないため（`REQ-6N8YEM`）。
     // SAFETY: object は列挙で得た生きた AudioObjectID。
     check(
         unsafe {
@@ -241,7 +241,7 @@ fn build(
         "CurrentDevice",
     )?;
 
-    // デバイス側のフォーマットを読む。こちらから変換を要求しない（`TR-REC-05`）。
+    // デバイス側のフォーマットを読む。こちらから変換を要求しない（`REQ-0MPFZQ`）。
     let mut hw = sys::AudioStreamBasicDescription::default();
     let mut size = size_of::<sys::AudioStreamBasicDescription>() as u32;
     // SAFETY: hw は有効な領域で、size もその大きさ。
@@ -260,7 +260,7 @@ fn build(
     )?;
 
     // アプリ側で受ける形。レートはデバイスに合わせ、32 bit float 非インターリーブ
-    // （`TR-REC-02`）。レート変換は後段で1回だけ行う。
+    // （`REQ-GV2THK`）。レート変換は後段で1回だけ行う。
     let channels = hw.mChannelsPerFrame.max(1);
     let app = sys::AudioStreamBasicDescription {
         mSampleRate: hw.mSampleRate,
@@ -320,7 +320,7 @@ fn build(
         scratch: scratch.into_boxed_slice(),
         channels: channels as usize,
         armed: AtomicBool::new(false),
-        // 既定は先頭チャンネル。 混ぜない（`TR-REC-06`）。
+        // 既定は先頭チャンネル。 混ぜない（`REQ-9FWDSQ`）。
         source: AtomicUsize::new(0),
         energy: ChannelEnergy::new(channels as usize),
     });
@@ -381,7 +381,7 @@ fn build(
 /// キャプチャコールバック。リアルタイムスレッドで走る。
 ///
 /// ここでできるのは事前確保済みバッファへの `AudioUnitRender` と、
-/// ロックフリーのリングバッファへの書き込みだけ（`TR-REC-40`）。
+/// ロックフリーのリングバッファへの書き込みだけ（`REQ-9PAPR3`）。
 /// 確保も解放もロックもログ出力もしない。
 unsafe extern "C" fn input_callback(
     ref_con: *mut c_void,
@@ -456,7 +456,7 @@ unsafe extern "C" fn input_callback(
         return sys::kAudioHardwareNoError;
     }
 
-    // タイムスタンプの連続性を見る（`TR-REC-07` の xrun 検出）。
+    // タイムスタンプの連続性を見る（`REQ-H70YXC` の xrun 検出）。
     // SAFETY: time_stamp は CoreAudio が渡した有効なポインタ。
     let start = unsafe { (*time_stamp).mSampleTime };
     // 戻り値は、この周の先頭のストリーム内フレーム数。 取りこぼしの位置の基準にする。
@@ -501,12 +501,12 @@ impl Capture {
         self.shared.armed.store(true, Ordering::Release);
     }
 
-    /// 収録を止める。ストリームは開いたまま（`REQ-REC-102`）。
+    /// 収録を止める。ストリームは開いたまま（`OBL-FF7RYJ`）。
     pub fn disarm(&self) {
         self.shared.armed.store(false, Ordering::Release);
     }
 
-    /// タイムスタンプが飛んだ回数。0 でなければ取りこぼしがある（`TR-REC-07`）。
+    /// タイムスタンプが飛んだ回数。0 でなければ取りこぼしがある（`REQ-H70YXC`）。
     #[must_use]
     pub fn discontinuities(&self) -> usize {
         self.shared.counters.discontinuities()
@@ -528,13 +528,13 @@ impl Capture {
             .snapshot(self.shared.ring_meter.dropped())
     }
 
-    /// 記録した欠落の位置（`TR-REC-07`）。 実時間の外から読む。
+    /// 記録した欠落の位置（`REQ-H70YXC`）。 実時間の外から読む。
     #[must_use]
     pub fn gaps(&self) -> Gaps {
         self.shared.counters.gaps()
     }
 
-    /// チャンネルごとの RMS（`TR-REC-06`）。
+    /// チャンネルごとの RMS（`REQ-9FWDSQ`）。
     ///
     /// 積んできたぶん全部の平均。 測り直したいときは [`Capture::reset_channel_rms`]。
     #[must_use]
@@ -546,7 +546,7 @@ impl Capture {
         self.shared.energy.reset();
     }
 
-    /// モノラルの元にするチャンネルを決める（`TR-REC-06`）。
+    /// モノラルの元にするチャンネルを決める（`REQ-9FWDSQ`）。
     ///
     /// プロジェクトに固定して、以後変えない。 テイクごとに違う経路から
     /// 録った素材が混ざると、合成したときに音色が揃わない。
@@ -557,7 +557,7 @@ impl Capture {
         );
     }
 
-    /// 全チャンネルを混ぜる（`TR-REC-06`）。
+    /// 全チャンネルを混ぜる（`REQ-9FWDSQ`）。
     ///
     /// 全チャンネルに有意な信号があると本人が選んだときだけ。
     pub fn set_source_mix(&self) {

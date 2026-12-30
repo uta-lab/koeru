@@ -1,6 +1,6 @@
-// KOERU から Kaldi を呼ぶための C 境界（TR-PLT-06）。
+// KOERU から Kaldi を呼ぶための C 境界（REQ-FR68RC）。
 //
-// **境界を跨ぐのは PCM バッファとパラメータ構造体だけ**（TR-PLT-06）。
+// **境界を跨ぐのは PCM バッファとパラメータ構造体だけ**（REQ-FR68RC）。
 // C++ の型は出さない。Rust 側は `mfa.rs` がここを包む。
 //
 // 返り値は 0 が成功、負が失敗。**失敗の理由は種別で返す**（AGENTS.md #3。
@@ -42,7 +42,7 @@ int koeru_kaldi_num_phones(const KoeruKaldi* h);
 // 特徴量を作る（MFCC → CMVN → splice(±3) → LDA）。
 //
 // `samples` は 16kHz モノラルの [-1, 1]。**リサンプルは呼び出し側の仕事**——
-// ここで黙って変換すると「なぜか音が変」の原因が隠れる（TR-SYN-31 と同じ規律）。
+// ここで黙って変換すると「なぜか音が変」の原因が隠れる（REQ-SZ9TQ7 と同じ規律）。
 //
 // **`h` が const でないのは Kaldi の都合。** `Mfcc::ComputeFeatures` が非 const で、
 // 内部に作業バッファを持っている。呼び出しでモデルは変わらない。
@@ -52,16 +52,16 @@ int koeru_kaldi_num_phones(const KoeruKaldi* h);
 int koeru_kaldi_features(KoeruKaldi* h, const float* samples, int n_samples,
                          float* out, int out_capacity_frames);
 
-// 1テイクを強制アライメントする（TR-ALN-03, TR-ALN-09）。
+// 1テイクを強制アライメントする（REQ-20TXB2, REQ-5T4R8Q）。
 //
 // `phone_ids` はモデル内の音素番号の列。**前後の無音は呼び出し側が入れない**——
-// ここが `sil` を足す（TR-ALN-09 の (a)(b)「前後の無音区間の長さを自由にする」）。
+// ここが `sil` を足す（REQ-5T4R8Q の (a)(b)「前後の無音区間の長さを自由にする」）。
 //
 // 出力:
 //   `boundaries_ms`  長さ `n_phones + 3`（先頭 sil ＋ 音素列 ＋ 末尾 sil の境界）。
 //                    **区間の境目をミリ秒で、先頭 0 から順に。**
-//   `log_likelihood` 音素列全体の対数尤度（TR-ALN-09 (c) のテキスト逸脱の判定に使う）
-//   `posteriors`     フレーム × (n_phones + 2) の行優先。NULL なら書かない（TR-ALN-03）
+//   `log_likelihood` 音素列全体の対数尤度（REQ-5T4R8Q (c) のテキスト逸脱の判定に使う）
+//   `posteriors`     フレーム × (n_phones + 2) の行優先。NULL なら書かない（REQ-20TXB2）
 //   `n_frames`       フレーム数
 //
 // **`posteriors` の容量は `koeru_kaldi_features` で測ったフレーム数 × (n_phones+2)。**

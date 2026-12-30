@@ -1,6 +1,6 @@
 //! macOS のマイクモード検知とマイク権限。
 //!
-//! ここだけ Objective-C なので、自前の `extern "C"` では届かない（`DEC-REC-001`）。
+//! ここだけ Objective-C なので、自前の `extern "C"` では届かない（`DEC-8AYKHJ`）。
 //! CoreAudio の HAL は素の C API なので [`super::sys`] で自前束縛しているが、
 //! `AVCaptureDevice` はメッセージ送信で、同じ手が使えない。
 //!
@@ -9,7 +9,7 @@
 //! macOS 12 以降、システム設定にマイクモード（standard / voiceIsolation / wideSpectrum）がある。
 //! `voiceIsolation` が有効だと、macOS が全キャプチャにノイズ抑制と音声強調をかける。
 //! これは KOERU が避けなければならない「OS 側の音声加工」そのもので、
-//! アプリから standard へ戻すことはできない（`TR-REC-11`）。
+//! アプリから standard へ戻すことはできない（`REQ-6TJV2S`）。
 //!
 //! できるのは検知して本人に伝えることだけ。検知できないと、本人の声ではない音が
 //! 本人の声として録れて、誰も気づかない。
@@ -18,7 +18,7 @@ use objc2_av_foundation::{
     AVAuthorizationStatus, AVCaptureDevice, AVCaptureMicrophoneMode, AVMediaTypeAudio,
 };
 
-/// OS 側が入力に掛けている加工の種類（`TR-REC-11`）。
+/// OS 側が入力に掛けている加工の種類（`REQ-6TJV2S`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MicrophoneMode {
     /// 加工なし。KOERU が要求する状態。
@@ -76,7 +76,7 @@ fn from_raw(raw: AVCaptureMicrophoneMode) -> MicrophoneMode {
     }
 }
 
-/// いま実際に効いているマイクモード（`TR-REC-11`）。
+/// いま実際に効いているマイクモード（`REQ-6TJV2S`）。
 ///
 /// `preferred` と食い違うことがある。 現在の音声経路が希望のモードを支えない場合、
 /// OS は別のモードで動かす。セッションメタデータに残すのはこちら。
@@ -96,14 +96,14 @@ pub fn preferred_microphone_mode() -> MicrophoneMode {
     from_raw(raw)
 }
 
-/// マイク権限の状態（`TR-PLT-18`）。
+/// マイク権限の状態（`REQ-86XPJ4`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MicPermission {
     /// まだ一度も要求していない。要求すれば OS のダイアログが出る。
     NotDetermined,
     /// 使ってよい。
     Granted,
-    /// 本人が拒否した。解除手順を提示する（`TR-PLT-18`）。
+    /// 本人が拒否した。解除手順を提示する（`REQ-86XPJ4`）。
     Denied,
     /// 組織のポリシー等で禁じられている。本人の操作では解除できない。
     Restricted,
@@ -132,7 +132,7 @@ impl MicPermission {
 
 /// いまのマイク権限を見る。要求はしない。
 ///
-/// 要求は「初回の録音画面に入る直前の1回だけ」と決めてあるので（`TR-PLT-18`）、
+/// 要求は「初回の録音画面に入る直前の1回だけ」と決めてあるので（`REQ-86XPJ4`）、
 /// 状態を見るだけの経路と、要求する経路を分けてある。
 #[must_use]
 pub fn microphone_permission() -> MicPermission {
@@ -156,7 +156,7 @@ pub fn microphone_permission() -> MicPermission {
     }
 }
 
-/// システム設定のマイク欄を開く URL（`TR-PLT-18`）。
+/// システム設定のマイク欄を開く URL（`REQ-86XPJ4`）。
 ///
 /// 拒否されたときに「設定画面を開くボタン」を出すために使う。
 /// 開く操作そのものはこのクレートの外（シェル層）が持つ。
@@ -165,7 +165,7 @@ pub const fn privacy_settings_url() -> &'static str {
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
 }
 
-/// マイク権限を要求する（`TR-PLT-18`）。
+/// マイク権限を要求する（`REQ-86XPJ4`）。
 ///
 /// 要求してよいのは「初回の録音画面に入る直前」の1回だけ。
 /// 起動時やプロジェクト作成時には呼ばない。
@@ -174,7 +174,7 @@ pub const fn privacy_settings_url() -> &'static str {
 /// `on_result` が CoreAudio 側の任意のスレッドから1度だけ呼ばれる。
 ///
 /// 権限が無い間、macOS はエラーを返さず無音を流す（Apple の仕様）。
-/// だから「無音のまま録音が進む状態にしない」ことが要件になっている（`TR-PLT-18`）。
+/// だから「無音のまま録音が進む状態にしない」ことが要件になっている（`REQ-86XPJ4`）。
 /// 権限が付いたら、アプリを再起動せずに収録へ戻れること。
 pub fn request_microphone_permission<F>(on_result: F)
 where

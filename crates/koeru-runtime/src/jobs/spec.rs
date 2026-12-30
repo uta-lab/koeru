@@ -4,7 +4,7 @@
 //! 書き込み権限（`ProjectRuntime::writer` が返す guard）はこのモジュールにも
 //! `JobRuntime` にも出てこない——計算は不変の入力を読んで値を作るだけで、
 //! 書くのは公開（`JobRuntime::publish`）の `admit` の中、呼び出し側が writer を
-//! 取るところだけ（`DEC-PLT-034` の実行域の表「計算 — DB への書き込み権限を持たない」）。
+//! 取るところだけ（`DEC-PN82FW` の実行域の表「計算 — DB への書き込み権限を持たない」）。
 //!
 //! ただし closure が `Arc<ProjectRuntime>` を自分で捕まえて書くことは、型では
 //! 止められない。 これは型で守れる約束ではなく、この crate の規約と、

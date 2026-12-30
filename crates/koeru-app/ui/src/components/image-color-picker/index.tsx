@@ -4,20 +4,20 @@ import { IMAGE_COLORS, IMAGE_COLOR_NAMES, type ImageColor, voiceStyle } from "~/
 type ImageColorPickerProps = {
   /** 選んでいる色。 `null` なら選んでいない——声から作る色で塗っている。 */
   value: ImageColor | null;
-  /** 押したとき。 選んでいる色をもう一度押すと `null`（`DEC-PLT-065`）。 */
+  /** 押したとき。 選んでいる色をもう一度押すと `null`（`DEC-DE1SN0`）。 */
   onValueChange: (value: ImageColor | null) => void;
   /** 保存を待っているあいだ。 押し直しを受けない。 */
   disabled?: boolean;
 };
 
 /**
- * 音源のイメージカラーを11色から選ぶ（`DEC-PLT-069`）。 名前の下にいつも並べ、開く操作を持たない。
+ * 音源のイメージカラーを11色から選ぶ（`DEC-W0WJQA`）。 名前の下にいつも並べ、開く操作を持たない。
  *
  * radio ではなく押下状態のボタンにする。 選んでいる色をもう一度押すと声から作る色へ
- * 戻すので、選んだものを外せない radio とは合わない（`DEC-PLT-065`）。 そのぶん、
+ * 戻すので、選んだものを外せない radio とは合わない（`DEC-DE1SN0`）。 そのぶん、
  * 選んでいる色の名前に「もう一度押すと声の色に戻す」と足す。
  *
- * 各色に名前を付ける（`TR-PLT-28`）。 名前は読み上げ専用の字で持ち、`aria-label` に
+ * 各色に名前を付ける（`REQ-5AXVRG`）。 名前は読み上げ専用の字で持ち、`aria-label` に
  * しない——見えている字が無い点でも、名前の出どころを `Avatar` と揃えておく。
  *
  * 選んでいるかは輪で言う。 輪は `text-1` の色で、色相を持たない。 丸との間を地の色で

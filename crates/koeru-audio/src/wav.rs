@@ -1,14 +1,14 @@
 //! 録音のファイル入出力（`.wav.part`、アトミックな確定）。
 //!
 //! WAV の符号化そのもの（ヘッダ、16 bit への変換、ディザ、ヘッダの解析）は
-//! `koeru-formats` の [`koeru_formats::wav`] が持つ（`DEC-PLT-034`）。ここに残るのは
+//! `koeru-formats` の [`koeru_formats::wav`] が持つ（`DEC-PN82FW`）。ここに残るのは
 //! ファイルを開く側——書きかけの `.wav.part` と、パスを受ける読み書きの薄い口。
 //! 既存の `koeru_audio::wav::…` の経路を通すために、符号化側の名前を再輸出している。
 //! **移行中。**
 //!
 //! ## 書き方
 //!
-//! `.wav.part` へストリーミング書き込みし、終了時にサイズを確定させる（`TR-REC-28`）。
+//! `.wav.part` へストリーミング書き込みし、終了時にサイズを確定させる（`REQ-SBRJ8T`）。
 //! ヘッダの長さは書き始めの時点では分からないので、0 で置いて最後に seek して埋める。
 //! fsync してからアトミックな rename で最終名にする。 そこまでが「ファイル確定」で、
 //! DB へのコミットはその後（`project-storage.fsl` の `finalize_file` → `commit_take`）。
@@ -30,7 +30,7 @@ fn io(op: &'static str) -> impl FnOnce(std::io::Error) -> WavError {
 /// 書きかけのテイク。
 ///
 /// 落とすまで `.wav.part` のまま。 [`PartialTake::finalize`] を呼ぶと
-/// サイズを確定させ、fsync してからアトミックに rename する（`TR-REC-28`）。
+/// サイズを確定させ、fsync してからアトミックに rename する（`REQ-SBRJ8T`）。
 #[derive(Debug)]
 pub struct PartialTake {
     writer: BufWriter<File>,
@@ -41,7 +41,7 @@ pub struct PartialTake {
 }
 
 impl PartialTake {
-    /// `final_path` に対応する `.wav.part` を開く（`TR-REC-28`）。
+    /// `final_path` に対応する `.wav.part` を開く（`REQ-SBRJ8T`）。
     ///
     /// マスターの形式（32 bit float / モノラル）で書き始める。
     #[tracing::instrument(skip(final_path), fields(rate_hz))]
@@ -81,7 +81,7 @@ impl PartialTake {
         self.frames
     }
 
-    /// ファイルを確定させる（`TR-REC-28` / `project-storage.fsl` の `finalize_file`）。
+    /// ファイルを確定させる（`REQ-SBRJ8T` / `project-storage.fsl` の `finalize_file`）。
     ///
     /// 順序が契約そのもの。サイズを確定 → fsync → アトミックな rename。
     /// ここまでが済んでから DB へコミットする。逆にすると、ファイルの無い行が DB に残る。
@@ -129,9 +129,9 @@ pub fn read(path: impl AsRef<Path>) -> Result<Wav> {
     koeru_formats::wav::read(&mut file)
 }
 
-/// 配布用（44100 Hz / 16 bit / モノラル）として書く（`TR-REC-01`）。
+/// 配布用（44100 Hz / 16 bit / モノラル）として書く（`REQ-988SS4`）。
 ///
-/// 中身は [`distribution_bytes`]。 TPDF ディザのみを適用する（`TR-REC-37`）。
+/// 中身は [`distribution_bytes`]。 TPDF ディザのみを適用する（`REQ-BSEF8W`）。
 #[tracing::instrument(skip(path, samples), fields(frames = samples.len()))]
 pub fn write_distribution(path: impl AsRef<Path>, samples: &[f32], dither: bool) -> Result<()> {
     let file = File::create(path.as_ref()).map_err(io("create"))?;
@@ -164,7 +164,7 @@ mod tests {
         std::fs::remove_file(&final_path).ok();
     }
 
-    /// 確定するまで最終名のファイルは存在しない（`TR-REC-28`）。
+    /// 確定するまで最終名のファイルは存在しない（`REQ-SBRJ8T`）。
     #[test]
     fn 確定するまで最終名は現れない() {
         let path = tmp("part_only");

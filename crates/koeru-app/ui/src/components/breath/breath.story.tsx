@@ -10,7 +10,7 @@ type Story = StoryObj<typeof meta>;
 
 export const 既定: Story = {
   play: async ({ canvasElement }) => {
-    // 二重に読ませない。文言は読み上げ領域が持つ（`TR-PLT-29`）。
+    // 二重に読ませない。文言は読み上げ領域が持つ（`REQ-E65GR8`）。
     await expect(canvasElement.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   },
 };

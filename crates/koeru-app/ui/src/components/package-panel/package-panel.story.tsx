@@ -68,7 +68,7 @@ type Story = StoryObj<typeof meta>;
 
 export const 引っかかるものが無い: Story = {
   play: async ({ canvasElement }) => {
-    // 配ることを必須にしない（`TR-PKG-35`）。
+    // 配ることを必須にしない（`REQ-CWYFK3`）。
     const text = canvasElement.textContent ?? "";
     for (const word of ["公開", "作者", "規約"]) {
       await expect(text).not.toContain(word);
@@ -85,7 +85,7 @@ export const 割れたテイクがある: Story = {
     });
   },
   play: async ({ canvasElement }) => {
-    // 行 ID ではなく読み上げ文字列で指す（`TR-REC-18`）。
+    // 行 ID ではなく読み上げ文字列で指す（`REQ-VCSD03`）。
     await expect(canvasElement.textContent).not.toContain("s002");
     await expect(canvasElement.textContent).toContain("か き く け こ");
   },
@@ -125,7 +125,7 @@ export const 検証で止まっている: Story = {
     });
   },
   play: async ({ canvasElement }) => {
-    // どこを直せばよいかまで出す（`TR-PKG-51`）。種別だけで終わらせない。
+    // どこを直せばよいかまで出す（`REQ-96JNRE`）。種別だけで終わらせない。
     await expect(canvasElement.textContent).toContain("同じ呼び名が2つあります");
     await expect(canvasElement.textContent).toContain("22050 Hz");
     await expect(canvasElement.querySelectorAll("button").length).toBeGreaterThan(0);
@@ -141,7 +141,7 @@ export const 録りきっていない: Story = {
     });
   },
   play: async ({ canvasElement }) => {
-    // 全件並べる（`TR-PKG-23`）。数だけでは何を録れば済むのか分からない。
+    // 全件並べる（`REQ-D0H2D5`）。数だけでは何を録れば済むのか分からない。
     await expect(canvasElement.textContent).toContain("まだ録れていない音が");
     await expect(canvasElement.textContent).toContain("き、く、け");
   },
@@ -199,7 +199,7 @@ export const 書けない文字がある: Story = {
     });
   },
   play: async ({ canvasElement }) => {
-    // 置き換えず、代替案を出す（`TR-PKG-17`）。
+    // 置き換えず、代替案を出す（`REQ-1CK36H`）。
     await expect(canvasElement.textContent).toContain("こえる");
   },
 };

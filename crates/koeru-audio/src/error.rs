@@ -44,11 +44,11 @@ pub enum SessionError {
     #[error("収録中かどうかがこの操作に合わない")]
     RecordingState { want_recording: bool },
 
-    /// 手順の提示は多くとも一度しか出さない（INV-REC-108）。
+    /// 手順の提示は多くとも一度しか出さない（INV-N0VJX3）。
     #[error("手順はすでに提示済み")]
     PromptAlreadyShown,
 
-    /// 回り込みの確認をしていない（INV-REC-105）。
+    /// 回り込みの確認をしていない（INV-05B33B）。
     #[error("回り込みを確認していない")]
     LeakNotChecked,
 
@@ -56,7 +56,7 @@ pub enum SessionError {
     #[error("ガイドはすでに鳴らしている")]
     GuideAlreadyEnabled,
 
-    /// 残量を見積もっていない、または足りない（`TR-REC-41`）。
+    /// 残量を見積もっていない、または足りない（`REQ-GF2NTS`）。
     #[error("保存先の残量が確かめられていない、または足りない")]
     NotEnoughSpace,
 }

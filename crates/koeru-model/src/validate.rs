@@ -1,4 +1,4 @@
-//! 書き出し前の検証と自動修復（`TR-ALN-20`）。
+//! 書き出し前の検証と自動修復（`REQ-JM8TNV`）。
 //!
 //! 修復できるものは直し、直せないものは書き出しを止める。
 //!
@@ -19,7 +19,7 @@
 //! # なぜ (6) だけ直せないのか
 //!
 //! どちらのエントリを残すか、機械には決められない。 名前を機械的に付け替えると
-//! 「同名で意味の違う成果物」を作ることになり（`TR-PKG-46`）、
+//! 「同名で意味の違う成果物」を作ることになり（`REQ-WS5XTK`）、
 //! 外部ツールで開いたときに何が起きたか説明できなくなる。
 //!
 //! # 直したことは黙らない
@@ -29,10 +29,10 @@
 
 use crate::oto::Oto;
 
-/// 右ブランクの位置と子音部の間隔の下限（`TR-ALN-20` (1)）。
+/// 右ブランクの位置と子音部の間隔の下限（`REQ-JM8TNV` (1)）。
 pub const MIN_GAP_MS: f64 = 1.0;
 
-/// 検証で見つかった問題（`TR-ALN-20`）。
+/// 検証で見つかった問題（`REQ-JM8TNV`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Issue {
     /// (1)(4) 子音部が右ブランクに近すぎる、または追い越している。
@@ -60,7 +60,7 @@ impl Issue {
         }
     }
 
-    /// 規約の範囲内で自動修復できるか（`TR-ALN-20`）。
+    /// 規約の範囲内で自動修復できるか（`REQ-JM8TNV`）。
     #[must_use]
     pub const fn is_repairable(self) -> bool {
         !matches!(self, Self::DuplicateAlias)
@@ -86,7 +86,7 @@ impl Repair {
     }
 }
 
-/// 1エントリを検証して、直せるものを直す（`TR-ALN-20`）。
+/// 1エントリを検証して、直せるものを直す（`REQ-JM8TNV`）。
 ///
 /// `duplicate_alias` は、呼び出し側が同一 WAV 内の重複を見て渡す。
 /// ここは1エントリしか見ないので、重複は判定できない（[`find_duplicate_aliases`] を使う）。
@@ -100,7 +100,7 @@ pub fn repair(oto: &Oto, file_len_ms: f64, duplicate_alias: bool) -> Repair {
         unrepairable.push(Issue::DuplicateAlias);
     }
 
-    // (2) 負の値を 0 へクリップする。オーバーラップだけは負を許す（`TR-ALN-16`）。
+    // (2) 負の値を 0 へクリップする。オーバーラップだけは負を許す（`REQ-6J5W2S`）。
     if o.offset_ms < 0.0 || o.preutterance_ms < 0.0 || o.consonant_ms < 0.0 {
         o.offset_ms = o.offset_ms.max(0.0);
         o.preutterance_ms = o.preutterance_ms.max(0.0);
@@ -156,9 +156,9 @@ pub fn repair(oto: &Oto, file_len_ms: f64, duplicate_alias: bool) -> Repair {
     }
 }
 
-/// 同一 WAV 内で重複しているエイリアスを返す（`TR-ALN-20` (6)）。
+/// 同一 WAV 内で重複しているエイリアスを返す（`REQ-JM8TNV` (6)）。
 ///
-/// 大文字小文字を無視する（`TR-REC-34` が oto セット内のファイル名に課しているのと同じ規律。
+/// 大文字小文字を無視する（`REQ-0GKSWY` が oto セット内のファイル名に課しているのと同じ規律。
 /// 大小だけ違う名前は、Windows と macOS で別物になったり同じ物になったりする）。
 #[must_use]
 pub fn find_duplicate_aliases<'a>(aliases: &[&'a str]) -> Vec<&'a str> {
@@ -214,7 +214,7 @@ mod tests {
         assert!(r.may_export());
     }
 
-    /// オーバーラップの負は違反ではない（`TR-ALN-16`）。
+    /// オーバーラップの負は違反ではない（`REQ-6J5W2S`）。
     #[test]
     fn 負のオーバーラップは直さない() {
         let o = Oto {
@@ -318,7 +318,7 @@ mod tests {
         assert_eq!(find_duplicate_aliases(&["a", "i", "a"]), ["a"]);
     }
 
-    /// 大文字小文字だけ違う名前も重複として扱う（`TR-REC-34` と同じ規律）。
+    /// 大文字小文字だけ違う名前も重複として扱う（`REQ-0GKSWY` と同じ規律）。
     #[test]
     fn 大文字小文字だけ違うのも重複() {
         assert_eq!(find_duplicate_aliases(&["Ka", "ka"]), ["Ka", "ka"]);

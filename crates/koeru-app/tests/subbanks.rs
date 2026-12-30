@@ -1,11 +1,11 @@
-//! サブバンクの枠（`DEC-RCL-018`、`TR-RCL-28`、`TR-RCL-29`、`TR-RCL-30`、`TR-RCL-31`）を `Studio` の口から扱う。
+//! サブバンクの枠（`DEC-SN979J`、`REQ-TWR4K4`、`REQ-H6WX9Q`、`REQ-8HS7D5`、`REQ-9TS7B7`）を `Studio` の口から扱う。
 //!
-//! 枠を足しても消しても収録セッションを始め直さないこと（`TR-REC-30`）を、貸与と
+//! 枠を足しても消しても収録セッションを始め直さないこと（`REQ-RJ3JMN`）を、貸与と
 //! セッションの識別子で見る。 録音の途中は `test-hooks` の入口で作る
 //! （`tests/project_lifecycle.rs` と同じ手順）。
 //!
 //! `Studio::open` は MFA のモデルを読むので、書いていない OS 向けの組み立て
-//! （`koeru_force_unsupported_backend`）では設計どおり失敗する（`DEC-ALN-016`）。
+//! （`koeru_force_unsupported_backend`）では設計どおり失敗する（`DEC-281C1R`）。
 
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
 #![cfg(feature = "test-hooks")]
@@ -27,7 +27,7 @@ fn studio(tag: &str) -> (Studio, PathBuf) {
     (s, root)
 }
 
-/// 開いた音源の、貸与と収録セッション。 枠の操作で動いてはいけない（`TR-REC-30`）。
+/// 開いた音源の、貸与と収録セッション。 枠の操作で動いてはいけない（`REQ-RJ3JMN`）。
 fn session_of(s: &Studio) -> (koeru_runtime::ProjectLease, i32) {
     (
         *s.runtime().expect("開いている").lease(),
@@ -58,7 +58,7 @@ fn first_row_of(s: &Studio, id: SubbankId) -> String {
 }
 
 /// 作った音源は収録音階ごとに声色なしの枠を持つ。 担当音域は直すまで floor 割り当て
-/// （`TR-RCL-31`）で、低い端と高い端は録れる範囲（C-1..G9）の端まで伸びる。
+/// （`REQ-9TS7B7`）で、低い端と高い端は録れる範囲（C-1..G9）の端まで伸びる。
 #[test]
 fn 作った音源は収録音階ごとに枠を持ち_担当音域は_floor_で分ける() {
     let (mut s, root) = studio("create");
@@ -86,7 +86,7 @@ fn 作った音源は収録音階ごとに枠を持ち_担当音域は_floor_で
 }
 
 /// 枠を指した録る順は、その枠の行だけを、全部の枠を通した順のまま並べる。 次に録る行は
-/// その先頭で、録ると枠の中の次の行へ進む（`DEC-RCL-018`、`TR-SYN-19`）。
+/// その先頭で、録ると枠の中の次の行へ進む（`DEC-SN979J`、`REQ-H7KYYF`）。
 #[test]
 fn 枠を指すと_その枠の行だけを録る順に並べ_次に録る行はその先頭() {
     let (mut s, root) = studio("order");
@@ -144,7 +144,7 @@ fn 枠を指すと_その枠の行だけを録る順に並べ_次に録る行は
 }
 
 /// 足す・付け替える・並べ替える・担当音域を直す・消す。 どれも収録セッションを始め直さない
-/// （`TR-REC-30`）。 音階が2つになったら、音高ごとのサブディレクトリを揃える（`TR-REC-36`）。
+/// （`REQ-RJ3JMN`）。 音階が2つになったら、音高ごとのサブディレクトリを揃える（`REQ-8KSMYN`）。
 #[test]
 fn 枠の操作は収録セッションも貸与も変えない() {
     let (mut s, root) = studio("session");
@@ -160,7 +160,7 @@ fn 枠の操作は収録セッションも貸与も変えない() {
     assert!(strong.rows > 0, "足した枠も録音リストを持つ");
     assert_eq!(session_of(&s), before);
 
-    // 同じ声色・方式・収録音階の枠は2つ持たない（`TR-RCL-28`）。
+    // 同じ声色・方式・収録音階の枠は2つ持たない（`REQ-TWR4K4`）。
     let again = s
         .add_subbank(&AddSubbank {
             voice_color: Some("強"),
@@ -234,8 +234,8 @@ fn 枠の操作は収録セッションも貸与も変えない() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// 録ってある枠は方式を変えられない（`TR-RCL-30`）。 消すと、その枠のテイクと音声も消え、
-/// ほかの枠は変わらない（`TR-RCL-29`、`INV-RCL-102`）。 消えるテイクの数が本人に示した数と
+/// 録ってある枠は方式を変えられない（`REQ-8HS7D5`）。 消すと、その枠のテイクと音声も消え、
+/// ほかの枠は変わらない（`REQ-H6WX9Q`、`INV-SS117D`）。 消えるテイクの数が本人に示した数と
 /// 違えば断る。
 #[test]
 fn 録ってある枠は方式を変えられず_消すとテイクと音声も消える() {
@@ -346,7 +346,7 @@ fn 録っている途中は枠を消せず_音階も変えられない() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// 入力の誤りは値で返す（`DEC-PLT-038`）。 音階は C-1..G9、範囲は low ≤ high だけを見る。
+/// 入力の誤りは値で返す（`DEC-F4THVT`）。 音階は C-1..G9、範囲は low ≤ high だけを見る。
 #[test]
 fn 入力の誤りはどの欄かを添えて断る() {
     let (mut s, root) = studio("invalid");

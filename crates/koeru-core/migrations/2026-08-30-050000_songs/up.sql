@@ -1,4 +1,4 @@
--- 課題曲（TR-RCL-12）。
+-- 課題曲（REQ-HY9FJS）。
 --
 -- 曲バンクを持たない。 同梱は初回のとっかかりに要る最小限で、
 -- 主経路は本人が持ち込む UST / USTX。
@@ -7,7 +7,7 @@ CREATE TABLE songs (
   id          TEXT    PRIMARY KEY NOT NULL,
   title       TEXT    NOT NULL,
 
-  -- 出典と許諾（TR-RCL-12 (f)）。
+  -- 出典と許諾（REQ-HY9FJS (f)）。
   source      TEXT    NOT NULL,
   license     TEXT    NOT NULL,
 
@@ -19,7 +19,7 @@ CREATE TABLE songs (
   added_at    TEXT    NOT NULL
 ) STRICT;
 
--- ノート（TR-RCL-12 (a)(b)）。
+-- ノート（REQ-HY9FJS (a)(b)）。
 --
 -- 任意のノート群を選んで目標にできる（サビだけ、など）ので、
 -- 位置で切り出せるように ordinal を持つ。

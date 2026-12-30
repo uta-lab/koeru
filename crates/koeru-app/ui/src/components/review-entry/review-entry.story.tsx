@@ -33,10 +33,10 @@ type Story = StoryObj<typeof meta>;
 
 export const 境界が曖昧: Story = {
   play: async ({ canvasElement }) => {
-    // 成分の名前を出さない（`TR-ALN-26` (3)）。
+    // 成分の名前を出さない（`REQ-2MGP75` (3)）。
     await expect(canvasElement.textContent).not.toContain("境界鋭さ");
     await expect(canvasElement.textContent).not.toContain("confidence");
-    // 点数も出さない（`TR-SYN-20`）。
+    // 点数も出さない（`REQ-0G4YNG`）。
     await expect(canvasElement.textContent).not.toContain("0.32");
   },
 };
@@ -52,7 +52,7 @@ export const 音が割れている: Story = {
 export const 手前で途切れていない: Story = {
   args: { item: { ...item, oto: { ...item.oto, alias: "a k" }, cause: "branch.mismatch" } },
   play: async ({ canvasElement }) => {
-    // 用語を出さない（`TR-ALN-26` (3)）。
+    // 用語を出さない（`REQ-2MGP75` (3)）。
     await expect(canvasElement.textContent).not.toContain("閉鎖");
     await expect(canvasElement.textContent).not.toContain("branch");
   },
@@ -65,7 +65,7 @@ export const 理由が分からない: Story = {
 export const 直せない違反: Story = {
   args: { item: { ...item, state: "blocked", cause: null } },
   play: async ({ canvasElement }) => {
-    // 直せないものを「これでよい」で通させない（`TR-ALN-20`）。
+    // 直せないものを「これでよい」で通させない（`REQ-JM8TNV`）。
     await expect(canvasElement.textContent).not.toContain("これでよい");
     await expect(canvasElement.textContent).toContain("録り直す");
   },
@@ -74,7 +74,7 @@ export const 直せない違反: Story = {
 export const まとめて確認へ切り替えたあと: Story = {
   args: { individual: false },
   play: async ({ canvasElement }) => {
-    // 1件ずつ確定できるのは個別確認のときだけ（`REQ-ALN-008`）。
+    // 1件ずつ確定できるのは個別確認のときだけ（`OBL-ACQ1GX`）。
     await expect(canvasElement.textContent).not.toContain("これでよい");
   },
 };

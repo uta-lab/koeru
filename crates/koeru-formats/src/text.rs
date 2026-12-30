@@ -1,4 +1,4 @@
-//! UTAU 音源ファイルの文字符号化（`TR-PLT-08`, `TR-PKG-48`）。
+//! UTAU 音源ファイルの文字符号化（`REQ-26D5TW`, `REQ-KDPNQ7`）。
 //!
 //! 黙って文字化けさせない。 推定に失敗したら失敗として返し、
 //! 本人に符号化を指定させる。読めたことにして進むと、
@@ -18,7 +18,7 @@
 use encoding_rs::{Encoding, SHIFT_JIS, UTF_8};
 use unicode_normalization::UnicodeNormalization as _;
 
-/// 書き出す文字符号化（`TR-PLT-08`）。
+/// 書き出す文字符号化（`REQ-26D5TW`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TextEncoding {
     /// CP932。既定。UTAU 本体互換。
@@ -55,7 +55,7 @@ impl TextEncoding {
 /// 文字符号化にまつわる失敗。
 #[derive(Debug, thiserror::Error)]
 pub enum TextError {
-    /// CP932 で表現できない文字が入っている（`TR-PLT-08`）。
+    /// CP932 で表現できない文字が入っている（`REQ-26D5TW`）。
     ///
     /// どの文字が書けないかを返す。 「書けません」だけでは直しようがない。
     #[error("この符号化で表現できない文字がある")]
@@ -64,7 +64,7 @@ pub enum TextError {
         chars: Vec<char>,
     },
 
-    /// 宣言された符号化では読めなかった（`TR-PLT-08`）。
+    /// 宣言された符号化では読めなかった（`REQ-26D5TW`）。
     ///
     /// 文字化けした状態で黙って読み込まない。
     #[error("宣言された符号化では読めなかった")]
@@ -89,14 +89,14 @@ type Result<T> = std::result::Result<T, TextError>;
 
 /// 文字列をバイト列にする。
 ///
-/// 表現できない文字があれば、代替に置き換えず失敗させる（`TR-PLT-08`）。
+/// 表現できない文字があれば、代替に置き換えず失敗させる（`REQ-26D5TW`）。
 /// 置き換えると、受け手の UTAU で化けたエイリアスがそのまま配られる。
 ///
 /// **往復で見る。失敗の報告だけを信じない。** WHATWG の Shift_JIS は
 /// `¥`（U+00A5）を `0x5C` へ、`‾`（U+203E）を `0x7E` へ写す。どちらも
 /// 「書けなかった」とは報告されないのに、読み戻すと `\` と `~` になる。
 /// **踏むのは書き出したあと**——読み戻し検証は符号化済みのバイト列と
-/// 突き合わせるので、この取り違えを見つけられない（`TR-PKG-13` の
+/// 突き合わせるので、この取り違えを見つけられない（`REQ-AHWPJ5` の
 /// 「不可逆な変換が起きた位置を呼び出し側へ返し」）。
 #[tracing::instrument(skip(s), fields(enc = enc.as_str()))]
 pub fn encode(s: &str, enc: TextEncoding) -> Result<Vec<u8>> {
@@ -117,7 +117,7 @@ pub fn encode(s: &str, enc: TextEncoding) -> Result<Vec<u8>> {
 
 /// バイト列を文字列にする。
 ///
-/// 置換文字が出たら失敗として返す（`TR-PLT-08`）。読めたことにして進むと、
+/// 置換文字が出たら失敗として返す（`REQ-26D5TW`）。読めたことにして進むと、
 /// 化けたまま書き出しへ流れる。
 #[tracing::instrument(skip(bytes), fields(enc = enc.as_str(), len = bytes.len()))]
 pub fn decode(bytes: &[u8], enc: TextEncoding) -> Result<String> {
@@ -132,7 +132,7 @@ pub fn decode(bytes: &[u8], enc: TextEncoding) -> Result<String> {
 ///
 /// [`decode`] は `encoding_rs` の BOM 判定を通すので、CP932 を指定しても先頭が
 /// `EF BB BF` なら UTF-8 として読む。 どの符号化で読んだかが食い違うと、編集した行を
-/// 書き戻すときに別の符号化で書いてしまう。 無損失の往復（`TR-EDT-39`）ではこちらを使う。
+/// 書き戻すときに別の符号化で書いてしまう。 無損失の往復（`REQ-HAKV06`）ではこちらを使う。
 pub(crate) fn decode_exact(bytes: &[u8], enc: TextEncoding) -> Result<String> {
     encoding_of(enc)
         .decode_without_bom_handling_and_without_replacement(bytes)
@@ -147,7 +147,7 @@ const fn encoding_of(enc: TextEncoding) -> &'static Encoding {
     }
 }
 
-/// この符号化で書けない文字を挙げる（`TR-PLT-08`, `TR-PKG-13`）。
+/// この符号化で書けない文字を挙げる（`REQ-26D5TW`, `REQ-AHWPJ5`）。
 ///
 /// 書き出し前に見せて、代替を促すために使う。 重複は取り除く。
 ///
@@ -173,7 +173,7 @@ pub fn unencodable_chars(s: &str) -> Vec<char> {
     out
 }
 
-/// CP932 で書ける、いちばん近い形を探す（`TR-PKG-17`）。
+/// CP932 で書ける、いちばん近い形を探す（`REQ-1CK36H`）。
 ///
 /// 「書けません」だけでは直しようがない。 書けない字だけを、互換分解して
 /// 結合文字を落とした形へ置き換える。それでも書けなければ取り除く。
@@ -186,7 +186,7 @@ pub fn unencodable_chars(s: &str) -> Vec<char> {
 /// 直した案を出すと、本人はそれが提案だと気づけない。
 ///
 /// **これは提案であって、置換ではない。** 採るかどうかは本人が決める
-/// （`TR-PKG-17` が暗黙置換を禁じている）。
+/// （`REQ-1CK36H` が暗黙置換を禁じている）。
 #[must_use]
 pub fn cp932_fallback(s: &str) -> Option<String> {
     let encodable = |t: &str| unencodable_chars(t).is_empty();
@@ -214,7 +214,7 @@ pub fn cp932_fallback(s: &str) -> Option<String> {
     }
 }
 
-/// 取り込むときに使う符号化を決める（`TR-PKG-48`）。
+/// 取り込むときに使う符号化を決める（`REQ-KDPNQ7`）。
 ///
 /// 順序は `character.yaml` の `text_file_encoding` → `oto.ini` の `#Charset:`
 /// → 既定 `shift_jis`。上位で宣言があればそれに従う。
@@ -232,7 +232,7 @@ pub fn resolve_encoding(
         .unwrap_or(TextEncoding::Cp932)
 }
 
-/// `oto.ini` の先頭から `#Charset:` 宣言を拾う（`TR-PKG-48`）。
+/// `oto.ini` の先頭から `#Charset:` 宣言を拾う（`REQ-KDPNQ7`）。
 ///
 /// バイト列のまま見る。符号化が決まる前なので、文字列にはできない。
 /// 宣言は ASCII なので、これで足りる。
@@ -251,7 +251,7 @@ pub fn oto_charset_declaration(bytes: &[u8]) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    /// 書けたと報告されるのに、読み戻すと別の字になるものがある（`TR-PKG-13`）。
+    /// 書けたと報告されるのに、読み戻すと別の字になるものがある（`REQ-AHWPJ5`）。
     ///
     /// WHATWG の Shift_JIS は `¥` を `0x5C` へ写す。`had_errors` は立たない。
     #[test]
@@ -269,7 +269,7 @@ mod tests {
         }
     }
 
-    /// 書ける字には触らない（`TR-PKG-17`）。
+    /// 書ける字には触らない（`REQ-1CK36H`）。
     ///
     /// 文字列ごと分解すると `ガ` の濁点が消える。**直すべきでないものまで
     /// 直した案を出すと、本人はそれが提案だと気づけない。**
@@ -305,7 +305,7 @@ mod tests {
         assert_eq!(decode(&b, TextEncoding::Cp932).expect("読めること"), s);
     }
 
-    /// CP932 に無い文字は代替に置き換えず、失敗させる（`TR-PLT-08`）。
+    /// CP932 に無い文字は代替に置き換えず、失敗させる（`REQ-26D5TW`）。
     #[test]
     fn unencodable_characters_are_refused_not_substituted() {
         let e = encode("こえる🎤ちゃん", TextEncoding::Cp932).expect_err("拒むこと");
@@ -334,7 +334,7 @@ mod tests {
         assert!(unencodable_chars("a_1-.wav").is_empty());
     }
 
-    /// 文字化けした状態で黙って読み込まない（`TR-PLT-08`）。
+    /// 文字化けした状態で黙って読み込まない（`REQ-26D5TW`）。
     #[test]
     fn undecodable_bytes_are_refused() {
         // UTF-8 の「あ」を CP932 として読むと壊れる。
@@ -366,7 +366,7 @@ mod tests {
         assert_eq!(TextEncoding::parse("euc-jp"), None);
     }
 
-    /// 判定の順序は character.yaml → #Charset: → 既定（`TR-PKG-48`）。
+    /// 判定の順序は character.yaml → #Charset: → 既定（`REQ-KDPNQ7`）。
     #[test]
     fn encoding_resolution_follows_the_declared_order() {
         assert_eq!(

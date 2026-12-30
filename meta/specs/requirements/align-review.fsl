@@ -5,7 +5,7 @@
 //
 // ASSUME-1: 「確認の合計所要時間の上限（通常モードは5分）」は実時間なので FSL の対象外。
 //           **上限を超えたかどうかという離散の述語**に畳む。測り方は meta/budgets が持つ。
-// ASSUME-2: 5値の固定はエントリ単位ではなく値単位（TR-ALN-30）。入れ子の Map は使えないので、
+// ASSUME-2: 5値の固定はエントリ単位ではなく値単位（REQ-SPXC84）。入れ子の Map は使えないので、
 //           スロットを平坦に持ち `slot / VALUES` で所属エントリを復元する。
 // ASSUME-3: 5値の中身は検証用に 0..2 の小さな域へ閉じる（表現上の仮定）。
 //           **守るべき値そのものを持たないと「上書きしない」が検証できない。**
@@ -54,7 +54,7 @@ requirements KoeruAlignReview {
   // 人に確認させる必要が残っているか
   def needs_review() = exists e: Entry { entry[e] == InQueue or entry[e] == Blocked }
 
-  @requirement("REQ-ALN-001", "確信度が足りていれば、自動推定した値をそのまま確定させる")
+  @requirement("OBL-WD7MQG", "確信度が足りていれば、自動推定した値をそのまま確定させる")
   fair action estimate_confident(e: Entry) {
     requires entry[e] == NotEstimated
     requires not exported
@@ -62,7 +62,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-002", "確信度が足りない項目は自動確定させず、確認キューへ回す")
+  @requirement("OBL-SC0NM9", "確信度が足りない項目は自動確定させず、確認キューへ回す")
   action estimate_low_confidence(e: Entry) {
     requires entry[e] == NotEstimated
     requires not exported
@@ -70,7 +70,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-003", "テキスト逸脱と判定したテイクは oto を自動確定させず、確認キューへ回す")
+  @requirement("OBL-JCJA18", "テキスト逸脱と判定したテイクは oto を自動確定させず、確認キューへ回す")
   action text_deviation(e: Entry) {
     requires entry[e] == NotEstimated
     requires not exported
@@ -78,7 +78,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-004", "書き出し前の検証で修復できない違反があれば、確認キューへ回して書き出しを止める")
+  @requirement("OBL-5YMBRK", "書き出し前の検証で修復できない違反があれば、確認キューへ回して書き出しを止める")
   action validation_unrepairable(e: Entry) {
     requires entry[e] == AutoConfirmed
     requires not exported
@@ -86,7 +86,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-005", "上級モードで人が編集した値は、値単位で固定する")
+  @requirement("OBL-53EWQ2", "上級モードで人が編集した値は、値単位で固定する")
   action human_edit(s: Slot) {
     requires not exported
     requires entry[owner(s)] != NotEstimated
@@ -95,7 +95,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-006", "固定を解くのは、本人が明示的に「自動に戻す」を選んだときだけ")
+  @requirement("OBL-1KF4J4", "固定を解くのは、本人が明示的に「自動に戻す」を選んだときだけ")
   action revert_to_auto(s: Slot) {
     requires pinned[s]
     requires not exported
@@ -103,7 +103,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-005", "外部ツールで変わった値は、次回読み込み時に固定として取り込む")
+  @requirement("OBL-53EWQ2", "外部ツールで変わった値は、次回読み込み時に固定として取り込む")
   action import_external_edit(s: Slot) {
     requires not pinned[s]
     requires not exported
@@ -112,7 +112,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-007", "再推定は、固定されていない値だけを書き換える")
+  @requirement("OBL-Y26XVS", "再推定は、固定されていない値だけを書き換える")
   action re_estimate(e: Entry) {
     requires entry[e] != NotEstimated
     requires not exported
@@ -122,7 +122,7 @@ requirements KoeruAlignReview {
     auto_pass = true
   }
 
-  @requirement("REQ-ALN-008", "個別確認は、個別確認モードのときだけできる")
+  @requirement("OBL-ACQ1GX", "個別確認は、個別確認モードのときだけできる")
   fair action confirm(e: Entry) {
     requires mode == Individual
     requires entry[e] == InQueue
@@ -131,7 +131,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-010", "まとめて確認は、個別確認をやめたあとだけできる")
+  @requirement("OBL-2D74VR", "まとめて確認は、個別確認をやめたあとだけできる")
   fair action confirm_all() {
     requires mode == Batch
     requires not exported
@@ -141,16 +141,16 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-009", "確認キューの項目は、oto の修正ではなく録り直しを選べる")
+  @requirement("OBL-8XMT2S", "確認キューの項目は、oto の修正ではなく録り直しを選べる")
   fair action rerecord(e: Entry) {
     requires entry[e] == InQueue or entry[e] == Blocked
     requires not exported
     entry[e] = NotEstimated
-    // 録り直したテイクの値は作り直しになるが、固定した値は残る（REQ-ALN-007）
+    // 録り直したテイクの値は作り直しになるが、固定した値は残る（OBL-Y26XVS）
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-010", "確認の合計が上限を超えたら、個別確認をやめてまとめて確認か録り直し提案へ切り替える")
+  @requirement("OBL-2D74VR", "確認の合計が上限を超えたら、個別確認をやめてまとめて確認か録り直し提案へ切り替える")
   action budget_exceeded_to_batch() {
     requires not over_budget
     requires needs_review()
@@ -159,7 +159,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-ALN-010", "上限を超えたとき、録り直し提案へ切り替えることもできる")
+  @requirement("OBL-2D74VR", "上限を超えたとき、録り直し提案へ切り替えることもできる")
   action budget_exceeded_to_rerecord() {
     requires not over_budget
     requires needs_review()
@@ -168,7 +168,7 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("REQ-PKG-003", "確認が残っている間は書き出せない")
+  @requirement("OBL-0XZ1G3", "確認が残っている間は書き出せない")
   action export() {
     requires not needs_review()
     requires forall e: Entry { entry[e] == AutoConfirmed }
@@ -177,49 +177,49 @@ requirements KoeruAlignReview {
     auto_pass = false
   }
 
-  @requirement("INV-ALN-002", "固定されている値は、人が入れた値である")
+  @requirement("INV-A5TE05", "固定されている値は、人が入れた値である")
   invariant PinnedMeansHumanValue {
     forall s: Slot { pinned[s] => value[s] == 2 }
   }
 
-  @requirement("INV-ALN-001", "自動の再推定は、固定された値に触れない")
+  @requirement("INV-7GK2P2", "自動の再推定は、固定された値に触れない")
   trans AutoPassNeverTouchesPinned {
     auto_pass => forall s: Slot { old(pinned[s]) => value[s] == old(value[s]) }
   }
 
-  @requirement("INV-ALN-003", "確認が残っているものがあるうちは、書き出されていない")
+  @requirement("INV-4Q5G7H", "確認が残っているものがあるうちは、書き出されていない")
   invariant NoExportWhileReviewPending {
     exported => forall e: Entry { entry[e] == AutoConfirmed }
   }
 
-  @requirement("INV-ALN-004", "個別確認をやめるのは、上限を超えたときだけ")
+  @requirement("INV-PA4P17", "個別確認をやめるのは、上限を超えたときだけ")
   invariant ModeChangeNeedsBudget {
     (mode != Individual) => over_budget
   }
 
-  @requirement("REQ-ALN-007", "再推定しても、固定した値は残る")
+  @requirement("OBL-Y26XVS", "再推定しても、固定した値は残る")
   reachable ReEstimateKeepsPinned {
     exists s: Slot { pinned[s] and value[s] == 2 and entry[owner(s)] == AutoConfirmed }
   }
 
-  @requirement("REQ-ALN-009", "確認から録り直しへ回る経路が存在する")
+  @requirement("OBL-8XMT2S", "確認から録り直しへ回る経路が存在する")
   reachable RerecordFromQueue {
     exists e: Entry { entry[e] == NotEstimated } and over_budget
   }
 
-  @requirement("REQ-ALN-004", "修復できない違反で書き出しが止まる状態が生じうる")
+  @requirement("OBL-5YMBRK", "修復できない違反で書き出しが止まる状態が生じうる")
   reachable ExportBlocked {
     exists e: Entry { entry[e] == Blocked }
   }
 
-  forbidden FB-ALN-001 "確認待ちが残ったまま書き出せない" {
+  forbidden FB-NS5M65 "確認待ちが残ったまま書き出せない" {
     estimate_confident(0)
     estimate_low_confidence(1)
     export()
     expect rejected
   }
 
-  forbidden FB-ALN-002 "修復できない違反が残ったまま書き出せない" {
+  forbidden FB-69XSG2 "修復できない違反が残ったまま書き出せない" {
     estimate_confident(0)
     estimate_confident(1)
     validation_unrepairable(1)
@@ -227,14 +227,14 @@ requirements KoeruAlignReview {
     expect rejected
   }
 
-  acceptance AC-ALN-001 "再推定は、固定した値を残し、固定していない値だけを書き換える" {
+  acceptance ACC-5A428H "再推定は、固定した値を残し、固定していない値だけを書き換える" {
     estimate_confident(0)
     human_edit(0)
     re_estimate(0)
     expect value[0] == 2 and value[1] == 1 and pinned[0]
   }
 
-  acceptance AC-ALN-002 "固定を解けば、次の再推定で自動の値に戻る" {
+  acceptance ACC-12H7J2 "固定を解けば、次の再推定で自動の値に戻る" {
     estimate_confident(0)
     human_edit(0)
     revert_to_auto(0)
@@ -242,7 +242,7 @@ requirements KoeruAlignReview {
     expect value[0] == 1 and not pinned[0]
   }
 
-  acceptance AC-ALN-003 "まとめて確認は、確認待ちを一度にすべて確定させる" {
+  acceptance ACC-8GF7VJ "まとめて確認は、確認待ちを一度にすべて確定させる" {
     estimate_low_confidence(0)
     estimate_low_confidence(1)
     budget_exceeded_to_batch()
@@ -250,20 +250,20 @@ requirements KoeruAlignReview {
     expect entry[0] == AutoConfirmed and entry[1] == AutoConfirmed
   }
 
-  acceptance AC-ALN-004 "外部ツールで変わった値は、固定として取り込まれる" {
+  acceptance ACC-SAG2EH "外部ツールで変わった値は、固定として取り込まれる" {
     estimate_confident(0)
     import_external_edit(0)
     re_estimate(0)
     expect pinned[0] and value[0] == 2 and value[1] == 1
   }
 
-  forbidden FB-ALN-004 "個別確認モードのままでは、まとめて確認できない" {
+  forbidden FB-00E9AQ "個別確認モードのままでは、まとめて確認できない" {
     estimate_low_confidence(0)
     confirm_all()
     expect rejected
   }
 
-  forbidden FB-ALN-003 "上限を超えていないのに個別確認をやめられない" {
+  forbidden FB-ER8B5R "上限を超えていないのに個別確認をやめられない" {
     estimate_confident(0)
     estimate_confident(1)
     budget_exceeded_to_batch()

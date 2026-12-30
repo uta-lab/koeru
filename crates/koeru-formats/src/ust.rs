@@ -1,4 +1,4 @@
-//! UST / USTX の取り込み（`TR-RCL-12`）。
+//! UST / USTX の取り込み（`REQ-HY9FJS`）。
 //!
 //! 主経路は本人が持ち込む UST / USTX。 曲バンクを持たないので、
 //! 「歌えるか」を測る対象は本人が決める。
@@ -7,7 +7,7 @@
 //! ここが返すのはノート列なので、切り出しは呼び出し側が行う。
 //!
 //! 受け取るのはバイト列とファイル名の綴りだけ。 ファイルを読むのは呼び出し側
-//! （`DEC-PLT-034`）で、ファイル名は形式と題の候補を決めるのにしか使わない。
+//! （`DEC-PN82FW`）で、ファイル名は形式と題の候補を決めるのにしか使わない。
 //!
 //! # 符号化
 //!
@@ -18,10 +18,10 @@
 //! # 取り込まないもの
 //!
 //! フラグ、エンベロープ、ピッチベンド、表情。要るのは歌詞・音高・長さと
-//! テンポだけ（`TR-RCL-12` (a)(b)）。カバレッジの計算にそれ以外は効かない。
+//! テンポだけ（`REQ-HY9FJS` (a)(b)）。カバレッジの計算にそれ以外は効かない。
 //!
 //! **テンポは落とさない。** 落とすと試唱が常に既定の速さで鳴り、
-//! 持ち込んだ曲が別の曲に聞こえる（`TR-SYN-30`）。
+//! 持ち込んだ曲が別の曲に聞こえる（`REQ-MJYN12`）。
 //!
 //! # 悪意のある入力
 //!
@@ -38,7 +38,7 @@ use crate::text::{self, TextEncoding};
 /// UST を読めなかった理由。
 #[derive(Debug, thiserror::Error)]
 pub enum UstError {
-    /// 符号化を判定できなかった。文字化けした状態で読み込まない（`TR-PLT-08`）。
+    /// 符号化を判定できなかった。文字化けした状態で読み込まない（`REQ-26D5TW`）。
     #[error("符号化を判定できなかった")]
     Encoding(#[from] text::TextError),
 
@@ -121,7 +121,7 @@ pub fn parse_ust(bytes: &[u8], title: &str) -> Result<Song, UstError> {
     let mut ticks: Option<u32> = None;
     let mut in_note = false;
     let mut tempo = None;
-    // 休符の長さは次の音符へ持ち越す（`TR-RCL-12`）。
+    // 休符の長さは次の音符へ持ち越す（`REQ-HY9FJS`）。
     // **捨てない。** 捨てると曲が詰まって、元と違うリズムで鳴る。
     let mut pending_rest = 0_u32;
     // 何番目のノート節か（1 始まり）。 欠けた節を名指すのに使う。
@@ -219,13 +219,13 @@ pub fn parse_ust(bytes: &[u8], title: &str) -> Result<Song, UstError> {
         title: title.to_owned(),
         notes,
         provenance: Provenance {
-            // 持ち込んだ曲は配布パッケージに含めない（`TR-RCL-12`）。
+            // 持ち込んだ曲は配布パッケージに含めない（`REQ-HY9FJS`）。
             source: "本人が持ち込んだ UST".to_owned(),
             license: "不明（配布物には含めない）".to_owned(),
         },
         tempo_bpm: usable_tempo(tempo),
         default_portamento_ms: 0.0,
-        // 本人が指定するまで動かさない（`DEC-SYN-012`）。
+        // 本人が指定するまで動かさない（`DEC-0578FF`）。
         transpose: 0,
     })
 }
@@ -244,7 +244,7 @@ fn usable_tempo(bpm: Option<f64>) -> f64 {
     }
 }
 
-/// 取り込めるファイルの形式（`TR-RCL-12`）。
+/// 取り込めるファイルの形式（`REQ-HY9FJS`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     /// UTAU の UST。INI 風の平文。
@@ -280,7 +280,7 @@ impl Format {
     }
 }
 
-/// 曲ファイルを読む（`TR-RCL-12`）。
+/// 曲ファイルを読む（`REQ-HY9FJS`）。
 ///
 /// **USTX は1トラックが1曲になる。** ハモリを主旋律と同じノート列へ混ぜると、
 /// 同じ拍に複数の歌詞が並び、範囲を選ぶ画面で「サビだけ」を指せなくなる。
@@ -288,7 +288,7 @@ impl Format {
 ///
 /// 題はファイル名から採った**候補**。 複数のトラックが出るときだけ
 /// トラック名を足す。**確定させるのは呼び出し側**——本人が入力欄で
-/// 直してから台帳へ入る（`TR-RCL-12`）。
+/// 直してから台帳へ入る（`REQ-HY9FJS`）。
 ///
 /// # Errors
 ///
@@ -306,7 +306,7 @@ pub fn parse_file(bytes: &[u8], file_name: &str) -> Result<Vec<Song>, UstError> 
 ///
 /// **空でも埋めない。** 以前は空になったら `曲` にしていたが、そうすると
 /// 「曲」という題の行が黙って一覧に並ぶ。ここが返すのは入力欄に置く候補で、
-/// 決めるのは本人（`TR-RCL-12`）。空なら空のまま返し、呼び出し側が
+/// 決めるのは本人（`REQ-HY9FJS`）。空なら空のまま返し、呼び出し側が
 /// 題の入力を求める。
 #[must_use]
 pub fn title_hint(file_name: &str) -> &str {
@@ -376,7 +376,7 @@ fn parse_ustx(bytes: &[u8], stem: &str) -> Result<Vec<Song>, UstError> {
         notes.sort_by_key(|(position, _)| *position);
 
         /*
-          音符のあいだの空きを休みとして持つ（`TR-RCL-12`）。
+          音符のあいだの空きを休みとして持つ（`REQ-HY9FJS`）。
 
           **USTX は休符をノートとして持たない。** 空いている時間がそのまま休み。
           位置を捨てて長さだけ並べると、曲が詰まって元と違うリズムで鳴る。
@@ -415,13 +415,13 @@ fn parse_ustx(bytes: &[u8], stem: &str) -> Result<Vec<Song>, UstError> {
             },
             notes: notes.into_iter().map(|(_, note)| note).collect(),
             provenance: Provenance {
-                // 持ち込んだ曲は配布パッケージに含めない（`TR-RCL-12`）。
+                // 持ち込んだ曲は配布パッケージに含めない（`REQ-HY9FJS`）。
                 source: "本人が持ち込んだ USTX".to_owned(),
                 license: "不明（配布物には含めない）".to_owned(),
             },
             tempo_bpm: tempo,
             default_portamento_ms: 0.0,
-            // 本人が指定するまで動かさない（`DEC-SYN-012`）。
+            // 本人が指定するまで動かさない（`DEC-0578FF`）。
             transpose: 0,
         });
     }
@@ -456,7 +456,7 @@ fn ustx_note(raw: &yaml_serde::Value, resolution: u32) -> Result<Option<Note>, U
     /*
       `+` で始まる歌詞は直前のノートの続き（OpenUtau の伸ばし）。
       長音として持つ。 新たな収録単位は要求しないが、拍としては存在する
-      （`TR-RCL-13` (c)）ので、落とすと総モーラ数が合わなくなる。
+      （`REQ-F508AH` (c)）ので、落とすと総モーラ数が合わなくなる。
     */
     let lyric = if lyric.starts_with('+') {
         "ー".to_owned()
@@ -524,7 +524,7 @@ mod tests {
     use koeru_model::alias::Method;
     use koeru_model::inventory::UnitSet;
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn builtin_rules() -> koeru_model::presamp::Rules {
         koeru_model::presamp::Rules::builtin(UnitSet::Core)
     }
@@ -541,7 +541,7 @@ mod tests {
         assert_eq!(s.notes[1].lyric, "く");
     }
 
-    /// 欠けたノート節を黙って捨てない（`TR-RCL-12`）。
+    /// 欠けたノート節を黙って捨てない（`REQ-HY9FJS`）。
     ///
     /// **黙って捨てていた。** 1つ欠けた節を飛ばすと、歌う音符が消えるか休符が
     /// 消えてリズムが詰まる——読めたふりをして別の曲を取り込む。
@@ -701,7 +701,7 @@ wave_parts: []
     }
 
     /// `tempos` を `bpm` より先に見る。 古い USTX は `bpm` しか持たない。
-    /// 休符を落とさない（`TR-RCL-12`）。 落とすと曲が詰まって鳴る。
+    /// 休符を落とさない（`REQ-HY9FJS`）。 落とすと曲が詰まって鳴る。
     #[test]
     fn ust_の休符を次の音符の休みにする() {
         // さ(480) / R(240) / く(480)
@@ -770,7 +770,7 @@ wave_parts: []
         assert_eq!(harmony.title, "テスト — ハモリ");
         assert_eq!(harmony.notes[1].lyric, "ー");
 
-        // 拍としては数えるが、収録単位は要求しない（`TR-RCL-13` (c)）。
+        // 拍としては数えるが、収録単位は要求しない（`REQ-F508AH` (c)）。
         assert_eq!(harmony.total_moras(UnitSet::Core), 2);
         assert_eq!(
             harmony
@@ -852,7 +852,7 @@ wave_parts: []
         assert_eq!(Format::of("曲", &bom), Format::Ust);
     }
 
-    /// 題の候補はファイル名から。 **空でも埋めない**（`TR-RCL-12`）。
+    /// 題の候補はファイル名から。 **空でも埋めない**（`REQ-HY9FJS`）。
     #[test]
     fn 題の候補はファイル名から採る() {
         assert_eq!(title_hint("/a/b/さくら.ust"), "さくら");
@@ -863,7 +863,7 @@ wave_parts: []
         assert_eq!(title_hint("  "), "");
     }
 
-    /// UST のテンポも落とさない（`TR-SYN-30`）。
+    /// UST のテンポも落とさない（`REQ-MJYN12`）。
     #[test]
     fn ust_のテンポを落とさない() {
         let s = parse_ust(SAMPLE.as_bytes(), "テスト").expect("読めること");

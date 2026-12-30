@@ -7,7 +7,7 @@ schema = 'capability-map'
 # root の欄（Query / Mutation / Subscription）はどれも1件ずつ持つ。 それ以外の欄は、
 # 能力で読みを分けたいところにだけ置く。 検査は `cargo xtask check-schema`。
 #
-# 能力の粒度と費用の区分の語彙は `DEC-PLT-042`。 MCP などの consumer の範囲が決まったら見直す。
+# 能力の粒度と費用の区分の語彙は `DEC-XDD1RZ`。 MCP などの consumer の範囲が決まったら見直す。
 
 [vocabulary]
 capabilities = [
@@ -35,7 +35,7 @@ capabilities = [
   'distribution.prepare',
   'distribution.export',
   'analysis.control',
-  # 同意は本人が選ぶもので、自動化の consumer に代わりに選ばせない（`TR-PKG-54`）。
+  # 同意は本人が選ぶもので、自動化の consumer に代わりに選ばせない（`REQ-3QBQDJ`）。
   # 読みは `application.read` で足りる。
   'privacy.consent',
 ]

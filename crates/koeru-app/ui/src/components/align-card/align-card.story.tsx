@@ -44,10 +44,10 @@ export const 前の版のモデルで作られたものがある: Story = {
     mocked(api.modelNotice).mockResolvedValue(NOTICE);
   },
   play: async ({ canvasElement }) => {
-    // 行 ID を出さない（`DEC-REC-009`）。読み上げの名前にも入れない。
+    // 行 ID を出さない（`DEC-P21MMF`）。読み上げの名前にも入れない。
     await waitFor(() => expect(canvasElement.textContent).toContain("あ い う え お"));
     await expect(canvasElement.textContent).not.toContain("s001");
-    // 黙って作り直さない（`TR-ALN-29`）。そのままでも使えると書く。
+    // 黙って作り直さない（`REQ-75FAYQ`）。そのままでも使えると書く。
     await expect(canvasElement.textContent).toContain("そのままでも使えます");
   },
 };

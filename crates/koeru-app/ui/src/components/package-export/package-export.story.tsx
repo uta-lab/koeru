@@ -74,7 +74,7 @@ export const まだつくれない: Story = {
     mocked(api.packageState).mockResolvedValue({ ...ready, may_export: false });
   },
   play: async ({ canvasElement }) => {
-    // 検証を通らないまま押せない（`FB-PKG-102`）。
+    // 検証を通らないまま押せない（`FB-J6NJV7`）。
     const button = canvasElement.querySelector("button");
     await expect(button?.hasAttribute("disabled")).toBe(true);
   },
@@ -82,7 +82,7 @@ export const まだつくれない: Story = {
 
 export const 名前が直らないと作れない: Story = {
   beforeEach: () => {
-    // 名前の関門は `preflight` が持つ（`TR-REC-32`）。数え直さない。
+    // 名前の関門は `preflight` が持つ（`REQ-BF3CAC`）。数え直さない。
     mocked(api.preflight).mockResolvedValue({
       ...clean,
       non_nfc_names: ["が"],
@@ -118,7 +118,7 @@ export const つくったあと: Story = {
       (b) => b.textContent === "つくる",
     );
     await userEvent.click(make as HTMLButtonElement);
-    // 作れるのに手が届かない状態にしない（`TR-PKG-45`）。
+    // 作れるのに手が届かない状態にしない（`REQ-KW0AR4`）。
     await waitFor(async () => {
       await expect(canvasElement.textContent).toContain("置き場所を開く");
     });

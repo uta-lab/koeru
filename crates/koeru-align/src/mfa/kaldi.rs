@@ -1,22 +1,22 @@
-//! MFA 日本語音響モデルを Kaldi 経由で叩く（`TR-ALN-05`, `DEC-ALN-008`）。
+//! MFA 日本語音響モデルを Kaldi 経由で叩く（`REQ-BD6SHY`, `DEC-5G2CEN`）。
 //!
-//! 一次経路。 退避経路は [`crate::segment`]（`DEC-ALN-006`）。
+//! 一次経路。 退避経路は [`crate::segment`]（`DEC-8KVDY9`）。
 //!
 //! # Python は要らない
 //!
 //! MFA 3.0 は Kaldi のバイナリを呼ぶ方式をやめ、共有ライブラリを直接呼ぶ形になった。
 //! **KOERU が使うのはモデル（CC BY 4.0）と Kaldi（Apache-2.0）だけで、
-//! MFA というアプリケーションは同梱しない**（`TR-ALN-05`）。
-//! `TR-ALN-01` の実行時ランタイム境界（Python / conda / 外部 DB サーバ /
+//! MFA というアプリケーションは同梱しない**（`REQ-BD6SHY`）。
+//! `REQ-VX9NCN` の実行時ランタイム境界（Python / conda / 外部 DB サーバ /
 //! 常駐プロセスを含めない）はそのまま守れている。
 //!
 //! # 16kHz へ落とす必要がある
 //!
-//! モデルは 16kHz を前提にしている（`EVID-ALN-001`。`meta.json` の
-//! `sample_frequency: 16000`）。KOERU のマスターは 44100 Hz（`TR-REC-02`）なので、
+//! モデルは 16kHz を前提にしている（`EVID-Q7BSV7`。`meta.json` の
+//! `sample_frequency: 16000`）。KOERU のマスターは 44100 Hz（`REQ-GV2THK`）なので、
 //! アライメントの入口でダウンサンプルが要る。黙って変換しない——
 //! [`MfaAligner::features`] は 16kHz を受け取る前提で、合わなければ拒む
-//! （`TR-SYN-31` と同じ規律）。
+//! （`REQ-SZ9TQ7` と同じ規律）。
 //!
 //! # 特徴パイプライン
 //!
@@ -26,18 +26,18 @@
 //!
 //! `meta.json` の `uses_splices` / `uses_deltas` は当てにならない。
 //! `final.mdl` の `<DIMENSION>` が 40、`lda.mat` が 40×91 で、Δ+ΔΔ の 39 ではない
-//! （`EVID-ALN-001`）。
+//! （`EVID-Q7BSV7`）。
 
 use std::ffi::{CString, c_char, c_float, c_int};
 use std::path::Path;
 
-/// モデルが前提とするサンプリング周波数（`EVID-ALN-001`）。
+/// モデルが前提とするサンプリング周波数（`EVID-Q7BSV7`）。
 pub const MODEL_SAMPLE_RATE_HZ: u32 = 16_000;
 
-/// フレーム進み幅（ミリ秒）。`TR-ALN-06` の 2ms はサブフレーム補間で作る。
+/// フレーム進み幅（ミリ秒）。`REQ-3VP426` の 2ms はサブフレーム補間で作る。
 pub const FRAME_SHIFT_MS: f64 = 10.0;
 
-/// この OS で MFA を動かせるか（`DEC-PLT-038`）。 Kaldi を組んである OS では動かせる。
+/// この OS で MFA を動かせるか（`DEC-F4THVT`）。 Kaldi を組んである OS では動かせる。
 ///
 /// モデルが置いてあるかは、ここでは見ない。 置き場所を探すのは呼び出し側で、
 /// 見つからなければ呼び出し側が別の理由で使えないと言う。
@@ -53,7 +53,7 @@ struct KoeruKaldi {
     _private: [u8; 0],
 }
 
-// C 境界を跨ぐのは PCM バッファとパラメータだけ（`TR-PLT-06`）。
+// C 境界を跨ぐのは PCM バッファとパラメータだけ（`REQ-FR68RC`）。
 unsafe extern "C" {
     fn koeru_kaldi_open(model_dir: *const c_char) -> *mut KoeruKaldi;
     fn koeru_kaldi_close(h: *mut KoeruKaldi);
@@ -86,10 +86,10 @@ unsafe extern "C" {
 pub struct RawAlignment {
     /// 音素の境目（ミリ秒）。長さは `音素数 + 3`（前後の `sil` を含む）。
     pub boundaries_ms: Vec<f32>,
-    /// 音素列全体の対数尤度（`TR-ALN-09` (c)）。
+    /// 音素列全体の対数尤度（`REQ-5T4R8Q` (c)）。
     pub log_likelihood: f64,
     pub frames: usize,
-    /// フレーム × (音素数 + 2) の事後確率、行優先（`TR-ALN-03`）。
+    /// フレーム × (音素数 + 2) の事後確率、行優先（`REQ-20TXB2`）。
     pub posteriors: Vec<f32>,
 }
 
@@ -112,7 +112,7 @@ pub enum MfaError {
     #[error("音響モデルの処理に失敗した")]
     Internal,
 
-    /// サンプリング周波数が合わない。黙って変換しない（`TR-SYN-31` と同じ規律）。
+    /// サンプリング周波数が合わない。黙って変換しない（`REQ-SZ9TQ7` と同じ規律）。
     #[error("サンプリング周波数がモデルの前提と違う")]
     RateMismatch,
 
@@ -161,8 +161,8 @@ type Result<T> = std::result::Result<T, MfaError>;
 /// 読み込んだ MFA モデル。
 ///
 /// `final.alimdl` と `final.mdl` を両方常駐させる（`TGT-ALN-004` の 160MB）。
-/// 逐次ロードならピークは半分で済むが、`TR-ALN-10` の逐次推定でテイクごとに
-/// 48MiB を読み直すことになり、`TGT-ALN-001` と `TGT-ALN-005` を割る（`DEC-ALN-008`）。
+/// 逐次ロードならピークは半分で済むが、`REQ-D55Z2F` の逐次推定でテイクごとに
+/// 48MiB を読み直すことになり、`TGT-ALN-001` と `TGT-ALN-005` を割る（`DEC-5G2CEN`）。
 #[derive(Debug)]
 pub struct MfaAligner {
     handle: *mut KoeruKaldi,
@@ -182,7 +182,7 @@ impl MfaAligner {
     /// モデルのディレクトリを開く。
     ///
     /// `final.mdl` / `final.alimdl` / `tree` / `lda.mat` があること。
-    /// `identity` は決定性の鍵に混ぜる文字列で、モデルの版を含めること（`TR-ALN-29`）。
+    /// `identity` は決定性の鍵に混ぜる文字列で、モデルの版を含めること（`REQ-75FAYQ`）。
     ///
     /// # Errors
     ///
@@ -201,7 +201,7 @@ impl MfaAligner {
         })
     }
 
-    /// 決定性の鍵に混ぜる文字列（`TR-ALN-29`）。
+    /// 決定性の鍵に混ぜる文字列（`REQ-75FAYQ`）。
     #[must_use]
     pub fn identity(&self) -> &str {
         &self.identity
@@ -282,10 +282,10 @@ impl MfaAligner {
     ///
     /// `Aligner::align` の下回り。 リサンプルもサブフレーム補間もしない——
     /// 16kHz を受け取り、フレームの刻みで境界を返す。
-    /// `Aligner` を通す側を使うこと（trait 側が入口の変換と `TR-ALN-06` を担う）。
+    /// `Aligner` を通す側を使うこと（trait 側が入口の変換と `REQ-3VP426` を担う）。
     ///
     /// `phones` はモデル内の音素番号。前後の無音は入れない——
-    /// シム側が `sil` を足す（`TR-ALN-09` の (a)(b)「前後の無音区間の長さを自由にする」）。
+    /// シム側が `sil` を足す（`REQ-5T4R8Q` の (a)(b)「前後の無音区間の長さを自由にする」）。
     ///
     /// # Errors
     ///
@@ -354,11 +354,11 @@ impl MfaAligner {
     }
 }
 
-/// テキスト逸脱と判定する、1フレームあたりの対数尤度の下限（`TR-ALN-09` (c)）。
+/// テキスト逸脱と判定する、1フレームあたりの対数尤度の下限（`REQ-5T4R8Q` (c)）。
 ///
 /// [Unknown] この値に根拠はない。 モデルの `average_log_likelihood` は -0.103 だが
-/// （`EVID-ALN-001`）、それは学習コーパス上の値で、KOERU の収録条件のものではない。
-/// 到達水準の判定を M6 へ送った以上、ここも実測で決められない（`DEC-ALN-007`）。
+/// （`EVID-Q7BSV7`）、それは学習コーパス上の値で、KOERU の収録条件のものではない。
+/// 到達水準の判定を M6 へ送った以上、ここも実測で決められない（`DEC-H54VHF`）。
 /// 明らかに読みが違うテイクだけを弾く、緩い線として置いてある。
 pub(crate) const TEXT_DEVIATION_FLOOR: f64 = -200.0;
 
@@ -380,7 +380,7 @@ impl crate::aligner::Aligner for MfaAligner {
             return Err(AlignError::EmptyPhonemes);
         }
 
-        // 16kHz へ落としてから渡す（`EVID-ALN-001`）。マスターには触らない。
+        // 16kHz へ落としてから渡す（`EVID-Q7BSV7`）。マスターには触らない。
         let mono: Vec<f32> = req.samples.iter().map(|v| *v as f32).collect();
         let wave = if req.sample_rate_hz == MODEL_SAMPLE_RATE_HZ {
             mono
@@ -403,7 +403,7 @@ impl crate::aligner::Aligner for MfaAligner {
                 MfaError::Args | MfaError::Internal => AlignError::TooShort,
             })?;
 
-        // テキスト逸脱（`TR-ALN-09` (c)）。1フレームあたりで見る——
+        // テキスト逸脱（`REQ-5T4R8Q` (c)）。1フレームあたりで見る——
         // 長いテイクほど尤度が下がるので、総和で切ると長さで判定が変わる。
         #[allow(clippy::cast_precision_loss)]
         let per_frame = if raw.frames == 0 {
@@ -415,7 +415,7 @@ impl crate::aligner::Aligner for MfaAligner {
             return Err(AlignError::TextDeviation);
         }
 
-        // 前後の `sil` を含めた並び（`TR-ALN-09` (a)(b)）。
+        // 前後の `sil` を含めた並び（`REQ-5T4R8Q` (a)(b)）。
         let sil = crate::phoneme::Phoneme::new(crate::phoneme::SILENCE)
             .ok_or(AlignError::ModelUnavailable)?;
         let mut phones = Vec::with_capacity(req.phonemes.len() + 2);
@@ -423,7 +423,7 @@ impl crate::aligner::Aligner for MfaAligner {
         phones.extend_from_slice(req.phonemes);
         phones.push(sil);
 
-        // 境界をサブフレーム補間で連続値にする（`TR-ALN-06`）。
+        // 境界をサブフレーム補間で連続値にする（`REQ-3VP426`）。
         let slots = phones.len();
         let mut edges = Vec::with_capacity(slots + 1);
         edges.push(0.0_f64);
@@ -463,7 +463,7 @@ impl crate::aligner::Aligner for MfaAligner {
                 values: raw.posteriors,
             }),
             log_likelihood: Some(raw.log_likelihood),
-            // グリッドは未実装（`TR-ALN-08`）。渡していないので `None`。
+            // グリッドは未実装（`REQ-VVYQ10`）。渡していないので `None`。
             grid_divergence: None,
         })
     }
@@ -486,10 +486,10 @@ mod tests {
     use super::*;
     use crate::aligner::Aligner;
 
-    /// 同梱のモデル（`DEC-ALN-012`）。 **無ければ落とす。**
+    /// 同梱のモデル（`DEC-M49HDJ`）。 **無ければ落とす。**
     ///
     /// 無いときに戻っていたので、LFS の実体が来ていない手元では 12 本が
-    /// 中身を実行せずに「通過」と数えられていた（`DEC-PLT-039`）。 CI は大きさを見て
+    /// 中身を実行せずに「通過」と数えられていた（`DEC-60V7MK`）。 CI は大きさを見て
     /// 先に落としているが、手元にはその関門が無い。
     fn model_dir() -> std::path::PathBuf {
         super::common::model_dir()
@@ -529,13 +529,13 @@ mod tests {
     fn 実モデルを読める() {
         let dir = model_dir();
         let a = MfaAligner::open(&dir, "mfa-japanese@3.0.0").expect("読める");
-        // LDA の出力次元は 40（`EVID-ALN-001`）。
+        // LDA の出力次元は 40（`EVID-Q7BSV7`）。
         assert_eq!(a.feature_dim(), 40);
         // 音素は 83 + sil + spn（phones.txt の 86 から `<eps>` を除いた数）。
         assert_eq!(a.num_phones(), 85);
     }
 
-    /// 16kHz でないものは黙って変換しない（`TR-SYN-31` と同じ規律）。
+    /// 16kHz でないものは黙って変換しない（`REQ-SZ9TQ7` と同じ規律）。
     #[test]
     fn サンプリング周波数が合わなければ拒む() {
         let dir = model_dir();
@@ -574,7 +574,7 @@ mod tests {
     /// 無音 → 無声子音（雑音）→ 母音（倍音）→ 無音 という形を作って、
     /// 境界がその並びに沿って出るかを見る。精度の検証ではない——
     /// 経路が通り、境界が単調で、区間が音の構造とだいたい合うことの確認
-    /// （到達水準の判定は M6。`DEC-ALN-007`）。
+    /// （到達水準の判定は M6。`DEC-H54VHF`）。
     #[test]
     fn 実モデルで単独音をアライメントできる() {
         let dir = model_dir();
@@ -604,7 +604,7 @@ mod tests {
         );
         assert!(r.log_likelihood.is_finite());
 
-        // 事後確率が返っている（`TR-ALN-03`）。
+        // 事後確率が返っている（`REQ-20TXB2`）。
         assert_eq!(r.posteriors.len(), r.frames * 4);
         // 各フレームで、4つの音素にかかる確率の和が 1 に近い。
         for t in 0..r.frames {
@@ -619,7 +619,7 @@ mod tests {
     /// 最後の音素の出口アークが範囲外の添字を指していて、DP 配列の外へ書いていた）。
     ///
     /// `MinLength` は状態数とは限らない。 このモデルは3状態の音素でも
-    /// 飛び越しを許していて最短 1 フレーム（`EVID-ALN-001`）。
+    /// 飛び越しを許していて最短 1 フレーム（`EVID-Q7BSV7`）。
     #[test]
     fn 各音素の区間が最短長を下回らない() {
         let dir = model_dir();
@@ -646,7 +646,7 @@ mod tests {
         }
     }
 
-    /// 同じ入力からは同じ境界が出る（`TR-ALN-29`）。
+    /// 同じ入力からは同じ境界が出る（`REQ-75FAYQ`）。
     #[test]
     fn 同じ入力からは同じ境界が出る() {
         let dir = model_dir();
@@ -753,7 +753,7 @@ mod tests {
         out
     }
 
-    /// trait を通したアライメントが、44100 Hz の入力で通る（`TR-ALN-03`, `TR-ALN-06`）。
+    /// trait を通したアライメントが、44100 Hz の入力で通る（`REQ-20TXB2`, `REQ-3VP426`）。
     ///
     /// 入口でリサンプルし、境界をサブフレーム補間で連続値にして返す。
     #[test]
@@ -800,7 +800,7 @@ mod tests {
         assert!(r.segments[0].start_ms >= 0.0);
         assert!(r.segments[3].end_ms > r.segments[0].start_ms);
 
-        // emission 行列を返している（`TR-ALN-03`）。
+        // emission 行列を返している（`REQ-20TXB2`）。
         let p = r.posteriors.expect("事後確率がある");
         assert_eq!(p.phonemes, 4);
         assert_eq!(p.values.len(), p.frames * 4);
@@ -811,7 +811,7 @@ mod tests {
         assert!((95..=105).contains(&p.frames), "frames {}", p.frames);
     }
 
-    /// 退避経路と違い、MFA は経路確信度を出せる（`TR-ALN-24` の成分 (1)）。
+    /// 退避経路と違い、MFA は経路確信度を出せる（`REQ-K17FQ5` の成分 (1)）。
     #[test]
     fn trait_の識別子にモデルの版が入る() {
         let dir = model_dir();
@@ -819,10 +819,10 @@ mod tests {
         assert_eq!(Aligner::identity(&a), "mfa-japanese@3.0.0");
     }
 
-    /// 同じ入力からは同じ特徴が出る（`TR-ALN-29` の決定性）。
+    /// 同じ入力からは同じ特徴が出る（`REQ-75FAYQ` の決定性）。
     ///
     /// [Risk] `dither: 1` は乱数を使う。 Kaldi の dither は固定シードなので
-    /// 同一プロセス内では再現するが、ここが崩れたら `TR-ALN-29` が成り立たない。
+    /// 同一プロセス内では再現するが、ここが崩れたら `REQ-75FAYQ` が成り立たない。
     #[test]
     fn 同じ入力からは同じ特徴が出る() {
         let dir = model_dir();

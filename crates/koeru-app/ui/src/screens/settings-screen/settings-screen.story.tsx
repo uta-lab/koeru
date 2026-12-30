@@ -6,7 +6,7 @@ import { api } from "~/lib/ipc";
 import type { PrivacySettings } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
 
-/** 訊いていない。 製品の既定（`TR-PKG-54`）。 */
+/** 訊いていない。 製品の既定（`REQ-3QBQDJ`）。 */
 const defaults: PrivacySettings = {
   usage: "NOT_ASKED",
   crashReports: "NOT_ASKED",

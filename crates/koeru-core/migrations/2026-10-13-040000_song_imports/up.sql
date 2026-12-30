@@ -1,4 +1,4 @@
--- 取り込んだ曲の原文と、取り込みの受領証（DEC-PLT-054）。
+-- 取り込んだ曲の原文と、取り込みの受領証（DEC-BGMMZ0）。
 --
 -- 曲の行（songs / song_notes）は読み取った結果で、持ち込んだファイルそのものではない。
 -- パーサを直したとき、原文が無いと取り込み直せない。 原文は project に残し、
@@ -6,7 +6,7 @@
 --
 -- この移行より前に取り込んだ曲は原文を持たない（ファイルが残っていない）。 作り直さない。
 CREATE TABLE song_imports (
-  -- 取り込みを確定した操作の識別子（DEC-PLT-035 の operationId）。 振るのは呼び出し側。
+  -- 取り込みを確定した操作の識別子（DEC-NWRM7M の operationId）。 振るのは呼び出し側。
   operation_id   TEXT PRIMARY KEY NOT NULL,
   -- ファイルの名前（ディレクトリは含めない）。 形式（UST / USTX）と題の候補を決め直すのに要る。
   file_name      TEXT NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE song_import_songs (
   PRIMARY KEY (operation_id, ordinal)
 ) STRICT;
 
--- 版（DEC-PLT-043）。 全表にトリガーを置く規則に従う（crates/koeru-core/tests/read_snapshot.rs が見る）。
+-- 版（DEC-N1VRYK）。 全表にトリガーを置く規則に従う（crates/koeru-core/tests/read_snapshot.rs が見る）。
 CREATE TRIGGER rev_song_imports_ins AFTER INSERT ON song_imports BEGIN
   UPDATE project_revision SET value = value + 1 WHERE id = 1;
 END;

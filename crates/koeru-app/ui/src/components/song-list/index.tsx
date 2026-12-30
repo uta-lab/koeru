@@ -3,7 +3,7 @@ import type { SongView } from "~/lib/ipc";
 
 type SongListProps = {
   songs: readonly SongView[];
-  /** いま声を用意している曲。押してから鳴るまでを無言にしない（`TR-SYN-33`）。 */
+  /** いま声を用意している曲。押してから鳴るまでを無言にしない（`REQ-JB00FB`）。 */
   preparingId: string | null;
   onSing: (id: string) => void;
   /** 曲を選ぶ。曲の面では詳細が右に出る。渡さなければ選べない。 */
@@ -12,15 +12,15 @@ type SongListProps = {
 };
 
 /**
- * 曲ごとの状態（`TR-RCL-17`、`TR-RCL-19`、`TR-SYN-20`）。
+ * 曲ごとの状態（`REQ-WP18MC`、`REQ-TX88WX`、`REQ-0G4YNG`）。
  *
- * 不足はエイリアス名の一覧ではなく「あと N 音」で出す（`TR-SYN-20`）。
+ * 不足はエイリアス名の一覧ではなく「あと N 音」で出す（`REQ-0G4YNG`）。
  * 品質スコア、良し悪しの判定、他音源との比較、上達度は出さない。
  *
  * 欠けを不足として書かない（`docs/reports/ux/direction.md`）。
  * 「未達」ではなく「◯行を録ると歌えます」。
  *
- * 代替ありは、音のつながりが粗くなることを1行で説明する（`TR-RCL-19`）。
+ * 代替ありは、音のつながりが粗くなることを1行で説明する（`REQ-TX88WX`）。
  */
 export const SongList = ({
   songs,
@@ -41,7 +41,7 @@ export const SongList = ({
     <ul className="flex flex-col gap-3">
       {songs.map((s) => {
         /*
-          いまのキーでどう鳴るか（`TR-SYN-15`、`DEC-SYN-012`）。
+          いまのキーでどう鳴るか（`REQ-111XHB`、`DEC-0578FF`）。
 
           **「合いません」で終わらせない。** 遠いのはキーの問題で、
           キーは本人が動かせる。何が起きるかを書き、直し方は曲の面が出す。
@@ -82,7 +82,7 @@ export const SongList = ({
             )}
 
             {/*
-              歌える曲だけに的を出さない（`TR-SYN-18`）。
+              歌える曲だけに的を出さない（`REQ-0QA00K`）。
 
               `singable` が偽なのは「フォールバックでも解決できない音符がある」
               だけで、要件は**鳴らせないフレーズを除いた短縮版として鳴らす**と
@@ -94,7 +94,7 @@ export const SongList = ({
               `aria-busy` で状態を伝え、二重起動は呼び出し側が弾く。
             */}
             {/*
-              遠くても的を出す（`DEC-SYN-012`）。
+              遠くても的を出す（`DEC-0578FF`）。
 
               以前は `previewable` が偽なら的ごと消していた。 その基準
               （±7 半音・二乗平均 4 半音）に実測の裏付けが無いので、

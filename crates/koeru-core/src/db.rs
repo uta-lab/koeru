@@ -1,27 +1,27 @@
-//! プロジェクトの永続化（`TR-REC-27`, `TR-REC-29`, `TR-REC-31`, `TR-RCL-23`）。
+//! プロジェクトの永続化（`REQ-Y3Q5A5`, `REQ-R0V2KM`, `REQ-BH5TQ4`, `REQ-65FD1C`）。
 //!
-//! 8分から3時間までを同じ機構で扱う（`TR-REC-29`）。長さで経路を分けない——
+//! 8分から3時間までを同じ機構で扱う（`REQ-R0V2KM`）。長さで経路を分けない——
 //! 分けると、短いほうでしか試されない経路ができる。
 //!
-//! 行単位で中断・再開でき、再開点と経過をここから復元する（`TR-RCL-23`）。
+//! 行単位で中断・再開でき、再開点と経過をここから復元する（`REQ-65FD1C`）。
 //!
-//! 状態の単一の真実（`TR-REC-31`）。`masters/` のファイル存在をスキャンして
+//! 状態の単一の真実（`REQ-BH5TQ4`）。`masters/` のファイル存在をスキャンして
 //! 導出しない。試唱の可否・再開位置・書き出しの可否をすべてここから決める。
 //!
 //! ## テイクを確定させる順序
 //!
-//! ファイル確定 → DB コミット（`DEC-REC-004`、`project-storage.fsl` で `proved`）。
+//! ファイル確定 → DB コミット（`DEC-HJJJT1`、`project-storage.fsl` で `proved`）。
 //! 逆にすると、ファイルの無い行が DB に残る。テイクは録音という
 //! 「やり直しが高い操作」の成果物なので、行だけが残って音が無い状態は復旧できない。
 //!
-//! 録音は、録る前に予定を1行書いてから始める（`DEC-REC-010`）。 テイクの行は
+//! 録音は、録る前に予定を1行書いてから始める（`DEC-D5XY1C`）。 テイクの行は
 //! [`Ledger::commit_capture`] が予定を閉じ、受領証を残すのと同じトランザクションで足す。
 //! 手順と FSL の手の対応は [`intent`] にある。
 //!
 //! ## 孤児
 //!
 //! rename が済んでコミット前に落ちると、確定済みの WAV があるのに行が無い状態が残る
-//! （`DEC-REC-004` が決めた順序の帰結）。[`Ledger::find_orphans`] が見つけて
+//! （`DEC-HJJJT1` が決めた順序の帰結）。[`Ledger::find_orphans`] が見つけて
 //! 復旧候補として提示する。本人が採るか捨てるまで消さない。 どの行・どの収録セッションの
 //! 録音かは、孤児が持つ予定から引く（`crate::capture::verify`）。
 
@@ -67,7 +67,7 @@ pub use song_import::{
 /// SQLite に `-inf` は入らない。 往復させるための番人。
 const SILENT_PEAK_DBFS: f64 = -1000.0;
 
-/// テイクの中で起きた欠落の集計（`TR-REC-07`）。 位置は [`GapRecord`] が別に持つ。
+/// テイクの中で起きた欠落の集計（`REQ-H70YXC`）。 位置は [`GapRecord`] が別に持つ。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TakeGapCounts {
     /// タイムスタンプが飛んだ回数。
@@ -108,14 +108,14 @@ impl GapRecordKind {
     }
 }
 
-/// 記録した欠落1件（`TR-REC-07`）。 位置はテイクの先頭からの、マスター（44100 Hz）標本位置。
+/// 記録した欠落1件（`REQ-H70YXC`）。 位置はテイクの先頭からの、マスター（44100 Hz）標本位置。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GapRecord {
     pub kind: GapRecordKind,
     pub position: i64,
 }
 
-/// マイグレーションを実行ファイルへ埋め込む。外部ファイルに依存しない（`TR-PLT-20`）。
+/// マイグレーションを実行ファイルへ埋め込む。外部ファイルに依存しない（`REQ-3WGS3C`）。
 const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations");
 
 /// [`Ledger::open_reader`] の busy timeout（ミリ秒）。
@@ -149,14 +149,14 @@ pub enum LedgerError {
         source: Box<dyn std::error::Error + Send + Sync>,
     },
 
-    /// バイナリの知っている版のうち、まだ当たっていないものがある（`DEC-PLT-041`）。
+    /// バイナリの知っている版のうち、まだ当たっていないものがある（`DEC-32RA06`）。
     ///
     /// `Ledger::open` はここで断る。 移行は [`crate::project::ProjectDir::migrate_ledger`]
     /// が「控え → 別の世代へ写す → 確かめる → 切り替える」の手順を経てから当てる。
     #[error("台帳の移行が必要")]
     MigrationPending,
 
-    /// バイナリの知らない版が当たっている（新しい版で作られた台帳、`DEC-PLT-041`）。
+    /// バイナリの知らない版が当たっている（新しい版で作られた台帳、`DEC-32RA06`）。
     ///
     /// 壊れてはいない——このビルドが読めないだけ（`ProjectError::ManifestVersion` と同じ扱い）。
     /// 何も書かずに断る。
@@ -177,7 +177,7 @@ pub enum LedgerError {
     #[error("テイクが台帳に無い")]
     UnknownTake,
 
-    /// 録音に使っている予定がもうある（単一の書き手、`DEC-REC-010`）。
+    /// 録音に使っている予定がもうある（単一の書き手、`DEC-D5XY1C`）。
     #[error("録音中の予定がすでにある")]
     CaptureAlreadyOpen,
 
@@ -206,7 +206,7 @@ pub enum LedgerError {
     #[error("マスターの指紋が読めない")]
     MalformedMasterDigest,
 
-    /// 指定した枠が台帳に無い（`DEC-RCL-018`）。
+    /// 指定した枠が台帳に無い（`DEC-SN979J`）。
     #[error("枠が台帳に無い")]
     UnknownSubbank,
 
@@ -270,7 +270,7 @@ impl koeru_failure::Failure for LedgerError {
             | Self::MalformedMasterDigest
             | Self::UnknownSubbankMethod => Class::Corrupt,
             // 移行すれば開けるので「今は受けられない」。 `ProjectDir::migrate_ledger` を
-            // 先に呼ぶのが次の手（`DEC-PLT-041`）。
+            // 先に呼ぶのが次の手（`DEC-32RA06`）。
             Self::MigrationPending => Class::Rejected,
             // 新しいビルドが書いたものは壊れていない。このビルドが読めないだけ
             // （`ProjectError::ManifestVersion` と同じ扱い）。
@@ -289,7 +289,7 @@ impl koeru_failure::Failure for LedgerError {
 
 type Result<T> = std::result::Result<T, LedgerError>;
 
-/// project の版（`DEC-PLT-043`）。
+/// project の版（`DEC-N1VRYK`）。
 ///
 /// 全表への AFTER トリガーが進める（`project_revision` の migration）。 1回の
 /// 書き込みトランザクションが複数の行を触ると2以上進むことがあるので、
@@ -343,7 +343,7 @@ fn insert_song(
         songs::bundled.eq(i32::from(bundled)),
         songs::in_bank.eq(1),
         songs::added_at.eq(added_at),
-        // 内部形式の一部（`TR-SYN-30`）。読み込んだ UST の
+        // 内部形式の一部（`REQ-MJYN12`）。読み込んだ UST の
         // テンポを落とすと、試唱の速さが復元できない。
         songs::tempo_bpm.eq(song.tempo_bpm),
         songs::default_portamento_ms.eq(song.default_portamento_ms),
@@ -449,11 +449,11 @@ fn insert_rows(
                 ))
                 .execute(c)?;
         }
-        // 行が生むエイリアス（`TR-PKG-22` の判定の正本）。 **全部入れる。**
+        // 行が生むエイリアス（`REQ-ZR7EKJ` の判定の正本）。 **全部入れる。**
         //
         // 同じ音高の中で同じ綴りを生む行があっても、ここでは潰さない。 誰が
         // 持つかは録った順で決まり、台帳のテイクから導く（[`Ledger::alias_owners`]、
-        // `DEC-RCL-016`）。**入れる順で先に名乗った行に持たせていた**ので、
+        // `DEC-V4M7BS`）。**入れる順で先に名乗った行に持たせていた**ので、
         // フルリストのあとに足した詰め直しの行は綴りを1つも持たず、録っても
         // 原音設定も被覆も1つも増えなかった。
         for (n, alias) in crate::reclist::row_aliases(rules, method, &r.units)
@@ -490,7 +490,7 @@ pub fn ledger_path(rel: &str) -> std::borrow::Cow<'_, str> {
 
 /// テイクの行を1つ足す。 返すのはテイクの ID。 呼び出し側のトランザクションの中で呼ぶ。
 ///
-/// 有効なテイクなら採用を新しい方へ切り替える。過去のテイクは残る（`TR-REC-21`）。
+/// 有効なテイクなら採用を新しい方へ切り替える。過去のテイクは残る（`REQ-TZ67WK`）。
 /// 無効なテイクは採用を動かさない（[`Ledger::commit_invalid_take`]）。
 fn insert_take_row(c: &mut SqliteConnection, t: &FinalizedTake, valid: bool) -> QueryResult<i32> {
     let generation: i32 = takes::table
@@ -539,11 +539,11 @@ fn db(op: &'static str) -> impl FnOnce(diesel::result::Error) -> LedgerError {
     move |source| LedgerError::Db { op, source }
 }
 
-/// 台帳を、コミット済みの中身をすべて含む一時点の写しとして `dest` へ書く（`TR-PKG-43`）。
+/// 台帳を、コミット済みの中身をすべて含む一時点の写しとして `dest` へ書く（`REQ-D53Q35`）。
 ///
 /// **本体のファイルを `fs::copy` しない。** [`Ledger::open`] は WAL モードで開くので、
 /// コミットした中身はチェックポイントまで `-wal` にしか無い。本体だけを写した控えは
-/// 直前のコミットを落とす（`EVID-PLT-004`）。 `VACUUM INTO` は読みのトランザクションの
+/// 直前のコミットを落とす（`EVID-X87JG4`）。 `VACUUM INTO` は読みのトランザクションの
 /// 中で写すので、書き手を止めずに一時点の姿が取れる。
 ///
 /// 読むだけの接続で開く。 無い台帳を空で作らず、閉じるときにチェックポイントも走らせない。
@@ -622,7 +622,7 @@ mod migration_introspection {
     }
 }
 
-/// 台帳の migration の状態（`DEC-PLT-041`）。 読み取り専用で開いて分かる範囲だけを持つ。
+/// 台帳の migration の状態（`DEC-32RA06`）。 読み取り専用で開いて分かる範囲だけを持つ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MigrationState {
     /// migration 表がまだ無い新規の台帳。 空のまま作られてよい。
@@ -752,7 +752,7 @@ pub fn checkpoint_wal(path: &Path) -> Result<()> {
 
 /// 移行の migration が読む manifest の中身（[`migrate_and_validate`]）。
 ///
-/// 既存の台帳に枠を作る migration（`DEC-RCL-018`）が、枠の方式とプリセットをここから読む。
+/// 既存の台帳に枠を作る migration（`DEC-SN979J`）が、枠の方式とプリセットをここから読む。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MigrationManifest {
     /// 枠の方式。 音階は枠ごとに1つなので、多音階連続音も連続音として置く。
@@ -789,7 +789,7 @@ impl MigrationManifest {
 /// 呼び出し側が用意した写しにだけ当てる。 稼働中の台帳は直接触らない——ここで失敗しても、
 /// 呼び出し側はこのファイルを消すだけで稼働中の台帳に触れない。
 ///
-/// 確かめるのは `integrity_check` と `foreign_key_check` だけ。 **`DEC-PLT-041` の
+/// 確かめるのは `integrity_check` と `foreign_key_check` だけ。 **`DEC-32RA06` の
 /// 「行の並びから録る対象へ写せるか」の検査は、写す段がまだ無い今は足さない**
 /// ——写す段を実装するときに、ここへ足す場所。
 ///
@@ -840,12 +840,12 @@ pub fn migrate_and_validate(path: &Path, manifest: &MigrationManifest) -> Result
     Ok(())
 }
 
-/// 行の出どころ（`TR-RCL-18` (g)）。
+/// 行の出どころ（`REQ-63528B` (g)）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowOrigin {
     /// プリセットから生成したフルリスト。
     Preset,
-    /// 選択から詰め直した行（`TR-RCL-16`, `DEC-RCL-011`）。
+    /// 選択から詰め直した行（`REQ-3C7JZY`, `DEC-1PBZ93`）。
     Repack,
 }
 
@@ -868,7 +868,7 @@ impl RowOrigin {
         }
     }
 
-    /// もう片方の出どころ（`DEC-RCL-016`）。 片方を録ったら、こちらを組み直す。
+    /// もう片方の出どころ（`DEC-V4M7BS`）。 片方を録ったら、こちらを組み直す。
     #[must_use]
     pub const fn other(self) -> Self {
         match self {
@@ -878,7 +878,7 @@ impl RowOrigin {
     }
 }
 
-/// 行の状態（`TR-RCL-18`）。
+/// 行の状態（`REQ-63528B`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowState {
     Unrecorded,
@@ -909,30 +909,30 @@ impl RowState {
     }
 }
 
-/// 収録セッションの記録（`TR-REC-30` / `TR-REC-13`）。
+/// 収録セッションの記録（`REQ-RJ3JMN` / `REQ-QFXNT9`）。
 #[derive(Debug, Clone)]
 pub struct SessionSnapshot {
     pub started_at: String,
-    /// 永続識別子。表示名は保存しない（`TR-REC-03`）。
+    /// 永続識別子。表示名は保存しない（`REQ-4GQKKD`）。
     pub device_id: String,
     pub sample_rate_hz: i32,
     pub channels: i32,
     /// `clean` / `some_remain` / `unknown`。
     pub effects_state: String,
-    /// 実際に接続した経路（`TR-REC-12`）。
+    /// 実際に接続した経路（`REQ-8CAXSF`）。
     pub route: String,
-    /// モノラルの元にしたチャンネル（`TR-REC-06`）。-1 は混ぜた。
+    /// モノラルの元にしたチャンネル（`REQ-9FWDSQ`）。-1 は混ぜた。
     pub source_channel: i32,
-    /// マスターとして保存したレート。常に 44100（`TR-REC-01`, `TR-REC-02`）。
+    /// マスターとして保存したレート。常に 44100（`REQ-988SS4`, `REQ-GV2THK`）。
     ///
     /// [`Self::sample_rate_hz`] はネイティブレート。**両方持って初めて、
-    /// 一致／不一致が後から分かる**（`TR-REC-02` が記録を要求している）。
+    /// 一致／不一致が後から分かる**（`REQ-GV2THK` が記録を要求している）。
     pub master_rate_hz: i32,
-    /// 使用したリサンプラの識別子と版（`TR-REC-02`）。
+    /// 使用したリサンプラの識別子と版（`REQ-GV2THK`）。
     pub resampler: String,
     /// 上流（ドライバ・APO）の変換の有無。
     ///
-    /// `unknown` と明記する（`TR-REC-02`）。`MATCH_FORMAT` は
+    /// `unknown` と明記する（`REQ-GV2THK`）。`MATCH_FORMAT` は
     /// ドライバと APO が対応する場合にのみ有効で、アプリからは確かめられない。
     pub upstream_conversion: String,
 }
@@ -965,26 +965,26 @@ pub struct Take {
     /// 波形のピーク（0.0〜1.0）。解析がまだなら `None`。
     ///
     /// 割れているかを画面で言うのに要る（`koeru_core::analysis::CLIP_THRESHOLD`）。
-    /// 波形を読み直して測らない——解析は録音停止時に済んでいる（`TR-PKG-42`）。
+    /// 波形を読み直して測らない——解析は録音停止時に済んでいる（`REQ-NM3H6P`）。
     pub peak: Option<f32>,
     /// 録った時刻（RFC 3339）。
     ///
     /// **事実だけを置く。** 集計しない——「何回に跨るか」「何日空いたか」を
-    /// 出すと、声質の推測材料を置いたことになる（`DEC-RCL-015`）。
+    /// 出すと、声質の推測材料を置いたことになる（`DEC-7RA3B1`）。
     /// 1テイクに1つ、どう読むかは本人が決める。
     pub recorded_at: String,
     /// 本人が付けた名前。 付けていなければ `None` で、空文字にはならない。
     pub label: Option<String>,
 }
 
-/// 行と、その行に積んだテイク（`TR-REC-21`, `TR-RCL-25`）。
+/// 行と、その行に積んだテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
 ///
 /// 録り直しは上書きしない。 世代として積み、採用テイクだけが
 /// 配布パッケージのファイル名（＝行テキスト）を持つ。
 #[derive(Debug, Clone, PartialEq)]
 pub struct RowTakes {
     pub row_id: String,
-    /// 行が属する枠（`DEC-RCL-018`）。
+    /// 行が属する枠（`DEC-SN979J`）。
     pub subbank: SubbankId,
     /// 読み上げる文字列。
     pub text: String,
@@ -992,15 +992,15 @@ pub struct RowTakes {
     /// この行から取れる収録単位の数。
     ///
     /// 読み上げ文字列から数えない。 空白の数で割ると、方式が増えたときに
-    /// 合わなくなる（`TR-RCL-05` の CVVC は1行から CV・VC・語尾を同時に回収する）。
+    /// 合わなくなる（`REQ-2THZ3S` の CVVC は1行から CV・VC・語尾を同時に回収する）。
     pub units: u32,
-    /// 世代順。非採用も含む——いつでも採用を戻せる（`TR-REC-21`）。
+    /// 世代順。非採用も含む——いつでも採用を戻せる（`REQ-TZ67WK`）。
     pub takes: Vec<Take>,
     /// いま採用しているテイク。無ければ未収録。
     pub adopted: Option<i32>,
     /// この行を読むと録れるエイリアス。 行を作ったときの並び（`row_aliases.ordinal`）。
     ///
-    /// 作成時の規則で描いた綴りで、鍵にしない（`DEC-RCL-017`）。 画面に並べるためだけに持つ。
+    /// 作成時の規則で描いた綴りで、鍵にしない（`DEC-TCD2G5`）。 画面に並べるためだけに持つ。
     pub aliases: Vec<String>,
 }
 
@@ -1044,7 +1044,7 @@ type TakeColumns = (
 //
 // ここから下は、書き手（[`Ledger`]）と読み取り専用のスナップショット
 // （[`LedgerSnapshot`]）の両方から呼べる読みだけを、`&mut SqliteConnection` を
-// 受け取る自由関数として持つ（T05a、`DEC-PLT-043`）。 `Ledger` 側は今までどおりの
+// 受け取る自由関数として持つ（T05a、`DEC-N1VRYK`）。 `Ledger` 側は今までどおりの
 // シグネチャで委譲するだけにする——`koeru-app` を直さずに済ませる。
 //
 // ここに置くのは、`Studio::rows_with_takes` / `Studio::voice_state` /
@@ -1056,8 +1056,8 @@ type TakeColumns = (
 /// 収録済みの単位集合。 設定した音高のすべてで録れているものだけ。
 ///
 /// 音高の中では、採用テイクを持つ行の単位の和集合として導出する
-/// （`TR-RCL-18`。二重に保持しない）。 音高を跨いでは積を取る——
-/// 被覆は（エイリアス, 収録音高）の組で持つ（`TR-RCL-26`）。
+/// （`REQ-63528B`。二重に保持しない）。 音高を跨いでは積を取る——
+/// 被覆は（エイリアス, 収録音高）の組で持つ（`REQ-M5YW6F`）。
 fn covered_units(conn: &mut SqliteConnection) -> Result<BTreeSet<String>> {
     let rows: Vec<(i32, String)> = row_units::table
         .inner_join(rows::table.on(rows::id.eq(row_units::row_id)))
@@ -1085,9 +1085,9 @@ fn covered_units(conn: &mut SqliteConnection) -> Result<BTreeSet<String>> {
     Ok(out)
 }
 
-/// このプロジェクトの収録音高（MIDI、`TR-REC-25`）。
+/// このプロジェクトの収録音高（MIDI、`REQ-RBX08S`）。
 ///
-/// 枠が持つ音階の集合（`DEC-RCL-018`）。 声色の違う枠が同じ音階を持てるので、
+/// 枠が持つ音階の集合（`DEC-SN979J`）。 声色の違う枠が同じ音階を持てるので、
 /// 枠の数とは限らない。 枠を足す・付け替える・消すと変わる。
 fn recording_tones(conn: &mut SqliteConnection) -> Result<Vec<i32>> {
     use crate::schema::subbanks;
@@ -1100,7 +1100,7 @@ fn recording_tones(conn: &mut SqliteConnection) -> Result<Vec<i32>> {
     Ok(v)
 }
 
-/// 五十音の行ごとの被覆（`DEC-PLT-025` の環）。
+/// 五十音の行ごとの被覆（`DEC-ZKQGJ0` の環）。
 ///
 /// 並びは五十音順（`crate::inventory::KANA_ROWS`）。 録音リストの並びで返さない
 /// ——あれは presamp から機械的に導いた順で、内側から 母音・ち・ぎ・つ・ぴ……
@@ -1110,7 +1110,7 @@ fn recording_tones(conn: &mut SqliteConnection) -> Result<Vec<i32>> {
 /// 閉じ具合を読めない（`crate::inventory::kana_row`）。
 ///
 /// 行の名前は返さない。 環に要るのは順番と数だけで、行の名前は
-/// 画面に出す文字列ではない（`TR-REC-18`）。
+/// 画面に出す文字列ではない（`REQ-VCSD03`）。
 ///
 /// 五十音の行に属さない単位は、最後にまとめて1本の環になる。 拡張セットの
 /// ヴだけが当たる。落とさないのは、分母が合わなくなるため。
@@ -1124,7 +1124,7 @@ fn coverage_by_kana_row(conn: &mut SqliteConnection) -> Result<Vec<(u32, u32)>> 
     let mut counts: std::collections::HashMap<String, (u32, u32)> =
         std::collections::HashMap::new();
     // 同じ仮名を二度数えない。 行が2つ同じ単位を生むことはありうるが、
-    // 被覆は単位の集合なので（`TR-RCL-19`）、環の分母も集合で数える。
+    // 被覆は単位の集合なので（`REQ-TX88WX`）、環の分母も集合で数える。
     let mut seen: BTreeSet<String> = BTreeSet::new();
     // 五十音の行に入らないものの並び。初出の順で足す。
     let mut orphans: Vec<String> = Vec::new();
@@ -1157,7 +1157,7 @@ fn coverage_by_kana_row(conn: &mut SqliteConnection) -> Result<Vec<(u32, u32)>> 
         .collect())
 }
 
-/// 枠ごとの収録済みエイリアス（`TR-RCL-26`, `DEC-RCL-018`）。
+/// 枠ごとの収録済みエイリアス（`REQ-M5YW6F`, `DEC-SN979J`）。
 ///
 /// > 収録済み単位は (エイリアス, 収録音高) の組で管理する
 ///
@@ -1181,7 +1181,7 @@ fn covered_aliases_by_cell(
     Ok(out)
 }
 
-/// 行 ID から収録音高を引く表（`TR-ALN-22`）。
+/// 行 ID から収録音高を引く表（`REQ-7PAXA8`）。
 ///
 /// 一貫性補正の集団を音階内に閉じるために要る。 1件ずつ問い合わせると、
 /// テイクの数だけ往復する。
@@ -1193,11 +1193,11 @@ fn row_tones(conn: &mut SqliteConnection) -> Result<BTreeMap<String, i32>> {
         .map_err(db("row_tones"))
 }
 
-/// 採用テイクの観測（`DEC-PLT-027` の声の色）。
+/// 採用テイクの観測（`DEC-V1HS9G` の声の色）。
 ///
 /// 採用しているものだけを見る。 非採用まで混ぜると、切り替えても色が
 /// 変わらない——採用の切り替えは「声の表情を選ぶ」操作なので
-/// （`DEC-PLT-025`）、色が動かないと選んだことにならない。
+/// （`DEC-ZKQGJ0`）、色が動かないと選んだことにならない。
 ///
 /// `rate_hz` は F0 のフレーム長を出すためだけに要る。
 fn adopted_voice(
@@ -1226,7 +1226,7 @@ fn adopted_voice(
         .collect())
 }
 
-/// 全部の行と、それぞれのテイク（`TR-REC-21`, `TR-RCL-25`）。
+/// 全部の行と、それぞれのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
 ///
 /// 録り直しの入口。 未収録しか返さない読みとは別に、一度録った行も選べるように
 /// これを使う。
@@ -1365,7 +1365,7 @@ fn songs_query(
     Ok(out)
 }
 
-/// 曲バンクの中身（`TR-RCL-12`）。
+/// 曲バンクの中身（`REQ-HY9FJS`）。
 ///
 /// バンクが空でも成立する。 そのとき進捗はカバレッジだけで読む。
 fn songs_in_bank(conn: &mut SqliteConnection) -> Result<Vec<(String, Song)>> {
@@ -1397,12 +1397,12 @@ fn take(conn: &mut SqliteConnection, take_id: i32) -> Result<Option<Take>> {
         .map(|o| o.map(build_take))
 }
 
-/// 採用テイクに紐づく oto を、確認の状態ごと全部（`TR-ALN-25`）。
+/// 採用テイクに紐づく oto を、確認の状態ごと全部（`REQ-585TAP`）。
 ///
 /// 採用していないテイクは出さない。 書き出しに出るのは採用したものだけで、
 /// 非採用の世代まで確認キューへ入れると、録り直すたびにキューが伸びる。
 ///
-/// 並びはエイリアス順で常に同じ（`TR-ALN-29` の決定性）。
+/// 並びはエイリアス順で常に同じ（`REQ-75FAYQ` の決定性）。
 fn adopted_otos(conn: &mut SqliteConnection) -> Result<Vec<OtoEntry>> {
     oto_values::table
         .inner_join(adopted_takes::table.on(adopted_takes::take_id.eq(oto_values::take_id)))
@@ -1436,7 +1436,7 @@ fn adopted_otos(conn: &mut SqliteConnection) -> Result<Vec<OtoEntry>> {
         .map(|v| v.into_iter().map(OtoEntry::from).collect())
 }
 
-/// 行ごとの、最初に確定した有効なテイク（`DEC-RCL-016`）。
+/// 行ごとの、最初に確定した有効なテイク（`DEC-V4M7BS`）。
 ///
 /// [`TakeId`] は確定した順に増えるので、小さいほうが先に録ったもの。
 fn first_valid_takes(conn: &mut SqliteConnection) -> Result<BTreeMap<RowId, TakeId>> {
@@ -1454,13 +1454,13 @@ fn first_valid_takes(conn: &mut SqliteConnection) -> Result<BTreeMap<RowId, Take
     Ok(first)
 }
 
-/// 素材の解決に要る事実（`DEC-PLT-052`）。 台帳の1つの版から読む。
+/// 素材の解決に要る事実（`DEC-A8ZMX9`）。 台帳の1つの版から読む。
 ///
 /// 解くのは [`koeru_model::materials::resolve`]。 ここは事実を読んで渡すだけで、
 /// 誰が選ばれるかは決めない。
 #[derive(Debug, Clone)]
 pub struct MaterialFacts {
-    /// 行・採用・5値。 鍵は移行中の（枠, 綴り）（`DEC-RCL-017`, `DEC-RCL-018`）。
+    /// 行・採用・5値。 鍵は移行中の（枠, 綴り）（`DEC-TCD2G5`, `DEC-SN979J`）。
     ///
     /// 音高では持たない。 声色や方式の違う枠が同じ高さにあるとき、音高の鍵では
     /// 一方の枠の綴りがもう一方の持ち主に潰れる。
@@ -1473,7 +1473,7 @@ pub struct MaterialFacts {
     pub rel_paths: BTreeMap<TakeId, String>,
     /// 収録音高（昇順）。
     pub tones: Vec<i32>,
-    /// 枠の並び。 解決が枠の方式と声色で素材を探す（`TR-RCL-20`）。
+    /// 枠の並び。 解決が枠の方式と声色で素材を探す（`REQ-MH6FCN`）。
     pub cells: koeru_model::subbank::Cells,
 }
 
@@ -1598,7 +1598,7 @@ fn analysis_of(conn: &mut SqliteConnection, take_id: i32) -> Result<Option<TakeA
     )
 }
 
-/// 確認の進み方（`TR-ALN-25`）。
+/// 確認の進み方（`REQ-585TAP`）。
 fn review_state(conn: &mut SqliteConnection) -> Result<ReviewStateRow> {
     review_state::table
         .filter(review_state::id.eq(1))
@@ -1616,7 +1616,7 @@ fn review_state(conn: &mut SqliteConnection) -> Result<ReviewStateRow> {
         })
 }
 
-/// 綴りの表の写し（`TR-SYN-36`, `DEC-SYN-013`）。 作ったときに書いたもの。
+/// 綴りの表の写し（`REQ-7JKQW6`, `DEC-99N2X1`）。 作ったときに書いたもの。
 ///
 /// 無ければ `None`。 写しを持つ前に作ったプロジェクトで、台帳の綴りは
 /// 同梱の既定の表で書かれている。
@@ -1635,7 +1635,7 @@ fn presamp_snapshot(conn: &mut SqliteConnection) -> Result<Option<String>> {
 /// 判定を二重に持たない。 総称にする理由は、台帳から導ける投影
 /// （`koeru_runtime::review::load` の確認キューなど）を、書き手からも
 /// 読み取り専用スナップショットからも同じ手順で組めるようにするため
-/// （`DEC-PLT-044`）。 既存の呼び出し側が使う固有メソッド（[`Ledger::rows_with_takes`]
+/// （`DEC-J1GMM7`）。 既存の呼び出し側が使う固有メソッド（[`Ledger::rows_with_takes`]
 /// など）はそのまま残す——同じ名前でも、直接呼べば固有メソッドが優先されるので
 /// 呼び出し側は変わらない。
 pub trait LedgerRead {
@@ -1710,7 +1710,7 @@ impl std::fmt::Debug for Ledger {
 
 impl Ledger {
     /// 開いてスキーマを適用する。**今の版の台帳と、まだ何も版が無い新規の台帳だけを開く**
-    /// （`DEC-PLT-041`）。
+    /// （`DEC-32RA06`）。
     ///
     /// バイナリの知っている版のうち当たっていないものがあれば
     /// [`LedgerError::MigrationPending`] で断る——移行は
@@ -1721,7 +1721,7 @@ impl Ledger {
     /// バイナリの知らない版が当たっていれば [`LedgerError::MigrationNewer`] で断る。
     /// 新しいビルドが書いたものは壊れていないので、何も書かない。
     ///
-    /// WAL モードにする（`TR-REC-27`）。書き込み中に読めるようにして、
+    /// WAL モードにする（`REQ-Y3Q5A5`）。書き込み中に読めるようにして、
     /// 収録とバックグラウンドの解析が互いを待たないようにする。
     #[tracing::instrument(skip(path))]
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
@@ -1751,7 +1751,7 @@ impl Ledger {
         Self::open(":memory:")
     }
 
-    /// いまの版（`DEC-PLT-043`）。
+    /// いまの版（`DEC-N1VRYK`）。
     ///
     /// # Errors
     ///
@@ -1760,10 +1760,10 @@ impl Ledger {
         read_revision(&mut self.conn)
     }
 
-    /// 読み取り専用の接続を別に開く（`DEC-PLT-043`）。
+    /// 読み取り専用の接続を別に開く（`DEC-N1VRYK`）。
     ///
     /// 書き手（この `Ledger`）とは別の SQLite 接続を持つ。 WAL モードなので、
-    /// 書き手のコミットを待たずに読める（`TR-REC-27` と同じ理由）。
+    /// 書き手のコミットを待たずに読める（`REQ-Y3Q5A5` と同じ理由）。
     ///
     /// **今の版の台帳だけを開く。** [`Ledger::open`] と違い、マイグレーションを
     /// 一切当てない——読み取り専用の接続に書く手段が無いのに当てようとして
@@ -1771,7 +1771,7 @@ impl Ledger {
     /// スキーマそのものが無い。`Pending` ／ `Fresh` は
     /// [`LedgerError::MigrationPending`] で断る。移行は
     /// [`crate::project::ProjectDir::migrate_ledger`] を先に呼ぶのが次の手
-    /// （`DEC-PLT-041`）。`Newer` は [`LedgerError::MigrationNewer`]。
+    /// （`DEC-32RA06`）。`Newer` は [`LedgerError::MigrationNewer`]。
     ///
     /// # Errors
     ///
@@ -1803,11 +1803,11 @@ impl Ledger {
         Ok(LedgerReader { conn })
     }
 
-    /// 録音リストを台帳へ書き込む（`TR-RCL-18`）。 出どころはフルリスト。
+    /// 録音リストを台帳へ書き込む（`REQ-63528B`）。 出どころはフルリスト。
     ///
-    /// 生成が決定的なので、並び順もそのまま持つ（`TR-RCL-27`）。
+    /// 生成が決定的なので、並び順もそのまま持つ（`REQ-5TQH1Z`）。
     /// 収録音階ごとに声色なしの枠を1つ作り、同じリストを枠の数だけ入れる
-    /// （`DEC-RCL-018`、`TR-RCL-26`。枠ごとに独立した行集合を持つ）。 枠の並びは
+    /// （`DEC-SN979J`、`REQ-M5YW6F`。枠ごとに独立した行集合を持つ）。 枠の並びは
     /// `tones` の並び。 同じ組の枠がもうあれば、作らずにそこへ入れる。
     ///
     /// 行 ID は音高ごとに分ける。 同じ ID を共有すると、どの音高の行を
@@ -1840,12 +1840,12 @@ impl Ledger {
             .map_err(db("install_reclist_for_tones"))
     }
 
-    /// 1つの枠へ行を足す（`TR-RCL-18`）。
+    /// 1つの枠へ行を足す（`REQ-63528B`）。
     ///
     /// `suffixed` は行 ID に音高名を付けるか。 多音階では付ける——付けないと、
     /// 同じ中身の行が音高を跨いで同じ ID になる。
     ///
-    /// **既にある行は飛ばす。** 選択から詰め直した行（`TR-RCL-16`）は
+    /// **既にある行は飛ばす。** 選択から詰め直した行（`REQ-3C7JZY`）は
     /// 中身の指紋を ID にするので、選び直した範囲が前と重なれば同じ ID で
     /// 戻ってくる。素の `INSERT` だと主鍵に当たって**台帳ごと落ちた。**
     ///
@@ -1873,13 +1873,13 @@ impl Ledger {
             .map_err(db("install_rows"))
     }
 
-    /// その枠・出どころの、テイクを1本も持たない行（`DEC-RCL-016`）。
+    /// その枠・出どころの、テイクを1本も持たない行（`DEC-V4M7BS`）。
     ///
     /// 返すのは `(行 ID, その行が生むエイリアス)`。 除外した行は入らない——
     /// 本人が外したものを組み直しで戻さない。
     ///
     /// 開いている予定を持つ行も入らない。 録音中の行、孤児や書きかけを持って残った行を
-    /// 組み直しで消すと、孤児がどの行の録音だったかを示せなくなる（`DEC-REC-010`）。
+    /// 組み直しで消すと、孤児がどの行の録音だったかを示せなくなる（`DEC-D5XY1C`）。
     pub fn untaken_rows(
         &mut self,
         subbank: SubbankId,
@@ -1910,11 +1910,11 @@ impl Ledger {
         Ok(out)
     }
 
-    /// その枠・出どころの、テイクを1本も持たない行を入れ替える（`DEC-RCL-016`）。
+    /// その枠・出どころの、テイクを1本も持たない行を入れ替える（`DEC-V4M7BS`）。
     ///
     /// 消すのは [`untaken_rows`](Self::untaken_rows) が返す行だけ。 **録った行は
     /// 消さない**——テイクを1本でも持つ行は、無効のテイクしか無くても残す
-    /// （`INV-REC-003` の「未収録の項目は、確定したテイクも無効テイクも持たない」）。
+    /// （`INV-WG3KGK` の「未収録の項目は、確定したテイクも無効テイクも持たない」）。
     /// 消す行は何も持っていないので、失われるものが無い。
     ///
     /// 消すのと足すのを1つのトランザクションで行う。 途中で落ちると、
@@ -1949,7 +1949,7 @@ impl Ledger {
             .map_err(db("replace_untaken_rows"))
     }
 
-    /// 台帳の行を、録音リストの行の形で（`TR-SYN-19`, `DEC-RCL-016`）。 返すのは
+    /// 台帳の行を、録音リストの行の形で（`REQ-H7KYYF`, `DEC-V4M7BS`）。 返すのは
     /// `(枠, 行)` で、並びは正準順。除外した行は入らない。
     ///
     /// 提示順はこれを並べる。 **プリセットから生成し直したリストを並べていた**ので、
@@ -1984,7 +1984,7 @@ impl Ledger {
             .collect())
     }
 
-    /// 行の出どころ（`TR-RCL-18` (g)）。
+    /// 行の出どころ（`REQ-63528B` (g)）。
     pub fn row_origin(&mut self, row_id: &str) -> Result<RowOrigin> {
         rows::table
             .find(row_id)
@@ -2023,7 +2023,7 @@ impl Ledger {
                         sessions::effects_state.eq(&s.effects_state),
                         sessions::route.eq(&s.route),
                         sessions::source_channel.eq(s.source_channel),
-                        // 変換の記録（`TR-REC-02`）。
+                        // 変換の記録（`REQ-GV2THK`）。
                         sessions::master_rate_hz.eq(s.master_rate_hz),
                         sessions::resampler.eq(&s.resampler),
                         sessions::upstream_conversion.eq(&s.upstream_conversion),
@@ -2040,9 +2040,9 @@ impl Ledger {
 
     /// 最後に使ったマイク。まだ一度も開いていなければ `None`。
     ///
-    /// マイクは音源に固定される（`TR-REC-03`）。 起動し直しても選び直させないため、
+    /// マイクは音源に固定される（`REQ-4GQKKD`）。 起動し直しても選び直させないため、
     /// セッションの記録から引く——専用の欄を足さない。セッションは録音条件の
-    /// スナップショット（`TR-REC-30`）で、そこに既に device_id が入っている。
+    /// スナップショット（`REQ-RJ3JMN`）で、そこに既に device_id が入っている。
     pub fn last_device(&mut self) -> Result<Option<String>> {
         sessions::table
             .select(sessions::device_id)
@@ -2054,8 +2054,8 @@ impl Ledger {
 
     /// 確定済みのテイクを、録る前の予定を経ずに台帳へ載せる。
     ///
-    /// 呼べるのは fsync と rename が済んだあとだけ（`DEC-REC-004`）。
-    /// 世代は行ごとに単調に増える。採用テイクを新しい方へ切り替える（`TR-REC-21`）。
+    /// 呼べるのは fsync と rename が済んだあとだけ（`DEC-HJJJT1`）。
+    /// 世代は行ごとに単調に増える。採用テイクを新しい方へ切り替える（`REQ-TZ67WK`）。
     ///
     /// **録音はここを通らない。** 録音は [`Self::declare_capture`] で予定を書いてから始め、
     /// [`Self::commit_capture`] で閉じる。 ここは予定を書けない取り込みと試験の入口で、
@@ -2066,7 +2066,7 @@ impl Ledger {
         self.insert_take(t, true)
     }
 
-    /// 取りこぼしたテイクを、予定を経ずに無効として台帳へ載せる（`TR-REC-07`）。
+    /// 取りこぼしたテイクを、予定を経ずに無効として台帳へ載せる（`REQ-H70YXC`）。
     ///
     /// 採用は動かさない。 FSL の `discard_invalid_take` は、そのテイクを数えず、
     /// 前に採用していたテイクをそのまま残す。
@@ -2103,9 +2103,9 @@ impl Ledger {
         Ok(())
     }
 
-    /// 取りこぼしを検出したテイクを無効にする（`TR-REC-07`）。
+    /// 取りこぼしを検出したテイクを無効にする（`REQ-H70YXC`）。
     ///
-    /// ファイルは消さない。 過去のテイクは残す（`TR-REC-21`）。
+    /// ファイルは消さない。 過去のテイクは残す（`REQ-TZ67WK`）。
     pub fn invalidate_take(&mut self, take_id: i32) -> Result<()> {
         let n = diesel::update(takes::table.filter(takes::id.eq(take_id)))
             .set(takes::invalid.eq(1))
@@ -2117,7 +2117,7 @@ impl Ledger {
         Ok(())
     }
 
-    /// 採用テイクを切り替える（`TR-RCL-25`）。
+    /// 採用テイクを切り替える（`REQ-XZ0PTZ`）。
     ///
     /// カバレッジは変わらない。 行が生む単位は行が持っていて、テイクに依らない。
     pub fn adopt_take(&mut self, row_id: &str, take_id: i32) -> Result<()> {
@@ -2178,8 +2178,8 @@ impl Ledger {
     /// 収録済みの単位集合。 設定した音高のすべてで録れているものだけ。
     ///
     /// 音高の中では、採用テイクを持つ行の単位の和集合として導出する
-    /// （`TR-RCL-18`。二重に保持しない）。 音高を跨いでは積を取る——
-    /// 被覆は（エイリアス, 収録音高）の組で持つ（`TR-RCL-26`）。
+    /// （`REQ-63528B`。二重に保持しない）。 音高を跨いでは積を取る——
+    /// 被覆は（エイリアス, 収録音高）の組で持つ（`REQ-M5YW6F`）。
     ///
     /// **音高を跨いだ和集合を返していた。** 多音階で1音高だけ録り終えると
     /// 全部揃ったように見え、見出しの被覆も環も満ち、完成の判定まで進んだ
@@ -2189,10 +2189,10 @@ impl Ledger {
         covered_units(&mut self.conn)
     }
 
-    /// 収録済みのエイリアス集合（`TR-RCL-18`, `TR-PKG-22`）。
+    /// 収録済みのエイリアス集合（`REQ-63528B`, `REQ-ZR7EKJ`）。
     ///
     /// 採用テイクを持つ行が生むエイリアスの和集合。 書き出せる方式の判定は
-    /// これで決まる（`TR-PKG-23`）。[`covered_units`](Self::covered_units) の
+    /// これで決まる（`REQ-D0H2D5`）。[`covered_units`](Self::covered_units) の
     /// 仮名では、連続音と CVVC の被覆を表せない。
     pub fn covered_aliases(&mut self) -> Result<BTreeSet<String>> {
         row_aliases::table
@@ -2205,7 +2205,7 @@ impl Ledger {
             .map_err(db("covered_aliases"))
     }
 
-    /// その行を歌うと録れるエイリアス（`TR-RCL-18`）。 持ち主かどうかは見ない。
+    /// その行を歌うと録れるエイリアス（`REQ-63528B`）。 持ち主かどうかは見ない。
     ///
     /// 5値を置くのは [`owned_aliases_of_row`](Self::owned_aliases_of_row) のほう。
     pub fn aliases_of_row(&mut self, row_id: &str) -> Result<BTreeSet<String>> {
@@ -2217,7 +2217,7 @@ impl Ledger {
             .map_err(db("aliases_of_row"))
     }
 
-    /// その行が持ち主になっているエイリアス（`DEC-RCL-016`）。 5値を置くのはこれだけ。
+    /// その行が持ち主になっているエイリアス（`DEC-V4M7BS`）。 5値を置くのはこれだけ。
     ///
     /// **綴りから作り直さない。** 同じ音高で同じ綴りを2つの行が生むとき、
     /// 持つのは先に録った1つだけ（[`alias_owners`](Self::alias_owners)）。
@@ -2230,11 +2230,11 @@ impl Ledger {
             .collect())
     }
 
-    /// （枠, 綴り）ごとの持ち主の行（`DEC-RCL-016`, `DEC-RCL-018`）。
+    /// （枠, 綴り）ごとの持ち主の行（`DEC-V4M7BS`, `DEC-SN979J`）。
     ///
     /// 決め方は [`koeru_model::selection::owners`] が持つ。 ここは台帳から事実を読んで渡すだけ。
     ///
-    /// **入れる順で先に名乗った行に持たせていた**（`DEC-ALN-017`）。 フルリストの
+    /// **入れる順で先に名乗った行に持たせていた**（`DEC-P4KK0K`）。 フルリストの
     /// あとに足した詰め直しの行は綴りを1つも持たず、録っても何も増えなかった。
     ///
     /// **音高で持っていた。** 声色や方式の違う枠が同じ高さにあると、後ろの枠の行は
@@ -2268,7 +2268,7 @@ impl Ledger {
             .collect())
     }
 
-    /// 素材の解決に要る事実（`DEC-PLT-052`）。
+    /// 素材の解決に要る事実（`DEC-A8ZMX9`）。
     ///
     /// 試唱と書き出しが、同じ事実から [`koeru_model::materials::resolve`] で候補を解く。
     /// 読み取り専用の版固定の経路は [`LedgerSnapshot::material_facts`]。
@@ -2276,7 +2276,7 @@ impl Ledger {
         material_facts(&mut self.conn)
     }
 
-    /// 録音リストが要求するエイリアスの全体（`TR-RCL-18`）。
+    /// 録音リストが要求するエイリアスの全体（`REQ-63528B`）。
     ///
     /// 録ったかどうかは見ない。 分母になるほう。
     pub fn all_aliases(&mut self) -> Result<BTreeSet<String>> {
@@ -2287,7 +2287,7 @@ impl Ledger {
             .map_err(db("all_aliases"))
     }
 
-    /// 枠ごとの収録済みエイリアス（`TR-RCL-26`, `DEC-RCL-018`）。
+    /// 枠ごとの収録済みエイリアス（`REQ-M5YW6F`, `DEC-SN979J`）。
     ///
     /// > 収録済み単位は (エイリアス, 収録音高) の組で管理する
     ///
@@ -2296,7 +2296,7 @@ impl Ledger {
         covered_aliases_by_cell(&mut self.conn)
     }
 
-    /// いまの録る順（`TR-SYN-19`）。
+    /// いまの録る順（`REQ-H7KYYF`）。
     ///
     /// 返すのは `(モード, 本人が明示的に選んだか)`。 立っていれば自動では戻さない。
     pub fn recording_order(&mut self) -> Result<(crate::order::Mode, bool)> {
@@ -2315,7 +2315,7 @@ impl Ledger {
             .map_err(db("recording_order"))
     }
 
-    /// 録る順を切り替える（`TR-SYN-19`）。
+    /// 録る順を切り替える（`REQ-H7KYYF`）。
     ///
     /// `pinned` は本人の明示的な操作かどうか。 自動の移行（曲バンクが完全に
     /// なったとき）では立てない——立てると、そのあと本人が選んだことになる。
@@ -2334,7 +2334,7 @@ impl Ledger {
             .map_err(db("set_recording_order"))
     }
 
-    /// その行の収録音高（`TR-REC-25`）。
+    /// その行の収録音高（`REQ-RBX08S`）。
     pub fn row_tone(&mut self, row_id: &str) -> Result<i32> {
         rows::table
             .find(row_id)
@@ -2343,7 +2343,7 @@ impl Ledger {
             .map_err(db("row_tone"))
     }
 
-    /// 行 ID から収録音高を引く表（`TR-ALN-22`）。
+    /// 行 ID から収録音高を引く表（`REQ-7PAXA8`）。
     ///
     /// 一貫性補正の集団を音階内に閉じるために要る。 1件ずつ問い合わせると、
     /// テイクの数だけ往復する。
@@ -2351,7 +2351,7 @@ impl Ledger {
         row_tones(&mut self.conn)
     }
 
-    /// その行のテイク数（`TR-RCL-25`）。世代番号の採番に使う。
+    /// その行のテイク数（`REQ-XZ0PTZ`）。世代番号の採番に使う。
     ///
     /// 無効にしたものも数える。 世代は録った順の通し番号なので、
     /// 失敗したテイクを飛ばすと番号が詰まって、後から並べ直せなくなる。
@@ -2364,7 +2364,7 @@ impl Ledger {
             .map_err(db("take_count"))
     }
 
-    /// 音高ごとの消化率（`TR-RCL-26`）。
+    /// 音高ごとの消化率（`REQ-M5YW6F`）。
     ///
     /// > 進捗表示では「いま歌える曲の数」を音高を跨いだ実際の判定結果で出し、
     /// > 音高ごとの消化率は詳細表示に置く
@@ -2396,7 +2396,7 @@ impl Ledger {
         Ok(out)
     }
 
-    /// 方式が要求するエイリアスのうち、まだ無いもの（`TR-PKG-23`）。
+    /// 方式が要求するエイリアスのうち、まだ無いもの（`REQ-D0H2D5`）。
     ///
     /// 不足を全件返す。 「何件足りない」だけだと、部分的なパッケージを
     /// 出したくなる誘惑が残る。
@@ -2405,7 +2405,7 @@ impl Ledger {
         Ok(required.difference(&have).cloned().collect())
     }
 
-    /// アライメントが出した境界を保存する（`TR-ALN-34`）。
+    /// アライメントが出した境界を保存する（`REQ-B7E6YV`）。
     ///
     /// 同じテイクの同じエイリアスは差し替える。 再アライメントしたときに
     /// 古い境界が残ると、5値を作り直したときだけ値が飛ぶ。
@@ -2435,7 +2435,7 @@ impl Ledger {
             .map_err(db("put_boundaries"))
     }
 
-    /// そのテイクの境界（`TR-ALN-34`）。
+    /// そのテイクの境界（`REQ-B7E6YV`）。
     ///
     /// 空なら、この要件より前に推定したテイク。 再導出の対象外で、
     /// 求められたらアライメントからやり直す。
@@ -2467,14 +2467,14 @@ impl Ledger {
             .map_err(db("boundaries_for_take"))
     }
 
-    /// このプロジェクトの収録音高（MIDI、`TR-REC-25`）。
+    /// このプロジェクトの収録音高（MIDI、`REQ-RBX08S`）。
     ///
-    /// 枠が持つ音階の集合（`DEC-RCL-018`）。 枠を足す・付け替える・消すと変わる。
+    /// 枠が持つ音階の集合（`DEC-SN979J`）。 枠を足す・付け替える・消すと変わる。
     pub fn recording_tones(&mut self) -> Result<Vec<i32>> {
         recording_tones(&mut self.conn)
     }
 
-    /// 五十音の行ごとの被覆（`DEC-PLT-025` の環）。
+    /// 五十音の行ごとの被覆（`DEC-ZKQGJ0` の環）。
     ///
     /// 並びは五十音順（`crate::inventory::KANA_ROWS`）。 録音リストの並びで返さない
     /// ——あれは presamp から機械的に導いた順で、内側から 母音・ち・ぎ・つ・ぴ……
@@ -2484,7 +2484,7 @@ impl Ledger {
     /// 閉じ具合を読めない（`crate::inventory::kana_row`）。
     ///
     /// 行の名前は返さない。 環に要るのは順番と数だけで、行の名前は
-    /// 画面に出す文字列ではない（`TR-REC-18`）。
+    /// 画面に出す文字列ではない（`REQ-VCSD03`）。
     ///
     /// 五十音の行に属さない単位は、最後にまとめて1本の環になる。 拡張セットの
     /// ヴだけが当たる。落とさないのは、分母が合わなくなるため。
@@ -2497,11 +2497,11 @@ impl Ledger {
         coverage_by_kana_row(&mut self.conn)
     }
 
-    /// 採用テイクの観測（`DEC-PLT-027` の声の色）。
+    /// 採用テイクの観測（`DEC-V1HS9G` の声の色）。
     ///
     /// 採用しているものだけを見る。 非採用まで混ぜると、切り替えても色が
     /// 変わらない——採用の切り替えは「声の表情を選ぶ」操作なので
-    /// （`DEC-PLT-025`）、色が動かないと選んだことにならない。
+    /// （`DEC-ZKQGJ0`）、色が動かないと選んだことにならない。
     ///
     /// `rate_hz` は F0 のフレーム長を出すためだけに要る。
     ///
@@ -2513,9 +2513,9 @@ impl Ledger {
         adopted_voice(&mut self.conn, rate_hz)
     }
 
-    /// その行が未収録なら、読み上げるテキストを返す（`TR-REC-18`）。
+    /// その行が未収録なら、読み上げるテキストを返す（`REQ-VCSD03`）。
     ///
-    /// 提示順（`TR-SYN-19`）は行 ID の並びしか持たないので、先頭の行の
+    /// 提示順（`REQ-H7KYYF`）は行 ID の並びしか持たないので、先頭の行の
     /// 本文を引くのに要る。状態もここで見る。提示順が古くても、
     /// 収録済みや除外済みの行を次の収録に戻さない。
     pub fn unrecorded_row_text(&mut self, row_id: &str) -> Result<Option<String>> {
@@ -2528,9 +2528,9 @@ impl Ledger {
             .map_err(db("unrecorded_row_text"))
     }
 
-    /// 次に録る行（`TR-REC-18`）。未録音のうち並び順が最も早いもの。
+    /// 次に録る行（`REQ-VCSD03`）。未録音のうち並び順が最も早いもの。
     ///
-    /// **提示順（`TR-SYN-19`）は見ない。** ここは正準順の退避経路で、
+    /// **提示順（`REQ-H7KYYF`）は見ない。** ここは正準順の退避経路で、
     /// モードを反映した並びは `Studio::next_presented_row` が持つ。
     pub fn next_row(&mut self) -> Result<Option<(String, String)>> {
         rows::table
@@ -2542,7 +2542,7 @@ impl Ledger {
             .map_err(db("next_row"))
     }
 
-    /// 全部の行と、それぞれのテイク（`TR-REC-21`, `TR-RCL-25`）。
+    /// 全部の行と、それぞれのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
     ///
     /// 録り直しの入口。 `next_row` は未収録しか返さないので、
     /// これが無いと一度録った行を二度と選べない。
@@ -2555,9 +2555,9 @@ impl Ledger {
         rows_with_takes(&mut self.conn)
     }
 
-    /// 台帳が知らない確定済みファイルを見つける（`DEC-REC-004` の孤児）。
+    /// 台帳が知らない確定済みファイルを見つける（`DEC-HJJJT1` の孤児）。
     ///
-    /// 提示するだけ。DB へ自動で書き戻さない（`TR-REC-31` の「自動修復しない」）。
+    /// 提示するだけ。DB へ自動で書き戻さない（`REQ-BH5TQ4` の「自動修復しない」）。
     /// 本人が採るか捨てるまで消えない。
     ///
     /// 比べるのは区切りを揃えた表記（[`ledger_path`]）。 この版より前に Windows で書いた
@@ -2578,15 +2578,15 @@ impl Ledger {
             .collect())
     }
 
-    /// oto の5値を保存する（`TR-ALN-13`）。
+    /// oto の5値を保存する（`REQ-PF8FEG`）。
     ///
     /// エイリアス単位。 単独音でも1ファイルに複数モーラが入るので
-    /// （`TR-RCL-03`、`DEC-ALN-013`）、1テイクに複数のエントリがぶら下がる。
+    /// （`REQ-QX54CN`、`DEC-5X407T`）、1テイクに複数のエントリがぶら下がる。
     /// 同じ WAV を複数のエイリアスが別の位置で指す。
     /// oto を1件書く。
     ///
-    /// `parts` は確信度の成分（`TR-ALN-24` の「成分ごとの値も保持する」）。
-    /// 合成スコアだけを持つと、開き直したあとに `TR-ALN-26` (3) の主因が出せない
+    /// `parts` は確信度の成分（`REQ-K17FQ5` の「成分ごとの値も保持する」）。
+    /// 合成スコアだけを持つと、開き直したあとに `REQ-2MGP75` (3) の主因が出せない
     /// ——合成は積なので、成分を作り直そうとすると値が歪む。
     pub fn put_oto(
         &mut self,
@@ -2633,7 +2633,7 @@ impl Ledger {
         Ok(())
     }
 
-    /// 録音停止時の解析値を保存する（`TR-PKG-05`, `TR-PKG-42`）。
+    /// 録音停止時の解析値を保存する（`REQ-BZ2WHV`, `REQ-NM3H6P`）。
     ///
     /// ここで入れたものを書き出し時に使う。WAV を読み直さない。
     #[tracing::instrument(skip(self, a), fields(take_id))]
@@ -2674,14 +2674,14 @@ impl Ledger {
         analysis_of(&mut self.conn, take_id)
     }
 
-    /// 書き出しを1件記録する（`TR-PKG-44`）。
+    /// 書き出しを1件記録する（`REQ-DVG4ZR`）。
     ///
     /// 連番と書き出し先の名前はここが決める。 呼び出し側に採番させると、
     /// 同じ番号のリリースが2つできる。返るのは確定したレコード。
     ///
     /// 書き出し先の名前は過去のものと衝突しない（連番が先頭に付く）。
     ///
-    /// 記録と、書き出した時点の採用テイク（`TR-PKG-61`）、下書きの繰り上げ（`TR-PKG-60`）は
+    /// 記録と、書き出した時点の採用テイク（`REQ-F0PM6D`）、下書きの繰り上げ（`REQ-X1F7AX`）は
     /// 同じトランザクションで足す。
     #[tracing::instrument(skip(self, r))]
     pub fn record_release(&mut self, r: &NewRelease, ext: &str) -> Result<Release> {
@@ -2728,7 +2728,7 @@ impl Ledger {
         })
     }
 
-    /// 次に採る書き出しの連番（`TR-PKG-44`）。
+    /// 次に採る書き出しの連番（`REQ-DVG4ZR`）。
     ///
     /// 台帳を変えない。 名前を先に決めてから包み、包み終えてから
     /// [`Self::record_release`] で確定させるために要る——逆にすると、
@@ -2743,9 +2743,9 @@ impl Ledger {
             + 1)
     }
 
-    /// 書き出しの履歴を古い順に引く（`TR-PKG-44`）。
+    /// 書き出しの履歴を古い順に引く（`REQ-DVG4ZR`）。
     ///
-    /// 過去のリリースはここからだけ取り出せる（`TR-PKG-46`）。
+    /// 過去のリリースはここからだけ取り出せる（`REQ-WS5XTK`）。
     #[tracing::instrument(skip(self))]
     pub fn releases(&mut self) -> Result<Vec<Release>> {
         let rows = releases::table
@@ -2808,13 +2808,13 @@ impl Ledger {
             .collect())
     }
 
-    /// 一番新しい書き出し。外部編集の検出はここと突き合わせる（`TR-PKG-48`）。
+    /// 一番新しい書き出し。外部編集の検出はここと突き合わせる（`REQ-KDPNQ7`）。
     #[tracing::instrument(skip(self))]
     pub fn latest_release(&mut self) -> Result<Option<Release>> {
         Ok(self.releases()?.pop())
     }
 
-    /// 書き出し履歴があるか（`TR-PKG-33` の `handoff_state`）。
+    /// 書き出し履歴があるか（`REQ-7Z970N` の `handoff_state`）。
     ///
     /// 完成判定はこれを参照しない。
     #[tracing::instrument(skip(self))]
@@ -2826,7 +2826,7 @@ impl Ledger {
         Ok(n > 0)
     }
 
-    /// まだ採用テイクが無い行の数。残量の見積もりに使う（`REQ-REC-110`）。
+    /// まだ採用テイクが無い行の数。残量の見積もりに使う（`OBL-ZD1SGQ`）。
     #[tracing::instrument(skip(self))]
     pub fn remaining_rows(&mut self) -> Result<u64> {
         let n: i64 = rows::table
@@ -2837,10 +2837,10 @@ impl Ledger {
         Ok(u64::try_from(n).unwrap_or(0))
     }
 
-    /// テイクの計測値を保存する（`TR-REC-16`, `TR-REC-07`, `TR-REC-19`, `TR-REC-38`）。
+    /// テイクの計測値を保存する（`REQ-XBTGR5`, `REQ-H70YXC`, `REQ-GDEXJ3`, `REQ-KME3K6`）。
     ///
-    /// 測った値で自動的に無効化しない。 自動無効化は取りこぼし（`TR-REC-07`）と
-    /// デバイス消失（`TR-REC-04`）の2つだけで、それは呼び出し側が
+    /// 測った値で自動的に無効化しない。 自動無効化は取りこぼし（`REQ-H70YXC`）と
+    /// デバイス消失（`REQ-6N8YEM`）の2つだけで、それは呼び出し側が
     /// [`Ledger::invalidate_take`] を明示的に呼ぶ。
     ///
     /// 欠落の位置は保存しない。 [`Ledger::put_take_gaps`] が別に持つ。
@@ -2870,7 +2870,7 @@ impl Ledger {
             take_metrics::discontinuities
                 .eq(i32::try_from(gaps.discontinuities).unwrap_or(i32::MAX)),
             take_metrics::preroll_frames.eq(i32::try_from(preroll_frames).unwrap_or(i32::MAX)),
-            // 参考値（`TR-REC-26`）。切り出しの根拠にしない。
+            // 参考値（`REQ-EDR6KC`）。切り出しの根拠にしない。
             take_metrics::guide_offset_frames.eq(guide_offset_frames),
             take_metrics::dropped.eq(i32::try_from(gaps.dropped).unwrap_or(i32::MAX)),
             take_metrics::render_errors.eq(i32::try_from(gaps.render_errors).unwrap_or(i32::MAX)),
@@ -2886,7 +2886,7 @@ impl Ledger {
         Ok(())
     }
 
-    /// テイクごとの欠落の位置を保存する（`TR-REC-07`）。
+    /// テイクごとの欠落の位置を保存する（`REQ-H70YXC`）。
     ///
     /// 同じテイクの記録は入れ替える。 送り直しで同じ操作をもう一度書いても増殖しない。
     #[tracing::instrument(skip(self, entries), fields(take_id))]
@@ -2910,7 +2910,7 @@ impl Ledger {
             .map_err(db("put_take_gaps"))
     }
 
-    /// そのテイクで記録した欠落（`TR-REC-07`）。 記録した順。
+    /// そのテイクで記録した欠落（`REQ-H70YXC`）。 記録した順。
     #[tracing::instrument(skip(self), fields(take_id))]
     pub fn take_gaps_of(&mut self, take_id: i32) -> Result<Vec<GapRecord>> {
         let rows = take_gaps::table
@@ -2964,7 +2964,7 @@ impl Ledger {
         ))
     }
 
-    /// 採用テイクのうち、フルスケールに達しているものを挙げる（`TR-REC-16`）。
+    /// 採用テイクのうち、フルスケールに達しているものを挙げる（`REQ-XBTGR5`）。
     ///
     /// 書き出しの直前に一度だけ呼ぶ。 収録中には呼ばない
     /// ——リアルタイムの判定はスコープ外で、ここは「壊れた成果物が完成に
@@ -2988,7 +2988,7 @@ impl Ledger {
             .collect())
     }
 
-    /// 校正の結果を保存する（`TR-REC-15`）。
+    /// 校正の結果を保存する（`REQ-8MDQTW`）。
     ///
     /// デバイスごとに1つ。 同じプロジェクトを別のマイクで続けることがあり、
     /// そのときに前のマイクの値を当てはめても意味が無い。
@@ -3048,7 +3048,7 @@ impl Ledger {
         ))
     }
 
-    /// 課題曲を入れる（`TR-RCL-12`）。
+    /// 課題曲を入れる（`REQ-HY9FJS`）。
     ///
     /// 同じ id なら差し替える。 同梱曲を毎回入れ直せるようにしておく。
     #[tracing::instrument(skip(self, song), fields(id, notes = song.notes.len()))]
@@ -3074,7 +3074,7 @@ impl Ledger {
             .map_err(db("put_songs"))
     }
 
-    /// 曲バンクの中身（`TR-RCL-12`）。
+    /// 曲バンクの中身（`REQ-HY9FJS`）。
     ///
     /// バンクが空でも成立する。 そのとき進捗はカバレッジだけで読む。
     #[tracing::instrument(skip(self))]
@@ -3082,7 +3082,7 @@ impl Ledger {
         songs_in_bank(&mut self.conn)
     }
 
-    /// 取り込んだ曲すべて（`TR-RCL-12`）。バンクに入っているかを添える。
+    /// 取り込んだ曲すべて（`REQ-HY9FJS`）。バンクに入っているかを添える。
     ///
     /// **外した曲も返す。** バンクの中だけを返すと、一度外した曲が
     /// どこからも見えなくなり、戻す道が無くなる。
@@ -3091,7 +3091,7 @@ impl Ledger {
         songs_query(&mut self.conn, false)
     }
 
-    /// 曲をバンクから外す／戻す（`TR-RCL-12`）。
+    /// 曲をバンクから外す／戻す（`REQ-HY9FJS`）。
     ///
     /// 曲そのものは消さない。 同梱分も本人が外せる。
     #[tracing::instrument(skip(self))]
@@ -3103,13 +3103,13 @@ impl Ledger {
         Ok(())
     }
 
-    /// 曲の題を変える（`TR-RCL-12`）。
+    /// 曲の題を変える（`REQ-HY9FJS`）。
     ///
     /// 題はファイル名から採るので、そのままでは一覧に並べられないことがある。
     /// 曲そのものは触らない。
     ///
     /// **題をトレースに載せない。** 持ち込んだファイルの名前がそのまま題になる
-    /// ので、ここを流すとファイル名が外へ出る（`TR-PKG-56` の「音源名・ファイルパス・
+    /// ので、ここを流すとファイル名が外へ出る（`REQ-DEEM8M` の「音源名・ファイルパス・
     /// 歌詞・プロジェクト名・波形を送らない」）。
     #[tracing::instrument(skip(self, id, title))]
     pub fn rename_song(&mut self, id: &str, title: &str) -> Result<()> {
@@ -3120,7 +3120,7 @@ impl Ledger {
         Ok(())
     }
 
-    /// 曲のキーを決める（`TR-SYN-15`）。
+    /// 曲のキーを決める（`REQ-111XHB`）。
     ///
     /// 曲そのものは触らない。 ノートの音高は元のまま持ち、
     /// 鳴らすときに一律で足す——戻せなくなる形で書き換えない。
@@ -3144,7 +3144,7 @@ impl Ledger {
     /// 空文字は渡さない。 消すのは `None` で、列が空文字を断る。
     ///
     /// **名前をトレースに載せない。** 本人が打った文字列で、歌詞も音源名も入りうる
-    /// （`TR-PKG-56`）。
+    /// （`REQ-DEEM8M`）。
     #[tracing::instrument(skip(self, label), fields(take_id))]
     pub fn set_take_label(&mut self, take_id: i32, label: Option<&str>) -> Result<Option<Take>> {
         let changed = diesel::update(takes::table.filter(takes::id.eq(take_id)))
@@ -3159,7 +3159,7 @@ impl Ledger {
 
     /// テイクに紐づく oto の5値を引く。まだ無ければ `None`。
     #[tracing::instrument(skip(self, alias), fields(take_id))]
-    /// そのテイクのエイリアスに対する oto（`DEC-ALN-013`）。
+    /// そのテイクのエイリアスに対する oto（`DEC-5X407T`）。
     pub fn oto_of(&mut self, take_id: i32, alias: &str) -> Result<Option<koeru_oto::Oto>> {
         oto_values::table
             .filter(oto_values::take_id.eq(take_id))
@@ -3189,9 +3189,9 @@ impl Ledger {
             })
     }
 
-    /// そのテイクに紐づく oto を全部（`DEC-ALN-013`）。
+    /// そのテイクに紐づく oto を全部（`DEC-5X407T`）。
     ///
-    /// 並びはエイリアス順で常に同じ（`TR-ALN-29` の決定性）。
+    /// 並びはエイリアス順で常に同じ（`REQ-75FAYQ` の決定性）。
     pub fn otos_of(&mut self, take_id: i32) -> Result<Vec<(String, koeru_oto::Oto)>> {
         oto_values::table
             .filter(oto_values::take_id.eq(take_id))
@@ -3233,7 +3233,7 @@ impl Ledger {
             })
     }
 
-    /// 行のモーラ列を、読み上げる順で（`TR-RCL-18`）。
+    /// 行のモーラ列を、読み上げる順で（`REQ-63528B`）。
     ///
     /// 並びは `rows.text` が持つ。 `row_units` は集合で入っている
     /// ——同じ仮名を2度持つ行があるので、そこからは順も重複も出ない。
@@ -3329,7 +3329,7 @@ impl Ledger {
     /// 配布に出す素材を、行ごとにまとめて引く（`PROFILE-M4`）。
     ///
     /// 採用テイクを持つ行だけ。 WAV 名は行の `file_stem` から作る
-    /// （`TR-RCL-08` が ASCII を保証している）ので、テイクの相対パスは
+    /// （`REQ-W91TSH` が ASCII を保証している）ので、テイクの相対パスは
     /// 配布物の名前に出ない。
     ///
     /// エイリアスの並びは決めておく。 同じ音源からは同じ `oto.ini` が出る。
@@ -3371,17 +3371,17 @@ impl Ledger {
         Ok(out)
     }
 
-    /// 採用テイクに紐づく oto を、確認の状態ごと全部（`TR-ALN-25`）。
+    /// 採用テイクに紐づく oto を、確認の状態ごと全部（`REQ-585TAP`）。
     ///
     /// 採用していないテイクは出さない。 書き出しに出るのは採用したものだけで、
     /// 非採用の世代まで確認キューへ入れると、録り直すたびにキューが伸びる。
     ///
-    /// 並びはエイリアス順で常に同じ（`TR-ALN-29` の決定性）。
+    /// 並びはエイリアス順で常に同じ（`REQ-75FAYQ` の決定性）。
     pub fn adopted_otos(&mut self) -> Result<Vec<OtoEntry>> {
         adopted_otos(&mut self.conn)
     }
 
-    /// 無声破裂音の分岐不一致の印を書く（`TR-ALN-16`, `DEC-ALN-018`）。
+    /// 無声破裂音の分岐不一致の印を書く（`REQ-6J5W2S`, `DEC-TBV1Q1`）。
     ///
     /// 推定するたびに書く。 立てるときだけ書くと、推定し直して閉鎖が
     /// 見つかったあとも前の印が残る。
@@ -3415,14 +3415,14 @@ impl Ledger {
         Ok(())
     }
 
-    /// 値ごとの固定を書く（`TR-ALN-30`）。並びは `Slot::ALL` と同じ。
+    /// 値ごとの固定を書く（`REQ-SPXC84`）。並びは `Slot::ALL` と同じ。
     pub fn set_oto_pins(&mut self, take_id: i32, alias: &str, pins: [bool; 5]) -> Result<()> {
         diesel::update(
             oto_values::table
                 .filter(oto_values::take_id.eq(take_id))
                 .filter(oto_values::alias.eq(alias)),
         )
-        // `hand_edited` は「1つでも固定がある」に畳む（`TR-EDT-46`）。
+        // `hand_edited` は「1つでも固定がある」に畳む（`REQ-3BS0RX`）。
         .set((
             oto_values::pinned_offset.eq(i32::from(pins[0])),
             oto_values::pinned_consonant.eq(i32::from(pins[1])),
@@ -3459,11 +3459,11 @@ impl Ledger {
         Ok(())
     }
 
-    /// 5値・状態・固定を一度に書く（`TR-ALN-30`）。
+    /// 5値・状態・固定を一度に書く（`REQ-SPXC84`）。
     ///
     /// **1つのトランザクションにまとめる。** 別々に流すと、途中で失敗したときに
     /// 「人が直した値なのに固定が付いていない」行が残る。その行は次の再推定で
-    /// 上書きされ、`INV-ALN-001`（人が直した値を自動が上書きしない）が破れる。
+    /// 上書きされ、`INV-7GK2P2`（人が直した値を自動が上書きしない）が破れる。
     ///
     /// # Errors
     ///
@@ -3497,7 +3497,7 @@ impl Ledger {
                         oto_values::pinned_cutoff.eq(i32::from(pins[2])),
                         oto_values::pinned_preutterance.eq(i32::from(pins[3])),
                         oto_values::pinned_overlap.eq(i32::from(pins[4])),
-                        // 1つでも固定があれば手が入ったとみなす（`TR-EDT-46`）。
+                        // 1つでも固定があれば手が入ったとみなす（`REQ-3BS0RX`）。
                         oto_values::hand_edited.eq(i32::from(pins.iter().any(|p| *p))),
                     ))
                     .execute(conn)
@@ -3508,7 +3508,7 @@ impl Ledger {
 
     /// 複数のエントリを一度に書く。 途中で失敗したら1件も書かれていない。
     ///
-    /// まとめて確認（`REQ-ALN-010`）は全件の状態を動かす。1件ずつ流すと、
+    /// まとめて確認（`OBL-2D74VR`）は全件の状態を動かす。1件ずつ流すと、
     /// 途中で落ちたときに「半分だけ確認済み」の台帳が残る。
     ///
     /// # Errors
@@ -3545,7 +3545,7 @@ impl Ledger {
         Ok(())
     }
 
-    /// 採用しているのに、名乗った綴りの oto が揃っていない行（`TR-ALN-20`, `INV-ALN-003`）。
+    /// 採用しているのに、名乗った綴りの oto が揃っていない行（`REQ-JM8TNV`, `INV-4Q5G7H`）。
     ///
     /// 発声が見つからなかったテイクも採用される（取りこぼしが無ければ）。
     /// そのテイクは `oto_values` に1行も書かないので、**確認キューにも現れず、
@@ -3553,7 +3553,7 @@ impl Ledger {
     ///
     /// **数える分母は `row_aliases`。仮名の数ではない。** 行が生む綴りの数は
     /// 仮名の数と一致しない——CVVC の行は渡りと語尾を足すぶん多く、連続音の
-    /// 第2段は名乗らない語頭 CV があるぶん少ない（`TR-ALN-22`）。仮名で
+    /// 第2段は名乗らない語頭 CV があるぶん少ない（`REQ-7PAXA8`）。仮名で
     /// 数えると、**名乗っていない綴りを「取れていない切り出し」として
     /// 数え、録り終えた連続音が書き出しの関門で止まる。**
     ///
@@ -3567,7 +3567,7 @@ impl Ledger {
             .select((adopted_takes::row_id, adopted_takes::take_id))
             .load(&mut self.conn)
             .map_err(db("adopted_rows_without_oto.adopted"))?;
-        // 数えるのは持ち主になっている綴りだけ（`DEC-RCL-016`）。 持たない綴りには
+        // 数えるのは持ち主になっている綴りだけ（`DEC-V4M7BS`）。 持たない綴りには
         // 5値を置かないので、行が生む綴りで数えると、重なりを持つ行が全部
         // 「足りない」ことになる。
         let mut owned: BTreeMap<String, i64> = BTreeMap::new();
@@ -3592,17 +3592,17 @@ impl Ledger {
 
     /// 同じ枠の中で、別の採用テイクにまたがって重複しているエイリアス。
     ///
-    /// エントリの識別子は（枠, 綴り）（`docs/reports/ux/ooui-model.md`, `DEC-RCL-018`）。
+    /// エントリの識別子は（枠, 綴り）（`docs/reports/ux/ooui-model.md`, `DEC-SN979J`）。
     /// 枠は収録音高を持つので、枠が1つずつの音源では（収録音高, 綴り）と同じ。
     /// **重なると確認キューが片方を落とす**——あとに読んだ行が前の行を
     /// 置き換え、落ちたほうは確認もされず `oto.ini` にも出ない。
     ///
-    /// **音高を跨ぐ重なりは重なりではない**（`TR-ALN-22`）。 多音階は音高ごとに
+    /// **音高を跨ぐ重なりは重なりではない**（`REQ-7PAXA8`）。 多音階は音高ごとに
     /// フォルダと `oto.ini` を分け、配布物では区画の接頭辞・接尾辞が綴りを
     /// 分ける（`koeru_package::tree` の `decorate`）。音高を見ずに数えると、
     /// **`あ` を2音階で録っただけで全部の綴りが衝突になり、書き出しが止まる。**
     ///
-    /// `TR-ALN-20` (6) の同一 WAV 内の重複とは別。 あちらは1つの WAV の中の話で、
+    /// `REQ-JM8TNV` (6) の同一 WAV 内の重複とは別。 あちらは1つの WAV の中の話で、
     /// [`validate`] 側が WAV ごとに見る。ここが見るのは WAV をまたぐ重なり。
     ///
     /// **発火しないのが正常。** 綴りの持ち主は録った順で1つに決まり
@@ -3640,12 +3640,12 @@ impl Ledger {
         Ok(out)
     }
 
-    /// 確認の進み方（`TR-ALN-25`）。
+    /// 確認の進み方（`REQ-585TAP`）。
     pub fn review_state(&mut self) -> Result<ReviewStateRow> {
         review_state(&mut self.conn)
     }
 
-    /// 綴りの表の写し（`TR-SYN-36`, `DEC-SYN-013`）。 作ったときに書いたもの。
+    /// 綴りの表の写し（`REQ-7JKQW6`, `DEC-99N2X1`）。 作ったときに書いたもの。
     ///
     /// 無ければ `None`。 写しを持つ前に作ったプロジェクトで、台帳の綴りは
     /// 同梱の既定の表で書かれている。
@@ -3653,7 +3653,7 @@ impl Ledger {
         presamp_snapshot(&mut self.conn)
     }
 
-    /// 綴りの表の写しを書く（`DEC-SYN-013`）。
+    /// 綴りの表の写しを書く（`DEC-99N2X1`）。
     ///
     /// 作るときと、写しを持たない古いプロジェクトを初めて開くときだけ呼ぶ。
     /// **録り始めたあとに書き換えない。** 台帳の綴りはこの表で書かれている。
@@ -3681,7 +3681,7 @@ impl Ledger {
         Ok(())
     }
 
-    /// 推定を作った入力の指紋を保存する（`TR-ALN-29`）。
+    /// 推定を作った入力の指紋を保存する（`REQ-75FAYQ`）。
     pub fn put_fingerprint(&mut self, take_id: i32, f: &FingerprintRow) -> Result<()> {
         diesel::insert_into(take_fingerprints::table)
             .values((
@@ -3704,7 +3704,7 @@ impl Ledger {
         Ok(())
     }
 
-    /// 保存してある指紋（`TR-ALN-29`）。まだ無ければ `None`。
+    /// 保存してある指紋（`REQ-75FAYQ`）。まだ無ければ `None`。
     pub fn fingerprint_of(&mut self, take_id: i32) -> Result<Option<FingerprintRow>> {
         take_fingerprints::table
             .filter(take_fingerprints::take_id.eq(take_id))
@@ -3727,10 +3727,10 @@ impl Ledger {
             })
     }
 
-    /// マスターの内容の指紋を記録する（`DEC-PLT-053`）。 返すのは台帳に残った値。
+    /// マスターの内容の指紋を記録する（`DEC-TTHX27`）。 返すのは台帳に残った値。
     ///
     /// **先に書かれた値が残る。** もう値があれば書き換えず、その値を返す。 マスターは確定したら
-    /// 変えない（`TR-REC-21` の「既存のテイクを削除・上書きせず」）ので、あとから別の値が来たなら
+    /// 変えない（`REQ-TZ67WK` の「既存のテイクを削除・上書きせず」）ので、あとから別の値が来たなら
     /// ファイルのほうが変わっている。 呼び出し側が返った値と手元の値を比べて気づく。
     ///
     /// # Errors
@@ -3840,7 +3840,7 @@ impl LedgerRead for Ledger {
     }
 }
 
-/// 書き手とは別の、読み取り専用の SQLite 接続（`DEC-PLT-043`）。
+/// 書き手とは別の、読み取り専用の SQLite 接続（`DEC-N1VRYK`）。
 ///
 /// [`Ledger::open_reader`] で開く。 それ自体はまだ何も固定しない——
 /// [`LedgerReader::snapshot`] を呼んで初めて、読み取りトランザクションが始まり
@@ -3862,7 +3862,7 @@ impl std::fmt::Debug for LedgerReader {
 }
 
 impl LedgerReader {
-    /// 読み取りトランザクションを始め、その場で版を固定する（`DEC-PLT-043`）。
+    /// 読み取りトランザクションを始め、その場で版を固定する（`DEC-N1VRYK`）。
     ///
     /// `BEGIN DEFERRED` は、実際には最初の読み取りが走るまで WAL の読み取り版を
     /// 確定しない（SQLite の deferred transaction）。 直後に `project_revision` を
@@ -3900,7 +3900,7 @@ impl LedgerReader {
     }
 }
 
-/// 1つの版に固定して読む、コミット済みの一時点（`DEC-PLT-043`）。
+/// 1つの版に固定して読む、コミット済みの一時点（`DEC-N1VRYK`）。
 ///
 /// [`LedgerReader::snapshot`] が読み取りトランザクションを開いた時点の
 /// `project_revision` を持ち回る。 書き手がその後どれだけコミットしても、
@@ -3951,7 +3951,7 @@ impl LedgerSnapshot {
             .conn
     }
 
-    /// 全部の行と、それぞれのテイク（`TR-REC-21`, `TR-RCL-25`）。 [`Ledger::rows_with_takes`] と同じ版。
+    /// 全部の行と、それぞれのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。 [`Ledger::rows_with_takes`] と同じ版。
     pub fn rows_with_takes(&mut self) -> Result<Vec<RowTakes>> {
         rows_with_takes(self.conn())
     }
@@ -4081,23 +4081,23 @@ impl Drop for LedgerSnapshot {
 /// 表示名は持たない。 manifest.toml が正本で、ここに写すと2箇所になる。
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Distribution {
-    /// 音源ルートフォルダ名。ASCII 固定（`DEC-PKG-008`）。
+    /// 音源ルートフォルダ名。ASCII 固定（`DEC-S4WCKF`）。
     pub distribution_name: String,
-    /// 書き出しプロファイル（`TR-PKG-12`）。名前は `koeru-package` が決める。
+    /// 書き出しプロファイル（`REQ-P17Y7Y`）。名前は `koeru-package` が決める。
     pub profile: String,
     pub author: Option<String>,
     pub voice: Option<String>,
     pub sample: Option<String>,
     pub web: Option<String>,
     pub version: Option<String>,
-    /// 音源アイコンの元画像（`DEC-PKG-012`）。変換後ではない。
+    /// 音源アイコンの元画像（`DEC-Y97RRD`）。変換後ではない。
     pub icon: Option<Vec<u8>>,
-    /// 立ち絵の PNG（`TR-PKG-07`）。
+    /// 立ち絵の PNG（`REQ-350GRR`）。
     pub portrait: Option<Vec<u8>>,
     pub portrait_opacity: f64,
     pub portrait_height: i32,
     pub tone_range_note: Option<String>,
-    /// 利用規約の本文（`DEC-PKG-011`）。
+    /// 利用規約の本文（`DEC-SQGG0K`）。
     pub terms: Option<String>,
     pub credit_example: Option<String>,
     pub contact: Option<String>,
@@ -4173,9 +4173,9 @@ impl From<DistributionRow> for Distribution {
 /// 配布に出す素材1本（`PROFILE-M4`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct DistributionSample {
-    /// 行 ID。検証結果から行へ戻るのに要る（`TR-PKG-51`）。
+    /// 行 ID。検証結果から行へ戻るのに要る（`REQ-96JNRE`）。
     pub row_id: String,
-    /// 配布 WAV の名前のもと。拡張子を含まない（`TR-RCL-08`）。
+    /// 配布 WAV の名前のもと。拡張子を含まない（`REQ-W91TSH`）。
     pub file_stem: String,
     /// プロジェクト直下からのマスターの相対パス。
     pub rel_path: String,
@@ -4183,13 +4183,13 @@ pub struct DistributionSample {
     pub take_id: i32,
     /// この WAV が持つエイリアスと5値。
     pub otos: Vec<(String, koeru_oto::Oto)>,
-    /// 周波数表（`TR-PKG-05`）。録音時に作ったもの。
+    /// 周波数表（`REQ-BZ2WHV`）。録音時に作ったもの。
     pub frq: Option<Frq>,
-    /// 収録音高（MIDI、`TR-REC-25`）。
+    /// 収録音高（MIDI、`REQ-RBX08S`）。
     pub tone: i32,
-    /// 行が属する枠。 区画を分ける軸（`DEC-RCL-018`）。 声色・方式・収録音階はこの枠が持つ。
+    /// 行が属する枠。 区画を分ける軸（`DEC-SN979J`）。 声色・方式・収録音階はこの枠が持つ。
     pub subbank: SubbankId,
-    /// マスターの標本数。 5値を作り直すのに素材の長さが要る（`TR-ALN-34`）。
+    /// マスターの標本数。 5値を作り直すのに素材の長さが要る（`REQ-B7E6YV`）。
     pub frames: i64,
 }
 
@@ -4218,13 +4218,13 @@ type OtoEntryRow = (
     i32,
 );
 
-/// 確信度の4成分（`TR-ALN-24`）。
+/// 確信度の4成分（`REQ-K17FQ5`）。
 ///
 /// `koeru-align` の型を使わない。 あちらがここを引いているので、依存が逆になる。
 /// 合成スコアは [`OtoEntry::confidence`] が別に持つ——こちらから計算し直さない。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ConfidenceParts {
-    /// (1) 経路確信度。退避経路は出せないので `None`（`DEC-ALN-006`）。
+    /// (1) 経路確信度。退避経路は出せないので `None`（`DEC-8KVDY9`）。
     pub path: Option<f64>,
     /// (2) 境界鋭さ。
     pub sharpness: f64,
@@ -4234,19 +4234,19 @@ pub struct ConfidenceParts {
     pub acoustic: f64,
 }
 
-/// 確認の状態まで含んだ oto の1件（`TR-ALN-26`）。
+/// 確認の状態まで含んだ oto の1件（`REQ-2MGP75`）。
 ///
 /// 状態と固定を文字列と真偽で持つ。 `koeru-align` の型を使わないのは、
 /// 依存が逆向きになるため——あちらがここを引いている。
 #[derive(Debug, Clone, PartialEq)]
 pub struct OtoEntry {
     pub take_id: i32,
-    /// エイリアス。行の収録音高と組で1つのエントリを指す（`TR-ALN-22`）。
+    /// エイリアス。行の収録音高と組で1つのエントリを指す（`REQ-7PAXA8`）。
     ///
     /// これだけでは一意にならない。 多音階は音高ごとに `oto.ini` を分けるので、
-    /// 同じ綴りが音高の数だけある（`DEC-ALN-017`）。音高は [`row_id`](Self::row_id)
+    /// 同じ綴りが音高の数だけある（`DEC-P4KK0K`）。音高は [`row_id`](Self::row_id)
     /// の行が持つ。配布物で綴りが一意に戻るのは、区画の接頭辞・接尾辞が
-    /// 音高を織り込んだあと（`TR-PKG-19`）。
+    /// 音高を織り込んだあと（`REQ-NG55S8`）。
     pub alias: String,
     pub row_id: String,
     /// その WAV のフレーム数。長さを引くための問い合わせを1件ずつ出さないために持つ。
@@ -4255,11 +4255,11 @@ pub struct OtoEntry {
     pub confidence: f64,
     /// `align-review.fsl` の `EntryState` を写した文字列。
     pub state: String,
-    /// 値ごとの固定（`TR-ALN-30`）。並びは `Slot::ALL` と同じ。
+    /// 値ごとの固定（`REQ-SPXC84`）。並びは `Slot::ALL` と同じ。
     pub pinned: [bool; 5],
-    /// 確信度の成分（`TR-ALN-24`）。この列より前に録ったものは持たない。
+    /// 確信度の成分（`REQ-K17FQ5`）。この列より前に録ったものは持たない。
     pub parts: Option<ConfidenceParts>,
-    /// 無声破裂音の分岐不一致（`TR-ALN-16`, `DEC-ALN-018`）。
+    /// 無声破裂音の分岐不一致（`REQ-6J5W2S`, `DEC-TBV1Q1`）。
     pub branch_mismatch: bool,
 }
 
@@ -4319,12 +4319,12 @@ impl From<OtoEntryRow> for OtoEntry {
     }
 }
 
-/// 確認の進み方（`TR-ALN-25`）。音源ごとに1つ。
+/// 確認の進み方（`REQ-585TAP`）。音源ごとに1つ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReviewStateRow {
     /// `align-review.fsl` の `ReviewMode` を写した文字列。
     pub mode: String,
-    /// 個別確認をやめたか。やめられるのは上限を超えたときだけ（`INV-ALN-004`）。
+    /// 個別確認をやめたか。やめられるのは上限を超えたときだけ（`INV-PA4P17`）。
     pub over_budget: bool,
     pub exported: bool,
 }
@@ -4337,11 +4337,11 @@ pub struct ReviewEntryRow {
     pub oto: crate::oto::Oto,
     /// `align-review.fsl` の `EntryState` を写した文字列。
     pub state: String,
-    /// 値ごとの固定（`TR-ALN-30`）。並びは `Slot::ALL` と同じ。
+    /// 値ごとの固定（`REQ-SPXC84`）。並びは `Slot::ALL` と同じ。
     pub pinned: [bool; 5],
 }
 
-/// 推定を作った入力の指紋（`TR-ALN-29`）。
+/// 推定を作った入力の指紋（`REQ-75FAYQ`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FingerprintRow {
     pub audio: String,
@@ -4431,7 +4431,7 @@ mod tests {
         d.join("project.db")
     }
 
-    /// [`Revision`] は等値だけで比べる（`DEC-PLT-043`）。 書き込むたびに違う値になり、
+    /// [`Revision`] は等値だけで比べる（`DEC-N1VRYK`）。 書き込むたびに違う値になり、
     /// `as_i64` / `Display` は転送のための表現をそのまま返す。
     #[test]
     fn revisionは等値だけで比べられる() {
@@ -4448,7 +4448,7 @@ mod tests {
 
     /// `Ledger::open_reader` が開く接続は `PRAGMA query_only = ON` を持つので、
     /// SQLite 自身が書き込みを断る——`LedgerSnapshot` が書きの口を公開していない
-    /// ことに加え、接続そのものが書けない（`DEC-PLT-043`）。
+    /// ことに加え、接続そのものが書けない（`DEC-N1VRYK`）。
     #[test]
     fn 読み手の接続はquery_onlyで書き込めない() {
         let path = tmp_project_db("reader-query-only");
@@ -4483,7 +4483,7 @@ mod tests {
         assert_eq!(text, list[0].text);
     }
 
-    /// 確定済みのテイクだけが台帳に載る（`DEC-REC-004`）。
+    /// 確定済みのテイクだけが台帳に載る（`DEC-HJJJT1`）。
     #[test]
     fn テイクを確定させると行が録音済みになる() {
         let (mut l, sid, list) = ready();
@@ -4581,7 +4581,7 @@ mod tests {
         assert_eq!(l.distribution().expect("引ける"), Some(d2));
     }
 
-    /// 未記入と空文字を分ける（`DEC-PKG-011`）。
+    /// 未記入と空文字を分ける（`DEC-SQGG0K`）。
     #[test]
     fn 未記入は_none_のまま戻る() {
         let (mut l, _sid, _) = ready();
@@ -4605,7 +4605,7 @@ mod tests {
             "録っていない行は出ない"
         );
 
-        // 確定すると、その回が採用になる（`TR-REC-21`）。
+        // 確定すると、その回が採用になる（`REQ-TZ67WK`）。
         let take_id = l.commit_take(&take(row, sid, 1)).expect("確定できる");
         l.put_oto(
             take_id,
@@ -4630,10 +4630,10 @@ mod tests {
         assert_eq!(samples[0].otos[0].0, "あ");
     }
 
-    /// 確認の状態と、値ごとの固定が往復する（`TR-ALN-30`）。
+    /// 確認の状態と、値ごとの固定が往復する（`REQ-SPXC84`）。
     ///
     /// 固定は5値それぞれに付く。 1つの真偽に畳むと、
-    /// 「オフセットだけ直した」が表せない（`INV-ALN-001`）。
+    /// 「オフセットだけ直した」が表せない（`INV-7GK2P2`）。
     #[test]
     fn 確認の状態と値ごとの固定が往復する() {
         let (mut l, sid, list) = ready();
@@ -4664,7 +4664,7 @@ mod tests {
         assert_eq!(got[0].pinned, [true, false, false, false, false]);
     }
 
-    /// 分岐不一致の印が往復し、推定し直せば下ろせる（`DEC-ALN-018`）。
+    /// 分岐不一致の印が往復し、推定し直せば下ろせる（`DEC-TBV1Q1`）。
     #[test]
     fn 分岐不一致の印が往復する() {
         let (mut l, sid, list) = ready();
@@ -4717,11 +4717,11 @@ mod tests {
         assert_eq!(got[0].take_id, new, "採用しているほう");
     }
 
-    /// 確認の進め方が往復する（`TR-ALN-25`）。
+    /// 確認の進め方が往復する（`REQ-585TAP`）。
     #[test]
     fn 確認の進め方が往復する() {
         let (mut l, _sid, _) = ready();
-        // 既定は個別確認。 そこから離れるには上限超過が要る（`INV-ALN-004`）。
+        // 既定は個別確認。 そこから離れるには上限超過が要る（`INV-PA4P17`）。
         let s = l.review_state().expect("引ける");
         assert_eq!(s.mode, "individual");
         assert!(!s.over_budget);
@@ -4738,7 +4738,7 @@ mod tests {
         assert!(s.over_budget);
     }
 
-    /// 推定を作った入力の指紋が往復する（`TR-ALN-29`）。
+    /// 推定を作った入力の指紋が往復する（`REQ-75FAYQ`）。
     #[test]
     fn 指紋が往復する() {
         let (mut l, sid, list) = ready();
@@ -4767,7 +4767,7 @@ mod tests {
         ));
     }
 
-    /// 録り直しは上書きせず、世代として積む（`TR-REC-21`）。
+    /// 録り直しは上書きせず、世代として積む（`REQ-TZ67WK`）。
     #[test]
     fn 録り直しても過去のテイクが残る() {
         let (mut l, sid, list) = ready();
@@ -4781,7 +4781,7 @@ mod tests {
         assert_ne!(first, second);
     }
 
-    /// 一度録った行も一覧に出る（`TR-REC-21`, `TR-RCL-25`）。
+    /// 一度録った行も一覧に出る（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
     ///
     /// `next_row` は未収録しか返さないので、これが無いと
     /// 録り直しの入口が存在しない。 実際に無くて困った。
@@ -4800,7 +4800,7 @@ mod tests {
         assert_eq!(r.takes.len(), 2, "過去のテイクも出る");
         assert_eq!(r.takes[0].generation, 1);
         assert_eq!(r.takes[1].generation, 2);
-        assert_eq!(r.adopted, Some(second), "採用は新しい方（TR-REC-21）");
+        assert_eq!(r.adopted, Some(second), "採用は新しい方（REQ-TZ67WK）");
 
         // 採用を戻せる。
         l.adopt_take(row, first).expect("戻せる");
@@ -4852,7 +4852,7 @@ mod tests {
         assert_eq!(ids, want);
     }
 
-    /// 採用テイクを切り替えてもカバレッジは変わらない（`TR-RCL-25`）。
+    /// 採用テイクを切り替えてもカバレッジは変わらない（`REQ-XZ0PTZ`）。
     #[test]
     fn 採用を切り替えてもカバレッジが変わらない() {
         let (mut l, sid, list) = ready();
@@ -4864,7 +4864,7 @@ mod tests {
         assert_eq!(l.covered_units().expect("引ける"), after_second);
     }
 
-    /// 収録済み単位は採用テイクを持つ行から導出する（`TR-RCL-18`）。
+    /// 収録済み単位は採用テイクを持つ行から導出する（`REQ-63528B`）。
     #[test]
     fn カバレッジは採用テイクのある行から導かれる() {
         let (mut l, sid, list) = ready();
@@ -4876,7 +4876,7 @@ mod tests {
         assert_eq!(covered, expected, "その行が生む単位だけが入る");
     }
 
-    /// 無効にしたテイクはカバレッジから外れる（`TR-REC-07`）。
+    /// 無効にしたテイクはカバレッジから外れる（`REQ-H70YXC`）。
     #[test]
     fn 無効にしたテイクは被覆に数えない() {
         let (mut l, sid, list) = ready();
@@ -4892,7 +4892,7 @@ mod tests {
         );
     }
 
-    /// 取りこぼしたテイクは確定と同じ一手で無効として載り、採用を動かさない（`TR-REC-07`）。
+    /// 取りこぼしたテイクは確定と同じ一手で無効として載り、採用を動かさない（`REQ-H70YXC`）。
     #[test]
     fn 取りこぼしたテイクは採用を動かさない() {
         let (mut l, sid, list) = ready();
@@ -4946,7 +4946,7 @@ mod tests {
         assert!(ids.contains("a") && ids.contains("b"));
     }
 
-    /// 孤児を見つけて提示する。消さない（`DEC-REC-004`）。
+    /// 孤児を見つけて提示する。消さない（`DEC-HJJJT1`）。
     #[test]
     fn 台帳に無い確定済みファイルを孤児として挙げる() {
         let (mut l, sid, list) = ready();
@@ -4960,7 +4960,7 @@ mod tests {
         assert_eq!(orphans, vec!["masters/落ちて残ったもの.wav".to_string()]);
     }
 
-    /// 次の行は未録音のうち並び順が最も早いもの（`TR-REC-18`）。
+    /// 次の行は未録音のうち並び順が最も早いもの（`REQ-VCSD03`）。
     #[test]
     fn 録るたびに次の行が進む() {
         let (mut l, sid, list) = ready();
@@ -4989,8 +4989,8 @@ mod tests {
         l.put_oto(id, "か", &o, 0.5, None, true)
             .expect("上書きできる");
 
-        // 1テイクに複数のエントリを持てる（`DEC-ALN-013`）。
-        // 単独音でも1ファイルに複数モーラが入る（`TR-RCL-03`）。
+        // 1テイクに複数のエントリを持てる（`DEC-5X407T`）。
+        // 単独音でも1ファイルに複数モーラが入る（`REQ-QX54CN`）。
         let mut o2 = o;
         o2.offset_ms = 500.0;
         l.put_oto(id, "き", &o2, 0.8, None, false)
@@ -4998,7 +4998,7 @@ mod tests {
 
         let all = l.otos_of(id).expect("引ける");
         assert_eq!(all.len(), 2, "1テイクに2つ入っている");
-        // 並びはエイリアス順で常に同じ（`TR-ALN-29`）。
+        // 並びはエイリアス順で常に同じ（`REQ-75FAYQ`）。
         assert_eq!(all[0].0, "か");
         assert_eq!(all[1].0, "き");
         assert!((all[1].1.offset_ms - 500.0).abs() < 1e-9);
@@ -5031,7 +5031,7 @@ mod tests {
         assert_eq!(before.len(), list[0].units.len());
     }
     /// 解析値を録音時に確定させ、書き出しと再開で WAV を読み直さない
-    /// （`TR-PKG-05`, `TR-PKG-42`）。
+    /// （`REQ-BZ2WHV`, `REQ-NM3H6P`）。
     #[test]
     fn 解析値が往復する() {
         let (mut l, sid, list) = ready();
@@ -5108,7 +5108,7 @@ mod tests {
         );
     }
 
-    /// 過去のバージョンの ZIP を上書きしない（`TR-PKG-44`）。
+    /// 過去のバージョンの ZIP を上書きしない（`REQ-DVG4ZR`）。
     /// 同じバージョン文字列で二度書き出しても、名前が別になる。
     #[test]
     fn 同じバージョン文字列でも書き出し先が衝突しない() {
@@ -5124,7 +5124,7 @@ mod tests {
         assert_eq!(b.archive_name, "000002-v1.0.zip");
     }
 
-    /// リリースレコードは不変（`TR-PKG-44`）。規律ではなくトリガが止める。
+    /// リリースレコードは不変（`REQ-DVG4ZR`）。規律ではなくトリガが止める。
     #[test]
     fn リリースレコードは書き換えられない() {
         let (mut l, _sid, _list) = ready();
@@ -5167,7 +5167,7 @@ mod tests {
         );
     }
 
-    /// 書き出し履歴は完成判定と直交する（`TR-PKG-33`, `TR-PKG-36`）。
+    /// 書き出し履歴は完成判定と直交する（`REQ-7Z970N`, `REQ-0NZ93M`）。
     #[test]
     fn 書き出し履歴の有無だけが手渡し状態を決める() {
         let (mut l, _sid, _list) = ready();
@@ -5206,7 +5206,7 @@ mod m5_tests {
     use crate::inventory::UnitSet;
     use crate::reclist::{generate_cvvc, generate_sequential, generate_single};
 
-    /// 既定の綴り（`TR-SYN-36`）。
+    /// 既定の綴り（`REQ-7JKQW6`）。
     fn builtin_rules() -> crate::presamp::Rules {
         crate::presamp::Rules::builtin(UnitSet::Core)
     }
@@ -5255,7 +5255,7 @@ mod m5_tests {
         }
     }
 
-    /// 音高を跨ぐ同じ綴りは衝突ではない（`TR-ALN-22`）。
+    /// 音高を跨ぐ同じ綴りは衝突ではない（`REQ-7PAXA8`）。
     ///
     /// **音高を見ずに数えていた。** 多音階は音高ごとにフォルダと `oto.ini` を
     /// 分けるので `あ` が音階の数だけ並ぶのが正常なのに、全部が衝突として
@@ -5285,9 +5285,9 @@ mod m5_tests {
         );
     }
 
-    /// 同じ音高で同じ綴りを生む行は、先に録ったほうが持つ（`DEC-RCL-016`）。
+    /// 同じ音高で同じ綴りを生む行は、先に録ったほうが持つ（`DEC-V4M7BS`）。
     ///
-    /// **入れる順で先に名乗った行に持たせていた**（`DEC-ALN-017`）。 連続音の
+    /// **入れる順で先に名乗った行に持たせていた**（`DEC-P4KK0K`）。 連続音の
     /// 第2段の行頭は語頭 CV を重ねて生む（`Core` で `- い` `- え` `- ん`）ので、
     /// 第2段の行を先に録ると、その `- い` は持ち主のいないまま捨てられていた。
     #[test]
@@ -5384,7 +5384,7 @@ mod m5_tests {
         (lo, hi)
     }
 
-    /// 試唱が引くテイクは、綴りの持ち主のテイク（`DEC-RCL-016`, `DEC-PLT-052`）。
+    /// 試唱が引くテイクは、綴りの持ち主のテイク（`DEC-V4M7BS`, `DEC-A8ZMX9`）。
     ///
     /// **並びが前の行のテイクを引いていた。** 先に録ったのが並びの後ろの行（詰め直した行を
     /// 先に録ったときなど）だと、5値は持ち主の行にしか無いので、引いた先に何も無くて
@@ -5444,7 +5444,7 @@ mod m5_tests {
         assert_eq!(m.tones, l.recording_tones().expect("引ける"));
     }
 
-    /// 連続音の行が生むのは仮名ではなくエイリアス（`TR-PKG-22`）。
+    /// 連続音の行が生むのは仮名ではなくエイリアス（`REQ-ZR7EKJ`）。
     #[test]
     fn 連続音の台帳はエイリアスで被覆を持つ() {
         let mut l = Ledger::open_in_memory().expect("開ける");
@@ -5492,7 +5492,7 @@ mod m5_tests {
         .expect("書き込める");
     }
 
-    /// 音高ごとに独立した行集合を持つ（`TR-RCL-26`）。
+    /// 音高ごとに独立した行集合を持つ（`REQ-M5YW6F`）。
     #[test]
     fn 多音階は音高ごとに行を持つ() {
         let mut l = Ledger::open_in_memory().expect("開ける");
@@ -5523,7 +5523,7 @@ mod m5_tests {
         assert!(!by_cell.contains_key(&at(62)));
     }
 
-    /// 見出しの被覆は、設定した音高のすべてで録れた単位だけ（`TR-RCL-26`）。
+    /// 見出しの被覆は、設定した音高のすべてで録れた単位だけ（`REQ-M5YW6F`）。
     ///
     /// **音高を跨いだ和集合で数えていた。** 1音高だけ録り終えると
     /// 見出しも環も満ち、完成の判定まで進んでいた。
@@ -5564,7 +5564,7 @@ mod m5_tests {
         assert_eq!(covered, want);
     }
 
-    /// 不足は全件返す（`TR-PKG-23`）。件数だけにしない。
+    /// 不足は全件返す（`REQ-D0H2D5`）。件数だけにしない。
     #[test]
     fn 不足エイリアスは全件返る() {
         let mut l = Ledger::open_in_memory().expect("開ける");
@@ -5576,7 +5576,7 @@ mod m5_tests {
         assert_eq!(missing.len(), 2, "何も録っていないので全部足りない");
     }
 
-    /// 境界を保存して読み戻せる（`TR-ALN-34`）。
+    /// 境界を保存して読み戻せる（`REQ-B7E6YV`）。
     #[test]
     fn 境界を保存して読み戻せる() {
         let mut l = Ledger::open_in_memory().expect("開ける");
@@ -5619,7 +5619,7 @@ mod m5_tests {
         );
     }
 
-    /// 欠落の3つの数を保存し、位置は別の表から読み戻せる（`TR-REC-07`）。
+    /// 欠落の3つの数を保存し、位置は別の表から読み戻せる（`REQ-H70YXC`）。
     #[test]
     fn 欠落の数と位置を保存して読み戻せる() {
         let mut l = Ledger::open_in_memory().expect("開ける");

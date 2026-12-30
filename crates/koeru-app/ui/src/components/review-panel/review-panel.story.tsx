@@ -40,7 +40,7 @@ export const 上限の中: Story = {
   beforeEach: () => summary(),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("2 分"));
-    // 超えていないうちは切り替えを出さない（`INV-ALN-004`）。
+    // 超えていないうちは切り替えを出さない（`INV-PA4P17`）。
     await expect(canvasElement.textContent).not.toContain("まとめて確認する");
   },
 };
@@ -70,7 +70,7 @@ export const 直せない違反がある: Story = {
 export const 確認が済んだ: Story = {
   beforeEach: () => summary({ pending: 0, estimated_seconds: 0, may_export: true }),
   play: async ({ canvasElement }) => {
-    // 済んでいれば書き出せる（`INV-ALN-003` の裏）。
+    // 済んでいれば書き出せる（`INV-4Q5G7H` の裏）。
     await waitFor(async () => {
       const button = [...canvasElement.querySelectorAll("button")].find((b) =>
         b.textContent?.includes("書き出す"),
@@ -96,7 +96,7 @@ export const 発声が見つからなかった行がある: Story = {
   beforeEach: () => summary({ pending: 0, estimated_seconds: 0, missing: 2 }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("録り直すまで書き出せません"));
-    // キューは空でも書き出させない（`INV-ALN-003` の趣旨）。
+    // キューは空でも書き出させない（`INV-4Q5G7H` の趣旨）。
     const button = [...canvasElement.querySelectorAll("button")].find((b) =>
       b.textContent?.includes("書き出す"),
     );
@@ -124,7 +124,7 @@ export const 録り直しを待っている音がある: Story = {
 export const 文字コードを選べる: Story = {
   beforeEach: () => summary({ pending: 0, estimated_seconds: 0, may_export: true }),
   play: async ({ canvasElement }) => {
-    // 固定にすると、CP932 で表せない名前が1つあるだけで書き出せなくなる（`TR-ALN-21`）。
+    // 固定にすると、CP932 で表せない名前が1つあるだけで書き出せなくなる（`REQ-6H4HS6`）。
     const chips = await waitFor(() => {
       const found = [...canvasElement.querySelectorAll("button")].filter(
         (b) => b.textContent === "Shift-JIS" || b.textContent === "UTF-8",

@@ -1,9 +1,9 @@
-// KOERU から Kaldi を呼ぶための C 境界（TR-PLT-06）。
+// KOERU から Kaldi を呼ぶための C 境界（REQ-FR68RC）。
 //
 // **ここが Kaldi の C++ と Rust の唯一の接点。** C++ の例外はここで止め、
 // 種別コードに畳んで返す（Rust 側へ例外を投げると未定義動作になる）。
 //
-// 特徴パイプラインは EVID-ALN-001 の実測どおり:
+// 特徴パイプラインは EVID-Q7BSV7 の実測どおり:
 //   MFCC(13) → CMVN → splice(±3)=91 → LDA+MLLT(40x91) → 40
 //
 // **`meta.json` の `uses_splices` / `uses_deltas` はこのモデルの実態を表していない。**
@@ -30,14 +30,14 @@
 
 namespace {
 
-// モデルの想定サンプリング周波数（EVID-ALN-001。meta.json の `sample_frequency`）。
+// モデルの想定サンプリング周波数（EVID-Q7BSV7。meta.json の `sample_frequency`）。
 constexpr float kSampleRateHz = 16000.0f;
 
 // splice の文脈幅（meta.json の `splice_left_context` / `splice_right_context`）。
 constexpr int kSpliceLeft = 3;
 constexpr int kSpliceRight = 3;
 
-// フレーム進み幅（ミリ秒）。**TR-ALN-06 の 2ms はサブフレーム補間で作る。**
+// フレーム進み幅（ミリ秒）。**REQ-3VP426 の 2ms はサブフレーム補間で作る。**
 constexpr float kFrameShiftMs = 10.0f;
 
 // 無音の音素番号（phones.txt の `sil`）。**`<eps>` が 0、`sil` が 1、`spn` が 2。**
@@ -52,7 +52,7 @@ inline float LogAdd(float a, float b) {
   return hi + std::log1p(std::exp(lo - hi));
 }
 
-// MFCC の設定（EVID-ALN-001 の meta.json より。**値を勝手に変えない**——
+// MFCC の設定（EVID-Q7BSV7 の meta.json より。**値を勝手に変えない**——
 // 学習時と違う設定で特徴を作ると、モデルが別物を見ることになる）。
 kaldi::MfccOptions MakeMfccOptions() {
   kaldi::MfccOptions o;
@@ -61,7 +61,7 @@ kaldi::MfccOptions MakeMfccOptions() {
   o.frame_opts.frame_length_ms = 25.0f;
   o.frame_opts.snip_edges = false;
   // **dither を切る。** meta.json は `dither: 1` だが、dither は各フレームへ
-  // 乱数の雑音を足す処理で、**TR-ALN-29 の「ビット単位で同一」と両立しない。**
+  // 乱数の雑音を足す処理で、**REQ-75FAYQ の「ビット単位で同一」と両立しない。**
   // 学習時の設定と1つずれるが、dither はモデルの選択ではなく数値安定のための
   // 措置（log(0) を避ける）で、Kaldi 自身がメル帯域のエネルギーに
   // `ApplyFloor(epsilon)` を掛けているので、切っても 0 の log は踏まない。
@@ -291,10 +291,10 @@ void Emissions(const kaldi::AmDiagGmm& am, const std::vector<Node>& nodes,
   }
 }
 
-// 1パス目の経路から fMLLR 行列を推定する（EVID-ALN-001 の2パス構成）。
+// 1パス目の経路から fMLLR 行列を推定する（EVID-Q7BSV7 の2パス構成）。
 //
 // **話者はテイクの発声者1人。** 1プロジェクト＝1話者なので、
-// このテイクの中だけで推定する（TR-ALN-12 の集団統計とは別の話）。
+// このテイクの中だけで推定する（REQ-V4H976 の集団統計とは別の話）。
 //
 // 推定できなければ false（そのときは1パス目の結果をそのまま使う）。
 bool EstimateFmllr(const kaldi::AmDiagGmm& am, const kaldi::TransitionModel& tm,
@@ -420,7 +420,7 @@ int koeru_kaldi_align(KoeruKaldi* h, const float* samples, int n_samples,
     const int32 T = feats.NumRows();
     *n_frames = T;
 
-    // 2) 音素列の前後に `sil` を足す（TR-ALN-09 の (a)(b)）。
+    // 2) 音素列の前後に `sil` を足す（REQ-5T4R8Q の (a)(b)）。
     //    **前後の無音の長さは自由。** 自己ループで何フレームでも伸ばせる。
     std::vector<int32> phones;
     phones.reserve(n_phones + 2);
@@ -433,7 +433,7 @@ int koeru_kaldi_align(KoeruKaldi* h, const float* samples, int n_samples,
 
     // **1パス目は話者非依存モデル（`final.alimdl`）を使う。**
     // `final.mdl` は SAT で、fMLLR を掛けた特徴を前提にしている。素の特徴に当てると
-    // 尤度が歪む（EVID-ALN-001 の2パス構成）。**2パス目は 4) で回す。**
+    // 尤度が歪む（EVID-Q7BSV7 の2パス構成）。**2パス目は 4) で回す。**
     std::vector<Node> nodes;
     if (!BuildGraph(h->ali_trans, h->ctx_dep, phones, &nodes)) return KOERU_ERR_MODEL;
     if (T < static_cast<int32>(nodes.size())) {
@@ -449,7 +449,7 @@ int koeru_kaldi_align(KoeruKaldi* h, const float* samples, int n_samples,
     if (best == -std::numeric_limits<float>::infinity()) return KOERU_ERR_TOO_SHORT;
 
     // 4) fMLLR を推定して、2パス目を SAT モデル（`final.mdl`）で回す
-    //    （EVID-ALN-001 の2パス構成）。**推定が進まなければ1パス目のまま。**
+    //    （EVID-Q7BSV7 の2パス構成）。**推定が進まなければ1パス目のまま。**
     kaldi::Matrix<float> xform;
     if (EstimateFmllr(h->ali_gmm, h->ali_trans, nodes, path, feats, &xform)) {
       kaldi::Matrix<float> adapted(feats.NumRows(), feats.NumCols());
@@ -482,7 +482,7 @@ int koeru_kaldi_align(KoeruKaldi* h, const float* samples, int n_samples,
     if (log_likelihood != nullptr) *log_likelihood = best;
 
     // 6) 音素の境目をミリ秒で出す。**フレームの先頭を境界にする。**
-    //    サブフレーム補間（TR-ALN-06）は Rust 側が事後確率から行う。
+    //    サブフレーム補間（REQ-3VP426）は Rust 側が事後確率から行う。
     const int32 slots = static_cast<int32>(phones.size());
     for (int32 s = 0; s <= slots; ++s) boundaries_ms[s] = -1.0f;
     boundaries_ms[0] = 0.0f;
@@ -498,7 +498,7 @@ int koeru_kaldi_align(KoeruKaldi* h, const float* samples, int n_samples,
     }
     boundaries_ms[slots] = static_cast<float>(T) * kFrameShiftMs;
 
-    // 7) 事後確率（TR-ALN-03）。**前向き後ろ向きで、音素ごとに畳む。**
+    // 7) 事後確率（REQ-20TXB2）。**前向き後ろ向きで、音素ごとに畳む。**
     //    **採ったパスのグラフと出力尤度で計算する**（2パス目が通れば SAT 側）。
     constexpr float kNegInf = -std::numeric_limits<float>::infinity();
     // **2パス目が通っていれば `nodes` は SAT 側へ差し替わっている。**

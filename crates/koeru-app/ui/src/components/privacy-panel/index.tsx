@@ -6,7 +6,7 @@ import type { ConsentState, ConsentSubject, PrivacySettings } from "~/lib/ipc";
 
 type PrivacyPanelProps = {
   settings: PrivacySettings;
-  /** 本人が1つのスイッチを切り替えた。 もう片方は動かさない（`TR-PKG-57`）。 */
+  /** 本人が1つのスイッチを切り替えた。 もう片方は動かさない（`REQ-5FHFXS`）。 */
   onChoose: (subject: ConsentSubject, granted: boolean) => void;
   /** 保存できなかったとき、本人に見せる文。 無ければ `null`。 */
   problem: string | null;
@@ -34,10 +34,10 @@ const sentAt = (iso: string | null): ReactNode => {
 };
 
 /**
- * 設定のプライバシーのタブ（`TR-PKG-54`）。
+ * 設定のプライバシーのタブ（`REQ-3QBQDJ`）。
  *
  * 利用状況とクラッシュ報告は別の同意の単位で、どちらも既定はオフ
- * （`TR-PKG-57`）。 1つずつ切り替える。
+ * （`REQ-5FHFXS`）。 1つずつ切り替える。
  *
  * 保存の失敗は、常設の `status` へ入れる。 失敗したときだけ挿し込むと、
  * 支援技術が変化として拾えず読まれない。

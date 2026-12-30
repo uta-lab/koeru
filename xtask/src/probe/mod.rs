@@ -1,4 +1,4 @@
-//! 試験を走らせて件数を数えるもの（`DEC-PLT-039`）。
+//! 試験を走らせて件数を数えるもの（`DEC-60V7MK`）。
 //!
 //! [`model`] が Probe の定義・実行環境・実行結果の型（`ProbeDefinition` /
 //! `ExecutionContext` / `Receipt`）を持ち、[`receipt`] が cargo と bun の

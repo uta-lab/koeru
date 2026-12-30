@@ -12,10 +12,10 @@ type SongTargetProps = {
 };
 
 /**
- * 歌いたいところを目標にする（`TR-RCL-12`, `TR-RCL-16`）。
+ * 歌いたいところを目標にする（`REQ-HY9FJS`, `REQ-3C7JZY`）。
  *
  * 選んだ拍を歌えるようにする行を、その場で組み直して台帳へ足す
- * （`DEC-RCL-011`）。既にある行は消さない——録ったものが消える。
+ * （`DEC-1PBZ93`）。既にある行は消さない——録ったものが消える。
  */
 export const SongTarget = ({ voiceId, songId, title }: SongTargetProps) => {
   const queryClient = useQueryClient();

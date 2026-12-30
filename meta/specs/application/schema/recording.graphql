@@ -4,14 +4,14 @@
 # ## 読み
 
 extend type Query {
-  "テイクの見えている範囲の波形（`TR-PLT-04`）。 読む量は画素数で決まり、範囲の広さに比例しない。"
+  "テイクの見えている範囲の波形（`REQ-BV92MN`）。 読む量は画素数で決まり、範囲の広さに比例しない。"
   waveformWindow(input: WaveformWindowInput!): WaveformWindowResult!
-  "テイクの見えている範囲のスペクトログラム（`TR-PLT-04`）。 素材全体を先に計算しない。"
+  "テイクの見えている範囲のスペクトログラム（`REQ-BV92MN`）。 素材全体を先に計算しない。"
   spectrogramWindow(input: SpectrogramWindowInput!): SpectrogramWindowResult!
 }
 
 type RecordingFacet {
-  "サブバンクの枠。 並びが録る順の既定（`TR-RCL-28`）。 0 個もありうる。"
+  "サブバンクの枠。 並びが録る順の既定（`REQ-TWR4K4`）。 0 個もありうる。"
   subbanks: [Subbank!]!
   "声色ごとに枠を束ねたもの。 並びは、その声色の枠が最初に現れた順。"
   voiceColors: [VoiceColor!]!
@@ -22,25 +22,25 @@ type RecordingFacet {
   row(id: RowId!): RecordingRow
   "この版に無ければ null。"
   take(id: TakeId!): Take
-  "残りの見積もり（`TR-RCL-09`, `DEC-RCL-013`）。"
+  "残りの見積もり（`REQ-859NB4`, `DEC-7GMPAZ`）。"
   remaining: RemainingWork!
-  "音高ごとの消化率（`TR-RCL-26`）。"
-  byTone: [ToneProgress!]! @deprecated(reason: "声色の違う枠が同じ音高を持てる（`DEC-RCL-018`）。 `subbanks` の `progress` を読む")
-  "この音源で使うと選んだマイク（`TR-REC-03`）。 一度も選んでいなければ null。"
+  "音高ごとの消化率（`REQ-M5YW6F`）。"
+  byTone: [ToneProgress!]! @deprecated(reason: "声色の違う枠が同じ音高を持てる（`DEC-SN979J`）。 `subbanks` の `progress` を読む")
+  "この音源で使うと選んだマイク（`REQ-4GQKKD`）。 一度も選んでいなければ null。"
   chosenDevice: DeviceId
   "開いている入力。 開いていなければ null。"
   input: InputLease
   "いま録っている1回。 録っていなければ null。"
   activeCapture: Capture
-  "残量の見積もり（`TR-REC-41`）。"
+  "残量の見積もり（`REQ-GF2NTS`）。"
   space: SpaceEstimate!
-  "次のフレーズへ進むまでの長さ（`TR-REC-20`）。"
+  "次のフレーズへ進むまでの長さ（`REQ-9CQ937`）。"
   autoAdvanceMs: Float!
 }
 
 """
-サブバンクの枠（`DEC-RCL-018`）。 声色・方式・収録音階の組は、音源の中で重複しない
-（`TR-RCL-28`）。 識別子は付け替えても変わらない。
+サブバンクの枠（`DEC-SN979J`）。 声色・方式・収録音階の組は、音源の中で重複しない
+（`REQ-TWR4K4`）。 識別子は付け替えても変わらない。
 """
 type Subbank {
   id: SubbankId!
@@ -49,19 +49,19 @@ type Subbank {
   method: RecordingMethod!
   "作ったときの方式プリセット。 古い project は持たない。"
   preset: MethodPresetId
-  "収録音階（`TR-RCL-06`）。"
+  "収録音階（`REQ-4RW96S`）。"
   tone: Tone!
-  "担当音域（`TR-RCL-31`）。"
+  "担当音域（`REQ-9TS7B7`）。"
   toneRange: ToneRange!
   progress: SubbankProgress!
-  "確定したテイクがあれば true。 方式を変えられない（`TR-RCL-30`）。"
+  "確定したテイクがあれば true。 方式を変えられない（`REQ-8HS7D5`）。"
   hasTakes: Boolean!
 }
 
 type ToneRange {
   low: Tone!
   high: Tone!
-  "本人が直した範囲なら true。 false なら floor 割り当ての既定（`TR-RCL-06`）。"
+  "本人が直した範囲なら true。 false なら floor 割り当ての既定（`REQ-4RW96S`）。"
   edited: Boolean!
 }
 
@@ -69,11 +69,11 @@ type SubbankProgress {
   "採用テイクのある行。"
   recordedRows: Int!
   rows: Int!
-  "固定の見積もり（`DEC-RCL-013`）。"
+  "固定の見積もり（`DEC-7GMPAZ`）。"
   remainingSeconds: Int!
 }
 
-"声色（`DEC-RCL-018`）。 同じ綴りの声色を持つ枠の束。 識別子を持たない。"
+"声色（`DEC-SN979J`）。 同じ綴りの声色を持つ枠の束。 識別子を持たない。"
 type VoiceColor {
   "null は声色なし。"
   name: String
@@ -81,7 +81,7 @@ type VoiceColor {
   subbanks: [Subbank!]!
 }
 
-"録る順（`TR-SYN-19`）。 どちらの順でいるかを常に表示する。"
+"録る順（`REQ-H7KYYF`）。 どちらの順でいるかを常に表示する。"
 type RecordingOrder {
   mode: RecordingOrderMode!
   "次に録る順。 収録済みの行は入らない。 `subbank` を指すと、その枠の行だけで、並べ方は変えない。"
@@ -106,14 +106,14 @@ type RecordingRow {
   "読み上げる文字列。 識別子ではない。"
   prompt: String!
   state: RowState!
-  "この行から取れる音の数。 被覆は行ではなくこれで数える（`TR-RCL-19`）。"
+  "この行から取れる音の数。 被覆は行ではなくこれで数える（`REQ-TX88WX`）。"
   unitCount: Int!
-  "モーラ数と難読音の数（`TR-RCL-07`）。 重みを合成したスコアは返さない。"
+  "モーラ数と難読音の数（`REQ-ZG1CWD`）。 重みを合成したスコアは返さない。"
   moraCount: Int!
   hardMoraCount: Int!
   "この行を読むと録れる対象。"
   targets: [RecordingTarget!]!
-  "世代順。 採用していないものも含む（`TR-REC-21`）。 窓で読む。"
+  "世代順。 採用していないものも含む（`REQ-TZ67WK`）。 窓で読む。"
   takes(window: WindowInput!): TakePage!
   "採用しているテイク。 まだ無ければ null。"
   adoptedTake: TakeId
@@ -127,7 +127,7 @@ enum RowState {
 }
 
 """
-録る対象（`DEC-RCL-017`）。 identity は音高・方式の上の役割・音素の文脈の組で、
+録る対象（`DEC-TCD2G5`）。 identity は音高・方式の上の役割・音素の文脈の組で、
 `renderedAlias` はそれを作成時の規則で描いた表現。
 """
 type RecordingTarget {
@@ -175,40 +175,40 @@ type Take {
   row: RowId!
   "何本目か。 1 から。"
   generation: Int!
-  "録った時刻（`DEC-RCL-015`）。 事実だけで、間隔を集計しない。"
+  "録った時刻（`DEC-7RA3B1`）。 事実だけで、間隔を集計しない。"
   recordedAt: DateTime!
   durationMs: Float!
   validity: TakeValidity!
   capture: CaptureReport!
   "派生物の状態。 テイクの確定とは別に進む。"
   analysis: AnalysisState!
-  "このテイクから作ったエントリ（`TR-ALN-33`）。"
+  "このテイクから作ったエントリ（`REQ-N1HMCP`）。"
   entries: [SettingEntry!]!
   "本人が付けた名前。 付けていなければ null で、画面は既定の表示（何本目か）を出す。 鍵にしない。"
   label: String
   """
   確定のあとの解析が出した音高の記録。 解析がまだ置いていない（保留・失敗・取消）あいだは null。
-  録っている途中には流さない（`DEC-PLT-036`）。
+  録っている途中には流さない（`DEC-RM0QCP`）。
   """
   pitch: PitchTrack
 }
 
 enum TakeValidity {
   VALID
-  "取りこぼしで自動的に無効にした（`TR-REC-07`）。 同じ行がもう一度出てくる。"
+  "取りこぼしで自動的に無効にした（`REQ-H70YXC`）。 同じ行がもう一度出てくる。"
   INVALIDATED_BY_DROPOUT
 }
 
 type CaptureReport {
-  "押した瞬間より前から遡れた長さ（`TR-REC-19`）。"
+  "押した瞬間より前から遡れた長さ（`REQ-GDEXJ3`）。"
   prerollMs: Float!
-  "取りこぼしの回数（`TR-REC-07`）。"
+  "取りこぼしの回数（`REQ-H70YXC`）。"
   discontinuities: Int!
   "サンプルピーク（dBFS）。 無音なら null。"
   peakDbfs: Float
-  "フルスケールに達した回数（`TR-REC-16`）。"
+  "フルスケールに達した回数（`REQ-XBTGR5`）。"
   clippedRuns: Int!
-  "前後の無音（`TR-REC-38`）。 足りなくてもテイクは有効。"
+  "前後の無音（`REQ-KME3K6`）。 足りなくてもテイクは有効。"
   leadingMarginMs: Float!
   trailingMarginMs: Float!
   hasRequiredMargins: Boolean!
@@ -223,7 +223,7 @@ union AnalysisState =
 type AnalysisReady {
   "境界の確信度。"
   confidence: Float!
-  "推定したあとでモデルが変わった（`TR-ALN-29`）。"
+  "推定したあとでモデルが変わった（`REQ-75FAYQ`）。"
   staleModel: Boolean!
 }
 
@@ -257,7 +257,7 @@ type Capture {
 }
 
 type RemainingWork {
-  "固定の見積もり。 実測では書き換えない（`DEC-RCL-013`）。"
+  "固定の見積もり。 実測では書き換えない（`DEC-7GMPAZ`）。"
   seconds: Int!
   "数え上げなので正確。 多音階では音高の本数を掛けた数。"
   rows: Int!
@@ -324,23 +324,23 @@ type SpectrogramWindow {
 # ## 意図
 
 extend type Mutation {
-  "行を指して録り始める。 行を省くと、録る順の先頭。 録った行なら世代を1つ足す（`TR-REC-21`）。"
+  "行を指して録り始める。 行を省くと、録る順の先頭。 録った行なら世代を1つ足す（`REQ-TZ67WK`）。"
   startTake(input: StartTakeInput!): StartTakePayload!
-  "録り終えてテイクを確定する。 解析が保留でも失敗でも、確定は確定（`DEC-PLT-038`）。"
+  "録り終えてテイクを確定する。 解析が保留でも失敗でも、確定は確定（`DEC-F4THVT`）。"
   finishTake(input: FinishTakeInput!): FinishTakePayload!
-  "録る順を切り替える（`TR-SYN-19`）。 可逆。"
+  "録る順を切り替える（`REQ-H7KYYF`）。 可逆。"
   chooseRecordingOrder(input: ChooseRecordingOrderInput!): ChooseRecordingOrderPayload!
-  "採用するテイクを切り替える（`TR-RCL-25`）。 被覆は変わらない。"
+  "採用するテイクを切り替える（`REQ-XZ0PTZ`）。 被覆は変わらない。"
   adoptTake(input: AdoptTakeInput!): AdoptTakePayload!
-  "サブバンクの枠を足す（`TR-RCL-28`）。 作ったあとでも足せ、足した枠は未収録から始まる。"
+  "サブバンクの枠を足す（`REQ-TWR4K4`）。 作ったあとでも足せ、足した枠は未収録から始まる。"
   addSubbank(input: AddSubbankInput!): AddSubbankPayload!
-  "枠の声色・収録音階・方式を付け替える（`TR-RCL-30`）。 録ってある枠の方式は変えられない。"
+  "枠の声色・収録音階・方式を付け替える（`REQ-8HS7D5`）。 録ってある枠の方式は変えられない。"
   reviseSubbank(input: ReviseSubbankInput!): ReviseSubbankPayload!
-  "枠を並べ替える。 並びが録る順の既定になる（`TR-RCL-28`）。"
+  "枠を並べ替える。 並びが録る順の既定になる（`REQ-TWR4K4`）。"
   reorderSubbanks(input: ReorderSubbanksInput!): ReorderSubbanksPayload!
-  "枠の担当音域を直す。 範囲を省くと既定へ戻す（`TR-RCL-31`）。"
+  "枠の担当音域を直す。 範囲を省くと既定へ戻す（`REQ-9TS7B7`）。"
   setSubbankToneRange(input: SetSubbankToneRangeInput!): SetSubbankToneRangePayload!
-  "枠を消す。 その枠のテイクも消える（`TR-RCL-29`）。 ほかの枠は変わらない。"
+  "枠を消す。 その枠のテイクも消える（`REQ-H6WX9Q`）。 ほかの枠は変わらない。"
   removeSubbank(input: RemoveSubbankInput!): RemoveSubbankPayload!
 }
 
@@ -445,7 +445,7 @@ type TakeAdopted {
   row: RecordingRow!
 }
 
-# ### サブバンクの枠（`DEC-RCL-018`）
+# ### サブバンクの枠（`DEC-SN979J`）
 
 """
 同じ声色・方式・収録音階の枠が、もうある。 声色は綴りが同じなら同じ声色として比べる。
@@ -499,9 +499,9 @@ input ReviseSubbankInput {
   subbank: SubbankId!
   voiceColor: String
   clearVoiceColor: Boolean
-  "収録音階（MIDI）。 付け替えても音声は変えない（`TR-RCL-30`）。"
+  "収録音階（MIDI）。 付け替えても音声は変えない（`REQ-8HS7D5`）。"
   tone: Int
-  "録ってある枠では断る（`TR-RCL-30`）。"
+  "録ってある枠では断る（`REQ-8HS7D5`）。"
   preset: MethodPresetId
 }
 
@@ -589,7 +589,7 @@ type SubbankToneRangeSet {
 }
 
 """
-録ってある枠を消すと、テイクも消える（`TR-RCL-29`）。 画面は消えるテイクの数を示して
+録ってある枠を消すと、テイクも消える（`REQ-H6WX9Q`）。 画面は消えるテイクの数を示して
 確認を取り、その数を `acknowledgedTakes` に入れる。 数が今の版と違えば `RevisionConflict`。
 """
 input RemoveSubbankInput {
@@ -630,7 +630,7 @@ type SubbankRemoved {
 
 """
 テイクの音高の記録（F0）。 周波数表（`.frq`）と同じ系列で、テイクの先頭から末尾までを
-等間隔の格子で覆う（`TR-PKG-05`, `DEC-SYN-008`）。 `hz` の `i` 番目は、テイクの先頭から
+等間隔の格子で覆う（`REQ-BZ2WHV`, `DEC-5RXFBS`）。 `hz` の `i` 番目は、テイクの先頭から
 `hop` × `i` 標本の位置の音高。
 """
 type PitchTrack {
@@ -668,7 +668,7 @@ type TakeRenamed {
   take: Take!
 }
 
-# ### ガイドのテンポ（`TR-REC-23`, `DEC-REC-012`）
+# ### ガイドのテンポ（`REQ-XED0WY`, `DEC-0XVAY6`）
 
 extend type RecordingFacet {
   "ガイドのテンポ。 音源に1つ。 変えていなければ既定。"
@@ -677,7 +677,7 @@ extend type RecordingFacet {
 
 """
 ガイドのテンポ。 1モーラ＝1拍。 範囲と刻みも返すので、画面は数を写さずに上げ下げを決める
-（`DEC-REC-012`）。
+（`DEC-0XVAY6`）。
 """
 type GuideTempo {
   "1分あたりの拍の数。"
@@ -689,14 +689,14 @@ type GuideTempo {
   maxBpm: Int!
   "上げ下げの刻み。 `minBpm` から数えて、この倍数だけが選べる。"
   stepBpm: Int!
-  "発声を始めるまでの助走（ミリ秒、`TR-REC-23`）。 テンポでは変わらず、入る拍の数が変わる。"
+  "発声を始めるまでの助走（ミリ秒、`REQ-XED0WY`）。 テンポでは変わらず、入る拍の数が変わる。"
   leadInMs: Float!
 }
 
 extend type Mutation {
   """
   ガイドのテンポを変える。 録ったテイクは変えない。 開いている収録の区間は切って始め直し、
-  テイクはどのテンポで録ったかを区間の記録で持つ（`TR-REC-30`）。
+  テイクはどのテンポで録ったかを区間の記録で持つ（`REQ-RJ3JMN`）。
   """
   setGuideTempo(input: SetGuideTempoInput!): SetGuideTempoPayload!
 }

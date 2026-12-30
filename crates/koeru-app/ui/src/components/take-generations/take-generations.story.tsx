@@ -55,8 +55,8 @@ type Story = StoryObj<typeof meta>;
 export const 三回録った: Story = {
   play: async ({ canvasElement }) => {
     /*
-     * 行 ID を読み上げに入れない（`Q-REC-003`、`TR-REC-18`）。
-     * 切り替えても被覆が変わらないことを、その場に書く（`TR-RCL-25`）。
+     * 行 ID を読み上げに入れない（`Q-GF7EWF`、`REQ-VCSD03`）。
+     * 切り替えても被覆が変わらないことを、その場に書く（`REQ-XZ0PTZ`）。
      */
     await expect(canvasElement.textContent).toContain("取れる音は変わりません");
     const labels = [...canvasElement.querySelectorAll("[aria-label]")].map((e) =>

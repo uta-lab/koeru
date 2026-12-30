@@ -8,7 +8,7 @@ use crate::knowledge::{fsl_sites_view, id_index, is_renumbered, load_view, with_
 use crate::repo::{RENAMES_PATH, is_meta_record};
 
 const HEADING: &str = "[[requirement]]";
-/// 部品台帳の側から導けるので落とす（`DEC-PLT-058`）。
+/// 部品台帳の側から導けるので落とす（`DEC-GR0QPN`）。
 const DROPPED: &str = "needs_component";
 
 pub(super) fn split(tree: &Tree) -> Step {

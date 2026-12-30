@@ -1,4 +1,4 @@
-# 綴りを突き合わせた OpenUtau（`DEC-SYN-010` の層B）。
+# 綴りを突き合わせた OpenUtau（`DEC-34S7W5` の層B）。
 #
 # # チャンネルは OpenUtau の区分に合わせる
 #
@@ -16,7 +16,7 @@
 # # 版と指紋の両方を固定する
 #
 # 片方だけだと、同じ札のまま中身を差し替えられる。 `fslc` と同じ運用
-# （`DEC-PLT-033`）——版は Renovate が上げ、指紋は `nix-hash-fix` ワークフローが
+# （`DEC-EPMMM5`）——版は Renovate が上げ、指紋は `nix-hash-fix` ワークフローが
 # 上流の digest から当てる（`.github/scripts/update-hashes.sh`）。
 #
 # 配布物の名前は上流が版をまたいで変える。 チャンネル間で揃う保証も無いので、

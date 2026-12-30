@@ -17,10 +17,10 @@ KOERU は回復が必要な失敗を多く抱えるアプリケーションで�
 
 ## エラー型の設計
 
-分類・code・確定の状態・次の手の決め方は `DEC-PLT-038` が持つ。ここにあるのは、それを Rust で書くときの手順だけ。
+分類・code・確定の状態・次の手の決め方は `DEC-F4THVT` が持つ。ここにあるのは、それを Rust で書くときの手順だけ。
 
 - 語彙（`Class` / `Outcome` / `Action` と trait `Failure`）は葉の crate `koeru-failure`。エラー型はそれぞれ `impl koeru_failure::Failure` を持ち、変種ごとに `code()` と `class()` を返す。入出力の失敗は `koeru_failure::io_class` で分ける
-- 境界は `koeru-app` の `AppError`。下の層は `AppError::from_failure`（`?` で畳めるものは `From`）、境界で初めて分かる失敗は `AppError::new(code, class, 文言)`。確定したあとで起きた失敗は `with_outcome(Outcome::Committed)` で上書きする。**移行中の形**で、GraphQL の payload（`DEC-PLT-035`）に置き換わる
+- 境界は `koeru-app` の `AppError`。下の層は `AppError::from_failure`（`?` で畳めるものは `From`）、境界で初めて分かる失敗は `AppError::new(code, class, 文言)`。確定したあとで起きた失敗は `with_outcome(Outcome::Committed)` で上書きする。**移行中の形**で、GraphQL の payload（`DEC-NWRM7M`）に置き換わる
 - 画面へ渡す失敗は、直列化のときに1回だけ記録される。 画面へ渡さずにその場で縮退するときは、持ち主が `koeru_failure::record_failure` か `AppError::record` を呼ぶ
 - 文言に値を差し込まないこと、code が型をまたいで一意なこと、`instrument` に `err` が無いことは `crates/koeru-app/tests/failures.rs` と `offline.rs` が source を読んで見る
 
@@ -47,7 +47,7 @@ KOERU は回復が必要な失敗を多く抱えるアプリケーションで�
 
 ### 守ること
 
-- `#[tracing::instrument(err)]` を使わない。 `Display` を段ごとに重ねて記録し、表示文に入った値まで載る。失敗は結果を決める持ち主が、code・分類・確定の状態・段だけを型つきの event で1回出す（`DEC-PLT-038`）。
+- `#[tracing::instrument(err)]` を使わない。 `Display` を段ごとに重ねて記録し、表示文に入った値まで載る。失敗は結果を決める持ち主が、code・分類・確定の状態・段だけを型つきの event で1回出す（`DEC-F4THVT`）。
 - `println!` / `eprintln!` / `dbg!` は禁止（lint で deny）。 出力は `tracing` に統一する。
 - span は工程の単位で切る。 録音1テイク、アライメント1件、書き出し1回。利用者から見た「操作」と一致させる。
 - `instrument` に載せるフィールドを選ぶ。 既定では引数が全部記録されるので、パスや歌詞を含む引数は `skip` する。
@@ -111,7 +111,7 @@ let frames = raw_frames as usize;
 
 ## Tauri のコマンド
 
-新しい操作は tauri-specta に足さない（`DEC-PLT-035`）。ここは残っているコマンドを直すときの話。
+新しい操作は tauri-specta に足さない（`DEC-NWRM7M`）。ここは残っているコマンドを直すときの話。
 
 ### 待つものは `#[tauri::command(async)]` にする
 
@@ -160,7 +160,7 @@ await 点が無いので、その問題が起きない。
 
 ## 依存を追加するとき
 
-**`koeru-model` は依存を許可リストで持つ。** 並べていない crate を足すと `crates/koeru-model/tests/purity.rs` が落ちる。M6 では同じ規則を WASM から呼ぶ（`DEC-PLT-034`）ので、入出力・SQLite・外部形式の読み書き・時計は外側の crate が持つ。本体のコードで `std::fs` / `std::io` / `std::time` などに触っても落ちる（試験の module は時間を測ってよい）。
+**`koeru-model` は依存を許可リストで持つ。** 並べていない crate を足すと `crates/koeru-model/tests/purity.rs` が落ちる。M6 では同じ規則を WASM から呼ぶ（`DEC-PN82FW`）ので、入出力・SQLite・外部形式の読み書き・時計は外側の crate が持つ。本体のコードで `std::fs` / `std::io` / `std::time` などに触っても落ちる（試験の module は時間を測ってよい）。
 
 **`koeru-formats` も同じ形で許可リストを持つ**（`crates/koeru-formats/tests/purity.rs`）。 外部形式の構文と符号化だけを置き、ファイルは呼び出し側が読んで渡す。 `koeru-model` を引くのは5値の型のためだけで、採用・台帳・確信度の規則は持ち込まない。
 
@@ -168,7 +168,7 @@ KOERU は AGPL-3.0-or-later。 許可リストは `deny.toml` にあり、`cargo
 
 **学習済みモデルやデータセットはより慎重に見る。** モデル側の表示ライセンスが、学習に使われたコーパスの条件を上書きできるとは限らない。**「モデルに CC BY と書いてあるから大丈夫」は根拠にならない。** この判断で一度候補を落としている（MFA 日本語音響モデル）。
 
-**ただし禁止ではない。** 重みが明示的に許諾的なライセンスで配られており、コーパスの条件が及ぶかが法的に定まっていない場合は、**判断で通してよい。通すなら、コーパスの状態と「判断で通した」ことを判断記録に残す**（例: `DEC-SYN-004`）。黙って通さない。
+**ただし禁止ではない。** 重みが明示的に許諾的なライセンスで配られており、コーパスの条件が及ぶかが法的に定まっていない場合は、**判断で通してよい。通すなら、コーパスの状態と「判断で通した」ことを判断記録に残す**（例: `DEC-H0JJVA`）。黙って通さない。
 
 ## 検証
 

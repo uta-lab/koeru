@@ -1,4 +1,4 @@
-//! 録音の保存の手順を、本物の SQLite（WAL）とファイルで確かめる（`DEC-REC-010`、
+//! 録音の保存の手順を、本物の SQLite（WAL）とファイルで確かめる（`DEC-D5XY1C`、
 //! `project-storage.fsl`）。
 //!
 //! WAV は `koeru-audio` の `PartialTake` と同じ順序で書く（`.wav.part` → fsync → rename →
@@ -574,7 +574,7 @@ fn 予定は台帳の_wal_に書かれ閉じる前から読める() {
         .expect("書ける");
     assert!(
         root.join("project.db-wal").exists(),
-        "WAL モードで開いている（`TR-REC-27`）"
+        "WAL モードで開いている（`REQ-Y3Q5A5`）"
     );
     // 書き手を閉じる前に、別の接続から予定が見える。 録音を始める前に確定している。
     let mut reader = Ledger::open(db_path(&root)).expect("開ける");

@@ -365,7 +365,7 @@ pub(crate) const RULES: &[Rule] = &[
         DEC,
         Tier::Peripheral(3),
     ),
-    // legacy の仮の名前。 要件を支える調査と、採用でない部品（`DEC-PLT-048`）。
+    // legacy の仮の名前。 要件を支える調査と、採用でない部品（`DEC-FDA2XB`）。
     rule(
         "supporting-resource",
         "要件に結びつく調査・部品（legacy の仮の名前）",

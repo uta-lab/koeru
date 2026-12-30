@@ -34,7 +34,7 @@ type Story = StoryObj<typeof meta>;
 
 export const 言い換えて出す: Story = {
   play: async ({ canvasElement }) => {
-    // 内部表現の名前を出さない（`TR-REC-18`）。
+    // 内部表現の名前を出さない（`REQ-VCSD03`）。
     const text = canvasElement.textContent ?? "";
     for (const word of ["offset", "preutterance", "overlap", "cutoff", "oto"]) {
       await expect(text).not.toContain(word);
@@ -53,7 +53,7 @@ export const 数値で見る: Story = {
 export const 手で決めた値がある: Story = {
   args: { pinned: ["offset", "cutoff"] },
   play: async ({ canvasElement }) => {
-    // 印は値単位で付く（`TR-ALN-30`）。解く的も値ごとに1つ。
+    // 印は値単位で付く（`REQ-SPXC84`）。解く的も値ごとに1つ。
     const reverts = [...canvasElement.querySelectorAll("button")].filter(
       (b) => b.textContent === "自動に戻す",
     );

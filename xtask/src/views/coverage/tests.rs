@@ -310,7 +310,7 @@ scope = '条件'
 }
 
 /// 試験が FSL の contract を `targets` で指しても、要件の `targets` の数は変わらない。
-/// この軸が数えるのは、要件へ張られた edge だけ（`DEC-PLT-048` の5を D02 で決めたとき）。
+/// この軸が数えるのは、要件へ張られた edge だけ（`DEC-FDA2XB` の5を D02 で決めたとき）。
 #[test]
 fn contract_への_targets_は要件の_targets_の数を変えない() {
     let with_contracts = |contracts: &str| {

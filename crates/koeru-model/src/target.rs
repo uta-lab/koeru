@@ -1,10 +1,10 @@
-//! 録る対象（`DEC-RCL-017`）。
+//! 録る対象（`DEC-TCD2G5`）。
 //!
 //! 録る対象の identity は、音高・方式の上の役割・音素の文脈の組で決まる。 綴りの規則
-//! （`presamp.ini`、`TR-SYN-36`）を通さずに、方式と行の並びだけから導ける。
+//! （`presamp.ini`、`REQ-7JKQW6`）を通さずに、方式と行の並びだけから導ける。
 //!
-//! エイリアスは、この組を作成時に固定した rules（`DEC-SYN-013`）で描いた表現。
-//! **鍵にしない。** M6 ではエイリアスを一括で書き換えられる（`TR-EDT-27` の (2)）ので、
+//! エイリアスは、この組を作成時に固定した rules（`DEC-99N2X1`）で描いた表現。
+//! **鍵にしない。** M6 ではエイリアスを一括で書き換えられる（`REQ-C7SGHD` の (2)）ので、
 //! 文字列を鍵にすると改名した時点で被覆も固定した値も外れる。
 //!
 //! rules が2つの組を同じ綴りに畳むとき（CVVC の2音目以降の CV は直前の母音を問わず
@@ -25,13 +25,13 @@ use crate::reclist::Slot;
 pub enum Context {
     /// 文脈を持たない。 単独音の CV。
     Isolated,
-    /// 無音から読み始める（語頭形、`TR-RCL-21`）。
+    /// 無音から読み始める（語頭形、`REQ-KCSH19`）。
     Head,
     /// 直前のモーラの母音クラス。
     After(&'static str),
 }
 
-/// 録る対象の、音高を除いた部分（`TR-RCL-05`）。
+/// 録る対象の、音高を除いた部分（`REQ-2THZ3S`）。
 ///
 /// 綴りはどこにも持たない。 描くのは [`render`]。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -57,7 +57,7 @@ pub enum Target {
     },
 }
 
-/// 録る対象（`DEC-RCL-017`）。 被覆は音高ごとに独立（`TR-RCL-26`）。
+/// 録る対象（`DEC-TCD2G5`）。 被覆は音高ごとに独立（`REQ-M5YW6F`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TargetKey {
     /// 収録音高（MIDI）。
@@ -66,7 +66,7 @@ pub struct TargetKey {
     pub target: Target,
 }
 
-/// 行が生む対象を、並びのまま全部（`TR-RCL-05`, `TR-RCL-18`）。
+/// 行が生む対象を、並びのまま全部（`REQ-2THZ3S`, `REQ-63528B`）。
 ///
 /// **重ねを除かない。** 同じ CV が2度出れば2度返す。 どのモーラから導くかは
 /// [`Slot`] が持つ。 綴りの重ねを除いた形は [`crate::reclist::row_entries`]。
@@ -86,7 +86,7 @@ pub fn of_row(method: Method, line: &[Unit]) -> Vec<(Target, Slot)> {
             },
             Slot::Cv { mora: i },
         ));
-        // 隣接から渡り（`TR-RCL-05`）。 母音始まりの次へは渡らない。
+        // 隣接から渡り（`REQ-2THZ3S`）。 母音始まりの次へは渡らない。
         if method == Method::Cvvc
             && let Some(next) = line.get(i + 1)
             && !next.consonant.is_empty()
@@ -116,7 +116,7 @@ pub fn of_row(method: Method, line: &[Unit]) -> Vec<(Target, Slot)> {
     out
 }
 
-/// 対象を綴りに描く（`TR-SYN-36`）。
+/// 対象を綴りに描く（`REQ-7JKQW6`）。
 ///
 /// 候補が複数あるときは先頭を採る。 規則が何も返さなければ仮名のまま。
 #[must_use]
@@ -138,7 +138,7 @@ pub fn render(rules: &Rules, method: Method, target: &Target) -> String {
     }
 }
 
-/// 行の中で、その綴りに描かれる最初の対象（`DEC-RCL-017`）。
+/// 行の中で、その綴りに描かれる最初の対象（`DEC-TCD2G5`）。
 ///
 /// 台帳の（テイク, 綴り）の行を対象へ写すときに使う。 綴りだけから引かずに行の並びを
 /// 通すので、同値の組のどれだったかが分かる。 最初のものを採るのは
@@ -150,9 +150,9 @@ pub fn in_row(rules: &Rules, method: Method, line: &[Unit], alias: &str) -> Opti
         .find(|(t, _)| render(rules, method, t) == alias)
 }
 
-/// 方式と単位のセットが生みうる対象の全体と、その描き方（`DEC-RCL-017`）。
+/// 方式と単位のセットが生みうる対象の全体と、その描き方（`DEC-TCD2G5`）。
 ///
-/// 同値の判定はここが持つ。 rules は作成時に固定されている（`DEC-SYN-013`）ので、
+/// 同値の判定はここが持つ。 rules は作成時に固定されている（`DEC-99N2X1`）ので、
 /// プロジェクトの中では同じ `Catalog` が同じ答えを返す。
 #[derive(Debug, Clone)]
 pub struct Catalog {
@@ -246,7 +246,7 @@ impl Catalog {
         self.class(self.alias(target)?).first().copied()
     }
 
-    /// 2つの対象が同値か。 音高が違えば同値ではない（`TR-RCL-26`）。
+    /// 2つの対象が同値か。 音高が違えば同値ではない（`REQ-M5YW6F`）。
     #[must_use]
     pub fn equivalent(&self, a: &TargetKey, b: &TargetKey) -> bool {
         a.tone == b.tone
@@ -356,7 +356,7 @@ mod tests {
         assert!(rows > 200, "比べた行が少なすぎる: {rows}");
     }
 
-    /// 詰め直した行（`DEC-RCL-011`）でも同じ。
+    /// 詰め直した行（`DEC-1PBZ93`）でも同じ。
     #[test]
     fn 詰め直した行の綴りも一致する() {
         for p in preset::builtin() {
@@ -483,7 +483,7 @@ mod tests {
         };
         assert!(
             !catalog.equivalent(&key(Context::After("a")), &other_tone),
-            "音高が違えば同値ではない（`TR-RCL-26`）"
+            "音高が違えば同値ではない（`REQ-M5YW6F`）"
         );
         let class = catalog.class("か");
         assert!(class.len() > 1, "{class:?}");

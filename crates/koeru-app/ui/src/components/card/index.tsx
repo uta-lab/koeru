@@ -8,14 +8,14 @@ import { type ComponentProps, createContext, useContext, useId } from "react";
  */
 const Depth = createContext(2);
 
-/** `h7` は無い。6 で止める（`TR-PLT-29`）。 */
+/** `h7` は無い。6 で止める（`REQ-E65GR8`）。 */
 const HEADINGS = ["h2", "h3", "h4", "h5", "h6"] as const;
 
 /**
  * ひとまとまりの領域。
  *
  * `title` を渡すと `<section>` に名前が付いて landmark になり、
- * 支援技術の領域移動で行き来できる（`TR-PLT-29`）。
+ * 支援技術の領域移動で行き来できる（`REQ-E65GR8`）。
  * 名前の無い `<section>` は landmark にならないので、
  * 領域として扱ってほしいものには必ず `title` を渡す。
  *

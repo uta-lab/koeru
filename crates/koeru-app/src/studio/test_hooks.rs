@@ -30,15 +30,15 @@ impl Studio {
             recorded_at: now_rfc3339(),
         })?;
         self.writer()?.adopt_take(row_id, take)?;
-        // 本番の確定と同じく、もう片方の出どころを組み直す（`DEC-RCL-016`）。
+        // 本番の確定と同じく、もう片方の出どころを組み直す（`DEC-V4M7BS`）。
         self.reconcile_other_origin(row_id)?;
         Ok(())
     }
 
     /// テスト用。 実体の WAV と原音設定まで置く。
     ///
-    /// 書き出しは素材を実際に開く（`TR-PKG-49`）ので、印だけでは通らない。
-    /// マスターは 44100 Hz（`TR-REC-02`）。
+    /// 書き出しは素材を実際に開く（`REQ-PE3VX3`）ので、印だけでは通らない。
+    /// マスターは 44100 Hz（`REQ-GV2THK`）。
     #[cfg(any(test, feature = "test-hooks"))]
     #[tracing::instrument(skip(self))]
     pub fn seed_material_for_test(&mut self, row_id: &str) -> Result<i32> {
@@ -51,7 +51,7 @@ impl Studio {
         // 1.5 秒の一定振幅。 中身は問わない——見るのは長さとレートだけ。
         //
         // **0.5 秒にしていた。** 1行は最大 8 モーラなので、下位方式の
-        // 書き出し（`TR-PKG-24`）が境界から5値を作り直すと、後ろのモーラが
+        // 書き出し（`REQ-Z29XFW`）が境界から5値を作り直すと、後ろのモーラが
         // ファイル末尾を越えて検証で落ちる。
         let samples = vec![0.2_f32; MASTER_RATE_HZ as usize * 3 / 2];
         let mut part = koeru_audio::wav::PartialTake::create(&path, MASTER_RATE_HZ)?;
@@ -74,13 +74,13 @@ impl Studio {
         // 綴りと違う名前になり、被覆が満ちないまま試験が通っていた。
         //
         // 行から導き直さない。 同じ綴りを2つの行が生むとき、持つのは
-        // 先に録った1つだけで（`DEC-RCL-016`）、その取り決めは台帳にしか無い。
+        // 先に録った1つだけで（`DEC-V4M7BS`）、その取り決めは台帳にしか無い。
         // 導き直すと、本番では作られない5値を試験だけが持つ。
         let here = self.current_preset()?;
         let rules = self.current_rules()?;
         let line = self.writer()?.row_units_of(row_id, here.set)?;
         let aliases = self.writer()?.owned_aliases_of_row(row_id)?;
-        // 境界も置く。 下位方式の書き出し（`TR-PKG-24`）が引く。
+        // 境界も置く。 下位方式の書き出し（`REQ-Z29XFW`）が引く。
         let saved: Vec<(String, koeru_core::oto::Boundary)> =
             koeru_core::reclist::row_entries(&rules, here.method, &line)
                 .into_iter()
@@ -124,7 +124,7 @@ impl Studio {
                 false,
             )?;
             // 自動で確定したことにする。 確認が残っていると書き出せない
-            // （`INV-ALN-003`）ので、ここを飛ばすと書き出しの試験が通らない。
+            // （`INV-4Q5G7H`）ので、ここを飛ばすと書き出しの試験が通らない。
             self.writer()?.set_oto_state(
                 take,
                 alias,
@@ -139,7 +139,7 @@ impl Studio {
         );
         self.writer()?.put_analysis(take, &analysis)?;
         self.refresh_review()?;
-        // 本番の確定と同じく、もう片方の出どころを組み直す（`DEC-RCL-016`）。
+        // 本番の確定と同じく、もう片方の出どころを組み直す（`DEC-V4M7BS`）。
         self.reconcile_other_origin(row_id)?;
         Ok(take)
     }

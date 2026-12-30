@@ -1,4 +1,4 @@
-//! 利用状況とクラッシュ報告の同意（`TR-PKG-54`, `TR-PKG-57`）。
+//! 利用状況とクラッシュ報告の同意（`REQ-3QBQDJ`, `REQ-5FHFXS`）。
 //!
 //! 状態と遷移は `meta/specs/requirements/telemetry-consent.fsl` が持つ。 同意は製品全体で
 //! 1つで、project には属さない。
@@ -35,7 +35,7 @@ impl Consent {
     }
 }
 
-/// 同意の単位。 クラッシュ報告は利用状況と別に選ぶ（`TR-PKG-57`）。
+/// 同意の単位。 クラッシュ報告は利用状況と別に選ぶ（`REQ-5FHFXS`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsentSubject {
     Usage,

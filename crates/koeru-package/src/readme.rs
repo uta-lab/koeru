@@ -1,11 +1,11 @@
-//! `readme.txt`（`TR-PKG-28`, `TR-PKG-06`, `TR-PKG-31`, `TR-PKG-32`）。
+//! `readme.txt`（`REQ-JM685Q`, `REQ-WKX48W`, `REQ-93P067`, `REQ-Y1E33Z`）。
 //!
 //! KOERU が持っている情報（音源名・収録方式・収録音高・同梱物一覧・周波数表の扱い）は
-//! 必ず出し、本人が書く節は書いたものだけを出す（`DEC-PKG-011`）。
+//! 必ず出し、本人が書く節は書いたものだけを出す（`DEC-SQGG0K`）。
 //!
 //! # KOERU の名前をここへ書かない
 //!
-//! `TR-PKG-31` が禁じている。 バージョン・プロジェクト ID・生成ログ・宣伝文・
+//! `REQ-93P067` が禁じている。 バージョン・プロジェクト ID・生成ログ・宣伝文・
 //! 免責文のどれも入れない。免責の節に出るのは音源制作者の免責で、
 //! 作った道具の免責ではない。
 
@@ -13,7 +13,7 @@ use crate::bank::VoiceBank;
 use crate::profile::NEWLINE;
 use koeru_model::alias::Method;
 
-/// 収録方式の表示名。 作り方だけで、多音階かどうかは含めない（`DEC-PKG-015`）。
+/// 収録方式の表示名。 作り方だけで、多音階かどうかは含めない（`DEC-WPP6JQ`）。
 ///
 /// **「多音階連続音」を名乗らせていた。** 多音階の単独音と CVVC は
 /// 「単独音」「CVVC」とだけ書かれ、多音階の連続音から降りた単独音は
@@ -26,7 +26,7 @@ const fn method_label(m: Method) -> &'static str {
     }
 }
 
-/// 収録方式の表示（`DEC-PKG-015`, `DEC-RCL-018`）。 方式が1つなら、その名前だけ。
+/// 収録方式の表示（`DEC-WPP6JQ`, `DEC-SN979J`）。 方式が1つなら、その名前だけ。
 ///
 /// 枠ごとに方式が違う音源は、並びの順に「 / 」で繋ぐ。 1つに畳むと、受け取った人が
 /// 一部の区画の綴りを読み違える。
@@ -38,7 +38,7 @@ fn methods_label(methods: &[Method]) -> String {
         .join(" / ")
 }
 
-/// 収録音高の表示（`DEC-PKG-015`）。 音名を低い順に並べる。
+/// 収録音高の表示（`DEC-WPP6JQ`）。 音名を低い順に並べる。
 ///
 /// 単音階でも出す。 何の高さで録ったかは、受け取った人が音域を決める手がかりになる。
 fn tones_label(tones: &[i32]) -> String {
@@ -51,7 +51,7 @@ fn tones_label(tones: &[i32]) -> String {
         .join(" / ")
 }
 
-/// 周波数表について受け手に伝えること（`TR-PKG-06`）。
+/// 周波数表について受け手に伝えること（`REQ-WKX48W`）。
 ///
 /// 同梱するのは `.frq` だけ。 `.frc` / `.llsm` / `.pmk` / `.vs4ufrq` /
 /// `desc.mrq` を使うリサンプラーは、初回再生時に自分で作る。
@@ -60,7 +60,7 @@ const FRQ_NOTE: &str = "\
 これ以外の形式（.frc / .llsm / .pmk / .vs4ufrq / desc.mrq）を使うリサンプラーでは、
 初回再生時に受け手のリサンプラーが自動生成します。最初の一度だけ時間がかかります。";
 
-/// `readme.txt` を組み立てる（`TR-PKG-28`）。
+/// `readme.txt` を組み立てる（`REQ-JM685Q`）。
 #[must_use]
 pub fn readme_txt(bank: &VoiceBank, contents: &[String]) -> String {
     let r = &bank.readme;
@@ -84,7 +84,7 @@ pub fn readme_txt(bank: &VoiceBank, contents: &[String]) -> String {
     out.finish()
 }
 
-/// 綴りを突き合わせた OpenUtau の版（`DEC-SYN-010` の層B）。
+/// 綴りを突き合わせた OpenUtau の版（`DEC-34S7W5` の層B）。
 ///
 /// **受け取った側に届かないと意味が無い。** 「どの KOERU がどの OpenUtau と
 /// 突き合わされたか」はリポジトリを見れば分かるが、配布物を受け取った人は
@@ -119,7 +119,7 @@ impl Sections {
         self.push(title, body);
     }
 
-    /// 本人が書く節。書いていなければ節ごと出さない（`DEC-PKG-011`）。
+    /// 本人が書く節。書いていなければ節ごと出さない（`DEC-SQGG0K`）。
     fn written(&mut self, title: &'static str, body: Option<&str>) {
         let Some(b) = body.map(str::trim).filter(|b| !b.is_empty()) else {
             return;
@@ -187,7 +187,7 @@ mod tests {
         assert!(txt.contains("character.txt"));
     }
 
-    /// 方式と高さを別の節に書く（`DEC-PKG-015`）。 単音階でも高さを出す。
+    /// 方式と高さを別の節に書く（`DEC-WPP6JQ`）。 単音階でも高さを出す。
     #[test]
     fn 収録音高は方式と別の節に出る() {
         let single = readme_txt(&bank(), &contents());
@@ -204,7 +204,7 @@ mod tests {
         );
         assert!(!multi.contains("多音階"), "方式の名前に高さを混ぜない");
 
-        // 枠ごとに方式が違う音源は、並びの順に全部書く（`DEC-RCL-018`）。
+        // 枠ごとに方式が違う音源は、並びの順に全部書く（`DEC-SN979J`）。
         b.methods = vec![Method::Cvvc, Method::Single];
         let mixed = readme_txt(&b, &contents());
         assert!(
@@ -213,7 +213,7 @@ mod tests {
         );
     }
 
-    /// 書いていない節を空の見出しで置かない（`DEC-PKG-011`）。
+    /// 書いていない節を空の見出しで置かない（`DEC-SQGG0K`）。
     #[test]
     fn 書いていない節は出さない() {
         let txt = readme_txt(&bank(), &contents());
@@ -240,7 +240,7 @@ mod tests {
         assert!(!readme_txt(&b, &contents()).contains("【利用規約】"));
     }
 
-    /// `TR-PKG-31`。道具の名前もバージョンも配布物に出さない。
+    /// `REQ-93P067`。道具の名前もバージョンも配布物に出さない。
     #[test]
     fn koeru_の名前を書かない() {
         let mut b = bank();

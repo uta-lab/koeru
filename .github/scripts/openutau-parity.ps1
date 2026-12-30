@@ -3,11 +3,11 @@
   OpenUtau の presamp phonemizer に同じ表を当て、同じ綴りが出るかを見る。
 
 .DESCRIPTION
-  `DEC-SYN-010` の層B。 KOERU が書き出す presamp.ini を OpenUtau が
+  `DEC-34S7W5` の層B。 KOERU が書き出す presamp.ini を OpenUtau が
   どう読むかは、こちらの実装からは分からない。**同じ音源と同じ音符を
   あちらに食わせて、出てきた綴りを突き合わせるしかない。**
 
-  OpenUtau に公式の CLI は無い（`EVID-SYN-001`）。 配布物の中の .NET
+  OpenUtau に公式の CLI は無い（`EVID-9SQ2BG`）。 配布物の中の .NET
   アセンブリを直接読み込んで、phonemizer を呼ぶ。
 
   **Windows は要らない。** 綴りを決めるのは managed なコードで、
@@ -73,7 +73,7 @@ $pluginAsm = [Reflection.Assembly]::LoadFrom((Join-Path $asmDir 'OpenUtau.Plugin
 # 名前空間を書かずに、載っているアセンブリから型を引く。
 #
 # **`[Classic.VoicebankLoader]` と書いて落ちた。** 実体は
-# `OpenUtau.Classic`。公開 CLI が無く（`EVID-SYN-001`）アセンブリを
+# `OpenUtau.Classic`。公開 CLI が無く（`EVID-9SQ2BG`）アセンブリを
 # 直に呼ぶので、名前空間はあちらの都合でいつでも動く。単純名で引けば、
 # 動いたときに落ちるのは「型が消えたとき」だけになる。
 function Get-Types($asm) {

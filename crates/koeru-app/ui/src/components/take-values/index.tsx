@@ -11,13 +11,13 @@ type TakeValuesProps = {
   raw: boolean;
   onRaw: (raw: boolean) => void;
   /**
-   * 人が決めた値（`TR-ALN-30`）。固定は値単位で付く。
+   * 人が決めた値（`REQ-SPXC84`）。固定は値単位で付く。
    *
    * 「このエントリを触った」では足りない。 オフセットだけ直して残りは
-   * 自動のまま、が表せないと、再推定がどちらかを壊す（`INV-ALN-001`）。
+   * 自動のまま、が表せないと、再推定がどちらかを壊す（`INV-7GK2P2`）。
    */
   pinned: readonly OtoSlot[];
-  /** その値の固定を解いて自動へ戻す（`REQ-ALN-006`）。 */
+  /** その値の固定を解いて自動へ戻す（`OBL-1KF4J4`）。 */
   onRevert: (slot: OtoSlot) => void;
   busy: boolean;
 };
@@ -38,21 +38,21 @@ const spoken = (slot: OtoSlot, oto: OtoView, durationMs: number): string => {
 };
 
 /**
- * 1回の録音から取れた音と、その切り出し（`TR-ALN-33`、`TR-EDT-01`）。
+ * 1回の録音から取れた音と、その切り出し（`REQ-N1HMCP`、`REQ-A90CFX`）。
  *
  * **言い換えて置く。** エイリアスも oto の語も、既定では出さない
- * （`TR-REC-18`、`docs/reports/ux/direction.md` の「内部表現の名前を出さない」）。
+ * （`REQ-VCSD03`、`docs/reports/ux/direction.md` の「内部表現の名前を出さない」）。
  *
  * ただし本人が生値へ切り替えられる。 上級者が数値を直接触れることは
  * `docs/product-vision.md` が求めている。切り替えは要件に無いので、
  * **判断記録が要る**（この形は `docs/reports/ux/canvas` の付箋に残っている）。
  *
- * 人が決めた値には印を付ける（`TR-ALN-30`）。 印が無いと、再推定で動くものと
+ * 人が決めた値には印を付ける（`REQ-SPXC84`）。 印が無いと、再推定で動くものと
  * 動かないものの区別が画面から消える。解く的もその値の隣に置く——
  * まとめて解く的にすると、直した覚えのない値まで巻き戻る。
  *
  * 値をつまんで動かすのは原音設定エディタ（`PROFILE-M6`）。 その描画面の
- * 性質は `Q-PLT-004` が閉じるまで決まらないので、ここは読むことと、
+ * 性質は `Q-S4JC9D` が閉じるまで決まらないので、ここは読むことと、
  * 固定を解くことだけを持つ。
  *
  * 音を選ぶ的をここに置かない。 選ぶのは波形の下の帯（`components/take-waveform`）

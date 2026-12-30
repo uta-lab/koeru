@@ -177,7 +177,7 @@ fn enumerate(line: &str, a: &Abbreviation, ids: &[String]) -> String {
     out
 }
 
-/// 採用済みの判断の `selected` が変わるか。 変えると `check-meta` が落ちる（`DEC-PLT-048`）。
+/// 採用済みの判断の `selected` が変わるか。 変えると `check-meta` が落ちる（`DEC-FDA2XB`）。
 fn overwrites_judgement(before: &str, after: &str) -> bool {
     let judgement = |text: &str| {
         let table = text.parse::<toml::Table>().ok()?;
