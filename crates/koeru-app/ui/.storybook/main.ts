@@ -12,8 +12,8 @@ import type { StorybookConfig } from "@storybook/react-vite";
  * `vitest.story.config.ts` に plugin を書いただけでは足りず、
  * 外すと iframe が起動しないまま 60 秒で諦める。一度そうなった。
  *
- * ビルダは `vite-plus`。 Storybook 10 の optional peer は `^0.1.15 || ^0.2.0` で、
- * このリポジトリの版はその外にある。動くことを確かめて採っている（`DEC-PLT-022`）。
+ * ビルダの `vite` は `vite-plus-core` の別名。 Storybook の peer 範囲はこの版番号
+ * （8.4 系）を `vite` 8 として受ける。
  */
 const config: StorybookConfig = {
   stories: ["../src/**/*.story.tsx"],

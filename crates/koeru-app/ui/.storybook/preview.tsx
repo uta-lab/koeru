@@ -25,10 +25,10 @@ const preview: Preview = {
   globalTypes: {
     theme: {
       description: "配色",
-      defaultValue: "light",
       toolbar: { icon: "mirror", items: ["light", "dark"], dynamicTitle: true },
     },
   },
+  initialGlobals: { theme: "light" },
   decorators: [
     /*
      * 問い合わせの入れ物・`Suspense`・`ErrorBoundary` を与える。
