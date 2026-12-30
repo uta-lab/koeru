@@ -131,8 +131,9 @@ rationale = '''
 
 P5 が描く Zen Kaku Gothic New、IBM Plex Mono、Dela Gothic One は、どれも同梱しない。
 
-- UI は Noto Sans JP のまま（`DEC-PLT-026`）。 Zen Kaku Gothic New は常用域までで、本人が
-  打つ珍しい漢字で豆腐が出る
+- UI は Noto Sans JP のまま（`DEC-PLT-026`）。 ボードの書体と並べて見比べ、こちらを選んだ。
+  字の数は Noto Sans JP が 16,732、Zen Kaku Gothic New が 7,737（JIS 第1水準と第2水準は
+  全部持つ）
 - Dela Gothic One は要らない。 P7 が「名前に人格を足さない。 名前は UI 書体で組む」（C3）とした
 - 数値は `--font-mono` に `tabular-nums` を当てる。 求めているのは桁が揃って揺れないことで、
   等幅なら満たす
