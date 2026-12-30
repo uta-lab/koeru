@@ -47,7 +47,7 @@ cargo xtask check-schema
 ```
 
 Rust の実装も画面も組み立てずに、ここの3つだけを読む。 GraphQL の仕様どおりかは
-apollo-compiler が見て、その上に次を足す。 どれも根拠を `xtask/src/schema.rs` の doc に書いてある。
+apollo-compiler が見て、その上に次を足す。 どれも根拠を `xtask/src/checks/schema.rs` の doc に書いてある。
 
 | 規則 | 落とすもの |
 |---|---|

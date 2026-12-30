@@ -1,0 +1,33 @@
+schema = 'question'
+id = 'Q-JT3DX9'
+title = 'UTAU 本体は、prefix.map の C1〜B7 の外の行をどう扱うか'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+KOERU は `prefix.map` を C-1〜G9 の 128 行で書き出す（`DEC-Q5WJYJ`、`REQ-JF94WD`）。
+C1〜B7 の 84 行の外を UTAU 本体がどう読むかは、確かめないまま引き受けている。
+
+無視するだけなら害は無い。 読み込みに失敗する、またはほかの行の割り当てがずれるなら、
+配った音源が UTAU で正しく鳴らない。
+
+OpenUtau の側は分かっている。 安定版 0.1.576 は 84 行の外を読まない。
+master には読むようにする変更が入った（https://github.com/stakira/OpenUtau/pull/2650）。
+'''
+how_to_close = '''
+UTAU 本体に、KOERU が書き出した 128 行の `prefix.map` を持つ多音階の音源を読み込ませる。
+見るのは次の3つ。
+
+1. 読み込みでエラーや警告が出ないか
+2. 84 行の中の音高で、意図した接頭辞と接尾辞が使われるか
+3. 84 行の外の音高を鳴らしたとき、割り当てが使われるか
+
+1 か 2 が崩れるなら、書き出す行を 84 に絞るかを `DEC-Q5WJYJ` に戻って決める。
+'''
+blocks_profiles = []
+affects_requirements = [
+  'REQ-JF94WD',
+]
+affects_questions = []
+affects_decisions = [
+  'DEC-Q5WJYJ',
+]

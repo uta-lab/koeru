@@ -130,7 +130,7 @@ words:
 
   # KOERU: 資料は単体で読めるようにする。リポジトリの文書や ID は読み手が辿れない
   - word: "記録の ID"
-    pattern: "(?<![A-Za-z])(?:TR|DEC|Q|EVID|HYP|ASSUME|BUDGET|SUITE|PROFILE)-(?:[A-Z]{3}-\\d+|[0-9A-Z]{6}|M\\d)"
+    pattern: "(?<![A-Za-z])(?:TR|REQ|DEC|Q|EVID|HYP|PROBE|OBL|INV|FB|ACC|ASSUME|BUDGET|SUITE|PROFILE)-(?:[A-Z]{3}-\\d+|[0-9A-Z]{6}|M\\d)"
     use: "ID を書かず、決めた中身を書く"
   - word: "文書の場所"
     pattern: "(?<![A-Za-z./-])(?:docs|meta)/"

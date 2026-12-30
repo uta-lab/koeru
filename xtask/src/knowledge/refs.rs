@@ -310,7 +310,7 @@ pub(crate) fn squash(s: &str) -> String {
         .collect()
 }
 
-/// 行から `DEC-4D16GJ` の形の ID を拾う。 [`IdForms::Both`] なら目標の形も拾う。
+/// 行から `SUITE-XTASK-004` の形の ID を拾う。 [`IdForms::Both`] なら目標の形も拾う。
 ///
 /// 前後が英数字・ハイフンでない位置だけを採る。`OBL-4QY0YN` のような
 /// 別の名前空間も同じ形なので、解決先は呼び側が持つ集合が決める。
@@ -408,8 +408,8 @@ fn numbered_len(prefix: &str, after: &str) -> Option<usize> {
     /*
      * 番号の前のハイフンは、名前空間によって在ったり無かったりする。
      *
-     * `REQ-GV2THK` には在り、`PROFILE-M1` には無い。無い形まで一律に許すと
-     * `TR-REC02` のような打ち間違いが実在する ID に化けるので、
+     * `SUITE-XTASK-004` には在り、`PROFILE-M1` には無い。無い形まで一律に許すと
+     * `SUITE-XTASK004` のような打ち間違いが実在する ID に化けるので、
      * 無い形を許すのは実際にそう名乗っている名前空間だけにする。
      */
     let (sep, num) = match tail.strip_prefix('-') {
@@ -482,8 +482,8 @@ mod tests {
 
     /// 番号の前のハイフンが無い名前空間も拾う。ただし勝手に補わない。
     ///
-    /// `PROFILE-M1` には区切りが無い。無い形を一律に許すと `TR-REC02` が
-    /// `REQ-GV2THK` に化けるので、許すのはそう名乗っている名前空間だけ。
+    /// `PROFILE-M1` には区切りが無い。無い形を一律に許すと `SUITE-XTASK004` が
+    /// `SUITE-XTASK-004` に化けるので、許すのはそう名乗っている名前空間だけ。
     #[test]
     fn 区切りの無い形は名前空間で決まる() {
         for forms in [IdForms::Legacy, IdForms::Both] {

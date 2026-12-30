@@ -1,0 +1,22 @@
+schema = 'design-hypothesis'
+id = 'HYP-1TNDV2'
+question = 'Q-9BKYJY'
+hypothesis_kind = 'audio-processing-validity'
+statement = '''
+母音を伸ばして発声した行でも、アライナが返す母音の始まりと終わりは、
+人が波形と音で決めた位置から、編集が要るほどには外れない。
+'''
+scope = '''
+単独音・CVVC・連続音の、母音を伸ばして録った行。 アライナは `DEC-5G2CEN` の MFA の
+日本語音響モデルを使う。 1つの WAV には複数のモーラが入る（`DEC-5X407T`）。
+
+外れる側の理由は、母音の中のフレームが均質で、境界の手がかりが薄いこと。
+話声で学習したモデルなので、伸ばした母音は学習の範囲から離れている可能性もある。
+[Unknown] 同じ条件で評価した文献は見つけていない。 無いことまでは確かめていない。
+
+確かめるには、本人の声で録った行に手でラベルを付け、母音の長さごとに境界の誤差を分ける。
+合成音では確かめられない（`EVID-Q7BSV7`）。 参照データは `Q-9BKYJY` のものを使う。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

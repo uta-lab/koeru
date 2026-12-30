@@ -1,0 +1,20 @@
+schema = 'design-hypothesis'
+id = 'HYP-DDW1X4'
+hypothesis_kind = 'audio-processing-validity'
+statement = '''
+KOERU が想定する録音では、SwiftF0 で推定した F0 を使うと、Harvest を使ったときより、
+合成した歌に聞こえる誤りが少ない。
+'''
+scope = '''
+イヤホンのマイクと、家庭の雑音が入った録音。 周波数表は試唱と配布の両方に効くので、
+推定が外れると、どちらにも同じ誤りが出る。
+
+`DEC-H0JJVA` は SwiftF0 を既定に選び、`DEC-CYMSR8` は、差が聞こえるまで Harvest のまま
+進むと決めている。 この仮説が、その差に当たる。
+
+確かめるには、同じ素材の F0 を両方で推定し、合成した歌を聴き比べる。 雑音の多い録音、
+かすれた声、低い声を入れる。 F0 の数値の差だけでは、聞こえる差があるかは分からない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

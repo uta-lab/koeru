@@ -1,0 +1,34 @@
+schema = 'question'
+id = 'Q-HBEQ25'
+title = 'setParam の互換の基準は、4.0-b200412 の機能で足りるか'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+一括編集（`REQ-C7SGHD`）とキー割り当て（`REQ-0RQVS6`）は、setParam の機能を基準の1つにしている。
+基準にしたビルドより新しいものが使われていると、使う人が当然あると思う機能が抜ける。
+
+確認できているビルドは、出どころごとに違う。
+
+- 公式の配布は b170423 まで
+- OSDN には b200412 がある（https://osdn.net/users/nwp8861/pf/setParam/wiki/FrontPage）
+- コミュニティの wiki は 4.0-b240804 を最新版としている（https://w.atwiki.jp/vbmaker/pages/16.html）
+
+[Unknown] b240804 の配布元の投稿は読めていない。 何が変わったかも分からない。
+'''
+how_to_close = '''
+b240804 の更新内容か、画面の文字列とキーの一覧を手に入れて、b200412 との差を並べる。
+差のうち、`REQ-C7SGHD` と `REQ-0RQVS6` に無いものを足すかを、1つずつ決める。
+
+setParam のソースは読まない（`DEC-JMD3DT`、`REQ-C7SGHD`）。 見るのは、公開された説明と画面だけ。
+
+手に入らなければ、b200412 を基準にすると決めて閉じる。
+'''
+blocks_profiles = []
+affects_requirements = [
+  'REQ-0RQVS6',
+  'REQ-C7SGHD',
+]
+affects_questions = []
+affects_decisions = [
+  'DEC-JMD3DT',
+]

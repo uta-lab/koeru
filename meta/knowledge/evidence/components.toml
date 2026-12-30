@@ -8,9 +8,7 @@
 # 「採用候補」「条件付き」「要調査」「要選定」はまだ決めていないので不要。
 #
 # `supports_requirements` は「この部品が支える要件」。
-# 要件の側は、外部部品が要らないなら `needs_component = false` を宣言する。
-# すべての要件がどちらか一方に属する。 `cargo xtask check-coverage` が両方を検査する
-# （支える部品が1つも無い要件、および両方を宣言している矛盾）。
+# 要件の側には、外部部品が要るかどうかを書かない。 この欄から導く（`DEC-GR0QPN`）。
 
 schema = 'component-ledger'
 

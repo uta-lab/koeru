@@ -1,0 +1,28 @@
+schema = 'question'
+id = 'Q-EMP8ZR'
+title = '5値の既定のキー F1〜F5 を、macOS でもそのままにするか'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+`REQ-0RQVS6` は、5値を置くキーの既定を setParam に合わせて F1〜F5 にしている。 macOS では、これらのキーを
+輝度や Mission Control が既定で使っている。 押しても KOERU に届かないことがある。
+
+setParam は Windows 専用なので、macOS の人にとって、同じキーである意味は薄い。
+一方で、OS ごとに既定を変えると、説明文と、コミュニティで教え合う手順が2つに分かれる。
+'''
+how_to_close = '''
+どれかを選ぶ。
+
+- F1〜F5 のままにする。 説明は1つで済む。 macOS では Fn を押すか、OS の設定を変えてもらう
+- macOS だけ、`REQ-0RQVS6` が求める英字キーのプリセットを既定にする。 新しい割り当ては増えない
+- すべての OS で英字キーを既定にし、setParam の割り当ては選べるようにする。
+  説明は1つで済むが、setParam から来た人は切り替えが要る
+
+どれを選んでも、起動時に選ばせないことと、あとから切り替えられることは変わらない（`REQ-0RQVS6`）。
+'''
+blocks_profiles = []
+affects_requirements = [
+  'REQ-0RQVS6',
+]
+affects_questions = []
+affects_decisions = []

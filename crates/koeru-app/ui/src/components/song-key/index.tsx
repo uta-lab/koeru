@@ -30,7 +30,7 @@ const CHOICES = Array.from({ length: 25 }, (_, i) => i - 12);
  * どの収録音高を足せば**このキーのまま**届くか。選ぶのは本人。
  *
  * **押せなくしない。** 基準の ±7 半音・二乗平均 4 半音に実測の裏付けが無い
- * （`reclist.toml` の領域リスク）。根拠の無い線で鳴らすことを禁じない。
+ * （`HYP-7P7205`）。根拠の無い線で鳴らすことを禁じない。
  */
 export const SongKey = ({ song }: SongKeyProps) => {
   const selectId = useId();
