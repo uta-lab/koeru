@@ -127,6 +127,8 @@ includes_requirements = [
   'REQ-65FD1C',
   'REQ-XZ0PTZ',
   'REQ-5TQH1Z',
+  'REQ-FE43WT',
+  'REQ-KZEH30',
 ]
 includes_fsl = [
   'ACC-9K4YZY',
