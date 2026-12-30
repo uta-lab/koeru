@@ -239,9 +239,10 @@ impl Studio {
         Ok(mode)
     }
 
-    /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。    /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。
+    /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。
     ///
     /// 権限が無いと macOS は無音を返す。 成否ではなく中身を見る。
+    /// 届いていなければストリームを落とし、選ぶ前へ戻す（`OBL-RVQ1MV`）。
     ///
     /// ストリームは開いたまま測る。止めて測ると、そのぶんプリロールが途切れる
     /// （`REQ-GDEXJ3`）。
@@ -256,10 +257,11 @@ impl Studio {
         std::thread::sleep(std::time::Duration::from_millis(ms));
         let peak = self.pump().ok_or_else(no_stream)?.take_peak();
 
-        if peak > 1e-6 {
-            self.session.input_is_alive()?;
-        } else {
-            self.session.input_is_dead()?;
+        settle_liveness(&mut self.session, &mut self.lease, peak > 1e-6)?;
+        if self.lease.is_none() {
+            // 次に開くマイクは台帳から引ける（[`Self::chosen_device`]）。
+            self.device = None;
+            self.watch = None;
         }
         Ok(peak)
     }
@@ -710,6 +712,20 @@ fn advance_opened(
     Ok(())
 }
 
+/// 入力が届いていたかを状態機械へ伝える。 届いていなければストリームも手放す。
+///
+/// 手放さないと、状態機械は未選択なのに `chosen_device` が「開いている」と答える。
+/// 画面は開き直さずに録り始め、断られ続ける。
+fn settle_liveness<S>(session: &mut Session, stream: &mut Option<S>, alive: bool) -> Result<()> {
+    if alive {
+        session.input_is_alive()?;
+    } else {
+        session.input_is_dead()?;
+        *stream = None;
+    }
+    Ok(())
+}
+
 /// 実機も台帳も要らない。 書いていない OS 向けの組み立てでも同じ数だけ通る。
 #[cfg(test)]
 mod tests {
@@ -749,5 +765,27 @@ mod tests {
             .expect("戻ったマイクを開き直せる");
         assert_eq!(session.prompts_shown(), 1);
         assert_eq!(session.effects(), Effects::SomeRemain);
+    }
+
+    #[test]
+    fn 音が届いていなければストリームを手放す() {
+        let device = DeviceId::new("試験のマイク");
+        let mut session = Session::new();
+        advance_opened(&mut session, &device, SelectionOrigin::Fresh, true).expect("開ける");
+        let mut stream = Some(());
+        settle_liveness(&mut session, &mut stream, false).expect("確かめられる");
+        assert_eq!(session.device(), Device::NotSelected);
+        assert_eq!(stream, None, "開いていると答えない");
+    }
+
+    #[test]
+    fn 音が届いていればストリームを持ち続ける() {
+        let device = DeviceId::new("試験のマイク");
+        let mut session = Session::new();
+        advance_opened(&mut session, &device, SelectionOrigin::Fresh, true).expect("開ける");
+        let mut stream = Some(());
+        settle_liveness(&mut session, &mut stream, true).expect("確かめられる");
+        assert_eq!(session.device(), Device::Selected);
+        assert_eq!(stream, Some(()));
     }
 }

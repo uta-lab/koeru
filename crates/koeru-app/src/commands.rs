@@ -1922,7 +1922,10 @@ pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
 /// 権限が無いと macOS は無音を返す。 成否ではなくピークを見る。
 #[tauri::command(async)]
 pub fn probe_input(state: State<'_, AppState>, ms: u32) -> Result<Finite> {
-    lock(&state)?.probe_input(u64::from(ms)).map(Finite::from)
+    let mut s = lock(&state)?;
+    let peak = s.probe_input(u64::from(ms));
+    state.follow_stream(&s);
+    peak.map(Finite::from)
 }
 
 /// いま録るべき行の収録を始める。
