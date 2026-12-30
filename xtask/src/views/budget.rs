@@ -15,23 +15,33 @@
 //!   無ければ共通分
 //! - `measured` が真でない行は、観測ではなく枠。 [`Step::observed_value`] は枠を返さない
 //!
-//! ここは SCALE（[`WorkloadView`]）の式を再計算しない。 式は文章で書かれていて、
-//! 機械が読める形ではないので、値の由来（観測・式の結果・未設定）を分けるまでを持つ。
+//! 予算は、旧い `budget` と、配分を持つ定量の要件（`requirement`）の両方から読む。 数え方は同じ。
+//! 小計は、要件の配分が持つ `group` ごとに計算する（`DEC-GR0QPN` の写し方の13）。
+//!
+//! 規模（[`WorkloadView`]）から導く値は、入力と演算で書いてあれば計算し直す（[`derivation`]）。
+//! SCALE の式は文章で、計算できないので、値の由来（観測・式の結果・未設定）を分けるまで。
 //! 目標値（TGT）は、意味で分類されるまで数量として読まない（`DEC-FDA2XB`）。
+//!
+//! [`derivation`]: super::derivation
 
 use std::collections::BTreeMap;
 
+use super::derivation::{DerivationError, evaluate};
 use crate::graph::{NodeKey, SemanticGraph};
 use crate::knowledge::Id;
-use crate::knowledge::design::Design;
+use crate::knowledge::design::{Design, Workload};
 
-/// 上限を導いた要件への関係。 D00 の仮の名前で、D08 が正規の名前へ移すときにここも追従する。
-const SOURCE_REQUIREMENTS: &str = "source_requirements";
-/// 上限が前提にする workload への関係。
-const DERIVES_FROM: &str = "derives_from";
+/// 上限や規模を導いた要件への関係。 `source_requirements` は D00 の仮の名前で、legacy が消えると
+/// 無くなる。
+const SOURCES: &[&str] = &["source_requirements", "derived_from"];
+/// 上限が前提にする workload への関係。 `derives_from` は legacy の側。
+const PREMISES: &[&str] = &["derives_from", "runs_with"];
+
+/// 上限を表す `operator`。
+const UPPER_BOUND: &str = "<=";
 
 /// 数え直して見つかった、黙って捨てられない問題。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum BudgetIssue {
     /// `limit` が整数でない（無い、または文字列・小数）。 この予算は数えられず、
     /// [`BudgetView::budgets`] に載らない。
@@ -39,6 +49,17 @@ pub(crate) enum BudgetIssue {
     /// 配分の `kind` が `step` / `subtotal` / `reference` のどれでもない。 合計には入れず、
     /// [`SkippedRows::unknown`] に数える。
     UnknownRowKind { id: Id, kind: String },
+    /// 要件の `operator` が `<=` でない（書かれていないものも）。 山が上限を超えていないかを
+    /// 見るので、ほかの比べ方の要件には当てられない。
+    NotUpperBound { id: Id },
+    /// 要件の配分の `value` が整数でない。 合計に 0 として入り、山が黙って下がる。
+    StepValueNotInteger { id: Id, label: Option<String> },
+    /// 規模の導出の行が、計算できないか、書かれた値と合わない。
+    Derivation {
+        id: Id,
+        row: Option<String>,
+        error: DerivationError,
+    },
 }
 
 /// 合計に入る配分の1行（`step`）。
@@ -51,6 +72,8 @@ pub(crate) struct Step {
     pub(crate) value: Option<i64>,
     /// 無ければ共通分。
     pub(crate) mode: Option<String>,
+    /// 小計をまとめる名前。 無い行は、合計には入るが、どの小計にも入らない。
+    pub(crate) group: Option<String>,
     /// `measured = true` と書いてある行だけ真。 書いていない行は偽で、枠として扱う。
     pub(crate) measured: bool,
 }
@@ -108,8 +131,32 @@ pub(crate) struct Tally {
     pub(crate) peak: Peak,
 }
 
+/// `group` の1つの小計。 数え方は全体の合計と同じで、モード同士は足さない。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GroupTotal {
+    pub(crate) group: String,
+    pub(crate) tally: Tally,
+}
+
+/// `group` ごとの小計。 並びは、配分に最初に現れた順。
+fn group_totals(steps: &[Step]) -> Vec<GroupTotal> {
+    let mut names: Vec<&str> = Vec::new();
+    for name in steps.iter().filter_map(|s| s.group.as_deref()) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+        .into_iter()
+        .map(|name| GroupTotal {
+            group: name.to_owned(),
+            tally: Tally::of(steps.iter().filter(|s| s.group.as_deref() == Some(name))),
+        })
+        .collect()
+}
+
 impl Tally {
-    pub(crate) fn of(steps: &[Step]) -> Self {
+    pub(crate) fn of<'a>(steps: impl IntoIterator<Item = &'a Step>) -> Self {
         let mut common = 0i64;
         let mut own: BTreeMap<&str, i64> = BTreeMap::new();
         for step in steps {
@@ -174,6 +221,7 @@ pub(crate) struct Budget {
     pub(crate) steps: Vec<Step>,
     pub(crate) skipped: SkippedRows,
     pub(crate) tally: Tally,
+    pub(crate) groups: Vec<GroupTotal>,
 }
 
 impl Budget {
@@ -226,22 +274,24 @@ pub(crate) enum ValueBasis {
     Pending,
 }
 
-/// workload から導く値の1行。 式は文章のままで、再計算しない。
+/// workload から導く値の1行。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DerivedValue {
     pub(crate) name: Option<String>,
+    /// 入力から計算した値。 legacy の行は計算できないので、書いてあるとおりの値。
     pub(crate) value: Option<f64>,
     pub(crate) unit: Option<String>,
+    /// legacy の行の、文章の式。
     pub(crate) formula: Option<String>,
     pub(crate) basis: ValueBasis,
 }
 
-/// 代表 workload と、そこから導く値。
+/// 規模と、そこから導く値。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct WorkloadView {
     pub(crate) id: Id,
     pub(crate) title: Option<String>,
-    /// workload の定義。
+    /// workload の定義。 legacy だけが持つ。
     pub(crate) definition: Option<String>,
     pub(crate) scope: Option<String>,
     /// 定義の元になった要件。
@@ -270,14 +320,25 @@ impl BudgetView {
                         .push(BudgetIssue::LimitNotInteger { id: id.clone() });
                     continue;
                 };
+                if !quantity.is_legacy() && quantity.operator() != Some(UPPER_BOUND) {
+                    view.issues
+                        .push(BudgetIssue::NotUpperBound { id: id.clone() });
+                }
                 let mut steps = Vec::new();
                 let mut skipped = SkippedRows::default();
                 for row in quantity.allocations() {
+                    if !quantity.is_legacy() && row.has_unreadable_value() {
+                        view.issues.push(BudgetIssue::StepValueNotInteger {
+                            id: id.clone(),
+                            label: row.label().map(str::to_owned),
+                        });
+                    }
                     match row.kind().unwrap_or("step") {
                         "step" => steps.push(Step {
                             label: row.label().map(str::to_owned),
                             value: row.value(),
                             mode: row.mode().map(str::to_owned),
+                            group: row.group().map(str::to_owned),
                             measured: row.measured() == Some(true),
                         }),
                         "subtotal" => skipped.subtotal += 1,
@@ -292,46 +353,68 @@ impl BudgetView {
                     }
                 }
                 let tally = Tally::of(&steps);
+                let groups = group_totals(&steps);
                 view.budgets.push(Budget {
                     id: id.clone(),
                     title: quantity.title().map(str::to_owned),
                     unit: quantity.unit().unwrap_or_default().to_owned(),
                     scope: quantity.scope().map(str::to_owned),
                     limit,
-                    sources: related(graph, id, SOURCE_REQUIREMENTS),
-                    derives_from: related(graph, id, DERIVES_FROM),
+                    sources: related(graph, id, SOURCES),
+                    derives_from: related(graph, id, PREMISES),
                     steps,
                     skipped,
                     tally,
+                    groups,
                 });
             } else if let Some(workload) = object.as_workload() {
+                let derived = view.derived_values(id, &workload);
                 view.workloads.push(WorkloadView {
                     id: id.clone(),
                     title: workload.title().map(str::to_owned),
                     definition: workload.basis().map(str::to_owned),
                     scope: workload.scope().map(str::to_owned),
-                    sources: related(graph, id, SOURCE_REQUIREMENTS),
-                    derived: workload
-                        .calculations()
-                        .iter()
-                        .map(|c| DerivedValue {
-                            name: c.name().map(str::to_owned),
-                            value: c.value(),
-                            unit: c.unit().map(str::to_owned),
-                            formula: c.formula().map(str::to_owned),
-                            basis: match (c.value(), c.measured() == Some(true)) {
-                                (None, _) => ValueBasis::Pending,
-                                (Some(_), true) => ValueBasis::Observed,
-                                (Some(_), false) => ValueBasis::Computed,
-                            },
-                        })
-                        .collect(),
+                    sources: related(graph, id, SOURCES),
+                    derived,
                 });
             }
         }
         view.budgets.sort_by(|a, b| a.id.cmp(&b.id));
         view.workloads.sort_by(|a, b| a.id.cmp(&b.id));
         view
+    }
+
+    /// 規模から導く値。 計算できない行や、書かれた値と合わない行は、問題に足す。
+    fn derived_values(&mut self, id: &Id, workload: &Workload<'_>) -> Vec<DerivedValue> {
+        let rows = workload.calculations();
+        let values: Vec<Option<f64>> = if workload.is_legacy() {
+            rows.iter().map(|row| row.value()).collect()
+        } else {
+            let evaluated = evaluate(&rows);
+            for (row, out) in rows.iter().zip(&evaluated) {
+                self.issues
+                    .extend(out.errors.iter().map(|error| BudgetIssue::Derivation {
+                        id: id.clone(),
+                        row: row.name().map(str::to_owned),
+                        error: error.clone(),
+                    }));
+            }
+            evaluated.into_iter().map(|out| out.value).collect()
+        };
+        rows.iter()
+            .zip(values)
+            .map(|(row, value)| DerivedValue {
+                name: row.name().map(str::to_owned),
+                value,
+                unit: row.unit().map(str::to_owned),
+                formula: row.formula().map(str::to_owned),
+                basis: match (value, row.measured() == Some(true)) {
+                    (None, _) => ValueBasis::Pending,
+                    (Some(_), true) => ValueBasis::Observed,
+                    (Some(_), false) => ValueBasis::Computed,
+                },
+            })
+            .collect()
     }
 
     /// 型つきの口と graph を、ここで組む。 graph を使い回したい呼び側は [`Self::build`]。
@@ -365,13 +448,13 @@ impl BudgetView {
     }
 }
 
-/// `from` から `relation` で出る edge の行き先。 ID の順で、重複しない。
+/// `from` から `relations` のどれかで出る edge の行き先。 ID の順で、重複しない。
 /// 行き先が記録として在るかは見ない（宙に浮いた edge は `Design::audit` が出す）。
-fn related(graph: &SemanticGraph, from: &Id, relation: &str) -> Vec<Id> {
+fn related(graph: &SemanticGraph, from: &Id, relations: &[&str]) -> Vec<Id> {
     let mut out: Vec<Id> = graph
         .outgoing(&NodeKey::Object(from.clone()))
         .iter()
-        .filter(|r| r.name == relation)
+        .filter(|r| relations.contains(&r.name))
         .filter_map(|r| match &r.to {
             NodeKey::Object(id) => Some(id.clone()),
             NodeKey::Locator { .. } => None,
@@ -730,6 +813,7 @@ mod tests {
             label: None,
             value: None,
             mode: None,
+            group: None,
             measured: true,
         };
         assert_eq!(step.observed_value(), None);
@@ -827,6 +911,194 @@ measured = true
         assert_eq!(w.derived[1].formula.as_deref(), Some("444 × 12.0"));
     }
 
+    // ## 配分を持つ要件
+
+    /// 1つの定量の要件の meta。 `rows` は `[[allocations]]` の中身。
+    fn requirement_toml(id: &str, limit: &str, rows: &[&str]) -> String {
+        let mut s = format!(
+            "schema = 'requirement'\nid = '{id}'\ntitle = '予算'\nstatement = '上限'\nkind = 'quantitative'\noperator = '<='\nlimit = {limit}\nunit = 'MB'\nscope = '条件'\nworkloads = ['workload:fix']\n"
+        );
+        for row in rows {
+            s.push_str("\n[[allocations]]\n");
+            s.push_str(row);
+            s.push('\n');
+        }
+        s
+    }
+
+    const WORKLOAD: &str = "schema = 'workload'
+id = 'workload:fix'
+title = '規模'
+scope = '範囲'
+derived_from = ['TR-fix-01']
+
+[[derived]]
+name = '総行数'
+unit = '行'
+op = 'product'
+inputs = [
+  { name = '1音階の行数', value = 312, unit = '行/音階' },
+  { name = '音階の数', value = 3, unit = '音階' },
+]
+value = 936
+measured = false
+
+[[derived]]
+name = '収録にかかる時間'
+unit = '秒'
+op = 'product'
+inputs = [{ ref = '総行数' }, { name = '1行の秒数', unit = '秒/行' }]
+measured = false
+";
+
+    fn requirement_files(id: &str, body: String) -> BTreeMap<String, String> {
+        BTreeMap::from([
+            (format!("meta/requirements/{id}.toml"), body),
+            (
+                "meta/verification/workloads/fix.toml".to_owned(),
+                WORKLOAD.to_owned(),
+            ),
+        ])
+    }
+
+    fn one_requirement(limit: &str, rows: &[&str]) -> Budget {
+        let raw = "REQ-X00001";
+        let files = requirement_files(raw, requirement_toml(raw, limit, rows));
+        let view = assert_agrees(&in_memory(&files));
+        assert_eq!(view.issues(), &[]);
+        view.budget(&id(raw)).expect("予算が載る").clone()
+    }
+
+    #[test]
+    fn 同じ配分は_旧い予算でも要件でも同じ合計になる() {
+        let rows = [COMMON_MEASURED, COMMON_NO_VALUE, REC_400, REC_100, EDIT_300];
+        let old = one("1000", &rows);
+        // 要件の配分は、`kind` を持たず、行の名前を `name` で書く。
+        let respelled: Vec<String> = rows
+            .iter()
+            .map(|r| {
+                r.replace("kind = 'step'\n", "")
+                    .replace("item = ", "name = ")
+            })
+            .collect();
+        let respelled: Vec<&str> = respelled.iter().map(String::as_str).collect();
+        let new = one_requirement("1000", &respelled);
+        assert_eq!(new.limit, old.limit);
+        assert_eq!(new.unit, old.unit);
+        assert_eq!(new.steps, old.steps);
+        assert_eq!(new.tally, old.tally);
+        assert_eq!(new.margin(), old.margin());
+        assert_eq!(new.peak().total, 600);
+    }
+
+    #[test]
+    fn 要件は前提の規模を_規模は数の出どころを_関係から持つ() {
+        let raw = "REQ-X00001";
+        let files = requirement_files(raw, requirement_toml(raw, "1000", &[REC_400]));
+        let view = view_of(&files);
+        let b = view.budget(&id(raw)).expect("予算が載る");
+        assert_eq!(b.derives_from, vec![id("workload:fix")]);
+        let w = view.workload(&id("workload:fix")).expect("規模が載る");
+        assert_eq!(w.sources, vec![id("TR-fix-01")]);
+        let derived: Vec<(Option<f64>, ValueBasis)> =
+            w.derived.iter().map(|d| (d.value, d.basis)).collect();
+        assert_eq!(
+            derived,
+            vec![
+                (Some(936.0), ValueBasis::Computed),
+                (None, ValueBasis::Pending)
+            ]
+        );
+    }
+
+    #[test]
+    fn 小計は_group_ごとに数え_group_の無い行は合計にだけ入る() {
+        let b = one_requirement(
+            "1000",
+            &[
+                "name = 'a'\ngroup = '後'\nvalue = 10",
+                "name = 'b'\ngroup = '前'\nvalue = 20",
+                "name = 'c'\ngroup = '後'\nvalue = 30",
+                "name = 'd'\nvalue = 200",
+            ],
+        );
+        let groups: Vec<(&str, i64)> = b
+            .groups
+            .iter()
+            .map(|g| (g.group.as_str(), g.tally.peak.total))
+            .collect();
+        assert_eq!(groups, vec![("後", 40), ("前", 20)]);
+        assert_eq!(b.peak().total, 260);
+    }
+
+    /// `group` の中でも、同時に成り立たないモード同士は足さない。
+    #[test]
+    fn 小計もモード同士を足さない() {
+        let b = one_requirement(
+            "1000",
+            &[
+                "name = 'a'\ngroup = '前'\nvalue = 10",
+                "name = 'b'\ngroup = '前'\nmode = '収録中'\nvalue = 20",
+                "name = 'c'\ngroup = '前'\nmode = '編集中'\nvalue = 30",
+            ],
+        );
+        assert_eq!(b.groups.len(), 1);
+        assert_eq!(b.groups[0].tally.peak.total, 40);
+        assert_eq!(
+            b.groups[0].tally.peak.mode.as_deref(),
+            Some("編集中"),
+            "山のモードを持つ"
+        );
+    }
+
+    #[test]
+    fn 配分の無い定量の要件は予算に数えない() {
+        let raw = "REQ-X00001";
+        let files = requirement_files(raw, requirement_toml(raw, "1000", &[]));
+        let view = view_of(&files);
+        assert_eq!(view.budgets(), &[]);
+        assert_eq!(view.issues(), &[]);
+    }
+
+    #[test]
+    fn 要件の比べ方と配分の値の誤りは問題として出る() {
+        let raw = "REQ-X00001";
+        let body = requirement_toml(raw, "1000", &["name = 'a'\nvalue = '百'", REC_400])
+            .replace("'<='", "'>='");
+        let view = view_of(&requirement_files(raw, body));
+        assert_eq!(
+            view.issues(),
+            &[
+                BudgetIssue::NotUpperBound { id: id(raw) },
+                BudgetIssue::StepValueNotInteger {
+                    id: id(raw),
+                    label: Some("a".to_owned()),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn 導出の値が計算と食い違うと_規模の問題として出る() {
+        let raw = "REQ-X00001";
+        let mut files = requirement_files(raw, requirement_toml(raw, "1000", &[REC_400]));
+        files.insert(
+            "meta/verification/workloads/fix.toml".to_owned(),
+            WORKLOAD.replace("value = 936", "value = 444"),
+        );
+        assert_eq!(
+            view_of(&files).issues(),
+            &[BudgetIssue::Derivation {
+                id: id("workload:fix"),
+                row: Some("総行数".to_owned()),
+                error: DerivationError::Mismatch {
+                    written: 444.0,
+                    computed: 936.0,
+                },
+            }]
+        );
+    }
+
     // ## 今の `check-budgets` との一致
 
     /// 今の `check-budgets` を、同じ記録に走らせる。 層は `views` の下に `checks` が無いが、
@@ -909,6 +1181,8 @@ measured = true
                     over.push(id.to_owned());
                 }
                 "budgets.limit-not-integer" => not_integer += 1,
+                // View から引いた値なので、突き合わせても同じものを2度見るだけになる。
+                "budgets.group" => {}
                 other => panic!("知らない診断 {other}"),
             }
         }
@@ -1019,12 +1293,18 @@ measured = true
         let mut rep = Report::default();
         let entries = load_view(&view, &mut rep);
         let (snapshot, _) = KnowledgeSnapshot::from_entries(&entries);
+        let with_allocations = snapshot
+            .by_schema("requirement")
+            .filter(|r| !r.tables("allocations").is_empty())
+            .count();
         assert_eq!(
             budgets.budgets().len(),
-            snapshot.by_schema("budget").count(),
+            snapshot.by_schema("budget").count() + with_allocations,
             "予算を取りこぼしていない"
         );
 
+        // 件数だけを見ると、予算が1件消えても通る。 名指しで見る。
+        assert!(budgets.budget(&id("BUDGET-LATENCY-001")).is_some());
         let memory = budgets
             .budget(&id("BUDGET-MEMORY-001"))
             .expect("メモリの予算");
