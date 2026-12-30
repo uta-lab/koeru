@@ -1,0 +1,72 @@
+schema = 'requirement'
+id = 'REQ-FE43WT'
+title = '初回の試唱は、前処理が終わっていなくても 30 秒以内に鳴る'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-JB00FB',
+  'REQ-2BNB31',
+]
+statement = '8フレーズを録り終えた直後の試唱で、最後の1件の前処理が終わっていなくても、押してから最初の音までを 30 秒以内にする'
+kind = 'quantitative'
+metric = 'first_preview_latency'
+operator = '<='
+limit = 30000
+unit = 'ms'
+scope = '単独音、4コアの端末。 試唱を押してから最初の音が鳴るまで。 押したときに最後の1件の前処理が残っている場合を含む'
+workloads = ['workload:single-core-1pitch']
+notes = [
+  '30 秒は最悪の場合の線。 ふだんの目標（中央値と p95）は `REQ-JB00FB` が持つ',
+  '初回の試唱では、最後の1件の前処理はほぼ必ず残っている。 8フレーズを録り終えた直後に試唱する導線なので、前処理は押す数秒前に始まったばかりになる',
+  '配分はどれも実測ではない。 中央値の目標に対して余裕があるかは、測るまで分からない',
+]
+
+[[allocations]]
+name = 'WAV の確定（ディスク）'
+group = '録音1件の前処理'
+value = 300
+measured = false
+
+[[allocations]]
+name = '音の前処理（ハイパス、ノイズ低減、正規化）'
+value = 200
+measured = false
+note = '既定で切ってあり、初回の試唱の経路には載らない（`DEC-N41WVV`）。 使う設定にしたときの上限として合計に入れる。 4 秒の1テイクあたりの値'
+
+[[allocations]]
+name = '解析、強制アライメント、oto の5値'
+group = '録音1件の前処理'
+value = 3000
+measured = false
+note = '旧い予算から写した値。 この工程の要件は 300 ms で、合わせると 3,000 は大きすぎる'
+
+[[allocations]]
+name = '周波数表（`.frq`）の生成'
+group = '録音1件の前処理'
+value = 1000
+measured = false
+
+[[allocations]]
+name = '該当フレーズのプリレンダ'
+group = '録音1件の前処理'
+value = 480
+measured = false
+note = '1音符 80 ms に、4〜6 音符の多いほうを掛けた値'
+
+[[allocations]]
+name = '音素への分解、エイリアスの解決、カバレッジの判定'
+group = '押したあと'
+value = 50
+measured = false
+
+[[allocations]]
+name = '先頭のフレーズのレンダリング（キャッシュ無し）'
+group = '押したあと'
+value = 480
+measured = false
+note = '1音符 80 ms に、4〜6 音符の多いほうを掛けた値'
+
+[[allocations]]
+name = '出力デバイスを開いてバッファを入れる'
+group = '押したあと'
+value = 200
+measured = false

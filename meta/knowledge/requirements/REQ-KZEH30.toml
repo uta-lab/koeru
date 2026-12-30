@@ -1,0 +1,80 @@
+schema = 'requirement'
+id = 'REQ-KZEH30'
+title = 'アプリ全体の常駐メモリの山を 1,500MB 以下にする'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-RW7E51',
+]
+statement = '代表プロジェクトを開いて収録または編集をしているとき、プロセス全体（WebView を含む）の常駐メモリの山を 1,500MB 以下にする'
+kind = 'quantitative'
+metric = 'process_peak_memory'
+operator = '<='
+limit = 1500
+unit = 'MB'
+scope = 'メモリ 8GB の端末で、ほかのアプリと一緒に動かす。 収録中と編集中は同時に成り立たないので、モードごとに合計を出し、大きいほうを上限と比べる（`DEC-T2CSD0`）'
+workloads = ['workload:continuous-8mora-3pitch']
+established_by = ['DEC-T2CSD0']
+notes = [
+  '配分はどれも実測ではない。 中でも WebView の 400MB が一番効く。 ここが枠を超えたら、エディタの音声とチャート画像の枠を、ディスクキャッシュを前提に削る（`Q-WJT9B0`）',
+]
+
+[[allocations]]
+name = 'WebView のプロセス'
+value = 400
+measured = false
+note = 'Tauri の画面は OS の WebView が別のプロセスで持つ（`DEC-DYYYE9`）'
+
+[[allocations]]
+name = 'Rust のランタイムと画面の描画面'
+value = 120
+measured = false
+
+[[allocations]]
+name = 'SQLite と台帳'
+value = 32
+measured = false
+
+[[allocations]]
+name = 'アライナのモデルと推論'
+value = 160
+measured = false
+note = '''MFA の `final.alimdl` と `final.mdl` を両方常駐させる枠（`DEC-5G2CEN`）。 2つで 95.8MiB を占め、
+残りのファイルは合わせて約 0.4MiB。 1つずつ読めば枠は小さくできるが、テイクごとに 47.9MiB を読み直すことになる'''
+
+[[allocations]]
+name = '解析結果の LRU'
+mode = '収録中'
+value = 512
+measured = false
+
+[[allocations]]
+name = '録音のリングバッファ（1000 ms 以上を常に持つ）'
+mode = '収録中'
+value = 16
+measured = false
+
+[[allocations]]
+name = '波形の min/max（見えている範囲）'
+mode = '収録中'
+value = 32
+measured = false
+
+[[allocations]]
+name = 'エディタの音声とチャート画像（見えている範囲と前後数エントリ）'
+mode = '編集中'
+value = 416
+measured = false
+note = '枠を割るならここから削る。 アライナのモデルを常駐させるために、96MB を先に回してある（`DEC-5G2CEN`）'
+
+[[allocations]]
+name = 'エディタの undo の履歴'
+mode = '編集中'
+value = 200
+measured = false
+
+[[allocations]]
+name = '解析結果の LRU（縮めた分）'
+mode = '編集中'
+value = 128
+measured = false
+note = 'エディタが前面にある間は 512MB から縮める。 モードが変わるときに解放する'

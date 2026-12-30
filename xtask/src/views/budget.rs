@@ -1317,6 +1317,50 @@ measured = false
         assert!(has(ValueBasis::Pending));
     }
 
+    /// 予算を写した要件は、旧い予算と同じ上限、同じ配分、同じ合計を持つ。
+    #[test]
+    fn 実在する_meta_で予算を写した要件は旧い予算と同じ数になる() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("リポジトリの根");
+        let view = BudgetView::from_design(&Design::load(&RepoView::working_tree(root)));
+        let budget = |raw: &str| {
+            view.budget(&id(raw))
+                .unwrap_or_else(|| panic!("{raw} が予算として読めない"))
+        };
+        let shares = |b: &Budget| -> Vec<(Option<i64>, Option<String>, bool)> {
+            b.steps
+                .iter()
+                .map(|s| (s.value, s.mode.clone(), s.measured))
+                .collect()
+        };
+        for (old, new, workload) in [
+            (
+                "BUDGET-LATENCY-001",
+                "REQ-FE43WT",
+                "workload:single-core-1pitch",
+            ),
+            (
+                "BUDGET-MEMORY-001",
+                "REQ-KZEH30",
+                "workload:continuous-8mora-3pitch",
+            ),
+        ] {
+            let (old, new) = (budget(old), budget(new));
+            assert_eq!((new.limit, &new.unit), (old.limit, &old.unit));
+            assert_eq!(shares(new), shares(old), "{}", new.id);
+            assert_eq!(new.tally, old.tally, "{}", new.id);
+            assert_eq!(new.derives_from, vec![id(workload)]);
+            assert!(view.workload(&id(workload)).is_some(), "{workload}");
+        }
+        let groups: Vec<(&str, i64)> = budget("REQ-FE43WT")
+            .groups
+            .iter()
+            .map(|g| (g.group.as_str(), g.tally.peak.total))
+            .collect();
+        assert_eq!(groups, vec![("録音1件の前処理", 4780), ("押したあと", 730)]);
+    }
+
     /// 実在する meta の上限を山ちょうど・山の 1 下へ書き換えても、今の検査と同じ判定になる。
     /// 山は view から引くので、meta の配分が変わっても試験は古くならない。
     #[test]

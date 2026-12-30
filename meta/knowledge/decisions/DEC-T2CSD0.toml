@@ -36,6 +36,9 @@ review_triggers = [
   '収録中に editor を前面に出す導線が要ると分かったとき（モードの前提が崩れる）',
   'SCALE-REF-001 の代表プロジェクトの規模が実測で変わったとき',
 ]
+establishes_requirements = [
+  'REQ-KZEH30',
+]
 affects_requirements = [
   'REQ-RW7E51',
 ]
