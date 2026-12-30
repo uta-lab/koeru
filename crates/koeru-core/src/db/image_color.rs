@@ -7,7 +7,7 @@ use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
 use koeru_model::image_color::ImageColor;
 
-use super::{Ledger, Result, db};
+use super::{Ledger, LedgerSnapshot, Result, db};
 use crate::schema::image_color_settings;
 
 /// 台帳にある色。 行が無いか、読めない名前なら選んでいない。
@@ -58,6 +58,13 @@ impl Ledger {
                 Ok(())
             })
             .map_err(db("choose_image_color"))
+    }
+}
+
+impl LedgerSnapshot {
+    /// 本人が選んだイメージカラー。 [`Ledger::image_color`] と同じ版。
+    pub fn image_color(&mut self) -> Result<Option<ImageColor>> {
+        current(self.conn()).map_err(db("image_color"))
     }
 }
 
