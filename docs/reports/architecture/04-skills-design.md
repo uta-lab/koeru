@@ -14,7 +14,7 @@ placement、test planning、error/observability reviewを別Skillへ分断する
 
 | 情報 | 正本の候補 | Skillがすること |
 |---|---|---|
-| product transitions/invariants | `specs/` | 関連FSLとfinite-model assumptionsを読む |
+| product transitions/invariants | `meta/specs/` | 関連FSLとfinite-model assumptionsを読む |
 | TR/acceptedDEC/Q/profile/budget/EVID | `meta/` | confidence、supersedes、blocking question、測定条件を確認 |
 | owner/dependency placement | architecture index＋machine ownership config | pathからownerを解決し、変更理由との一致を確認 |
 | operational contributor rules | contributor architecture guide | decision treeを現在の変更へ適用 |

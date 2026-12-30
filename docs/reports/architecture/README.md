@@ -2,11 +2,11 @@
 
 更新日: 2026-09-23
 
-この bundle は、KOERU の現行実装・仕様・meta/evidence・review history を調査して作成した architecture redesign を、GraphQL application contract 採用後の議論に合わせて全面更新したものです。
+この bundle は、KOERU の現行実装・仕様・meta/knowledge/evidence・review history を調査して作成した architecture redesign を、GraphQL application contract 採用後の議論に合わせて全面更新したものです。
 
 ## 今回確定した設計軸
 
-- `specs/` / `meta/` は引き続き product semantics、invariants、decision の正本。
+- `meta/specs/` / `meta/` は引き続き product semantics、invariants、decision の正本。
 - canonical `schema.graphql` を **consumer-facing application contract / vocabulary の正本**とする。
 - `Rust Domain Model != GraphQL Schema != React UX Model` を明示的な境界とする。
 - `Query = coherent application read projection`、`Mutation = user intention / application use case`、`Subscription = long-lived observation / state transition` とする。

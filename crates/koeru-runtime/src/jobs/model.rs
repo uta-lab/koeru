@@ -8,7 +8,7 @@ use koeru_failure::{Action, Class, Failure, Outcome};
 use super::ids::{Attempt, CoalesceKey, JobId, Receipt};
 use crate::lease::ProjectLease;
 
-/// 仕事の種類（`specs/application/schema/jobs.graphql` の `JobKind`）。
+/// 仕事の種類（`meta/specs/application/schema/jobs.graphql` の `JobKind`）。
 ///
 /// `JobRuntime` は種類によって振る舞いを変えない。 優先度と lane を決めるのは
 /// [`Priority`] で、種類は観測と画面の見せ方のためにある。
@@ -177,7 +177,7 @@ impl JobFailure {
     }
 }
 
-/// 仕事の今の状態（`specs/application/schema/jobs.graphql` の `JobStatus`）。
+/// 仕事の今の状態（`meta/specs/application/schema/jobs.graphql` の `JobStatus`）。
 ///
 /// 時刻は RFC 3339（`crate::time::now_rfc3339`）。
 ///
@@ -258,7 +258,7 @@ pub struct LaneStats {
     pub threads: usize,
 }
 
-/// 上限に当たったときの扱い（`specs/application/schema/jobs.graphql` の
+/// 上限に当たったときの扱い（`meta/specs/application/schema/jobs.graphql` の
 /// `ResourceBusy` を返すか、まとめるか、脇に置くか）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OverflowPolicy {
@@ -276,7 +276,7 @@ pub enum OverflowPolicy {
 
 /// [`crate::jobs::JobRuntime::cancel`] の結果。
 ///
-/// `specs/application/schema/jobs.graphql` の `CancelJobOutcome` に写る:
+/// `meta/specs/application/schema/jobs.graphql` の `CancelJobOutcome` に写る:
 /// `Cancelled` / `Requested` / `Publishing` は `JobCancelRequested`、
 /// `AlreadyCommitted` / `AlreadyFinished` は `JobAlreadyFinished`、
 /// `NotFound` は `ReferenceNotFound`。

@@ -1,4 +1,4 @@
-//! SDL の共有の失敗の型（`specs/application/schema/shared.graphql` の `Problem`・
+//! SDL の共有の失敗の型（`meta/specs/application/schema/shared.graphql` の `Problem`・
 //! `InvalidRequest`・`InputViolation`）を、GraphQL へ移すまで tauri-specta で運ぶ形。
 //!
 //! tauri-specta は型を名前で書き出すので、同じ名前の型を2つ置くと bindings を作れない。

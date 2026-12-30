@@ -22,7 +22,7 @@ use crate::time::now_rfc3339;
 ///
 /// **仮の数。** GraphQL の並行 query が実際に何本重なるかを実測していない
 /// （T05 の「メモリ予算に触るものは実装着手前に数値を積み直す」対象。
-/// `meta/questions/` へ論点を積む前段として、ここでは小さく倒してある）。
+/// `meta/knowledge/questions/` へ論点を積む前段として、ここでは小さく倒してある）。
 const READER_POOL_CAP: usize = 2;
 
 /// project の実行時。

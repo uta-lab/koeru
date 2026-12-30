@@ -407,7 +407,7 @@ diesel::table! {
 
 diesel::table! {
     /// project の版（`DEC-PLT-043`）。 1行だけで、他の全表への AFTER トリガーが進める。
-    /// 大小・差分に意味は無い（`specs/application/schema/shared.graphql` の `Revision`）。
+    /// 大小・差分に意味は無い（`meta/specs/application/schema/shared.graphql` の `Revision`）。
     project_revision (id) {
         id -> Integer,
         value -> BigInt,

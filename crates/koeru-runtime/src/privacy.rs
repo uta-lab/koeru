@@ -2,7 +2,7 @@
 //!
 //! 同意は製品全体で1つなので、ライブラリの外に1つのファイルで置く。 project の
 //! 台帳には入れない——project が2つになった瞬間に同意が複製される
-//! （`specs/requirements/telemetry-consent.fsl`）。
+//! （`meta/specs/requirements/telemetry-consent.fsl`）。
 //!
 //! 送る経路はまだ無い（`Q-TEL-001`）。 ここは同意と送った記録を読み書きするだけで、
 //! 何も送らない。

@@ -64,7 +64,7 @@ macro_rules! uuid_id {
 }
 
 uuid_id!(
-    /// 録音1回の識別子（`specs/application/schema/shared.graphql` の `CaptureId`）。
+    /// 録音1回の識別子（`meta/specs/application/schema/shared.graphql` の `CaptureId`）。
     ///
     /// テイクとは別。 録り始めてから確定するか捨てるまでの1回を指す。
     CaptureId

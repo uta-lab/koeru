@@ -1,7 +1,7 @@
 //! ガイドのテンポの口。 SDL の `RecordingFacet.guideTempo` と `Mutation.setGuideTempo` を、
 //! GraphQL へ移すまで tauri-specta で運ぶ（`DEC-PLT-063`）。
 //!
-//! 型と欄の名前は SDL（`specs/application/schema/recording.graphql`）に合わせる。
+//! 型と欄の名前は SDL（`meta/specs/application/schema/recording.graphql`）に合わせる。
 //! 画面の型名が SDL の型名になり、GraphQL へ移すときに画面の側を書き換えずに済む。
 //! 入力の `lease` と `operationId` は運ばない。 貸与と操作の照合はまだこの経路に無く、
 //! 照合しない値を受け取ると、照合したように見える。

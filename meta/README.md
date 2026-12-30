@@ -1,14 +1,14 @@
 # KOERU の正本（FSL の外側）
 
-FSL が扱わない情報はここが正本。 形式的な契約（状態・遷移・不変条件・受入・禁止）は [specs/](../specs/) にある。
+FSL が扱わない情報はここが正本。 形式的な契約（状態・遷移・不変条件・受入・禁止）は [meta/specs/](specs/) にある。
 
 | 何の正本か | 場所 | ID |
 |---|---|---|
-| 満たさなければ製品が成立しない条件 | `requirements/{領域}.toml` | `TR-{領域}-{番号}` |
-| 何を選び、なぜ選び、何が起きたら覆すか | `decisions/DEC-*.toml` | `DEC-{領域}-{番号}` |
-| まだ決まっていないこと | `questions/Q-*.toml` | `Q-{領域}-{番号}` |
-| 判断の根拠。調査資料、実測 | `evidence/EVID-*.toml` | `EVID-{種別}-{番号}` |
-| 部品台帳。1部品1行 | `evidence/components.toml` | `CMP-{番号}` |
+| 満たさなければ製品が成立しない条件 | `knowledge/requirements/{領域}.toml` | `TR-{領域}-{番号}` |
+| 何を選び、なぜ選び、何が起きたら覆すか | `knowledge/decisions/DEC-*.toml` | `DEC-{領域}-{番号}` |
+| まだ決まっていないこと | `knowledge/questions/Q-*.toml` | `Q-{領域}-{番号}` |
+| 判断の根拠。調査資料、実測 | `knowledge/evidence/EVID-*.toml` | `EVID-{種別}-{番号}` |
+| 部品台帳。1部品1行 | `knowledge/evidence/components.toml` | `CMP-{番号}` |
 | 上限と配分。合計を検査する | `budgets/BUDGET-*.toml` | `BUDGET-{種別}-{番号}` |
 | 領域ごとの性能目標。上限は無い | `budgets/{領域}.toml` | `TGT-{領域}-{番号}` |
 | 代表プロジェクトの規模。予算はここから導く | `budgets/SCALE-*.toml` | `SCALE-{種別}-{番号}` |
@@ -26,11 +26,11 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 
 | schema | 置き場所 | 形 |
 |---|---|---|
-| `requirement-set` | `requirements/` | `[[requirement]]` の配列 |
-| `decision` | `decisions/` | 1件1ファイル。`DEC-*` |
-| `question` | `questions/` | 1件1ファイル。`Q-*` |
-| `evidence` | `evidence/` | 1件1ファイル。`EVID-*` |
-| `component-ledger` | `evidence/` | `[[component]]` の配列 |
+| `requirement-set` | `knowledge/requirements/` | `[[requirement]]` の配列 |
+| `decision` | `knowledge/decisions/` | 1件1ファイル。`DEC-*` |
+| `question` | `knowledge/questions/` | 1件1ファイル。`Q-*` |
+| `evidence` | `knowledge/evidence/` | 1件1ファイル。`EVID-*` |
+| `component-ledger` | `knowledge/evidence/` | `[[component]]` の配列 |
 | `budget` | `budgets/` | 1件1ファイル。`BUDGET-*`。上限と配分を持つ |
 | `target-set` | `budgets/` | `[[target]]` の配列。上限は無い |
 | `scale-reference` | `budgets/` | 1件1ファイル。`SCALE-*`。基点と `[[derived]]` の導出式を持つ |
@@ -85,7 +85,7 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 > 悪い例: `F0 推定は SwiftF0 を採用する。`
 > 良い例: `F0 推定の方針は DEC-SYN-001 を参照。`
 
-論点（`questions/`）では判断はしない。選択肢と帰結だけを並べる。 決めたら判断を `decisions/` に新しく書き、論点は `status` を `resolved` か `closed` にして決着を書くか、ファイルごと消す。
+論点（`knowledge/questions/`）では判断はしない。選択肢と帰結だけを並べる。 決めたら判断を `knowledge/decisions/` に新しく書き、論点は `status` を `resolved` か `closed` にして決着を書くか、ファイルごと消す。
 
 要らなくなった記録は、種類を問わず消してよい（`DEC-PLT-068`）。 経緯は git の履歴で辿る。 **消す PR で、その ID を引いている所を全部直し**、何をなぜ消したかを PR の本文に書く。 ID の付け直しが `main` に入るまでは消さない。 判断・問い・調査・仮説・技術要件の記録は、消すと `check-meta` が落とす（`removes_requirements` に書いた技術要件を除く）。
 

@@ -3,7 +3,7 @@
 //! 素材を置く → 検証 → ZIP と UAR → 読み戻し → 台帳へ記録、までを
 //! 音声デバイス無しで1本通す。
 //!
-//! 形式的な契約は `specs/requirements/packaging-export.fsl`。
+//! 形式的な契約は `meta/specs/requirements/packaging-export.fsl`。
 //! ここで見るのは、その契約どおりに実装が動くかどうか。
 
 // MFA を組んでいない OS では KOERU が起動しない（`DEC-ALN-016`）。

@@ -12,7 +12,7 @@ M2 と M4 を実装中。 録音 → テイク確定 → 試唱 → 配布パッ
 
 | 面 | 何の正本か | 場所 |
 |---|---|---|
-| FSL | 形式的な契約。状態・遷移・不変条件・受入・禁止 | `specs/` |
+| FSL | 形式的な契約。状態・遷移・不変条件・受入・禁止 | `meta/specs/` |
 | Meta | 決定・未決の論点・調査 Evidence・実測予算・リリース対象 | `meta/` |
 | Markdown | 背景・物語・意図・調査の説明 | `docs/` |
 
@@ -22,11 +22,11 @@ M2 と M4 を実装中。 録音 → テイク確定 → 試唱 → 配布パッ
 
 技術的なことは `docs/` には無い。 ID の住所は次のとおり。
 
-- `TR-*` → [meta/requirements/](meta/requirements/) ／ `DEC-*` → [meta/decisions/](meta/decisions/) ／ `Q-*` → [meta/questions/](meta/questions/)
-- `PROFILE-M1`〜`M7` → [meta/profiles/](meta/profiles/)（要件はちょうど1つに属する） ／ `BUDGET-*` → [meta/budgets/](meta/budgets/) ／ `EVID-*` → [meta/evidence/](meta/evidence/)
+- `TR-*` → [meta/knowledge/requirements/](meta/knowledge/requirements/) ／ `DEC-*` → [meta/knowledge/decisions/](meta/knowledge/decisions/) ／ `Q-*` → [meta/knowledge/questions/](meta/knowledge/questions/)
+- `PROFILE-M1`〜`M7` → [meta/profiles/](meta/profiles/)（要件はちょうど1つに属する） ／ `BUDGET-*` → [meta/budgets/](meta/budgets/) ／ `EVID-*` → [meta/knowledge/evidence/](meta/knowledge/evidence/)
 - `SUITE-*` → [meta/suites/](meta/suites/)（試験 binary はちょうど1つに属する。試験ファイルを足したらここにも足す）
 
-読み方と規律は [meta/README.md](meta/README.md) と [specs/README.md](specs/README.md)。
+読み方と規律は [meta/README.md](meta/README.md) と [meta/specs/README.md](meta/specs/README.md)。
 
 **meta にファイルを足すときは、先頭で `schema` を宣言する。** 名乗らないファイルは検査で落ちる。ディレクトリの中身から形を推測すると、打ち間違えたファイルが黙って0件を貢献する。
 
@@ -48,11 +48,11 @@ M2 と M4 を実装中。 録音 → テイク確定 → 試唱 → 配布パッ
 | `talk-conventions` | 発表資料（`talks/`、dek）を作る・直すとき。台本から書く順序、資料を単体で読めるものにすること、何をコミットするか |
 
 次の skill はリポジトリの外にある（保守者の環境やプラグイン由来）。clone しただけでは付いてこない。
-無い環境では、`specs/README.md` と `fslc --help` を読んでから書くこと。
+無い環境では、`meta/specs/README.md` と `fslc --help` を読んでから書くこと。
 
 | Skill | いつ使うか |
 |---|---|
-| `fsl` | `specs/` の FSL を書く・直すとき。言語仕様、検証器、反例からの修復手順 |
+| `fsl` | `meta/specs/` の FSL を書く・直すとき。言語仕様、検証器、反例からの修復手順 |
 | `fsl-requirements` / `fsl-design` | 要求層 / 設計層を自然言語から起こすとき |
 
 FSL を書く前に、形式化メモをチャットに出して確認を取ること。 出典に無い要件を推測で埋めない。`fslc` が保証するのは「書かれたモデルの内部整合性」であって、モデルが KOERU の意図を正しく表しているかは人が確かめる。
@@ -170,7 +170,7 @@ WebView 側、アプリの起動、仕様側（`fslc` / `cargo xtask`）も `ver
 - **周波数表は素材ファイル全体を `.frq` の格子（hop=256）で渡す。切り出さない**（`DEC-SYN-008`）。oto での切り出しと 5ms 格子への載せ替えは合成器がする。**切り出し済みのつもりで渡すと、offset 手前の無声フレームが発声の先頭に当たり、声が雑音になって音高も乗らない**（踏んだ）
 - **`koeru-synth` の `RenderRequest.tone` は「鳴らしたい音高」。収録音高ではない。** ここに収録音高を渡すと、どの音高を選んでも同じ高さで鳴る（**踏んだ**）
 - FSL の `const` を写す前に、契約か仮定かを見る。 `ASSUME-` で始まる前置きが「検証用に有限へ閉じる」と言っているものは製品の規則ではない（`MAX_TAKES` を写して、3テイクで収録が止まった。`DEC-REC-005`）
-- 未決の論点は `meta/questions/` が正本。 メモリ予算に触るものは実装着手前に数値を積み直す。どれがリリースを塞いでいるかは `cargo xtask check-profile <ID>` が出す
+- 未決の論点は `meta/knowledge/questions/` が正本。 メモリ予算に触るものは実装着手前に数値を積み直す。どれがリリースを塞いでいるかは `cargo xtask check-profile <ID>` が出す
 - FSL 化してあるのは縦切り1本だけ（録音 → テイク確定 → 完成 → 非公開のまま終了 → ZIP 書き出し）。技術要件を一度に FSL へ移さないこと。形式化できない文章まで入れると、FSL が新しい巨大文書になる
 - `fslc` はバージョンと SHA-256 で固定している（`flake.nix`）。**hash を手で書き換えない。** `.github/scripts/update-hashes.sh` が上流の公開 digest から作り直し、`nix-hash-fix` ワークフローが PR の中で当てる（`DEC-PLT-033`）。major は PR にならず Dependency Dashboard に載る。FSL 内部の crate を直接 import せず、CLI の JSON 出力だけに依存する
 

@@ -4,7 +4,7 @@
 //! すべて含むかどうか、それだけが判定基準（`INV-PKG-105`）。逆方向
 //! （単独音の素材から連続音）は、要求表を満たしようが無いので出てこない。
 //!
-//! 形式的な契約は `specs/requirements/method-coverage.fsl` が持つ。
+//! 形式的な契約は `meta/specs/requirements/method-coverage.fsl` が持つ。
 //!
 //! # M4 が出せるのは、そのまま満たしている方式だけ
 //!

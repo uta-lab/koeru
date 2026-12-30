@@ -1,7 +1,7 @@
 //! サブバンクの枠（`DEC-RCL-018`）。 行はちょうど1つの枠に属する。
 //!
 //! 枠を足す・付け替える・並べ替える・担当音域を直す・消す手がここにある。 FSL の手との対応は
-//! `specs/requirements/project-lifecycle.fsl` の `add_subbank` / `remove_subbank`。
+//! `meta/specs/requirements/project-lifecycle.fsl` の `add_subbank` / `remove_subbank`。
 //!
 //! 予期できる断り（同じ組の枠がある、録ってある枠の方式を変えようとした、など）は失敗にせず
 //! [`SubbankRefusal`] の値で返す（`DEC-PLT-038`）。 断るときは何も書いていない。

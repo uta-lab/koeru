@@ -1,7 +1,7 @@
 //! 確認キューを台帳と繋ぐ（`TR-ALN-25`、`TR-ALN-26`、`TR-ALN-27`, `TR-ALN-30`）。
 //!
 //! 状態機械そのものは [`koeru_align::review::ReviewQueue`] が持ち、
-//! その正本は `specs/requirements/align-review.fsl`。ここがするのは、
+//! その正本は `meta/specs/requirements/align-review.fsl`。ここがするのは、
 //! 遷移の結果を台帳へ書き戻すことと、5値の名前の変換（[`slot_of`] /
 //! [`slot_name`]）だけ。
 //!

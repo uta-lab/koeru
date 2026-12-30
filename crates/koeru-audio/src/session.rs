@@ -1,6 +1,6 @@
 //! 収録セッションの状態機械。
 //!
-//! `specs/requirements/recording-input.fsl` の写し。 あちらは `proved`（無限深度）で、
+//! `meta/specs/requirements/recording-input.fsl` の写し。 あちらは `proved`（無限深度）で、
 //! ここはその契約を Rust で持つ。振る舞いを足すときは FSL を先に直す。
 //! 対応は `@requirement` の ID で辿れる。
 //!

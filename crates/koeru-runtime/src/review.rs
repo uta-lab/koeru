@@ -3,7 +3,7 @@
 //!
 //! `crates/koeru-app/src/review.rs` から移した（T05b-1）。 状態機械そのものは
 //! [`koeru_model::review::ReviewQueue`] が持ち、その正本は
-//! `specs/requirements/align-review.fsl`。ここがするのは、台帳に置いた状態から
+//! `meta/specs/requirements/align-review.fsl`。ここがするのは、台帳に置いた状態から
 //! キューを組み直すことだけ——遷移の結果を台帳へ書き戻す側（`save_entry` /
 //! `save_mode`）と、5値の名前の変換（`slot_of` / `slot_name`）は `koeru-app` に残る。
 //! 書き手は `ProjectRuntime::writer` から `Studio` が使い（T05b-2）、
