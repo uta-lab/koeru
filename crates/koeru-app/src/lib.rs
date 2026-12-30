@@ -145,8 +145,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::guide_tempo::guide_tempo,
             commands::guide_tempo::set_guide_tempo,
             commands::image_color::choose_image_color,
-            commands::privacy::privacy,
-            commands::privacy::choose_privacy_consent,
         ])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。
@@ -246,7 +244,6 @@ pub fn run() {
                 let privacy = std::sync::Arc::new(koeru_runtime::privacy::PrivacyStore::at(
                     data.join(PRIVACY_FILE),
                 ));
-                app.manage(std::sync::Arc::clone(&privacy));
                 graphql::manage(
                     app.handle(),
                     privacy,

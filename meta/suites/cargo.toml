@@ -359,12 +359,12 @@ contracts = ['DEC-NWRM7M', 'DEC-F4THVT']
 
 [[suite]]
 id = 'SUITE-GQL-002'
-title = '実行時の SDL が canonical SDL から未実装の一覧を引いた残りと一致する'
+title = '実行時の SDL が canonical SDL から未実装の一覧を引いた残りと一致し、画面の operation が実行時の schema で通る'
 runner = 'cargo'
 package = 'koeru-graphql'
 target = 'contract'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 4
+min_cases = 6
 contracts = ['DEC-NWRM7M', 'DEC-TNRJ1G', 'DEC-4X2A9Q']
 
 [[suite]]

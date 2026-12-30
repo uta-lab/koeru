@@ -2,13 +2,25 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 
 import { PrivacyPanel } from ".";
+import { makeFragmentData } from "~/gql";
+import {
+  PrivacyPanel_PrivacySettingsFragmentDoc,
+  type PrivacyPanel_PrivacySettingsFragment,
+} from "~/gql/graphql";
+
+const settings = (changed: Partial<PrivacyPanel_PrivacySettingsFragment> = {}) =>
+  makeFragmentData(
+    { usage: "NOT_ASKED", crashReports: "NOT_ASKED", lastSentAt: null, ...changed },
+    PrivacyPanel_PrivacySettingsFragmentDoc,
+  );
 
 const meta = {
   title: "領域/PrivacyPanel",
   component: PrivacyPanel,
   parameters: { layout: "padded" },
   args: {
-    settings: { usage: "NOT_ASKED", crashReports: "NOT_ASKED", lastSentAt: null },
+    settings: settings(),
+    choosing: null,
     onChoose: fn(),
     problem: null,
   },
@@ -41,7 +53,7 @@ export const 既定: Story = {
 };
 
 export const 利用状況だけオン: Story = {
-  args: { settings: { usage: "GRANTED", crashReports: "NOT_ASKED", lastSentAt: null } },
+  args: { settings: settings({ usage: "GRANTED" }) },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const usage = canvas.getByRole("switch", { name: "利用状況" });
@@ -55,9 +67,26 @@ export const 利用状況だけオン: Story = {
   },
 };
 
+/** 押したスイッチだけが、返事の前に押した向きを出す。 もう片方は保存された値のまま。 */
+export const 返事を待っている: Story = {
+  args: {
+    settings: settings({ crashReports: "GRANTED" }),
+    choosing: { subject: "USAGE", granted: true },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole("switch", { name: "利用状況" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    await expect(
+      canvas.getByRole("switch", { name: "クラッシュ報告" }).getAttribute("aria-checked"),
+    ).toBe("true");
+  },
+};
+
 /** 撤回したものも、送らないので切れて見える。 */
 export const 撤回した: Story = {
-  args: { settings: { usage: "REVOKED", crashReports: "GRANTED", lastSentAt: null } },
+  args: { settings: settings({ usage: "REVOKED", crashReports: "GRANTED" }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
@@ -71,7 +100,7 @@ export const 撤回した: Story = {
 
 export const 送った記録がある: Story = {
   args: {
-    settings: { usage: "GRANTED", crashReports: "NOT_ASKED", lastSentAt: "2026-09-21T18:24:00Z" },
+    settings: settings({ usage: "GRANTED", lastSentAt: "2026-09-21T18:24:00Z" }),
   },
   play: async ({ canvasElement }) => {
     const time = within(canvasElement).getByText(/2026/);

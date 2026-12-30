@@ -9,6 +9,7 @@
 //! 実装した欄を落としたまま作り直すと、その欄が一覧に戻る。 一覧の差分は、増えた行を見る。
 
 mod coordinates;
+mod documents;
 
 use std::path::{Path, PathBuf};
 
