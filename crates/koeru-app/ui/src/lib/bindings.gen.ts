@@ -443,10 +443,6 @@ export const commands = {
 	 * 録ったものは変えない。
 	 */
 	chooseImageColor: (input: ChooseImageColorInput, options?: InvokeOptions) => typedError<ChooseImageColorPayload, AppError>(__TAURI_INVOKE("choose_image_color", { input }, options)),
-	/** 同意と送った記録（`Query.privacy`）。 project を開かずに読める。 */
-	privacy: (options?: InvokeOptions) => typedError<PrivacySettings, AppError>(__TAURI_INVOKE("privacy", undefined, options)),
-	/** 1つの同意を本人が選ぶ（`Mutation.choosePrivacyConsent`）。 もう片方は動かない。 */
-	choosePrivacyConsent: (input: ChoosePrivacyConsentInput, options?: InvokeOptions) => __TAURI_INVOKE<ChoosePrivacyConsentPayload>("choose_privacy_consent", { input }, options),
 };
 
 /** Built-in Tauri events */
@@ -582,20 +578,6 @@ export type ChooseImageColorPayload = {
 	outcome: ChooseImageColorOutcome,
 };
 
-export type ChoosePrivacyConsentInput = {
-	subject: ConsentSubject,
-	granted: boolean,
-};
-
-/**  `ChoosePrivacyConsentOutcome` の union。 枝の名前は `__typename` に載る。 */
-export type ChoosePrivacyConsentOutcome = { __typename: "PrivacyConsentChosen"; privacy: PrivacySettings } | {
-	__typename: "StorageProblem",
-} & StorageProblem;
-
-export type ChoosePrivacyConsentPayload = {
-	outcome: ChoosePrivacyConsentOutcome,
-};
-
 /**  この音源で選ばれているマイク（`REQ-4GQKKD`）。 */
 export type ChosenDeviceView = {
 	/**  選ばれているマイクの識別子。一度も選んでいなければ `None`。 */
@@ -605,12 +587,6 @@ export type ChosenDeviceView = {
 	/**  いま収録中か。面を移った先でも「止める」を出すのに要る。 */
 	recording: boolean,
 };
-
-/**  同意の状態（`ConsentState`）。 送るのは `GRANTED` のときだけ。 */
-export type ConsentState = "NOT_ASKED" | "GRANTED" | "REVOKED";
-
-/**  同意の単位（`ConsentSubject`）。 */
-export type ConsentSubject = "USAGE" | "CRASH_REPORTS";
 
 /**  画面へ返すデバイス。 */
 export type DeviceView = {
@@ -1124,14 +1100,6 @@ export type PreflightView = {
 	clipped_takes: ([string, number])[],
 	/**  書き出してよいか。 */
 	may_export: boolean,
-};
-
-/**  同意と送った記録（`PrivacySettings`）。 */
-export type PrivacySettings = {
-	usage: ConsentState,
-	crashReports: ConsentState,
-	/**  RFC 3339。 `null` なら一度も送っていない。 送る経路がまだ無いので、今は常に `null`。 */
-	lastSentAt: string | null,
 };
 
 /**
@@ -1733,20 +1701,6 @@ export type SpectrogramView = {
 	columns: number,
 	/**  1列あたりの高さ（周波数方向）。 */
 	rows: number,
-};
-
-/**
- *  保存できなかった（`StorageProblem`）。 書けなかったとき、同意は前のまま。
- * 
- *  欄の名前は SDL の `Problem` に合わせる。 分類・確定の状態・次の手の値は
- *  [`AppError`] と同じ小文字の語で運ぶ。 SDL の大文字の値へ揃えるのは GraphQL へ移すとき。
- */
-export type StorageProblem = {
-	code: string,
-	class: FailureClass,
-	commit: FailureOutcome,
-	actions: FailureAction[],
-	message: string,
 };
 
 /**  サブバンクの枠（`Subbank`）。 */

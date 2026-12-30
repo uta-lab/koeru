@@ -99,7 +99,25 @@ const button = tv({
 
 ### 型を手で書かない
 
-consumer への契約の正本は canonical SDL（`DEC-NWRM7M`）。**移行中**は、`~/lib/bindings.gen.ts` を Rust のコマンド定義から生成して使う。手で直さない——次の生成で消える。新しい操作をここに足さない。
+consumer への契約の正本は canonical SDL（`DEC-NWRM7M`）。画面の型は、部品と画面に書いた `graphql(…)` から `~/gql` に生成する。手で直さない。
+
+```bash
+bun run check      # 先に整形する。型は文書の文字列の完全一致で引く
+bun run codegen    # 作り直す
+```
+
+- fragment は使う部品の `index.tsx` に置き、名前は `部品_型` にする。props は `FragmentType<typeof …>` で受け、`getFragmentData` で開く。operation は経路の側（画面）に置き、読んだものを開かずに部品へ渡す
+- 実行は `~/lib/graphql/client` の `graphqlQuery`（読み）と `execute`（`useMutation` の中）だけを通す。feature から `invoke` を呼ばない
+- 予期できる失敗は結果の union の枝で受け、`__typename` で分ける。想定外の失敗は投げられ、`errorMessage` がそのまま読める
+- 1つの mutation に置く意図は1つ。並べると、片方だけ確定したことを伝えられない。並べた文書を埋め込んだアプリは起動しない
+- `operationId` は、本人が1回押すごとに `newOperationId()` で作り、`mutate` の変数に入れる。`mutationFn` の中で作らない——再送のたびに別の操作になる
+- Mutation のあとの読みは `onSettled` で決める。成功の枝が読みと同じ fragment を持つなら `setQueryData`、それ以外（失敗の枝、投げられた失敗）は読み直す。返事が失敗でも確定していることがある（`outcome` が `unknown`）。読めた欄は `GraphqlFailure` の `data` に残るので、受領証や貸与が要るならそこから拾う
+- project の読みは、貸与を `lease` という名で取る（`$lease` か、入力型の中の欄）。`graphqlQuery` がその名を変数の中から探し、鍵を `ledgerKey` の下に置く。台帳を変える Mutation は、成否によらず `ledgerKey` を無効化する。旧コマンドの読みと GraphQL の読みが、どちらの書き込みでもまとめて取り直る
+- story は `~/lib/graphql/bridge.mock` の `on(文書)` で答えを決め、送った変数を見る
+
+手本は `~/screens/settings-screen` と `~/components/privacy-panel`。
+
+**移行中**は、ほかの画面が `~/lib/bindings.gen.ts` を Rust のコマンド定義から生成して使う。手で直さない——次の生成で消える。新しい操作をここに足さない。
 
 ```bash
 KOERU_WRITE_BINDINGS=1 cargo test -p koeru-app --test bindings   # 作り直す
