@@ -472,6 +472,10 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("limit"),
             data("unit"),
             data("scope"),
+            // 上限が前提にする規模。
+            edge("workloads", "runs_with"),
+            // 上限を工程に分けた枠。 持つものだけが予算になる。
+            data("allocations"),
         ],
         open: false,
         file_fields: &[],
@@ -491,9 +495,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("method"),
             data("requires_human"),
             data("requires_native"),
-            // `workload:<slug>` の一覧。 `runs_with` の edge にするのは、workload の記録の形と
-            // locator の規則が決まる D08。
-            data("workloads"),
+            edge("workloads", "runs_with"),
             data("prediction"),
             data("disconfirm_if"),
             data("runner"),
@@ -527,16 +529,54 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
         open: false,
         file_fields: &[],
     },
+    // 目標値が想定する規模。 代表に選んだ理由は DEC が持つ（5.1.5）。
     SchemaSpec {
         schema: "workload",
         kind: Kind::Workload,
         meaning: Meaning::Direct,
-        title: None,
-        fields: &[],
-        open: true,
+        title: Some("title"),
+        fields: &[
+            data("title"),
+            data("scope"),
+            data("note"),
+            data("derived"),
+            // 数の出どころの要件。
+            edge("derived_from", "derived_from"),
+        ],
+        open: false,
         file_fields: &[],
     },
 ];
+
+/// 表の配列の1行が持つ欄。 行には ID が無いので、打ち間違えた欄はここで見ないと誰も気づかない。
+#[derive(Debug)]
+pub(crate) struct RowSpec {
+    /// 行を持つ欄の名前。
+    pub(crate) field: &'static str,
+    pub(crate) required: &'static [&'static str],
+    pub(crate) optional: &'static [&'static str],
+    /// 行の中の表の配列。
+    pub(crate) rows: &'static [RowSpec],
+}
+
+const ALLOCATIONS: &[RowSpec] = &[RowSpec {
+    field: "allocations",
+    required: &["name"],
+    optional: &["group", "mode", "value", "measured", "note"],
+    rows: &[],
+}];
+
+const DERIVED: &[RowSpec] = &[RowSpec {
+    field: "derived",
+    required: &["name", "unit", "op", "inputs"],
+    optional: &["value", "measured", "note"],
+    rows: &[RowSpec {
+        field: "inputs",
+        required: &[],
+        optional: &["ref", "name", "value", "unit"],
+        rows: &[],
+    }],
+}];
 
 /// 組み立てた contract の schema 名。 meta のファイルには現れない。
 pub(crate) const CONTRACT_SCHEMA: &str = "formal-contract";
@@ -554,6 +594,15 @@ impl SchemaSpec {
     /// この欄は、記録が持ってよい欄か。 構造の欄と、一覧にある欄と、開いた schema の自由記述。
     pub(crate) fn knows(&self, name: &str) -> bool {
         self.open || STRUCTURAL.contains(&name) || self.field(name).is_some()
+    }
+
+    /// 欄を閉じてある表の配列。 legacy の schema の行は書き方が揃っていないので、閉じない。
+    pub(crate) fn rows(&self) -> &'static [RowSpec] {
+        match self.schema {
+            "requirement" => ALLOCATIONS,
+            "workload" => DERIVED,
+            _ => &[],
+        }
     }
 
     /// この欄は、収集ファイルの直下に置いてよい欄か。
@@ -695,8 +744,14 @@ impl<'a> Object<'a> {
         Hypothesis::of_record(self.record)
     }
 
+    /// 配分を持つ定量の要件。 配分の無い定量の要件は、予算ではないので `None`。
     pub(crate) fn as_quantity(&self) -> Option<Quantity<'a>> {
-        (self.spec.schema == "budget").then_some(Quantity(self.record))
+        let is_budget = match self.spec.schema {
+            "budget" => true,
+            "requirement" => self.record.has("allocations"),
+            _ => false,
+        };
+        is_budget.then_some(Quantity(self.record))
     }
 
     pub(crate) fn as_decision(&self) -> Option<Decision<'a>> {
@@ -712,7 +767,7 @@ impl<'a> Object<'a> {
     }
 
     pub(crate) fn as_workload(&self) -> Option<Workload<'a>> {
-        (self.spec.schema == "scale-reference").then_some(Workload(self.record))
+        matches!(self.spec.schema, "scale-reference" | "workload").then_some(Workload(self.record))
     }
 
     pub(crate) fn as_component(&self) -> Option<Component<'a>> {
@@ -824,13 +879,23 @@ impl<'a> Requirement<'a> {
     }
 }
 
-/// 定量の REQ。 legacy の `BUDGET`。
+/// 配分を持つ定量の REQ。 legacy の `BUDGET` と、`allocations` を持つ `requirement`。
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Quantity<'a>(&'a Record);
 
 impl<'a> Quantity<'a> {
     pub(crate) fn title(&self) -> Option<&'a str> {
         text(self.0, "title")
+    }
+
+    /// 上限との比べ方。 legacy の `BUDGET` には無い（上限しか書けない）。
+    pub(crate) fn operator(&self) -> Option<&'a str> {
+        text(self.0, "operator")
+    }
+
+    /// legacy の書き方か。 `operator` を求めないのはこちらだけ。
+    pub(crate) fn is_legacy(&self) -> bool {
+        self.0.schema() == "budget"
     }
 
     pub(crate) fn limit(&self) -> Option<i64> {
@@ -877,6 +942,16 @@ impl<'a> Allocation<'a> {
 
     pub(crate) fn value(&self) -> Option<i64> {
         self.0.int("value")
+    }
+
+    /// 値が書いてあるのに整数でない。 合計に 0 として入り、山が黙って下がる。
+    pub(crate) fn has_unreadable_value(&self) -> bool {
+        self.0.has("value") && self.value().is_none()
+    }
+
+    /// 小計をまとめる名前（`DEC-GR0QPN` の写し方の13）。 小計の値そのものは持たない。
+    pub(crate) fn group(&self) -> Option<&str> {
+        self.0.str("group")
     }
 
     pub(crate) fn measured(&self) -> Option<bool> {
@@ -1121,7 +1196,7 @@ impl<'a> Evidence<'a> {
     }
 }
 
-/// 代表 workload。 legacy の `SCALE`。
+/// 規模。 `workload` と、legacy の `SCALE`。
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Workload<'a>(&'a Record);
 
@@ -1130,7 +1205,12 @@ impl<'a> Workload<'a> {
         text(self.0, "title")
     }
 
-    /// workload の定義。
+    /// 導出を文章の式（[`Calculation::formula`]）で持つ、legacy の書き方か。
+    pub(crate) fn is_legacy(&self) -> bool {
+        self.0.schema() == "scale-reference"
+    }
+
+    /// workload の定義。 legacy だけが持つ。
     pub(crate) fn basis(&self) -> Option<&'a str> {
         text(self.0, "basis")
     }
@@ -1163,22 +1243,45 @@ impl<'a> Workload<'a> {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Calculation<'a>(Fields<'a>);
 
-impl Calculation<'_> {
+impl<'a> Calculation<'a> {
     pub(crate) fn name(&self) -> Option<&str> {
         self.0.str("name")
     }
 
     /// 値。 係数が実測待ちのものは持たない。 埋めると根拠の無い数字が固まる。
-    pub(crate) fn value(&self) -> Option<i64> {
-        self.0.int("value")
+    pub(crate) fn value(&self) -> Option<f64> {
+        self.0.number("value")
+    }
+
+    pub(crate) fn has_unreadable_value(&self) -> bool {
+        self.0.has("value") && self.value().is_none()
     }
 
     pub(crate) fn unit(&self) -> Option<&str> {
         self.0.str("unit")
     }
 
+    /// 文章の式。 legacy だけが持つ。
     pub(crate) fn formula(&self) -> Option<&str> {
         self.0.str("formula")
+    }
+
+    /// 入力をどう合わせるか。 `product` か `sum`。
+    pub(crate) fn op(&self) -> Option<&str> {
+        self.0.str("op")
+    }
+
+    pub(crate) fn inputs(&self) -> Vec<CalculationInput<'a>> {
+        self.0
+            .tables("inputs")
+            .into_iter()
+            .map(CalculationInput)
+            .collect()
+    }
+
+    /// `inputs` が1件以上の表だけの配列か。 表でない要素は [`Self::inputs`] に現れない。
+    pub(crate) fn has_readable_inputs(&self) -> bool {
+        self.0.is_table_array("inputs")
     }
 
     pub(crate) fn measured(&self) -> Option<bool> {
@@ -1187,6 +1290,41 @@ impl Calculation<'_> {
 
     pub(crate) fn note(&self) -> Option<&str> {
         self.0.str("note")
+    }
+}
+
+/// 導出の入力の1件。 同じ記録の行を指すか、係数を持つ。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CalculationInput<'a>(Fields<'a>);
+
+impl CalculationInput<'_> {
+    /// 指す行の名前。
+    pub(crate) fn reference(&self) -> Option<&str> {
+        self.0.str("ref")
+    }
+
+    pub(crate) fn name(&self) -> Option<&str> {
+        self.0.str("name")
+    }
+
+    /// 係数。 測っていないものは持たない。
+    pub(crate) fn value(&self) -> Option<f64> {
+        self.0.number("value")
+    }
+
+    pub(crate) fn unit(&self) -> Option<&str> {
+        self.0.str("unit")
+    }
+
+    /// `ref` だけか、`name` と `unit`（と、測ってあれば数の `value`）か。
+    pub(crate) fn is_well_formed(&self) -> bool {
+        if self.0.has("ref") {
+            self.reference().is_some() && self.0.names().count() == 1
+        } else {
+            self.name().is_some()
+                && self.unit().is_some()
+                && (!self.0.has("value") || self.value().is_some())
+        }
     }
 }
 

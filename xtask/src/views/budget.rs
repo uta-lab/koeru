@@ -227,17 +227,17 @@ pub(crate) enum ValueBasis {
 }
 
 /// workload から導く値の1行。 式は文章のままで、再計算しない。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DerivedValue {
     pub(crate) name: Option<String>,
-    pub(crate) value: Option<i64>,
+    pub(crate) value: Option<f64>,
     pub(crate) unit: Option<String>,
     pub(crate) formula: Option<String>,
     pub(crate) basis: ValueBasis,
 }
 
 /// 代表 workload と、そこから導く値。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct WorkloadView {
     pub(crate) id: Id,
     pub(crate) title: Option<String>,
@@ -250,7 +250,7 @@ pub(crate) struct WorkloadView {
 }
 
 /// 予算と workload の、数え直した値。
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct BudgetView {
     budgets: Vec<Budget>,
     workloads: Vec<WorkloadView>,
@@ -823,7 +823,7 @@ measured = true
             ]
         );
         // 式の文章は読んだままで、値も書いてあるとおり（5328 は式から出し直していない）。
-        assert_eq!(w.derived[1].value, Some(5328));
+        assert_eq!(w.derived[1].value, Some(5328.0));
         assert_eq!(w.derived[1].formula.as_deref(), Some("444 × 12.0"));
     }
 

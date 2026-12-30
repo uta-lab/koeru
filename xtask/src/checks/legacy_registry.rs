@@ -80,6 +80,10 @@ const NODE_KINDS: &[NodeKind] = &[
         kind: "probe",
     },
     NodeKind {
+        schema: "workload",
+        kind: "workload",
+    },
+    NodeKind {
         schema: "decision",
         kind: "decision",
     },
