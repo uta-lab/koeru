@@ -31,6 +31,8 @@ required_length、con_vel、volume、modulation、tempo、ピッチベンド列�
 WAV の入出力も自前で持つ。 `hound` も `dr_wav` も個人のリポジトリで、
 KOERU が要る形式は REQ-988SS4 / REQ-GV2THK で固定されている（44100 Hz / 32 bit float の
 マスターと、44100 Hz / 16 bit / モノラルの配布用）。汎用の読み書きが要らない。
+
+straycat も使わない。 WORLD の上に書いた resampler で形は同じだが、上流は保存済み（archived）になっている。
 '''
 review_triggers = [
   '自前の resampler が UTAU の既存音源と互換な音を出せないと分かったとき',
