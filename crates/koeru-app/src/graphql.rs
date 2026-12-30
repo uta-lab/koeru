@@ -1,0 +1,98 @@
+//! GraphQL の運び口（`DEC-NWRM7M`）。
+//!
+//! 画面から来る要求を [`Executor`] へ渡し、応答をそのまま返す。 領域の操作が増えても
+//! コマンドは増えない。 判断も、状態のロックも、ここには置かない。
+//!
+//! tauri-specta の登録（[`crate::builder`]）には載せない。 載せると、応答の型が Rust から
+//! 作られて、契約の正本が2つになる。
+
+use std::sync::Arc;
+
+use koeru_failure::Class;
+use koeru_graphql::{
+    ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, Response, Services,
+};
+use koeru_runtime::ProjectRuntime;
+use koeru_runtime::privacy::PrivacyStore;
+use tauri::ipc::Invoke;
+use tauri::{AppHandle, Manager, Runtime, State};
+
+use crate::commands::AppState;
+use crate::error::{AppError, Result};
+
+/// 画面が使う operation の一覧。 画面を組むときに graphql-codegen が作る
+/// （`ui/codegen.ts` の `persistedDocuments`）。
+const OPERATIONS: &str = include_str!("../ui/src/gql/persisted-documents.json");
+
+/// 埋め込んだ一覧を読む。
+///
+/// # Errors
+///
+/// 一覧が壊れている。 組み立ての誤りなので、起動時に落とす。
+pub fn operations() -> std::result::Result<Operations, OperationsError> {
+    Operations::from_persisted(OPERATIONS)
+}
+
+/// 開いている project を、[`AppState`] の枠から引く。
+struct OpenProject<R: Runtime>(AppHandle<R>);
+
+impl<R: Runtime> OpenProjects for OpenProject<R> {
+    // `AppState::project_runtime` は `Studio` のロックを取らない。 取る形に変えると、
+    // テイクの確定のあいだ画面の読みが全部止まる（`tests/graphql_lock.rs` が見る）。
+    fn current(&self) -> Option<Arc<ProjectRuntime>> {
+        self.0.try_state::<AppState>()?.project_runtime()
+    }
+}
+
+/// 契約の実行を、アプリの状態に載せる。
+pub fn manage<R: Runtime>(app: &AppHandle<R>, privacy: Arc<PrivacyStore>, operations: Operations) {
+    app.manage(Arc::new(Executor::new(
+        Services {
+            privacy,
+            projects: Arc::new(OpenProject(app.clone())),
+        },
+        operations,
+    )));
+}
+
+/// 一覧にある operation を1つ実行する。
+///
+/// 予期できる失敗も想定外の失敗も、応答（`data` と `errors`）の中に入る。 `Err` に
+/// なるのは、実行そのものが panic したときだけ。
+#[tauri::command]
+async fn graphql_execute(
+    executor: State<'_, Arc<Executor>>,
+    request: ExecuteRequest,
+) -> Result<Response> {
+    let executor = Arc::clone(&executor);
+    // resolver は SQLite とファイルを同期で読むので、待ってよいスレッドで回す。
+    tauri::async_runtime::spawn_blocking(move || {
+        tauri::async_runtime::block_on(executor.execute(request))
+    })
+    .await
+    .map_err(|_| {
+        AppError::new(
+            "graphql.execution_panicked",
+            Class::Internal,
+            "操作の途中で内部の誤りが起きた",
+        )
+    })
+}
+
+/// 運び口のコマンドを先に見て、残りを `legacy` へ渡す。
+///
+/// `legacy` は tauri-specta の登録。 画面を移し終えたら引数ごと消える（`DEC-NWRM7M`）。
+pub fn invoke_handler<R: Runtime>(
+    legacy: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
+) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
+    // マクロの閉包は、受け取る型を書かないと推論できない。
+    let transport: Box<dyn Fn(Invoke<R>) -> bool + Send + Sync> =
+        Box::new(tauri::generate_handler![graphql_execute]);
+    move |invoke| {
+        if invoke.message.command() == "graphql_execute" {
+            transport(invoke)
+        } else {
+            legacy(invoke)
+        }
+    }
+}

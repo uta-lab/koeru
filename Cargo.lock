@@ -2184,6 +2184,7 @@ dependencies = [
  "koeru-core",
  "koeru-failure",
  "koeru-formats",
+ "koeru-graphql",
  "koeru-model",
  "koeru-package",
  "koeru-runtime",
