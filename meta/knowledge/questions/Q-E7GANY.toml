@@ -1,0 +1,45 @@
+schema = 'question'
+id = 'Q-E7GANY'
+title = 'Windows 版の署名を、日本の組織の名義で Artifact Signing に通せるか'
+status = 'open'
+owner = 'dino3616'
+why_it_matters = '''
+Windows 版は、Microsoft Trusted Root Program の CA に連なる証明書で署名する（`REQ-XFZVY4`、`REQ-BX4XNZ`）。
+Azure Artifact Signing は候補の1つで、ハードウェアトークンが要らない。
+
+日本の組織が対象かどうかで、Microsoft の2つのページが食い違っている。
+
+- quickstart は、Public Trust の対象の組織に日本を含める。 リージョンにも Japan East がある
+  （https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart）
+- code-signing-options は、対象の組織を米国・カナダ・EU・英国とし、日本を含めない
+  （https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options）
+
+個人の開発者は、どちらのページでも米国とカナダだけ。 個人の名義では使えない。
+
+[Unknown] 日本の組織が審査に出した例はあるが、通ったかは分からない
+（https://learn.microsoft.com/en-us/answers/questions/6083024/artifact-signing-organization-identity-validation）。
+'''
+how_to_close = '''
+先に、署名に組織の名義を使うかを決める。 まだ決めていない。 組織の名義を使わないなら、
+Artifact Signing は候補から外れ、この問いは閉じる。
+
+組織の名義を使うなら、身元の審査に実際に出して結果を見る。 Microsoft への問い合わせで
+対象かどうかの回答を得てもよい。
+
+使えないときの候補は2つある。 どちらも code-signing-options に載っている。
+
+- OV 証明書。 鍵はハードウェアトークンか、クラウドの HSM に置く。
+  クラウドの HSM なら、CI での自動署名を諦めなくて済む可能性がある
+- SignPath Foundation。 条件を満たす OSS は無償で使える。 [Unknown] KOERU が条件を満たすかは確かめていない
+
+署名の名義は、リリースをまたいで変えない（`REQ-BX4XNZ`）。 最初の配布より前に決める。
+'''
+blocks_profiles = []
+affects_requirements = [
+  'REQ-XFZVY4',
+  'REQ-BX4XNZ',
+]
+affects_questions = []
+affects_decisions = [
+  'DEC-52CEVG',
+]

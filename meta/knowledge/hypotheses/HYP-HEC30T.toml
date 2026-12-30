@@ -1,0 +1,21 @@
+schema = 'design-hypothesis'
+id = 'HYP-HEC30T'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、Harvest は、F0 の探索下限が 55 Hz のとき、4 秒の WAV を 1.0 秒以内に処理する。
+'''
+scope = '''
+`BUDGET-LATENCY-001` の「周波数表（`.frq`）の生成」の枠。 端末は同じ予算が置く4コアのもの。
+
+外れると、録音1件の前処理がこの工程だけで延び、初回の試唱が遅れる。 連続音のテイクは 4 秒より長い。
+既定の 120 BPM、8 モーラで約 5.75 秒になる。
+
+初めの5テイクは DIO+StoneMask で推定し、Harvest は使わない（`REQ-KVA8A7`）。
+音域が集まると探索下限も上がるので、55 Hz のときと、上げたあとの両方を測る。
+
+[Unknown] KOERU での実測は無い。 第三者の移植（https://github.com/routersys/WorldNet）は、
+デスクトップの 22.05 kHz で、音の長さの約 0.2 倍と報告している。 条件が違うので、根拠には数えない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

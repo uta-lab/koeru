@@ -1,0 +1,20 @@
+schema = 'design-hypothesis'
+id = 'HYP-76SMTX'
+hypothesis_kind = 'audio-processing-validity'
+statement = '''
+イヤホンのマイクを使い、家庭で、通常の声量で録った素材でも、WORLD ベースの合成コアを通した歌は、
+本人が使いたいと思える品質になる。
+'''
+scope = '''
+既定の合成コア（`DEC-YQHP7C`）で、前処理をしない録音から始めるとき。
+試唱も配布もこの上に乗っているので、崩れると、合成と試唱の要件の多くが前提を失う。
+
+[Unknown] 劣化がどこで起きるかは分かっていない。 実測の前に、特定の原因へ決めつけない。
+
+最初に行うのは、前処理（ハイパス、ノイズ低減、レベルの正規化。`REQ-2BNB31` の (b)）を
+掛けたものと掛けないものの聴き比べ。 前処理はまだ実装していないので、比べる前に用意が要る。
+静かな部屋と良いマイクで録った素材だけで確かめても、この仮説を確かめたことにはならない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

@@ -1,0 +1,22 @@
+schema = 'design-hypothesis'
+id = 'HYP-7P7205'
+hypothesis_kind = 'audio-processing-validity'
+statement = '''
+単一音高で録った素材は、収録音高から上へ 7 半音、下へ 3 半音までなら、
+歌として聴ける音で鳴る。
+'''
+scope = '''
+既定の合成コア（`DEC-YQHP7C`）で、1つの収録音高から鳴らすとき。 この幅は、曲を「音域外」に
+分ける線として `REQ-65MQPB` が使う。 `REQ-111XHB` の目安（最大 ±7 半音、二乗平均 4 半音）も、
+同じく実測の裏付けを持たない。 裏付けが無いので、目安を外れても試唱は止めない（`DEC-0578FF`）。
+
+分かっているのは慣行だけ。 UTAU は上へのシフトに強く下に弱いとされ、既存の音源の `prefix.map` は
+7〜9 半音の間隔で切り替わっている。 [Unknown] resampler ごとの劣化量を測った公開データは
+見つけていない。 無いことまでは確かめていない。
+
+確かめるには、複数の人の素材を半音ずつ上下へ動かして鳴らし、どこから聴けなくなるかを聴いて決める。
+上と下は別々に見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []
