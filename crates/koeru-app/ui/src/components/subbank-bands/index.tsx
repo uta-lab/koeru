@@ -593,7 +593,10 @@ const LaneMenu = ({
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
       >
-        <span aria-hidden="true">⋮</span>
+        {/* `quiet` の字は `text-3`。 S06 の「⋮」は1段明るいので、印だけ上げる。 */}
+        <span aria-hidden="true" className="text-2 in-[button:hover]:text-1">
+          ⋮
+        </span>
       </Button>
       {open && (
         <ul
