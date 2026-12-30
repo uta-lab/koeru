@@ -252,7 +252,11 @@ fn 見張りが入れ替わると回数が同じでも確かめ直す() {
 #[test]
 fn 音源を閉じるか移ると前のマイクの持ち手を手放す() {
     for moves in [false, true] {
-        let mut studio = project(if moves { "handles-move" } else { "handles-close" });
+        let mut studio = project(if moves {
+            "handles-move"
+        } else {
+            "handles-close"
+        });
         let other = studio.create_project("別の音源").expect("作れる");
         studio
             .test_select_device(&missing_device())
