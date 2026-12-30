@@ -21,6 +21,7 @@
 //! 読めなかったとき、その失敗の確定の状態は `unknown` になる（[`Executor`]）。 同じ
 //! `operationId` の送り直しで受領証を読み直せる。
 
+mod audio;
 mod context;
 mod executor;
 mod inputs;
@@ -42,11 +43,15 @@ pub use async_graphql::Response;
 
 /// 読みの root。 領域ごとの型を束ねる。
 #[derive(MergedObject, Debug, Default)]
-struct Query(project::ProjectQuery, privacy::PrivacyQuery);
+struct Query(
+    project::ProjectQuery,
+    privacy::PrivacyQuery,
+    audio::AudioQuery,
+);
 
 /// 意図の root。
 #[derive(MergedObject, Debug, Default)]
-struct Mutation(privacy::PrivacyMutation);
+struct Mutation(privacy::PrivacyMutation, audio::AudioMutation);
 
 type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;
 

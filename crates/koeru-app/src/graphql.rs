@@ -13,12 +13,14 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, Response, Services,
 };
 use koeru_runtime::ProjectRuntime;
+use koeru_runtime::audio::AudioService;
 use koeru_runtime::privacy::PrivacyStore;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::commands::AppState;
 use crate::error::{AppError, Result};
+use crate::graphql_audio::Host;
 
 /// 画面が使う operation の一覧。 画面を組むときに graphql-codegen が作る
 /// （`ui/codegen.ts` の `persistedDocuments`）。
@@ -50,6 +52,7 @@ pub fn manage<R: Runtime>(app: &AppHandle<R>, privacy: Arc<PrivacyStore>, operat
         Services {
             privacy,
             projects: Arc::new(OpenProject(app.clone())),
+            audio: Arc::new(AudioService::new(Arc::new(Host(app.clone())))),
         },
         operations,
     )));

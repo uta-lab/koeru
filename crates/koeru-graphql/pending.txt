@@ -7,12 +7,8 @@ Mutation.addSongToBank
 Mutation.addSubbank
 Mutation.adoptTake
 Mutation.applyBulkEdit
-Mutation.armInput
-Mutation.auditionTake
 Mutation.beginEditing
-Mutation.calibrateInput
 Mutation.cancelJob
-Mutation.checkGuideLeak
 Mutation.chooseImageColor
 Mutation.chooseRecordingOrder
 Mutation.closeProject
@@ -26,13 +22,9 @@ Mutation.endEditing
 Mutation.exportSettingsFile
 Mutation.finishTake
 Mutation.importSongs
-Mutation.mixInputChannels
 Mutation.moveBoundary
 Mutation.openProject
-Mutation.playGuidePitch
-Mutation.playTake
 Mutation.prepareExport
-Mutation.probeInput
 Mutation.redoEdit
 Mutation.removeDistribution
 Mutation.removeDistributionImage
@@ -45,7 +37,6 @@ Mutation.reorderSubbanks
 Mutation.repackRecordingList
 Mutation.replaceDistributionImage
 Mutation.requestRetake
-Mutation.restoreSavedGain
 Mutation.retryAnalysis
 Mutation.revertBoundary
 Mutation.reviseDistribution
@@ -55,7 +46,6 @@ Mutation.setGuideTempo
 Mutation.setSubbankToneRange
 Mutation.singSong
 Mutation.startTake
-Mutation.stopPlayback
 Mutation.switchEditingMode
 Mutation.switchReviewMode
 Mutation.transposeSong
@@ -72,7 +62,6 @@ Project.review
 Project.tones
 Project.voice
 Query.application
-Query.audio
 Query.catalog
 Query.library
 Query.songFileDrafts

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
+use koeru_runtime::audio::AudioService;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
 
@@ -20,6 +21,7 @@ pub trait OpenProjects: Send + Sync + 'static {
 pub struct Services {
     pub privacy: Arc<PrivacyStore>,
     pub projects: Arc<dyn OpenProjects>,
+    pub audio: Arc<AudioService>,
 }
 
 impl fmt::Debug for Services {

@@ -2,6 +2,9 @@
 //!
 //! 運び口（Tauri の IPC）を通した確認は `koeru-app` の `tests/graphql_transport.rs`。
 
+#[path = "execute_audio/mod.rs"]
+mod audio;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -10,6 +13,7 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, Services,
 };
 use koeru_runtime::ProjectRuntime;
+use koeru_runtime::audio::AudioService;
 use koeru_runtime::importing;
 use koeru_runtime::privacy::PrivacyStore;
 use serde_json::{Value, json};
@@ -109,6 +113,7 @@ impl Fixture {
             Services {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
                 projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
+                audio: Arc::new(AudioService::new(Arc::new(audio::Fake::default()))),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
         );

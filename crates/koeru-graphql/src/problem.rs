@@ -9,7 +9,7 @@ use std::fmt;
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
 
-use crate::scalars::{OperationId, Revision};
+use crate::scalars::{DeviceId, OperationId, Revision};
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CallerAction {
@@ -176,6 +176,13 @@ problem_types! {
     ProjectLeaseExpired {}
     StorageProblem {}
     OperationIdReused { operation_id: OperationId }
+    InputLeaseEnded {}
+    DeviceUnavailable { device: Option<DeviceId> }
+    ResourceBusy {}
+    CapabilityUnavailable {}
+    ActionRejected {}
+    ReferenceNotFound {}
+    EngineFailed {}
 }
 
 /// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
@@ -193,6 +200,13 @@ pub(crate) enum Problem {
     ProjectLeaseExpired(ProjectLeaseExpired),
     StorageProblem(StorageProblem),
     OperationIdReused(OperationIdReused),
+    InputLeaseEnded(InputLeaseEnded),
+    DeviceUnavailable(DeviceUnavailable),
+    ResourceBusy(ResourceBusy),
+    CapabilityUnavailable(CapabilityUnavailable),
+    ActionRejected(ActionRejected),
+    ReferenceNotFound(ReferenceNotFound),
+    EngineFailed(EngineFailed),
 }
 
 /// 同じ操作の識別子で、違う要求が来た。 runtime は値で返すので、失敗の形はここで付ける。

@@ -411,7 +411,7 @@ impl Studio {
 
     /// 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。
     #[tracing::instrument(skip(self))]
-    pub fn restore_saved_gain(&mut self) -> Result<()> {
+    pub fn restore_saved_gain(&mut self) -> Result<Option<f32>> {
         let Some(device) = self.device.clone() else {
             return Err(no_stream_err());
         };
@@ -422,7 +422,7 @@ impl Studio {
         if let Some(g) = saved {
             mac::write_gain(&device, g)?;
         }
-        Ok(())
+        Ok(saved)
     }
 
     /// 入力レベルを校正する（`REQ-XT9T78`）。

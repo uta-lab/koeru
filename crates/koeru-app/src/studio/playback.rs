@@ -95,10 +95,11 @@ impl Studio {
     pub fn preview(&mut self, take_id: i32, midi: i32, length_ms: f64) -> Result<usize> {
         let (pcm, rate) = self.render_take(take_id, midi, length_ms)?;
         let n = pcm.len();
+        let ms = crate::playback_lease::clip_ms(n, rate);
 
         // 前の出力は止める。 重ねると何を聴いているか分からなくなる（`DEC-7E2BE7`）。
         self.output.stop();
-        self.output.set_clip(mac::play(pcm, rate)?);
+        self.output.set_clip(mac::play(pcm, rate)?, ms);
         Ok(n)
     }
 
@@ -262,7 +263,7 @@ impl Studio {
 
         // 前の出力は止める。 重ねると何を聴いているか分からなくなる（`DEC-7E2BE7`）。
         self.output.stop();
-        self.output.set_clip(mac::play(w.samples, w.rate_hz)?);
+        self.output.set_clip(mac::play(w.samples, w.rate_hz)?, ms);
         Ok(ms)
     }
 

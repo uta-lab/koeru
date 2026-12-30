@@ -121,6 +121,25 @@ impl AppState {
         }
     }
 
+    /// マイクを選んでストリームを開き、ロックの外で読む持ち手を出し直す。
+    /// 旧コマンドと GraphQL の `armInput` の本体。
+    pub(crate) fn arm_device(
+        &self,
+        studio: &mut Studio,
+        device: &koeru_audio::DeviceId,
+    ) -> Result<mac::MicrophoneMode> {
+        let mode = studio.arm_device(device)?;
+        // 包絡の持ち手を、状態ロックの外へ出しておく（`REQ-H6C037`）。
+        if let Ok(mut g) = self.envelope.lock() {
+            *g = studio.envelope_handle();
+        }
+        // デバイスの見張りの持ち手も同じ理由で外へ出す（`REQ-6N8YEM`）。
+        if let Ok(mut g) = self.device_watch.lock() {
+            *g = studio.device_watch_handle();
+        }
+        Ok(mode)
+    }
+
     /// いま開いているプロジェクトの実行時。 `studio` のロックを取らない。
     ///
     /// 開いていなければ `None`。 握り続けた持ち手は、閉じたあとに
@@ -939,19 +958,10 @@ pub fn chosen_device(state: State<'_, AppState>) -> Result<ChosenDeviceView> {
 /// 返るのは、OS 側の音声加工が残っているかどうか（`REQ-6TJV2S`）。
 #[tauri::command(async)]
 pub fn arm_device(state: State<'_, AppState>, device_id: String) -> Result<MicModeView> {
-    let (mode, envelope, watch) = {
+    let mode = {
         let mut s = lock(&state)?;
-        let mode = s.arm_device(&koeru_audio::DeviceId::new(device_id))?;
-        (mode, s.envelope_handle(), s.device_watch_handle())
+        state.arm_device(&mut s, &koeru_audio::DeviceId::new(device_id))?
     };
-    // 包絡の持ち手を、状態ロックの外へ出しておく（`REQ-H6C037`）。
-    if let Ok(mut g) = state.envelope.lock() {
-        *g = envelope;
-    }
-    // デバイスの見張りの持ち手も同じ理由で外へ出す（`REQ-6N8YEM`）。
-    if let Ok(mut g) = state.device_watch.lock() {
-        *g = watch;
-    }
     Ok(MicModeView::parse(mode.as_str()))
 }
 
@@ -1897,7 +1907,7 @@ pub fn gain_drift(state: State<'_, AppState>) -> Result<Option<(Finite, Finite)>
 /// 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。
 #[tauri::command(async)]
 pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
-    lock(&state)?.restore_saved_gain()
+    lock(&state)?.restore_saved_gain().map(|_| ())
 }
 
 /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。

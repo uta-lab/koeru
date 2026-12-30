@@ -17,6 +17,7 @@ pub mod commands;
 pub mod error;
 pub mod external;
 pub mod graphql;
+mod graphql_audio;
 pub mod latency;
 pub mod packaging;
 pub mod playback_lease;
