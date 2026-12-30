@@ -17,9 +17,9 @@ GitHub 接続経由で仕様、登録簿、コード、PR metadata・review、CI
 | R01 | `AGENTS.md`、`meta/README.md`、`specs/README.md`、README、product vision | FSL は形式契約、meta は技術要件・決定・質問・evidence・budget・profile、Markdown は意図説明。生成文書を手で変更しない。Skill は既に5つ、`.agents/skills` が実体。 |
 | R02 | PR #16 metadata、changed filenames、review threads、head `af9a808…` | 方式・多音階・曲取り込み・境界保存を同時に拡張。36 commits / 171 files。作者のチェックボックスは実行証明と同一視しない。 |
 | R03 | `Cargo.toml`、各 `crates/koeru-{core,audio,align,synth,package,app}/Cargo.toml` | 6 production crates と xtask。core に Diesel/SQLite・ZIP・YAML、package に audio/align 依存。crate 名は純粋性を保証しない。 |
-| R04 | `crates/koeru-app/src/commands.rs` 1–115、`studio.rs` の構成・open/finish | `AppState` は `Mutex<Studio>`。envelope/pending は長い確定操作を避けるため別 handle。command の async 指定だけでは業務操作の並列性は得られない。 |
+| R04 | `crates/koeru-app/src/commands.rs` 1–115、`studio.rs` の構成・open/finish（分割後の open は `studio/project.rs`、finish は `studio/recording.rs`） | `AppState` は `Mutex<Studio>`。envelope/pending は長い確定操作を避けるため別 handle。command の async 指定だけでは業務操作の並列性は得られない。 |
 | R05 | `crates/koeru-core/src/db.rs` 230–412、PR16 comment `4069534096` | 既存全行から tone 別 alias の claimed set を作り、新しい repacked row で重複 alias を保存しない。候補寄与と出力一意性を同じ所有権に押し込めている。コードとレビューを照合した静的 finding。 |
-| R06 | `crates/koeru-app/src/studio.rs` 1980–2445、特に2090–2180 | WAV の後に take を DB commit し、その後 F0/analysis/frq/alignment/oto が続く。後半失敗を「録音全体失敗」と返すと durable outcome が曖昧になる。 |
+| R06 | `crates/koeru-app/src/studio.rs` の `finish_take`（分割後は `studio/recording.rs` の `finish_take` と `finish_capture`） | WAV の後に take を DB commit し、その後 F0/analysis/frq/alignment/oto が続く。後半失敗を「録音全体失敗」と返すと durable outcome が曖昧になる。 |
 | R07 | `crates/koeru-app/src/workers.rs` 1–220 | unbounded BinaryHeap、単一実行 thread、Box<FnOnce>、global cancel flag、Drop join。優先順位は明示されているが running native work の強制中断ではない。 |
 | R08 | `crates/koeru-app/ui/src/lib/queries.ts` 1–250、`ipc.ts`、`use-recorder.ts`、voice screen | project ID 付き cache key と、project 引数なしの backend API が共存。`openProjectQuery` が open/session mutation を query として実行。gcTime=0 は causality の保証ではない。 |
 | R09 | `crates/koeru-core/src/project.rs` 430–560、`db.rs` WAL open | snapshot と derive は DB 本体を `fs::copy`。derive の音声 copy は直下の file のみ。WAL snapshot の一貫性、nested tone assets、途中生成物の扱いを再設計する必要。全 snapshot が実際に壊れたという実測ではない。 |

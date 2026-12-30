@@ -57,7 +57,7 @@ impl ProjectRuntime {
     /// 新しい貸与を1つ振る。
     ///
     /// 検証（[`capture::verify`]）が失敗しても開く——`Studio::open_project`
-    /// （`crates/koeru-app/src/studio.rs`）と同じ縮退で、読めるものまで
+    /// （`crates/koeru-app/src/studio/project.rs`）と同じ縮退で、読めるものまで
     /// 読めなくしない。 失敗はその場で記録し、空の `Report` を持つ。
     ///
     /// **綴りの表の確認（presamp snapshot の ensure）はここではしない。**

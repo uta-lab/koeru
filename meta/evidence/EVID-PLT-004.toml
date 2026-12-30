@@ -114,7 +114,7 @@ reexamined_findings = '''
 | SPSC の端点が `Sync` で、`push` / `pop` が `&self`（R11） | 残っている。 `Shared` に `unsafe impl Sync` があり、端点は `Arc<Shared>` を持つので自動で `Sync` になる |
 | 再生が `RwLock<Vec<f32>>` を callback から `try_read` する（R13） | 残っている（`playback.rs:372`） |
 | 控えが DB を `fs::copy` する（R09） | 残っている。WAL を写さない。 ただし `take_snapshot` と `derive` は **製品の経路から呼ばれていない**（試験だけ）。潜在的な欠陥 |
-| 複製が音声ディレクトリの直下しか写さない（R09） | 残っている。多音階は `audio/<音高>/` に置く（`studio.rs:756`）ので、`derive` は音高ごとの音声を写さない。これも製品の経路からは呼ばれていない |
+| 複製が音声ディレクトリの直下しか写さない（R09） | 残っている。多音階は `audio/<音高>/` に置く（`studio/project.rs` の `create_project_with_presamp`）ので、`derive` は音高ごとの音声を写さない。これも製品の経路からは呼ばれていない |
 | take の確定後の解析失敗を失敗と返す（R06） | 残っている（上の errors） |
 | 外部の rules の書き換えをどう解釈するか（R25） | **決まっている。** 作成時に固定し、書き換えは戻して別名で残す（`DEC-SYN-013`） |
 | 録り直したテイクへ固定した値を残す規則 | 残す規則は FSL（`REQ-ALN-007`）にある。 新しいテイクへ位置をどう写すかは決まっていない |
