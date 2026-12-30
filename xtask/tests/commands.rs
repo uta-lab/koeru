@@ -3741,17 +3741,18 @@ impl Removal {
 }
 
 #[test]
-fn 切り替える前の版で記録を消すと_引用が残っていれば落ち_引用も消せば通る() {
-    assert_removable(None);
+fn 切り替える前の版で記録を消すと_引用も消しても落ちる() {
+    assert_removal(None);
 }
 
 #[test]
 fn 切り替えたあとの版で記録を消すと_引用が残っていれば落ち_引用も消せば通る() {
-    assert_removable(Some(Stage::Split));
+    assert_removal(Some(Stage::Split));
 }
 
-/// どの種類の記録も消してよい。 引用が残っていれば落ち、同じ変更で引用も消せば通る（`DEC-PLT-068`）。
-fn assert_removable(stage: Option<Stage>) {
+/// 引用が残っていれば、どちらの版でも落ちる。 引用も消したあとは、付け直した版なら通り、付け直す前の
+/// 版なら記録の削除で落ちる。 技術要件だけは `removes_requirements` に書けば通る（`DEC-PLT-068`）。
+fn assert_removal(stage: Option<Stage>) {
     // 引いている欄の直し方（ファイル、前、後）。
     type Fix = (&'static str, &'static str, &'static str);
     let cases: &[(&str, &[Fix], &str)] = &[
@@ -3813,7 +3814,20 @@ fn assert_removable(stage: Option<Stage>) {
         for (rel, old, new) in *fixes {
             it.edit(rel, old, new);
         }
-        it.expect(&["check-meta"], 0, &removed);
+        if stage.is_some() {
+            it.expect(&["check-meta"], 0, &removed);
+        } else {
+            let lost = format!("`{id}` が消えた。 ID を付け直すまでは消さない");
+            it.expect(&["check-meta"], 1, &lost);
+            if id.starts_with("TR-") {
+                it.edit(
+                    "meta/decisions/DEC-fix-004.toml",
+                    "rationale = '",
+                    &format!("removes_requirements = ['{id}']\nrationale = '"),
+                );
+                it.expect(&["check-meta"], 0, &removed);
+            }
+        }
         // 文書に残っている。
         it.expect(
             &["check-references"],
@@ -3861,7 +3875,7 @@ fn 取り除いた技術要件は_それを書いた判断の中でだけ引け�
         );
         it.expect(
             &["check-meta"],
-            0,
+            i32::from(stage.is_none()),
             "基準から消えた ID 2 件: Q-fix-001, TR-fix-02",
         );
         it.edit(
@@ -3869,12 +3883,67 @@ fn 取り除いた技術要件は_それを書いた判断の中でだけ引け�
             "['TR-fix-02']",
             "['TR-fix-02', 'Q-fix-001']",
         );
-        it.expect(
+        let run = it.expect(
             &["check-meta"],
             1,
             "DEC-fix-004: removes_requirements の `Q-fix-001` は存在しない",
         );
+        // 付け直す前は、書いても問いの削除は消えたまま。
+        if stage.is_none() {
+            assert_has_line(&run, "`Q-fix-001` が消えた。 ID を付け直すまでは消さない");
+        }
     }
+}
+
+/// 付け直す前でも、止めるのは引用が番号で残る記録だけ。 部品と FSL の要求は知らせるだけにする。
+#[test]
+fn 切り替える前の版でも_部品と_fsl_の要求の削除は知らせるだけにする() {
+    let fx = compared_fixture("remove-unnumbered");
+    let ledger = fx.read("meta/evidence/components.toml");
+    let first = ledger.split(&ids("[[component]]\nid = 'CMP-002'")).next();
+    fx.write("meta/evidence/components.toml", first.expect("先頭がある"));
+    edit(&fx, "specs/fixture.fsl", "acceptance AC-fix-001 {\n}\n", "");
+    fx.commit("drop");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "基準から消えた ID 2 件: CMP-002, AC-fix-001");
+}
+
+/// 追跡している全ファイルの `from` を `to` にし、名前が `from` のファイルは改名してコミットする。
+/// 引用も一緒に書き換わるので、残った引用の検査には当たらない。
+fn rename_everywhere(fx: &Fixture, from: &str, to: &str) {
+    let (from, to) = (ids(from), ids(to));
+    for rel in fx.git(&["ls-files"]).lines() {
+        let path = fx.root.join(rel);
+        let text = fs::read_to_string(&path).expect("読める");
+        fs::write(&path, text.replace(&from, &to)).expect("書ける");
+        if rel.contains(&from) {
+            fs::rename(&path, fx.root.join(rel.replace(&from, &to))).expect("改名できる");
+        }
+    }
+    fx.commit("rename");
+}
+
+#[test]
+fn 切り替える前の版で_技術要件の_id_を引用ごと改名すると落ちる() {
+    let fx = compared_fixture("rename-requirement-before");
+    rename_everywhere(&fx, "TR-fix-01", "TR-fix-09");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`TR-fix-01` が消えた。 ID を付け直すまでは消さない");
+}
+
+#[test]
+fn 切り替えたあとの版で_技術要件の_id_を引用ごと改名すると落ちる() {
+    let fx = Stage::Split.fixture("rename-requirement-after");
+    fx.git_init();
+    fx.write(".gitignore", "target/\n");
+    fx.commit("base");
+    fx.git(&["checkout", "-q", "-b", "feature"]);
+    rename_everywhere(&fx, "REQ-tgt001", "REQ-tgt009");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`REQ-tgt001` のファイルが `REQ-tgt009` に改名された");
 }
 
 #[test]
