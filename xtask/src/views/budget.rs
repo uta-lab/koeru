@@ -54,6 +54,8 @@ pub(crate) enum BudgetIssue {
     NotUpperBound { id: Id },
     /// 要件の配分の `value` が整数でない。 合計に 0 として入り、山が黙って下がる。
     StepValueNotInteger { id: Id, label: Option<String> },
+    /// 要件の配分の `value` が負。 上限を超えた分を打ち消して隠せる。
+    NegativeStepValue { id: Id, label: Option<String> },
     /// 規模の導出の行が、計算できないか、書かれた値と合わない。
     Derivation {
         id: Id,
@@ -329,6 +331,12 @@ impl BudgetView {
                 for row in quantity.allocations() {
                     if !quantity.is_legacy() && row.has_unreadable_value() {
                         view.issues.push(BudgetIssue::StepValueNotInteger {
+                            id: id.clone(),
+                            label: row.label().map(str::to_owned),
+                        });
+                    }
+                    if !quantity.is_legacy() && row.value().is_some_and(i64::is_negative) {
+                        view.issues.push(BudgetIssue::NegativeStepValue {
                             id: id.clone(),
                             label: row.label().map(str::to_owned),
                         });
@@ -1063,8 +1071,16 @@ measured = false
     #[test]
     fn 要件の比べ方と配分の値の誤りは問題として出る() {
         let raw = "REQ-X00001";
-        let body = requirement_toml(raw, "1000", &["name = 'a'\nvalue = '百'", REC_400])
-            .replace("'<='", "'>='");
+        let body = requirement_toml(
+            raw,
+            "1000",
+            &[
+                "name = 'a'\nvalue = '百'",
+                "name = 'b'\nvalue = -1",
+                REC_400,
+            ],
+        )
+        .replace("'<='", "'>='");
         let view = view_of(&requirement_files(raw, body));
         assert_eq!(
             view.issues(),
@@ -1073,6 +1089,10 @@ measured = false
                 BudgetIssue::StepValueNotInteger {
                     id: id(raw),
                     label: Some("a".to_owned()),
+                },
+                BudgetIssue::NegativeStepValue {
+                    id: id(raw),
+                    label: Some("b".to_owned()),
                 },
             ]
         );

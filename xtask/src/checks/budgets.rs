@@ -186,6 +186,11 @@ fn describe(issue: &BudgetIssue) -> Option<(&'static str, &Id, String)> {
                 label.as_deref().unwrap_or("?")
             ),
         ),
+        BudgetIssue::NegativeStepValue { id, label } => (
+            "budgets.negative-value",
+            id,
+            format!("配分「{}」の `value` が負", label.as_deref().unwrap_or("?")),
+        ),
         BudgetIssue::Derivation { id, row, error } => (
             "budgets.derivation",
             id,
@@ -215,6 +220,10 @@ fn explain(error: &DerivationError) -> String {
         }
         DerivationError::Mismatch { written, computed } => {
             format!("書いてある値は {written} だが、計算すると {computed} になる")
+        }
+        DerivationError::UnitMismatch => {
+            "`unit` が、入力の単位から決まる単位と違う（和は全部同じ単位、積は約分した単位）"
+                .to_owned()
         }
     }
 }
