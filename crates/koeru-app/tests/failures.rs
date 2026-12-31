@@ -154,10 +154,16 @@ fn failure_codes(text: &str) -> Vec<(String, Vec<String>)> {
 }
 
 /// `AppError::new("code", …)` の code。 境界で初めて分かる失敗。
+///
+/// `AppError` を定めるファイルの中では、`Self::new(…)` とも書く。
 fn boundary_codes(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    for (at, _) in text.match_indices("AppError::new(") {
-        let args = balanced(text, at + "AppError::new".len());
+    let own = text.contains("pub struct AppError").then_some("Self::new(");
+    for (at, call) in std::iter::once("AppError::new(")
+        .chain(own)
+        .flat_map(|call| text.match_indices(call))
+    {
+        let args = balanced(text, at + call.len() - 1);
         if let Some(first) = args.trim_start().strip_prefix('"')
             && let Some(end) = first.find('"')
         {

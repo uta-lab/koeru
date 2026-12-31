@@ -10,9 +10,14 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
     Services,
 };
-use koeru_runtime::ProjectRuntime;
+use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
 use koeru_runtime::privacy::PrivacyStore;
+use koeru_runtime::subbank::{
+    AddRequest, RemoveRequest, ReorderRequest, ReviseRequest, SubbankAnswer, SubbankHost,
+    SubbankRemoval, SubbankSummary, ToneRangeRequest,
+};
+use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
 const PRIVACY: &str = "query Privacy { privacy { usage crashReports lastSentAt } }";
@@ -63,6 +68,14 @@ mutation ChooseInput($input: ChoosePrivacyConsentInput!) {
   choosePrivacyConsent(input: $input) { receipt { commit } }
 }";
 
+const ADD: &str = "
+mutation Add($input: AddSubbankInput!) {
+  addSubbank(input: $input) {
+    receipt { operationId commit revision replayed }
+    outcome { __typename ... on Problem { code class commit actions } }
+  }
+}";
+
 /// 1つの要求に意図を2つ並べる。
 const CHOOSE_BOTH: &str = "
 mutation ChooseBoth($a: OperationId!, $b: OperationId!) {
@@ -90,6 +103,52 @@ struct Slot(Mutex<Option<Arc<ProjectRuntime>>>);
 impl OpenProjects for Slot {
     fn current(&self) -> Option<Arc<ProjectRuntime>> {
         self.0.lock().expect("毒されていないこと").clone()
+    }
+}
+
+/// 枠の意図は収録の状態の側で走る。 ここの試験は呼ばない（`koeru-app` の
+/// `tests/graphql_subbanks.rs` が見る）。
+struct NoSubbanks;
+
+impl SubbankHost for NoSubbanks {
+    fn add(
+        &self,
+        _: ProjectLease,
+        _: &AddRequest,
+    ) -> Result<Applied<SubbankAnswer<SubbankSummary>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn revise(
+        &self,
+        _: ProjectLease,
+        _: &ReviseRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<SubbankSummary>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn reorder(
+        &self,
+        _: ProjectLease,
+        _: &ReorderRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<Vec<SubbankSummary>>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn set_tone_range(
+        &self,
+        _: ProjectLease,
+        _: &ToneRangeRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<Vec<SubbankSummary>>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn remove(
+        &self,
+        _: ProjectLease,
+        _: &RemoveRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<SubbankRemoval>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
     }
 }
 
@@ -138,6 +197,7 @@ impl Fixture {
             "choose_default": CHOOSE_DEFAULT,
             "choose_input": CHOOSE_INPUT,
             "songs": SONGS,
+            "add": ADD,
             "twice": TWICE,
             "watch": WATCH,
         });
@@ -150,6 +210,8 @@ impl Fixture {
                     slot: Arc::clone(&slot),
                     refuse: Arc::clone(&refuse),
                 }),
+                subbanks: Arc::new(NoSubbanks),
+                receipts: Receipts::default(),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
         );
@@ -283,6 +345,30 @@ fn 同じ識別子で違う要求は_problem_として返る() {
             "operationId": id,
         })
     );
+}
+
+/// 控えは領域をまたいで1つ。 枠の口は [`NoSubbanks`] なので、当てようとすれば落ちる。
+#[test]
+fn 同意に使った識別子は_枠の意図でも断る() {
+    let f = Fixture::new("reused-across");
+    let runtime = f.open_project();
+    let id = operation_id();
+    let first = f.choose(&id, "USAGE", true);
+    // 指した枠を読めなくても、使い回しを先に言う。
+    for after in [None, Some("読めない")] {
+        let payload = f.run(
+            "add",
+            json!({ "input": {
+                "lease": runtime.lease().to_string(), "operationId": id,
+                "voiceColor": null, "preset": "single", "tone": 60, "after": after,
+            }}),
+        )["data"]["addSubbank"]
+            .clone();
+        assert_eq!(payload["outcome"]["__typename"], "OperationIdReused");
+        assert_eq!(payload["outcome"]["commit"], "NOT_COMMITTED");
+        assert_eq!(payload["receipt"]["commit"], "COMMITTED");
+        assert_eq!(payload["receipt"]["revision"], first["receipt"]["revision"]);
+    }
 }
 
 #[test]

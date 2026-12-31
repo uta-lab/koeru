@@ -24,12 +24,15 @@
 mod context;
 mod executor;
 mod inputs;
+mod intent;
 mod operations;
 mod privacy;
 mod problem;
 mod project;
 mod repertoire;
 mod scalars;
+mod shared;
+mod subbank;
 
 use async_graphql::{EmptySubscription, MergedObject, SDLExportOptions, SchemaBuilder};
 
@@ -46,7 +49,11 @@ struct Query(project::ProjectQuery, privacy::PrivacyQuery);
 
 /// 意図の root。
 #[derive(MergedObject, Debug, Default)]
-struct Mutation(project::ProjectMutation, privacy::PrivacyMutation);
+struct Mutation(
+    project::ProjectMutation,
+    privacy::PrivacyMutation,
+    subbank::SubbankMutation,
+);
 
 type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;
 
