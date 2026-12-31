@@ -92,7 +92,15 @@ impl ProbeDefinition {
                 .ok_or_else(|| format!("{id}: `{k}` が無い"))
         };
         let int = |k: &str| t.get(k).and_then(toml::Value::as_integer);
-        let backends = list_of(t, "backends");
+        // 読めない要素を捨てると、書いた環境が黙って減る。
+        let strings = |k: &str| match t.get(k) {
+            None => Ok(Vec::new()),
+            Some(value) => value
+                .as_array()
+                .and_then(|a| a.iter().map(|v| v.as_str().map(str::to_owned)).collect())
+                .ok_or_else(|| format!("{id}: `{k}` が文字列の一覧ではない")),
+        };
+        let backends = strings("backends")?;
         // 書いていない OS の席（`unsupported`）を持たず `native` だけを名乗る登録は、
         // native でしか走らない。 `backends` を書かない登録は両方で数えるので該当しない。
         let requires_native =
@@ -101,7 +109,7 @@ impl ProbeDefinition {
             runner: need("runner")?,
             package: need("package")?,
             target: need("target")?,
-            platforms: list_of(t, "platforms"),
+            platforms: strings("platforms")?,
             backends: if backends.is_empty() {
                 vec!["native".into(), "unsupported".into()]
             } else {

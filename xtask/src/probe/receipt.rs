@@ -125,6 +125,7 @@ pub(crate) fn registrations(entries: &[Entry], rep: &mut Report) -> Registration
         }
     }
     absorb_suites(&mut out, suites, rep);
+    check_unique(&out.definitions, rep);
     if out.definitions.is_empty() {
         rep.error(format!(
             "試験の登録が1件も無い。`{REGISTRY_DIR}` を確かめる"
@@ -159,6 +160,23 @@ fn absorb_suites(out: &mut Registrations, mut suites: Vec<ProbeDefinition>, rep:
     out.definitions.extend(suites);
 }
 
+/// 同じ試験を2件が名乗っていないか。 bun は登録ごとに走らせるので、重なると件数が2倍に見える。
+fn check_unique(definitions: &[ProbeDefinition], rep: &mut Report) {
+    let mut by_test: BTreeMap<(&str, &str, &str), Vec<&str>> = BTreeMap::new();
+    for d in definitions {
+        by_test
+            .entry((&d.runner, &d.package, &d.target))
+            .or_default()
+            .push(&d.id);
+    }
+    for ((_, package, target), ids) in by_test.iter().filter(|(_, ids)| ids.len() > 1) {
+        rep.error(format!(
+            "{package} の {target} を複数の suite が名乗っている: {}",
+            ids.join(", ")
+        ));
+    }
+}
+
 /// 語彙と、どこでも数えない登録。
 fn check_form(s: &ProbeDefinition, rep: &mut Report) {
     for p in &s.platforms {
@@ -178,6 +196,18 @@ fn check_form(s: &ProbeDefinition, rep: &mut Report) {
         rep.error(format!(
             "{}: platforms が空。どこでも数えない suite になる",
             s.id
+        ));
+    } else if s.platforms.iter().all(|p| {
+        // 知らない backend は上で言っている。
+        s.backends
+            .iter()
+            .all(|b| BACKENDS.contains(&b.as_str()) && !ExecutionContext::is_reachable(p, b))
+    }) {
+        rep.error(format!(
+            "{}: {} の {} はどの環境も作らない。どこでも数えない suite になる",
+            s.id,
+            s.platforms.join("・"),
+            s.backends.join("・")
         ));
     }
 }
@@ -272,21 +302,13 @@ pub(crate) fn check_portfolio(root: &Path, entries: &[Entry], mut rep: Report) -
             .push(s.id.clone());
     }
     for key in &targets {
-        match registered.get(key) {
-            // doctest の有無は組み立てないと分からない。 持つのに登録が無いものは
-            // `test-receipt` が落とす。
-            None if key.1 == DOCTEST_TARGET => {}
-            None => rep.error(format!(
+        // doctest の有無は組み立てないと分からない。 持つのに登録が無いものは
+        // `test-receipt` が落とす。
+        if !registered.contains_key(key) && key.1 != DOCTEST_TARGET {
+            rep.error(format!(
                 "{} の {} がどの suite にも登録されていない。`{REGISTRY_DIR}` に足す",
                 key.0, key.1
-            )),
-            Some(ids) if ids.len() > 1 => rep.error(format!(
-                "{} の {} を複数の suite が名乗っている: {}",
-                key.0,
-                key.1,
-                ids.join(", ")
-            )),
-            Some(_) => {}
+            ));
         }
     }
     for (key, ids) in &registered {
@@ -1038,6 +1060,102 @@ mod registration_tests {
                 "PROBE-P00001: backends の `cpal` を知らない",
                 "PROBE-P00001: runner の `nope` を知らない",
             ]
+        );
+    }
+
+    /// native は macOS にしか無いので、ほかの OS だけで native を名乗ると、どこでも走らない。
+    #[test]
+    fn どの環境も作らない組だけの登録は落ちる() {
+        let body = |environment: &str| {
+            let contract = CONTRACT.replace("platforms = ['macos', 'linux']", environment);
+            registered([probe(
+                "PROBE-P00001",
+                &format!("targets = ['HYP-F00002']\n{contract}"),
+            )])
+            .1
+        };
+        assert_eq!(
+            body("platforms = ['linux', 'windows']\nbackends = ['native']"),
+            [
+                "PROBE-P00001: linux・windows の native はどの環境も作らない。どこでも数えない suite になる"
+            ]
+        );
+        // 1つでも走る所があればよい。
+        for environment in [
+            "platforms = ['macos', 'linux']\nbackends = ['native']",
+            "platforms = ['linux']\nbackends = ['native', 'unsupported']",
+            "platforms = ['linux']",
+        ] {
+            assert_eq!(body(environment), [""; 0], "{environment}");
+        }
+    }
+
+    #[test]
+    fn 環境の一覧に文字列でないものが混ざれば落ちる() {
+        for (from, to, field) in [
+            ("['macos', 'linux']", "['macos', 1]", "platforms"),
+            ("['macos', 'linux']", "'macos'", "platforms"),
+            (
+                "['macos', 'linux']",
+                "['macos']\nbackends = ['native', 2]",
+                "backends",
+            ),
+        ] {
+            let (out, errors) = registered([
+                probe(
+                    "PROBE-P00001",
+                    &format!("targets = ['HYP-F00002']\n{}", CONTRACT.replace(from, to)),
+                ),
+                probe(
+                    "PROBE-P00002",
+                    &format!(
+                        "targets = ['HYP-F00002']\n{}",
+                        CONTRACT.replace("'lib'", "'extra'")
+                    ),
+                ),
+            ]);
+            assert_eq!(out.definitions.len(), 1);
+            assert_eq!(errors.len(), 1, "{errors:?}");
+            assert!(
+                errors[0].ends_with(&format!("PROBE-P00001: `{field}` が文字列の一覧ではない")),
+                "{errors:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn 同じ試験を2件が名乗れば_runner_を問わず落ちる() {
+        for runner in ["cargo", "bun"] {
+            let body = |target: &str| {
+                format!(
+                    "targets = ['HYP-F00002']\n{}",
+                    CONTRACT
+                        .replace("'cargo'", &format!("'{runner}'"))
+                        .replace("'lib'", &format!("'{target}'"))
+                )
+            };
+            let (_, errors) = registered([
+                probe("PROBE-P00001", &body("test")),
+                probe("PROBE-P00002", &body("test")),
+                probe("PROBE-P00003", &body("other")),
+            ]);
+            assert_eq!(
+                errors,
+                ["fx の test を複数の suite が名乗っている: PROBE-P00001, PROBE-P00002"],
+                "{runner}"
+            );
+        }
+        // `meta/suites/` に2件あれば、Probe が吸うのは1件だけ。
+        let (_, errors) = registered([
+            probe(
+                "PROBE-P00001",
+                &format!("targets = ['HYP-F00002']\n{CONTRACT}"),
+            ),
+            suites(&[CONTRACT, CONTRACT]),
+        ]);
+        assert_eq!(
+            errors,
+            ["fx の lib を複数の suite が名乗っている: PROBE-P00001, SUITE-fix-001"]
         );
     }
 
