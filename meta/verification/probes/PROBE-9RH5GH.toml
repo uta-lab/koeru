@@ -1,6 +1,6 @@
 schema = 'probe'
 id = 'PROBE-9RH5GH'
-title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation）'
+title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation、録音の読みと意図）'
 targets = [
   'REQ-3QBQDJ',
   'REQ-5FHFXS',
@@ -21,4 +21,4 @@ runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 16
+min_cases = 33

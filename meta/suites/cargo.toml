@@ -352,7 +352,7 @@ runner = 'cargo'
 package = 'koeru-runtime'
 target = 'recording'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 16
+min_cases = 14
 contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-GDEXJ3', 'REQ-H70YXC', 'REQ-H7KYYF', 'REQ-BV92MN']
 
 # ## koeru-graphql
@@ -379,13 +379,13 @@ contracts = ['DEC-NWRM7M', 'DEC-TNRJ1G', 'DEC-4X2A9Q']
 
 [[suite]]
 id = 'SUITE-GQL-003'
-title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation）'
+title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation、録音の読みと意図）'
 runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 16
-contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS']
+min_cases = 33
+contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-H7KYYF', 'REQ-XZ0PTZ']
 
 # ## koeru-app
 
@@ -615,14 +615,14 @@ contracts = ['DEC-NWRM7M', 'DEC-J1GMM7']
 
 [[suite]]
 id = 'SUITE-APP-022'
-title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている'
+title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通る'
 runner = 'cargo'
 package = 'koeru-app'
 target = 'take_protocol'
 platforms = ['macos']
 backends = ['native']
-min_cases = 13
-contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
+min_cases = 18
+contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'DEC-NWRM7M', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
 
 # ## fsl-testgen-rust、koeru-conformance
 

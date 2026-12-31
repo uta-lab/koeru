@@ -1,0 +1,16 @@
+schema = 'probe'
+id = 'PROBE-J4EF9B'
+title = '収録の手順と読みを、本物のプロジェクトと SQLite で確かめる（入力の側の1手ごとの台帳、途中で落ちたときの印、送り直し、録る順、波形の窓）'
+targets = ['REQ-GDEXJ3', 'REQ-H70YXC', 'REQ-H7KYYF', 'REQ-BV92MN']
+limitations = '''
+マイクの側は代わり。 `REQ-GDEXJ3` のうち、起点を台帳より先に取ることだけ。 `REQ-H70YXC` のうち、
+無効にしたテイクが採用を動かさないことだけで、欠落の検出は見ない。 `REQ-BV92MN` のうち、窓を読むこと
+だけで、描く速さは見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'recording'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 14
