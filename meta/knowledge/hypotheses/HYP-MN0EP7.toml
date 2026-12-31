@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-MN0EP7'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+同じ OperationId の送り直しは二重に確定せず、同じ受領証を返す。
+'''
+scope = '''
+`DEC-NWRM7M` の契約のうち、録音の確定、曲の取り込み、同意の選択。 アプリを開き直したあとの
+送り直しも含む。
+同じ OperationId で中身の違う要求は断る。
+
+外れると、応答を受け取れずに送り直した画面が、テイクや曲を2つ作る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

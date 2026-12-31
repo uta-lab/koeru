@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-ABDPS8'
+title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力、同意の保存と受領証）'
+targets = ['REQ-DVG4ZR', 'REQ-ZPR57G', 'REQ-3QBQDJ', 'HYP-KCAA5W', 'HYP-B1EQYF', 'HYP-MN0EP7']
+limitations = '''
+版がずれる場面は作らない。 それは `PROBE-7T0KG9` が見る。
+`REQ-3QBQDJ` のうち、既定がオフで、選択と撤回が残ることだけ。 送る経路は見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 78

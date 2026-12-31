@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-6NHCVY'
+title = '部品と画面の story を実ブラウザに描き、axe と play を当てる'
+targets = ['REQ-2G2CY3', 'REQ-E65GR8']
+limitations = '''
+支援技術を使った確認ではない。 Windows では走らない。
+'''
+method = 'browser-measurement'
+
+runner = 'bun'
+package = 'crates/koeru-app/ui'
+target = 'test'
+platforms = ['macos', 'linux']
+min_cases = 200

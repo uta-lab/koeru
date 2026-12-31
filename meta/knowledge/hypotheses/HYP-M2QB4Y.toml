@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-M2QB4Y'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+実行時の SDL は、canonical SDL から未実装の一覧を引いた残りと一致し、
+画面の operation はどれも実行時の schema で通る。
+'''
+scope = '''
+`DEC-TNRJ1G` と `DEC-NWRM7M`。 移行のあいだの形で、一覧が空になったら、完全な一致に書き直す。
+説明の文は比べない。
+
+外れると、実装から落ちた欄や形の違う欄に、画面は実行するまで気づけない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

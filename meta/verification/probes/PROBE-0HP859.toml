@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-0HP859'
+title = '録音の保存の手順を段ごとに落として開き直す（本物の SQLite と子プロセスの kill）'
+targets = ['REQ-SBRJ8T', 'REQ-R0V2KM', 'HYP-MN0EP7']
+limitations = '''
+`REQ-R0V2KM` のうち、確定したテイクを失わないことだけ。 開き直しの速さは測らない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-core'
+target = 'capture_storage'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 5

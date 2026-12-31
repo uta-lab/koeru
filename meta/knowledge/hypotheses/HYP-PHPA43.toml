@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-PHPA43'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+画面から届く要求は、組み立てのときに登録した operation だけが実行される。
+'''
+scope = '''
+`DEC-NWRM7M`。 契約の実行と、Tauri の IPC の運び口。 登録に無い識別子と、識別子の代わりに
+送った文書を断る。 名前の無い文書と、意図を2つ並べた Mutation は、登録に入らない。
+
+外れると、組み立てのときに調べていない operation が、配ったアプリの中で動く。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

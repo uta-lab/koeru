@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-7RA50B'
+title = 'koeru-formats がファイルと時計に触らず、許可した crate だけを引く'
+targets = ['HYP-X85QCE']
+limitations = '''
+見るのは Rust の本体と直接の依存まで。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-formats'
+target = 'purity'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 4

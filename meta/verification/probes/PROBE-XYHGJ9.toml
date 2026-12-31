@@ -1,0 +1,16 @@
+schema = 'probe'
+id = 'PROBE-XYHGJ9'
+title = 'koeru-synth の unit 試験'
+targets = ['REQ-0QA9JC', 'REQ-5KJJ6R', 'REQ-0QA00K']
+limitations = '''
+crate の単体試験をまとめて走らせる登録なので、`targets` は主なものだけ。
+`REQ-5KJJ6R` のうち、素材、oto、音符列、合成コアの版が変わると鍵が変わることだけ。
+F0 の手法を選ぶ試験はあるが、`REQ-KVA8A7` が既定とする SwiftF0 は見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-synth'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 36

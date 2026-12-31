@@ -1,0 +1,19 @@
+schema = 'probe'
+id = 'PROBE-63QR9K'
+title = '入力ゲインの読み書き（実機）'
+targets = ['REQ-XT9T78', 'REQ-8MDQTW']
+limitations = '''
+`REQ-8MDQTW` のうち、書いたゲインを読み戻せて、元の値へ戻せることだけ。
+校正した値の保存、開始時の比較、終了時の復元は見ない。
+校正に使えるゲインを持つデバイスが1台も無くても通る。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'gain_calibration'
+platforms = ['macos']
+backends = ['native']
+min_cases = 1
+manual = 1

@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-YG52W2'
+title = '失敗の語彙'
+targets = ['HYP-KCAA5W']
+limitations = '''
+語彙だけ。 層をまたぐ所は `PROBE-ABDPS8` が見る。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-failure'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 3

@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-Y2Y0VB'
+title = '曲の取り込みを、本物のプロジェクトと SQLite で確かめる（下見は書かない、原文を残す、OperationId で冪等）'
+targets = ['REQ-HY9FJS', 'HYP-MN0EP7', 'HYP-NSJW16', 'HYP-KCAA5W']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'importing'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 11

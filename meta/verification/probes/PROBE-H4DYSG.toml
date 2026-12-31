@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-H4DYSG'
+title = 'koeru-align の unit 試験'
+targets = ['REQ-6J5W2S', 'REQ-FVNPF2', 'REQ-FRFKX4', 'REQ-3VP426', 'REQ-75FAYQ']
+limitations = '''
+crate の単体試験をまとめて走らせる登録なので、`targets` は主なものだけ。
+境界の位置が実際の声と合うかは見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-align'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 103

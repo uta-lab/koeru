@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-Q7S0MN'
+title = 'koeru-package が旧ドメイン層・DB・エンジンを引かず、ファイルと時計に触らない'
+targets = ['HYP-X85QCE']
+limitations = '''
+`std::io` は縛らない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-package'
+target = 'purity'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 4

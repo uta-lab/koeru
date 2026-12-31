@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-C936CE'
+hypothesis_kind = 'audio-processing-validity'
+statement = '''
+実音声で、MFA が置いた発声の区間とパワーで見た区間の重なりは 50% を超える。
+'''
+scope = '''
+KOERU で録ったテイク。 位置が全部ずれる壊れ方を見つけるためのもの。 合成した音では見つからなかった
+（`EVID-Q7BSV7`）。
+
+境界の精度は言わない。 測るのは評価ハーネスを作るとき（`DEC-H54VHF`）。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

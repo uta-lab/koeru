@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-RAJWW0'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+仕様とずれた実装、つながっていない試験、古い除外があれば、試験が落ちる。
+'''
+scope = '''
+`DEC-3Q4MW2`。 FSL の仕様から試験を作る仕組みそのもの。 KOERU の実装が仕様に合うかは、
+作った試験の側が確かめる。
+
+外れると、仕様を変えても試験が緑のままになり、仕様が動くものを表さなくなる。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

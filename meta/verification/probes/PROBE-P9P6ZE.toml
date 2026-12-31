@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-P9P6ZE'
+title = 'koeru-model が入出力と時計を持ち込まない'
+targets = ['HYP-X85QCE']
+limitations = '''
+見るのは Rust の本体と直接の依存まで。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-model'
+target = 'purity'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 4

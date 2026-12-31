@@ -1,0 +1,22 @@
+schema = 'probe'
+id = 'PROBE-0WF14V'
+title = 'デバイス消失時の破棄と、同一デバイス復帰の検知（実機）'
+targets = ['REQ-6N8YEM', 'OBL-EJS1H4', 'INV-AQ1W32']
+limitations = '''
+macOS だけ。
+自動の分と、実機のマイクを開き直す1件は、デバイスが消えたことを試験が作って渡す。 手で抜き差しする
+1件が見るのは、戻ったあとにストリームが開き直ることだけ。 どれも OS の通知は見ない。
+入力デバイスが1台も無ければ、手で抜き差しする1件は何も確かめずに通る。
+`REQ-6N8YEM` のうち、本人が別のデバイスを選び直すところは見ない。
+'''
+method = 'executed-test'
+requires_human = true
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'device_loss'
+platforms = ['macos']
+backends = ['native']
+min_cases = 11
+manual = 2
