@@ -3,13 +3,15 @@
 //! 録っている途中かどうかと確認キューは、収録の状態の側にある。 そこを通る意図は
 //! trait の口（[`crate::subbank::SubbankHost`] など）で呼ぶ。
 //!
-//! 同じ `operationId` の送り直しには、先の結果を返す。 控えは起動をまたがない範囲のもので、
-//! メモリに置く（[`Scope`]）。 残すのは確定したものだけで、失敗と断りは送り直せば実行し直す。
+//! 同じ `operationId` の送り直しには、先の結果を返す。 控えはメモリに置き、起動をまたがない。
+//! 起動し直すと貸与が変わるので、前の要求はそのままでは届かない。 版を添える意図は、作り直して
+//! 送っても古い版として断られる。 残すのは確定したものだけで、確定していない失敗と断りは、
+//! 送り直せば実行し直す。
 
 use std::any::Any;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
-use koeru_core::db::{OperationId, Revision};
+use koeru_core::db::{Ledger, OperationId, Revision};
 use koeru_failure::{Action, Class, Failure, Outcome};
 
 use crate::{ProjectLease, RuntimeError};
@@ -22,6 +24,8 @@ pub struct HostFailure {
     pub action: Action,
     /// 持つ側が知っている確定の状態。
     pub outcome: Outcome,
+    /// 失敗したあとの版。 読めなければ `None`。
+    pub revision: Option<String>,
     /// 元の失敗。 文はこれのものをそのまま出し、ここでは作らない（`DEC-F4THVT`）。
     source: Arc<dyn std::error::Error + Send + Sync>,
 }
@@ -38,8 +42,16 @@ impl HostFailure {
             class: e.class(),
             action: e.action(),
             outcome,
+            revision: None,
             source: Arc::new(e),
         }
+    }
+
+    /// 失敗したあとの版を添える。
+    #[must_use]
+    pub fn at(mut self, revision: Option<String>) -> Self {
+        self.revision = revision;
+        self
     }
 }
 
@@ -49,7 +61,12 @@ impl std::fmt::Display for HostFailure {
     }
 }
 
-impl std::error::Error for HostFailure {}
+impl std::error::Error for HostFailure {
+    /// 文は元の失敗のものなので、その下から始める。
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.source.source()
+    }
+}
 
 impl Failure for HostFailure {
     fn code(&self) -> &'static str {
@@ -81,6 +98,16 @@ pub struct Applied<T> {
     pub committed: bool,
 }
 
+impl<T> Applied<T> {
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Applied<U> {
+        Applied {
+            value: f(self.value),
+            revision: self.revision,
+            committed: self.committed,
+        }
+    }
+}
+
 /// 画面が読んでいた版を添える意図の答え。
 #[derive(Debug, Clone)]
 pub enum Based<T> {
@@ -92,6 +119,95 @@ pub enum Based<T> {
     Ran(T),
 }
 
+impl<T> Based<T> {
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Based<U> {
+        match self {
+            Self::Stale { expected, actual } => Based::Stale { expected, actual },
+            Self::Ran(value) => Based::Ran(f(value)),
+        }
+    }
+}
+
+/// 台帳へ当てて、当てたあとの版を読む。
+///
+/// `ledger` は書き手の鍵を握ったまま渡す。 収録の状態の鍵の外にも台帳の書き手はいて（曲の
+/// 取り込みなど）、途中で手放すと、よその書き込みを自分のものと数える。
+///
+/// # Errors
+///
+/// 台帳を読めない、`run` が落ちた。 `run` が台帳へ書いたあとで落ちたら、確定したと言う。
+pub fn write<T, D, E>(
+    ledger: &mut Ledger,
+    run: impl FnOnce(&mut Ledger) -> Result<Result<T, D>, E>,
+) -> Result<Applied<Result<T, D>>, HostFailure>
+where
+    E: Failure + Send + Sync + 'static,
+{
+    let before = ledger
+        .revision()
+        .map_err(|e| HostFailure::of(e, Outcome::NotStarted))?;
+    let ran = run(ledger);
+    let after = ledger.revision();
+    match (ran, after) {
+        (Ok(value), Ok(after)) => Ok(Applied {
+            committed: value.is_ok() && after != before,
+            value,
+            revision: after.to_string(),
+        }),
+        // 受け入れたものは、もう台帳に入っている。
+        (Ok(value), Err(e)) => Err(HostFailure::of(
+            e,
+            if value.is_ok() {
+                Outcome::Committed
+            } else {
+                Outcome::NotCommitted
+            },
+        )),
+        (Err(e), after) => {
+            let outcome = match &after {
+                Ok(after) if *after != before => Outcome::Committed,
+                Ok(_) => Outcome::NotCommitted,
+                Err(_) => e.class().outcome(),
+            };
+            Err(HostFailure::of(e, outcome).at(after.ok().map(|r| r.to_string())))
+        }
+    }
+}
+
+/// 画面が読んだ版のままなら [`write`] する。 `base` が `None` なら比べない。
+///
+/// 比べてから当てるまで、書き手の鍵を手放さない。 あいだによその書き込みが入ると、古い版を
+/// 見て決めた意図が当たる。
+///
+/// # Errors
+///
+/// [`write`] と同じ。
+pub fn write_based<T, D, E>(
+    ledger: &mut Ledger,
+    base: Option<&str>,
+    run: impl FnOnce(&mut Ledger) -> Result<Result<T, D>, E>,
+) -> Result<Applied<Based<Result<T, D>>>, HostFailure>
+where
+    E: Failure + Send + Sync + 'static,
+{
+    if let Some(base) = base {
+        let now = ledger
+            .revision()
+            .map_err(|e| HostFailure::of(e, Outcome::NotStarted))?;
+        if base != now.to_string() {
+            return Ok(Applied {
+                value: Based::Stale {
+                    expected: base.to_owned(),
+                    actual: now,
+                },
+                revision: now.to_string(),
+                committed: false,
+            });
+        }
+    }
+    Ok(write(ledger, run)?.map(Based::Ran))
+}
+
 /// 控えを通した答え。
 #[derive(Debug, Clone)]
 pub enum Answer<T> {
@@ -101,26 +217,71 @@ pub enum Answer<T> {
         committed: bool,
         replayed: bool,
     },
+    /// 確定したあとで失敗した。 送り直しても同じ失敗を返す。 実行し直すと2回当たる。
+    Failed {
+        failure: HostFailure,
+        replayed: bool,
+    },
     /// 同じ `operationId` で、違う要求が来た。 `revision` は先の意図のもの。
-    OperationIdReused { revision: String },
+    OperationIdReused { revision: Option<String> },
 }
 
-/// 控えの鍵の範囲。
+/// 意図の宛先。 要求の一部で、同じ `operationId` でも宛先が違えば違う要求になる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
-    /// 開いている project の意図。 貸与が生きている間の控えは全部残す。 前の貸与の控えは、
-    /// もう引かれないので、次に控えるときに捨てる。
+    /// 開いている project の意図。
     Lease(ProjectLease),
-    /// 貸与を取らない意図（`createProject`、`renameProject` など）。 起動のあいだ残す。
+    /// 貸与を取らない意図（`createProject`、`renameProject` など）。
     Library,
+}
+
+enum Settled {
+    Done {
+        value: Box<dyn Any + Send>,
+        revision: String,
+    },
+    Failed(HostFailure),
 }
 
 struct Kept {
     scope: Scope,
     operation: OperationId,
     request: Box<dyn Any + Send>,
-    value: Box<dyn Any + Send>,
-    revision: String,
+    settled: Settled,
+}
+
+impl Kept {
+    /// 送り直しへの答え。
+    fn answer<R, T>(&self, scope: Scope, request: &R) -> Answer<T>
+    where
+        R: PartialEq + 'static,
+        T: Clone + 'static,
+    {
+        let same = self.scope == scope && self.request.downcast_ref::<R>() == Some(request);
+        let revision = match &self.settled {
+            Settled::Failed(failure) if same => {
+                return Answer::Failed {
+                    failure: failure.clone(),
+                    replayed: true,
+                };
+            }
+            Settled::Failed(failure) => failure.revision.clone(),
+            Settled::Done { value, revision } => {
+                if let Some(value) = value.downcast_ref::<T>()
+                    && same
+                {
+                    return Answer::Done {
+                        value: value.clone(),
+                        revision: revision.clone(),
+                        committed: true,
+                        replayed: true,
+                    };
+                }
+                Some(revision.clone())
+            }
+        };
+        Answer::OperationIdReused { revision }
+    }
 }
 
 /// 確定した意図の控え。
@@ -128,8 +289,8 @@ struct Kept {
 /// 1つを領域のあいだで分け合う。 `operationId` は意図の種類をまたいで1つなので、別に持つと
 /// 使い回しを見落とす。
 ///
-/// 数で忘れない。 同じ値・同じ要求には同じ受領証を返す約束（`OperationId`）で、忘れた意図の
-/// 送り直しは黙って2回目として走る。
+/// 起動のあいだ忘れない。 同じ値・同じ要求には同じ受領証を返す約束（`OperationId`）で、忘れた
+/// 意図の送り直しは黙って2回目として走る。 増えるのは本人が操作した回数だけ。
 #[derive(Default)]
 pub struct Receipts {
     state: Mutex<State>,
@@ -141,38 +302,15 @@ pub struct Receipts {
 struct State {
     kept: Vec<Kept>,
     /// いま `apply` が走っている意図。
-    running: Vec<(Scope, OperationId)>,
-    /// 初めて見た順の貸与。 後ろほど新しい。
-    leases: Vec<ProjectLease>,
+    running: Vec<OperationId>,
     /// 走行中の同じ意図を待っている数。 試験が順を決めるのに使う。
     #[cfg(test)]
     waiting: usize,
 }
 
-impl State {
-    fn is_running(&self, scope: Scope, operation: &OperationId) -> bool {
-        self.running
-            .iter()
-            .any(|(s, o)| *s == scope && o == operation)
-    }
-
-    /// `current` より前の貸与の控えを捨てる。 後の貸与のものは残す。 長い意図は、開き直した
-    /// あとに終わることがある。
-    fn forget_before(&mut self, current: ProjectLease) {
-        let leases = &self.leases;
-        let order = |lease: ProjectLease| leases.iter().position(|l| *l == lease);
-        let from = order(current);
-        self.kept.retain(|k| match k.scope {
-            Scope::Lease(lease) => order(lease) >= from,
-            Scope::Library => true,
-        });
-    }
-}
-
 /// 走行中の印。 `apply` が失敗しても panic しても、落とすときに外して待つ側を起こす。
 struct Running<'a> {
     receipts: &'a Receipts,
-    scope: Scope,
     operation: &'a OperationId,
 }
 
@@ -184,9 +322,7 @@ impl Drop for Running<'_> {
             .state
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        state
-            .running
-            .retain(|(s, o)| !(*s == self.scope && o == self.operation));
+        state.running.retain(|o| o != self.operation);
         drop(state);
         self.receipts.finished.notify_all();
     }
@@ -208,7 +344,7 @@ impl Receipts {
     ///
     /// # Errors
     ///
-    /// `apply` の失敗。 控えの鍵が壊れている。
+    /// 確定していない `apply` の失敗。 控えの鍵が壊れている。
     pub fn run<R, T>(
         &self,
         scope: Scope,
@@ -221,67 +357,57 @@ impl Receipts {
         T: Clone + Send + 'static,
     {
         let mut state = self.state.lock().map_err(|_| RuntimeError::Poisoned)?;
-        if let Scope::Lease(lease) = scope
-            && !state.leases.contains(&lease)
-        {
-            state.leases.push(lease);
-        }
-        if state.is_running(scope, operation) {
+        if state.running.contains(operation) {
             #[cfg(test)]
             {
                 state.waiting += 1;
             }
             state = self
                 .finished
-                .wait_while(state, |s| s.is_running(scope, operation))
+                .wait_while(state, |s| s.running.contains(operation))
                 .map_err(|_| RuntimeError::Poisoned)?;
         }
-        if let Some(found) = state
-            .kept
-            .iter()
-            .find(|k| k.scope == scope && &k.operation == operation)
-        {
-            let same = found.request.downcast_ref::<R>() == Some(&request);
-            return Ok(match found.value.downcast_ref::<T>() {
-                Some(value) if same => Answer::Done {
-                    value: value.clone(),
-                    revision: found.revision.clone(),
-                    committed: true,
-                    replayed: true,
-                },
-                _ => Answer::OperationIdReused {
-                    revision: found.revision.clone(),
-                },
-            });
+        if let Some(found) = state.kept.iter().find(|k| &k.operation == operation) {
+            return Ok(found.answer(scope, &request));
         }
-        state.running.push((scope, operation.clone()));
+        state.running.push(operation.clone());
         drop(state);
         // 印を外すのは控えたあと。 逆にすると、起きた側が控えを見つけられず、もう1度走る。
         let _running = Running {
             receipts: self,
-            scope,
             operation,
         };
-        let applied = apply(&request)?;
-        if applied.committed {
+        let applied = apply(&request);
+        let settled = match &applied {
+            Ok(done) if done.committed => Some(Settled::Done {
+                value: Box::new(done.value.clone()),
+                revision: done.revision.clone(),
+            }),
+            Err(e) if e.outcome == Outcome::Committed => Some(Settled::Failed(e.clone())),
+            _ => None,
+        };
+        if let Some(settled) = settled {
             let mut state = self.state.lock().map_err(|_| RuntimeError::Poisoned)?;
-            if let Scope::Lease(current) = scope {
-                state.forget_before(current);
-            }
             state.kept.push(Kept {
                 scope,
                 operation: operation.clone(),
                 request: Box::new(request),
-                value: Box::new(applied.value.clone()),
-                revision: applied.revision.clone(),
+                settled,
             });
         }
-        Ok(Answer::Done {
-            value: applied.value,
-            revision: applied.revision,
-            committed: applied.committed,
-            replayed: false,
-        })
+        match applied {
+            Ok(done) => Ok(Answer::Done {
+                value: done.value,
+                revision: done.revision,
+                committed: done.committed,
+                replayed: false,
+            }),
+            Err(failure) if failure.outcome == Outcome::Committed => Ok(Answer::Failed {
+                failure,
+                replayed: false,
+            }),
+            Err(e) => Err(e),
+        }
     }
 }
 
@@ -291,6 +417,8 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
+
+    use koeru_core::db::LedgerError;
 
     use super::*;
 
@@ -330,20 +458,6 @@ mod tests {
                 "{n} 番目: {again:?}"
             );
         }
-    }
-
-    #[test]
-    fn 前の貸与の控えは次に控えるときに捨て_ライブラリの控えは残す() {
-        let receipts = Receipts::default();
-        let old = Scope::Lease(ProjectLease::generate());
-        let new = Scope::Lease(ProjectLease::generate());
-        let (in_old, in_library) = (OperationId::generate(), OperationId::generate());
-        run(&receipts, old, &in_old, 1);
-        run(&receipts, Scope::Library, &in_library, 2);
-        run(&receipts, new, &OperationId::generate(), 3);
-
-        assert!(!replayed(&run(&receipts, old, &in_old, 1)));
-        assert!(replayed(&run(&receipts, Scope::Library, &in_library, 2)));
     }
 
     #[test]
@@ -475,17 +589,175 @@ mod tests {
     }
 
     #[test]
-    fn 開き直したあとに終わった古い貸与の意図は_新しい貸与の控えを捨てない() {
+    fn 宛先が違えば_同じ識別子でも違う要求になる() {
         let receipts = Receipts::default();
         let old = Scope::Lease(ProjectLease::generate());
-        let new = Scope::Lease(ProjectLease::generate());
-        let in_new = OperationId::generate();
-        receipts
-            .run(old, &OperationId::generate(), 1_u32, |&n| {
-                run(&receipts, new, &in_new, 2);
-                committed(n)
+        let operation = OperationId::generate();
+        run(&receipts, old, &operation, 1);
+        for other in [Scope::Lease(ProjectLease::generate()), Scope::Library] {
+            let answer = run(&receipts, other, &operation, 1);
+            assert!(
+                matches!(&answer, Answer::OperationIdReused { revision } if revision.as_deref() == Some("1")),
+                "{answer:?}"
+            );
+        }
+        assert!(replayed(&run(&receipts, old, &operation, 1)));
+    }
+
+    #[test]
+    fn 確定したあとの失敗は控え_送り直しても走らせない() {
+        let receipts = Receipts::default();
+        let operation = OperationId::generate();
+        let mut applies = 0;
+        let mut fail = |n: u32| {
+            receipts
+                .run(Scope::Library, &operation, n, |_| {
+                    applies += 1;
+                    let failure = HostFailure::of(LedgerError::UnknownSubbank, Outcome::Committed);
+                    Err::<Applied<u32>, _>(failure.at(Some("7".to_owned())))
+                })
+                .expect("控えること")
+        };
+        let kept = |answer: &Answer<u32>, again: bool| {
+            matches!(
+                answer,
+                Answer::Failed { failure, replayed }
+                    if *replayed == again && failure.revision.as_deref() == Some("7")
+            )
+        };
+        assert!(kept(&fail(1), false));
+        assert!(kept(&fail(1), true));
+        assert!(matches!(
+            fail(2),
+            Answer::OperationIdReused { revision: Some(r) } if r == "7"
+        ));
+        assert_eq!(applies, 1);
+    }
+
+    #[test]
+    fn 確定していない失敗は控えず_送り直せば走る() {
+        let receipts = Receipts::default();
+        let operation = OperationId::generate();
+        let failed = receipts.run(Scope::Library, &operation, 1_u32, |_| {
+            Err::<Applied<u32>, _>(HostFailure::of(
+                LedgerError::UnknownSubbank,
+                Outcome::NotCommitted,
+            ))
+        });
+        assert!(failed.is_err());
+        assert!(!replayed(&run(&receipts, Scope::Library, &operation, 1)));
+    }
+
+    fn ledger() -> Ledger {
+        Ledger::open_in_memory().expect("開けること")
+    }
+
+    /// 台帳の版を進める。
+    fn touch(ledger: &mut Ledger) {
+        let list = koeru_core::reclist::generate_single(koeru_core::inventory::UnitSet::Core, 3)
+            .expect("作れること");
+        ledger.install_reclist(&list, 60).expect("書けること");
+    }
+
+    #[test]
+    fn 受け入れて_版も進んだものだけを_確定と数える() {
+        let mut ledger = ledger();
+        let mut committed = |touches: bool, answer: Result<(), ()>| {
+            write(&mut ledger, |l| {
+                if touches {
+                    touch(l);
+                }
+                Ok::<_, LedgerError>(answer)
             })
-            .expect("走ること");
-        assert!(replayed(&run(&receipts, new, &in_new, 2)));
+            .expect("読めること")
+            .committed
+        };
+        assert!(committed(true, Ok(())));
+        assert!(!committed(false, Ok(())));
+        assert!(!committed(false, Err(())));
+        assert!(!committed(true, Err(())));
+    }
+
+    #[test]
+    fn 書いたあとで落ちたら_確定したと言い_版を添える() {
+        let mut ledger = ledger();
+        let mut fail = |touches: bool| {
+            write(&mut ledger, |l| {
+                if touches {
+                    touch(l);
+                }
+                Err::<Result<(), ()>, _>(LedgerError::UnknownSubbank)
+            })
+            .expect_err("落ちること")
+        };
+        assert_eq!(fail(false).outcome, Outcome::NotCommitted);
+        let after = fail(true);
+        assert_eq!(after.outcome, Outcome::Committed);
+        let now = ledger.revision().expect("読めること").to_string();
+        assert_eq!(after.revision, Some(now));
+    }
+
+    #[test]
+    fn 当てたあとの版を読めなくても_受け入れたものは確定と言う() {
+        use diesel::{Connection as _, RunQueryDsl as _};
+        for (answer, outcome) in [
+            (Ok(()), Outcome::Committed),
+            (Err(()), Outcome::NotCommitted),
+        ] {
+            let path = std::env::temp_dir().join(format!(
+                "koeru-host-write-{}.db",
+                OperationId::generate().as_str()
+            ));
+            let mut ledger = Ledger::open(&path).expect("開けること");
+            let failed = write(&mut ledger, |_| {
+                let url = path.to_str().expect("UTF-8 であること");
+                let mut raw = diesel::SqliteConnection::establish(url).expect("開けること");
+                diesel::sql_query("DROP TABLE project_revision")
+                    .execute(&mut raw)
+                    .expect("消せること");
+                Ok::<_, LedgerError>(answer)
+            })
+            .expect_err("版を読めないこと");
+            assert_eq!(failed.outcome, outcome);
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+
+    #[test]
+    fn 読んでいた版が古ければ_当てずに返す() {
+        let mut ledger = ledger();
+        let read = ledger.revision().expect("読めること").to_string();
+        touch(&mut ledger);
+        let mut ran = false;
+        let stale = write_based(&mut ledger, Some(&read), |_| {
+            ran = true;
+            Ok::<_, LedgerError>(Ok::<(), ()>(()))
+        })
+        .expect("読めること");
+        assert!(!ran);
+        assert!(!stale.committed);
+        let now = ledger.revision().expect("読めること");
+        assert_eq!(stale.revision, now.to_string());
+        assert!(matches!(
+            stale.value,
+            Based::Stale { expected, actual } if expected == read && actual == now
+        ));
+        for base in [Some(now.to_string()), None] {
+            let ran = write_based(&mut ledger, base.as_deref(), |_| {
+                Ok::<_, LedgerError>(Ok::<(), ()>(()))
+            })
+            .expect("読めること");
+            assert!(matches!(ran.value, Based::Ran(Ok(()))));
+        }
+    }
+
+    #[test]
+    fn 写した失敗からも_元の原因を辿れる() {
+        use std::error::Error as _;
+        let io = std::io::Error::other("試験が起こす失敗");
+        let failed = HostFailure::of(crate::subbank::SubbankError::Io(io), Outcome::NotStarted);
+        assert_eq!(failed.code, "subbank.io");
+        let source = failed.source().expect("原因があること");
+        assert!(source.is::<std::io::Error>(), "{source:?}");
     }
 }

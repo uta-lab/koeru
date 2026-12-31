@@ -12,7 +12,7 @@ use koeru_runtime::subbank::{
 };
 
 use crate::Services;
-use crate::intent::{Settled, invalid, settle, stale, storage, unapplied};
+use crate::intent::{Settled, invalid, settle, stale, storage, unread};
 use crate::problem::{
     ActionRejected, Details, InvalidRequest, MutationReceipt, OperationIdReused,
     ProjectLeaseExpired, ReferenceNotFound, ResourceBusy, RevisionConflict, StorageProblem,
@@ -88,6 +88,11 @@ fn all(subbanks: &[SubbankSummary]) -> Vec<Subbank> {
 /// 指した枠の識別子を読む。 読めない識別子は、この版に無いものとして扱う。
 pub(crate) fn subbank_id(s: &str) -> Option<Id> {
     s.parse().ok().map(Id::new)
+}
+
+/// 読めない識別子への断り。
+fn unknown() -> SubbankDenied {
+    SubbankRefusal::UnknownSubbank.into()
 }
 
 // ## 断りの形
@@ -358,21 +363,14 @@ impl SubbankMutation {
     ) -> Result<AddSubbankPayload> {
         const PHASE: &str = "subbank.add";
         let services = ctx.data::<Services>()?;
-        let after = match input.after.as_ref().map(|id| subbank_id(&id.0)) {
-            None => None,
-            Some(Some(id)) => Some(id),
-            Some(None) => {
-                return Ok(AddSubbankPayload {
-                    receipt: unapplied(services, &input.lease.0, input.operation_id),
-                    outcome: AddSubbankOutcome::ReferenceNotFound(not_found(PHASE)?),
-                });
-            }
-        };
-        let request = AddRequest {
-            voice_color: input.voice_color,
-            preset: input.preset.0,
-            tone: input.tone,
-            after,
+        let request = match input.after.map(|id| subbank_id(&id.0)) {
+            Some(None) => None,
+            after => Some(AddRequest {
+                voice_color: input.voice_color,
+                preset: input.preset.0,
+                tone: input.tone,
+                after: after.flatten(),
+            }),
         };
         let settled = settle(
             services,
@@ -380,7 +378,10 @@ impl SubbankMutation {
             input.operation_id,
             PHASE,
             request,
-            |lease, r| services.subbanks.add(lease, r),
+            |lease, r| match r {
+                Some(r) => services.subbanks.add(lease, r),
+                None => Ok(unread(services, lease, Err(unknown()))),
+            },
         )?;
         let (receipt, outcome) = match settled {
             Settled::Answered(answer, receipt) => {
@@ -418,27 +419,24 @@ impl SubbankMutation {
     ) -> Result<ReviseSubbankPayload> {
         const PHASE: &str = "subbank.revise";
         let services = ctx.data::<Services>()?;
-        let Some(subbank) = subbank_id(&input.subbank.0) else {
-            return Ok(ReviseSubbankPayload {
-                receipt: unapplied(services, &input.lease.0, input.operation_id),
-                outcome: ReviseSubbankOutcome::ReferenceNotFound(not_found(PHASE)?),
-            });
-        };
-        let request = ReviseRequest {
+        let request = subbank_id(&input.subbank.0).map(|subbank| ReviseRequest {
             base_revision: input.base_revision.0,
             subbank,
             voice_color: input.voice_color,
             clear_voice_color: input.clear_voice_color.unwrap_or(false),
             tone: input.tone,
             preset: input.preset.map(|p| p.0),
-        };
+        });
         let settled = settle(
             services,
             &input.lease.0,
             input.operation_id,
             PHASE,
             request,
-            |lease, r| services.subbanks.revise(lease, r),
+            |lease, r| match r {
+                Some(r) => services.subbanks.revise(lease, r),
+                None => Ok(unread(services, lease, Based::Ran(Err(unknown())))),
+            },
         )?;
         let (receipt, outcome) = match settled {
             Settled::Answered(answer, receipt) => {
@@ -482,28 +480,24 @@ impl SubbankMutation {
         const PHASE: &str = "subbank.reorder";
         let services = ctx.data::<Services>()?;
         let bad_order = || invalid(INVALID, "order", "subbank.bad_order", PHASE);
-        let Some(order) = input
-            .order
-            .iter()
-            .map(|id| subbank_id(&id.0))
-            .collect::<Option<Vec<_>>>()
-        else {
-            return Ok(ReorderSubbanksPayload {
-                receipt: unapplied(services, &input.lease.0, input.operation_id),
-                outcome: ReorderSubbanksOutcome::InvalidRequest(bad_order()?),
-            });
-        };
-        let request = ReorderRequest {
+        let order: Option<Vec<_>> = input.order.iter().map(|id| subbank_id(&id.0)).collect();
+        let request = order.map(|order| ReorderRequest {
             base_revision: input.base_revision.0,
             order,
-        };
+        });
         let settled = settle(
             services,
             &input.lease.0,
             input.operation_id,
             PHASE,
             request,
-            |lease, r| services.subbanks.reorder(lease, r),
+            |lease, r| match r {
+                Some(r) => services.subbanks.reorder(lease, r),
+                None => {
+                    let refused = Err(SubbankRefusal::BadOrder.into());
+                    Ok(unread(services, lease, Based::Ran(refused)))
+                }
+            },
         )?;
         let (receipt, outcome) = match settled {
             Settled::Answered(answer, receipt) => {
@@ -547,24 +541,21 @@ impl SubbankMutation {
     ) -> Result<SetSubbankToneRangePayload> {
         const PHASE: &str = "subbank.set_tone_range";
         let services = ctx.data::<Services>()?;
-        let Some(subbank) = subbank_id(&input.subbank.0) else {
-            return Ok(SetSubbankToneRangePayload {
-                receipt: unapplied(services, &input.lease.0, input.operation_id),
-                outcome: SetSubbankToneRangeOutcome::ReferenceNotFound(not_found(PHASE)?),
-            });
-        };
-        let request = ToneRangeRequest {
+        let request = subbank_id(&input.subbank.0).map(|subbank| ToneRangeRequest {
             base_revision: input.base_revision.0,
             subbank,
             range: input.range.map(|r| (r.low, r.high)),
-        };
+        });
         let settled = settle(
             services,
             &input.lease.0,
             input.operation_id,
             PHASE,
             request,
-            |lease, r| services.subbanks.set_tone_range(lease, r),
+            |lease, r| match r {
+                Some(r) => services.subbanks.set_tone_range(lease, r),
+                None => Ok(unread(services, lease, Based::Ran(Err(unknown())))),
+            },
         )?;
         let (receipt, outcome) = match settled {
             Settled::Answered(answer, receipt) => {
@@ -614,25 +605,22 @@ impl SubbankMutation {
     ) -> Result<RemoveSubbankPayload> {
         const PHASE: &str = "subbank.remove";
         let services = ctx.data::<Services>()?;
-        let Some(subbank) = subbank_id(&input.subbank.0) else {
-            return Ok(RemoveSubbankPayload {
-                receipt: unapplied(services, &input.lease.0, input.operation_id),
-                outcome: RemoveSubbankOutcome::ReferenceNotFound(not_found(PHASE)?),
-            });
-        };
-        let request = RemoveRequest {
+        let request = subbank_id(&input.subbank.0).map(|subbank| RemoveRequest {
             base_revision: input.base_revision.0,
             subbank,
             // 負の数はどの枠の本数とも合わない。 版を読み直させる。
             acknowledged_takes: usize::try_from(input.acknowledged_takes).unwrap_or(usize::MAX),
-        };
+        });
         let settled = settle(
             services,
             &input.lease.0,
             input.operation_id,
             PHASE,
             request,
-            |lease, r| services.subbanks.remove(lease, r),
+            |lease, r| match r {
+                Some(r) => services.subbanks.remove(lease, r),
+                None => Ok(unread(services, lease, Based::Ran(Err(unknown())))),
+            },
         )?;
         let (receipt, outcome) = match settled {
             Settled::Answered(answer, receipt) => {

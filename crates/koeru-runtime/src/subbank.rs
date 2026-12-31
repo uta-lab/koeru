@@ -97,7 +97,7 @@ impl Failure for SubbankError {
             Self::Ledger(e) => e.code(),
             Self::Project(e) => e.code(),
             Self::Preset(e) => e.code(),
-            Self::Io(_) => "app.io",
+            Self::Io(_) => "subbank.io",
         }
     }
 
@@ -196,6 +196,8 @@ pub const fn range_violation(e: ToneRangeError) -> Violation {
 }
 
 /// manifest の方式プリセット（`REQ-QSVF0D`）。
+///
+/// 開いている音源に紐づけない。 ライブラリの一覧は、開いていない音源の manifest からも引く。
 ///
 /// id を持たない古いプロジェクトは、`method` から引く。
 #[must_use]
@@ -583,8 +585,8 @@ pub type Hosted<T> = Result<Applied<T>, HostFailure>;
 
 /// 枠の意図を、収録の状態を持つ側で走らせる口。
 ///
-/// 実装は貸与を確かめ、収録の状態の鍵の下で走らせる。 版を添える要求は、同じ鍵の下で
-/// 版を比べてから当てる。
+/// 実装は貸与を確かめ、収録の状態の鍵の下で走らせる。 台帳へは [`crate::host::write`] か
+/// [`crate::host::write_based`] で当てる。
 pub trait SubbankHost: Send + Sync + 'static {
     /// # Errors
     ///

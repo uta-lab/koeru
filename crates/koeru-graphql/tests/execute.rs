@@ -68,6 +68,14 @@ mutation ChooseInput($input: ChoosePrivacyConsentInput!) {
   choosePrivacyConsent(input: $input) { receipt { commit } }
 }";
 
+const ADD: &str = "
+mutation Add($input: AddSubbankInput!) {
+  addSubbank(input: $input) {
+    receipt { operationId commit revision replayed }
+    outcome { __typename ... on Problem { code class commit actions } }
+  }
+}";
+
 /// 1つの要求に意図を2つ並べる。
 const CHOOSE_BOTH: &str = "
 mutation ChooseBoth($a: OperationId!, $b: OperationId!) {
@@ -189,6 +197,7 @@ impl Fixture {
             "choose_default": CHOOSE_DEFAULT,
             "choose_input": CHOOSE_INPUT,
             "songs": SONGS,
+            "add": ADD,
             "twice": TWICE,
             "watch": WATCH,
         });
@@ -336,6 +345,30 @@ fn 同じ識別子で違う要求は_problem_として返る() {
             "operationId": id,
         })
     );
+}
+
+/// 控えは領域をまたいで1つ。 枠の口は [`NoSubbanks`] なので、当てようとすれば落ちる。
+#[test]
+fn 同意に使った識別子は_枠の意図でも断る() {
+    let f = Fixture::new("reused-across");
+    let runtime = f.open_project();
+    let id = operation_id();
+    let first = f.choose(&id, "USAGE", true);
+    // 指した枠を読めなくても、使い回しを先に言う。
+    for after in [None, Some("読めない")] {
+        let payload = f.run(
+            "add",
+            json!({ "input": {
+                "lease": runtime.lease().to_string(), "operationId": id,
+                "voiceColor": null, "preset": "single", "tone": 60, "after": after,
+            }}),
+        )["data"]["addSubbank"]
+            .clone();
+        assert_eq!(payload["outcome"]["__typename"], "OperationIdReused");
+        assert_eq!(payload["outcome"]["commit"], "NOT_COMMITTED");
+        assert_eq!(payload["receipt"]["commit"], "COMMITTED");
+        assert_eq!(payload["receipt"]["revision"], first["receipt"]["revision"]);
+    }
 }
 
 #[test]

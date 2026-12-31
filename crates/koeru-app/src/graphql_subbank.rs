@@ -8,7 +8,7 @@ use koeru_runtime::subbank::{
 };
 use tauri::{AppHandle, Runtime};
 
-use crate::graphql_host::{applied, based, in_project};
+use crate::graphql_host::in_project;
 
 pub(crate) struct Subbanks<R: Runtime>(pub(crate) AppHandle<R>);
 
@@ -19,13 +19,11 @@ impl<R: Runtime> SubbankHost for Subbanks<R> {
         request: &AddRequest,
     ) -> Result<Applied<SubbankAnswer<SubbankSummary>>, HostFailure> {
         in_project(&self.0, lease, |studio| {
-            applied(studio, |s| {
-                s.add_subbank(&AddSubbank {
-                    voice_color: request.voice_color.as_deref(),
-                    preset: &request.preset,
-                    tone: request.tone,
-                    after: request.after,
-                })
+            studio.host_add_subbank(&AddSubbank {
+                voice_color: request.voice_color.as_deref(),
+                preset: &request.preset,
+                tone: request.tone,
+                after: request.after,
             })
         })
     }
@@ -36,17 +34,16 @@ impl<R: Runtime> SubbankHost for Subbanks<R> {
         request: &ReviseRequest,
     ) -> Result<Applied<Based<SubbankAnswer<SubbankSummary>>>, HostFailure> {
         in_project(&self.0, lease, |studio| {
-            based(studio, &request.base_revision, |s| {
-                s.revise_subbank(
-                    request.subbank,
-                    &ReviseSubbank {
-                        voice_color: request.voice_color.as_deref(),
-                        clear_voice_color: request.clear_voice_color,
-                        tone: request.tone,
-                        preset: request.preset.as_deref(),
-                    },
-                )
-            })
+            studio.host_revise_subbank(
+                Some(&request.base_revision),
+                request.subbank,
+                &ReviseSubbank {
+                    voice_color: request.voice_color.as_deref(),
+                    clear_voice_color: request.clear_voice_color,
+                    tone: request.tone,
+                    preset: request.preset.as_deref(),
+                },
+            )
         })
     }
 
@@ -56,9 +53,7 @@ impl<R: Runtime> SubbankHost for Subbanks<R> {
         request: &ReorderRequest,
     ) -> Result<Applied<Based<SubbankAnswer<Vec<SubbankSummary>>>>, HostFailure> {
         in_project(&self.0, lease, |studio| {
-            based(studio, &request.base_revision, |s| {
-                s.reorder_subbanks(&request.order)
-            })
+            studio.host_reorder_subbanks(Some(&request.base_revision), &request.order)
         })
     }
 
@@ -68,9 +63,11 @@ impl<R: Runtime> SubbankHost for Subbanks<R> {
         request: &ToneRangeRequest,
     ) -> Result<Applied<Based<SubbankAnswer<Vec<SubbankSummary>>>>, HostFailure> {
         in_project(&self.0, lease, |studio| {
-            based(studio, &request.base_revision, |s| {
-                s.set_subbank_tone_range(request.subbank, request.range)
-            })
+            studio.host_set_subbank_tone_range(
+                Some(&request.base_revision),
+                request.subbank,
+                request.range,
+            )
         })
     }
 
@@ -80,9 +77,11 @@ impl<R: Runtime> SubbankHost for Subbanks<R> {
         request: &RemoveRequest,
     ) -> Result<Applied<Based<SubbankAnswer<SubbankRemoval>>>, HostFailure> {
         in_project(&self.0, lease, |studio| {
-            based(studio, &request.base_revision, |s| {
-                s.remove_subbank(request.subbank, request.acknowledged_takes)
-            })
+            studio.host_remove_subbank(
+                Some(&request.base_revision),
+                request.subbank,
+                request.acknowledged_takes,
+            )
         })
     }
 }

@@ -203,6 +203,14 @@ impl From<std::io::Error> for AppError {
     }
 }
 
+/// 確定の状態は、持つ側が確かめたものを使う。
+impl From<koeru_runtime::host::HostFailure> for AppError {
+    fn from(e: koeru_runtime::host::HostFailure) -> Self {
+        let outcome = e.outcome;
+        Self::from_failure(e).with_outcome(outcome)
+    }
+}
+
 /// コマンドの戻り値。
 pub type Result<T> = std::result::Result<T, AppError>;
 

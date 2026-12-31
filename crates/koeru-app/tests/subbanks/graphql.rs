@@ -475,3 +475,40 @@ fn 版と操作の識別子と貸与を確かめてから当てる() {
 
     side.close();
 }
+
+/// 枠は台帳に入ったが、音高のフォルダを作れなかった。
+#[test]
+fn 確定したあとで失敗した意図は_送り直しても2回当てない() {
+    let side = Side::new("committed-failure");
+    let audio = side.studio(|s| s.project_dir().expect("開いている").audio_dir());
+    // 同じ名前のファイルがあると、フォルダを作れない。
+    let blocker = audio.join(koeru_core::tone::name(67));
+    std::fs::create_dir_all(&audio).expect("作れる");
+    std::fs::write(&blocker, b"").expect("書ける");
+
+    let input = json!({
+        "operationId": koeru_runtime::OperationId::generate().as_str(),
+        "preset": "single", "tone": 67,
+    });
+    let first = side.send("add", input.clone());
+    assert_eq!(first["outcome"]["__typename"], "StorageProblem", "{first}");
+    assert_eq!(first["outcome"]["code"], "subbank.io");
+    assert_eq!(first["outcome"]["commit"], "COMMITTED");
+    assert_eq!(first["receipt"]["commit"], "COMMITTED");
+    assert_eq!(first["receipt"]["revision"], json!(side.revision()));
+    assert_eq!(side.subbanks().len(), 2);
+
+    std::fs::remove_file(&blocker).expect("消せる");
+    let again = side.send("add", input.clone());
+    assert_eq!(again["outcome"], first["outcome"]);
+    assert_eq!(again["receipt"]["replayed"], true);
+    assert_eq!(again["receipt"]["revision"], first["receipt"]["revision"]);
+
+    let mut other = input;
+    other["tone"] = json!(69);
+    let reused = side.send("add", other);
+    assert_eq!(reused["outcome"]["__typename"], "OperationIdReused");
+    assert_eq!(side.subbanks().len(), 2);
+
+    side.close();
+}

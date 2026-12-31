@@ -42,7 +42,7 @@ pub struct Services {
     pub lifecycle: Arc<dyn ProjectLifecycle>,
     /// 枠の意図。 収録の状態を持つ側が実装する。
     pub subbanks: Arc<dyn SubbankHost>,
-    /// 確定した意図の控え。 収録の状態を持つ側を通る意図で分け合う。
+    /// 確定した意図の控え。 `operationId` を取る意図は、どの領域のものもこれを通る。
     pub receipts: Receipts,
 }
 

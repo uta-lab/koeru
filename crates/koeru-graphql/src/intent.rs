@@ -39,17 +39,19 @@ fn receipt(
     }
 }
 
-/// 持つ側へ届かせずに答える意図の受領証。 指したものが読めないときに使う。
-pub(crate) fn unapplied(
-    services: &Services,
-    lease: &str,
-    operation_id: OperationId,
-) -> MutationReceipt {
+/// 持つ側へ届かせずに断る答え。 指したものが読めないときに、[`settle`] の `apply` が返す。
+///
+/// [`settle`] の外で断らない。 使い回した `operationId` の衝突より先に答えてしまう。
+pub(crate) fn unread<T>(services: &Services, lease: ProjectLease, value: T) -> Applied<T> {
     let revision = services
-        .project(lease)
-        .and_then(|(runtime, lease)| Ok(runtime.read(&lease)?.revision().as_i64().to_string()))
-        .unwrap_or_else(|_| UNKNOWN_REVISION.to_owned());
-    receipt(operation_id, CommitState::NotStarted, revision, false)
+        .projects
+        .current()
+        .and_then(|runtime| Some(runtime.read(&lease).ok()?.revision().to_string()));
+    Applied {
+        value,
+        revision: revision.unwrap_or_else(|| UNKNOWN_REVISION.to_owned()),
+        committed: false,
+    }
 }
 
 /// 貸与が切れた失敗か。 開いていないことも、生きている貸与が無いことに当たる。
@@ -114,15 +116,11 @@ pub(crate) fn conclude<T>(
             };
             Settled::Answered(value, receipt(operation_id, commit, revision, replayed))
         }
-        // 受領証は先に処理した意図のもの。 この要求は何も書いていないので、失敗の側の確定の
-        // 状態は受領証と食い違う。
-        Ok(Answer::OperationIdReused { revision }) => Settled::Reused(
-            OperationIdReused::new(
-                Details::expected(&ReusedOperation, Outcome::NotCommitted, phase)?,
-                operation_id.clone(),
-            ),
-            receipt(operation_id, CommitState::Committed, revision, true),
-        ),
+        Ok(Answer::Failed { failure, replayed }) => failed(operation_id, failure, replayed),
+        Ok(Answer::OperationIdReused { revision }) => {
+            let (problem, receipt) = reused(operation_id, revision, phase)?;
+            Settled::Reused(problem, receipt)
+        }
         Err(e) if expired(&e) => Settled::Expired(
             ProjectLeaseExpired::new(Details::expected(&e, Outcome::NotStarted, phase)?),
             receipt(
@@ -132,14 +130,44 @@ pub(crate) fn conclude<T>(
                 false,
             ),
         ),
-        Err(e) => {
-            let commit = e.outcome.into();
-            Settled::Failed(
-                e,
-                receipt(operation_id, commit, UNKNOWN_REVISION.to_owned(), false),
-            )
-        }
+        Err(e) => failed(operation_id, e, false),
     })
+}
+
+fn failed<T>(operation_id: OperationId, e: HostFailure, replayed: bool) -> Settled<T> {
+    let commit = e.outcome.into();
+    let revision = e
+        .revision
+        .clone()
+        .unwrap_or_else(|| UNKNOWN_REVISION.to_owned());
+    Settled::Failed(e, receipt(operation_id, commit, revision, replayed))
+}
+
+/// 使い回した `operationId` への答え。
+///
+/// 受領証は先に処理した意図のもの。 この要求は何も書いていないので、失敗の側の確定の状態は
+/// 受領証と食い違う。
+///
+/// # Errors
+///
+/// 断りの形を組めない。
+pub(crate) fn reused(
+    operation_id: OperationId,
+    revision: Option<String>,
+    phase: &'static str,
+) -> Result<(OperationIdReused, MutationReceipt), Unexpected> {
+    Ok((
+        OperationIdReused::new(
+            Details::expected(&ReusedOperation, Outcome::NotCommitted, phase)?,
+            operation_id.clone(),
+        ),
+        receipt(
+            operation_id,
+            CommitState::Committed,
+            revision.unwrap_or_else(|| UNKNOWN_REVISION.to_owned()),
+            true,
+        ),
+    ))
 }
 
 /// 台帳やファイルを扱えなかった失敗を、`StorageProblem` の枝へ写す。
