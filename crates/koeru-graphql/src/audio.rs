@@ -12,7 +12,7 @@ use crate::intent::{Settled, expired, settle, unhandled, unread};
 use crate::problem::{
     ActionRejected, CapabilityUnavailable, Details, DeviceUnavailable, EngineFailed,
     InputLeaseEnded, MutationReceipt, OperationIdReused, ProjectLeaseExpired, ReferenceNotFound,
-    ResourceBusy, Stated, Unexpected,
+    ResourceBusy, Stated, StorageProblem, Unexpected,
 };
 use crate::scalars::{DeviceId, InputLeaseId, OperationId, PlaybackId, ProjectLease, TakeId};
 
@@ -26,6 +26,7 @@ enum Kind {
     Rejected,
     NotFound,
     Engine,
+    Storage,
 }
 
 fn kind(e: &HostFailure) -> Option<Kind> {
@@ -46,6 +47,8 @@ fn kind(e: &HostFailure) -> Option<Kind> {
         Class::Unsupported => Kind::Unsupported,
         Class::Rejected => Kind::Rejected,
         Class::EngineFailed => Kind::Engine,
+        // 分け方は `intent::storage` と同じ。
+        Class::Storage | Class::TransientIo | Class::Corrupt => Kind::Storage,
         _ => return None,
     })
 }
@@ -307,6 +310,7 @@ enum ArmInputOutcome {
     DeviceUnavailable(DeviceUnavailable),
     ResourceBusy(ResourceBusy),
     CapabilityUnavailable(CapabilityUnavailable),
+    StorageProblem(StorageProblem),
     ProjectLeaseExpired(ProjectLeaseExpired),
     OperationIdReused(OperationIdReused),
 }
@@ -357,8 +361,10 @@ struct CalibrateInputPayload {
 #[derive(Union)]
 enum CalibrateInputOutcome {
     InputCalibrated(InputCalibrated),
+    ActionRejected(ActionRejected),
     InputLeaseEnded(InputLeaseEnded),
     DeviceUnavailable(DeviceUnavailable),
+    StorageProblem(StorageProblem),
     ProjectLeaseExpired(ProjectLeaseExpired),
     OperationIdReused(OperationIdReused),
 }
@@ -412,6 +418,7 @@ enum MixInputChannelsOutcome {
     InputChannelsMixed(InputChannelsMixed),
     ActionRejected(ActionRejected),
     InputLeaseEnded(InputLeaseEnded),
+    StorageProblem(StorageProblem),
     ProjectLeaseExpired(ProjectLeaseExpired),
     OperationIdReused(OperationIdReused),
 }
@@ -435,6 +442,7 @@ struct CheckGuideLeakPayload {
 #[derive(Union)]
 enum CheckGuideLeakOutcome {
     GuideLeakChecked(GuideLeakChecked),
+    ActionRejected(ActionRejected),
     InputLeaseEnded(InputLeaseEnded),
     DeviceUnavailable(DeviceUnavailable),
 }
@@ -555,6 +563,7 @@ fn arm_refusal(k: Kind) -> Option<fn(Details) -> ArmInputOutcome> {
         Kind::Unsupported => {
             |d| ArmInputOutcome::CapabilityUnavailable(CapabilityUnavailable::new(d))
         }
+        Kind::Storage => |d| ArmInputOutcome::StorageProblem(StorageProblem::new(d)),
         // `Device` は選んだデバイスを添えるので、呼ぶ側が写す。
         Kind::Device | Kind::ProjectLeaseExpired | Kind::NotFound | Kind::Engine => return None,
     })
@@ -668,6 +677,12 @@ impl AudioMutation {
                     Kind::Device | Kind::Unsupported => Some(|d| {
                         CalibrateInputOutcome::DeviceUnavailable(DeviceUnavailable::new(d, None))
                     }),
+                    Kind::Rejected => {
+                        Some(|d| CalibrateInputOutcome::ActionRejected(ActionRejected::new(d)))
+                    }
+                    Kind::Storage => {
+                        Some(|d| CalibrateInputOutcome::StorageProblem(StorageProblem::new(d)))
+                    }
                     _ => None,
                 })?,
             ),
@@ -747,6 +762,9 @@ impl AudioMutation {
                     Kind::Rejected => {
                         Some(|d| MixInputChannelsOutcome::ActionRejected(ActionRejected::new(d)))
                     }
+                    Kind::Storage => {
+                        Some(|d| MixInputChannelsOutcome::StorageProblem(StorageProblem::new(d)))
+                    }
                     _ => None,
                 })?,
             ),
@@ -770,6 +788,9 @@ impl AudioMutation {
                 Kind::Device | Kind::Unsupported => Some(|d| {
                     CheckGuideLeakOutcome::DeviceUnavailable(DeviceUnavailable::new(d, None))
                 }),
+                Kind::Rejected => {
+                    Some(|d| CheckGuideLeakOutcome::ActionRejected(ActionRejected::new(d)))
+                }
                 _ => None,
             })?,
         };
@@ -851,7 +872,7 @@ impl AudioMutation {
                 Kind::ProjectLeaseExpired => {
                     Some(|d| AuditionTakeOutcome::ProjectLeaseExpired(ProjectLeaseExpired::new(d)))
                 }
-                Kind::Busy => None,
+                Kind::Busy | Kind::Storage => None,
             })?,
         };
         Ok(AuditionTakePayload { outcome })

@@ -718,3 +718,55 @@ fn 鳴らした再生は識別子と長さを返し_1回だけ止められる() 
         "PlaybackAlreadyEnded"
     );
 }
+
+/// どれも操作の途中で起こりうる。 枝が無いと、画面は想定外の失敗としか言えない。
+#[test]
+fn 収録中と保存の失敗は_想定外の失敗にしない() {
+    let f = Fixture::new("expected");
+    let recording = || host_failure("app.already_recording", Class::Rejected);
+    let storage = || host_failure("ledger.sqlite", Class::Storage);
+    let on_input = || json!({ "lease": f.lease, "id": operation_id(), "input": input() });
+    for (operation, field, variables, failure, want) in [
+        (
+            "calibrate",
+            "calibrateInput",
+            on_input(),
+            recording(),
+            "ActionRejected",
+        ),
+        (
+            "calibrate",
+            "calibrateInput",
+            on_input(),
+            storage(),
+            "StorageProblem",
+        ),
+        (
+            "mix",
+            "mixInputChannels",
+            on_input(),
+            storage(),
+            "StorageProblem",
+        ),
+        (
+            "leak",
+            "checkGuideLeak",
+            json!({ "input": input() }),
+            recording(),
+            "ActionRejected",
+        ),
+        (
+            "arm",
+            "armInput",
+            json!({ "lease": f.lease, "id": operation_id(), "device": "mic" }),
+            storage(),
+            "StorageProblem",
+        ),
+    ] {
+        let code = failure.code;
+        f.host.refuse_next(failure);
+        let answer = f.data(operation, field, variables);
+        assert_eq!(answer["outcome"]["__typename"], want, "{field}: {answer}");
+        assert_eq!(answer["outcome"]["code"], code, "{field}: {answer}");
+    }
+}

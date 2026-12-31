@@ -296,6 +296,10 @@ impl Studio {
     #[tracing::instrument(skip(self))]
     pub fn check_guide_leak(&mut self, midi: i32) -> Result<LeakCheck> {
         self.capture().ok_or_else(no_stream)?;
+        // 鳴らす前に断る。 録っている途中に鳴らすと、ガイドがテイクに混じる。
+        if self.session.is_recording() {
+            self.session.check_guide_leak()?;
+        }
         let rate = MASTER_RATE_HZ;
 
         // スピーカと分かっているなら、鳴らすまでもなく漏れる。

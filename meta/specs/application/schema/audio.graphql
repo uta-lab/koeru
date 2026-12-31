@@ -125,6 +125,7 @@ union ArmInputOutcome =
   | DeviceUnavailable
   | ResourceBusy
   | CapabilityUnavailable
+  | StorageProblem
   | ProjectLeaseExpired
   | OperationIdReused
 
@@ -163,8 +164,10 @@ type CalibrateInputPayload {
 
 union CalibrateInputOutcome =
   | InputCalibrated
+  | ActionRejected
   | InputLeaseEnded
   | DeviceUnavailable
+  | StorageProblem
   | ProjectLeaseExpired
   | OperationIdReused
 
@@ -211,6 +214,7 @@ union MixInputChannelsOutcome =
   | InputChannelsMixed
   | ActionRejected
   | InputLeaseEnded
+  | StorageProblem
   | ProjectLeaseExpired
   | OperationIdReused
 
@@ -228,7 +232,11 @@ type CheckGuideLeakPayload {
   outcome: CheckGuideLeakOutcome!
 }
 
-union CheckGuideLeakOutcome = GuideLeakChecked | InputLeaseEnded | DeviceUnavailable
+union CheckGuideLeakOutcome =
+  | GuideLeakChecked
+  | ActionRejected
+  | InputLeaseEnded
+  | DeviceUnavailable
 
 type GuideLeakChecked {
   check: GuideLeakCheck!
