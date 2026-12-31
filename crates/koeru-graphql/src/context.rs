@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use koeru_failure::Failure;
+use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
 use uuid::Uuid;
@@ -36,6 +37,7 @@ pub trait ProjectLifecycle: Send + Sync + 'static {
 /// resolver が呼ぶ runtime の入口。 領域が要るものを足すときは、ここに欄を1つ足す。
 pub struct Services {
     pub privacy: Arc<PrivacyStore>,
+    pub library: Arc<LibraryStore>,
     pub projects: Arc<dyn OpenProjects>,
     pub lifecycle: Arc<dyn ProjectLifecycle>,
 }

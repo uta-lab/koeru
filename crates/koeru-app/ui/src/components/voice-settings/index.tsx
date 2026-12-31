@@ -3,8 +3,9 @@ import { useId, useState } from "react";
 
 import { Button } from "~/components/button";
 import { Field } from "~/components/field";
-import { api, errorMessage } from "~/lib/ipc";
+import { errorMessage } from "~/lib/ipc";
 import { methodLabel } from "~/lib/labels";
+import { renameProject } from "~/lib/library";
 import { ledgerKey } from "~/lib/queries";
 
 type VoiceSettingsProps = {
@@ -38,7 +39,7 @@ export const VoiceSettings = ({ id, name, method, rows, onRenamed }: VoiceSettin
   const [draft, setDraft] = useState(name);
 
   const rename = useMutation({
-    mutationFn: (next: string) => api.renameProject(id, next),
+    mutationFn: (next: string) => renameProject(id, next),
     onSuccess: (_, next) => {
       onRenamed(next);
       /*

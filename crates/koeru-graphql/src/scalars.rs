@@ -39,7 +39,10 @@ macro_rules! string_scalar {
     )*};
 }
 
-string_scalar!(ProjectId, ProjectLease, Revision, SongId);
+string_scalar!(MethodPresetId, ProjectId, ProjectLease, Revision, SongId);
+
+/// 失敗したときに、版が分からない。
+pub(crate) const UNKNOWN_REVISION: &str = "unknown";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct DateTime(pub(crate) String);

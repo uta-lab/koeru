@@ -27,6 +27,10 @@ import {
   voiceStateQuery,
 } from "~/lib/queries";
 import { useScreenFocus } from "~/lib/use-screen-focus";
+import { useProjectLease } from "~/components/project-gate";
+import { graphql } from "~/gql";
+import { execute, newOperationId } from "~/lib/graphql/client";
+import { renameProject } from "~/lib/library";
 import { type ImageColor, imageColorFromWire, imageColorToWire } from "~/lib/voice-color";
 
 /** 鍵盤で選べる範囲（C1–B7、P4e）。 */
@@ -95,6 +99,19 @@ const toBands = (subbanks: readonly Subbank[], rows: readonly RowTakesView[]): B
   return bands;
 };
 
+const ChooseImageColor = graphql(`
+  mutation ChooseImageColor($lease: ProjectLease!, $operationId: OperationId!, $color: ImageColor) {
+    chooseImageColor(input: { lease: $lease, operationId: $operationId, color: $color }) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
 /** 枠の名乗り（声色と音階。 「Normal A3」）。 歌えない曲の「どの枠の」に使う。 */
 const whereLabel = (s: Subbank) =>
   [s.voiceColor, s.tone.name].filter((p) => p !== null && p !== "").join(" ");
@@ -103,6 +120,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
   const heading = useScreenFocus();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const lease = useProjectLease();
 
   /*
    * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
@@ -155,18 +173,25 @@ const VoicebankBody = ({ id }: { id: string }) => {
   );
 
   const rename = useMutation({
-    mutationFn: (name: string) => api.renameProject(id, name),
+    mutationFn: (name: string) => renameProject(id, name),
     onMutate: () => setNotice(null),
     onError: fail,
     onSuccess: invalidate,
   });
 
   const chooseColor = useMutation({
-    mutationFn: (color: ImageColor | null) =>
-      api.chooseImageColor({ color: imageColorToWire(color) }),
+    mutationFn: async (color: ImageColor | null) => {
+      if (lease === null) throw new Error("音源が開かれていません");
+      const { chooseImageColor } = await execute(ChooseImageColor, {
+        lease,
+        operationId: newOperationId(),
+        color: imageColorToWire(color),
+      });
+      return chooseImageColor.outcome;
+    },
     onMutate: () => setNotice(null),
     onError: fail,
-    onSuccess: ({ outcome }) => {
+    onSuccess: (outcome) => {
       if (outcome.__typename === "ImageColorChosen") void invalidate();
       else setNotice(outcome.message);
     },

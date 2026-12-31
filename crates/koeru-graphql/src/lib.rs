@@ -24,12 +24,16 @@
 mod context;
 mod executor;
 mod inputs;
+mod library;
 mod operations;
 mod privacy;
 mod problem;
 mod project;
+mod receipts;
 mod repertoire;
 mod scalars;
+mod shared;
+mod voice;
 
 use async_graphql::{EmptySubscription, MergedObject, SDLExportOptions, SchemaBuilder};
 
@@ -42,11 +46,19 @@ pub use async_graphql::Response;
 
 /// 読みの root。 領域ごとの型を束ねる。
 #[derive(MergedObject, Debug, Default)]
-struct Query(project::ProjectQuery, privacy::PrivacyQuery);
+struct Query(
+    project::ProjectQuery,
+    library::LibraryQuery,
+    privacy::PrivacyQuery,
+);
 
 /// 意図の root。
 #[derive(MergedObject, Debug, Default)]
-struct Mutation(project::ProjectMutation, privacy::PrivacyMutation);
+struct Mutation(
+    project::ProjectMutation,
+    library::LibraryMutation,
+    privacy::PrivacyMutation,
+);
 
 type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;
 

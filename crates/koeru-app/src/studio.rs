@@ -336,11 +336,6 @@ struct Open {
     review: ReviewQueue,
     /// エイリアス → そのエントリを持つ採用テイク。書き戻す先。
     review_takes: HashMap<String, i32>,
-    /// 開いたときに書き換えられていた `presamp.ini` を残したファイル名（`DEC-99N2X1`）。
-    ///
-    /// 本人が閉じるまで持つ。 画面は経路を移るたびに開き直すが、同じ音源なら
-    /// ここを通らないので、1度きりの応答で返すと移った先で消える。
-    presamp_restored: Option<String>,
     caches: ProjectCaches,
 }
 

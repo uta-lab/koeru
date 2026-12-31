@@ -1,30 +1,22 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { TonePicker } from ".";
-import { api } from "~/lib/ipc";
+import { 音高の一覧 } from "./catalog.mock";
 
 /** C-1〜G9 の 128 半音（`REQ-4RW96S`）。story では要るところだけ。 */
 const NAMES = ["C3", "E3", "G3", "A3", "C4", "D4", "E4", "A4"] as const;
 const MIDI = [48, 52, 55, 57, 60, 62, 64, 69] as const;
 
 const 台帳 = () => {
-  mocked(api.toneOptions).mockResolvedValue(
+  音高の一覧(
     MIDI.map((midi, i) => ({ midi, name: NAMES[i] ?? "" })),
+    [
+      { label: "1本で始める", midi: [57] },
+      { label: "女声の目安", midi: [55, 62, 69] },
+      { label: "男声の目安", midi: [48, 57, 64] },
+    ],
   );
-  mocked(api.toneSuggestions).mockResolvedValue([
-    { label: "1本で始める", why: "まず1本録って、足りなければ後で作り直します。", midi: [57] },
-    {
-      label: "女声の目安",
-      why: "高い曲も低い曲も無理なく歌えます。録る量は3倍。",
-      midi: [55, 62, 69],
-    },
-    {
-      label: "男声の目安",
-      why: "高い曲も低い曲も無理なく歌えます。録る量は3倍。",
-      midi: [48, 57, 64],
-    },
-  ]);
 };
 
 const meta = {

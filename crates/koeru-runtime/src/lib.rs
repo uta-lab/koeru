@@ -46,6 +46,7 @@
 //! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）と `distribution`（WAV 走査が要る。T08 / T09）の facet は
 //! まだここに無い。 `session` モジュールに理由を書いてある。
 
+pub mod catalog;
 pub mod error;
 pub mod exporting;
 pub mod importing;
@@ -57,12 +58,15 @@ pub mod privacy;
 pub mod review;
 pub mod runtime;
 pub mod session;
+pub mod settings;
 pub mod time;
 pub mod voice;
 
 pub use error::RuntimeError;
 /// 確定を伴う意図の識別子。 台帳に書くものも書かないもの（[`privacy`]）も同じ型で受ける。
 pub use koeru_core::db::OperationId;
+/// 同じ [`OperationId`] の意図を1回だけ書いた結果。
+pub use koeru_core::db::operation::{Applied, OperationReceipt};
 pub use lease::ProjectLease;
 pub use runtime::{ProjectRuntime, WriterGuard};
 pub use session::{

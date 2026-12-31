@@ -3,13 +3,16 @@
 //! 読みは [`LedgerRead`] 越しなので、書き手からも、版を固定した読みからも同じ値になる。
 
 use koeru_core::db::LedgerRead;
-use koeru_core::project::{CoverageState, HandoffState, Manifest, Method};
+use koeru_core::project::{Manifest, Method};
 use koeru_core::song::{self, Song, SongStatus};
 use koeru_core::voice::{self, VoiceTint};
 use koeru_formats::wav::MASTER_RATE_HZ;
 use koeru_model::image_color::ImageColor;
 
 use crate::error::RuntimeError;
+
+/// 完成と手渡しの状態。 [`VoiceState`] が持つ。
+pub use koeru_core::project::{CoverageState, HandoffState};
 
 type Result<T> = std::result::Result<T, RuntimeError>;
 
@@ -20,8 +23,10 @@ pub struct VoiceState {
     pub display_name: String,
     /// 作り方。同上。
     pub method: String,
-    /// 録音リストの行の数。同上。
+    /// 録音リストの行の数。
     pub rows: u32,
+    /// サブバンクの枠の数。
+    pub subbanks: u32,
     /// 収録済み単位の数。
     pub covered: usize,
     /// 必要な単位の数。
@@ -234,7 +239,8 @@ pub fn voice_state(
         handoff,
         display_name: display_name.to_owned(),
         method: String::new(),
-        rows: 0,
+        rows: u32::try_from(ledger.rows_with_takes()?.len()).unwrap_or(u32::MAX),
+        subbanks: u32::try_from(ledger.subbanks()?.len()).unwrap_or(u32::MAX),
         covered: rings.iter().map(|(c, _)| *c as usize).sum(),
         required: rings.iter().map(|(_, t)| *t as usize).sum(),
         singable_songs: song::singable_count(&songs),

@@ -4,18 +4,20 @@
 
 use std::sync::Arc;
 
-use async_graphql::{Context, InputObject, Object, Result, SimpleObject, Union};
+use async_graphql::{Context, Enum, InputObject, Interface, Object, Result, SimpleObject, Union};
 use koeru_failure::{Class, Failure, Outcome};
-use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError};
+use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError, settings};
 use uuid::Uuid;
 
 use crate::context::Reads;
 use crate::problem::{
-    CapabilityUnavailable, Details, ProjectLeaseExpired, RecoveryRequired, ReferenceNotFound,
-    ResourceBusy, Unexpected,
+    CapabilityUnavailable, Details, MutationReceipt, OperationIdReused, ProjectLeaseExpired,
+    RecoveryRequired, ReferenceNotFound, ResourceBusy, StorageProblem, Unexpected,
 };
+use crate::receipts::{applied_receipt, not_committed, reused_problem};
 use crate::repertoire::RepertoireFacet;
-use crate::scalars::{ProjectId, ProjectLease, Revision};
+use crate::scalars::{OperationId, ProjectId, ProjectLease, Revision};
+use crate::voice::{ImageColor, VoiceSummary};
 use crate::{Refusal, Services};
 
 #[derive(Debug, Default)]
@@ -30,10 +32,8 @@ impl ProjectQuery {
             .data::<Services>()?
             .project(&lease.0)
             .and_then(|(runtime, lease)| {
-                Ok(Project {
-                    id: ProjectId(runtime.project_id().to_string()),
-                    session: reads.open(&runtime, lease)?,
-                })
+                let session = reads.open(&runtime, lease)?;
+                Ok(Project { runtime, session })
             });
         match opened {
             Ok(project) => Ok(ProjectResult::Project(project)),
@@ -54,14 +54,44 @@ enum ProjectResult {
 /// 1つの版に固定した読み。 面は同じ [`ProjectReadSession`] から、引かれたときに読む。
 #[derive(Debug)]
 struct Project {
-    id: ProjectId,
+    runtime: Arc<ProjectRuntime>,
     session: Arc<ProjectReadSession>,
 }
 
 #[Object]
 impl Project {
-    async fn id(&self) -> &ProjectId {
-        &self.id
+    async fn id(&self) -> ProjectId {
+        ProjectId(self.runtime.project_id().to_string())
+    }
+
+    async fn display_name(&self) -> Result<String> {
+        let manifest = self
+            .runtime
+            .dir()
+            .read_manifest()
+            .map_err(|e| Unexpected::of(&e, Outcome::NotCommitted, "project.read"))?;
+        Ok(manifest.display_name)
+    }
+
+    async fn notices(&self) -> Vec<ProjectNotice> {
+        self.runtime
+            .rules_notice()
+            .map(|kept_as| {
+                ProjectNotice::RulesFileRestored(RulesFileRestored {
+                    kind: ProjectNoticeKind::RulesFileRestored,
+                    kept_as,
+                })
+            })
+            .into_iter()
+            .collect()
+    }
+
+    async fn voice(&self) -> Result<VoiceSummary> {
+        let voice = self
+            .session
+            .voice()
+            .map_err(|e| Unexpected::of(&e, Outcome::NotCommitted, "project.voice"))?;
+        Ok(VoiceSummary::of(&voice))
     }
 
     async fn lease(&self) -> ProjectLease {
@@ -78,6 +108,75 @@ impl Project {
 }
 
 const OPEN_PHASE: &str = "project.open";
+
+#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
+enum ProjectNoticeKind {
+    RulesFileRestored,
+}
+
+/// 本人が下ろすまで残る知らせ。
+#[derive(Interface, Debug)]
+#[graphql(field(name = "kind", ty = "&ProjectNoticeKind"))]
+enum ProjectNotice {
+    RulesFileRestored(RulesFileRestored),
+}
+
+#[derive(SimpleObject, Debug)]
+struct RulesFileRestored {
+    kind: ProjectNoticeKind,
+    kept_as: String,
+}
+
+#[derive(InputObject, Debug)]
+struct DismissProjectNoticeInput {
+    lease: ProjectLease,
+    operation_id: OperationId,
+    kind: ProjectNoticeKind,
+}
+
+#[derive(SimpleObject, Debug)]
+struct DismissProjectNoticePayload {
+    receipt: MutationReceipt,
+    outcome: DismissProjectNoticeOutcome,
+}
+
+#[derive(Union, Debug)]
+enum DismissProjectNoticeOutcome {
+    ProjectNoticeDismissed(ProjectNoticeDismissed),
+    ProjectLeaseExpired(ProjectLeaseExpired),
+    OperationIdReused(OperationIdReused),
+}
+
+#[derive(SimpleObject, Debug)]
+struct ProjectNoticeDismissed {
+    kind: ProjectNoticeKind,
+}
+
+#[derive(InputObject, Debug)]
+struct ChooseImageColorInput {
+    lease: ProjectLease,
+    operation_id: OperationId,
+    color: Option<ImageColor>,
+}
+
+#[derive(SimpleObject, Debug)]
+struct ChooseImageColorPayload {
+    receipt: MutationReceipt,
+    outcome: ChooseImageColorOutcome,
+}
+
+#[derive(Union, Debug)]
+enum ChooseImageColorOutcome {
+    ImageColorChosen(ImageColorChosen),
+    StorageProblem(StorageProblem),
+    ProjectLeaseExpired(ProjectLeaseExpired),
+    OperationIdReused(OperationIdReused),
+}
+
+#[derive(SimpleObject, Debug)]
+struct ImageColorChosen {
+    color: Option<ImageColor>,
+}
 
 #[derive(InputObject, Debug)]
 struct OpenProjectInput {
@@ -116,7 +215,7 @@ impl ProjectOpened {
             .read(self.runtime.lease())
             .map_err(|e| Unexpected::of(&e, Outcome::NotCommitted, OPEN_PHASE))?;
         Ok(Project {
-            id: ProjectId(self.runtime.project_id().to_string()),
+            runtime: Arc::clone(&self.runtime),
             session: Arc::new(session),
         })
     }
@@ -125,7 +224,7 @@ impl ProjectOpened {
 /// 指した project がライブラリに無い。
 #[derive(Debug, thiserror::Error)]
 #[error("その声が見つからない")]
-struct UnknownProject;
+pub(crate) struct UnknownProject;
 
 impl Failure for UnknownProject {
     fn code(&self) -> &'static str {
@@ -187,5 +286,92 @@ impl ProjectMutation {
             },
         };
         Ok(OpenProjectPayload { outcome })
+    }
+
+    async fn dismiss_project_notice(
+        &self,
+        ctx: &Context<'_>,
+        input: DismissProjectNoticeInput,
+    ) -> Result<DismissProjectNoticePayload> {
+        const PHASE: &str = "project.dismiss_notice";
+        let op = input.operation_id;
+        let applied = ctx
+            .data::<Services>()?
+            .project(&input.lease.0)
+            .and_then(|(runtime, lease)| settings::dismiss_rules_notice(&runtime, &lease, &op.0));
+        Ok(match applied {
+            Ok(applied) => {
+                let (receipt, reused) = applied_receipt(&op, &applied);
+                DismissProjectNoticePayload {
+                    receipt,
+                    outcome: if reused {
+                        DismissProjectNoticeOutcome::OperationIdReused(reused_problem(&op, PHASE)?)
+                    } else {
+                        DismissProjectNoticeOutcome::ProjectNoticeDismissed(
+                            ProjectNoticeDismissed { kind: input.kind },
+                        )
+                    },
+                }
+            }
+            Err(e @ RuntimeError::LeaseExpired) => DismissProjectNoticePayload {
+                receipt: not_committed(&op),
+                outcome: DismissProjectNoticeOutcome::ProjectLeaseExpired(
+                    ProjectLeaseExpired::new(Details::expected(&e, Outcome::NotCommitted, PHASE)?),
+                ),
+            },
+            // この結果の union には、保存の失敗の枝が無い。
+            Err(e) => return Err(Unexpected::of(&e, Outcome::NotCommitted, PHASE).into()),
+        })
+    }
+
+    async fn choose_image_color(
+        &self,
+        ctx: &Context<'_>,
+        input: ChooseImageColorInput,
+    ) -> Result<ChooseImageColorPayload> {
+        const PHASE: &str = "project.choose_image_color";
+        let op = input.operation_id;
+        let applied =
+            ctx.data::<Services>()?
+                .project(&input.lease.0)
+                .and_then(|(runtime, lease)| {
+                    let applied = settings::choose_image_color(
+                        &runtime,
+                        &lease,
+                        &op.0,
+                        input.color.map(Into::into),
+                    )?;
+                    // 送り直しには、今の色を返す。 あとから選び直していれば、そちらが載る。
+                    let color = runtime.writer(&lease)?.image_color()?;
+                    Ok((applied, color))
+                });
+        Ok(match applied {
+            Ok((applied, color)) => {
+                let (receipt, reused) = applied_receipt(&op, &applied);
+                ChooseImageColorPayload {
+                    receipt,
+                    outcome: if reused {
+                        ChooseImageColorOutcome::OperationIdReused(reused_problem(&op, PHASE)?)
+                    } else {
+                        ChooseImageColorOutcome::ImageColorChosen(ImageColorChosen {
+                            color: color.map(Into::into),
+                        })
+                    },
+                }
+            }
+            Err(e) => {
+                let details = Details::expected(&e, Outcome::NotCommitted, PHASE)?;
+                ChooseImageColorPayload {
+                    receipt: not_committed(&op),
+                    outcome: if matches!(e, RuntimeError::LeaseExpired) {
+                        ChooseImageColorOutcome::ProjectLeaseExpired(ProjectLeaseExpired::new(
+                            details,
+                        ))
+                    } else {
+                        ChooseImageColorOutcome::StorageProblem(StorageProblem::new(details))
+                    },
+                }
+            }
+        })
     }
 }

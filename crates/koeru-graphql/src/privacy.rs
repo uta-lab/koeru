@@ -12,10 +12,7 @@ use crate::problem::{
     CommitState, Details, MutationReceipt, OperationIdReused, ReusedOperation, StorageProblem,
     Unexpected,
 };
-use crate::scalars::{DateTime, OperationId, Revision};
-
-/// 失敗したときに、同意の版が分からない（ファイルを読めなかった）。
-const UNKNOWN_REVISION: &str = "unknown";
+use crate::scalars::{DateTime, OperationId, Revision, UNKNOWN_REVISION};
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 enum ConsentState {

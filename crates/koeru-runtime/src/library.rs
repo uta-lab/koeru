@@ -119,6 +119,63 @@ pub struct LibraryEntry {
     pub migration: LibraryMigrationState,
 }
 
+/// 一覧の行の中身（名前と到達度）を出せない理由。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum Unreadable {
+    #[error("音源の情報を読めない")]
+    Manifest,
+
+    #[error("音源を開くと、記録が新しい形に移る")]
+    Pending,
+
+    #[error("新しい版の KOERU で作られた音源")]
+    Newer,
+
+    #[error("音源の記録を移せなかった")]
+    Failed,
+
+    #[error("音源の記録を読めない")]
+    Ledger,
+}
+
+impl Failure for Unreadable {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Manifest => "project.manifest_unreadable",
+            Self::Pending => "project.migration_pending",
+            Self::Newer => "project.newer_version",
+            Self::Failed => "project.migration_failed",
+            Self::Ledger => "project.ledger_unreadable",
+        }
+    }
+
+    fn class(&self) -> Class {
+        match self {
+            Self::Pending => Class::Rejected,
+            Self::Newer => Class::Unsupported,
+            Self::Manifest | Self::Failed | Self::Ledger => Class::Corrupt,
+        }
+    }
+}
+
+impl LibraryEntry {
+    /// 名前と到達度の両方が読めていれば、その2つ。 読めなければ理由。
+    ///
+    /// # Errors
+    ///
+    /// manifest か台帳が読めない（[`Unreadable`]）。
+    pub fn readable(&self) -> Result<(&Manifest, &VoiceState), Unreadable> {
+        let manifest = self.manifest.as_ref().ok_or(Unreadable::Manifest)?;
+        match (&self.migration, &self.state) {
+            (_, Some(state)) => Ok((manifest, state)),
+            (LibraryMigrationState::Pending, None) => Err(Unreadable::Pending),
+            (LibraryMigrationState::Newer, None) => Err(Unreadable::Newer),
+            (LibraryMigrationState::Failed { .. }, None) => Err(Unreadable::Failed),
+            (_, None) => Err(Unreadable::Ledger),
+        }
+    }
+}
+
 /// 一覧に出す、台帳の migration の状態。 読み取り専用で開いて分かる範囲だけ。
 ///
 /// 一覧はここで移行しない（`open_project` が移行する）。 `Current` のときだけ
@@ -349,7 +406,7 @@ enum Request<'a> {
         presamp: Option<&'a [u8]>,
     },
     Rename {
-        project: Uuid,
+        project: &'a str,
         name: &'a str,
     },
 }
@@ -430,8 +487,9 @@ impl LibraryStore {
         project: Uuid,
         display_name: &str,
     ) -> Result<LibraryChange, LibraryError> {
+        let id = project.to_string();
         let request = Request::Rename {
-            project,
+            project: &id,
             name: display_name,
         };
         self.once(operation, &request, project, |library| {

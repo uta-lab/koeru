@@ -9,7 +9,7 @@ use std::fmt;
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
 
-use crate::scalars::{OperationId, Revision};
+use crate::scalars::{OperationId, ProjectId, Revision};
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CallerAction {
@@ -180,6 +180,14 @@ problem_types! {
     ResourceBusy {}
     RecoveryRequired {}
     CapabilityUnavailable {}
+    InvalidRequest { violations: Vec<InputViolation> }
+    UnreadableProject { id: ProjectId, display_name: Option<String> }
+}
+
+#[derive(SimpleObject, Debug, Clone)]
+pub(crate) struct InputViolation {
+    pub(crate) field: String,
+    pub(crate) code: String,
 }
 
 /// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
@@ -201,6 +209,8 @@ pub(crate) enum Problem {
     ResourceBusy(ResourceBusy),
     RecoveryRequired(RecoveryRequired),
     CapabilityUnavailable(CapabilityUnavailable),
+    InvalidRequest(InvalidRequest),
+    UnreadableProject(UnreadableProject),
 }
 
 /// 同じ操作の識別子で、違う要求が来た。 runtime は値で返すので、失敗の形はここで付ける。

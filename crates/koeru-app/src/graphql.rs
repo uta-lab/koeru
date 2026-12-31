@@ -14,6 +14,7 @@ use koeru_graphql::{
     Response, Services,
 };
 use koeru_runtime::ProjectRuntime;
+use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -65,10 +66,16 @@ impl<R: Runtime> OpenProjects for OpenProject<R> {
 }
 
 /// 契約の実行を、アプリの状態に載せる。
-pub fn manage<R: Runtime>(app: &AppHandle<R>, privacy: Arc<PrivacyStore>, operations: Operations) {
+pub fn manage<R: Runtime>(
+    app: &AppHandle<R>,
+    privacy: Arc<PrivacyStore>,
+    library: Arc<LibraryStore>,
+    operations: Operations,
+) {
     app.manage(Arc::new(Executor::new(
         Services {
             privacy,
+            library,
             projects: Arc::new(OpenProject(app.clone())),
             lifecycle: Arc::new(Lifecycle(app.clone())),
         },

@@ -310,7 +310,6 @@ impl Studio {
             rules: prepared.rules,
             review: prepared.review,
             review_takes: prepared.review_takes,
-            presamp_restored: prepared.presamp_restored,
             caches: ProjectCaches::new(),
         })
     }
@@ -415,24 +414,22 @@ impl Studio {
         Ok((*self.opened()?.runtime.open_report()).clone())
     }
 
-    /// 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
-    ///
-    /// 戻していなければ `None`。
+    /// 戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
     ///
     /// # Errors
     ///
     /// プロジェクトを開いていない。
     pub fn presamp_notice(&self) -> Result<Option<String>> {
-        Ok(self.opened()?.presamp_restored.clone())
+        Ok(self.opened()?.runtime.rules_notice())
     }
 
-    /// 戻したことを本人が読んだので、知らせを下ろす（`DEC-99N2X1`）。
+    /// 戻したことを本人が読んだので、知らせを下ろす。
     ///
     /// # Errors
     ///
     /// プロジェクトを開いていない。
     pub fn dismiss_presamp_notice(&mut self) -> Result<()> {
-        self.opened_mut()?.presamp_restored = None;
+        self.opened()?.runtime.dismiss_rules_notice();
         Ok(())
     }
 
