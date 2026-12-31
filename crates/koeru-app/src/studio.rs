@@ -711,6 +711,11 @@ pub struct Studio {
     guide_offset_at_start: Option<i64>,
     /// 選んでいるデバイス。
     device: Option<DeviceId>,
+    /// 選んでいるデバイスの見張り（`REQ-6N8YEM`）。
+    ///
+    /// 寿命は選択と同じで、ストリーム（`lease`）より長い。 見失うとストリームは落ちるが、
+    /// 戻ったことを知らせるのはこの見張りだけ。
+    watch: Option<mac::DeviceWatch>,
     /// アプリが触る前のゲイン。終了時にここへ戻す（`REQ-8MDQTW`）。
     gain_before: Option<(DeviceId, f32)>,
     /// 回り込みの検査結果（`REQ-6BHMK8`）。済むまで音高提示を鳴らさない。
@@ -1284,8 +1289,8 @@ mod tests {
     /// 次のテイクが `takes.session_id` の外部キーに当たって落ちる。**
     /// しかも落ちるのは WAV を確定させたあとで、ファイルだけが残る。
     ///
-    /// 画面は面を移るたびにここを通る（`queries.ts` の `openProjectQuery` は
-    /// `gcTime: 0`）ので、音・曲・テイクを行き来するだけで起きる。**踏んだ。**
+    /// 画面は音・曲・テイクの面を行き来するたびに開く指示を出しうる（`ProjectSession`）
+    /// ので、それだけで起きる。**踏んだ。**
     // MFA を組んでいない OS では `Studio::open` が設計どおり失敗する（`DEC-281C1R`）。
     #[cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
     #[test]

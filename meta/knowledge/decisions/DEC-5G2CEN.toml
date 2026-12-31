@@ -79,6 +79,7 @@ affects_requirements = [
   'REQ-PK0Y62',
   'REQ-4VGVSG',
   'REQ-RW7E51',
+  'REQ-KZEH30',
 ]
 affects_decisions = [
   'DEC-K43D4C',

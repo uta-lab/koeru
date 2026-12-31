@@ -146,6 +146,15 @@ impl DeviceWatch {
 #[derive(Debug, Clone)]
 pub struct DeviceListChangedHandle(Arc<Counters>);
 
+/// 同じ見張りから取った持ち手か。 回数は比べない。
+impl PartialEq for DeviceListChangedHandle {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for DeviceListChangedHandle {}
+
 impl DeviceListChangedHandle {
     /// デバイス一覧が変わった回数。ロックを取らずに読める。
     #[must_use]

@@ -1,0 +1,258 @@
+//! 失敗の写し方と、領域をまたいで使う語彙（`shared.graphql`、`DEC-F4THVT`）。
+//!
+//! 予期できる失敗は [`Details::expected`] で payload の型に写し、そこで1回だけ記録する。
+//! 想定外の失敗は [`Unexpected`] で `errors[]` に出し、記録は
+//! [`Executor`](crate::Executor) が1回だけする。
+
+use std::fmt;
+
+use async_graphql::{Enum, Interface, SimpleObject};
+use koeru_failure::{Action, Class, Failure, Outcome};
+
+use crate::scalars::{OperationId, Revision};
+
+#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CallerAction {
+    FixInput,
+    MeetCondition,
+    Refresh,
+    Nothing,
+    ShowReceipt,
+    Wait,
+    Reconnect,
+    Grant,
+    RetrySame,
+    FreeSpace,
+    Recover,
+    UseAvailable,
+    Rebuild,
+    Report,
+}
+
+impl From<Action> for CallerAction {
+    fn from(a: Action) -> Self {
+        match a {
+            Action::FixInput => Self::FixInput,
+            Action::MeetCondition => Self::MeetCondition,
+            Action::Refresh => Self::Refresh,
+            Action::Nothing => Self::Nothing,
+            Action::ShowReceipt => Self::ShowReceipt,
+            Action::Wait => Self::Wait,
+            Action::Reconnect => Self::Reconnect,
+            Action::Grant => Self::Grant,
+            Action::RetrySame => Self::RetrySame,
+            Action::FreeSpace => Self::FreeSpace,
+            Action::Recover => Self::Recover,
+            Action::UseAvailable => Self::UseAvailable,
+            Action::Rebuild => Self::Rebuild,
+            Action::Report => Self::Report,
+        }
+    }
+}
+
+#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FailureClass {
+    InvalidInput,
+    Rejected,
+    Conflict,
+    Cancelled,
+    AlreadyCommitted,
+    Busy,
+    DeviceUnavailable,
+    TransientIo,
+    Storage,
+    Corrupt,
+    Unsupported,
+    EngineFailed,
+}
+
+impl FailureClass {
+    /// 内部の不変条件の破れは契約に無い（`None`）。 `errors[]` に出す。
+    const fn of(c: Class) -> Option<Self> {
+        Some(match c {
+            Class::InvalidInput => Self::InvalidInput,
+            Class::Rejected => Self::Rejected,
+            Class::Conflict => Self::Conflict,
+            Class::Cancelled => Self::Cancelled,
+            Class::AlreadyCommitted => Self::AlreadyCommitted,
+            Class::Busy => Self::Busy,
+            Class::DeviceUnavailable => Self::DeviceUnavailable,
+            Class::TransientIo => Self::TransientIo,
+            Class::Storage => Self::Storage,
+            Class::Corrupt => Self::Corrupt,
+            Class::Unsupported => Self::Unsupported,
+            Class::EngineFailed => Self::EngineFailed,
+            Class::Internal => return None,
+        })
+    }
+}
+
+#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CommitState {
+    NotStarted,
+    NotCommitted,
+    Committed,
+    Unknown,
+}
+
+impl From<Outcome> for CommitState {
+    fn from(o: Outcome) -> Self {
+        match o {
+            Outcome::NotStarted => Self::NotStarted,
+            Outcome::NotCommitted => Self::NotCommitted,
+            Outcome::Committed => Self::Committed,
+            Outcome::Unknown => Self::Unknown,
+        }
+    }
+}
+
+/// どの `Problem` も持つ欄。
+#[derive(Debug, Clone)]
+pub(crate) struct Details {
+    code: String,
+    class: FailureClass,
+    commit: CommitState,
+    actions: Vec<CallerAction>,
+    message: String,
+}
+
+impl Details {
+    /// 予期できる失敗を写し、記録する。
+    ///
+    /// `commit` は持ち主が知っている確定の状態で、分類から推し量らない。
+    ///
+    /// # Errors
+    ///
+    /// 分類が内部の不変条件の破れなら、`errors[]` へ出す失敗を返す。
+    pub(crate) fn expected<E: Failure + ?Sized>(
+        e: &E,
+        commit: Outcome,
+        phase: &'static str,
+    ) -> Result<Self, Unexpected> {
+        let Some(class) = FailureClass::of(e.class()) else {
+            return Err(Unexpected::of(e, commit, phase));
+        };
+        koeru_failure::record_failure(e, commit, phase);
+        Ok(Self {
+            code: e.code().to_owned(),
+            class,
+            commit: commit.into(),
+            actions: vec![e.action().into()],
+            message: e.to_string(),
+        })
+    }
+}
+
+/// `Problem` を実装する型。 `$extra` は型ごとの追加の欄。
+macro_rules! problem_types {
+    ($($name:ident { $($extra:ident: $ty:ty),* })*) => {$(
+        #[derive(SimpleObject, Debug, Clone)]
+        pub(crate) struct $name {
+            code: String,
+            class: FailureClass,
+            commit: CommitState,
+            actions: Vec<CallerAction>,
+            message: String,
+            $($extra: $ty,)*
+        }
+
+        impl $name {
+            pub(crate) fn new(d: Details $(, $extra: $ty)*) -> Self {
+                Self {
+                    code: d.code,
+                    class: d.class,
+                    commit: d.commit,
+                    actions: d.actions,
+                    message: d.message,
+                    $($extra,)*
+                }
+            }
+        }
+    )*};
+}
+
+// 実装した outcome が使う型だけを並べる。 [`Problem`] の列挙にも足す。
+problem_types! {
+    ProjectLeaseExpired {}
+    StorageProblem {}
+    OperationIdReused { operation_id: OperationId }
+    ReferenceNotFound {}
+    ResourceBusy {}
+    RecoveryRequired {}
+    CapabilityUnavailable {}
+}
+
+/// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
+// clippy は欄ごとの `ty = "&String"` を重複した属性と読む。
+#[allow(clippy::duplicated_attributes)]
+#[derive(Interface, Debug, Clone)]
+#[graphql(
+    field(name = "code", ty = "&String"),
+    field(name = "class", ty = "&FailureClass"),
+    field(name = "commit", ty = "&CommitState"),
+    field(name = "actions", ty = "&Vec<CallerAction>"),
+    field(name = "message", ty = "&String")
+)]
+pub(crate) enum Problem {
+    ProjectLeaseExpired(ProjectLeaseExpired),
+    StorageProblem(StorageProblem),
+    OperationIdReused(OperationIdReused),
+    ReferenceNotFound(ReferenceNotFound),
+    ResourceBusy(ResourceBusy),
+    RecoveryRequired(RecoveryRequired),
+    CapabilityUnavailable(CapabilityUnavailable),
+}
+
+/// 同じ操作の識別子で、違う要求が来た。 runtime は値で返すので、失敗の形はここで付ける。
+#[derive(Debug, thiserror::Error)]
+#[error("同じ操作の識別子で、違う要求が来た")]
+pub(crate) struct ReusedOperation;
+
+impl Failure for ReusedOperation {
+    fn code(&self) -> &'static str {
+        "graphql.operation_id_reused"
+    }
+
+    fn class(&self) -> Class {
+        Class::Conflict
+    }
+}
+
+/// 確定を伴う意図の受領証。
+#[derive(SimpleObject, Debug, Clone)]
+pub(crate) struct MutationReceipt {
+    pub(crate) operation_id: OperationId,
+    pub(crate) commit: CommitState,
+    pub(crate) revision: Revision,
+    pub(crate) replayed: bool,
+}
+
+/// `errors[]` に出す失敗。 resolver は `?` で返す。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Unexpected {
+    pub(crate) code: &'static str,
+    pub(crate) class: Class,
+    pub(crate) outcome: Outcome,
+    pub(crate) action: Action,
+    pub(crate) phase: &'static str,
+}
+
+impl Unexpected {
+    pub(crate) fn of<E: Failure + ?Sized>(e: &E, outcome: Outcome, phase: &'static str) -> Self {
+        Self {
+            code: e.code(),
+            class: e.class(),
+            outcome,
+            action: e.action(),
+            phase,
+        }
+    }
+}
+
+// `Failure` の文言は載せない。 予期していなかった失敗の説明は、利用者に見せる文では
+// なく、画面が code で引き当てる。
+impl fmt::Display for Unexpected {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("想定外の失敗が起きた")
+    }
+}

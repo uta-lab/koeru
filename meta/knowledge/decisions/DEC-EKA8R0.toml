@@ -40,8 +40,7 @@ Julius のほうが弱い（`corpus_status = "unverified"`。出所そのもの�
 
 ## 戻り先は残っている
 
-`segment.rs`（モデルを一切使わない）と snfa（`CMP-001`、重みが Public Domain 宣言、
-採用候補のまま）。`DEC-CE4M4H` が「licensing の筋で本当に独立な戻り先」と呼んだ2つは
+`segment.rs`（モデルを一切使わない）と snfa（重みが Public Domain 宣言。 まだ取り込んでいない）。`DEC-CE4M4H` が「licensing の筋で本当に独立な戻り先」と呼んだ2つは
 どちらも生きている。snfa へ差し替える判断は、必要になったときに取る。
 '''
 review_triggers = [

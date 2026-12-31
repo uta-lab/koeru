@@ -51,6 +51,7 @@ pub mod exporting;
 pub mod importing;
 pub mod jobs;
 pub mod lease;
+pub mod opening;
 pub mod privacy;
 pub mod review;
 pub mod runtime;
@@ -58,8 +59,11 @@ pub mod session;
 pub mod time;
 
 pub use error::RuntimeError;
+/// 確定を伴う意図の識別子。 台帳に書くものも書かないもの（[`privacy`]）も同じ型で受ける。
+pub use koeru_core::db::OperationId;
 pub use lease::ProjectLease;
 pub use runtime::{ProjectRuntime, WriterGuard};
 pub use session::{
-    MaterialsFacet, ProjectReadSession, RecordingFacet, RepertoireFacet, ReviewFacet,
+    MaterialsFacet, ProjectReadSession, RecordingFacet, RepertoireFacet, RepertoireSong,
+    ReviewFacet,
 };

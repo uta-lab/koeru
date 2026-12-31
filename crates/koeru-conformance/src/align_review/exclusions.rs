@@ -5,12 +5,12 @@
 
 use fsl_testgen_rust::drive::{Cause, Exclusion};
 
-/// TODO: 直す Issue の番号に置き換える。 まだ立てていない。
-const ISSUE: u32 = 0;
+/// 仕様と実装のずれを直す Issue。
+const DRIFT: Cause = Cause::Drift { issue: 618 };
 
 pub const EXCLUSIONS: &[Exclusion] = &[Exclusion {
     id: "UNGUARDED_IMPORT_OVER_PINNED",
-    cause: Cause::Drift { issue: ISSUE },
+    cause: DRIFT,
     reason: "ReviewQueue::import_external_edit は、固定してあるかを見ない。 \
              本人が決めた値を、外で変わった値で上書きする",
     covers: |c| {

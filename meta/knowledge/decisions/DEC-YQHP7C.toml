@@ -15,6 +15,8 @@ CheapTrick・D4C・合成は WORLD のまま。
 
 採用の可否は DEC-H0JJVA が持つ。 重みは MIT で明示されているが学習コーパスに
 非商用限定が含まれるという構図で、そこは判断で通した。異議が示されたら Harvest へ戻る。
+
+WORLD を Rust に移した Rust-WORLD は採らない。 最後のリリースが 2019-12-28 で止まっている。 C++ の本家を直接呼ぶ。
 """
 review_triggers = [
   "SwiftF0 の学習コーパス監査が不合格になったとき（Harvest に戻す）",

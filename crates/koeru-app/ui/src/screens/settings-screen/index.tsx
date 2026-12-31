@@ -5,17 +5,45 @@ import { Suspense } from "react";
 import { CardSkeleton } from "~/components/card-skeleton";
 import { PrivacyPanel } from "~/components/privacy-panel";
 import { SettingsTabs } from "~/components/settings-tabs";
-import {
-  api,
-  errorMessage,
-  type ChoosePrivacyConsentInput,
-  type ConsentState,
-  type PrivacySettings,
-} from "~/lib/ipc";
-import { privacyQuery } from "~/lib/queries";
+import { graphql } from "~/gql";
+import type { ChoosePrivacyConsentMutationVariables } from "~/gql/graphql";
+import { execute, graphqlQuery, newOperationId } from "~/lib/graphql/client";
+import { errorMessage } from "~/lib/ipc";
 import { SCREEN_NAMES } from "~/lib/screen-names";
 import { SETTINGS_TABS, isSettingsTab, type SettingsTab } from "~/lib/settings-tabs";
 import { useScreenFocus } from "~/lib/use-screen-focus";
+
+const PrivacyQuery = graphql(`
+  query Privacy {
+    privacy {
+      ...PrivacyPanel_PrivacySettings
+    }
+  }
+`);
+
+const ChoosePrivacyConsent = graphql(`
+  mutation ChoosePrivacyConsent(
+    $operationId: OperationId!
+    $subject: ConsentSubject!
+    $granted: Boolean!
+  ) {
+    choosePrivacyConsent(
+      input: { operationId: $operationId, subject: $subject, granted: $granted }
+    ) {
+      outcome {
+        __typename
+        ... on PrivacyConsentChosen {
+          privacy {
+            ...PrivacyPanel_PrivacySettings
+          }
+        }
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
 
 /**
  * アプリの設定。 左にタブの列、右に選んだタブの中身。
@@ -25,7 +53,7 @@ import { useScreenFocus } from "~/lib/use-screen-focus";
  * 直接来た人が一般を見る。 検索引数は経路が検証して既定を足すが、
  * ここは経路を `strict: false` で読むので、狭め直してから使う。
  *
- * `open_project` を呼ばない。 音源は外枠の `ProjectGate` が開く。 設定は
+ * `open_project` を呼ばない。 音源は外枠の `ProjectSession` が開く。 設定は
  * 音源を選ぶ前でも開けるので、`id` が無くても中身を出す。
  *
  * `h1` は設定そのもの。 タブの名前の見出しは、各タブの中身が `h2` で持つ。
@@ -79,47 +107,49 @@ const NotYet = ({ tab }: { tab: SettingsTab }) => (
  * それは、送らないのに送ると言っている画面になる。 返事を待つあいだだけ、
  * 押した向きを出す。
  *
- * 保存できなかったことは値で返る（`StorageProblem`）。 失敗の面へ飛ばさず、
+ * 保存できなかったことは値で返る（`Problem` の枝）。 失敗の面へ飛ばさず、
  * スイッチは元のまま、理由をその場に出す。
+ *
+ * 選んだ結果が返らなかったら読み直す。 返事だけが届かず保存は済んでいることがあり
+ * （`outcome` が `unknown`）、撤回したのに同意したままと見えると、本人は気づけない。
  */
 const PrivacyTab = () => {
   const queryClient = useQueryClient();
-  const { data: settings } = useSuspenseQuery(privacyQuery());
+  const read = graphqlQuery(PrivacyQuery, {});
+  const { data } = useSuspenseQuery(read);
 
   const choose = useMutation({
-    mutationFn: (input: ChoosePrivacyConsentInput) => api.choosePrivacyConsent(input),
-    onSuccess: ({ outcome }) => {
-      if (outcome.__typename === "PrivacyConsentChosen") {
-        queryClient.setQueryData(privacyQuery().queryKey, outcome.privacy);
+    mutationFn: (variables: ChoosePrivacyConsentMutationVariables) =>
+      execute(ChoosePrivacyConsent, variables),
+    onSettled: (result) => {
+      const outcome = result?.choosePrivacyConsent.outcome;
+      if (outcome?.__typename === "PrivacyConsentChosen") {
+        // 読みと同じ fragment を選んでいるので、取り直さずにそのまま入る。
+        queryClient.setQueryData(read.queryKey, { privacy: outcome.privacy });
+        return;
       }
+      return queryClient.invalidateQueries({ queryKey: read.queryKey });
     },
   });
 
-  const asked = choose.variables;
-  const answer: ConsentState = asked?.granted === true ? "GRANTED" : "REVOKED";
-  const shown: PrivacySettings =
-    !choose.isPending || asked === undefined
-      ? settings
-      : asked.subject === "USAGE"
-        ? { ...settings, usage: answer }
-        : { ...settings, crashReports: answer };
-
+  const outcome = choose.data?.choosePrivacyConsent.outcome;
   const problem =
     choose.error !== null
       ? errorMessage(choose.error)
-      : choose.data?.outcome.__typename === "StorageProblem"
-        ? choose.data.outcome.message
-        : null;
+      : outcome === undefined || outcome.__typename === "PrivacyConsentChosen"
+        ? null
+        : outcome.message;
 
   return (
     <PrivacyPanel
-      settings={shown}
+      settings={data.privacy}
+      choosing={choose.isPending ? choose.variables : null}
       problem={problem}
       onChoose={(subject, granted) => {
         // 返事を待っているあいだの押し直しは受けない。 2つ同時に走ると、
         // どちらの返事が最後に着くかで、見える状態が保存された状態と食い違う。
         if (choose.isPending) return;
-        choose.mutate({ subject, granted });
+        choose.mutate({ operationId: newOperationId(), subject, granted });
       }}
     />
   );

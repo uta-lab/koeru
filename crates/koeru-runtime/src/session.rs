@@ -96,16 +96,31 @@ pub struct ReviewFacet {
 
 /// 曲目 facet（`meta/specs/application/schema/repertoire.graphql` の
 /// `RepertoireFacet` の下敷き）。
+///
+/// 取り込んだ曲すべてを1回の読みで持つ。 バンクの中だけの一覧は、同じ読みから絞る。
 #[derive(Debug)]
 pub struct RepertoireFacet {
-    songs: Vec<(String, Song)>,
+    songs: Vec<RepertoireSong>,
+}
+
+/// 取り込んだ曲1件。 バンクから外した曲も含む。
+#[derive(Debug)]
+pub struct RepertoireSong {
+    pub id: String,
+    pub song: Song,
+    pub in_bank: bool,
 }
 
 impl RepertoireFacet {
-    /// 曲バンクの曲。 `(id, Song)` の組。
+    /// 取り込んだ曲すべて（`REQ-HY9FJS`）。 取り込んだ順。
     #[must_use]
-    pub fn songs(&self) -> &[(String, Song)] {
+    pub fn songs(&self) -> &[RepertoireSong] {
         &self.songs
+    }
+
+    /// 曲バンクの曲だけ。 並びは取り込んだ順で、手が届く順（`REQ-WP18MC`）ではない。
+    pub fn bank(&self) -> impl Iterator<Item = &RepertoireSong> {
+        self.songs.iter().filter(|s| s.in_bank)
     }
 }
 
@@ -303,7 +318,11 @@ impl ProjectReadSession {
         if let Some(f) = self.repertoire.get() {
             return Ok(Arc::clone(f));
         }
-        let songs = self.timed(|| self.with_snapshot(LedgerSnapshot::songs_in_bank))?;
+        let songs = self
+            .timed(|| self.with_snapshot(LedgerSnapshot::all_songs))?
+            .into_iter()
+            .map(|(id, song, in_bank)| RepertoireSong { id, song, in_bank })
+            .collect();
         let arc = Arc::new(RepertoireFacet { songs });
         Ok(Arc::clone(self.repertoire.get_or_init(|| arc)))
     }

@@ -34,8 +34,9 @@ const DEV_PORT = 1420;
  * Rust のコマンド定義（`DEC-91E294`）から出る。 型検査には要るので
  * リポジトリに置くが、手で直す対象ではない——直しても次の生成で消える。
  * 古くなっていないかは `cargo test -p koeru-app --test bindings` が見る。
+ * `src/gql/` は graphql-codegen（`codegen.ts`）から出て、`check:codegen` が見る。
  */
-const GENERATED = ["src/routeTree.gen.ts", "src/lib/bindings.gen.ts"];
+const GENERATED = ["src/routeTree.gen.ts", "src/lib/bindings.gen.ts", "src/gql/**"];
 
 const config = defineConfig({
   staged: {

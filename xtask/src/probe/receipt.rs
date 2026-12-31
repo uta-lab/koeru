@@ -1,7 +1,7 @@
 //! テストの受領証（`DEC-60V7MK`）。
 //!
 //! `cargo test` が緑でも、前提を欠いた試験は `return` して「通過」と数えられる。
-//! ここでは試験 binary を1本ずつ走らせて件数を数え、`meta/suites/` の登録と突き合わせる。
+//! ここでは試験 binary を1本ずつ走らせて件数を数え、記録の登録（[`registrations`]）と突き合わせる。
 //!
 //! - `check-portfolio` — 試験の target がどれも1つの suite に登録されているか。組み立てない
 //! - `test-receipt`    — 組み立てて走らせ、件数を登録と突き合わせ、受領証を書く
@@ -24,45 +24,192 @@ use std::process::{Command, ExitCode};
 use super::document;
 use super::model::{Counts, ExecutionContext, NotRunReason, ProbeDefinition, Receipt, Status};
 use crate::diagnostic::Report;
-use crate::knowledge::{Entry, with_schema};
+use crate::knowledge::{Entry, list_of, str_of, with_schema};
 
 const PLATFORMS: [&str; 3] = ["macos", "linux", "windows"];
 const BACKENDS: [&str; 2] = ["native", "unsupported"];
 const RUNNERS: [&str; 2] = ["cargo", "bun"];
 
-/// `meta/suites/` の登録を読んで、形を確かめる。
-pub(crate) fn suites(entries: &[Entry], rep: &mut Report) -> Vec<ProbeDefinition> {
-    let mut out = Vec::new();
+/// 試験の登録を足す場所。
+const REGISTRY_DIR: &str = "meta/verification/probes/";
+
+/// 読んだ試験の登録。
+#[derive(Debug, Default)]
+pub(crate) struct Registrations {
+    /// 要る試験。 同じ試験は1件。
+    pub(crate) definitions: Vec<ProbeDefinition>,
+    /// 何を確かめるか（`targets`）を空にした Probe。 試験の登録なら crate と target で名指す。
+    untargeted: Vec<String>,
+    /// `meta/suites/` にだけある登録。
+    unported: Vec<String>,
+    /// 記録に Probe が1件でもある。
+    has_probes: bool,
+}
+
+impl Registrations {
+    /// 検査に通っていても、人に見せること。
+    fn notes(&self) -> Vec<String> {
+        // `meta/suites/` しか無い間は、写し漏れも、空を許した登録も無い。
+        if !self.has_probes {
+            return Vec::new();
+        }
+        let listed = |head: String, names: &[String]| {
+            if names.is_empty() {
+                head
+            } else {
+                format!("{head}: {}", names.join(", "))
+            }
+        };
+        let mut out = vec![listed(
+            format!(
+                "何を確かめるかを空にした登録 {} 件（理由は各記録の untargeted_reason）",
+                self.untargeted.len()
+            ),
+            &self.untargeted,
+        )];
+        if !self.unported.is_empty() {
+            out.push(listed(
+                format!("meta/suites/ にだけある登録 {} 件", self.unported.len()),
+                &self.unported,
+            ));
+        }
+        out
+    }
+}
+
+/// 試験の登録を読んで、形を確かめる。 1件も無ければ落とす——登録を読めなかったことと、
+/// 不足が無いことは、件数だけでは区別が付かない。
+pub(crate) fn registrations(entries: &[Entry], rep: &mut Report) -> Registrations {
+    let mut suites = Vec::new();
     for e in with_schema(entries, "test-portfolio") {
         for t in e.items() {
             match ProbeDefinition::from_suite(&t) {
                 Ok(s) => {
-                    for p in &s.platforms {
-                        if !PLATFORMS.contains(&p.as_str()) {
-                            rep.error(format!("{}: platforms の `{p}` を知らない", s.id));
-                        }
-                    }
-                    for b in &s.backends {
-                        if !BACKENDS.contains(&b.as_str()) {
-                            rep.error(format!("{}: backends の `{b}` を知らない", s.id));
-                        }
-                    }
-                    if !RUNNERS.contains(&s.runner.as_str()) {
-                        rep.error(format!("{}: runner の `{}` を知らない", s.id, s.runner));
-                    }
-                    if s.platforms.is_empty() {
-                        rep.error(format!(
-                            "{}: platforms が空。どこでも数えない suite になる",
-                            s.id
-                        ));
-                    }
-                    out.push(s);
+                    check_form(&s, rep);
+                    suites.push(s);
                 }
                 Err(msg) => rep.error(format!("{}: {msg}", e.path.display())),
             }
         }
     }
+    let mut out = Registrations::default();
+    for e in with_schema(entries, "probe") {
+        out.has_probes = true;
+        let definition = match ProbeDefinition::from_probe(&e.table) {
+            Ok(d) => d,
+            Err(msg) => {
+                rep.error(format!("{}: {msg}", e.path.display()));
+                None
+            }
+        };
+        let id = str_of(&e.table, "id").unwrap_or("?");
+        let has_targets = !list_of(&e.table, "targets").is_empty();
+        let has_reason =
+            str_of(&e.table, "untargeted_reason").is_some_and(|reason| !reason.trim().is_empty());
+        match (has_targets, has_reason) {
+            (false, true) => out.untargeted.push(definition.as_ref().map_or_else(
+                || id.to_owned(),
+                |d| format!("{} の {}", d.package, d.target),
+            )),
+            (false, false) => rep.error(format!(
+                "{id}: targets が空なのに、理由（untargeted_reason）が無い"
+            )),
+            (true, true) => rep.error(format!(
+                "{id}: targets があるのに、空にした理由（untargeted_reason）がある"
+            )),
+            (true, false) => {}
+        }
+        if let Some(d) = definition {
+            check_form(&d, rep);
+            out.definitions.push(d);
+        }
+    }
+    absorb_suites(&mut out, suites, rep);
+    check_unique(&out.definitions, rep);
+    if out.definitions.is_empty() {
+        rep.error(format!(
+            "試験の登録が1件も無い。`{REGISTRY_DIR}` を確かめる"
+        ));
+    }
     out
+}
+
+/// 同じ試験が `meta/suites/` と Probe の両方にあれば、契約が同じことを確かめて Probe を数える。
+///
+/// 両方が並んでいる間だけの規則。 `meta/suites/` を消すときに一緒に消す。
+fn absorb_suites(out: &mut Registrations, mut suites: Vec<ProbeDefinition>, rep: &mut Report) {
+    for probe in &out.definitions {
+        // 1件が吸うのは1件だけ。 `meta/suites/` の中の重なりは、残して見えるようにする。
+        let Some(i) = suites.iter().position(|s| s.is_same_test(probe)) else {
+            continue;
+        };
+        let suite = suites.remove(i);
+        let differences = suite.differences(probe);
+        if !differences.is_empty() {
+            rep.error(format!(
+                "{} と {} は同じ試験（{} の {}）の登録なのに、{}",
+                suite.id,
+                probe.id,
+                probe.package,
+                probe.target,
+                differences.join("、")
+            ));
+        }
+    }
+    out.unported = suites.iter().map(|s| s.id.clone()).collect();
+    out.definitions.extend(suites);
+}
+
+/// 同じ試験を2件が名乗っていないか。 bun は登録ごとに走らせるので、重なると件数が2倍に見える。
+fn check_unique(definitions: &[ProbeDefinition], rep: &mut Report) {
+    let mut by_test: BTreeMap<(&str, &str, &str), Vec<&str>> = BTreeMap::new();
+    for d in definitions {
+        by_test
+            .entry((&d.runner, &d.package, &d.target))
+            .or_default()
+            .push(&d.id);
+    }
+    for ((_, package, target), ids) in by_test.iter().filter(|(_, ids)| ids.len() > 1) {
+        rep.error(format!(
+            "{package} の {target} を複数の suite が名乗っている: {}",
+            ids.join(", ")
+        ));
+    }
+}
+
+/// 語彙と、どこでも数えない登録。
+fn check_form(s: &ProbeDefinition, rep: &mut Report) {
+    for p in &s.platforms {
+        if !PLATFORMS.contains(&p.as_str()) {
+            rep.error(format!("{}: platforms の `{p}` を知らない", s.id));
+        }
+    }
+    for b in &s.backends {
+        if !BACKENDS.contains(&b.as_str()) {
+            rep.error(format!("{}: backends の `{b}` を知らない", s.id));
+        }
+    }
+    if !RUNNERS.contains(&s.runner.as_str()) {
+        rep.error(format!("{}: runner の `{}` を知らない", s.id, s.runner));
+    }
+    if s.platforms.is_empty() {
+        rep.error(format!(
+            "{}: platforms が空。どこでも数えない suite になる",
+            s.id
+        ));
+    } else if s.platforms.iter().all(|p| {
+        // 知らない backend は上で言っている。
+        s.backends
+            .iter()
+            .all(|b| BACKENDS.contains(&b.as_str()) && !ExecutionContext::is_reachable(p, b))
+    }) {
+        rep.error(format!(
+            "{}: {} の {} はどの環境も作らない。どこでも数えない suite になる",
+            s.id,
+            s.platforms.join("・"),
+            s.backends.join("・")
+        ));
+    }
 }
 
 /// `cargo metadata --no-deps` の生の JSON。 target の一覧と package 名の両方が要るので、
@@ -138,7 +285,8 @@ fn package_names_by_manifest(root: &Path) -> Result<BTreeMap<PathBuf, String>, S
 
 /// 試験の target がどれも、ちょうど1つの suite に登録されているか。
 pub(crate) fn check_portfolio(root: &Path, entries: &[Entry], mut rep: Report) -> ExitCode {
-    let suites = suites(entries, &mut rep);
+    let registered_tests = registrations(entries, &mut rep);
+    let suites = &registered_tests.definitions;
     let targets = match cargo_targets(root) {
         Ok(t) => t,
         Err(e) => {
@@ -154,21 +302,13 @@ pub(crate) fn check_portfolio(root: &Path, entries: &[Entry], mut rep: Report) -
             .push(s.id.clone());
     }
     for key in &targets {
-        match registered.get(key) {
-            // doctest の有無は組み立てないと分からない。 持つのに登録が無いものは
-            // `test-receipt` が落とす。
-            None if key.1 == DOCTEST_TARGET => {}
-            None => rep.error(format!(
-                "{} の {} がどの suite にも登録されていない。`meta/suites/` に足す",
+        // doctest の有無は組み立てないと分からない。 持つのに登録が無いものは
+        // `test-receipt` が落とす。
+        if !registered.contains_key(key) && key.1 != DOCTEST_TARGET {
+            rep.error(format!(
+                "{} の {} がどの suite にも登録されていない。`{REGISTRY_DIR}` に足す",
                 key.0, key.1
-            )),
-            Some(ids) if ids.len() > 1 => rep.error(format!(
-                "{} の {} を複数の suite が名乗っている: {}",
-                key.0,
-                key.1,
-                ids.join(", ")
-            )),
-            Some(_) => {}
+            ));
         }
     }
     for (key, ids) in &registered {
@@ -186,8 +326,8 @@ pub(crate) fn check_portfolio(root: &Path, entries: &[Entry], mut rep: Report) -
         suites.len(),
         targets.iter().filter(|(_, t)| t != DOCTEST_TARGET).count()
     ));
-    if suites.is_empty() {
-        rep.error("suite が1件も無い。`meta/suites/` を確かめる");
+    for note in registered_tests.notes() {
+        rep.note(note);
     }
     rep.finish("check-portfolio")
 }
@@ -416,7 +556,7 @@ pub(crate) fn test_receipt(
         .find(|w| w[0] == "--runner")
         .map_or("cargo", |w| w[1].as_str());
     let ctx = ExecutionContext::detect(root);
-    let probes = suites(entries, &mut rep);
+    let probes = registrations(entries, &mut rep).definitions;
     let receipts = match runner {
         "cargo" => cargo_receipts(root, &probes, &ctx, &mut rep),
         "bun" => bun_receipts(root, &probes, &ctx, &mut rep),
@@ -553,7 +693,7 @@ fn doctest_receipts(
             }
             None if c.discovered > 0 => rep.error(format!(
                 "{package} の doctest（{} 件）がどの suite にも登録されていない。\
-                 `meta/suites/` に target = 'doc' で足す",
+                 `{REGISTRY_DIR}` に target = 'doc' で足す",
                 c.discovered
             )),
             None => {}
@@ -816,6 +956,300 @@ fn write_receipt(
             .and_then(|mut f| std::io::Write::write_all(&mut f, md.as_bytes()));
     }
     Ok(path)
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use crate::knowledge::load_view;
+    use crate::repo::RepoView;
+
+    const CONTRACT: &str = "runner = 'cargo'\npackage = 'fx'\ntarget = 'lib'\n\
+         platforms = ['macos', 'linux']\nmin_cases = 2\nmanual = 1";
+
+    fn probe(id: &str, body: &str) -> (String, String) {
+        (
+            format!("meta/verification/probes/{id}.toml"),
+            format!("schema = 'probe'\nid = '{id}'\nmethod = 'executed-test'\n{body}\n"),
+        )
+    }
+
+    fn suites(bodies: &[&str]) -> (String, String) {
+        let items: String = bodies
+            .iter()
+            .enumerate()
+            .map(|(i, body)| {
+                format!("\n[[suite]]\nid = 'SUITE-fix-{i:03}'\ntitle = 'fixture'\n{body}\ncontracts = []\n")
+            })
+            .collect();
+        (
+            "meta/suites/cargo.toml".to_owned(),
+            format!("schema = 'test-portfolio'\n{items}"),
+        )
+    }
+
+    /// 読んだ登録と、落とした理由。
+    fn registered(
+        files: impl IntoIterator<Item = (String, String)>,
+    ) -> (Registrations, Vec<String>) {
+        let view = RepoView::in_memory(Path::new("/fixture"), files.into_iter().collect());
+        let mut rep = Report::default();
+        let entries = load_view(&view, &mut rep);
+        assert!(!rep.has_errors(), "{:?}", rep.diagnostics());
+        let out = registrations(&entries, &mut rep);
+        let errors = rep
+            .diagnostics()
+            .iter()
+            .map(|d| d.message.clone())
+            .collect();
+        (out, errors)
+    }
+
+    #[test]
+    fn 実行の契約を書いた_probe_は試験の登録になる() {
+        let (out, errors) = registered([
+            probe(
+                "PROBE-P00001",
+                &format!(
+                    "targets = ['HYP-F00002']\n{CONTRACT}\nrequires_native = true\n\
+                     fixtures = ['fixtures/voice.wav']"
+                ),
+            ),
+            // 人の観察の手順は、走らせる runner が無い。
+            probe(
+                "PROBE-P00002",
+                "targets = ['HYP-F00002']\nrequires_human = true",
+            ),
+        ]);
+        assert!(errors.is_empty(), "{errors:?}");
+        let [d] = out.definitions.as_slice() else {
+            panic!("{:?}", out.definitions);
+        };
+        assert_eq!(d.id, "PROBE-P00001");
+        assert_eq!((d.min_cases, d.manual), (2, 1));
+        assert_eq!(d.backends, ["native", "unsupported"], "既定");
+        assert!(d.requires_native);
+        assert_eq!(d.prerequisites.fixtures, ["fixtures/voice.wav"]);
+    }
+
+    /// 契約が無いものとして外すと、要る試験が黙って1件減る。
+    #[test]
+    fn 実行の契約を一部だけ書いた_probe_は落ちる() {
+        let (_, errors) = registered([
+            probe(
+                "PROBE-P00001",
+                &format!("targets = ['HYP-F00002']\n{CONTRACT}"),
+            ),
+            probe("PROBE-P00002", "targets = ['HYP-F00002']\nmanual = 1"),
+        ]);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("PROBE-P00002"), "{errors:?}");
+    }
+
+    #[test]
+    fn 語彙の検査は_probe_にも掛かる() {
+        let (_, errors) = registered([probe(
+            "PROBE-P00001",
+            "targets = ['HYP-F00002']\nrunner = 'nope'\npackage = 'fx'\ntarget = 'lib'\n\
+             platforms = ['amiga']\nbackends = ['cpal']\nmin_cases = 1",
+        )]);
+        assert_eq!(
+            errors,
+            [
+                "PROBE-P00001: platforms の `amiga` を知らない",
+                "PROBE-P00001: backends の `cpal` を知らない",
+                "PROBE-P00001: runner の `nope` を知らない",
+            ]
+        );
+    }
+
+    /// native は macOS にしか無いので、ほかの OS だけで native を名乗ると、どこでも走らない。
+    #[test]
+    fn どの環境も作らない組だけの登録は落ちる() {
+        let body = |environment: &str| {
+            let contract = CONTRACT.replace("platforms = ['macos', 'linux']", environment);
+            registered([probe(
+                "PROBE-P00001",
+                &format!("targets = ['HYP-F00002']\n{contract}"),
+            )])
+            .1
+        };
+        assert_eq!(
+            body("platforms = ['linux', 'windows']\nbackends = ['native']"),
+            [
+                "PROBE-P00001: linux・windows の native はどの環境も作らない。どこでも数えない suite になる"
+            ]
+        );
+        // 1つでも走る所があればよい。
+        for environment in [
+            "platforms = ['macos', 'linux']\nbackends = ['native']",
+            "platforms = ['linux']\nbackends = ['native', 'unsupported']",
+            "platforms = ['linux']",
+        ] {
+            assert_eq!(body(environment), [""; 0], "{environment}");
+        }
+    }
+
+    #[test]
+    fn 環境の一覧に文字列でないものが混ざれば落ちる() {
+        for (from, to, field) in [
+            ("['macos', 'linux']", "['macos', 1]", "platforms"),
+            ("['macos', 'linux']", "'macos'", "platforms"),
+            (
+                "['macos', 'linux']",
+                "['macos']\nbackends = ['native', 2]",
+                "backends",
+            ),
+        ] {
+            let (out, errors) = registered([
+                probe(
+                    "PROBE-P00001",
+                    &format!("targets = ['HYP-F00002']\n{}", CONTRACT.replace(from, to)),
+                ),
+                probe(
+                    "PROBE-P00002",
+                    &format!(
+                        "targets = ['HYP-F00002']\n{}",
+                        CONTRACT.replace("'lib'", "'extra'")
+                    ),
+                ),
+            ]);
+            assert_eq!(out.definitions.len(), 1);
+            assert_eq!(errors.len(), 1, "{errors:?}");
+            assert!(
+                errors[0].ends_with(&format!("PROBE-P00001: `{field}` が文字列の一覧ではない")),
+                "{errors:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn 同じ試験を2件が名乗れば_runner_を問わず落ちる() {
+        for runner in ["cargo", "bun"] {
+            let body = |target: &str| {
+                format!(
+                    "targets = ['HYP-F00002']\n{}",
+                    CONTRACT
+                        .replace("'cargo'", &format!("'{runner}'"))
+                        .replace("'lib'", &format!("'{target}'"))
+                )
+            };
+            let (_, errors) = registered([
+                probe("PROBE-P00001", &body("test")),
+                probe("PROBE-P00002", &body("test")),
+                probe("PROBE-P00003", &body("other")),
+            ]);
+            assert_eq!(
+                errors,
+                ["fx の test を複数の suite が名乗っている: PROBE-P00001, PROBE-P00002"],
+                "{runner}"
+            );
+        }
+        // `meta/suites/` に2件あれば、Probe が吸うのは1件だけ。
+        let (_, errors) = registered([
+            probe(
+                "PROBE-P00001",
+                &format!("targets = ['HYP-F00002']\n{CONTRACT}"),
+            ),
+            suites(&[CONTRACT, CONTRACT]),
+        ]);
+        assert_eq!(
+            errors,
+            ["fx の lib を複数の suite が名乗っている: PROBE-P00001, SUITE-fix-001"]
+        );
+    }
+
+    #[test]
+    fn 確かめる相手を空にするには理由が要る() {
+        let body = |rest: &str| format!("{CONTRACT}\n{rest}");
+        let (out, errors) = registered([probe(
+            "PROBE-P00001",
+            &body("targets = []\nuntargeted_reason = '単体試験をまとめて走らせる'"),
+        )]);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(
+            out.notes(),
+            ["何を確かめるかを空にした登録 1 件（理由は各記録の untargeted_reason）: fx の lib"]
+        );
+
+        for reason in ["", "untargeted_reason = ''", "untargeted_reason = ' '"] {
+            let (_, errors) = registered([probe(
+                "PROBE-P00001",
+                &body(&format!("targets = []\n{reason}")),
+            )]);
+            assert_eq!(
+                errors,
+                ["PROBE-P00001: targets が空なのに、理由（untargeted_reason）が無い"],
+                "{reason:?}"
+            );
+        }
+
+        // 相手を足したのに理由を残すと、空を許した登録に見える。
+        let (_, errors) = registered([probe(
+            "PROBE-P00001",
+            &body("targets = ['HYP-F00002']\nuntargeted_reason = '残り'"),
+        )]);
+        assert_eq!(
+            errors,
+            ["PROBE-P00001: targets があるのに、空にした理由（untargeted_reason）がある"]
+        );
+    }
+
+    #[test]
+    fn 両方にある登録は契約が同じなら1件に数える() {
+        let same = probe(
+            "PROBE-P00001",
+            &format!("targets = ['HYP-F00002']\n{CONTRACT}"),
+        );
+        let extra = CONTRACT.replace("'lib'", "'extra'");
+        let (out, errors) = registered([
+            same.clone(),
+            suites(&[
+                // 並びの違いと、既定を書き下したことは、違いに数えない。
+                &CONTRACT.replace(
+                    "platforms = ['macos', 'linux']",
+                    "platforms = ['linux', 'macos']\nbackends = ['unsupported', 'native']",
+                ),
+                &extra,
+            ]),
+        ]);
+        assert!(errors.is_empty(), "{errors:?}");
+        let ids: Vec<&str> = out.definitions.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids, ["PROBE-P00001", "SUITE-fix-001"]);
+        assert_eq!(
+            out.notes(),
+            [
+                "何を確かめるかを空にした登録 0 件（理由は各記録の untargeted_reason）",
+                "meta/suites/ にだけある登録 1 件: SUITE-fix-001",
+            ]
+        );
+
+        let changed = CONTRACT
+            .replace("min_cases = 2", "min_cases = 3")
+            .replace("manual = 1", "backends = ['native']");
+        let (_, errors) = registered([same, suites(&[&changed])]);
+        assert_eq!(
+            errors,
+            [
+                "SUITE-fix-000 と PROBE-P00001 は同じ試験（fx の lib）の登録なのに、\
+              backends が native と native・unsupported、requires_native が true と false、\
+              min_cases が 3 と 2、manual が 0 と 1"
+            ]
+        );
+    }
+
+    #[test]
+    fn 登録が1件も無ければ落ちる() {
+        let (out, errors) = registered([]);
+        assert!(out.definitions.is_empty());
+        assert_eq!(
+            errors,
+            ["試験の登録が1件も無い。`meta/verification/probes/` を確かめる"]
+        );
+        // 人の観察の手順だけでも、走らせる試験は無い。
+        let (_, errors) = registered([probe("PROBE-P00001", "targets = ['HYP-F00002']")]);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+    }
 }
 
 #[cfg(test)]
