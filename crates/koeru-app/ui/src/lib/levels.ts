@@ -31,3 +31,11 @@ export const CLIP_THRESHOLD = 0.999;
  * 長くすると押してから録りはじめるまでが目に見えて遅くなる。
  */
 export const PROBE_MS = 400;
+
+/**
+ * `probeInput` のピークから、入力が届いていたかを読む。
+ *
+ * 境目は Rust の `Studio::probe_input` と同じ。 届いていないと Rust はストリームを
+ * 閉じるので、画面だけが「開いた」と扱うと、開いていないマイクで先へ進む。
+ */
+export const hasInput = (peak: number): boolean => peak > 0.000_001;

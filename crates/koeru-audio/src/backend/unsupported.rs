@@ -293,7 +293,7 @@ impl DeviceWatch {
 }
 
 /// macOS 側の同名の型と揃えた持ち手。この OS では常に 0 を読む。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceListChangedHandle;
 
 impl DeviceListChangedHandle {

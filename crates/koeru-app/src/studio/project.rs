@@ -40,6 +40,7 @@ impl Studio {
             recording: None,
             guide_offset_at_start: None,
             device: None,
+            watch: None,
             gain_before: None,
             leak: None,
             may_mix: false,

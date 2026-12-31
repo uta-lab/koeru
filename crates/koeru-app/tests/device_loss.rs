@@ -15,6 +15,7 @@
 #![cfg(feature = "test-hooks")]
 
 use koeru_app_lib::Studio;
+use koeru_app_lib::commands::AppState;
 use koeru_audio::DeviceId;
 
 /// 実在しない識別子。 「同じ識別子で再び開く」ときに `mac::open` が
@@ -201,6 +202,117 @@ fn 見失う前の一覧の変化では何も起こさない() {
     studio.check_device().expect("見張りは失敗しない");
     studio.check_device().expect("見張りは失敗しない");
     assert_eq!(studio.test_device_state(), "selected");
+}
+
+#[test]
+fn 見失っても一覧の見張りは残る() {
+    // 見張りがストリームと一緒に落ちると、挿し直しても通知が来ず、`check_device` が
+    // 二度と呼ばれない。
+    let mut studio = project("watch-survives");
+    let id = missing_device();
+    studio.test_select_device(&id).expect("選べる");
+    let watch = studio.device_watch_handle();
+    assert!(watch.is_some(), "選んだら見張る");
+
+    studio.test_set_device_alive(false);
+    studio.check_device().expect("見張りは失敗しない");
+    assert_eq!(studio.test_device_state(), "lost");
+    assert_eq!(studio.device_watch_handle(), watch, "同じ見張りが続く");
+}
+
+#[test]
+fn 見張りが入れ替わると回数が同じでも確かめ直す() {
+    let mut studio = project("watch-replaced");
+    let id = missing_device();
+    studio.test_select_device(&id).expect("選べる");
+    studio.test_set_device_alive(true);
+    let state = AppState::new(studio);
+    state.follow_stream(&state.test_lock_studio());
+    let mut seen = None;
+    state.check_device_list(&mut seen).expect("確かめられる");
+
+    state.test_lock_studio().test_set_device_alive(false);
+    state.check_device_list(&mut seen).expect("確かめられる");
+    assert_eq!(
+        state.test_lock_studio().test_device_state(),
+        "selected",
+        "一覧が動いていなければ確かめない"
+    );
+
+    // 開き直すと見張りは 0 から数え直す。
+    state
+        .test_lock_studio()
+        .test_select_device(&id)
+        .expect("選べる");
+    state.follow_stream(&state.test_lock_studio());
+    state.check_device_list(&mut seen).expect("確かめられる");
+    assert_eq!(state.test_lock_studio().test_device_state(), "lost");
+}
+
+#[test]
+fn 音源を閉じるか移ると前のマイクの持ち手を手放す() {
+    for moves in [false, true] {
+        let mut studio = project(if moves {
+            "handles-move"
+        } else {
+            "handles-close"
+        });
+        let other = studio.create_project("別の音源").expect("作れる");
+        studio
+            .test_select_device(&missing_device())
+            .expect("選べる");
+        let state = AppState::new(studio);
+        state.follow_stream(&state.test_lock_studio());
+
+        if moves {
+            state.open_project(other).expect("移れる");
+        } else {
+            state.close_project().expect("閉じられる");
+        }
+        // 持ち手が残っていれば、最初の1周で必ず確かめに行き、`seen` が埋まる。
+        let mut seen = None;
+        state.check_device_list(&mut seen).expect("確かめられる");
+        assert_eq!(seen, None, "移ったか: {moves}");
+    }
+}
+
+#[test]
+fn マイクが開いていなくても残量を見積もれる() {
+    // 音が届かずに閉じたあとも、画面は同じ順で見積もりを呼ぶ。
+    let mut studio = project("space-without-stream");
+    let space = studio.estimate_space().expect("見積もれる");
+    assert!(space.remaining_rows > 0);
+}
+
+/// 実機のマイクを開き、生死の答えだけを差し替えて、消えて戻るまでを通す。
+///
+/// 抜き差しは要らない。 開き直し・入力の確認・持ち手の入れ替えは本番と同じ経路を通る。
+#[test]
+#[ignore = "マイクと、その権限が要る実機ハーネス。--ignored を付けて走らせる"]
+fn 実機のマイクが消えて戻ると録れる状態へ戻る() {
+    let mut studio = project("real-reopen");
+    let devices = Studio::devices().expect("デバイスを挙げられる");
+    let device = devices.first().expect("入力デバイスがある");
+    studio.arm_device(&device.id).expect("開ける");
+    let state = AppState::new(studio);
+    state.follow_stream(&state.test_lock_studio());
+    // `seen` を空にして渡すと、一覧が動いたのと同じく確かめ直す。
+    let step = |alive: bool, seen: &mut Option<_>| {
+        state.test_lock_studio().test_set_device_alive(alive);
+        state.check_device_list(seen).expect("確かめられる");
+        state.test_lock_studio().test_device_state()
+    };
+    assert_eq!(step(false, &mut None), "lost");
+    let mut seen = None;
+    assert_eq!(step(true, &mut seen), "selected");
+    // `seen` を空にしない。 開き直した側の見張りを見ていなければ、ここで見失えない。
+    assert_eq!(step(false, &mut seen), "lost");
+    assert_eq!(step(true, &mut None), "selected");
+
+    let mut studio = state.test_lock_studio();
+    assert!(studio.chosen_device().expect("読める").1, "開いている");
+    studio.start_take().expect("続きを録れる");
+    studio.finish_take().expect("確定できる");
 }
 
 /// 実機で、同一デバイスを本当に抜き差しして戻ってくることを確かめる。
