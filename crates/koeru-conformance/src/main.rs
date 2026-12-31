@@ -89,7 +89,7 @@ fn drive(target: &Conformance, update: bool) -> Result<bool, Failure> {
         )
     };
 
-    let plan = testplan(&spec, &[])?;
+    let plan = testplan(&spec, &["--depth", &target.depth.to_string()])?;
     let slices = run_slices(target, &spec)?;
     let mut summary = drive::judge(&plan, &slices, target.exclusions, recorded.as_deref())
         .map_err(|e| format!("fslc の結果を読めない: {e}"))?;
@@ -162,7 +162,7 @@ fn check_procedure(
     procedure: &Procedure,
     work: &Path,
     fslc: &mut Fslc,
-) -> Result<Option<&'static str>, Failure> {
+) -> Result<Option<String>, Failure> {
     let mut calls: Vec<Value> = procedure
         .setup
         .iter()
@@ -172,18 +172,23 @@ fn check_procedure(
     let by_spec = fslc.replay(&calls)?.is_some();
     calls.pop();
     let Some(before) = fslc.replay(&calls)? else {
-        return Ok(Some("仕様が、最後の手より前で断る"));
+        return Ok(Some("仕様が、最後の手より前で断る".to_owned()));
     };
-    let ran = procedure.run(work).map_err(|e| e.report())?;
-    Ok(if before != Value::from(ran.before) {
-        Some("最後の手の直前の状態が、仕様と違う")
+    let ran = match procedure.run(work) {
+        Ok(ran) => ran,
+        // 実装が壊れて手順を進められないときも、残りの結果を見せる。
+        Err(e) => return Ok(Some(e.report())),
+    };
+    let problem = if before != Value::from(ran.before) {
+        "最後の手の直前の状態が、仕様と違う"
     } else if by_spec != (procedure.accepted_by == Side::Spec) {
-        Some("仕様の答えが、一覧と違う")
+        "仕様の答えが、一覧と違う"
     } else if ran.accepted != (procedure.accepted_by == Side::Implementation) {
-        Some("実装の答えが、一覧と違う。 直っていれば一覧から消す")
+        "実装の答えが、一覧と違う。 直っていれば一覧から消す"
     } else {
-        None
-    })
+        return Ok(None);
+    };
+    Ok(Some(problem.to_owned()))
 }
 
 /// 計画を action ごとに分け、walk と合わせて並べて走らせる。
@@ -206,7 +211,7 @@ fn run_slices(target: &Conformance, spec: &Path) -> Result<Vec<Slice>, Failure> 
                         let Some(action) = next else {
                             return Ok(done);
                         };
-                        done.push(run_slice(target.name, spec, &host, action)?);
+                        done.push(run_slice(target, spec, &host, action)?);
                     }
                 })
             })
@@ -219,19 +224,25 @@ fn run_slices(target: &Conformance, spec: &Path) -> Result<Vec<Slice>, Failure> 
     })
 }
 
-/// `action` の計画、`None` なら walk。 `name` は [`Conformance::name`]。
-fn run_slice(name: &str, spec: &Path, host: &Path, action: Option<&str>) -> Result<Slice, Failure> {
-    let focus = action.map_or_else(Vec::new, |a| vec!["--focus-action", a]);
-    let plan = action.map(|_| testplan(spec, &focus)).transpose()?;
+/// `action` の計画、`None` なら walk。
+fn run_slice(
+    target: &Conformance,
+    spec: &Path,
+    host: &Path,
+    action: Option<&str>,
+) -> Result<Slice, Failure> {
+    let depth = target.depth.to_string();
+    let scope = action.map_or_else(Vec::new, |a| vec!["--depth", &depth, "--focus-action", a]);
+    let plan = action.map(|_| testplan(spec, &scope)).transpose()?;
     // 除いた場面があれば失敗で終わるので、終了コードは見ない。 結果の JSON を一覧と突き合わせる。
     let outcome = Command::new("fslc")
         .arg("drive")
         .arg(spec)
         .args(["--cases", if action.is_some() { "plan" } else { "walk" }])
-        .args(&focus)
+        .args(&scope)
         .arg("--adapter-cmd")
         .arg(host)
-        .args(["wire", name])
+        .args(["wire", target.name])
         .output()?;
     let outcome = String::from_utf8(outcome.stdout)?;
     if !outcome.contains("\"failures\"") {
@@ -240,11 +251,11 @@ fn run_slice(name: &str, spec: &Path, host: &Path, action: Option<&str>) -> Resu
     Ok(Slice { plan, outcome })
 }
 
-fn testplan(spec: &Path, focus: &[&str]) -> Result<String, Failure> {
+fn testplan(spec: &Path, scope: &[&str]) -> Result<String, Failure> {
     let plan = Command::new("fslc")
         .arg("testplan")
         .arg(spec)
-        .args(focus)
+        .args(scope)
         .output()?;
     if !plan.status.success() {
         return Err(format!("fslc testplan が失敗した: {}", plan.status).into());

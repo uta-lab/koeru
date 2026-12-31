@@ -22,6 +22,7 @@ use procedure::Procedure;
 pub mod align_review;
 pub mod procedure;
 pub mod project_lifecycle;
+pub mod recording_input;
 
 /// つないだ仕様1本。 `koeru-conformance` の `wire` と `drive` が使う。
 #[derive(Debug)]
@@ -34,6 +35,8 @@ pub struct Conformance {
     pub spec_path: &'static str,
     /// 除いた場面の記録の場所。 リポジトリの根からの相対。
     pub excluded_path: &'static str,
+    /// `fslc drive` の計画の深さ。 `fslc` の既定は 4。
+    pub depth: u8,
     pub exclusions: &'static [Exclusion],
     pub procedures: &'static [Procedure],
     /// `fslc drive` の相手方として応答する。 1つ目は作業場所。
@@ -41,7 +44,11 @@ pub struct Conformance {
 }
 
 /// つないだ仕様のすべて。
-pub const ALL: &[Conformance] = &[align_review::CONFORMANCE, project_lifecycle::CONFORMANCE];
+pub const ALL: &[Conformance] = &[
+    align_review::CONFORMANCE,
+    project_lifecycle::CONFORMANCE,
+    recording_input::CONFORMANCE,
+];
 
 #[cfg(test)]
 mod tests {

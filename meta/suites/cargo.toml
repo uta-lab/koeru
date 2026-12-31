@@ -687,6 +687,37 @@ contracts = [
   'ACC-SAG2EH',
 ]
 
+# 生成した 30 件（場面 29 と 1本の道）と、除いた手順がまだずれていることの1件。
+[[suite]]
+id = 'SUITE-CONF-004'
+title = 'recording-input.fsl から生成した試験が、収録セッションの状態機械で通る'
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'recording_input'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 31
+contracts = [
+  'DEC-3Q4MW2',
+  'OBL-92PDHY',
+  'OBL-FF7RYJ',
+  'OBL-8AVT1T',
+  'OBL-XB7JGV',
+  'OBL-K891S4',
+  'OBL-RVQ1MV',
+  'OBL-A9JAGG',
+  'OBL-ZD1SGQ',
+  'OBL-TN4B8M',
+  'OBL-EJS1H4',
+  'FB-4BVYZ6',
+  'FB-4H2CG0',
+  'FB-FSQJ8N',
+  'FB-DN5DNR',
+  'FB-N8V1WB',
+  'FB-Y1MDNM',
+  'FB-DZQ8D3',
+  'ACC-AA2MKR',
+]
+
 # ## xtask
 
 [[suite]]
