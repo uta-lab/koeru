@@ -42,29 +42,17 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use crate::diagnostic::Report;
-use crate::knowledge::{Entry, KnowledgeSnapshot};
+use crate::knowledge::Entry;
 use crate::probe::{
-    Environment, ExecutionContext, NotRunReason, ProbeDefinition, Receipt, Status, suites,
+    Environment, ExecutionContext, NotRunReason, ProbeDefinition, Receipt, Status, registrations,
 };
-use crate::verification::{Facts, ProbeSpec};
 
-/// 要る Probe の定義。 今の登録（`meta/suites/`）と、記録に実行の契約まで書いた Probe
-/// （schema `probe`、D02）を、ID 順に並べる。
+/// 要る Probe の定義を、ID 順に並べる。
 ///
 /// 実行の契約を書いていない Probe（人の観察の手順）は走らせる runner が無いので、
 /// Portfolio には入らない。 人の観察の側は [`super::debt`] が持つ。
-pub(crate) fn definitions(
-    entries: &[Entry],
-    snapshot: &KnowledgeSnapshot,
-    rep: &mut Report,
-) -> Vec<ProbeDefinition> {
-    let mut out = suites(entries, rep);
-    out.extend(
-        Facts::from_snapshot(snapshot)
-            .probes
-            .iter()
-            .filter_map(ProbeSpec::definition),
-    );
+pub(crate) fn definitions(entries: &[Entry], rep: &mut Report) -> Vec<ProbeDefinition> {
+    let mut out = registrations(entries, rep).definitions;
     out.sort_by(|a, b| a.id.cmp(&b.id));
     out
 }
