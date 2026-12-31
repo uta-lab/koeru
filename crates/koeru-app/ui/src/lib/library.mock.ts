@@ -32,6 +32,7 @@ export const 読めない声 = (id: string) => ({
   __typename: "UnreadableProject",
   id: id as ProjectId,
   unreadableName: null,
+  message: "音源の情報を読めない",
 });
 
 export const 一覧 = (projects: (ReturnType<typeof 声> | ReturnType<typeof 読めない声>)[]) => {

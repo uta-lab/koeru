@@ -65,7 +65,25 @@ export const 閉じた: Story = {
 export const 読めなかった: Story = {
   args: {
     project: makeFragmentData(
-      { __typename: "UnreadableProject", unreadableName: null },
+      {
+        __typename: "UnreadableProject",
+        unreadableName: null,
+        message: "音源の情報を読めない",
+      },
+      VoiceTile_ProjectListingFragmentDoc,
+    ),
+  },
+};
+
+/** 名前は読める。 開くと台帳が今の形へ移る。 */
+export const 開くと移行する: Story = {
+  args: {
+    project: makeFragmentData(
+      {
+        __typename: "UnreadableProject",
+        unreadableName: "ミナ",
+        message: "音源を開くと、記録が新しい形に移る",
+      },
       VoiceTile_ProjectListingFragmentDoc,
     ),
   },

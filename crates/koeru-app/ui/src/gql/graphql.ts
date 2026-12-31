@@ -104,7 +104,7 @@ export type ToneCatalogQuery = { catalog: { toneOptions: Array<{ midi: number, n
 
 type VoiceTile_ProjectListing_ProjectSummary_Fragment = { __typename: 'ProjectSummary', displayName: string, method: RecordingMethod, voice: { covered: number, required: number, singableSongs: number, songsInBank: number, rings: Array<{ covered: number, total: number }>, color: { hue: number, chroma: number, lightness: number } | null } } & { ' $fragmentName'?: 'VoiceTile_ProjectListing_ProjectSummary_Fragment' };
 
-type VoiceTile_ProjectListing_UnreadableProject_Fragment = { __typename: 'UnreadableProject', unreadableName: string | null } & { ' $fragmentName'?: 'VoiceTile_ProjectListing_UnreadableProject_Fragment' };
+type VoiceTile_ProjectListing_UnreadableProject_Fragment = { __typename: 'UnreadableProject', message: string, unreadableName: string | null } & { ' $fragmentName'?: 'VoiceTile_ProjectListing_UnreadableProject_Fragment' };
 
 export type VoiceTile_ProjectListingFragment =
   | VoiceTile_ProjectListing_ProjectSummary_Fragment
@@ -237,6 +237,7 @@ export const VoiceTile_ProjectListingFragmentDoc = new TypedDocumentString(`
   }
   ... on UnreadableProject {
     unreadableName: displayName
+    message
   }
 }
     `, {"fragmentName":"VoiceTile_ProjectListing"}) as unknown as TypedDocumentString<VoiceTile_ProjectListingFragment, unknown>;
@@ -366,8 +367,9 @@ export const LibraryDocument = new TypedDocumentString(`
   }
   ... on UnreadableProject {
     unreadableName: displayName
+    message
   }
-}`, {"hash":"sha256:6d29f61450d5ea4d00c5df8b2a4b595dbfce6e2176a16e9e221296dc11150968"}) as unknown as TypedDocumentString<LibraryQuery, LibraryQueryVariables>;
+}`, {"hash":"sha256:0acad0f935da82bfeedea7c636f40342e36941934e3acf1be8606f07ef9ff221"}) as unknown as TypedDocumentString<LibraryQuery, LibraryQueryVariables>;
 export const RenameProjectDocument = new TypedDocumentString(`
     mutation RenameProject($operationId: OperationId!, $project: ProjectId!, $displayName: String!) {
   renameProject(

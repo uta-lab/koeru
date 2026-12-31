@@ -26,6 +26,7 @@ export const VoiceTileFragment = graphql(`
     }
     ... on UnreadableProject {
       unreadableName: displayName
+      message
     }
   }
 `);
@@ -53,6 +54,16 @@ export const VoiceTile = ({ project, onOpen }: VoiceTileProps) => {
   const summary = listing.__typename === "ProjectSummary" ? listing : null;
   const name =
     listing.__typename === "ProjectSummary" ? listing.displayName : listing.unreadableName;
+  /*
+   * 名前は読めて台帳だけ読めない声には、理由を出す。 開くと移行が走る声もここに入るので、
+   * 「作り方が分かりません」では壊れたように見える。
+   */
+  const caption =
+    listing.__typename === "ProjectSummary"
+      ? methodLabel(listing.method.toLowerCase())
+      : name === null
+        ? methodLabel(null)
+        : listing.message;
   const state = summary?.voice ?? null;
   const pct =
     state !== null && state.required > 0 ? Math.round((state.covered / state.required) * 100) : 0;
@@ -81,9 +92,7 @@ export const VoiceTile = ({ project, onOpen }: VoiceTileProps) => {
       )}
 
       <span className="text-sm font-semibold">{name ?? "名前を読めません"}</span>
-      <span className="text-xs text-slate-11">
-        {methodLabel(summary?.method.toLowerCase() ?? null)}
-      </span>
+      <span className="text-xs text-slate-11">{caption}</span>
       {/*
         語の途中で折らない（`break-keep`）。 狭い窓では
         **「曲が歌える」が「曲が歌え / る」に割れていた。**
