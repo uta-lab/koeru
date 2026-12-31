@@ -1,0 +1,14 @@
+schema = 'design-hypothesis'
+id = 'HYP-41MXF4'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+`cargo xtask touched` は、差分が触れた契約を取り違えない。
+'''
+scope = '''
+コミットしたあとに行がずれたとき。 差分の新しい側は、手元のファイルではなく、比べている版の本文で引く。
+
+外れると、レビューの前に読む契約が、変更と関係の無いものになる。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

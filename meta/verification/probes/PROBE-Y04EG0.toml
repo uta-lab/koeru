@@ -1,0 +1,29 @@
+schema = 'probe'
+id = 'PROBE-Y04EG0'
+title = 'project-lifecycle.fsl から生成した試験が、KOERU の実装で通る'
+targets = [
+  'OBL-MXJ8BB',
+  'OBL-GR7AME',
+  'OBL-FFEJF4',
+  'OBL-WNE3D7',
+  'OBL-4QY0YN',
+  'OBL-1Z8DAG',
+  'OBL-QS42WG',
+  'OBL-N9EXF1',
+  'OBL-0VD2KC',
+  'OBL-80E8VY',
+  'OBL-NH6355',
+  'OBL-VP6TRC',
+  'OBL-B9KNX0',
+  'FB-JJDM6F',
+  'FB-E30Q5E',
+  'FB-WAAFR6',
+]
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'project_lifecycle'
+platforms = ['macos', 'linux', 'windows']
+# 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだずれていることの1件。
+min_cases = 22

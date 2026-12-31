@@ -1,5 +1,5 @@
 /* eslint-disable */
-import type { DateTime, OperationId } from '../lib/graphql/scalars';
+import type { DateTime, OperationId, ProjectId, ProjectLease } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -19,6 +19,20 @@ export type ConsentSubject =
   | 'USAGE';
 
 export type PrivacyPanel_PrivacySettingsFragment = { usage: ConsentState, crashReports: ConsentState, lastSentAt: DateTime | null } & { ' $fragmentName'?: 'PrivacyPanel_PrivacySettingsFragment' };
+
+export type OpenProjectMutationVariables = Exact<{
+  project: ProjectId;
+}>;
+
+
+export type OpenProjectMutation = { openProject: { outcome:
+      | { __typename: 'CapabilityUnavailable', message: string }
+      | { __typename: 'ProjectOpened', lease: ProjectLease }
+      | { __typename: 'RecoveryRequired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'ResourceBusy', message: string }
+      | { __typename: 'StorageProblem', message: string }
+     } };
 
 export type PrivacyQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -63,6 +77,21 @@ export const PrivacyPanel_PrivacySettingsFragmentDoc = new TypedDocumentString(`
   lastSentAt
 }
     `, {"fragmentName":"PrivacyPanel_PrivacySettings"}) as unknown as TypedDocumentString<PrivacyPanel_PrivacySettingsFragment, unknown>;
+export const OpenProjectDocument = new TypedDocumentString(`
+    mutation OpenProject($project: ProjectId!) {
+  openProject(input: {project: $project}) {
+    outcome {
+      __typename
+      ... on ProjectOpened {
+        lease
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:80582ed73fc561f37f3d47e7c665bfdce3a002857f8caab569f9f7836fa95a3c"}) as unknown as TypedDocumentString<OpenProjectMutation, OpenProjectMutationVariables>;
 export const PrivacyDocument = new TypedDocumentString(`
     query Privacy {
   privacy {

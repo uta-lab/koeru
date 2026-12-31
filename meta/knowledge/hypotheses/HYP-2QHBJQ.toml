@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-2QHBJQ'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+台帳への書き込みは必ず版を進め、1回の読みは1つの版だけを見る。
+'''
+scope = '''
+`DEC-N1VRYK`。 追加、更新、削除のどれも版を進める。 取り消した書き込みでは進まない。
+枠の一覧（`DEC-SN979J`）を含む、1回の読みの中身の全部が同じ版になる。
+
+外れると、画面の中で、録れた数と行の一覧が食い違う。 版が進まなければ、画面は古いまま残る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

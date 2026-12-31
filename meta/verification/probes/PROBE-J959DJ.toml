@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-J959DJ'
+title = 'koeru-audio の unit 試験（収録セッションの状態機械、リング、コールバックの中身と数え方、WAV）'
+targets = ['REQ-9PAPR3', 'REQ-GDEXJ3']
+limitations = '''
+実機の音声の API は通らない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-audio'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 68

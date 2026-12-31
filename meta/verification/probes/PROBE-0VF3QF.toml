@@ -1,0 +1,13 @@
+schema = 'probe'
+id = 'PROBE-0VF3QF'
+title = '方式プリセットを選んでプロジェクトを作る'
+targets = ['REQ-QSVF0D', 'REQ-M5YW6F', 'REQ-8KSMYN', 'REQ-7JKQW6', 'REQ-H7KYYF']
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'methods'
+platforms = ['macos']
+backends = ['native']
+min_cases = 17

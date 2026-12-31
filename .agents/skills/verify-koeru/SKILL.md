@@ -182,7 +182,7 @@ npm の依存ライセンスも見る。 Rust は `cargo deny check`、npm は
 組み合わせだけで、`src/` で使いはじめた組をそこへ足し忘れても検査は通る。使いはじめたら足す。
 
 story の axe が見るのは明るい面だけ（既定の `theme`）。 暗い面でも走らせるときは、
-`.storybook/preview.tsx` の `theme` の `defaultValue` を一時的に `dark` にし、終わったら戻す。
+`.storybook/preview.tsx` の `initialGlobals` の `theme` を一時的に `dark` にし、終わったら戻す。
 （`PAIRS` という表で網羅を見ていると書いていたが、その表は無かった。）
 
 `vp` の範囲を `ui/` の外へ広げない。 外すと `meta/` の TOML を畳み直して差分を濁らせる。**一度やった。**
@@ -322,10 +322,13 @@ fslc mutate meta/specs/requirements/project-lifecycle.fsl --depth 8
 仕様か `fslc` の版を変えたら、生成した試験を作り直す（`DEC-3Q4MW2`）。 忘れると CI が落ちる。
 
 ```bash
-crates/koeru-conformance/generate.sh                      # 作り直す。 --check は比べるだけ
-cargo test -p koeru-conformance                           # 生成した試験を実装で走らせる
-cargo run -p koeru-conformance -- drive project-lifecycle # fslc drive。 除いた場面と理由も出る
+crates/koeru-conformance/generate.sh                 # 作り直す。 --check は比べるだけ
+cargo test -p koeru-conformance                      # 生成した試験を実装で走らせる
+cargo run -p koeru-conformance -- drive              # fslc drive。 除いた場面と理由も出る
+cargo run -p koeru-conformance -- drive align-review # 仕様を1本だけ
 ```
+
+つないである仕様は `crates/koeru-conformance/src/lib.rs` の `ALL` が持つ。 足し方もそこにある。
 
 `tests/<仕様>/witnesses.json` も生成物で、`suite.rs` と一緒にコミットする。 ソルバが選ぶ到達例は
 OS で変わるので、仕様が同じあいだはこの列から作る。 `--check` が落ちて「作り直した到達例を使う」と
@@ -340,7 +343,7 @@ OS で変わるので、仕様が同じあいだはこの列から作る。 `--c
 書き直してコミットする。
 
 ```bash
-cargo run -p koeru-conformance -- drive project-lifecycle --update # excluded.txt を書き直す
+cargo run -p koeru-conformance -- drive align-review --update # excluded.txt を書き直す
 ```
 
 `fslc` と `fsl-testgen` はバージョンと SHA-256 で固定している（`flake.nix`）。

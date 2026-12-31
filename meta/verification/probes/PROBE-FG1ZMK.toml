@@ -1,0 +1,19 @@
+schema = 'probe'
+id = 'PROBE-FG1ZMK'
+title = '録って聴けるところまで一本で通す（実機）'
+targets = ['REQ-GDEXJ3', 'REQ-WP18MC']
+limitations = '''
+実機の1本（`録って聴けるところまで一本で通す`）は、発声が見つからないと、試唱を確かめずに通る。
+途中で落とす試験は無い。
+'''
+method = 'executed-test'
+requires_human = true
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'vertical_slice'
+platforms = ['macos']
+backends = ['native']
+min_cases = 2
+manual = 1

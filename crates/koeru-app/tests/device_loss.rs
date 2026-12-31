@@ -249,6 +249,41 @@ fn 見張りが入れ替わると回数が同じでも確かめ直す() {
     assert_eq!(state.test_lock_studio().test_device_state(), "lost");
 }
 
+#[test]
+fn 音源を閉じるか移ると前のマイクの持ち手を手放す() {
+    for moves in [false, true] {
+        let mut studio = project(if moves {
+            "handles-move"
+        } else {
+            "handles-close"
+        });
+        let other = studio.create_project("別の音源").expect("作れる");
+        studio
+            .test_select_device(&missing_device())
+            .expect("選べる");
+        let state = AppState::new(studio);
+        state.follow_stream(&state.test_lock_studio());
+
+        if moves {
+            state.open_project(other).expect("移れる");
+        } else {
+            state.close_project().expect("閉じられる");
+        }
+        // 持ち手が残っていれば、最初の1周で必ず確かめに行き、`seen` が埋まる。
+        let mut seen = None;
+        state.check_device_list(&mut seen).expect("確かめられる");
+        assert_eq!(seen, None, "移ったか: {moves}");
+    }
+}
+
+#[test]
+fn マイクが開いていなくても残量を見積もれる() {
+    // 音が届かずに閉じたあとも、画面は同じ順で見積もりを呼ぶ。
+    let mut studio = project("space-without-stream");
+    let space = studio.estimate_space().expect("見積もれる");
+    assert!(space.remaining_rows > 0);
+}
+
 /// 実機のマイクを開き、生死の答えだけを差し替えて、消えて戻るまでを通す。
 ///
 /// 抜き差しは要らない。 開き直し・入力の確認・持ち手の入れ替えは本番と同じ経路を通る。

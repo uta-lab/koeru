@@ -702,7 +702,7 @@ fn advance_opened(
             session.effects_all_disabled()?;
         } else {
             session.effects_some_remain()?;
-            // 提示は一度だけ（`REQ-8CAXSF`）。何度も出すと録音の邪魔になる。
+            // 提示は一度だけ（`REQ-ZW74EH`）。何度も出すと録音の邪魔になる。
             session.show_prompt_once()?;
         }
     }

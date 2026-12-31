@@ -52,7 +52,7 @@ jobs:
       # Nix は daemon を立てない単一ユーザーで入れる。 macOS で導入が約 1 分から数秒になる。
       # ストアは cache.nixos.org から引く。 magic-nix-cache は置かない。
       # ストアパスごとに1件ずつ書き、Actions のキャッシュの枠を埋めていた（`DEC-FBV5BE`）。
-      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       # Rust の組み立ては OS ごとに1つの鍵で持つ。 保存は main だけで、PR は main のものを読む。
       # PR で保存したものはその PR からしか読めず、10 GB の枠を食い合う（`DEC-FBV5BE`）。
       # 鍵に入れる rustc の版は devShell のものを読む。
@@ -123,10 +123,11 @@ jobs:
       - run: cargo xtask test-receipt
       # 仕様が拒む手を、実装も拒むか（`DEC-3Q4MW2`）。 上の段の試験と同じアダプタを
       # `fslc drive` に載せる。 組み方を上の段と揃えて、依存を組み直さない。
+      # 仕様を指さなければ、つないだものをすべて走らせる。
       - name: fslc drive
         run: |
           cargo build --workspace --all-features --bin koeru-conformance
-          target/debug/koeru-conformance drive project-lifecycle
+          target/debug/koeru-conformance drive
       # 「書いていない OS の席」を macOS で強制して組む。 Linux では自然に選ばれるが、
       # `target_os = "macos"` の下で cfg を書き忘れると、ここでしか分からない。**一度やった。**
       # 試験は走らせない。 席の振る舞いは ubuntu と Windows が見ていて、ここでしか
@@ -203,7 +204,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       # 組むのは xtask と、小さな fsl-testgen-rust だけで、ui ジョブと同じ鍵を使う。 `flake.lock` を鍵に入れる理由は
       # test ジョブと同じ。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -276,7 +277,7 @@ jobs:
     steps:
       # bun しか使わない。submodule も LFS も要らない。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       # 受領証を作る xtask だけを組む。 specs ジョブと同じ鍵を使う。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -321,7 +322,7 @@ jobs:
         shell: nix develop ${{ github.workspace }} --command bash -eo pipefail {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
       # dek は描画を Playwright で測る。ブラウザは nixpkgs から出るので、ui と同じく版を揃える。
       - name: Playwright の版が揃っているか
         run: |

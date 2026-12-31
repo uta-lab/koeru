@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-8E17MT'
+title = 'koeru-synth が旧ドメイン層・DB・他のエンジンを引かず、ファイルと時計に触らない'
+targets = ['HYP-X85QCE']
+limitations = '''
+見るのは Rust の本体と直接の依存まで。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-synth'
+target = 'purity'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 4

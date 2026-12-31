@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use super::ids::WORKLOAD_SCHEME;
 use crate::repo::{META_DIR, MOVED_SPEC_DIR, SPEC_DIR};
 
 /// meta のファイル形式。ファイル自身が `schema` で名乗る。
@@ -26,7 +27,29 @@ pub(crate) struct Shape {
     /// entity が持ってよい表の配列。ここに無い `[[key]]` は打ち間違いとして弾く。
     /// **collection と同じ穴が entity 側にも空いていた。** 一部だけ綴りを間違えると
     /// 配列は空にならず、その分だけ黙って減る。
-    pub(crate) entity_arrays: &'static [&'static str],
+    pub(crate) entity_arrays: &'static [RowArray],
+}
+
+/// entity が持つ表の配列。 書いたのに1件も無いものは、どちらでも落とす。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RowArray {
+    pub(crate) key: &'static str,
+    /// 書かないことを許さない。
+    pub(crate) required: bool,
+}
+
+const fn required_rows(key: &'static str) -> RowArray {
+    RowArray {
+        key,
+        required: true,
+    }
+}
+
+const fn optional_rows(key: &'static str) -> RowArray {
+    RowArray {
+        key,
+        required: false,
+    }
 }
 
 /// meta の版ごとの並べ方。 1つの版の中では混ぜない。
@@ -162,7 +185,7 @@ pub(crate) const SHAPES: &[Shape] = &[
         dir: "budgets",
         entity: Some(("BUDGET-", &["id", "title", "limit", "unit", "scope"])),
         collection: None,
-        entity_arrays: &["allocations"],
+        entity_arrays: &[required_rows("allocations")],
     },
     Shape {
         schema: "target-set",
@@ -176,7 +199,7 @@ pub(crate) const SHAPES: &[Shape] = &[
         dir: "budgets",
         entity: Some(("SCALE-", &["id", "title", "basis", "scope", "rationale"])),
         collection: None,
-        entity_arrays: &["derived"],
+        entity_arrays: &[required_rows("derived")],
     },
     Shape {
         schema: "profile",
@@ -225,10 +248,8 @@ pub(crate) const SHAPES: &[Shape] = &[
 /// schema の記録が成り立つ最小の欄だけ——提案書の例は「最小の拡張」で、必須かどうかは書かれて
 /// いない。
 ///
-/// ここに無い目標の schema:
-/// - `decision` と `evidence` は今の schema 名を引き継ぐ（`DEC-FDA2XB`）。 目標の欄
-///   （`question`・`considers_evidence` など）は足せる任意の欄
-/// - `workload` は、記録の形と `runs_with` の locator の規則をまだ持たない（`DEC-GR0QPN`）
+/// `decision` と `evidence` がここに無いのは、今の schema 名を引き継ぐため（`DEC-FDA2XB`）。
+/// 目標の欄（`question`・`considers_evidence` など）は足せる任意の欄。
 pub(crate) const TARGET_SHAPES: &[Shape] = &[
     // 経験的な予測。
     Shape {
@@ -247,10 +268,21 @@ pub(crate) const TARGET_SHAPES: &[Shape] = &[
         dir: "requirements",
         entity: Some(("REQ-", &["id", "statement"])),
         collection: None,
-        entity_arrays: &[],
+        // 配分を持つものだけが予算になる。 空で書くと、予算が黙って1件減る。
+        entity_arrays: &[optional_rows("allocations")],
+    },
+    // 目標値が想定する規模（`DEC-GR0QPN` の写し方の6と14）。
+    Shape {
+        schema: "workload",
+        dir: "verification/workloads",
+        entity: Some((WORKLOAD_SCHEME, &["id", "title", "scope"])),
+        collection: None,
+        entity_arrays: &[required_rows("derived")],
     },
     // 繰り返し使う検証方法（D02）。 必須にしたのは、何を（`targets`）どの方法で（`method`）
     // 観測するかだけ。 資格（`capabilities.toml`）はこの2つから決まる。 実行の契約は任意。
+    // `targets` は、空にした理由（`untargeted_reason`）を書けば空でよい。 見るのは
+    // `probe::registrations`。
     Shape {
         schema: "probe",
         dir: "verification/probes",
@@ -284,7 +316,8 @@ pub(crate) fn is_one_per_file(schema: &str) -> bool {
     shape_of(schema).is_some_and(|s| s.entity.is_some())
 }
 
-/// 記録の ID が、目標の形（`<接頭辞>-<opaque>`）でなければならない schema。
+/// 記録の ID が、目標の形（`<接頭辞>-<opaque>`、規模は `workload:<slug>`）でなければならない
+/// schema。
 pub(crate) fn is_target_only(schema: &str) -> bool {
     TARGET_SHAPES.iter().any(|s| s.schema == schema)
 }

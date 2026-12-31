@@ -22,7 +22,7 @@ HuggingFace の `MontrealCorpusTools/japanese_mfa` は本物の git リポジト
 上流がホストしているので、KOERU が再配布する必要がない。 自前のミラーを作る案
 （選択肢3）はそこが違う——ミラーは KOERU による再配布そのものになる。
 
-辞書も一緒に入る（`dictionary/japanese_mfa.dict`、6.2MB）。CMP-003 を採用と宣言しながら
+辞書も一緒に入る（`dictionary/japanese_mfa.dict`、6.2MB）。この辞書を採用と宣言しながら
 入手経路を持っていなかったので、ここで埋まる。
 
 HF にあるのは v3.3.0 で、試験してきた v3.0.0 とは別物。

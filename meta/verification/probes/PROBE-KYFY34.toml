@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-KYFY34'
+title = '台帳の移行を「控え→別の世代へ写す→確かめる→切り替える」で行う（本物の SQLite）'
+targets = ['HYP-Z2WCSG', 'HYP-2QHBJQ', 'REQ-TWR4K4', 'REQ-J4D5M9', 'REQ-X1F7AX']
+limitations = '''
+控えが次の移行まで残ることは見ない。 写せない対象で止まる処理は、まだ無い。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-core'
+target = 'ledger_migration'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 22

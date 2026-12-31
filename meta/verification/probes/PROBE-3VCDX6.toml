@@ -1,0 +1,17 @@
+schema = 'probe'
+id = 'PROBE-3VCDX6'
+title = '同梱の Kaldi がモデルを読んで特徴を出す'
+targets = ['REQ-BD6SHY']
+limitations = '''
+macOS だけ。
+`REQ-BD6SHY` のうち、同梱のモデルを読んで特徴を出すところまで。 辞書と帰属の表示は見ない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-align'
+target = 'kaldi_build'
+platforms = ['macos']
+backends = ['native']
+min_cases = 1

@@ -32,6 +32,7 @@ review_triggers = [
   'SCALE-REF-001 の録り直し係数が実測され、総容量が確定したとき',
   '全件再推定の10分枠そのものが実測で見直されたとき',
 ]
+affects_requirements = ['REQ-FE43WT', 'REQ-KZEH30']
 affects_budgets = ['BUDGET-LATENCY-001', 'BUDGET-MEMORY-001']
 affects_targets = ['TGT-ALN-009', 'TGT-ALN-010', 'TGT-ALN-011', 'TGT-PLT-011', 'TGT-EDT-007']
 affects_decisions = ['DEC-N41WVV']

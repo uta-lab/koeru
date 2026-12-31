@@ -279,6 +279,7 @@ union OpenProjectOutcome =
   | ProjectOpened
   | ReferenceNotFound
   | ResourceBusy
+  | StorageProblem
   | RecoveryRequired
   | CapabilityUnavailable
 

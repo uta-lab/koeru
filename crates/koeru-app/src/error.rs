@@ -176,6 +176,7 @@ from_failure!(
     koeru_runtime::importing::ImportError,
     koeru_runtime::recording::TakeError,
     koeru_runtime::recording::WindowError,
+    koeru_runtime::subbank::SubbankError,
     // 背後の仕事の失敗（`DEC-F4THVT`、`DEC-BB77KC`）。 投入・待ち・公開の断りが
     // `jobs.*` の code のまま画面へ出る。
     koeru_runtime::jobs::JobError,
@@ -201,6 +202,14 @@ impl From<std::io::Error> for AppError {
             source: Some(Arc::new(e)),
             ..Self::new("app.io", class, "ファイルの読み書きが失敗した")
         }
+    }
+}
+
+/// 確定の状態は、持つ側が確かめたものを使う。
+impl From<koeru_runtime::host::HostFailure> for AppError {
+    fn from(e: koeru_runtime::host::HostFailure) -> Self {
+        let outcome = e.outcome;
+        Self::from_failure(e).with_outcome(outcome)
     }
 }
 

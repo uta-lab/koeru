@@ -1,16 +1,11 @@
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  useSuspenseQueries,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Suspense, useState } from "react";
+import { useState } from "react";
 
 import { Breath } from "~/components/breath";
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
+import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { ReviewEntry } from "~/components/review-entry";
 import { TakeGenerations } from "~/components/take-generations";
 import { TakeValues } from "~/components/take-values";
@@ -19,7 +14,6 @@ import type { VoiceTab } from "~/components/voice-header";
 import { api, errorMessage } from "~/lib/ipc";
 import {
   ledgerKey,
-  openProjectQuery,
   otosQuery,
   reviewQueueQuery,
   reviewSummaryQuery,
@@ -73,35 +67,22 @@ export const TakeScreen = () => {
     );
   }
 
-  return (
-    <Suspense
-      fallback={
-        <main
-          role="status"
-          className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-3 p-8 text-slate-11"
-        >
-          <Breath />
-          <p className="text-sm text-slate-11">開いています</p>
-        </main>
-      }
+  const opening = (
+    <main
+      role="status"
+      className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-3 p-8 text-slate-11"
     >
-      <OpenTake id={id} rowId={row} from={from ?? "sound"} />
-    </Suspense>
+      <Breath />
+      <p className="text-sm text-slate-11">開いています</p>
+    </main>
   );
-};
-
-/**
- * 音源を開くところまで。
- *
- * **`open_project` と台帳の読みを束ねない。** `useSuspenseQueries` は並行に
- * 投げるので、`rows_with_takes` が開く前に着く——`app.no_project` で落ちるか、
- * **前に開いていた音源の行を、この音源の鍵で溜める。** 境界で分けておけば、
- * 順序が木の形として残る（`react-conventions` の「順に解かせたいものは
- * 部品を分けて境界を挟む」、音源の面は既にそうしている）。
- */
-const OpenTake = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceTab }) => {
-  useSuspenseQuery(openProjectQuery(id));
-  return <TakeBody id={id} rowId={rowId} from={from} />;
+  return (
+    <ProjectSession id={id}>
+      <ProjectGate fallback={opening}>
+        <TakeBody id={id} rowId={row} from={from ?? "sound"} />
+      </ProjectGate>
+    </ProjectSession>
+  );
 };
 
 const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceTab }) => {

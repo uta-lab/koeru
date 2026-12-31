@@ -95,9 +95,8 @@ pub struct AppState {
     ///
     /// T09 の GraphQL resolver は、ここから `ProjectRuntime` を取って `read` /
     /// `writer` へ貸与を添える。 `studio` のロックを取らない——`finish_take` が
-    /// 数秒握るあいだ、読みを待たせないため。 `commands::open_project`（と
-    /// [`AppState::open_project`]）が開く・移るたびに入れ替え、[`AppState::close_project`]
-    /// が空にする。
+    /// 数秒握るあいだ、読みを待たせないため。 [`AppState::open_project`] が開く・移る
+    /// たびに入れ替え、[`AppState::close_project`] が空にする。
     ///
     /// **この枠は consumer への契約ではない**（`DEC-NWRM7M`）。 「いま開いている
     /// project」を大域の状態として公開するのではなく、resolver が要求に添えて
@@ -137,30 +136,24 @@ impl AppState {
         }
     }
 
-    /// プロジェクトを開く（`open_project` コマンドの本体）。
-    ///
-    /// 開いたあとの進み具合を読めなくても、開いたことは取り消さない
-    /// （成功した操作の失敗は `Committed` を添えて返す）。
+    /// プロジェクトを開き、その実行時を返す（GraphQL の `openProject` の本体）。
     ///
     /// # Errors
     ///
-    /// [`Studio::open_project`] と [`Studio::progress`] の失敗。
-    pub fn open_project(&self, id: uuid::Uuid) -> Result<ProgressView> {
-        let (progress, runtime) = {
-            let mut s = lock(self)?;
-            let opened = s.open_project(id);
-            // 失敗しても枠は `Studio` の実際の状態から取る。 別の音源へ移るのに
-            // 失敗したら前の音源が開いたままなので、枠も前のまま
-            // （`Studio::open_project`）。
-            let progress = opened.and_then(|()| {
-                s.progress()
-                    .map_err(|e| e.with_outcome(koeru_failure::Outcome::Committed))
-            });
-            (progress, s.runtime())
-        };
-        // 実行時の枠を、状態ロックの外へ出しておく。
-        self.set_project_runtime(runtime);
-        Ok(ProgressView::from(progress?))
+    /// [`Studio::open_project`] の失敗。
+    pub fn open_project(&self, id: uuid::Uuid) -> Result<Arc<ProjectRuntime>> {
+        let mut s = lock(self)?;
+        let opened = s.open_project(id);
+        self.follow_stream(&s);
+        // 失敗しても枠は `Studio` の実際の状態から取る。 別の音源へ移るのに失敗したら
+        // 前の音源が開いたままなので、枠も前のまま（`Studio::open_project`）。
+        let runtime = s.runtime();
+        // 枠は `studio` のロックを放す前に入れ替える。 放してからだと、続けて開いた
+        // 2つの要求のあいだで、枠が先の project に戻りうる。
+        self.set_project_runtime(runtime.clone());
+        opened?;
+        // 開けたなら実行時はある。
+        runtime.ok_or_else(poisoned)
     }
 
     /// プロジェクトを閉じる。 枠も空にする。
@@ -172,7 +165,10 @@ impl AppState {
     ///
     /// [`Studio::close_project`] の失敗。 閉じられなかったときは枠も触らない。
     pub fn close_project(&self) -> Result<()> {
-        lock(self)?.close_project()?;
+        let mut s = lock(self)?;
+        let closed = s.close_project();
+        self.follow_stream(&s);
+        closed?;
         self.set_project_runtime(None);
         Ok(())
     }
@@ -254,7 +250,7 @@ const ENVELOPE_FRAME_MS: u64 = 50;
 ///
 /// 毒されたら握り潰さない。 どこかのコマンドが panic した証拠で、
 /// そのまま続けると壊れた状態の上で操作を重ねる。
-fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Studio>> {
+pub(crate) fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Studio>> {
     state.studio.lock().map_err(|_| poisoned())
 }
 
@@ -923,12 +919,6 @@ pub fn presamp_notice(state: State<'_, AppState>) -> Result<Option<String>> {
 #[tauri::command(async)]
 pub fn dismiss_presamp_notice(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.dismiss_presamp_notice()
-}
-
-/// プロジェクトを開く。
-#[tauri::command(async)]
-pub fn open_project(state: State<'_, AppState>, id: String) -> Result<ProgressView> {
-    state.open_project(id.parse().map_err(|_| bad_id())?)
 }
 
 /// いまの進み具合。

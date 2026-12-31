@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use koeru_core::db::subbank::SubbankRecord;
-use koeru_core::db::{CaptureIntent, IntentState, Ledger, LedgerRead, RecordingRead};
+use koeru_core::db::{CaptureIntent, IntentState, Ledger, LedgerError, LedgerRead, RecordingRead};
 use koeru_core::guide::GuideTempo;
 use koeru_core::inventory::UnitSet;
 use koeru_core::order::{self as presentation, Mode};
@@ -387,7 +387,7 @@ pub struct SubbankSummary {
 pub fn subbanks<L: RecordingRead>(
     ledger: &mut L,
     project: MethodPreset,
-) -> Result<Vec<SubbankSummary>> {
+) -> std::result::Result<Vec<SubbankSummary>, LedgerError> {
     let records = ledger.subbanks()?;
     let keys: Vec<(Option<&VoiceColor>, i32)> = records
         .iter()

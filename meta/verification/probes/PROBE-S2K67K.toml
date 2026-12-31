@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-S2K67K'
+title = 'koeru-runtime が Tauri・GraphQL・各エンジンの具体実装を引き込まない'
+targets = ['HYP-BQQ6HD']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'purity'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 2

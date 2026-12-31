@@ -17,6 +17,8 @@ pub mod commands;
 pub mod error;
 pub mod external;
 pub mod graphql;
+mod graphql_host;
+mod graphql_subbank;
 pub mod latency;
 pub mod packaging;
 pub mod playback_lease;
@@ -57,7 +59,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::create_project,
             commands::rename_project,
             commands::voice_state,
-            commands::open_project,
             commands::presamp_notice,
             commands::dismiss_presamp_notice,
             commands::progress,

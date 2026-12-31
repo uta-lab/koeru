@@ -12,14 +12,19 @@
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
 #![cfg(feature = "test-hooks")]
 
+mod support;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use koeru_app_lib::Studio;
+use koeru_app_lib::commands::AppState;
 use koeru_audio::DeviceId;
 use koeru_audio::wav::{MASTER_RATE_HZ, PartialTake};
 use koeru_failure::Failure as _;
 use koeru_runtime::RuntimeError;
+use serde_json::{Value, json};
+use tauri::Manager as _;
 use uuid::Uuid;
 
 fn studio(tag: &str) -> (Studio, PathBuf) {
@@ -312,5 +317,116 @@ fn 一覧に無い音源は開けず_開いている音源も閉じない() {
     );
     s.progress().expect("まだ操作できる");
 
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const OPEN: &str = "mutation Open($project: ProjectId!) {
+  openProject(input: { project: $project }) {
+    outcome {
+      __typename
+      ... on ProjectOpened { lease }
+      ... on Problem { code commit }
+    }
+  }
+}";
+
+/// 画面と同じ IPC から開き、`outcome` を返す。
+fn open_over_ipc(window: &tauri::WebviewWindow<tauri::test::MockRuntime>, project: Uuid) -> Value {
+    let response = support::execute(window, "h-open", json!({ "project": project.to_string() }))
+        .expect("運び口が応答を返すこと");
+    assert_eq!(response.get("errors"), None, "{response}");
+    response["data"]["openProject"]["outcome"].clone()
+}
+
+/// IPC から開いた貸与が、`Studio` の開いているものと同じ。 同じ project は開き直さず、
+/// 開けなかったら前の project が開いたまま残る。
+#[test]
+fn ipc_から開くと_貸与が返り_開けなければ前のまま() {
+    let (mut s, root) = studio("ipc-open");
+    let a = s.create_project("A").expect("作れる");
+    let b = s.create_project("B").expect("作れる");
+    let broken = s.create_project("C").expect("作れる");
+    std::fs::write(
+        root.join(broken.to_string()).join("manifest.toml"),
+        "version = [",
+    )
+    .expect("書けること");
+
+    let (app, window) = support::app(&root.join("app"), &json!({ "h-open": OPEN }));
+    app.manage(AppState::new(s));
+    let state = app.state::<AppState>();
+    let current = || {
+        state
+            .project_runtime()
+            .expect("開いている")
+            .lease()
+            .to_string()
+    };
+
+    let first = open_over_ipc(&window, a);
+    assert_eq!(first["__typename"], "ProjectOpened");
+    assert_eq!(first["lease"], json!(current()));
+    assert_eq!(
+        open_over_ipc(&window, a),
+        first,
+        "同じ project は開き直さない"
+    );
+
+    for (project, branch) in [
+        (Uuid::new_v4(), "ReferenceNotFound"),
+        (broken, "RecoveryRequired"),
+    ] {
+        let refused = open_over_ipc(&window, project);
+        assert_eq!(refused["__typename"], branch, "{refused}");
+        assert_eq!(refused["commit"], "NOT_COMMITTED");
+        assert_eq!(
+            first["lease"],
+            json!(current()),
+            "前の project が開いたまま"
+        );
+    }
+
+    let second = open_over_ipc(&window, b);
+    assert_eq!(second["__typename"], "ProjectOpened");
+    assert_ne!(second["lease"], first["lease"]);
+    assert_eq!(second["lease"], json!(current()));
+    drop(app);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 収録中は別の project へ移れず、貸与も録音もそのまま。
+#[test]
+fn ipc_から収録中に別の_project_は開けない() {
+    let (mut s, root) = studio("ipc-busy");
+    let a = s.create_project("A").expect("作れる");
+    let b = s.create_project("B").expect("作れる");
+    s.open_project(a).expect("開ける");
+    let missing = DeviceId::new("koeru-test-ipc-busy-存在しない識別子");
+    s.test_select_device(&missing).expect("選べる");
+    let row = next_row(&mut s);
+    s.test_begin_capture(&row).expect("予定を作れる");
+
+    let (app, window) = support::app(&root.join("app"), &json!({ "h-open": OPEN }));
+    app.manage(AppState::new(s));
+    let state = app.state::<AppState>();
+    let lease = state
+        .open_project(a)
+        .expect("開いている")
+        .lease()
+        .to_string();
+
+    let refused = open_over_ipc(&window, b);
+    assert_eq!(refused["__typename"], "ResourceBusy", "{refused}");
+    assert_eq!(refused["code"], "app.already_recording");
+    assert_eq!(
+        state
+            .project_runtime()
+            .expect("開いている")
+            .lease()
+            .to_string(),
+        lease
+    );
+    assert_eq!(open_over_ipc(&window, a)["lease"], json!(lease));
+    drop(app);
     let _ = std::fs::remove_dir_all(&root);
 }
