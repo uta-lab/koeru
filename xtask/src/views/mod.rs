@@ -4,6 +4,7 @@
 //! （`knowledge::design`）と graph だけで、legacy の接頭辞や meta の表の並びは引かない。
 //!
 //! - [`budget`] — 上限・小計・モード別のピーク・余白（D07a）
+//! - [`derivation`] — 規模から導く値の計算。 `budget` が使う
 //! - [`coverage`] — 要件ごとの `formalizes` / `implements` / `targets`（D07b）
 //! - [`pattern`] — graph の反復構造を、authority を持たない候補として出す（D06）
 //! - [`portfolio`] — 要る Probe と実行された Receipt を突き合わせ、不足を false green にしない（D07c）
@@ -21,5 +22,6 @@
 pub(crate) mod budget;
 pub(crate) mod coverage;
 pub(crate) mod debt;
+pub(crate) mod derivation;
 pub(crate) mod pattern;
 pub(crate) mod portfolio;

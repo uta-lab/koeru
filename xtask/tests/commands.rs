@@ -4205,6 +4205,234 @@ fn 両側に書く関係が食い違えば落ちる() {
     assert_has_line(&run, "閉じた判断の側に question が無い問い 1 件: Q-tgt041");
 }
 
+const WORKLOAD_REL: &str = "meta/verification/workloads/fixture-3pitch.toml";
+
+const WORKLOAD: &str = r"schema = 'workload'
+id = 'workload:fixture-3pitch'
+title = '3音階'
+scope = '試験'
+derived_from = ['REQ-tgt001']
+
+[[derived]]
+name = '総行数'
+unit = '行'
+op = 'product'
+inputs = [
+  { name = '1音階の行数', value = 312, unit = '行/音階' },
+  { name = '音階の数', value = 3, unit = '音階' },
+]
+value = 936
+measured = false
+
+[[derived]]
+name = '収録にかかる時間'
+unit = '秒'
+op = 'product'
+inputs = [{ ref = '総行数' }, { name = '1行の秒数', unit = '秒/行' }]
+measured = false
+";
+
+/// 旧い [`BUDGET`] と同じ配分を持つ、定量の要件。
+const BUDGET_REQUIREMENT: &str = r"
+kind = 'quantitative'
+metric = 'peak_memory'
+operator = '<='
+limit = 1000
+unit = 'MB'
+scope = '常駐'
+workloads = ['workload:fixture-3pitch']
+
+[[allocations]]
+name = '共通'
+value = 300
+measured = true
+
+[[allocations]]
+name = '収録'
+group = '録る'
+value = 400
+mode = '収録中'
+
+[[allocations]]
+name = '編集'
+value = 500
+mode = '編集中'
+
+[[allocations]]
+name = '未定'
+mode = '編集中'
+";
+
+/// [`BUDGET`] を、配分を持つ要件と規模に置き換えた fixture。
+fn with_budget_requirement(fx: &Fixture) {
+    fx.write(WORKLOAD_REL, WORKLOAD);
+    fx.write(
+        "meta/knowledge/requirements/REQ-tgt002.toml",
+        &format!("{SPLIT_2}{BUDGET_REQUIREMENT}"),
+    );
+}
+
+/// 旧い予算と、配分を持つ要件が、同じ数になる。 旧い側だけを消しても検査は続く。
+#[test]
+fn check_budgets_は配分を持つ要件も同じ数え方で読む() {
+    let fx = Stage::Split.fixture("budgets-both");
+    with_budget_requirement(&fx);
+    let meta = fx.run(&["check-meta"]);
+    assert_eq!(meta.code, 0, "{meta:?}");
+    let old = [
+        "  BUDGET-fix-001: 山 800MB（編集中） / 上限 1000MB（80%）工程 4 件 / 実測済みでない 3 / 数値未設定 1",
+        "      収録中: 700MB（共通 300MB を含む）",
+        "      編集中: 800MB（共通 300MB を含む）",
+    ];
+    let new = [
+        "  REQ-tgt002: 山 800MB（編集中） / 上限 1000MB（80%）工程 4 件 / 実測済みでない 3 / 数値未設定 1",
+        "      収録中: 700MB（共通 300MB を含む）",
+        "      編集中: 800MB（共通 300MB を含む）",
+        "      録る: 400MB（小計、収録中）",
+    ];
+    let ok = ["check-budgets: ok"];
+    fx.run(&["check-budgets"])
+        .expect(0, &[&old[..], &new[..], &ok[..]].concat(), &[]);
+
+    fx.remove("meta/budgets/BUDGET-fix-001.toml");
+    fx.run(&["check-budgets"])
+        .expect(0, &[&new[..], &ok[..]].concat(), &[]);
+}
+
+/// 予算の要件と規模の誤りは落ちる。 旧い予算を消したあとに、配分の無い定量の要件だけが
+/// 残っても、0件で通らない。
+#[test]
+fn 配分を持つ要件と規模の誤りは落ちる() {
+    let at = Stage::Split;
+    let budgets = &["check-budgets"][..];
+    let meta = &["check-meta"][..];
+    let req = "meta/knowledge/requirements/REQ-tgt002.toml";
+    for (name, args, rel, old, new, needle) in [
+        (
+            "budget-over",
+            budgets,
+            req,
+            "limit = 1000",
+            "limit = 700",
+            "REQ-tgt002: 編集中 の合計 800MB が上限 700MB を超えている（100MB 超過）",
+        ),
+        (
+            "budget-operator",
+            budgets,
+            req,
+            "operator = '<='",
+            "operator = '>='",
+            "REQ-tgt002: 配分を持つ要件の `operator` は `<=` で書く",
+        ),
+        (
+            "budget-value",
+            budgets,
+            req,
+            "value = 400",
+            "value = 400.5",
+            "REQ-tgt002: 配分「収録」の `value` が整数でない",
+        ),
+        (
+            "budget-row-field",
+            meta,
+            req,
+            "group = '録る'",
+            "gruop = '録る'",
+            "REQ-tgt002: allocations[1] に `gruop` という欄は無い",
+        ),
+        (
+            "budget-row-name",
+            meta,
+            req,
+            "name = '収録'\n",
+            "",
+            "REQ-tgt002: allocations[1] に `name` が無い",
+        ),
+        (
+            "budget-workload",
+            meta,
+            req,
+            "workloads = ['workload:fixture-3pitch']",
+            "workloads = ['workload:fixture-4pitch']",
+            "REQ-tgt002: workloads の `workload:fixture-4pitch` は存在しない",
+        ),
+        (
+            "budget-workload-kind",
+            meta,
+            req,
+            "workloads = ['workload:fixture-3pitch']",
+            "workloads = ['Q-tgt041']",
+            "REQ-tgt002: workloads に `Q-tgt041`",
+        ),
+        (
+            "workload-ref",
+            budgets,
+            WORKLOAD_REL,
+            "ref = '総行数'",
+            "ref = '行の総数'",
+            "workload:fixture-3pitch: 導出「収録にかかる時間」: `ref` の「行の総数」という行が、これより上に無い",
+        ),
+        (
+            "workload-value",
+            budgets,
+            WORKLOAD_REL,
+            "value = 936",
+            "value = 444",
+            "workload:fixture-3pitch: 導出「総行数」: 書いてある値は 444 だが、計算すると 936 になる",
+        ),
+        (
+            "workload-input-field",
+            meta,
+            WORKLOAD_REL,
+            "value = 312",
+            "valeu = 312",
+            "workload:fixture-3pitch: derived[0].inputs[0] に `valeu` という欄は無い",
+        ),
+        (
+            "workload-id",
+            meta,
+            WORKLOAD_REL,
+            "id = 'workload:fixture-3pitch'",
+            "id = 'workload:fixture-4pitch'",
+            "ファイル名が id `workload:fixture-4pitch` と一致しない",
+        ),
+    ] {
+        assert_breaks(at, name, args, needle, |fx| {
+            with_budget_requirement(fx);
+            edit(fx, rel, old, new);
+        });
+    }
+
+    assert_breaks(
+        at,
+        "workload-slug",
+        meta,
+        "id `workload:Three_Pitch` の名前に使えるのは、小文字の英数字とハイフンだけ",
+        |fx| {
+            fx.write(
+                "meta/verification/workloads/Three_Pitch.toml",
+                &WORKLOAD.replace("fixture-3pitch", "Three_Pitch"),
+            );
+        },
+    );
+    assert_breaks(at, "budget-none", budgets, "予算が1件も無い", |fx| {
+        with_budget_requirement(fx);
+        let text = fx.read(req);
+        let (head, _) = text.split_once("\n[[allocations]]").expect("配分がある");
+        fx.write(req, head);
+        fx.remove("meta/budgets/BUDGET-fix-001.toml");
+    });
+    assert_breaks(
+        at,
+        "budget-empty",
+        budgets,
+        "`allocations` は、1件以上の表の配列で書く",
+        |fx| {
+            fx.write(req, &format!("{SPLIT_2}allocations = []\n"));
+        },
+    );
+}
+
 /// 初めから opaque の種類への引用は、付け直す前でも、記録が1件も無くても実体を確かめる。
 #[test]
 fn 付け直す前でも仮説への引用の誤りは落ちる() {

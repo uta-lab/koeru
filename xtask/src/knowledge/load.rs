@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use super::ids::Id;
-use super::model::{Entry, Layout, shape_of, str_of};
+use super::ids::{Id, WORKLOAD_SCHEME, is_slug};
+use super::model::{Entry, Layout, RowArray, shape_of, str_of};
 use crate::diagnostic::Report;
 use crate::repo::{META_DIR, MOVED_SPEC_DIR, RepoView, SPEC_DIR, has_spec_sources, is_meta_record};
 
@@ -130,8 +130,15 @@ fn check_shape(e: &Entry, rep: &mut Report) {
                     .file_stem()
                     .and_then(|s| s.to_str())
                     .unwrap_or_default();
-                if stem != id {
+                // `:` をファイル名に使えない OS があるので、規模のファイル名は書き出しを除いた残り。
+                let slug = id.strip_prefix(WORKLOAD_SCHEME);
+                if stem != slug.unwrap_or(id) {
                     rep.error(format!("{file}: ファイル名が id `{id}` と一致しない"));
+                }
+                if slug.is_some_and(|s| !is_slug(s)) {
+                    rep.error(format!(
+                        "{file}: id `{id}` の名前に使えるのは、小文字の英数字とハイフンだけ"
+                    ));
                 }
             }
             None => rep.error(format!("{file}: `id` が文字列でない")),
@@ -140,26 +147,32 @@ fn check_shape(e: &Entry, rep: &mut Report) {
     // entity 側の表配列にも、collection と同じ網を掛ける。
     // `[[allocations]]` を `[[allocatoins]]` と書いても、以前は黙って0件になっていた。
     if e.shape.entity.is_some() {
+        let allowed: Vec<&str> = e.shape.entity_arrays.iter().map(|a| a.key).collect();
         for (k, v) in &e.table {
             let is_table_array = v
                 .as_array()
                 .is_some_and(|a| !a.is_empty() && a.iter().all(toml::Value::is_table));
-            if is_table_array && !e.shape.entity_arrays.contains(&k.as_str()) {
+            if is_table_array && !allowed.contains(&k.as_str()) {
                 rep.error(format!(
-                    "{file}: schema `{}` の知らない `[[{k}]]` がある。許すのは {:?} だけ",
-                    e.shape.schema, e.shape.entity_arrays
+                    "{file}: schema `{}` の知らない `[[{k}]]` がある。許すのは {allowed:?} だけ",
+                    e.shape.schema
                 ));
             }
         }
-        for want in e.shape.entity_arrays {
-            let present = e
-                .table
-                .get(*want)
-                .and_then(toml::Value::as_array)
-                .is_some_and(|a| !a.is_empty());
-            if !present {
+        for RowArray { key, required } in e.shape.entity_arrays {
+            let Some(value) = e.table.get(*key) else {
+                if *required {
+                    rep.error(format!(
+                        "{file}: schema `{}` は `[[{key}]]` を1件以上持つ必要がある",
+                        e.shape.schema
+                    ));
+                }
+                continue;
+            };
+            let rows = value.as_array().map(Vec::as_slice).unwrap_or_default();
+            if rows.is_empty() || !rows.iter().all(toml::Value::is_table) {
                 rep.error(format!(
-                    "{file}: schema `{}` は `[[{want}]]` を1件以上持つ必要がある",
+                    "{file}: schema `{}` の `{key}` は、1件以上の表の配列で書く",
                     e.shape.schema
                 ));
             }

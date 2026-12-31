@@ -4,15 +4,15 @@
 //!   `meta` の置き換えの検査が見る
 //! - 欄の行き先が実在し、その関係が許す種類か。 旧い欄の一部は `legacy_registry` の一覧で
 //!   見ているので、そこに無い欄だけを引く
-//! - 目標の schema が、知らない欄を持っていないか
+//! - 目標の schema が、知らない欄を持っていないか。 表の配列の行（`[[allocations]]` など）も見る
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::legacy_registry::{FSL_FIELDS, META_FIELDS, REQUIREMENT_FIELDS};
 use crate::diagnostic::{Location, Report};
-use crate::knowledge::design::{Design, Ends, Field, Kind, Role, SCHEMAS, relation};
+use crate::knowledge::design::{Design, Ends, Field, Kind, Role, RowSpec, SCHEMAS, relation};
 use crate::knowledge::{
-    Id, IdForms, KnowledgeSnapshot, Record, id_tokens, is_one_per_file, is_target_only,
+    Fields, Id, IdForms, KnowledgeSnapshot, Record, id_tokens, is_one_per_file, is_target_only,
 };
 
 /// `check-meta` のほかの検査が行き先を見ている欄。
@@ -146,6 +146,47 @@ fn check_unknown_fields(snapshot: &KnowledgeSnapshot, rep: &mut Report) {
                     r.str("id").unwrap_or("?"),
                     r.schema()
                 ),
+            );
+        }
+        let mut found = Vec::new();
+        for row in spec.rows() {
+            check_rows(row, row.field, &r.tables(row.field), &mut found);
+        }
+        for (code, message) in found {
+            rep.error_at(
+                code,
+                at(r),
+                format!("{}: {message}", r.str("id").unwrap_or("?")),
+            );
+        }
+    }
+}
+
+/// 表の配列の、知らない欄と欠けた欄。 `place` は人が探せる場所の書き方（`derived[2].inputs`）。
+fn check_rows(
+    spec: &RowSpec,
+    place: &str,
+    rows: &[Fields<'_>],
+    found: &mut Vec<(&'static str, String)>,
+) {
+    for (i, row) in rows.iter().enumerate() {
+        let place = format!("{place}[{i}]");
+        let known = |name: &str| spec.required.contains(&name) || spec.optional.contains(&name);
+        for name in row.names().filter(|name| !known(name)) {
+            found.push((
+                "meta.unknown-field",
+                format!("{place} に `{name}` という欄は無い"),
+            ));
+        }
+        for name in spec.required.iter().filter(|name| !row.has(name)) {
+            found.push(("meta.missing-field", format!("{place} に `{name}` が無い")));
+        }
+        for inner in spec.rows {
+            check_rows(
+                inner,
+                &format!("{place}.{}", inner.field),
+                &row.tables(inner.field),
+                found,
             );
         }
     }

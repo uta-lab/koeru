@@ -238,9 +238,11 @@ pub(crate) const RELATIONS: &[RelationSpec] = &[
         Ends::Of(&[Kind::Probe]),
         Ends::Of(&[Kind::Hypothesis, Kind::Requirement, Kind::FormalContract]),
     ),
+    // 要件からの `runs_with` は、7.1 の表（Probe だけ）に足した。 上限は規模を決めないと
+    // 確かめられないので、定量の要件も自分の規模を指す。
     canon(
         "runs_with",
-        Ends::Of(&[Kind::Probe]),
+        Ends::Of(&[Kind::Probe, Kind::Requirement]),
         Ends::Of(&[Kind::Workload]),
     ),
     canon(
@@ -248,10 +250,17 @@ pub(crate) const RELATIONS: &[RelationSpec] = &[
         Ends::Of(&[Kind::Probe]),
         Ends::Of(&[Kind::Receipt]),
     ),
+    // 規模から要件への `derived_from` は、7.1 の表（調査だけ）に足した。 規模の数は、行数や
+    // 音階の数を決めた要件から出ている。
     canon(
         "derived_from",
-        Ends::Of(&[Kind::Evidence]),
-        Ends::Of(&[Kind::Receipt, Kind::Artifact, Kind::Source]),
+        Ends::Of(&[Kind::Evidence, Kind::Workload]),
+        Ends::Of(&[
+            Kind::Receipt,
+            Kind::Artifact,
+            Kind::Source,
+            Kind::Requirement,
+        ]),
     ),
     canon(
         "assesses",

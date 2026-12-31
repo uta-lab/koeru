@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, mocked, waitFor } from "storybook/test";
 
 import { TakeScreen } from ".";
+import { 開ける } from "~/components/project-gate/open.mock";
 import { api } from "~/lib/ipc";
 import type { OtoView, RowTakesView } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
@@ -101,19 +102,7 @@ const points = Array.from({ length: 600 }, (_, i) => {
 });
 
 const 台帳 = () => {
-  mocked(api.openProject).mockResolvedValue({
-    next_row_id: "s003",
-    next_row_text: "さ し す せ そ",
-    covered: 10,
-    required: 102,
-    coverage: "InProgress",
-    handoff: "NotExported",
-    singable_songs: 0,
-    songs_in_bank: 4,
-    by_tone: [],
-    remaining_seconds: 600,
-    remaining_rows: 72,
-  });
+  開ける();
   mocked(api.rowsWithTakes).mockResolvedValue(rows);
   // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
   mocked(api.reviewSummary).mockResolvedValue({

@@ -10,7 +10,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use super::ontology::Kind;
-use crate::knowledge::ids::{OPAQUE_LEN, is_crockford};
+use crate::knowledge::ids::{OPAQUE_LEN, WORKLOAD_SCHEME, is_crockford, is_slug};
 
 /// 目標の ID の接頭辞と、その種類。 提案書 5.2 と 5.2.1。 字面は `knowledge::Id` が読む
 /// `TARGET_PREFIXES` と同じ（試験で揃えている）。
@@ -130,7 +130,8 @@ pub(crate) fn check_identity(
 pub(crate) enum Locator {
     /// `github:pr/123@<rev>`。 `@<rev>` は省ける。
     PullRequest { number: u64, rev: Option<String> },
-    /// `workload:<slug>`、または `verification/workloads/<slug>.toml`。 同じ workload の2つの書き方。
+    /// `workload:<slug>`、または `meta/verification/workloads/<slug>.toml`。 同じ workload の
+    /// 2つの書き方で、正規は前者（`DEC-GR0QPN`）。
     Workload { slug: String },
     /// リポジトリの根からの相対パス。
     Source { path: String },
@@ -156,7 +157,7 @@ impl fmt::Display for LocatorError {
 
 impl std::error::Error for LocatorError {}
 
-const WORKLOAD_DIR: &str = "verification/workloads/";
+const WORKLOAD_DIR: &str = "meta/verification/workloads/";
 
 impl Locator {
     pub(crate) fn kind(&self) -> Kind {
@@ -180,7 +181,7 @@ impl Locator {
             let number = number.parse().map_err(|_| LocatorError::Malformed)?;
             return Ok(Self::PullRequest { number, rev });
         }
-        if let Some(slug) = raw.strip_prefix("workload:") {
+        if let Some(slug) = raw.strip_prefix(WORKLOAD_SCHEME) {
             return slug_of(slug).map(|slug| Self::Workload { slug });
         }
         if raw.contains(':') {
@@ -203,11 +204,7 @@ impl Locator {
 }
 
 fn slug_of(slug: &str) -> Result<String, LocatorError> {
-    let ok = !slug.is_empty()
-        && slug
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-    if ok {
+    if is_slug(slug) {
         Ok(slug.to_owned())
     } else {
         Err(LocatorError::Malformed)
@@ -353,7 +350,7 @@ mod tests {
             Ok(w.clone())
         );
         assert_eq!(
-            Locator::parse("verification/workloads/continuous-8mora-3pitch.toml"),
+            Locator::parse("meta/verification/workloads/continuous-8mora-3pitch.toml"),
             Ok(w)
         );
         let src = Locator::parse("crates/koeru-app/ui/src/main.tsx").expect("パス");
@@ -383,7 +380,7 @@ mod tests {
             "",
             "/abs/path",
             "a/../b",
-            "verification/workloads/x.md",
+            "meta/verification/workloads/x.md",
         ] {
             assert_eq!(Locator::parse(raw), Err(LocatorError::Malformed), "{raw}");
         }

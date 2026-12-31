@@ -356,7 +356,9 @@ impl Design {
                 continue;
             }
             let Some(id) = r.id() else { continue };
-            if id.is_target() || is_target_only(r.schema()) {
+            // 規模は opaque を持たず、名前で引く。 名前の形は読み込みが見ている。
+            let is_named = id.is_workload() && spec.kind == Kind::Workload;
+            if !is_named && (id.is_target() || is_target_only(r.schema())) {
                 match id.as_str().parse::<TargetId>() {
                     Ok(t) if t.kind() == spec.kind => {}
                     Ok(_) => out.push(DesignIssue::TargetIdentity {

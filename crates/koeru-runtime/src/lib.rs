@@ -52,6 +52,7 @@ pub mod host;
 pub mod importing;
 pub mod jobs;
 pub mod lease;
+pub mod opening;
 pub mod privacy;
 pub mod review;
 pub mod runtime;

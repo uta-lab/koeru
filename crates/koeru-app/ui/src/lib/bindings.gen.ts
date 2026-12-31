@@ -60,8 +60,6 @@ export const commands = {
 	renameProject: (id: string, displayName: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_project", { id, displayName }, options)),
 	/** 開いている音源の環と色（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。 */
 	voiceState: (options?: InvokeOptions) => typedError<VoiceStateView, AppError>(__TAURI_INVOKE("voice_state", undefined, options)),
-	/** プロジェクトを開く。 */
-	openProject: (id: string, options?: InvokeOptions) => typedError<ProgressView, AppError>(__TAURI_INVOKE("open_project", { id }, options)),
 	/**
 	 * 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
 	 * 

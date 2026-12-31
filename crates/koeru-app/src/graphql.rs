@@ -10,13 +10,15 @@ use std::sync::Arc;
 
 use koeru_failure::Class;
 use koeru_graphql::{
-    ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, Response, Services,
+    ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
+    Response, Services,
 };
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::host::Receipts;
 use koeru_runtime::privacy::PrivacyStore;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager, Runtime, State};
+use uuid::Uuid;
 
 use crate::commands::AppState;
 use crate::error::{AppError, Result};
@@ -38,6 +40,24 @@ pub fn operations() -> std::result::Result<Operations, OperationsError> {
 /// 開いている project を、[`AppState`] の枠から引く。
 struct OpenProject<R: Runtime>(AppHandle<R>);
 
+/// project を開く口。 入れ替えるときに音声の資源を手放すので、[`AppState`] を通す。
+struct Lifecycle<R: Runtime>(AppHandle<R>);
+
+impl<R: Runtime> ProjectLifecycle for Lifecycle<R> {
+    fn open(&self, project: Uuid) -> std::result::Result<Arc<ProjectRuntime>, Refusal> {
+        let state = self.0.try_state::<AppState>().ok_or_else(|| {
+            Box::new(AppError::new(
+                "graphql.state_missing",
+                Class::Internal,
+                "アプリの状態が無い",
+            )) as Refusal
+        })?;
+        state
+            .open_project(project)
+            .map_err(|e| Box::new(e) as Refusal)
+    }
+}
+
 impl<R: Runtime> OpenProjects for OpenProject<R> {
     // `AppState::project_runtime` は `Studio` のロックを取らない。 取る形に変えると、
     // テイクの確定のあいだ画面の読みが全部止まる（`tests/graphql_lock.rs` が見る）。
@@ -52,6 +72,7 @@ pub fn manage<R: Runtime>(app: &AppHandle<R>, privacy: Arc<PrivacyStore>, operat
         Services {
             privacy,
             projects: Arc::new(OpenProject(app.clone())),
+            lifecycle: Arc::new(Lifecycle(app.clone())),
             subbanks: Arc::new(Subbanks(app.clone())),
             receipts: Receipts::default(),
         },

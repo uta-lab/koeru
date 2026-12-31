@@ -27,7 +27,6 @@ Mutation.finishTake
 Mutation.importSongs
 Mutation.mixInputChannels
 Mutation.moveBoundary
-Mutation.openProject
 Mutation.playGuidePitch
 Mutation.playTake
 Mutation.prepareExport

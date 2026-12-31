@@ -188,6 +188,8 @@ problem_types! {
     ActionRejected {}
     ReferenceNotFound {}
     ResourceBusy {}
+    RecoveryRequired {}
+    CapabilityUnavailable {}
     SubbankConflict { existing: SubbankId }
 }
 
@@ -211,6 +213,8 @@ pub(crate) enum Problem {
     ActionRejected(ActionRejected),
     ReferenceNotFound(ReferenceNotFound),
     ResourceBusy(ResourceBusy),
+    RecoveryRequired(RecoveryRequired),
+    CapabilityUnavailable(CapabilityUnavailable),
     SubbankConflict(SubbankConflict),
 }
 

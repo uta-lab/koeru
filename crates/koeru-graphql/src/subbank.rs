@@ -57,11 +57,9 @@ fn count(n: usize) -> i32 {
 
 impl Subbank {
     pub(crate) fn of(s: &SubbankSummary) -> Self {
-        #[allow(
-            clippy::cast_possible_truncation,
-            reason = "見積もりの秒は i32 に収まる。端数は旧い口と同じく切り捨てる"
-        )]
-        let remaining_seconds = s.remaining_seconds.max(0.0) as i32;
+        // 端数は旧い口と同じく切り捨てる。
+        let remaining_seconds = std::time::Duration::try_from_secs_f64(s.remaining_seconds)
+            .map_or(0, |d| i32::try_from(d.as_secs()).unwrap_or(i32::MAX));
         Self {
             id: SubbankId(s.id.to_string()),
             voice_color: s.voice_color.as_ref().map(|c| c.as_str().to_owned()),
