@@ -57,6 +57,9 @@ jobs:
       # `nix hash convert` だけが要る。devShell は組まない。
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
       - name: 上流の digest から作り直す
+        env:
+          # 読むだけなので、push に使う PAT は渡さない。
+          GITHUB_TOKEN: ${{ github.token }}
         run: bash .github/scripts/update-hashes.sh
       - name: 変わっていたら push
         env:
