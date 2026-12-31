@@ -36,6 +36,7 @@ use tauri::ipc::Channel;
 use koeru_audio::backend::current as mac;
 use koeru_failure::Class;
 use koeru_runtime::ProjectRuntime;
+use koeru_runtime::distribution::{ImageRole, SettingsInput, VersionInput, prepare_image};
 use koeru_runtime::jobs::JobRuntime;
 
 pub mod distribution;
@@ -2365,72 +2366,49 @@ pub fn package_settings(state: State<'_, AppState>) -> Result<PackageSettingsVie
 /// 画像は触らない。 別の口で入れたものを、ここで消してしまわない。
 #[tauri::command(async)]
 pub fn set_package_settings(state: State<'_, AppState>, input: PackageSettingsView) -> Result<()> {
-    // 外から入る文字列は境界で NFC へ揃える（`REQ-N4GQGY`）。
-    // 貼り付けで分解形が入ると、受け手の環境で別の文字列として突き合わされる。
-    let nfc = |v: Option<String>| v.map(|t| koeru_core::text::to_nfc(&t));
-    let mut s = lock(&state)?;
-    let current = s.package_settings()?;
-    s.set_package_settings(&koeru_core::db::Distribution {
-        distribution_name: koeru_core::text::to_nfc(&input.distribution_name),
+    lock(&state)?.merge_package_settings(&SettingsInput {
+        distribution_name: input.distribution_name,
         profile: input.profile,
-        author: nfc(input.author),
-        voice: nfc(input.voice),
-        sample: nfc(input.sample),
-        web: nfc(input.web),
-        version: nfc(input.version),
-        icon: current.icon,
-        portrait: current.portrait,
+        author: input.author,
+        voice: input.voice,
+        sample: input.sample,
+        web: input.web,
+        version: VersionInput::Set(input.version),
         // 絵と、絵から決まる値はこの口で触らない。
         //
         // **触ると、選んだ絵から測った高さを 0 に戻してしまう。** 画面に欄が
         // 無いので、`draft` は入れ替え前の値（ふつうは 0）を持ったままになる。
-        portrait_opacity: current.portrait_opacity,
-        portrait_height: current.portrait_height,
-        tone_range_note: nfc(input.tone_range_note),
-        terms: nfc(input.terms),
-        credit_example: nfc(input.credit_example),
-        contact: nfc(input.contact),
-        disclaimer: nfc(input.disclaimer),
-        character_note: nfc(input.character_note),
+        portrait_opacity: None,
+        tone_range_note: input.tone_range_note,
+        terms: input.terms,
+        credit_example: input.credit_example,
+        contact: input.contact,
+        disclaimer: input.disclaimer,
+        character_note: input.character_note,
     })
 }
 
-/// 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。
+/// 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。 `None` は外す。
 ///
 /// 受け取った時点で 100×100 の BMP にできるかを確かめる。 書き出しまで
 /// 黙っていると、選んだ画像が使えないことに最後の一歩で気づく。
 #[tauri::command(async)]
 pub fn set_package_icon(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> Result<()> {
-    if let Some(b) = &bytes {
-        koeru_package::icon::to_bmp(b).map_err(AppError::from_failure)?;
-    }
-    let mut s = lock(&state)?;
-    let mut d = s.package_settings()?;
-    d.icon = bytes;
-    s.set_package_settings(&d)
+    set_package_image(&state, ImageRole::Icon, bytes)
 }
 
-/// 立ち絵を入れ替える（`REQ-350GRR`）。
+/// 立ち絵を入れ替える（`REQ-350GRR`）。 `None` は外す。
 ///
-/// 受け取った時点で PNG へ揃える。 配布物に入る名前は `portrait.png` に
-/// 固定してあるので、JPEG をそのまま持つと中身と拡張子が食い違う。
-/// 読めない画像もここで断る——書き出しまで黙っていると、最後の一歩で気づく。
+/// 読めない画像はここで断る——書き出しまで黙っていると、最後の一歩で気づく。
 #[tauri::command(async)]
 pub fn set_package_portrait(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> Result<()> {
-    let converted = bytes
-        .as_deref()
-        .map(koeru_package::icon::to_portrait)
-        .transpose()
-        .map_err(AppError::from_failure)?;
-    let mut s = lock(&state)?;
-    let mut d = s.package_settings()?;
-    // 高さは絵そのものから決める（`REQ-350GRR`）。画面に欄を置いていないので、
-    // ここで入れないと `portrait_height: 0` のまま配られる。
-    d.portrait_height = converted
-        .as_ref()
-        .map_or(0, |p| i32::try_from(p.height).unwrap_or(i32::MAX));
-    d.portrait = converted.map(|p| p.png);
-    s.set_package_settings(&d)
+    set_package_image(&state, ImageRole::Portrait, bytes)
+}
+
+fn set_package_image(state: &AppState, role: ImageRole, bytes: Option<Vec<u8>>) -> Result<()> {
+    // 変換に時間がかかるので、状態の鍵を取る前に済ませる。
+    let image = bytes.map(|b| prepare_image(role, b)).transpose()?;
+    lock(state)?.set_package_image(role, image)
 }
 
 /// 音源アイコンの元画像を返す。選んでいなければ `None`。
@@ -2489,7 +2467,7 @@ pub fn package_state(state: State<'_, AppState>) -> Result<PackageStateView> {
                 alias: f.alias.clone(),
                 row_id: row_of(&f.file),
                 kind: f.problem.kind().to_owned(),
-                detail: finding_detail(&f.problem),
+                detail: crate::exports::finding_detail(&f.problem),
             })
             .collect(),
         unencodable: st
@@ -2518,18 +2496,6 @@ pub fn package_state(state: State<'_, AppState>) -> Result<PackageStateView> {
             })
             .collect(),
     })
-}
-
-/// 数値を伴う指摘だけ、値を文字列で添える。
-fn finding_detail(p: &koeru_package::validate::Problem) -> Option<String> {
-    use koeru_package::validate::Problem;
-    match p {
-        Problem::WrongSampleRate { found } => Some(format!("{found} Hz")),
-        Problem::FrqTooShort { frames, needed } => Some(format!("{frames} / {needed}")),
-        Problem::OtoValue { violation } => Some(violation.kind().to_owned()),
-        Problem::AliasShape { problem } => Some(problem.kind().to_owned()),
-        _ => None,
-    }
 }
 
 /// 配布物に入るファイルの一覧（`REQ-JM685Q` の同梱物）。
