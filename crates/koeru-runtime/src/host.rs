@@ -7,7 +7,7 @@
 //! メモリに置く（[`Scope`]）。 残すのは確定したものだけで、失敗と断りは送り直せば実行し直す。
 
 use std::any::Any;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use koeru_core::db::{OperationId, Revision};
 use koeru_failure::{Action, Class, Failure, Outcome};
@@ -132,7 +132,64 @@ struct Kept {
 /// 送り直しは黙って2回目として走る。
 #[derive(Default)]
 pub struct Receipts {
-    kept: Mutex<Vec<Kept>>,
+    state: Mutex<State>,
+    /// 走行中の意図が1つ終わった。
+    finished: Condvar,
+}
+
+#[derive(Default)]
+struct State {
+    kept: Vec<Kept>,
+    /// いま `apply` が走っている意図。
+    running: Vec<(Scope, OperationId)>,
+    /// 初めて見た順の貸与。 後ろほど新しい。
+    leases: Vec<ProjectLease>,
+    /// 走行中の同じ意図を待っている数。 試験が順を決めるのに使う。
+    #[cfg(test)]
+    waiting: usize,
+}
+
+impl State {
+    fn is_running(&self, scope: Scope, operation: &OperationId) -> bool {
+        self.running
+            .iter()
+            .any(|(s, o)| *s == scope && o == operation)
+    }
+
+    /// `current` より前の貸与の控えを捨てる。 後の貸与のものは残す。 長い意図は、開き直した
+    /// あとに終わることがある。
+    fn forget_before(&mut self, current: ProjectLease) {
+        let leases = &self.leases;
+        let order = |lease: ProjectLease| leases.iter().position(|l| *l == lease);
+        let from = order(current);
+        self.kept.retain(|k| match k.scope {
+            Scope::Lease(lease) => order(lease) >= from,
+            Scope::Library => true,
+        });
+    }
+}
+
+/// 走行中の印。 `apply` が失敗しても panic しても、落とすときに外して待つ側を起こす。
+struct Running<'a> {
+    receipts: &'a Receipts,
+    scope: Scope,
+    operation: &'a OperationId,
+}
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        // ここで panic すると巻き戻し中に落ちるので、毒されていても外す。
+        let mut state = self
+            .receipts
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        state
+            .running
+            .retain(|(s, o)| !(*s == self.scope && o == self.operation));
+        drop(state);
+        self.receipts.finished.notify_all();
+    }
 }
 
 impl std::fmt::Debug for Receipts {
@@ -145,7 +202,9 @@ impl std::fmt::Debug for Receipts {
 impl Receipts {
     /// 控えがあれば返し、無ければ `apply` を走らせて控える。
     ///
-    /// 走らせるあいだ控えの鍵を持つ。 同じ意図が重なって届いても、2度は走らない。
+    /// 同じ意図が重なって届いたら、後のものは先のものが終わるまで待つ。 先のものが確定して
+    /// いれば控えを返し、していなければ自分が走る。 違う意図は待たせない。 `apply` のあいだ
+    /// 控えの鍵は持たないので、数秒かかる意図がほかを止めない。
     ///
     /// # Errors
     ///
@@ -161,8 +220,24 @@ impl Receipts {
         R: PartialEq + Send + 'static,
         T: Clone + Send + 'static,
     {
-        let mut kept = self.kept.lock().map_err(|_| RuntimeError::Poisoned)?;
-        if let Some(found) = kept
+        let mut state = self.state.lock().map_err(|_| RuntimeError::Poisoned)?;
+        if let Scope::Lease(lease) = scope
+            && !state.leases.contains(&lease)
+        {
+            state.leases.push(lease);
+        }
+        if state.is_running(scope, operation) {
+            #[cfg(test)]
+            {
+                state.waiting += 1;
+            }
+            state = self
+                .finished
+                .wait_while(state, |s| s.is_running(scope, operation))
+                .map_err(|_| RuntimeError::Poisoned)?;
+        }
+        if let Some(found) = state
+            .kept
             .iter()
             .find(|k| k.scope == scope && &k.operation == operation)
         {
@@ -179,15 +254,21 @@ impl Receipts {
                 },
             });
         }
+        state.running.push((scope, operation.clone()));
+        drop(state);
+        // 印を外すのは控えたあと。 逆にすると、起きた側が控えを見つけられず、もう1度走る。
+        let _running = Running {
+            receipts: self,
+            scope,
+            operation,
+        };
         let applied = apply(&request)?;
         if applied.committed {
+            let mut state = self.state.lock().map_err(|_| RuntimeError::Poisoned)?;
             if let Scope::Lease(current) = scope {
-                kept.retain(|k| match k.scope {
-                    Scope::Lease(lease) => lease == current,
-                    Scope::Library => true,
-                });
+                state.forget_before(current);
             }
-            kept.push(Kept {
+            state.kept.push(Kept {
                 scope,
                 operation: operation.clone(),
                 request: Box::new(request),
@@ -206,6 +287,11 @@ impl Receipts {
 
 #[cfg(test)]
 mod tests {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
     use super::*;
 
     /// 走れば数を返して控える。
@@ -282,5 +368,124 @@ mod tests {
             run(&receipts, Scope::Library, &operation, 2),
             Answer::OperationIdReused { .. }
         ));
+    }
+
+    /// 順は channel で決める。 この上限は、直しが外れたときに止まらず落ちるためのもの。
+    const HANG: Duration = Duration::from_secs(10);
+
+    fn committed(n: u32) -> Result<Applied<u32>, HostFailure> {
+        Ok(Applied {
+            value: n,
+            revision: n.to_string(),
+            committed: true,
+        })
+    }
+
+    #[test]
+    fn 走っている意図は_違う意図を待たせない() {
+        let receipts = Receipts::default();
+        let (entered, first_entered) = mpsc::channel();
+        let (finished, second_finished) = mpsc::channel();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                // 受け口は共有できないので、この側へ移す。
+                let second_finished = second_finished;
+                receipts.run(Scope::Library, &OperationId::generate(), 1_u32, |&n| {
+                    entered.send(()).expect("送れること");
+                    second_finished
+                        .recv_timeout(HANG)
+                        .expect("2つ目が、1つ目の途中で終わること");
+                    committed(n)
+                })
+            });
+            first_entered.recv().expect("受けられること");
+            run(&receipts, Scope::Library, &OperationId::generate(), 2);
+            finished.send(()).expect("送れること");
+        });
+    }
+
+    #[test]
+    fn 同じ意図が重なっても_走るのは1回で_後のものは控えを受ける() {
+        let receipts = Receipts::default();
+        let operation = OperationId::generate();
+        let applies = AtomicUsize::new(0);
+        let (entered, first_entered) = mpsc::channel();
+        let (release, released) = mpsc::channel();
+        let second = std::thread::scope(|s| {
+            s.spawn(|| {
+                let released = released;
+                receipts.run(Scope::Library, &operation, 1_u32, |&n| {
+                    applies.fetch_add(1, Ordering::SeqCst);
+                    entered.send(()).expect("送れること");
+                    released.recv_timeout(HANG).expect("放されること");
+                    committed(n)
+                })
+            });
+            first_entered.recv().expect("受けられること");
+            let second = s.spawn(|| {
+                receipts.run(Scope::Library, &operation, 1_u32, |&n| {
+                    applies.fetch_add(1, Ordering::SeqCst);
+                    committed(n)
+                })
+            });
+            // 2つ目が待ちに入るか、走ってしまうまで。
+            let until = Instant::now() + HANG;
+            while receipts.state.lock().expect("毒されていないこと").waiting == 0
+                && applies.load(Ordering::SeqCst) < 2
+                && Instant::now() < until
+            {
+                std::thread::yield_now();
+            }
+            release.send(()).expect("送れること");
+            second.join().expect("終わること")
+        });
+        assert_eq!(applies.load(Ordering::SeqCst), 1);
+        assert!(replayed(&second.expect("走ること")));
+    }
+
+    #[test]
+    fn 走りが_panic_しても_ほかの意図と送り直しは走る() {
+        let receipts = Receipts::default();
+        let operation = OperationId::generate();
+        let panicked = catch_unwind(AssertUnwindSafe(|| {
+            receipts.run(
+                Scope::Library,
+                &operation,
+                1_u32,
+                |_| -> Result<Applied<u32>, HostFailure> { panic!("試験が起こす panic") },
+            )
+        }));
+        assert!(panicked.is_err());
+        // 印が残っていると、次の送り直しは返ってこない。
+        assert!(
+            receipts
+                .state
+                .lock()
+                .expect("毒されていないこと")
+                .running
+                .is_empty()
+        );
+        assert!(!replayed(&run(
+            &receipts,
+            Scope::Library,
+            &OperationId::generate(),
+            2
+        )));
+        assert!(!replayed(&run(&receipts, Scope::Library, &operation, 1)));
+    }
+
+    #[test]
+    fn 開き直したあとに終わった古い貸与の意図は_新しい貸与の控えを捨てない() {
+        let receipts = Receipts::default();
+        let old = Scope::Lease(ProjectLease::generate());
+        let new = Scope::Lease(ProjectLease::generate());
+        let in_new = OperationId::generate();
+        receipts
+            .run(old, &OperationId::generate(), 1_u32, |&n| {
+                run(&receipts, new, &in_new, 2);
+                committed(n)
+            })
+            .expect("走ること");
+        assert!(replayed(&run(&receipts, new, &in_new, 2)));
     }
 }
