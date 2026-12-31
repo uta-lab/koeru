@@ -1932,11 +1932,20 @@ fn check_portfolio_は試験の_target_と登録を突き合わせる() {
             suite("SUITE-fix-002", "cargo", "extra", ALL, "min_cases = 1"),
         ]),
     );
+    // target と登録は合っていても、記録に写していない登録は落ちる。
+    let untargeted = "  何を確かめるかを空にした登録 0 件（理由は各記録の untargeted_reason）";
+    let unported = |n: usize, ids: &str| {
+        format!(
+            "  NG meta/suites/ にだけある登録 {n} 件。`meta/verification/probes/` に写す: {ids}"
+        )
+    };
     fx.run(&["check-portfolio"]).expect(
-        0,
+        1,
         &[
             "  suite 2 件 / cargo の試験 target 2 個",
-            "check-portfolio: ok",
+            untargeted,
+            &unported(2, "SUITE-fix-001, SUITE-fix-002"),
+            "check-portfolio: 1 件",
         ],
         &[],
     );
@@ -1962,13 +1971,18 @@ fn check_portfolio_は試験の_target_と登録を突き合わせる() {
         1,
         &[
             "  suite 4 件 / cargo の試験 target 2 個",
+            untargeted,
             "  NG <root>/meta/suites/cargo.toml: [[suite]] の 4 件目に `min_cases` が無い",
             "  NG SUITE-fix-002: platforms の `plan9` を知らない",
             "  NG <root>/meta/suites/cargo.toml: SUITE-fix-005: `min_cases` が無い、または負",
             "  NG fx の lib を複数の suite が名乗っている: SUITE-fix-001, SUITE-fix-002",
             "  NG fx の extra がどの suite にも登録されていない。`meta/verification/probes/` に足す",
             "  NG SUITE-fix-003: fx の ghost という target は無い",
-            "check-portfolio: 6 件",
+            &unported(
+                4,
+                "SUITE-fix-001, SUITE-fix-002, SUITE-fix-003, SUITE-fix-004",
+            ),
+            "check-portfolio: 7 件",
         ],
         &[],
     );

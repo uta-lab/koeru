@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-7T0KG9'
+title = '一貫した読みセッションと単一の書き手を、本物のプロジェクトと SQLite（WAL）で確かめる'
+targets = ['HYP-C3RY2R', 'HYP-2QHBJQ', 'HYP-B1EQYF']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'read_session'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 11

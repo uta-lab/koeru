@@ -1,0 +1,19 @@
+schema = 'probe'
+id = 'PROBE-VPB7V9'
+title = '再生のコールバックが進む（実機）'
+targets = ['REQ-XY15X1']
+limitations = '''
+`REQ-XY15X1` のうち、鳴らしながら継ぎ足した分も最後まで鳴ることだけ。
+合成が2秒先行することと、先行を保てないときに開始を遅らせることは見ない。
+出力の切り替えと喪失（`REQ-AP7V9X`）は見ない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-audio'
+target = 'play_a_tone'
+platforms = ['macos']
+backends = ['native']
+min_cases = 0
+manual = 2

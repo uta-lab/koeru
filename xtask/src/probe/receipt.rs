@@ -42,38 +42,31 @@ pub(crate) struct Registrations {
     untargeted: Vec<String>,
     /// `meta/suites/` にだけある登録。
     unported: Vec<String>,
-    /// 記録に Probe が1件でもある。
-    has_probes: bool,
 }
 
 impl Registrations {
-    /// 検査に通っていても、人に見せること。
-    fn notes(&self) -> Vec<String> {
-        // `meta/suites/` しか無い間は、写し漏れも、空を許した登録も無い。
-        if !self.has_probes {
-            return Vec::new();
+    /// 何を確かめるかを空にした登録。 検査に通っていても、人に見せる。
+    fn untargeted_note(&self) -> String {
+        let head = format!(
+            "何を確かめるかを空にした登録 {} 件（理由は各記録の untargeted_reason）",
+            self.untargeted.len()
+        );
+        if self.untargeted.is_empty() {
+            head
+        } else {
+            format!("{head}: {}", self.untargeted.join(", "))
         }
-        let listed = |head: String, names: &[String]| {
-            if names.is_empty() {
-                head
-            } else {
-                format!("{head}: {}", names.join(", "))
-            }
-        };
-        let mut out = vec![listed(
-            format!(
-                "何を確かめるかを空にした登録 {} 件（理由は各記録の untargeted_reason）",
-                self.untargeted.len()
-            ),
-            &self.untargeted,
-        )];
+    }
+
+    /// `meta/suites/` を消すまでの一時の規則。 写さずに消すと、その試験は登録ごと消える。
+    fn check_ported(&self, rep: &mut Report) {
         if !self.unported.is_empty() {
-            out.push(listed(
-                format!("meta/suites/ にだけある登録 {} 件", self.unported.len()),
-                &self.unported,
+            rep.error(format!(
+                "meta/suites/ にだけある登録 {} 件。`{REGISTRY_DIR}` に写す: {}",
+                self.unported.len(),
+                self.unported.join(", ")
             ));
         }
-        out
     }
 }
 
@@ -94,7 +87,6 @@ pub(crate) fn registrations(entries: &[Entry], rep: &mut Report) -> Registration
     }
     let mut out = Registrations::default();
     for e in with_schema(entries, "probe") {
-        out.has_probes = true;
         let definition = match ProbeDefinition::from_probe(&e.table) {
             Ok(d) => d,
             Err(msg) => {
@@ -326,9 +318,8 @@ pub(crate) fn check_portfolio(root: &Path, entries: &[Entry], mut rep: Report) -
         suites.len(),
         targets.iter().filter(|(_, t)| t != DOCTEST_TARGET).count()
     ));
-    for note in registered_tests.notes() {
-        rep.note(note);
-    }
+    rep.note(registered_tests.untargeted_note());
+    registered_tests.check_ported(&mut rep);
     rep.finish("check-portfolio")
 }
 
@@ -1168,8 +1159,8 @@ mod registration_tests {
         )]);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(
-            out.notes(),
-            ["何を確かめるかを空にした登録 1 件（理由は各記録の untargeted_reason）: fx の lib"]
+            out.untargeted_note(),
+            "何を確かめるかを空にした登録 1 件（理由は各記録の untargeted_reason）: fx の lib"
         );
 
         for reason in ["", "untargeted_reason = ''", "untargeted_reason = ' '"] {
@@ -1217,12 +1208,10 @@ mod registration_tests {
         let ids: Vec<&str> = out.definitions.iter().map(|d| d.id.as_str()).collect();
         assert_eq!(ids, ["PROBE-P00001", "SUITE-fix-001"]);
         assert_eq!(
-            out.notes(),
-            [
-                "何を確かめるかを空にした登録 0 件（理由は各記録の untargeted_reason）",
-                "meta/suites/ にだけある登録 1 件: SUITE-fix-001",
-            ]
+            out.untargeted_note(),
+            "何を確かめるかを空にした登録 0 件（理由は各記録の untargeted_reason）"
         );
+        assert_eq!(out.unported, ["SUITE-fix-001"]);
 
         let changed = CONTRACT
             .replace("min_cases = 2", "min_cases = 3")

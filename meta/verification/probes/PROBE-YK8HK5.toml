@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-YK8HK5'
+title = 'xtask の各コマンドの振る舞い（fixture のリポジトリに対する出力と終了コード）'
+targets = ['HYP-K242E6']
+limitations = '''
+当たるのは `test-receipt` と `check-portfolio` の分だけ。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'xtask'
+target = 'commands'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 46

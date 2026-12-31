@@ -1,0 +1,23 @@
+schema = 'probe'
+id = 'PROBE-G9R0B8'
+title = 'koeru-core の unit 試験'
+targets = [
+  'REQ-KBGD0X',
+  'REQ-TZ67WK',
+  'REQ-H70YXC',
+  'REQ-GVDXQ6',
+  'REQ-6P2SDA',
+  'REQ-D53Q35',
+]
+limitations = '''
+crate の単体試験をまとめて走らせる登録なので、`targets` は主なものだけ。
+`REQ-H70YXC` のうち、無効にしたテイクの扱いと、欠落の数と位置の保存だけ。 欠落の検出は見ない。
+`REQ-D53Q35` のうち、スナップショットの中身と、取り損ねたときの扱いだけ。 どの操作の直前に取るかは見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-core'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 164

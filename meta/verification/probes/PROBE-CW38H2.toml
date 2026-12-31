@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-CW38H2'
+title = '周波数表を素材の切り出しと格子に合わせて渡す'
+targets = ['REQ-BP2GAA']
+limitations = '''
+`REQ-BP2GAA` のうち、周波数表を渡しても、出力が指定した音高で有声のまま鳴ることだけ。
+表は試験が組む。 `.frq` の生成と形式（`REQ-BZ2WHV`）は見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-synth'
+target = 'frequency_table_grid'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 2

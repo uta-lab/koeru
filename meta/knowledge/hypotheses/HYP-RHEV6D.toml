@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-RHEV6D'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+SDL が GraphQL として正しくないか規則に反するとき、または見本の operation か能力の表が
+SDL に合わないとき、検査が落ちる。
+'''
+scope = '''
+`DEC-NWRM7M` と `DEC-4X2A9Q`。 正本の SDL と、`meta/specs/application/` の見本と表。
+
+GraphQL の実装と、画面が使う operation は含めない。 それは `HYP-M2QB4Y` が言う。
+
+外れると、契約の誤りが、画面とアプリをつなぐときまで見つからない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

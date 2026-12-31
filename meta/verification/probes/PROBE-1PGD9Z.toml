@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-1PGD9Z'
+title = '取り込んだ oto.ini を1バイトも変えずに書き戻し、編集した行だけを変える'
+targets = ['REQ-HAKV06', 'REQ-HE7ZJ4', 'REQ-E87SAD']
+limitations = '''
+`REQ-HE7ZJ4` のうち、`#Charset:` の行と BOM を保つことと、指定した符号化で読めなければ取り込まないことだけ。
+文字コードの推定、本人による上書き、書き出す前の警告は見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-formats'
+target = 'oto_ini_lossless'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 13

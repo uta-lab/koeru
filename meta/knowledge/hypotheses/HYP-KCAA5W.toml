@@ -1,0 +1,14 @@
+schema = 'design-hypothesis'
+id = 'HYP-KCAA5W'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+失敗は分類・code・確定の状態で区別でき、予期できる結果は失敗にせず値で返る。
+'''
+scope = '''
+`DEC-F4THVT`。 エンジンから画面の口まで、層をまたいで畳んでも分類が残る。
+
+外れると、保存できているテイクを「失敗した」と見せるか、やり直せば直るものを直らないと見せる。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

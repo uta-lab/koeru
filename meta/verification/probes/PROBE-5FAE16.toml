@@ -1,0 +1,13 @@
+schema = 'probe'
+id = 'PROBE-5FAE16'
+title = 'project の開閉で貸与が切り替わり、project の写しが持ち越されない'
+targets = ['HYP-C3RY2R']
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'project_lifecycle'
+platforms = ['macos']
+backends = ['native']
+min_cases = 9

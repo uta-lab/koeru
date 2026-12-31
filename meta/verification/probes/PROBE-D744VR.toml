@@ -1,0 +1,12 @@
+schema = 'probe'
+id = 'PROBE-D744VR'
+title = 'アプリの起動口。試験を持たない'
+targets = []
+untargeted_reason = '起動口の binary。 試験を持たない。'
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'bin:koeru-app'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 0

@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-X85QCE'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+規則・形式・エンジンの crate の Rust の本体と直接の依存は、DB・上の層・ほかのエンジンを引かず、
+標準ライブラリのファイルと時計の口を呼ばない。
+'''
+scope = '''
+`DEC-PN82FW` が引いた境界のうち、`koeru-model`、`koeru-formats`、`koeru-align`、`koeru-synth`、`koeru-package`。
+
+外れると、同じ入力から同じ結果が出なくなり、実機や台帳が無いと規則を試せなくなる。
+
+試験が見るのは Rust の本体と直接の依存まで。 C++ は走査しない。 Kaldi をつなぐ C++ はモデルのファイルを読む。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

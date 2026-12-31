@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-WKPR22'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+リングの端点は、書く側と読む側に1つずつしか持てない。
+'''
+scope = '''
+`DEC-4D16GJ` のリング。 端点は複製できず、共有した参照からは読み書きできない。 型で防ぐ。
+
+外れると、2か所から書いた音が混ざるか、同じ音を2度読む。 どちらも録れた音を聴くまで気づけない。
+
+試験は「組めないこと」を見る。 エラーの番号は照合しないので、別の理由で組めなくなっても通る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

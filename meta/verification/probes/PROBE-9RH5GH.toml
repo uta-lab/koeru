@@ -1,0 +1,24 @@
+schema = 'probe'
+id = 'PROBE-9RH5GH'
+title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation）'
+targets = [
+  'REQ-3QBQDJ',
+  'REQ-5FHFXS',
+  'REQ-HY9FJS',
+  'HYP-PHPA43',
+  'HYP-MN0EP7',
+  'HYP-KCAA5W',
+  'HYP-2QHBJQ',
+  'HYP-C3RY2R',
+]
+limitations = '''
+`REQ-3QBQDJ` と `REQ-5FHFXS` のうち、既定がオフで、2つの同意を別々に選べることだけ。
+送る経路と、送る内容の提示は見ない。 `REQ-HY9FJS` のうち、バンクの外の曲も一覧に出ることだけ。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'execute'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 15

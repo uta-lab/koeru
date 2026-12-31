@@ -1,0 +1,33 @@
+schema = 'probe'
+id = 'PROBE-DW3EP6'
+title = '書き出しの縦切り（ZIP / UAR、読み戻し、台帳）'
+targets = [
+  'REQ-D0H2D5',
+  'REQ-1CK36H',
+  'REQ-P17Y7Y',
+  'REQ-SCB5W6',
+  'REQ-ZR7EKJ',
+  'REQ-DVG4ZR',
+  'REQ-ZPR57G',
+  'REQ-J4D5M9',
+  'REQ-VN9RZ3',
+  'REQ-X1F7AX',
+  'REQ-F0PM6D',
+]
+limitations = '''
+`REQ-P17Y7Y` のうち、知らない書き出し方を断ることと、CP932 で書けない名前が UTF-8 なら通ることだけ。
+`REQ-SCB5W6` のうち、使えない配布名を保存で止めることと、ZIP の中の名前が ASCII であることだけ。
+`REQ-ZPR57G` のうち、読み戻しに通った書き出しが残ることだけ。 食い違えば落ちることは `PROBE-A1E856` と `PROBE-4MSWFZ` が見る。
+`REQ-F0PM6D` のうち、まだ書き出していなければ数を出さないことと、書き出した直後が 0 であることだけ。
+採用を変えたあとの数え方と、配布物に入れた枠での絞り込みは見ない。
+書き出し前の検査（`REQ-PE3VX3`）が止める違反は作らない。 `PROBE-A1E856` が見る。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'export_package'
+platforms = ['macos']
+backends = ['native']
+min_cases = 16
