@@ -13,7 +13,7 @@
     "@hajimism/dek": "0.8.1",
     "@tsconfig/strictest": "2.0.9",
     "playwright": "1.65.2",
-    "tsrs": "7.1.0",
-    "typescript": "7.0.2"
+    "tsrs": "7.1.1",
+    "typescript": "7.1.2"
   }
 }
