@@ -8,12 +8,12 @@ use fsl_testgen_rust::drive::{Cause, Exclusion};
 use super::RecordingInput;
 use crate::procedure::{Procedure, Side};
 
-/// TODO: 直す Issue の番号に置き換える。 まだ立てていない。
-const ISSUE: u32 = 0;
+/// 仕様と実装のずれを直す Issue。
+const DRIFT: Cause = Cause::Drift { issue: 618 };
 
 pub const EXCLUSIONS: &[Exclusion] = &[Exclusion {
     id: "REPEATED_GUIDE_LEAK_CHECK",
-    cause: Cause::Drift { issue: ISSUE },
+    cause: DRIFT,
     reason: "Session::check_guide_leak は、確認済みでも断らない。 状態は変えずに受理する",
     covers: |c| {
         let s = c.state();
