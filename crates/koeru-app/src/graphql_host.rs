@@ -46,11 +46,14 @@ fn revision_of(studio: &mut Studio) -> Result<Revision, HostFailure> {
     studio.ledger_revision().map_err(failure)
 }
 
-/// 版を読んでから `run` を回し、台帳の版が進んだかどうかで、書いたかを言う。
-pub(crate) fn applied<T>(
+/// `run` を回し、受け入れて、台帳の版も進んだときに、書いたと言う。
+///
+/// 版だけでは決めない。 `Studio` のロックの外にも台帳の書き手はいて、同時に版を進めると、
+/// 断ったものまで確定として控えてしまう。
+pub(crate) fn applied<T, D>(
     studio: &mut Studio,
-    run: impl FnOnce(&mut Studio) -> crate::error::Result<T>,
-) -> Result<Applied<T>, HostFailure> {
+    run: impl FnOnce(&mut Studio) -> crate::error::Result<Result<T, D>>,
+) -> Result<Applied<Result<T, D>>, HostFailure> {
     let before = revision_of(studio)?;
     let value = run(studio).map_err(|e| {
         // 台帳へ書いたあとで落ちることがある。 版が進んでいれば、確定している。
@@ -62,18 +65,18 @@ pub(crate) fn applied<T>(
     })?;
     let revision = revision_of(studio)?;
     Ok(Applied {
+        committed: value.is_ok() && revision != before,
         value,
         revision: revision.as_i64().to_string(),
-        committed: revision != before,
     })
 }
 
 /// 画面が読んだ版のままなら `run` を回す。
-pub(crate) fn based<T>(
+pub(crate) fn based<T, D>(
     studio: &mut Studio,
     base: &str,
-    run: impl FnOnce(&mut Studio) -> crate::error::Result<T>,
-) -> Result<Applied<Based<T>>, HostFailure> {
+    run: impl FnOnce(&mut Studio) -> crate::error::Result<Result<T, D>>,
+) -> Result<Applied<Based<Result<T, D>>>, HostFailure> {
     let now = revision_of(studio)?;
     if base != now.as_i64().to_string() {
         return Ok(Applied {
@@ -114,4 +117,37 @@ pub(crate) fn in_project<R: Runtime, T>(
         return Err(koeru_runtime::RuntimeError::LeaseExpired.into());
     }
     run(&mut studio)
+}
+
+// `Studio::open` は MFA のモデルを読むので、書いていない OS では開けない。
+#[cfg(all(test, target_os = "macos", not(koeru_force_unsupported_backend)))]
+mod tests {
+    use koeru_runtime::subbank::AddSubbank;
+
+    use super::*;
+
+    #[test]
+    fn 断ったものは_台帳の版が進んでいても確定に数えない() {
+        let root = std::env::temp_dir().join(format!("koeru-graphql-host-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut studio = Studio::open(root.clone()).expect("ライブラリを開ける");
+        let id = studio.create_project("音源").expect("作れる");
+        studio.open_project(id).expect("開ける");
+        let mut add = |tone: i32, answer: Result<(), ()>| {
+            applied(&mut studio, |s| {
+                let added = s.add_subbank(&AddSubbank {
+                    voice_color: Some("強"),
+                    preset: "single",
+                    tone,
+                    after: None,
+                })?;
+                assert!(added.is_ok(), "{added:?}");
+                Ok(answer)
+            })
+            .expect("台帳を書ける")
+        };
+        assert!(add(60, Ok(())).committed);
+        assert!(!add(62, Err(())).committed);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
