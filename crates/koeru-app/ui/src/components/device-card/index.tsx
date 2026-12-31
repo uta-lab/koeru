@@ -5,7 +5,7 @@ import { Card } from "~/components/card";
 import { LiveWaveform } from "~/components/live-waveform";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/select";
 import { api, errorMessage, micModeLabel } from "~/lib/ipc";
-import { PROBE_MS } from "~/lib/levels";
+import { hasInput, PROBE_MS } from "~/lib/levels";
 import { devicesQuery } from "~/lib/queries";
 
 type DeviceCardProps = {
@@ -14,8 +14,8 @@ type DeviceCardProps = {
   onDeviceChange: (id: string) => void;
   /** ストリームが開いているか。選ばれているだけでは、まだ音は流れていない。 */
   armed: boolean;
-  /** ストリームが開いた。開くのが要る操作を、ここで押せるようにする。 */
-  onArmed: () => void;
+  /** ストリームが開いた・開けなかった。開くのが要る操作を押せるかは、これで決める。 */
+  onArmedChange: (armed: boolean) => void;
   onStatus: (message: string) => void;
 };
 
@@ -36,7 +36,7 @@ export const DeviceCard = ({
   deviceId,
   armed,
   onDeviceChange,
-  onArmed,
+  onArmedChange,
   onStatus,
 }: DeviceCardProps) => {
   const { data: devices } = useSuspenseQuery(devicesQuery());
@@ -61,9 +61,11 @@ export const DeviceCard = ({
     onMutate: () => onStatus("入力を確かめています"),
     // 届いているかを一度だけ言う。以後の値は波形とメーターが持つ（`REQ-H6C037`）。
     onSuccess: ({ peak }) => {
-      onArmed();
-      onStatus(peak > 0.000_001 ? "音が届いています" : "音が届いていません");
+      onArmedChange(hasInput(peak));
+      onStatus(hasInput(peak) ? "音が届いています" : "音が届いていません");
     },
+    // 前のマイクのストリームは、開き直す前に閉じている。
+    onError: () => onArmedChange(false),
   });
 
   const micMode = arm.data?.mode ?? null;

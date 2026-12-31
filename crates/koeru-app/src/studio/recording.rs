@@ -31,7 +31,6 @@ impl Studio {
     /// 残量が読めないことを止めるものではない）。
     #[tracing::instrument(skip(self))]
     pub fn estimate_space(&mut self) -> Result<SpaceEstimate> {
-        self.capture().ok_or_else(no_stream)?;
         let rate = MASTER_RATE_HZ;
         let root = self.opened()?.dir().root().to_path_buf();
         let remaining = self.writer()?.remaining_rows()?;
