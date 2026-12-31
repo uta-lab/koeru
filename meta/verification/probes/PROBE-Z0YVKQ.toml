@@ -1,0 +1,24 @@
+schema = 'probe'
+id = 'PROBE-Z0YVKQ'
+title = '方式の違う枠が並ぶ音源の被覆・試唱・書き出し、枠を1つだけ持つ音源の書き出しが変わらないこと'
+targets = [
+  'REQ-D0H2D5',
+  'REQ-NG55S8',
+  'REQ-MH6FCN',
+  'REQ-M5YW6F',
+  'REQ-TWR4K4',
+  'REQ-AQPB3Q',
+]
+limitations = '''
+`prefix.map` は名前があることだけを見て、`character.yaml` は開かない。 割り当ての中身
+（`REQ-49912V`、`REQ-Z3XAW6`）は `PROBE-A1E856` が見る。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'mixed_methods'
+platforms = ['macos']
+backends = ['native']
+min_cases = 7

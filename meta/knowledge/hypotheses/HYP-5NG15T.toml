@@ -1,0 +1,14 @@
+schema = 'design-hypothesis'
+id = 'HYP-5NG15T'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+解析が取り消し・期限切れ・失効で終わっても、確定したテイクは残り、確定済みとして返る。
+'''
+scope = '''
+`DEC-BB77KC`。 失効は、解析の途中で別の project へ移ったとき。
+
+外れると、録れているのに「録れなかった」と見せ、同じ行をもう一度歌わせる。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-3H74MG'
+title = '試唱の全経路がオフラインで動く、トレースの欄が許可リストに収まる'
+targets = ['REQ-Q7K7RG', 'REQ-2EM14Y', 'REQ-3WGS3C', 'REQ-J62SV0']
+limitations = '''
+`REQ-2EM14Y` のうち、外へ出る経路がコードに無いことと、同梱物だけで動くことだけ。
+ネットワークを無効にした状態では動かしていない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'offline'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 9

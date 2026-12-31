@@ -1,0 +1,18 @@
+schema = 'probe'
+id = 'PROBE-2Z5Z13'
+title = '回り込みの検査（実機）'
+targets = ['REQ-6BHMK8', 'INV-05B33B']
+limitations = '''
+`REQ-6BHMK8` のうち、回り込みを測ってから音高提示を鳴らすかを決めることだけ。
+出力の種別は画面に出すだけで比べない。 種別が分からないときに本人へ聞くことと、答えの保存は見ない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'guide_leak'
+platforms = ['macos']
+backends = ['native']
+min_cases = 2
+manual = 1

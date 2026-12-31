@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-D066S5'
+title = '波形の目盛りが実時間どおりに進む'
+targets = ['REQ-H6C037']
+limitations = '''
+`REQ-H6C037` のうち、入力の波形が実時間どおりに進むことだけ。
+確定したテイクの波形と、録れた音の再生は見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'live_envelope'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 5

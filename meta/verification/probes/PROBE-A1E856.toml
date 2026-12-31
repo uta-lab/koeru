@@ -1,0 +1,23 @@
+schema = 'probe'
+id = 'PROBE-A1E856'
+title = 'koeru-package の unit 試験（木・検証・ZIP・アイコン）'
+targets = [
+  'REQ-PE3VX3',
+  'REQ-1CK36H',
+  'REQ-XNYX3G',
+  'REQ-ZB6SK4',
+  'REQ-5RFCZX',
+  'REQ-ZPR57G',
+  'REQ-49912V',
+  'REQ-Z3XAW6',
+]
+limitations = '''
+crate の単体試験をまとめて走らせる登録なので、`targets` は主なものだけ。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-package'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 73

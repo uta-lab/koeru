@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-1T7GE6'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+画面が使う生成物と Rust の型が黙ってずれない。
+'''
+scope = '''
+tauri-specta が作る `bindings.gen.ts`。 GraphQL へ移すまでの間だけのもの（`DEC-NWRM7M`）。
+tauri-specta を外すときに、この仮説と試験を一緒に消す。
+
+外れると、画面が古い形の値を読み、組み立ては通るのに実行中に壊れる。 Windows では確かめていない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

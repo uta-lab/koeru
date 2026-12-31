@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-7XM6G5'
+title = 'touched が base...HEAD の新しい側を HEAD の版の本文で引く（行番号のずれの退行試験）'
+targets = ['HYP-41MXF4']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'xtask'
+target = 'repo_view'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 1

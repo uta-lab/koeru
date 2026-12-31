@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-H4RW0T'
+title = '自動原音設定の実行時の境界（Python・外部プロセス・実行時の取得が無い）'
+targets = ['REQ-VX9NCN', 'REQ-BD6SHY']
+limitations = '''
+依存の一覧とソースの文字列を探すことと、同梱のファイルがあることだけ。
+推定は走らせず、追加の取得なしに動くことは確かめていない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-align'
+target = 'runtime_boundary'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 5

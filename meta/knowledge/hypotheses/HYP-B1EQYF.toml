@@ -1,0 +1,14 @@
+schema = 'design-hypothesis'
+id = 'HYP-B1EQYF'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+台帳から導く投影は、同じ版の台帳の事実と一致する。
+'''
+scope = '''
+`DEC-J1GMM7` の、確認の列と素材の投影。
+
+外れると、確認し終えた行がもう一度出てくるか、確かめていない行が済みと数えられる。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

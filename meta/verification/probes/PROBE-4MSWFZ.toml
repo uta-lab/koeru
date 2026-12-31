@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-4MSWFZ'
+title = 'koeru-formats の unit 試験（文字符号化、oto.ini、周波数表）'
+targets = ['REQ-26D5TW', 'REQ-6H4HS6', 'REQ-BSEF8W', 'REQ-BZ2WHV']
+limitations = '''
+crate の単体試験をまとめて走らせる登録なので、`targets` は主なものだけ。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-formats'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 40

@@ -1,0 +1,13 @@
+schema = 'probe'
+id = 'PROBE-WK88ET'
+title = 'UST / USTX を取り込んで録音リストを組む'
+targets = ['REQ-HY9FJS', 'REQ-3C7JZY']
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'import_song'
+platforms = ['macos']
+backends = ['native']
+min_cases = 10
