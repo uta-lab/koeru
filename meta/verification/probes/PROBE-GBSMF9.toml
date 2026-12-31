@@ -1,0 +1,17 @@
+schema = 'probe'
+id = 'PROBE-GBSMF9'
+title = '実音声で発声の位置がパワーと合う（実機・実音声）'
+targets = ['HYP-C936CE']
+limitations = '''
+境界の精度は測らない（`DEC-H54VHF`）。 指した音声1本だけを見る。
+'''
+method = 'real-audio-measurement'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-align'
+target = 'alignment_on_real_audio'
+platforms = ['macos']
+backends = ['native']
+min_cases = 0
+manual = 1

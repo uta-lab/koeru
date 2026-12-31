@@ -1,0 +1,22 @@
+schema = 'probe'
+id = 'PROBE-BKM1R8'
+title = 'koeru-model の unit 試験'
+targets = [
+  'REQ-AQPB3Q',
+  'REQ-F508AH',
+  'REQ-65MQPB',
+  'REQ-111XHB',
+  'REQ-5TQH1Z',
+  'REQ-2THZ3S',
+  'REQ-XED0WY',
+]
+limitations = '''
+crate の単体試験をまとめて走らせる登録なので、`targets` は主なものだけ。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-model'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 338

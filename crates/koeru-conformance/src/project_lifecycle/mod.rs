@@ -67,12 +67,18 @@ use koeru_model::tone;
 use koeru_runtime::{ProjectRuntime, WriterGuard};
 use serde_json::{Value, json};
 
-use exclusions::{Call, Procedure};
+use crate::Conformance;
 
-/// この仕様の場所。 リポジトリの根からの相対。
-pub const SPEC_PATH: &str = "meta/specs/requirements/project-lifecycle.fsl";
-/// 除いた場面の記録の場所。 リポジトリの根からの相対。
-pub const EXCLUDED_PATH: &str = "crates/koeru-conformance/src/project_lifecycle/excluded.txt";
+pub const CONFORMANCE: Conformance = Conformance {
+    name: "project-lifecycle",
+    spec: &spec::SPEC,
+    spec_path: "meta/specs/requirements/project-lifecycle.fsl",
+    excluded_path: "crates/koeru-conformance/src/project_lifecycle/excluded.txt",
+    depth: 4,
+    exclusions: exclusions::EXCLUSIONS,
+    procedures: exclusions::PROCEDURES,
+    serve,
+};
 
 /// 項目ごとの収録音階（MIDI）。 並びが仕様の `ListItem` の番号。
 const TONES: [i32; 2] = [60, 62];
@@ -93,62 +99,14 @@ const REFUSED: Outcome = Outcome::Rejected(Some(Rejection::RequiresFailed));
 
 type Result<T> = std::result::Result<T, AdapterError>;
 
-/// 仕様の公開 action。
-pub fn actions() -> impl Iterator<Item = &'static str> {
-    spec::SPEC.actions.iter().map(|a| a.name)
-}
-
-/// `fslc drive` の相手方として応答する。 `work` の下に作業場所を作り、終わったら消す。
-///
-/// # Errors
-///
-/// 入出力に失敗したとき。
-pub fn serve(work: &Path, input: impl BufRead, output: impl Write) -> io::Result<()> {
+/// `work` の下に作業場所を作り、終わったら消す。
+fn serve(work: &Path, input: &mut dyn BufRead, output: &mut dyn Write) -> io::Result<()> {
     let template = Arc::new(Template::create(work).map_err(io::Error::other)?);
     let connect = || ProjectLifecycle {
         template: Some(Arc::clone(&template)),
         ..ProjectLifecycle::new(work)
     };
     wire::serve(&spec::SPEC, connect, input, output)
-}
-
-/// [`Procedure`] を実装で走らせた結果。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Ran {
-    /// 最後の手の直前の状態。
-    pub before: Object,
-    /// 最後の手を受理したか。
-    pub accepted: bool,
-}
-
-/// 手順を実装で走らせる。
-///
-/// # Errors
-///
-/// 答えが出なかったとき、最後の手より前で断られたとき。
-pub fn run_procedure(work: &Path, procedure: &Procedure) -> Result<Ran> {
-    let mut adapter = ProjectLifecycle::new(work).leaving_part_file(procedure.leaves_part_file);
-    adapter.reset()?;
-    for call in procedure.setup {
-        if adapter.step(call.0, &params_of(call))? != Outcome::Accepted {
-            return Err(AdapterError::caused("手順の途中で断られた", call));
-        }
-    }
-    let before = adapter.observe()?;
-    let last = adapter.step(procedure.last.0, &params_of(&procedure.last))?;
-    Ok(Ran {
-        before,
-        accepted: last == Outcome::Accepted,
-    })
-}
-
-/// [`Call`] の引数を、仕様の形で書く。
-#[must_use]
-pub fn params_of(call: &Call) -> Object {
-    call.1
-        .map(|i| ("i".to_owned(), i.into()))
-        .into_iter()
-        .collect()
 }
 
 /// 落ちたときに、書いていたファイルがどこまで進んでいたか。
@@ -185,10 +143,9 @@ impl ProjectLifecycle {
         }
     }
 
-    /// 進行中のテイクを失う落ち方で、書きかけのファイルを残す
-    /// （[`exclusions::Procedure::leaves_part_file`]）。
-    const fn leaving_part_file(mut self, leaves: bool) -> Self {
-        self.leaves_part_file = leaves;
+    /// 進行中のテイクを失う落ち方で、書きかけのファイルを残す。
+    const fn leaving_part_file(mut self) -> Self {
+        self.leaves_part_file = true;
         self
     }
 

@@ -258,7 +258,7 @@ const ENVELOPE_FRAME_MS: u64 = 50;
 ///
 /// 毒されたら握り潰さない。 どこかのコマンドが panic した証拠で、
 /// そのまま続けると壊れた状態の上で操作を重ねる。
-fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Studio>> {
+pub(crate) fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Studio>> {
     state.studio.lock().map_err(|_| poisoned())
 }
 

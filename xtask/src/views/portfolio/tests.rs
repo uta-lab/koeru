@@ -1,11 +1,11 @@
 //! D07c の Portfolio の試験。 受領証は値で組み、false green になる形を1つずつ見る。
-//! 実在する `meta/suites/` を読ませる試験が最後に1本ある。
+//! 実在する登録を読ませる試験が最後に1本ある。
 
 use std::path::Path;
 
 use super::*;
 use crate::diagnostic::Report;
-use crate::knowledge::{KnowledgeSnapshot, load};
+use crate::knowledge::load;
 use crate::probe::{Counts, Prerequisites};
 
 fn probe(
@@ -537,14 +537,13 @@ fn 出力は値から作れる() {
 
 /// 実在する登録を読んで、受領証が空なら全セルが missing か not-applicable になる。
 #[test]
-fn 実在する_suites_で空の受領証から_portfolio_が作れる() {
+fn 実在する登録で空の受領証から_portfolio_が作れる() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .expect("リポジトリの根");
     let mut rep = Report::default();
     let entries = load(root, &mut rep);
-    let (snapshot, _) = KnowledgeSnapshot::from_entries(&entries);
-    let defs = definitions(&entries, &snapshot, &mut rep);
+    let defs = definitions(&entries, &mut rep);
     assert!(!rep.has_errors(), "{:?}", rep.diagnostics());
     assert!(!defs.is_empty(), "suite が1件も読めない");
     let p = Portfolio::build(&defs, &[]);

@@ -10,6 +10,12 @@
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
 #![cfg(feature = "test-hooks")]
 
+mod support;
+
+/// GraphQL の口。 旧いコマンドと同じ結果になることを見る。
+#[path = "subbanks/graphql.rs"]
+mod graphql;
+
 use std::path::PathBuf;
 
 use koeru_app_lib::Studio;

@@ -1,0 +1,17 @@
+schema = 'probe'
+id = 'PROBE-2FD9TM'
+title = '録音リストが実際に作る行の読みが辞書で引け、モーラごとの境界を取り出せる'
+targets = ['REQ-0B3MRE', 'REQ-FJ1VPQ', 'REQ-QX54CN']
+limitations = '''
+アライナは走らせない。 境界は、試験が組んだ区間の並びから取り出す。
+`REQ-0B3MRE` のうち、生成した行の読みがすべて辞書で引けることだけ。
+`REQ-FJ1VPQ` のうち、モーラと同じ数の境界が順に取れることだけ。
+`REQ-QX54CN` のうち、既定の行が複数のモーラを持つことだけ。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-align'
+target = 'multi_mora_row'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 4

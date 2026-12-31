@@ -10,7 +10,6 @@
 use crate::diagnostic::Location;
 use crate::knowledge::design::{self, Decision};
 use crate::knowledge::{KnowledgeSnapshot, Record};
-use crate::probe::{Prerequisites, ProbeDefinition};
 
 /// 仮説。 schema `design-hypothesis`。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +38,8 @@ pub(crate) struct Observation {
 }
 
 /// 繰り返し使う検証方法の定義。 schema `probe`。
+///
+/// 実行の契約は持たない。 それを読むのは `probe::registrations` だけ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ProbeSpec {
     pub(crate) id: String,
@@ -46,44 +47,6 @@ pub(crate) struct ProbeSpec {
     pub(crate) targets: Vec<String>,
     pub(crate) method: Option<String>,
     pub(crate) requires_human: bool,
-    pub(crate) requires_native: bool,
-    pub(crate) runner: Option<String>,
-    pub(crate) package: Option<String>,
-    pub(crate) target: Option<String>,
-    pub(crate) platforms: Vec<String>,
-    pub(crate) backends: Vec<String>,
-    pub(crate) min_cases: Option<u64>,
-    pub(crate) fixtures: Vec<String>,
-}
-
-impl ProbeSpec {
-    /// 実行の契約を、X04 の `ProbeDefinition` として渡す。 契約が書かれていない Probe
-    /// （人の観察の手順など）は `None`——走らせる runner が無いので、Receipt も作られない。
-    ///
-    /// `backends` を書かないときは、今の試験の登録と同じ既定（`native` と `unsupported`）。
-    /// 走らせる runner と件数の下限（`runner`・`package`・`target`・`min_cases`）のどれかが
-    /// 欠けていれば `None`。 欠けたものを既定で埋めない。
-    pub(crate) fn definition(&self) -> Option<ProbeDefinition> {
-        Some(ProbeDefinition {
-            id: self.id.clone(),
-            runner: self.runner.clone()?,
-            package: self.package.clone()?,
-            target: self.target.clone()?,
-            platforms: self.platforms.clone(),
-            backends: if self.backends.is_empty() {
-                vec!["native".to_owned(), "unsupported".to_owned()]
-            } else {
-                self.backends.clone()
-            },
-            requires_native: self.requires_native,
-            min_cases: self.min_cases?,
-            manual: 0,
-            prerequisites: Prerequisites {
-                fixtures: self.fixtures.clone(),
-                ..Prerequisites::default()
-            },
-        })
-    }
 }
 
 /// 判断が仮説に依存していることを引くための、判断の欄。
@@ -157,14 +120,6 @@ impl Facts {
                     targets: r.strs("targets"),
                     method: r.str("method").map(str::to_owned),
                     requires_human: r.bool("requires_human").unwrap_or(false),
-                    requires_native: r.bool("requires_native").unwrap_or(false),
-                    runner: r.str("runner").map(str::to_owned),
-                    package: r.str("package").map(str::to_owned),
-                    target: r.str("target").map(str::to_owned),
-                    platforms: r.strs("platforms"),
-                    backends: r.strs("backends"),
-                    min_cases: r.int("min_cases").and_then(|n| u64::try_from(n).ok()),
-                    fixtures: r.strs("fixtures"),
                 })
             })
             .collect();

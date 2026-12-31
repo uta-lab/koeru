@@ -1,0 +1,20 @@
+schema = 'probe'
+id = 'PROBE-CGYQ69'
+title = '録音してテイクのファイルを確定する（実機）'
+targets = ['REQ-NSFE14', 'REQ-SBRJ8T']
+limitations = '''
+macOS だけ。 Windows と Linux の API は書いていない。
+`REQ-SBRJ8T` のうち、書いた WAV を確定して読み戻せることだけ。 途中で落とす試験は `PROBE-0HP859` にある。
+取りこぼしがあった回は、テイクを捨てたところで通る。 確定までは見ていない。
+要求した形式と開けた形式の違い（`REQ-0MPFZQ`）は比べない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-audio'
+target = 'record_to_file'
+platforms = ['macos']
+backends = ['native']
+min_cases = 0
+manual = 1

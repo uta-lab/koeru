@@ -336,6 +336,8 @@ impl Fixture {
                     refuse: Arc::default(),
                 }),
                 audio: Arc::new(AudioService::new(Arc::clone(&host) as Arc<dyn AudioHost>)),
+                subbanks: Arc::new(super::NoSubbanks),
+                receipts: koeru_runtime::host::Receipts::default(),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
         );

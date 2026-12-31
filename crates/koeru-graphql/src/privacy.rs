@@ -5,9 +5,11 @@
 use async_graphql::{Context, Enum, InputObject, Object, Result, SimpleObject, Union};
 use koeru_failure::Outcome;
 use koeru_model::consent;
+use koeru_runtime::host::{Answer, Applied, Scope};
 use koeru_runtime::privacy::{self as store, Choice, ConsentReceipt, PrivacyError};
 
 use crate::Services;
+use crate::intent::reused;
 use crate::problem::{
     CommitState, Details, MutationReceipt, OperationIdReused, ReusedOperation, StorageProblem,
     Unexpected,
@@ -116,14 +118,55 @@ impl PrivacyMutation {
         ctx: &Context<'_>,
         input: ChoosePrivacyConsentInput,
     ) -> Result<ChoosePrivacyConsentPayload> {
-        let chosen = ctx.data::<Services>()?.privacy.choose(
-            &input.operation_id.0,
-            input.subject.into(),
-            input.granted,
+        let services = ctx.data::<Services>()?;
+        let operation = &input.operation_id.0;
+        let choose = || {
+            services
+                .privacy
+                .choose(operation, input.subject.into(), input.granted)
+        };
+        // 控えには選んだことだけを残す。 送り直しには今の同意を返すので、答えはファイルから引く。
+        let mut chosen = None;
+        let answered = services.receipts.run(
+            Scope::Library,
+            operation,
+            ConsentRequest(input.subject, input.granted),
+            |_| {
+                let choice = choose();
+                let revision = match &choice {
+                    Ok(Choice::Chosen { receipt, .. } | Choice::Replayed { receipt, .. }) => {
+                        Some(receipt.revision.to_string())
+                    }
+                    Ok(Choice::OperationIdReused { .. }) | Err(_) => None,
+                };
+                chosen = Some(choice);
+                Ok(Applied {
+                    value: (),
+                    committed: revision.is_some(),
+                    revision: revision.unwrap_or_else(|| UNKNOWN_REVISION.to_owned()),
+                })
+            },
         );
-        Ok(payload(input.operation_id, chosen)?)
+        match answered {
+            Ok(Answer::OperationIdReused { revision }) => {
+                let (problem, receipt) = reused(input.operation_id, revision, "privacy.choose")?;
+                Ok(ChoosePrivacyConsentPayload {
+                    receipt,
+                    outcome: ChoosePrivacyConsentOutcome::OperationIdReused(problem),
+                })
+            }
+            Ok(_) => {
+                let chosen = chosen.unwrap_or_else(choose);
+                Ok(payload(input.operation_id, chosen)?)
+            }
+            Err(e) => Err(Unexpected::of(&e, e.outcome, "privacy.choose").into()),
+        }
     }
 }
+
+/// 控えと突き合わせる要求。
+#[derive(PartialEq)]
+struct ConsentRequest(ConsentSubject, bool);
 
 fn payload(
     operation_id: OperationId,

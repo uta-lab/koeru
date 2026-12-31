@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-8VKYF9'
+title = '画面へ渡す型と呼び出し口が Rust と一致している'
+targets = ['HYP-1T7GE6']
+limitations = '''
+Windows では走らない。 tauri-specta を外すときに消す。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'bindings'
+platforms = ['macos', 'linux']
+min_cases = 1

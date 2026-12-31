@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-GVHD7H'
+title = 'xtask の unit 試験（差分の走査、受領証の読み方、canonical SDL の規則、診断の書き出し）'
+targets = ['HYP-K242E6', 'HYP-RHEV6D']
+limitations = '''
+ほかの単体試験も同じ登録に乗っている。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'xtask'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 363

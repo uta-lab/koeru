@@ -32,7 +32,7 @@ use koeru_core::db::{Answer, CaptureId, Ledger, Receipt};
 use koeru_core::guide::GuideTempo;
 use koeru_core::leak::LeakCheck;
 use koeru_core::oto::Oto;
-use koeru_core::project::{CoverageState, HandoffState, Library, Manifest, Method, ProjectDir};
+use koeru_core::project::{CoverageState, HandoffState, Library, Manifest, ProjectDir};
 use koeru_core::song::{self, Song, SongStatus};
 use koeru_core::voice::{self, VoiceTint};
 use koeru_core::waveform;
@@ -40,6 +40,7 @@ use koeru_failure::{Class, Failure};
 use koeru_model::image_color::ImageColor;
 use koeru_runtime::importing;
 use koeru_runtime::jobs::{JobId, JobRuntime};
+use koeru_runtime::subbank::{manifest_method, preset_of};
 use koeru_runtime::time::now_rfc3339;
 use koeru_runtime::{ProjectLease, ProjectRuntime, WriterGuard};
 use uuid::Uuid;
@@ -1005,43 +1006,6 @@ fn library_migration_state(dir: &koeru_core::project::ProjectDir) -> LibraryMigr
         Ok(koeru_core::db::MigrationState::Pending) => LibraryMigrationState::Pending,
         Ok(koeru_core::db::MigrationState::Newer) => LibraryMigrationState::Newer,
         Err(_) => LibraryMigrationState::Unknown,
-    }
-}
-
-/// manifest から方式プリセットを引く（`REQ-QSVF0D`）。
-///
-/// **`Studio` の外に置く。** ライブラリの一覧は、開いていない音源の manifest と
-/// 台帳をその場で読むので、`self` に紐づいていると呼べない。
-///
-/// manifest が持つのは識別子だけ。 古いプロジェクトは識別子を持たないので、
-/// 方式から引く（`Manifest::preset_id` は後から足した）。
-fn preset_of(manifest: &Manifest) -> koeru_core::preset::MethodPreset {
-    let multi = matches!(manifest.method, Method::MultiPitchSequential);
-    manifest
-        .preset_id
-        .as_deref()
-        .and_then(koeru_core::preset::by_id)
-        .unwrap_or_else(|| {
-            koeru_core::preset::builtin()
-                .into_iter()
-                .find(|p| manifest_method(p, multi) == manifest.method)
-                .unwrap_or_else(|| {
-                    koeru_core::preset::by_id("single")
-                        .unwrap_or_else(|| unreachable!("同梱プリセットに single がある"))
-                })
-        })
-}
-
-/// manifest に書く方式（`REQ-QSVF0D`）。
-///
-/// 多音階かどうかで別の名前になる。 `project::Method` は方式と音階数を
-/// 1つの列挙で持っているので、ここで畳む。
-fn manifest_method(p: &koeru_core::preset::MethodPreset, multi_pitch: bool) -> Method {
-    match (p.method, multi_pitch) {
-        (koeru_core::alias::Method::Single, _) => Method::Single,
-        (koeru_core::alias::Method::Cvvc, _) => Method::Cvvc,
-        (koeru_core::alias::Method::Sequential, false) => Method::Sequential,
-        (koeru_core::alias::Method::Sequential, true) => Method::MultiPitchSequential,
     }
 }
 

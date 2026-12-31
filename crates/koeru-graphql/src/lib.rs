@@ -25,12 +25,15 @@ mod audio;
 mod context;
 mod executor;
 mod inputs;
+mod intent;
 mod operations;
 mod privacy;
 mod problem;
 mod project;
 mod repertoire;
 mod scalars;
+mod shared;
+mod subbank;
 
 use async_graphql::{EmptySubscription, MergedObject, SDLExportOptions, SchemaBuilder};
 
@@ -55,6 +58,7 @@ struct Mutation(
     project::ProjectMutation,
     privacy::PrivacyMutation,
     audio::AudioMutation,
+    subbank::SubbankMutation,
 );
 
 type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;

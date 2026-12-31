@@ -1,127 +1,33 @@
-//! サブバンクの枠（`DEC-SN979J`）。 一覧・足す・付け替える・並べ替える・担当音域・消す。
+//! サブバンクの枠（`DEC-SN979J`）。 規則は [`koeru_runtime::subbank`] にある。
 //!
-//! **どれも収録セッションを始め直さない**（`REQ-RJ3JMN`）。 `open_project` を呼ばず、開いている
-//! 台帳の書き手だけを使う。 枠を足しても消しても、録っている途中のセッションはそのまま続く。
+//! ここが持つのは、開いているプロジェクトの台帳を渡すことと、収録の状態が要る2つ——録っている
+//! 途中には当てないことと、消したあとに確認キューを読み直すこと。
 //!
-//! 断る理由は値で返す（`DEC-F4THVT`）。 [`AppError`] になるのは台帳やファイルを扱えないときだけ。
+//! 断る理由は値で返す（`DEC-F4THVT`）。 [`AppError`](crate::error::AppError) になるのは台帳や
+//! ファイルを扱えないときだけ。
+//!
+//! `host_` で始まるものが GraphQL の入口で、版と確定の状態まで返す。 旧いコマンドの入口は、
+//! 版を比べずに同じものを呼ぶ。
 
-use koeru_core::db::subbank::{
-    NewSubbank, PresetChange, SubbankRecord, SubbankRefusal, SubbankRevision,
-};
-use koeru_core::preset::MethodPreset;
+use koeru_core::db::subbank::SubbankRefusal;
+use koeru_failure::Outcome;
 use koeru_model::id::SubbankId;
-use koeru_model::subbank::{ToneRange, ToneRangeError, VoiceColor, default_ranges};
+use koeru_runtime::host::{self, Based};
+use koeru_runtime::subbank::{self, Hosted};
+pub use koeru_runtime::subbank::{
+    AddSubbank, ReviseSubbank, SubbankAnswer, SubbankDenied, SubbankRemoval, SubbankSummary,
+    Violation,
+};
 
-use super::{Studio, preset_of};
+use super::Studio;
 use crate::error::Result;
+use crate::graphql_host::failure;
 
-/// 画面に出す枠の1つ（SDL の `Subbank`）。
-#[derive(Debug, Clone, PartialEq)]
-pub struct SubbankSummary {
-    pub id: SubbankId,
-    /// `None` は声色なし。
-    pub voice_color: Option<VoiceColor>,
-    pub method: koeru_core::alias::Method,
-    /// 作ったときの方式プリセット。 古い project の枠は持たない。
-    pub preset_id: Option<String>,
-    /// 収録音階（MIDI）。
-    pub tone: i32,
-    /// 担当音域。 直していなければ floor 割り当ての既定（`REQ-9TS7B7`）。
-    pub range: ToneRange,
-    /// 本人が直した範囲か。
-    pub range_edited: bool,
-    pub rows: usize,
-    /// 採用テイクのある行。
-    pub recorded_rows: usize,
-    /// 固定の見積もり（`DEC-7GMPAZ`）。
-    pub remaining_seconds: f64,
-    /// 確定したテイクの数。 無効にしたものも数える——消すと一緒に消えるので。
-    pub takes: usize,
-}
-
-/// 入力のどこが通らなかったか（SDL の `InputViolation`）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Violation {
-    /// 入力の中の場所。 SDL の欄の名前。
-    pub field: &'static str,
-    pub code: &'static str,
-}
-
-/// 枠の操作を断った理由。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SubbankDenied {
-    /// 台帳が断った。
-    Refused(SubbankRefusal),
-    /// 入力が通らない。 直さずに送り直しても同じになる。
-    Invalid(Violation),
-}
-
-impl From<SubbankRefusal> for SubbankDenied {
-    fn from(r: SubbankRefusal) -> Self {
-        Self::Refused(r)
-    }
-}
-
-/// 枠の操作の答え。 外側の `Result` は台帳やファイルを扱えなかったこと。
-pub type SubbankAnswer<T> = std::result::Result<T, SubbankDenied>;
-
-/// 足す枠（SDL の `AddSubbankInput`）。
-#[derive(Debug, Clone, Copy)]
-pub struct AddSubbank<'a> {
-    /// `None` は声色なし。
-    pub voice_color: Option<&'a str>,
-    pub preset: &'a str,
-    pub tone: i32,
-    /// この枠の後ろに置く。 `None` は末尾。
-    pub after: Option<SubbankId>,
-}
-
-/// 付け替え（SDL の `ReviseSubbankInput`）。 `None` の欄は変えない。
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ReviseSubbank<'a> {
-    pub voice_color: Option<&'a str>,
-    /// 声色なしへ戻す。 `voice_color` と同時には指せない。
-    pub clear_voice_color: bool,
-    pub tone: Option<i32>,
-    pub preset: Option<&'a str>,
-}
-
-/// 消した結果（SDL の `SubbankRemoved`）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SubbankRemoval {
-    pub subbank: SubbankId,
-    pub removed_takes: usize,
-}
-
-fn invalid(field: &'static str, code: &'static str) -> SubbankDenied {
-    SubbankDenied::Invalid(Violation { field, code })
-}
-
-/// 声色の綴り。 空の綴りは声色なしと区別できないので通さない。
-fn voice_color(field: &'static str, name: &str) -> SubbankAnswer<VoiceColor> {
-    VoiceColor::parse(name).ok_or_else(|| invalid(field, "subbank.empty_voice_color"))
-}
-
-fn tone(field: &'static str, midi: i32) -> SubbankAnswer<i32> {
-    if koeru_model::subbank::is_recordable_tone(midi) {
-        Ok(midi)
-    } else {
-        Err(invalid(field, "subbank.tone_out_of_range"))
-    }
-}
-
-fn preset(field: &'static str, id: &str) -> SubbankAnswer<MethodPreset> {
-    koeru_core::preset::by_id(id).ok_or_else(|| invalid(field, "preset.unknown"))
-}
-
-pub(super) const fn range_violation(e: ToneRangeError) -> Violation {
-    let code = match e {
-        ToneRangeError::OutOfRange => "subbank.tone_range_out_of_range",
-        ToneRangeError::Inverted => "subbank.tone_range_inverted",
-    };
-    Violation {
-        field: "range",
-        code,
+/// 版を比べずに当てた答え。
+fn answer<T>(hosted: Hosted<Based<SubbankAnswer<T>>>) -> Result<SubbankAnswer<T>> {
+    match hosted?.value {
+        Based::Ran(answer) => Ok(answer),
+        Based::Stale { .. } => unreachable!("版を添えていない"),
     }
 }
 
@@ -133,26 +39,8 @@ impl Studio {
     /// プロジェクトを開いていない、台帳を読めない。
     #[tracing::instrument(skip(self))]
     pub fn subbanks(&mut self) -> Result<Vec<SubbankSummary>> {
-        let project = preset_of(&self.opened()?.dir().read_manifest()?);
-        let mut ledger = self.writer()?;
-        let records = ledger.subbanks()?;
-        let keys: Vec<(Option<&VoiceColor>, i32)> = records
-            .iter()
-            .map(|s| (s.voice_color.as_ref(), s.tone))
-            .collect();
-        let defaults = default_ranges(&keys);
-        let mut out = Vec::with_capacity(records.len());
-        for (s, default) in records.iter().zip(defaults) {
-            let set = s
-                .preset_id
-                .as_deref()
-                .and_then(koeru_core::preset::by_id)
-                .unwrap_or(project)
-                .set;
-            let left = ledger.unrecorded_rows_of(s.id, set)?;
-            out.push(summary(s, default, &left));
-        }
-        Ok(out)
+        let manifest = self.opened()?.dir().read_manifest()?;
+        Ok(subbank::list(&mut *self.writer()?, &manifest)?)
     }
 
     /// 枠を足す（SDL の `addSubbank`、`REQ-TWR4K4`）。 足した枠は未収録から始まる。
@@ -162,32 +50,18 @@ impl Studio {
     /// プロジェクトを開いていない、録音リストを作れない、台帳かディレクトリを書けない。
     #[tracing::instrument(skip(self, input), fields(tone = input.tone))]
     pub fn add_subbank(&mut self, input: &AddSubbank<'_>) -> Result<SubbankAnswer<SubbankSummary>> {
-        let color = match input.voice_color.map(|c| voice_color("voiceColor", c)) {
-            None => None,
-            Some(Ok(c)) => Some(c),
-            Some(Err(d)) => return Ok(Err(d)),
-        };
-        let (preset, tone) = match (preset("preset", input.preset), tone("tone", input.tone)) {
-            (Ok(p), Ok(t)) => (p, t),
-            (Err(d), _) | (_, Err(d)) => return Ok(Err(d)),
-        };
-        let rules = self.opened()?.rules.clone();
-        let list = preset.reclist(&rules)?;
-        let added = self.writer()?.add_subbank(&NewSubbank {
-            voice_color: color.as_ref(),
-            method: preset.method,
-            preset_id: preset.id,
-            tone,
-            after: input.after,
-            list: &list,
-            rules: &rules,
-        })?;
-        let id = match added {
-            Ok(id) => id,
-            Err(r) => return Ok(Err(r.into())),
-        };
-        self.ensure_tone_dirs()?;
-        self.subbank_summary(id)
+        Ok(self.host_add_subbank(input)?.value)
+    }
+
+    pub(crate) fn host_add_subbank(
+        &mut self,
+        input: &AddSubbank<'_>,
+    ) -> Hosted<SubbankAnswer<SubbankSummary>> {
+        let open = self.opened().map_err(failure)?;
+        let mut ledger = open.writer().map_err(failure)?;
+        host::write(&mut ledger, |ledger| {
+            subbank::add(ledger, open.dir(), &open.rules, input)
+        })
     }
 
     /// 枠の声色・収録音階・方式プリセットを付け替える（SDL の `reviseSubbank`、`REQ-8HS7D5`）。
@@ -204,54 +78,28 @@ impl Studio {
         id: SubbankId,
         input: &ReviseSubbank<'_>,
     ) -> Result<SubbankAnswer<SubbankSummary>> {
-        if input.clear_voice_color && input.voice_color.is_some() {
-            return Ok(Err(invalid(
-                "clearVoiceColor",
-                "subbank.voice_color_and_clear",
-            )));
-        }
-        let color = match input.voice_color.map(|c| voice_color("voiceColor", c)) {
-            None => None,
-            Some(Ok(c)) => Some(c),
-            Some(Err(d)) => return Ok(Err(d)),
-        };
-        let new_tone = match input.tone.map(|t| tone("tone", t)).transpose() {
-            Ok(t) => t,
-            Err(d) => return Ok(Err(d)),
-        };
-        let new_preset = match input.preset.map(|p| preset("preset", p)).transpose() {
-            Ok(p) => p,
-            Err(d) => return Ok(Err(d)),
-        };
-        if (new_tone.is_some() || new_preset.is_some()) && self.recording.is_some() {
-            return Ok(Err(SubbankRefusal::Recording.into()));
-        }
-        let rules = self.opened()?.rules.clone();
-        let list = match new_preset {
-            Some(p) => Some(p.reclist(&rules)?),
-            None => None,
-        };
-        let change = SubbankRevision {
-            voice_color: if input.clear_voice_color {
-                Some(None)
-            } else {
-                color.as_ref().map(Some)
-            },
-            tone: new_tone,
-            preset: new_preset
-                .zip(list.as_deref())
-                .map(|(p, list)| PresetChange {
-                    preset_id: p.id,
-                    method: p.method,
-                    list,
-                    rules: &rules,
-                }),
-        };
-        if let Err(r) = self.writer()?.revise_subbank(id, &change)? {
-            return Ok(Err(r.into()));
-        }
-        self.ensure_tone_dirs()?;
-        self.subbank_summary(id)
+        answer(self.host_revise_subbank(None, id, input))
+    }
+
+    pub(crate) fn host_revise_subbank(
+        &mut self,
+        base: Option<&str>,
+        id: SubbankId,
+        input: &ReviseSubbank<'_>,
+    ) -> Hosted<Based<SubbankAnswer<SubbankSummary>>> {
+        let recording = self.recording.is_some();
+        let open = self.opened().map_err(failure)?;
+        let mut ledger = open.writer().map_err(failure)?;
+        host::write_based(&mut ledger, base, |ledger| {
+            let revision = match subbank::check_revision(input) {
+                Ok(r) => r,
+                Err(d) => return Ok(Err(d)),
+            };
+            if revision.moves_takes() && recording {
+                return Ok(Err(SubbankRefusal::Recording.into()));
+            }
+            subbank::revise(ledger, open.dir(), &open.rules, id, &revision)
+        })
     }
 
     /// 枠を並べ替える（SDL の `reorderSubbanks`）。 `order` はすべての枠を1回ずつ。
@@ -264,16 +112,22 @@ impl Studio {
         &mut self,
         order: &[SubbankId],
     ) -> Result<SubbankAnswer<Vec<SubbankSummary>>> {
-        if let Err(r) = self.writer()?.reorder_subbanks(order)? {
-            return Ok(Err(r.into()));
-        }
-        Ok(Ok(self.subbanks()?))
+        answer(self.host_reorder_subbanks(None, order))
+    }
+
+    pub(crate) fn host_reorder_subbanks(
+        &mut self,
+        base: Option<&str>,
+        order: &[SubbankId],
+    ) -> Hosted<Based<SubbankAnswer<Vec<SubbankSummary>>>> {
+        let open = self.opened().map_err(failure)?;
+        let mut ledger = open.writer().map_err(failure)?;
+        host::write_based(&mut ledger, base, |ledger| {
+            subbank::reorder(ledger, open.dir(), order)
+        })
     }
 
     /// 枠の担当音域を直す（SDL の `setSubbankToneRange`、`REQ-9TS7B7`）。 `None` で既定へ戻す。
-    ///
-    /// 返すのは、直した枠と、同じ声色で担当音域が動いた枠。 重なりも隙間も弾かない
-    /// （`Q-JE4KDK`）。
     ///
     /// # Errors
     ///
@@ -284,42 +138,23 @@ impl Studio {
         id: SubbankId,
         range: Option<(i32, i32)>,
     ) -> Result<SubbankAnswer<Vec<SubbankSummary>>> {
-        let range = match range
-            .map(|(low, high)| ToneRange::edited(low, high))
-            .transpose()
-        {
-            Ok(r) => r,
-            Err(e) => return Ok(Err(SubbankDenied::Invalid(range_violation(e)))),
-        };
-        let before = self.subbanks()?;
-        if let Err(r) = self.writer()?.set_subbank_tone_range(id, range)? {
-            return Ok(Err(r.into()));
-        }
-        let Some(color) = before
-            .iter()
-            .find(|s| s.id == id)
-            .map(|s| s.voice_color.clone())
-        else {
-            return Ok(Err(SubbankRefusal::UnknownSubbank.into()));
-        };
-        Ok(Ok(self
-            .subbanks()?
-            .into_iter()
-            .filter(|s| {
-                s.id == id
-                    || (s.voice_color == color
-                        && before.iter().any(|b| {
-                            b.id == s.id && (b.range, b.range_edited) != (s.range, s.range_edited)
-                        }))
-            })
-            .collect()))
+        answer(self.host_set_subbank_tone_range(None, id, range))
     }
 
-    /// 枠を消す（SDL の `removeSubbank`、`REQ-H6WX9Q`）。 その枠の行とテイクと音声が消え、
-    /// ほかの枠は変わらない（`INV-SS117D`）。
-    ///
-    /// 録っている途中は消さない。 消すのは台帳を確定してからで、消せなかったファイルは
-    /// 記録して続ける——台帳が持たない WAV は、次の起動時検証に孤児として出る（`REQ-BH5TQ4`）。
+    pub(crate) fn host_set_subbank_tone_range(
+        &mut self,
+        base: Option<&str>,
+        id: SubbankId,
+        range: Option<(i32, i32)>,
+    ) -> Hosted<Based<SubbankAnswer<Vec<SubbankSummary>>>> {
+        let open = self.opened().map_err(failure)?;
+        let mut ledger = open.writer().map_err(failure)?;
+        host::write_based(&mut ledger, base, |ledger| {
+            subbank::set_tone_range(ledger, open.dir(), id, range)
+        })
+    }
+
+    /// 枠を消す（SDL の `removeSubbank`、`REQ-H6WX9Q`）。 録っている途中は消さない。
     ///
     /// # Errors
     ///
@@ -330,26 +165,33 @@ impl Studio {
         id: SubbankId,
         acknowledged_takes: usize,
     ) -> Result<SubbankAnswer<SubbankRemoval>> {
-        if self.recording.is_some() {
-            return Ok(Err(SubbankRefusal::Recording.into()));
-        }
-        let removed = match self.writer()?.remove_subbank(id, acknowledged_takes)? {
-            Ok(r) => r,
-            Err(r) => return Ok(Err(r.into())),
-        };
-        let root = self.opened()?.dir().root().to_path_buf();
-        for rel in &removed.files {
-            let wav = root.join(rel);
-            if let Ok(frq) = koeru_core::frq::frq_path(&wav) {
-                delete_take_file(&frq);
+        answer(self.host_remove_subbank(None, id, acknowledged_takes))
+    }
+
+    pub(crate) fn host_remove_subbank(
+        &mut self,
+        base: Option<&str>,
+        id: SubbankId,
+        acknowledged_takes: usize,
+    ) -> Hosted<Based<SubbankAnswer<SubbankRemoval>>> {
+        let recording = self.recording.is_some();
+        let open = self.opened().map_err(failure)?;
+        let mut ledger = open.writer().map_err(failure)?;
+        let removed = host::write_based(&mut ledger, base, |ledger| {
+            if recording {
+                return Ok(Err(SubbankRefusal::Recording.into()));
             }
-            delete_take_file(&wav);
+            subbank::remove(ledger, id, acknowledged_takes)
+        })?;
+        drop(ledger);
+        if let Based::Ran(Ok(files)) = &removed.value {
+            subbank::delete_files(open.dir(), files);
+            // 枠はもう消えている。
+            self.refresh_review().map_err(|e| {
+                failure(e.with_outcome(Outcome::Committed)).at(Some(removed.revision.clone()))
+            })?;
         }
-        self.refresh_review()?;
-        Ok(Ok(SubbankRemoval {
-            subbank: id,
-            removed_takes: removed.takes,
-        }))
+        Ok(removed.map(|based| based.map(|answer| answer.map(|r| r.removal))))
     }
 
     /// 台帳の版（SDL の `Revision`）。 版を読み直させる断り（`RevisionConflict`）に載せる。
@@ -359,69 +201,5 @@ impl Studio {
     /// プロジェクトを開いていない、台帳を読めない。
     pub fn ledger_revision(&mut self) -> Result<koeru_core::db::Revision> {
         Ok(self.writer()?.revision()?)
-    }
-
-    /// 1つの枠を、一覧と同じ形で。 足した・付け替えた直後に返す。
-    fn subbank_summary(&mut self, id: SubbankId) -> Result<SubbankAnswer<SubbankSummary>> {
-        Ok(self
-            .subbanks()?
-            .into_iter()
-            .find(|s| s.id == id)
-            .ok_or_else(|| SubbankRefusal::UnknownSubbank.into()))
-    }
-
-    /// 多音階になったら、音高ごとのサブディレクトリを揃える（`REQ-8KSMYN`）。
-    ///
-    /// 枠を足して音階が2つになると、それまでの音階のテイクも次からはサブディレクトリへ
-    /// 置く（`start_take_for`）。 作るときと同じく、録る前に全部作っておく。
-    fn ensure_tone_dirs(&mut self) -> Result<()> {
-        let tones = self.writer()?.recording_tones()?;
-        if tones.len() > 1 {
-            let audio = self.opened()?.dir().audio_dir();
-            for t in &tones {
-                std::fs::create_dir_all(audio.join(koeru_core::tone::name(*t)))?;
-            }
-        }
-        Ok(())
-    }
-}
-
-fn summary(
-    s: &SubbankRecord,
-    default: ToneRange,
-    left: &[koeru_core::reclist::Row],
-) -> SubbankSummary {
-    SubbankSummary {
-        id: s.id,
-        voice_color: s.voice_color.clone(),
-        method: s.method,
-        preset_id: s.preset_id.clone(),
-        tone: s.tone,
-        range: s.edited_range.unwrap_or(default),
-        range_edited: s.edited_range.is_some(),
-        rows: s.rows,
-        recorded_rows: s.recorded_rows,
-        remaining_seconds: koeru_core::pace::fixed_seconds(s.method, left, 1),
-        takes: s.takes,
-    }
-}
-
-/// 消した枠のテイクのファイルを消す。 無ければそれでよい。
-///
-/// 消せなくても続ける。 台帳はもう確定しているので、残ったファイルは次回の起動時検証
-/// （`REQ-BH5TQ4`）に孤児として出る。
-fn delete_take_file(path: &std::path::Path) {
-    match std::fs::remove_file(path) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => {
-            // パスは載せない（トレースのホワイトリスト方針、`AGENTS.md` の禁止事項3）。
-            koeru_failure::record(
-                "subbank.delete_file_failed",
-                koeru_failure::io_class(&e),
-                koeru_failure::Outcome::Committed,
-                "subbank.delete_file",
-            );
-        }
     }
 }

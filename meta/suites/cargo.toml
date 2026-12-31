@@ -76,7 +76,7 @@ package = 'koeru-core'
 target = 'phonemizer_parity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 3
-contracts = ['REQ-AQPB3Q', 'REQ-7JKQW6', 'DEC-34S7W5']
+contracts = ['REQ-AQPB3Q', 'DEC-34S7W5']
 
 [[suite]]
 id = 'SUITE-CORE-003'
@@ -237,7 +237,7 @@ package = 'koeru-synth'
 target = 'frequency_table_grid'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 2
-contracts = ['REQ-BZ2WHV', 'REQ-BP2GAA', 'DEC-5RXFBS']
+contracts = ['REQ-BP2GAA', 'DEC-5RXFBS']
 
 [[suite]]
 id = 'SUITE-SYNTH-003'
@@ -248,7 +248,7 @@ target = 'preview_on_real_audio'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 0
 manual = 1
-contracts = ['REQ-0QA9JC', 'DEC-5RXFBS']
+contracts = ['REQ-BP2GAA', 'DEC-5RXFBS']
 
 [[suite]]
 id = 'SUITE-SYNTH-004'
@@ -302,7 +302,7 @@ runner = 'cargo'
 package = 'koeru-runtime'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 78
+min_cases = 84
 contracts = ['DEC-J1GMM7', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-DVG4ZR', 'REQ-ZPR57G', 'REQ-3QBQDJ']
 
 [[suite]]
@@ -374,7 +374,7 @@ runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 26
+min_cases = 27
 contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS']
 
 # ## koeru-app
@@ -406,7 +406,7 @@ package = 'koeru-app'
 target = 'confidence_path'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['REQ-K17FQ5', 'REQ-585TAP', 'REQ-2MGP75']
+contracts = ['REQ-K17FQ5', 'REQ-2MGP75']
 
 [[suite]]
 id = 'SUITE-APP-004'
@@ -417,7 +417,7 @@ target = 'export_package'
 platforms = ['macos']
 backends = ['native']
 min_cases = 16
-contracts = ['REQ-PE3VX3', 'REQ-DVG4ZR', 'REQ-ZPR57G', 'DEC-XA52CJ', 'REQ-J4D5M9', 'REQ-VN9RZ3', 'REQ-X1F7AX', 'REQ-F0PM6D']
+contracts = ['REQ-DVG4ZR', 'REQ-ZPR57G', 'DEC-XA52CJ', 'REQ-J4D5M9', 'REQ-VN9RZ3', 'REQ-X1F7AX', 'REQ-F0PM6D']
 
 [[suite]]
 id = 'SUITE-APP-005'
@@ -482,7 +482,7 @@ package = 'koeru-app'
 target = 'master_is_44100'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 2
-contracts = ['REQ-988SS4', 'REQ-GV2THK', 'DEC-XW9FX7']
+contracts = ['REQ-GV2THK', 'DEC-XW9FX7']
 
 [[suite]]
 id = 'SUITE-APP-011'
@@ -562,14 +562,14 @@ contracts = ['DEC-BB77KC', 'DEC-PN82FW', 'DEC-F4THVT', 'REQ-JB00FB']
 
 [[suite]]
 id = 'SUITE-APP-018'
-title = 'サブバンクの枠を足す・付け替える・並べ替える・担当音域を直す・消すが、収録セッションを始め直さない。 枠を指すと、その枠の録る順から録る'
+title = 'サブバンクの枠を足す・付け替える・並べ替える・担当音域を直す・消すが、収録セッションを始め直さない。 枠を指すと、その枠の録る順から録る。 GraphQL の意図は旧いコマンドと同じ結果になる'
 runner = 'cargo'
 package = 'koeru-app'
 target = 'subbanks'
 platforms = ['macos']
 backends = ['native']
-min_cases = 6
-contracts = ['DEC-SN979J', 'REQ-TWR4K4', 'REQ-H6WX9Q', 'REQ-8HS7D5', 'REQ-9TS7B7', 'REQ-RJ3JMN', 'REQ-H7KYYF']
+min_cases = 9
+contracts = ['DEC-SN979J', 'DEC-NWRM7M', 'REQ-TWR4K4', 'REQ-H6WX9Q', 'REQ-8HS7D5', 'REQ-9TS7B7', 'REQ-RJ3JMN', 'REQ-H7KYYF']
 
 [[suite]]
 id = 'SUITE-APP-019'
@@ -580,7 +580,7 @@ target = 'mixed_methods'
 platforms = ['macos']
 backends = ['native']
 min_cases = 7
-contracts = ['DEC-SN979J', 'REQ-49912V', 'REQ-NG55S8', 'REQ-Z3XAW6', 'REQ-MH6FCN', 'REQ-AQPB3Q']
+contracts = ['DEC-SN979J', 'REQ-NG55S8', 'REQ-MH6FCN', 'REQ-AQPB3Q']
 
 [[suite]]
 id = 'SUITE-APP-020'
@@ -601,7 +601,7 @@ target = 'graphql_lock'
 platforms = ['macos']
 backends = ['native']
 min_cases = 5
-contracts = ['DEC-NWRM7M', 'DEC-J1GMM7', 'REQ-HY9FJS']
+contracts = ['DEC-NWRM7M', 'DEC-J1GMM7']
 
 # ## fsl-testgen-rust、koeru-conformance
 
@@ -617,12 +617,12 @@ contracts = ['DEC-3Q4MW2']
 
 [[suite]]
 id = 'SUITE-CONF-001'
-title = '試験のための crate を製品が引かない'
+title = '試験のための crate を製品が引かない。 つないだ仕様が作り直しの対象に入っている'
 runner = 'cargo'
 package = 'koeru-conformance'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 1
+min_cases = 2
 contracts = ['DEC-3Q4MW2']
 
 # 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだずれていることの1件。
@@ -652,6 +652,70 @@ contracts = [
   'FB-JJDM6F',
   'FB-E30Q5E',
   'FB-WAAFR6',
+]
+
+# 生成した 26 件（場面 25 と 1本の道）。
+#
+# `OBL-WD7MQG` と `OBL-JCJA18` は挙げない。 試験は確認キューの遷移を見るが、製品はその遷移を
+# 呼んでいない（`crates/koeru-conformance/src/align_review/mod.rs` の表）。
+[[suite]]
+id = 'SUITE-CONF-003'
+title = 'align-review.fsl から生成した試験が、確認キューと台帳の実装で通る'
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'align_review'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 26
+contracts = [
+  'DEC-3Q4MW2',
+  'OBL-SC0NM9',
+  'OBL-5YMBRK',
+  'OBL-53EWQ2',
+  'OBL-1KF4J4',
+  'OBL-Y26XVS',
+  'OBL-ACQ1GX',
+  'OBL-8XMT2S',
+  'OBL-2D74VR',
+  'OBL-0XZ1G3',
+  'FB-NS5M65',
+  'FB-69XSG2',
+  'FB-ER8B5R',
+  'FB-00E9AQ',
+  'ACC-5A428H',
+  'ACC-12H7J2',
+  'ACC-8GF7VJ',
+  'ACC-SAG2EH',
+]
+
+# 生成した 30 件（場面 29 と 1本の道）と、除いた手順がまだずれていることの1件。
+[[suite]]
+id = 'SUITE-CONF-004'
+title = 'recording-input.fsl から生成した試験が、収録セッションの状態機械で通る'
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'recording_input'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 31
+contracts = [
+  'DEC-3Q4MW2',
+  'OBL-92PDHY',
+  'OBL-FF7RYJ',
+  'OBL-8AVT1T',
+  'OBL-XB7JGV',
+  'OBL-K891S4',
+  'OBL-RVQ1MV',
+  'OBL-A9JAGG',
+  'OBL-ZD1SGQ',
+  'OBL-TN4B8M',
+  'OBL-EJS1H4',
+  'FB-4BVYZ6',
+  'FB-4H2CG0',
+  'FB-FSQJ8N',
+  'FB-DN5DNR',
+  'FB-N8V1WB',
+  'FB-Y1MDNM',
+  'FB-DZQ8D3',
+  'ACC-AA2MKR',
 ]
 
 # ## xtask

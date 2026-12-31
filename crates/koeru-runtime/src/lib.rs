@@ -51,6 +51,7 @@
 pub mod audio;
 pub mod error;
 pub mod exporting;
+pub mod host;
 pub mod importing;
 pub mod jobs;
 pub mod lease;
@@ -59,6 +60,7 @@ pub mod privacy;
 pub mod review;
 pub mod runtime;
 pub mod session;
+pub mod subbank;
 pub mod time;
 
 pub use error::RuntimeError;

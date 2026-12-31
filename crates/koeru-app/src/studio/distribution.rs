@@ -16,8 +16,8 @@ use koeru_core::release::Release;
 use koeru_model::distribution::uncovered;
 use koeru_model::id::{DistributionId, SubbankId};
 use koeru_model::subbank::{ToneRange, VoiceColor};
+use koeru_runtime::subbank::range_violation;
 
-use super::subbank::range_violation;
 use super::{Studio, SubbankSummary, Violation, now_rfc3339};
 use crate::error::{AppError, Result};
 use crate::packaging;

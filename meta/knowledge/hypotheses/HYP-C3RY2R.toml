@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-C3RY2R'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+project を開くたびに貸与は新しくなり、閉じた貸与では読み書きも仕事の投入もできず、
+前の project の写しが残らない。
+'''
+scope = '''
+`DEC-PN82FW` と `DEC-J1GMM7`。 A から B へ移って A へ戻ったときの、古い A の貸与も含む。
+同じ音源を開き直しただけなら、貸与は変わらない。
+
+外れると、前の音源の結果が、いま開いている音源へ書き込まれる。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

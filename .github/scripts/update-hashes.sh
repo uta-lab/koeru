@@ -85,6 +85,11 @@ readonly OU_FIELD='
 '
 openutau_field() { awk -v c="$1" -v k="$2" "$OU_FIELD" "$OPENUTAU"; }
 
+# 認証なしの API は、同じ IP から1時間に 60 回まで。 GitHub の実行機は IP を分け合うので、
+# 自分が呼んでいなくても 403 で断られる。 手元では token が無くても通る。
+auth=()
+[ -z "${GITHUB_TOKEN:-}" ] || auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+
 for channel in stable alpha; do
   v=$(openutau_field "$channel" version)
   a=$(openutau_field "$channel" asset)
@@ -93,6 +98,7 @@ for channel in stable alpha; do
   hex=$(curl -fsSL \
       -H 'Accept: application/vnd.github+json' \
       -H 'User-Agent: koeru-hash-fix' \
+      ${auth[@]+"${auth[@]}"} \
       "https://api.github.com/repos/openutau/OpenUtau/releases/tags/$v" \
     | python3 -c "
 import json, sys

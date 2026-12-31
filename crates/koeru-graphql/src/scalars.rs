@@ -39,8 +39,18 @@ macro_rules! string_scalar {
     )*};
 }
 
-string_scalar!(ProjectId, ProjectLease, Revision, SongId);
-string_scalar!(DeviceId, InputLeaseId, PlaybackId, TakeId);
+string_scalar!(
+    ProjectId,
+    ProjectLease,
+    Revision,
+    SongId,
+    MethodPresetId,
+    SubbankId,
+    DeviceId,
+    InputLeaseId,
+    PlaybackId,
+    TakeId,
+);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct DateTime(pub(crate) String);

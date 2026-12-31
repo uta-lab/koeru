@@ -1,0 +1,14 @@
+schema = 'design-hypothesis'
+id = 'HYP-K57KVN'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+取り消した・期限が切れた・古くなった計算の結果は公開されない。
+'''
+scope = '''
+`DEC-BB77KC`。 計算が終わったあとに取り消しが届いたときも含む。 閉じた project の計算も「古くなった」に入る。
+
+外れると、録り直したあとに、前のテイクの原音設定が上書きで入る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

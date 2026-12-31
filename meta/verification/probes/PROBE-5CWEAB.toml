@@ -1,0 +1,35 @@
+schema = 'probe'
+id = 'PROBE-5CWEAB'
+title = 'recording-input.fsl から生成した試験が、収録セッションの状態機械で通る'
+targets = [
+  'OBL-92PDHY',
+  'OBL-FF7RYJ',
+  'OBL-8AVT1T',
+  'OBL-XB7JGV',
+  'OBL-K891S4',
+  'OBL-RVQ1MV',
+  'OBL-A9JAGG',
+  'OBL-ZD1SGQ',
+  'OBL-TN4B8M',
+  'OBL-EJS1H4',
+  'FB-4BVYZ6',
+  'FB-4H2CG0',
+  'FB-FSQJ8N',
+  'FB-DN5DNR',
+  'FB-N8V1WB',
+  'FB-Y1MDNM',
+  'FB-DZQ8D3',
+  'ACC-AA2MKR',
+]
+limitations = '''
+見るのは、収録セッションの状態機械が仕様の写し間違いでないことまで。 製品が遷移を正しい順で呼ぶかと、
+OS で起きたことを正しい遷移へ渡すかは見ない（`crates/koeru-conformance/src/recording_input/mod.rs` の表）。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'recording_input'
+platforms = ['macos', 'linux', 'windows']
+# 生成した 30 件（場面 29 と 1本の道）と、除いた手順がまだずれていることの1件。
+min_cases = 31

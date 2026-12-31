@@ -1,8 +1,7 @@
 //! Probe の定義・実行環境・実行結果の型（X04）。
 //!
-//! 今の唯一の入力源は `meta/suites/` の登録（`test-portfolio`）で、
-//! [`ProbeDefinition::from_suite`] がそれを読む。試験に限らない検証
-//! （Loom・Miri・性能計測のような）を足すときは、ここへ別のコンストラクタを増やす。
+//! 定義の入力源は、記録の Probe（schema `probe`、[`ProbeDefinition::from_probe`]）と、
+//! まだ消していない `meta/suites/` の登録（[`ProbeDefinition::from_suite`]）。
 //!
 //! 状態は [`Status`] が5つに分ける。`NotRun` の理由は [`NotRunReason`]。
 //! 受領証（`target/receipts/*.json`）は今のところ `Passed` / `Failed` /
@@ -15,7 +14,7 @@ use std::path::Path;
 use crate::knowledge::{list_of, str_of};
 use crate::repo;
 
-/// 1件の Probe の定義。 今は SUITE の登録を読んだものしか無い。
+/// 1件の Probe の、実行の契約。
 #[derive(Debug, Clone)]
 pub(crate) struct ProbeDefinition {
     pub(crate) id: String,
@@ -31,18 +30,15 @@ pub(crate) struct ProbeDefinition {
     pub(crate) requires_native: bool,
     pub(crate) min_cases: u64,
     pub(crate) manual: u64,
-    /// 実行前に要るもの。 今の SUITE の登録にはここへ足す欄が無いので、
-    /// 型にだけ用意してある（読むのは既存の欄だけでよい）。まだ何も読まないので
-    /// 常に空——構築するだけで、読む側はまだ無い。
+    /// 実行前に要るもの。 構築するだけで、読む側はまだ無い。
     #[allow(dead_code)]
     pub(crate) prerequisites: Prerequisites,
 }
 
 /// 実行前に要るもの（fixture・LFS の実体・モデルのパス・環境変数）。
 ///
-/// どれも今の `meta/suites/` の登録には欄が無い。 将来 Probe がこれらを
-/// 宣言する段になったら、[`ProbeDefinition::from_suite`] に読み口を足す。
-/// それまでは常に空で、読む側も無い。
+/// 記録に欄があるのは `fixtures` だけ。 ほかは、Probe が宣言する段になったら
+/// [`ProbeDefinition::from_probe`] に読み口を足す。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[allow(dead_code)]
 pub(crate) struct Prerequisites {
@@ -52,11 +48,42 @@ pub(crate) struct Prerequisites {
     pub(crate) env_vars: Vec<String>,
 }
 
+/// 1つでも書いてあれば、実行の契約を持つ Probe とみなす欄。
+const CONTRACT_FIELDS: [&str; 7] = [
+    "runner",
+    "package",
+    "target",
+    "platforms",
+    "backends",
+    "min_cases",
+    "manual",
+];
+
 impl ProbeDefinition {
-    /// `meta/suites/` の1件の登録を Probe の定義として読む互換の口。
+    /// schema `probe` の記録を読む。 実行の契約を書いていない Probe（人の観察の手順など）は、
+    /// 走らせる runner が無いので `None`。
     ///
-    /// 今のところ入力源はこれだけ。 SUITE 以外の入力源（Loom・Miri のような
-    /// 手で登録する Probe）が増えたら、ここに別のコンストラクタを足す。
+    /// # Errors
+    ///
+    /// 契約の一部だけを書いた。 契約が無いものとして外すと、要る試験が黙って1件減る。
+    pub(crate) fn from_probe(t: &toml::Table) -> Result<Option<Self>, String> {
+        if !CONTRACT_FIELDS.iter().any(|k| t.contains_key(*k)) {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            requires_native: t
+                .get("requires_native")
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(false),
+            prerequisites: Prerequisites {
+                fixtures: list_of(t, "fixtures"),
+                ..Prerequisites::default()
+            },
+            ..Self::from_suite(t)?
+        }))
+    }
+
+    /// `meta/suites/` の1件の登録を読む。
     pub(crate) fn from_suite(t: &toml::Table) -> Result<Self, String> {
         let id = str_of(t, "id").ok_or("id が無い")?.to_owned();
         let need = |k: &str| {
@@ -65,7 +92,15 @@ impl ProbeDefinition {
                 .ok_or_else(|| format!("{id}: `{k}` が無い"))
         };
         let int = |k: &str| t.get(k).and_then(toml::Value::as_integer);
-        let backends = list_of(t, "backends");
+        // 読めない要素を捨てると、書いた環境が黙って減る。
+        let strings = |k: &str| match t.get(k) {
+            None => Ok(Vec::new()),
+            Some(value) => value
+                .as_array()
+                .and_then(|a| a.iter().map(|v| v.as_str().map(str::to_owned)).collect())
+                .ok_or_else(|| format!("{id}: `{k}` が文字列の一覧ではない")),
+        };
+        let backends = strings("backends")?;
         // 書いていない OS の席（`unsupported`）を持たず `native` だけを名乗る登録は、
         // native でしか走らない。 `backends` を書かない登録は両方で数えるので該当しない。
         let requires_native =
@@ -74,7 +109,7 @@ impl ProbeDefinition {
             runner: need("runner")?,
             package: need("package")?,
             target: need("target")?,
-            platforms: list_of(t, "platforms"),
+            platforms: strings("platforms")?,
             backends: if backends.is_empty() {
                 vec!["native".into(), "unsupported".into()]
             } else {
@@ -90,6 +125,39 @@ impl ProbeDefinition {
             prerequisites: Prerequisites::default(),
             id,
         })
+    }
+
+    /// 同じ試験の登録か。
+    pub(crate) fn is_same_test(&self, other: &Self) -> bool {
+        self.runner == other.runner && self.package == other.package && self.target == other.target
+    }
+
+    /// 同じ試験の登録どうしで食い違う欄と、両方の値。 一覧の並びの違いは数えない。
+    pub(crate) fn differences(&self, other: &Self) -> Vec<String> {
+        let set = |values: &[String]| {
+            let mut values = values.to_vec();
+            values.sort();
+            values.join("・")
+        };
+        [
+            ("platforms", set(&self.platforms), set(&other.platforms)),
+            ("backends", set(&self.backends), set(&other.backends)),
+            (
+                "requires_native",
+                self.requires_native.to_string(),
+                other.requires_native.to_string(),
+            ),
+            (
+                "min_cases",
+                self.min_cases.to_string(),
+                other.min_cases.to_string(),
+            ),
+            ("manual", self.manual.to_string(), other.manual.to_string()),
+        ]
+        .into_iter()
+        .filter(|(_, mine, theirs)| mine != theirs)
+        .map(|(field, mine, theirs)| format!("{field} が {mine} と {theirs}"))
+        .collect()
     }
 
     /// この環境で件数を求めるか。

@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-BQQ6HD'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+下の層の crate は上の層やエンジンの実装を引かず、製品の crate は試験用の crate を引かない。
+'''
+scope = '''
+`DEC-PN82FW` の `koeru-runtime` と、`DEC-3Q4MW2` の試験用の crate。 `koeru-runtime` は SQLite、ファイル、
+時計に触ってよい。 引いてはいけないのは、画面の枠組み、GraphQL、各エンジンの具体実装。
+
+外れると、画面を差し替えるときに実行の層まで直すことになる。 試験用の crate が製品へ混ざると、
+配るものに試験の依存が載る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

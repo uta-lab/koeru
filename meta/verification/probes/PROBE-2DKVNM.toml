@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-2DKVNM'
+title = 'phonemizer の綴りを方式ごとに固定する（層 A）'
+targets = ['REQ-AQPB3Q', 'REQ-VTHXG3']
+limitations = '''
+`REQ-VTHXG3` のうち、同梱の表を書いて読み戻すと同じ綴りが出ることだけ。
+`presamp.ini` の差し替え（`REQ-7JKQW6`）は `PROBE-0VF3QF` が見る。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-core'
+target = 'phonemizer_parity'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 3

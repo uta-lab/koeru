@@ -1,6 +1,6 @@
 //! `cargo xtask portfolio [--receipts <dir>]... [--format human|json]`（D07c）。
 //!
-//! 要る Probe（`meta/suites/` の登録と、記録に実行の契約を書いた Probe）と、実行された
+//! 要る Probe（記録に実行の契約を書いたもの）と、実行された
 //! Receipt を突き合わせて、セルごとの状態と不足を出す。 突き合わせは
 //! [`crate::views::portfolio`]、ここは受領証のディレクトリを読むことと出力の封筒だけを持つ。
 //!
@@ -22,8 +22,8 @@ use std::process::ExitCode;
 use serde_json::Value;
 
 use crate::diagnostic::{OutputFormat, Report, render_json};
-use crate::knowledge::{Entry, KnowledgeSnapshot};
-use crate::probe::{ProbeDefinition, parse_receipt_document};
+use crate::knowledge::Entry;
+use crate::probe::parse_receipt_document;
 use crate::views::portfolio::{self, Observed, Portfolio};
 
 const USAGE: &str = "使い方: cargo xtask portfolio [--receipts <dir>]... [--format human|json]";
@@ -128,23 +128,9 @@ fn read_dir(
     }
 }
 
-/// 要る Probe。 1件も無ければ落とす——不足が0件なのと、登録を読めなかったのは区別が付かない。
-pub(super) fn definitions(
-    entries: &[Entry],
-    snapshot: &KnowledgeSnapshot,
-    rep: &mut Report,
-) -> Vec<ProbeDefinition> {
-    let probes = portfolio::definitions(entries, snapshot, rep);
-    if probes.is_empty() {
-        rep.error("要る Probe の登録が1件も無い。 `meta/suites/` を確かめる");
-    }
-    probes
-}
-
 pub(crate) fn portfolio(
     root: &Path,
     entries: &[Entry],
-    snapshot: &KnowledgeSnapshot,
     args: &[String],
     format: OutputFormat,
     mut rep: Report,
@@ -157,7 +143,7 @@ pub(crate) fn portfolio(
         }
     };
     let observed = load_receipts(root, &dirs, &mut rep);
-    let probes = definitions(entries, snapshot, &mut rep);
+    let probes = portfolio::definitions(entries, &mut rep);
     let view = Portfolio::build(&probes, &observed);
     finish(
         "portfolio",

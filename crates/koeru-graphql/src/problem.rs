@@ -9,7 +9,7 @@ use std::fmt;
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
 
-use crate::scalars::{DeviceId, OperationId, Revision};
+use crate::scalars::{DeviceId, OperationId, Revision, SubbankId};
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CallerAction {
@@ -171,19 +171,29 @@ macro_rules! problem_types {
     )*};
 }
 
+/// 入力の中の、通らなかった1か所（`InputViolation`）。
+#[derive(SimpleObject, Debug, Clone)]
+pub(crate) struct InputViolation {
+    pub(crate) field: String,
+    pub(crate) code: String,
+}
+
 // 実装した outcome が使う型だけを並べる。 [`Problem`] の列挙にも足す。
 problem_types! {
     ProjectLeaseExpired {}
     StorageProblem {}
     OperationIdReused { operation_id: OperationId }
-    InputLeaseEnded {}
-    DeviceUnavailable { device: Option<DeviceId> }
-    ResourceBusy {}
-    CapabilityUnavailable {}
+    InvalidRequest { violations: Vec<InputViolation> }
+    RevisionConflict { expected: Revision, actual: Revision }
     ActionRejected {}
     ReferenceNotFound {}
-    EngineFailed {}
+    ResourceBusy {}
+    CapabilityUnavailable {}
     RecoveryRequired {}
+    SubbankConflict { existing: SubbankId }
+    InputLeaseEnded {}
+    DeviceUnavailable { device: Option<DeviceId> }
+    EngineFailed {}
 }
 
 /// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
@@ -201,14 +211,67 @@ pub(crate) enum Problem {
     ProjectLeaseExpired(ProjectLeaseExpired),
     StorageProblem(StorageProblem),
     OperationIdReused(OperationIdReused),
-    InputLeaseEnded(InputLeaseEnded),
-    DeviceUnavailable(DeviceUnavailable),
-    ResourceBusy(ResourceBusy),
-    CapabilityUnavailable(CapabilityUnavailable),
+    InvalidRequest(InvalidRequest),
+    RevisionConflict(RevisionConflict),
     ActionRejected(ActionRejected),
     ReferenceNotFound(ReferenceNotFound),
-    EngineFailed(EngineFailed),
+    ResourceBusy(ResourceBusy),
+    CapabilityUnavailable(CapabilityUnavailable),
     RecoveryRequired(RecoveryRequired),
+    SubbankConflict(SubbankConflict),
+    InputLeaseEnded(InputLeaseEnded),
+    DeviceUnavailable(DeviceUnavailable),
+    EngineFailed(EngineFailed),
+}
+
+/// 断りや入力の誤りの失敗の形。 runtime は値で返すので、code と文はここで付ける。
+#[derive(Debug)]
+pub(crate) struct Stated {
+    pub(crate) code: &'static str,
+    pub(crate) class: Class,
+    pub(crate) message: &'static str,
+}
+
+impl std::fmt::Display for Stated {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.message)
+    }
+}
+
+impl std::error::Error for Stated {}
+
+impl Failure for Stated {
+    fn code(&self) -> &'static str {
+        self.code
+    }
+
+    fn class(&self) -> Class {
+        self.class
+    }
+}
+
+impl Details {
+    /// 何も書かずに断ったもの。 確定の状態は分類の既定で、旧いコマンドの答えと揃う。
+    ///
+    /// # Errors
+    ///
+    /// 分類が内部の不変条件の破れなら、`errors[]` へ出す失敗を返す。
+    pub(crate) fn stated(
+        code: &'static str,
+        class: Class,
+        message: &'static str,
+        phase: &'static str,
+    ) -> Result<Self, Unexpected> {
+        Self::expected(
+            &Stated {
+                code,
+                class,
+                message,
+            },
+            class.outcome(),
+            phase,
+        )
+    }
 }
 
 /// 同じ操作の識別子で、違う要求が来た。 runtime は値で返すので、失敗の形はここで付ける。

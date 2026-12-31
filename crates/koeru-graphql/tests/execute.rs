@@ -13,10 +13,15 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
     Services,
 };
-use koeru_runtime::ProjectRuntime;
 use koeru_runtime::audio::AudioService;
+use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
 use koeru_runtime::privacy::PrivacyStore;
+use koeru_runtime::subbank::{
+    AddRequest, RemoveRequest, ReorderRequest, ReviseRequest, SubbankAnswer, SubbankHost,
+    SubbankRemoval, SubbankSummary, ToneRangeRequest,
+};
+use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
 const PRIVACY: &str = "query Privacy { privacy { usage crashReports lastSentAt } }";
@@ -67,6 +72,14 @@ mutation ChooseInput($input: ChoosePrivacyConsentInput!) {
   choosePrivacyConsent(input: $input) { receipt { commit } }
 }";
 
+const ADD: &str = "
+mutation Add($input: AddSubbankInput!) {
+  addSubbank(input: $input) {
+    receipt { operationId commit revision replayed }
+    outcome { __typename ... on Problem { code class commit actions } }
+  }
+}";
+
 /// 1つの要求に意図を2つ並べる。
 const CHOOSE_BOTH: &str = "
 mutation ChooseBoth($a: OperationId!, $b: OperationId!) {
@@ -82,7 +95,7 @@ mutation Open($project: ProjectId!) {
     outcome {
       __typename
       ... on ProjectOpened { lease project { id lease } }
-      ... on Problem { code class commit actions }
+      ... on Problem { code class commit actions message }
     }
   }
 }";
@@ -94,6 +107,52 @@ struct Slot(Mutex<Option<Arc<ProjectRuntime>>>);
 impl OpenProjects for Slot {
     fn current(&self) -> Option<Arc<ProjectRuntime>> {
         self.0.lock().expect("毒されていないこと").clone()
+    }
+}
+
+/// 枠の意図は収録の状態の側で走る。 ここの試験は呼ばない（`koeru-app` の
+/// `tests/graphql_subbanks.rs` が見る）。
+struct NoSubbanks;
+
+impl SubbankHost for NoSubbanks {
+    fn add(
+        &self,
+        _: ProjectLease,
+        _: &AddRequest,
+    ) -> Result<Applied<SubbankAnswer<SubbankSummary>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn revise(
+        &self,
+        _: ProjectLease,
+        _: &ReviseRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<SubbankSummary>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn reorder(
+        &self,
+        _: ProjectLease,
+        _: &ReorderRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<Vec<SubbankSummary>>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn set_tone_range(
+        &self,
+        _: ProjectLease,
+        _: &ToneRangeRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<Vec<SubbankSummary>>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
+    }
+
+    fn remove(
+        &self,
+        _: ProjectLease,
+        _: &RemoveRequest,
+    ) -> Result<Applied<Based<SubbankAnswer<SubbankRemoval>>>, HostFailure> {
+        unreachable!("この試験は枠を扱わない")
     }
 }
 
@@ -142,6 +201,7 @@ impl Fixture {
             "choose_default": CHOOSE_DEFAULT,
             "choose_input": CHOOSE_INPUT,
             "songs": SONGS,
+            "add": ADD,
             "twice": TWICE,
             "watch": WATCH,
         });
@@ -155,6 +215,8 @@ impl Fixture {
                     slot: Arc::clone(&slot),
                     refuse: Arc::clone(&refuse),
                 }),
+                subbanks: Arc::new(NoSubbanks),
+                receipts: Receipts::default(),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
         );
@@ -288,6 +350,30 @@ fn 同じ識別子で違う要求は_problem_として返る() {
             "operationId": id,
         })
     );
+}
+
+/// 控えは領域をまたいで1つ。 枠の口は [`NoSubbanks`] なので、当てようとすれば落ちる。
+#[test]
+fn 同意に使った識別子は_枠の意図でも断る() {
+    let f = Fixture::new("reused-across");
+    let runtime = f.open_project();
+    let id = operation_id();
+    let first = f.choose(&id, "USAGE", true);
+    // 指した枠を読めなくても、使い回しを先に言う。
+    for after in [None, Some("読めない")] {
+        let payload = f.run(
+            "add",
+            json!({ "input": {
+                "lease": runtime.lease().to_string(), "operationId": id,
+                "voiceColor": null, "preset": "single", "tone": 60, "after": after,
+            }}),
+        )["data"]["addSubbank"]
+            .clone();
+        assert_eq!(payload["outcome"]["__typename"], "OperationIdReused");
+        assert_eq!(payload["outcome"]["commit"], "NOT_COMMITTED");
+        assert_eq!(payload["receipt"]["commit"], "COMMITTED");
+        assert_eq!(payload["receipt"]["revision"], first["receipt"]["revision"]);
+    }
 }
 
 #[test]
@@ -527,6 +613,7 @@ fn 指した_project_が無ければ_参照先なしになる() {
                 "class": "CONFLICT",
                 "commit": "NOT_COMMITTED",
                 "actions": ["REFRESH"],
+                "message": "その声が見つからない",
             }),
             "{response}"
         );
@@ -557,6 +644,11 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
             "CapabilityUnavailable",
             "project.migration_newer",
         ),
+        (
+            ProjectError::Io(std::io::ErrorKind::Interrupted.into()),
+            "StorageProblem",
+            "project.io",
+        ),
     ] {
         let response = open(refusal);
         assert_eq!(response.get("errors"), None, "{response}");
@@ -565,13 +657,33 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
         assert_eq!(outcome["code"], code);
         assert_eq!(outcome["commit"], "NOT_COMMITTED");
     }
-    // 契約に枝の無い理由は、`errors[]` に出る。
-    let response = open(ProjectError::Io(std::io::Error::from(
+    // 一時的な失敗に、空きか権限のせいだと言い切らない。
+    let response = open(ProjectError::Io(std::io::ErrorKind::Interrupted.into()));
+    assert_eq!(
+        response["data"]["openProject"]["outcome"]["message"],
+        "入出力に失敗した"
+    );
+    // 空きと権限は本人が直せるので、それと分かる文にする。
+    for kind in [
         std::io::ErrorKind::PermissionDenied,
-    )));
+        std::io::ErrorKind::StorageFull,
+    ] {
+        let response = open(ProjectError::Io(kind.into()));
+        let outcome = &response["data"]["openProject"]["outcome"];
+        assert_eq!(outcome["__typename"], "StorageProblem", "{response}");
+        assert_eq!(outcome["code"], "project.io");
+        assert_eq!(outcome["class"], "STORAGE");
+        assert_eq!(outcome["actions"], json!(["FREE_SPACE"]));
+        assert_eq!(
+            outcome["message"],
+            "保存先の空きが足りないか、読み書きする権限が無い"
+        );
+    }
+    // 契約に枝の無い理由は、`errors[]` に出る。
+    let response = open(ProjectError::SnapshotOutOfOrder);
     assert_eq!(response["data"], Value::Null);
     let error = &response["errors"][0];
-    assert_eq!(error["extensions"]["code"], "project.io");
+    assert_eq!(error["extensions"]["code"], "project.snapshot_out_of_order");
     assert_eq!(error["extensions"]["outcome"], "not_committed");
     assert_eq!(error["message"], "想定外の失敗が起きた");
 }
