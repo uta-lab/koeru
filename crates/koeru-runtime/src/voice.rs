@@ -18,9 +18,9 @@ type Result<T> = std::result::Result<T, RuntimeError>;
 /// 音源のいまの姿。環と色に要るもの一式。
 #[derive(Debug, Clone, PartialEq)]
 pub struct VoiceState {
-    /// 表示名。ライブラリの一覧では manifest から別に読むので、そこでは空。
+    /// 表示名。 台帳ではなく manifest にあり、呼ぶ側が渡す。
     pub display_name: String,
-    /// 作り方。同上。
+    /// 作り方。 これも manifest から。 旧いコマンドの口（`voice_state`）だけが埋める。
     pub method: String,
     /// 録音リストの行の数。
     pub rows: u32,
@@ -164,7 +164,7 @@ pub fn full_lists_by_cell(
 
 /// 環と色を、開いた台帳から求める（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。
 ///
-/// 分母は環の総和で取る。 [`Progress`] はインベントリの件数を分母にしているが、
+/// 分母は環の総和で取る。 進み具合（`progress`）はインベントリの件数を分母にしているが、
 /// 環は台帳の録音リストから作るので、別々に数えると一覧の「30 / 144 音」と
 /// 環の閉じ具合が食い違いうる。同じ出どころから両方を出す。
 ///
@@ -201,7 +201,7 @@ pub fn voice_state(
         handoff,
         display_name: display_name.to_owned(),
         method: String::new(),
-        rows: u32::try_from(ledger.rows_with_takes()?.len()).unwrap_or(u32::MAX),
+        rows: ledger.row_count()?,
         subbanks: u32::try_from(ledger.subbanks()?.len()).unwrap_or(u32::MAX),
         covered: rings.iter().map(|(c, _)| *c as usize).sum(),
         required: rings.iter().map(|(_, t)| *t as usize).sum(),

@@ -129,10 +129,24 @@ impl Details {
         commit: Outcome,
         phase: &'static str,
     ) -> Result<Self, Unexpected> {
+        let details = Self::unrecorded(e, commit, phase)?;
+        koeru_failure::record_failure(e, commit, phase);
+        Ok(details)
+    }
+
+    /// 写すだけで、記録しない。 操作の失敗ではなく、読みの中身の1つとして返すもの。
+    ///
+    /// # Errors
+    ///
+    /// [`Self::expected`] と同じ。
+    pub(crate) fn unrecorded<E: Failure + ?Sized>(
+        e: &E,
+        commit: Outcome,
+        phase: &'static str,
+    ) -> Result<Self, Unexpected> {
         let Some(class) = FailureClass::of(e.class()) else {
             return Err(Unexpected::of(e, commit, phase));
         };
-        koeru_failure::record_failure(e, commit, phase);
         Ok(Self {
             code: e.code().to_owned(),
             class,

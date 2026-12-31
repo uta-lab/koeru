@@ -148,6 +148,8 @@ const Gallery = ({
   const queryClient = useQueryClient();
   const { data } = useSuspenseQuery(libraryQuery());
 
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: libraryQuery().queryKey });
+
   /**
    * 作って、その場で開く。
    *
@@ -163,10 +165,11 @@ const Gallery = ({
     },
     onSuccess: async (id) => {
       onCreating(false);
+      refresh();
       await navigate({ to: "/voice", search: { id, tab: "sound" } });
     },
-    // 作りかけが残ったときも、一覧に席が増える。 待たせずに読み直す。
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: libraryQuery().queryKey }),
+    // 返事が失敗でも、作りかけか、作り終えた声が残っていることがある。
+    onError: refresh,
   });
 
   if (creating) {
@@ -186,7 +189,7 @@ const Gallery = ({
               create.mutate({
                 operationId: newOperationId(),
                 displayName,
-                preset: preset as CreateProjectMutationVariables["preset"],
+                preset,
                 tones,
                 rules,
               });

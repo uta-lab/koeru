@@ -118,11 +118,21 @@ pub struct GapRecord {
 /// マイグレーションを実行ファイルへ埋め込む。外部ファイルに依存しない（`REQ-3WGS3C`）。
 const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations");
 
-/// [`Ledger::open_reader`] の busy timeout（ミリ秒）。
+/// 台帳を開く接続の busy timeout（ミリ秒）。
 ///
 /// 書き手が短いトランザクションを持つ間だけ待つ。 短いトランザクションの
 /// 「短い」は録音1テイクの確定程度で、5秒あれば十分に余裕がある。
-const READER_BUSY_TIMEOUT_MS: u32 = 5_000;
+const BUSY_TIMEOUT_MS: u32 = 5_000;
+
+/// ほかの接続と重なったら待つようにする。 書き込みと重なるときだけではない。
+/// 最後の接続が閉じるときの後始末も、台帳を一瞬締め出す。 声の一覧は開いていない
+/// 台帳を開いて閉じるので、待たないと、同時に開いた側が `SQLITE_BUSY` で落ちる。**踏んだ。**
+fn wait_when_busy(conn: &mut SqliteConnection) -> Result<()> {
+    diesel::sql_query(format!("PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}"))
+        .execute(conn)
+        .map_err(db("busy_timeout"))?;
+    Ok(())
+}
 
 /// 台帳の操作が失敗した理由。
 #[derive(Debug, thiserror::Error)]
@@ -700,6 +710,7 @@ fn migration_state_of(conn: &mut SqliteConnection) -> Result<MigrationState> {
 pub fn migration_state(path: &Path) -> Result<MigrationState> {
     let mut conn = SqliteConnection::establish(&read_only_url(path))
         .map_err(|source| LedgerError::Open { source })?;
+    wait_when_busy(&mut conn)?;
     migration_state_of(&mut conn)
 }
 
@@ -1059,6 +1070,14 @@ fn has_been_exported(conn: &mut SqliteConnection) -> Result<bool> {
         .get_result(conn)
         .map_err(db("has_been_exported"))?;
     Ok(n > 0)
+}
+
+fn row_count(conn: &mut SqliteConnection) -> Result<u32> {
+    let n: i64 = rows::table
+        .count()
+        .get_result(conn)
+        .map_err(db("row_count"))?;
+    Ok(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
 /// 収録済みの単位集合。 設定した音高のすべてで録れているものだけ。
@@ -1712,6 +1731,13 @@ pub trait LedgerRead {
     /// 台帳を読めないとき。
     fn has_been_exported(&mut self) -> Result<bool>;
 
+    /// 録音リストの行の数。
+    ///
+    /// # Errors
+    ///
+    /// 台帳を読めないとき。
+    fn row_count(&mut self) -> Result<u32>;
+
     /// # Errors
     ///
     /// 台帳を読めないとき。
@@ -1761,6 +1787,7 @@ impl Ledger {
         let url = path.as_ref().to_string_lossy().into_owned();
         let mut conn =
             SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+        wait_when_busy(&mut conn)?;
         diesel::sql_query("PRAGMA journal_mode = WAL")
             .execute(&mut conn)
             .map_err(db("wal"))?;
@@ -1819,11 +1846,7 @@ impl Ledger {
         diesel::sql_query("PRAGMA query_only = ON")
             .execute(&mut conn)
             .map_err(db("query_only"))?;
-        // 書き手が短いトランザクションを持つ間の待ち合わせぶん。 無くすと、
-        // 書き手のコミットと重なった瞬間に `SQLITE_BUSY` へ倒れる。
-        diesel::sql_query(format!("PRAGMA busy_timeout = {READER_BUSY_TIMEOUT_MS}"))
-            .execute(&mut conn)
-            .map_err(db("busy_timeout"))?;
+        wait_when_busy(&mut conn)?;
         match migration_state_of(&mut conn)? {
             MigrationState::Current => {}
             // 何も版が無ければ読める中身も無い。移行が要る場合と同じ扱いにする
@@ -3872,6 +3895,10 @@ impl LedgerRead for Ledger {
         Self::covered_units(self)
     }
 
+    fn row_count(&mut self) -> Result<u32> {
+        row_count(&mut self.conn)
+    }
+
     fn has_been_exported(&mut self) -> Result<bool> {
         Self::has_been_exported(self)
     }
@@ -4128,6 +4155,10 @@ impl LedgerRead for LedgerSnapshot {
 
     fn covered_units(&mut self) -> Result<BTreeSet<String>> {
         Self::covered_units(self)
+    }
+
+    fn row_count(&mut self) -> Result<u32> {
+        row_count(self.conn())
     }
 
     fn has_been_exported(&mut self) -> Result<bool> {

@@ -196,7 +196,8 @@ const VoicebankBody = ({ id }: { id: string }) => {
     onSuccess: (outcome) => {
       if (outcome.__typename !== "ImageColorChosen") setNotice(outcome.message);
     },
-    onSettled: invalidate,
+    // 取り直しを待たない。 待つと、そのあいだ次の色を選べない。
+    onSettled: () => void invalidate(),
   });
 
   const putPortrait = useMutation({

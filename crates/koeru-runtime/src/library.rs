@@ -9,7 +9,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-use koeru_core::db::{Ledger, LedgerError, OperationId};
+use koeru_core::db::{Ledger, LedgerError, LedgerSnapshot, OperationId};
 use koeru_core::preset::PresetError;
 use koeru_core::project::{Library, Manifest, ProjectDir, ProjectError};
 use koeru_core::tone::ToneError;
@@ -227,6 +227,11 @@ fn migration_state(dir: &koeru_core::project::ProjectDir) -> LibraryMigrationSta
     }
 }
 
+/// 開いていない project の台帳を、読むだけの接続で開く。 移行は当てない。
+fn read_only(dir: &ProjectDir) -> Result<LedgerSnapshot, LedgerError> {
+    Ledger::open_reader(dir.db_path())?.snapshot()
+}
+
 /// project 1つぶんの一覧の行。
 ///
 /// **ここで移行しない。** 一覧を開いただけで全部の project が書き換わらないように、
@@ -246,7 +251,7 @@ fn entry(dir: &ProjectDir, manifest: Option<Manifest>) -> LibraryEntry {
     // 綴りはその音源のものを使う（`REQ-7JKQW6`）。 台帳の写しから読む（`DEC-99N2X1`）。
     // フォルダの控えは読まない——書き換えられたままの表で数えると、開いたときと数が変わる。
     let state = matches!(migration, LibraryMigrationState::Current)
-        .then(|| Ledger::open(dir.db_path()).ok())
+        .then(|| read_only(dir).ok())
         .flatten()
         .and_then(|mut l| {
             let rules = rules_of(&mut l, preset.set).ok()?;
@@ -401,14 +406,6 @@ pub fn rename(library: &Library, id: Uuid, display_name: &str) -> Attempt<()> {
     Ok(Ok(()))
 }
 
-/// 開いていない project の台帳の版。 移行が要る台帳は開かない（[`entry`] と同じ）。
-fn revision_of(dir: &ProjectDir) -> Option<String> {
-    matches!(migration_state(dir), LibraryMigrationState::Current)
-        .then(|| Ledger::open(dir.db_path()).ok()?.revision().ok())
-        .flatten()
-        .map(|r| r.to_string())
-}
-
 /// 何も書かずに断った答え。 まだ無い、または見つからない project なので、版は無い。
 fn denied<T>(why: LibraryDenied) -> Applied<LibraryAnswer<T>> {
     Applied {
@@ -521,8 +518,8 @@ impl LibraryStore {
                 revision: library
                     .open_project(project)
                     .ok()
-                    .and_then(|dir| revision_of(&dir))
-                    .unwrap_or_else(|| UNKNOWN_REVISION.to_owned()),
+                    .and_then(|dir| read_only(&dir).ok())
+                    .map_or_else(|| UNKNOWN_REVISION.to_owned(), |l| l.revision().to_string()),
                 committed: true,
             },
             Err(why) => denied(why),
@@ -537,5 +534,60 @@ impl LibraryStore {
         self.writing
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store(tag: &str) -> LibraryStore {
+        LibraryStore::at(std::env::temp_dir().join(format!(
+            "koeru-library-{tag}-{}",
+            OperationId::generate().as_str()
+        )))
+    }
+
+    fn make(store: &LibraryStore) -> Uuid {
+        let new = NewProject {
+            display_name: "試験".to_owned(),
+            preset_id: "single".to_owned(),
+            tones: vec![57],
+            presamp: None,
+        };
+        store
+            .create(&OperationId::generate(), &new)
+            .expect("書けること")
+            .value
+            .expect("断られないこと")
+    }
+
+    /// 閉じるときの後始末は、ほかの接続を一瞬締め出す。 待たずに読むと、読める音源が
+    /// 「読めない」と並ぶ。
+    #[test]
+    fn 一覧と開く手が重なっても_どちらも読める() {
+        let store = store("overlap");
+        let project = make(&store);
+        let db = store
+            .library()
+            .and_then(|l| Ok(l.open_project(project)?))
+            .expect("開けること")
+            .db_path();
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    for _ in 0..40 {
+                        let entries = store.entries().expect("読めること");
+                        assert_eq!(entries[0].readable().map(|_| ()), Ok(()));
+                    }
+                });
+            }
+            s.spawn(|| {
+                for _ in 0..80 {
+                    Ledger::open(&db).expect("開けること");
+                }
+            });
+        });
+        let _ = fs::remove_dir_all(&store.root);
     }
 }

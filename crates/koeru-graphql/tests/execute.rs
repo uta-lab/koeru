@@ -136,6 +136,14 @@ mutation Rename($id: OperationId!, $project: ProjectId!, $name: String!) {
   }
 }";
 
+const RENAME_ONLY: &str = "
+mutation RenameOnly($id: OperationId!, $project: ProjectId!, $name: String!) {
+  renameProject(input: { operationId: $id, project: $project, displayName: $name }) {
+    receipt { commit replayed revision }
+    outcome { __typename }
+  }
+}";
+
 const COLOR: &str = "
 mutation Color($lease: ProjectLease!, $id: OperationId!, $color: ImageColor) {
   chooseImageColor(input: { lease: $lease, operationId: $id, color: $color }) {
@@ -266,6 +274,7 @@ impl Fixture {
             "library": LIBRARY,
             "create": CREATE,
             "rename": RENAME,
+            "rename_only": RENAME_ONLY,
             "color": COLOR,
             "notice": NOTICE,
             "dismiss": DISMISS,
@@ -938,6 +947,17 @@ fn 台帳を読めない音源も_名前と理由を添えて一覧に残る() {
     assert_eq!(projects[0]["displayName"], "A");
     assert_eq!(projects[0]["code"], "project.ledger_unreadable");
     assert_eq!(projects[0]["class"], "CORRUPT");
+
+    // 名前は manifest にあるので変えられる。 要約を引かなければ、受領証は失わない。
+    let response = f.run(
+        "rename_only",
+        json!({ "id": operation_id(), "project": id, "name": "B" }),
+    );
+    let renamed = &data(&response)["renameProject"];
+    assert_eq!(renamed["outcome"]["__typename"], "ProjectRenamed");
+    assert_eq!(renamed["receipt"]["commit"], "COMMITTED");
+    assert_eq!(renamed["receipt"]["revision"], "unknown");
+    assert_eq!(listed(&f)[0]["displayName"], "B");
 }
 
 #[test]

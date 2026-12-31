@@ -6,6 +6,7 @@ import { Field } from "~/components/field";
 import { TonePicker } from "~/components/tone-picker";
 import { graphql } from "~/gql";
 import { graphqlQuery } from "~/lib/graphql/client";
+import type { MethodPresetId } from "~/lib/graphql/scalars";
 import { DEFAULT_TONE_MIDI } from "~/lib/tones";
 import { cx } from "~/lib/tv";
 
@@ -38,7 +39,7 @@ type NewVoiceProps = {
    */
   onCreate: (
     displayName: string,
-    presetId: string,
+    presetId: MethodPresetId,
     tones: number[],
     presamp: RulesFile | null,
   ) => void;
@@ -99,11 +100,11 @@ export const NewVoice = ({ onCreate, creating, onClose }: NewVoiceProps) => {
   const presets = data.catalog.methodPresets;
   // 先頭は所要時間がいちばん短いもの（Rust 側が並べている）。
   // 初めての人が最初に触るので、いちばん軽いところに置く。
-  const [presetId, setPresetId] = useState<string>(presets[0]?.id ?? "");
+  const [presetId, setPresetId] = useState<MethodPresetId | null>(presets[0]?.id ?? null);
 
   const submit = () => {
     const trimmed = name.trim();
-    if (trimmed === "" || creating || presetId === "" || tones.length === 0) return;
+    if (trimmed === "" || creating || presetId === null || tones.length === 0) return;
     onCreate(trimmed, presetId, tones, presamp);
   };
 
@@ -243,7 +244,7 @@ export const NewVoice = ({ onCreate, creating, onClose }: NewVoiceProps) => {
         <Button
           variant="primary"
           onClick={submit}
-          disabled={name.trim() === "" || creating || presetId === "" || tones.length === 0}
+          disabled={name.trim() === "" || creating || presetId === null || tones.length === 0}
         >
           {creating ? "作っています" : "作る"}
         </Button>

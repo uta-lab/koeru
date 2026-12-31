@@ -37,6 +37,8 @@ enum ProjectListing {
 }
 
 const LIST_PHASE: &str = "library.list";
+const CREATE_PHASE: &str = "library.create";
+const RENAME_PHASE: &str = "library.rename";
 
 fn summarize(entry: &LibraryEntry) -> std::result::Result<ProjectSummary, Unreadable> {
     let (manifest, state) = entry.readable()?;
@@ -54,7 +56,9 @@ fn listing(entry: &LibraryEntry) -> std::result::Result<ProjectListing, Unexpect
     Ok(match summarize(entry) {
         Ok(summary) => ProjectListing::ProjectSummary(summary),
         Err(why) => ProjectListing::UnreadableProject(UnreadableProject::new(
-            Details::expected(&why, Outcome::NotCommitted, LIST_PHASE)?,
+            // 記録しない。 一覧はテイクのたびに取り直すので、読めない声が1つあるだけで
+            // 同じ失敗が積もる。
+            Details::unrecorded(&why, Outcome::NotCommitted, LIST_PHASE)?,
             ProjectId(entry.id.to_string()),
             entry.manifest.as_ref().map(|m| m.display_name.clone()),
         )),
@@ -181,9 +185,15 @@ enum CreateProjectOutcome {
     OperationIdReused(OperationIdReused),
 }
 
-#[derive(SimpleObject, Debug)]
-struct ProjectCreated {
-    project: ProjectSummary,
+#[derive(Debug)]
+struct ProjectCreated(Uuid);
+
+#[Object]
+impl ProjectCreated {
+    /// 引かれたときだけ読む。 書き終えたあとの読みの失敗で、受領証まで失わない。
+    async fn project(&self, ctx: &Context<'_>) -> Result<ProjectSummary> {
+        Ok(summary(ctx.data::<Services>()?, self.0, CREATE_PHASE)?)
+    }
 }
 
 #[derive(InputObject, Debug)]
@@ -208,9 +218,15 @@ enum RenameProjectOutcome {
     OperationIdReused(OperationIdReused),
 }
 
-#[derive(SimpleObject, Debug)]
-struct ProjectRenamed {
-    project: ProjectSummary,
+#[derive(Debug)]
+struct ProjectRenamed(Uuid);
+
+#[Object]
+impl ProjectRenamed {
+    /// 引かれたときだけ読む（[`ProjectCreated`] と同じ）。
+    async fn project(&self, ctx: &Context<'_>) -> Result<ProjectSummary> {
+        Ok(summary(ctx.data::<Services>()?, self.0, RENAME_PHASE)?)
+    }
 }
 
 /// 書いた project の要約。 書けたのに読めないのは、想定外。
@@ -275,7 +291,7 @@ impl LibraryMutation {
         ctx: &Context<'_>,
         input: CreateProjectInput,
     ) -> Result<CreateProjectPayload> {
-        const PHASE: &str = "library.create";
+        const PHASE: &str = CREATE_PHASE;
         let services = ctx.data::<Services>()?;
         let request = NewProject {
             display_name: input.display_name,
@@ -292,9 +308,7 @@ impl LibraryMutation {
         let (receipt, outcome) = match conclude(input.operation_id, PHASE, answered)? {
             Settled::Answered(Ok(project), receipt) => (
                 receipt,
-                CreateProjectOutcome::ProjectCreated(ProjectCreated {
-                    project: summary(services, project, PHASE)?,
-                }),
+                CreateProjectOutcome::ProjectCreated(ProjectCreated(project)),
             ),
             Settled::Answered(Err(why), receipt) => match refused(&why, PHASE)? {
                 Refused::Invalid(p) => (receipt, CreateProjectOutcome::InvalidRequest(p)),
@@ -317,7 +331,7 @@ impl LibraryMutation {
         ctx: &Context<'_>,
         input: RenameProjectInput,
     ) -> Result<RenameProjectPayload> {
-        const PHASE: &str = "library.rename";
+        const PHASE: &str = RENAME_PHASE;
         let services = ctx.data::<Services>()?;
         let request = RenameRequest {
             project: Uuid::parse_str(&input.project.0).ok(),
@@ -341,9 +355,7 @@ impl LibraryMutation {
         let (receipt, outcome) = match conclude(input.operation_id, PHASE, answered)? {
             Settled::Answered(Ok(project), receipt) => (
                 receipt,
-                RenameProjectOutcome::ProjectRenamed(ProjectRenamed {
-                    project: summary(services, project, PHASE)?,
-                }),
+                RenameProjectOutcome::ProjectRenamed(ProjectRenamed(project)),
             ),
             Settled::Answered(Err(why), receipt) => (
                 receipt,
