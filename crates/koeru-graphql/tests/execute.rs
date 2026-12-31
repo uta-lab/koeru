@@ -566,6 +566,12 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
         assert_eq!(outcome["code"], code);
         assert_eq!(outcome["commit"], "NOT_COMMITTED");
     }
+    // 一時的な失敗に、空きか権限のせいだと言い切らない。
+    let response = open(ProjectError::Io(std::io::ErrorKind::Interrupted.into()));
+    assert_eq!(
+        response["data"]["openProject"]["outcome"]["message"],
+        "入出力に失敗した"
+    );
     // 空きと権限は本人が直せるので、それと分かる文にする。
     for kind in [
         std::io::ErrorKind::PermissionDenied,
@@ -575,6 +581,8 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
         let outcome = &response["data"]["openProject"]["outcome"];
         assert_eq!(outcome["__typename"], "StorageProblem", "{response}");
         assert_eq!(outcome["code"], "project.io");
+        assert_eq!(outcome["class"], "STORAGE");
+        assert_eq!(outcome["actions"], json!(["FREE_SPACE"]));
         assert_eq!(
             outcome["message"],
             "保存先の空きが足りないか、読み書きする権限が無い"
