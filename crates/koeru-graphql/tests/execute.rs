@@ -13,7 +13,6 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
     Services,
 };
-use koeru_runtime::audio::AudioService;
 use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
 use koeru_runtime::privacy::PrivacyStore;
@@ -209,7 +208,7 @@ impl Fixture {
             Services {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
                 projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
-                audio: Arc::new(AudioService::new(Arc::new(audio::Fake::default()))),
+                audio: Arc::new(audio::Fake::default()),
                 lifecycle: Arc::new(Opener {
                     library: root.join("library"),
                     slot: Arc::clone(&slot),

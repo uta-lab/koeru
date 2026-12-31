@@ -8,7 +8,7 @@
 use koeru_failure::{Action, Class, Outcome};
 use koeru_runtime::ProjectLease;
 use koeru_runtime::host::HostFailure;
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::commands::AppState;
 use crate::error::{AppError, FailureAction};
@@ -42,25 +42,38 @@ pub(crate) fn failure(e: AppError) -> HostFailure {
     failed
 }
 
+/// 契約の口が使うアプリの状態。
+pub(crate) fn state<R: Runtime>(app: &AppHandle<R>) -> Result<State<'_, AppState>, HostFailure> {
+    app.try_state::<AppState>()
+        .ok_or_else(|| failure(unavailable().with_outcome(Outcome::NotStarted)))
+}
+
+/// あるはずの状態が無い。
+pub(crate) fn unavailable() -> AppError {
+    AppError::new(
+        "app.state_unavailable",
+        Class::Internal,
+        "アプリの状態がまだ無い",
+    )
+}
+
+/// 開いている project への貸与か。 `Studio` のロックの下で確かめる。
+pub(crate) fn check_lease(studio: &Studio, lease: ProjectLease) -> Result<(), HostFailure> {
+    if studio.runtime().map(|r| *r.lease()) == Some(lease) {
+        Ok(())
+    } else {
+        Err(koeru_runtime::RuntimeError::LeaseExpired.into())
+    }
+}
+
 /// `Studio` のロックを取り、貸与を確かめてから `run` を回す。
 pub(crate) fn in_project<R: Runtime, T>(
     app: &AppHandle<R>,
     lease: ProjectLease,
     run: impl FnOnce(&mut Studio) -> Result<T, HostFailure>,
 ) -> Result<T, HostFailure> {
-    let state = app.try_state::<AppState>().ok_or_else(|| {
-        failure(
-            AppError::new(
-                "app.state_unavailable",
-                Class::Internal,
-                "アプリの状態がまだ無い",
-            )
-            .with_outcome(Outcome::NotStarted),
-        )
-    })?;
+    let state = state(app)?;
     let mut studio = crate::commands::lock(&state).map_err(failure)?;
-    if studio.runtime().map(|r| *r.lease()) != Some(lease) {
-        return Err(koeru_runtime::RuntimeError::LeaseExpired.into());
-    }
+    check_lease(&studio, lease)?;
     run(&mut studio)
 }

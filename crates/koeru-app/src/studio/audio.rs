@@ -4,7 +4,6 @@
 use koeru_audio::Device;
 use koeru_audio::backend::current as mac;
 use koeru_core::leak::LeakCheck;
-use koeru_runtime::ProjectLease;
 use koeru_runtime::audio::{ChannelSource, InputLeaseId};
 
 use super::Studio;
@@ -12,11 +11,6 @@ use crate::capture_lease::CaptureLease;
 use crate::playback_lease::Clip;
 
 impl Studio {
-    /// 開いている project への貸与。
-    pub(crate) fn open_lease(&self) -> Option<ProjectLease> {
-        self.open.as_ref().map(|o| o.lease)
-    }
-
     /// 開いている入力への貸与。
     pub(crate) fn input_id(&self) -> Option<InputLeaseId> {
         self.lease.as_ref().map(CaptureLease::id)

@@ -14,7 +14,6 @@ use koeru_graphql::{
     Response, Services,
 };
 use koeru_runtime::ProjectRuntime;
-use koeru_runtime::audio::AudioService;
 use koeru_runtime::host::Receipts;
 use koeru_runtime::privacy::PrivacyStore;
 use tauri::ipc::Invoke;
@@ -23,7 +22,7 @@ use uuid::Uuid;
 
 use crate::commands::AppState;
 use crate::error::{AppError, Result};
-use crate::graphql_audio::Host;
+use crate::graphql_audio::Audio;
 use crate::graphql_subbank::Subbanks;
 
 /// 画面が使う operation の一覧。 画面を組むときに graphql-codegen が作る
@@ -74,7 +73,7 @@ pub fn manage<R: Runtime>(app: &AppHandle<R>, privacy: Arc<PrivacyStore>, operat
         Services {
             privacy,
             projects: Arc::new(OpenProject(app.clone())),
-            audio: Arc::new(AudioService::new(Arc::new(Host(app.clone())))),
+            audio: Arc::new(Audio(app.clone())),
             lifecycle: Arc::new(Lifecycle(app.clone())),
             subbanks: Arc::new(Subbanks(app.clone())),
             receipts: Receipts::default(),

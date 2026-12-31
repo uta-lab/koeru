@@ -7,19 +7,20 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use koeru_core::project::{Library, Manifest, Method};
-use koeru_failure::{Class, Outcome};
+use koeru_failure::{Class, Failure, Outcome};
 use koeru_graphql::{ExecuteRequest, Executor, OpenProjects, Operations, Services};
 use koeru_model::leak::LeakCheck;
 use koeru_runtime::audio::{
-    AudioEnvironment, AudioError, AudioHost, AudioService, Calibrated, ChannelSource, GainControl,
-    HostFailure, InputDevice, InputLease, InputLeaseId, MicProcessing, OutputRoute, PlaybackId,
-    Probe, Started,
+    ArmRequest, AudioEnvironment, AudioHost, CalibrateRequest, Calibrated, ChannelSource,
+    GainControl, InputAnswer, InputDevice, InputLease, InputLeaseEnded, InputLeaseId,
+    MicProcessing, MixRequest, OutputRoute, PlaybackId, Probe, Started,
 };
+use koeru_runtime::host::{Applied, HostFailure, Receipts};
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
-use super::{Opener, Slot};
+use super::{NoSubbanks, Opener, Slot};
 
 const ENVIRONMENT: &str = "
 query Environment {
@@ -133,24 +134,33 @@ pub(crate) struct Fake {
     armed: Mutex<u32>,
     calibrated: Mutex<u32>,
     /// 次に呼ぶ操作が返す失敗。
-    refusal: Mutex<Option<AudioError>>,
+    refusal: Mutex<Option<HostFailure>>,
+    /// 入力への貸与が切れている。
+    ended: Mutex<bool>,
     /// 鳴っているもの。
     playing: Mutex<Option<PlaybackId>>,
 }
 
 impl Fake {
-    fn answer<T>(&self, value: T) -> Result<T, AudioError> {
+    fn answer<T>(&self, value: T) -> Result<T, HostFailure> {
         match self.refusal.lock().expect("毒されていない").take() {
             Some(e) => Err(e),
             None => Ok(value),
         }
     }
 
-    fn refuse_next(&self, e: AudioError) {
+    fn on_input<T>(&self, value: T) -> Result<InputAnswer<T>, HostFailure> {
+        if *self.ended.lock().expect("毒されていない") {
+            return Ok(Err(InputLeaseEnded));
+        }
+        self.answer(value).map(Ok)
+    }
+
+    fn refuse_next(&self, e: HostFailure) {
         *self.refusal.lock().expect("毒されていない") = Some(e);
     }
 
-    fn start(&self) -> Result<Started, AudioError> {
+    fn start(&self) -> Result<Started, HostFailure> {
         let id = PlaybackId::generate();
         let started = self.answer(Started {
             id,
@@ -161,13 +171,31 @@ impl Fake {
     }
 }
 
-fn host_failure(code: &'static str, class: Class) -> AudioError {
-    AudioError::Host(HostFailure {
-        code,
-        class,
-        action: class.action(),
-        outcome: Outcome::NotCommitted,
-    })
+/// 音声の側の失敗。 code と分類だけを決める。
+#[derive(Debug, thiserror::Error)]
+#[error("試験の失敗")]
+struct Refused(&'static str, Class);
+
+impl Failure for Refused {
+    fn code(&self) -> &'static str {
+        self.0
+    }
+
+    fn class(&self) -> Class {
+        self.1
+    }
+}
+
+fn host_failure(code: &'static str, class: Class) -> HostFailure {
+    HostFailure::of(Refused(code, class), Outcome::NotCommitted).at(Some("7".to_owned()))
+}
+
+fn applied<T>(value: T) -> Applied<T> {
+    Applied {
+        value,
+        revision: "7".to_owned(),
+        committed: true,
+    }
 }
 
 const CHANNELS: ChannelSource = ChannelSource {
@@ -177,7 +205,7 @@ const CHANNELS: ChannelSource = ChannelSource {
 };
 
 impl AudioHost for Fake {
-    fn environment(&self) -> Result<AudioEnvironment, AudioError> {
+    fn environment(&self) -> Result<AudioEnvironment, HostFailure> {
         self.answer(AudioEnvironment {
             input_devices: vec![InputDevice {
                 id: "mic".to_owned(),
@@ -190,14 +218,12 @@ impl AudioHost for Fake {
         })
     }
 
-    fn revision(&self, _: &ProjectLease) -> Option<String> {
-        Some("7".to_owned())
-    }
-
-    fn arm(&self, _: &ProjectLease, device: &str) -> Result<InputLease, AudioError> {
-        let lease = self.answer(InputLease {
+    fn arm(&self, _: ProjectLease, r: &ArmRequest) -> Result<Applied<InputLease>, HostFailure> {
+        // 開いたあとの失敗も数える。
+        *self.armed.lock().expect("毒されていない") += 1;
+        self.answer(applied(InputLease {
             id: InputLeaseId::generate(),
-            device: device.to_owned(),
+            device: r.device.clone(),
             processing: MicProcessing::Standard,
             gain_control: GainControl::Hardware,
             gain_drift: None,
@@ -207,13 +233,11 @@ impl AudioHost for Fake {
                 may_mix: true,
             },
             last_leak: None,
-        })?;
-        *self.armed.lock().expect("毒されていない") += 1;
-        Ok(lease)
+        }))
     }
 
-    fn probe(&self, _: InputLeaseId, _: u64) -> Result<Probe, AudioError> {
-        self.answer(Probe {
+    fn probe(&self, _: InputLeaseId, _: u64) -> Result<InputAnswer<Probe>, HostFailure> {
+        self.on_input(Probe {
             peak: 0.5,
             alive: true,
         })
@@ -221,41 +245,52 @@ impl AudioHost for Fake {
 
     fn calibrate(
         &self,
-        _: &ProjectLease,
-        _: InputLeaseId,
-        _: u64,
-    ) -> Result<Calibrated, AudioError> {
-        let done = self.answer(Calibrated {
+        _: ProjectLease,
+        _: &CalibrateRequest,
+    ) -> Result<Applied<InputAnswer<Calibrated>>, HostFailure> {
+        *self.calibrated.lock().expect("毒されていない") += 1;
+        self.on_input(Calibrated {
             gain: Some(0.25),
             control: GainControl::Software,
             peak_dbfs: Some(-12.5),
             settled: true,
-        })?;
-        *self.calibrated.lock().expect("毒されていない") += 1;
-        Ok(done)
+        })
+        .map(applied)
     }
 
-    fn restore_saved_gain(&self, _: InputLeaseId) -> Result<f32, AudioError> {
-        self.answer(0.75)
+    fn restore_saved_gain(&self, _: InputLeaseId) -> Result<InputAnswer<f32>, HostFailure> {
+        self.on_input(0.75)
     }
 
-    fn mix_channels(&self, _: &ProjectLease, _: InputLeaseId) -> Result<ChannelSource, AudioError> {
-        self.answer(CHANNELS)
+    fn mix_channels(
+        &self,
+        _: ProjectLease,
+        _: &MixRequest,
+    ) -> Result<Applied<InputAnswer<ChannelSource>>, HostFailure> {
+        self.on_input(CHANNELS).map(applied)
     }
 
-    fn check_guide_leak(&self, _: InputLeaseId, _: i32) -> Result<LeakCheck, AudioError> {
-        self.answer(LeakCheck {
+    fn check_guide_leak(
+        &self,
+        _: InputLeaseId,
+        _: i32,
+    ) -> Result<InputAnswer<LeakCheck>, HostFailure> {
+        self.on_input(LeakCheck {
             correlation: 0.5,
             lag_ms: 12.0,
             leaking: true,
         })
     }
 
-    fn play_guide_pitch(&self, _: InputLeaseId, _: i32) -> Result<Started, AudioError> {
-        self.start()
+    fn play_guide_pitch(
+        &self,
+        _: InputLeaseId,
+        _: i32,
+    ) -> Result<InputAnswer<Started>, HostFailure> {
+        self.start().map(Ok)
     }
 
-    fn play_take(&self, _: &ProjectLease, take: i32) -> Result<Started, AudioError> {
+    fn play_take(&self, _: ProjectLease, take: i32) -> Result<Started, HostFailure> {
         match take {
             1 => self.start(),
             2 => Err(host_failure("ledger.broken", Class::Storage)),
@@ -265,15 +300,15 @@ impl AudioHost for Fake {
 
     fn audition_take(
         &self,
-        _: &ProjectLease,
+        _: ProjectLease,
         _: i32,
         _: i32,
         _: f64,
-    ) -> Result<Started, AudioError> {
+    ) -> Result<Started, HostFailure> {
         self.start()
     }
 
-    fn stop_playback(&self, playback: PlaybackId) -> Result<bool, AudioError> {
+    fn stop_playback(&self, playback: PlaybackId) -> Result<bool, HostFailure> {
         let mut playing = self.playing.lock().expect("毒されていない");
         let stopped = *playing == Some(playback);
         if stopped {
@@ -335,9 +370,9 @@ impl Fixture {
                     slot,
                     refuse: Arc::default(),
                 }),
-                audio: Arc::new(AudioService::new(Arc::clone(&host) as Arc<dyn AudioHost>)),
-                subbanks: Arc::new(super::NoSubbanks),
-                receipts: koeru_runtime::host::Receipts::default(),
+                audio: Arc::clone(&host) as Arc<dyn AudioHost>,
+                subbanks: Arc::new(NoSubbanks),
+                receipts: Receipts::default(),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
         );
@@ -438,6 +473,32 @@ fn 断った選択は確定せず_送り直すともう一度試す() {
     assert_eq!(f.arm(&id, "mic")["outcome"]["__typename"], "InputArmed");
 }
 
+/// ストリームは開いているので、送り直しで開き直すと2回当たる。
+#[test]
+fn 開いたあとの失敗は確定したと言い_送り直しでは開き直さない() {
+    let f = Fixture::new("late");
+    let mut late = host_failure("app.late", Class::DeviceUnavailable);
+    late.outcome = Outcome::Committed;
+    f.host.refuse_next(late);
+    let id = operation_id();
+    let first = f.arm(&id, "mic");
+    assert_eq!(
+        first["receipt"],
+        json!({ "commit": "COMMITTED", "replayed": false })
+    );
+    assert_eq!(
+        first["outcome"],
+        json!({
+            "__typename": "DeviceUnavailable", "code": "app.late",
+            "class": "DEVICE_UNAVAILABLE", "commit": "COMMITTED",
+        })
+    );
+    let again = f.arm(&id, "mic");
+    assert_eq!(again["receipt"]["replayed"], true);
+    assert_eq!(again["outcome"], first["outcome"]);
+    assert_eq!(*f.host.armed.lock().expect("毒されていない"), 1);
+}
+
 #[test]
 fn 閉じた貸与では_デバイスに触らない() {
     let f = Fixture::new("lease");
@@ -507,6 +568,34 @@ fn 校正は結果と受領証を返し_送り直しで繰り返さない() {
     assert_eq!(*f.host.calibrated.lock().expect("毒されていない"), 1);
 }
 
+/// 控えは領域と意図の種類をまたいで1つ。 読めない入力への断りより、使い回しの断りが先。
+#[test]
+fn 使い回した識別子は_入力が読めなくても使い回しとして断る() {
+    let f = Fixture::new("reuse");
+    let calibrate = |id: &str, input: &str| {
+        f.data(
+            "calibrate",
+            "calibrateInput",
+            json!({ "lease": f.lease, "id": id, "input": input }),
+        )
+    };
+    let id = operation_id();
+    f.arm(&id, "mic");
+    for input in [input(), "読めない".to_owned()] {
+        assert_eq!(
+            calibrate(&id, &input)["outcome"]["__typename"],
+            "OperationIdReused"
+        );
+    }
+    let ended = calibrate(&operation_id(), "読めない");
+    assert_eq!(
+        ended["receipt"],
+        json!({ "commit": "NOT_COMMITTED", "replayed": false })
+    );
+    assert_eq!(ended["outcome"]["__typename"], "InputLeaseEnded");
+    assert_eq!(*f.host.calibrated.lock().expect("毒されていない"), 0);
+}
+
 #[test]
 fn 保存ゲインの復元は戻した値か断りを返す() {
     let f = Fixture::new("restore");
@@ -555,7 +644,7 @@ fn 回り込みの検査は測った値を返す() {
             "check": { "correlation": 0.5, "lagMs": 12.0, "leaking": true },
         })
     );
-    f.host.refuse_next(AudioError::InputLeaseEnded);
+    *f.host.ended.lock().expect("毒されていない") = true;
     assert_eq!(check()["outcome"]["__typename"], "InputLeaseEnded");
 }
 

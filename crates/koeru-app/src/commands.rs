@@ -172,15 +172,6 @@ impl AppState {
         Ok(())
     }
 
-    /// 状態ロックを取る。 GraphQL の音声の口が使う。
-    ///
-    /// # Errors
-    ///
-    /// `Mutex` が毒されている（どこかのコマンドが panic した）。
-    pub(crate) fn lock_studio(&self) -> Result<std::sync::MutexGuard<'_, Studio>> {
-        lock(self)
-    }
-
     /// 包絡とデバイスの見張りの持ち手を、`studio` が今持っているものに揃える。
     ///
     /// どちらも状態ロックの外から読むので、ここに写しがある。 ストリームを開く・落とす操作の

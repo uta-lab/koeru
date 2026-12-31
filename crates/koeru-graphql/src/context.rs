@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use koeru_failure::Failure;
-use koeru_runtime::audio::AudioService;
+use koeru_runtime::audio::AudioHost;
 use koeru_runtime::host::Receipts;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::subbank::SubbankHost;
@@ -41,7 +41,8 @@ pub struct Services {
     pub privacy: Arc<PrivacyStore>,
     pub projects: Arc<dyn OpenProjects>,
     pub lifecycle: Arc<dyn ProjectLifecycle>,
-    pub audio: Arc<AudioService>,
+    /// 音声の入出力。 収録の状態を持つ側が実装する。
+    pub audio: Arc<dyn AudioHost>,
     /// 枠の意図。 収録の状態を持つ側が実装する。
     pub subbanks: Arc<dyn SubbankHost>,
     /// 確定した意図の控え。 `operationId` を取る意図は、どの領域のものもこれを通る。
