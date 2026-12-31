@@ -152,9 +152,7 @@ fn dispatch(ws: Workspace, args: &[String]) -> ExitCode {
     }
     match command {
         // 検査ではない view。 自分で出力を組むので、形と読んだ meta を渡す。
-        Some("portfolio") => {
-            commands::portfolio(&root, &entries, &snapshot, &args[1..], format, rep)
-        }
+        Some("portfolio") => commands::portfolio(&root, &entries, &args[1..], format, rep),
         Some("design-debt") => {
             commands::design_debt(&root, &entries, &snapshot, &args[1..], format, rep)
         }

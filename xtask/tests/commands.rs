@@ -1965,13 +1965,60 @@ fn check_portfolio_は試験の_target_と登録を突き合わせる() {
             "  NG <root>/meta/suites/cargo.toml: [[suite]] の 4 件目に `min_cases` が無い",
             "  NG SUITE-fix-002: platforms の `plan9` を知らない",
             "  NG <root>/meta/suites/cargo.toml: SUITE-fix-005: `min_cases` が無い、または負",
-            "  NG fx の extra がどの suite にも登録されていない。`meta/suites/` に足す",
             "  NG fx の lib を複数の suite が名乗っている: SUITE-fix-001, SUITE-fix-002",
+            "  NG fx の extra がどの suite にも登録されていない。`meta/verification/probes/` に足す",
             "  NG SUITE-fix-003: fx の ghost という target は無い",
             "check-portfolio: 6 件",
         ],
         &[],
     );
+}
+
+/// 記録の Probe だけで、target の突き合わせも、件数と手動の件数の判定もできる。
+#[test]
+fn probe_の登録だけで_check_portfolio_と_test_receipt_が通る() {
+    let (platform, backend) = platform_and_backend();
+    let probe = |id: &str, target: &str, rest: &str| {
+        format!(
+            "schema = 'probe'\nid = '{id}'\ntitle = 'fixture'\nmethod = 'executed-test'\n\
+             runner = 'cargo'\npackage = 'fx'\ntarget = '{target}'\nplatforms = {ALL}\n{rest}\n"
+        )
+    };
+    let fx = cargo_fixture("probe-portfolio");
+    fx.write(
+        "meta/verification/probes/PROBE-P00001.toml",
+        &probe(
+            "PROBE-P00001",
+            "lib",
+            "min_cases = 2\nmanual = 1\ntargets = []\nuntargeted_reason = '単体試験をまとめて走らせる'",
+        ),
+    )
+    .write(
+        "meta/verification/probes/PROBE-P00002.toml",
+        &probe(
+            "PROBE-P00002",
+            "extra",
+            "min_cases = 1\ntargets = ['HYP-F00002']",
+        ),
+    );
+    fx.run(&["check-portfolio"]).expect(
+        0,
+        &[
+            "  suite 2 件 / cargo の試験 target 2 個",
+            "  何を確かめるかを空にした登録 1 件（理由は各記録の untargeted_reason）: fx の lib",
+            "check-portfolio: ok",
+        ],
+        &[],
+    );
+    let run = fx.run(&["test-receipt"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(
+        &run,
+        &format!("{platform} / {backend} / cargo: suite 2 件、実行 3 件、無視 1 件"),
+    );
+    let receipt = receipt(&fx, "cargo");
+    assert_eq!(receipt["suites"][0]["suite"], "PROBE-P00001");
+    assert_eq!(receipt["suites"][1]["suite"], "PROBE-P00002");
 }
 
 /// 受領証を読む。 suite の並びは組み立ての順で決まり、実行ごとに変わりうるので揃える。
@@ -4075,13 +4122,25 @@ fn 読むものが無ければどのコマンドも落ちる() {
             "nothing-suites",
             "meta/suites",
             &["portfolio"],
-            "要る Probe の登録が1件も無い",
+            "試験の登録が1件も無い",
         ),
         (
             "nothing-suites-debt",
             "meta/suites",
             &["design-debt"],
-            "要る Probe の登録が1件も無い",
+            "試験の登録が1件も無い",
+        ),
+        (
+            "nothing-suites-check",
+            "meta/suites",
+            &["check-portfolio"],
+            "試験の登録が1件も無い",
+        ),
+        (
+            "nothing-suites-receipt",
+            "meta/suites",
+            &["test-receipt", "--runner", "bun"],
+            "試験の登録が1件も無い",
         ),
         (
             "nothing-cited",

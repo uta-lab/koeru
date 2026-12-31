@@ -9,7 +9,9 @@ use crate::diagnostic::Report;
 use crate::graph::NodeKey;
 use crate::knowledge::design::Design;
 use crate::knowledge::{Id, KnowledgeSnapshot, load, load_view};
-use crate::probe::{Counts, ExecutionContext, NotRunReason, Receipt, Status};
+use crate::probe::{
+    Counts, ExecutionContext, NotRunReason, ProbeDefinition, Receipt, Status, registrations,
+};
 use crate::repo::RepoView;
 
 /// 実在する資格の表。 試験の資格の判定は、ここに書いてあるとおりに掛ける。
@@ -101,6 +103,16 @@ impl Fx {
 
     fn registry(&self) -> CapabilityRegistry {
         CapabilityRegistry::from_snapshot(&self.snapshot()).0
+    }
+
+    /// 1件だけ置いた Probe の、実行の契約。
+    fn definition(&self) -> ProbeDefinition {
+        let mut rep = Report::default();
+        let entries = load_view(&self.view(), &mut rep);
+        let mut definitions = registrations(&entries, &mut rep).definitions;
+        assert!(!rep.has_errors(), "{:?}", rep.diagnostics());
+        assert_eq!(definitions.len(), 1);
+        definitions.remove(0)
     }
 
     fn findings(&self) -> Vec<Finding> {
@@ -683,45 +695,6 @@ fn probe_は_targets_と_method_を欠くと落ちる() {
     );
 }
 
-#[test]
-fn probe_の実行の契約は_probe_definition_として渡せる() {
-    let fx = Fx::new()
-        .probe(
-            "PROBE-P00001",
-            &format!(
-                "targets = ['{H_FORMAL}']\nmethod = 'executed-test'\nrequires_native = true\n\
-                 runner = 'cargo'\npackage = 'xtask'\ntarget = 'lib'\nplatforms = ['macos']\n\
-                 min_cases = 3\nfixtures = ['fixtures/voice.wav']"
-            ),
-        )
-        .probe(
-            "PROBE-P00002",
-            &format!(
-                "targets = ['{H_FORMAL}']\nmethod = 'human-observation'\nrequires_human = true"
-            ),
-        );
-    let facts = fx.facts();
-    let with = facts
-        .probes
-        .iter()
-        .find(|p| p.id == "PROBE-P00001")
-        .expect("ある");
-    assert!(with.requires_native && !with.requires_human);
-    let definition = with.definition().expect("契約がある");
-    assert_eq!(definition.id, "PROBE-P00001");
-    assert_eq!(definition.min_cases, 3);
-    assert_eq!(definition.backends, ["native", "unsupported"], "既定");
-    assert_eq!(definition.prerequisites.fixtures, ["fixtures/voice.wav"]);
-    // 契約を書かない Probe（人の観察の手順）は、走らせる runner が無い。
-    let without = facts
-        .probes
-        .iter()
-        .find(|p| p.id == "PROBE-P00002")
-        .expect("ある");
-    assert!(without.requires_human);
-    assert!(without.definition().is_none());
-}
-
 // ## Receipt から EVID への境界
 
 fn context(backend: &'static str) -> ExecutionContext {
@@ -776,7 +749,7 @@ fn run(fx: &Fx, receipt: &Receipt, ctx: &ExecutionContext) -> Result<EvidenceCan
     let facts = fx.facts();
     let hypothesis = facts.hypothesis(H_FORMAL).expect("仮説");
     let probe = &facts.probes[0];
-    let definition = probe.definition().expect("契約");
+    let definition = fx.definition();
     let mut receipt = receipt.clone();
     receipt.environment = ctx.environment();
     canonize(&fx.registry(), hypothesis, probe, &definition, &receipt)
@@ -788,7 +761,7 @@ fn 環境を持たない_receipt_は断る() {
     let fx = canonize_fx("mechanical-formal-property", "executed-test", "");
     let facts = fx.facts();
     let probe = &facts.probes[0];
-    let definition = probe.definition().expect("契約");
+    let definition = fx.definition();
     let hypothesis = facts.hypothesis(H_FORMAL).expect("仮説");
     let unknown = receipt("PROBE-P00001", Status::Passed, 5);
     assert_eq!(unknown.environment, None);
@@ -814,15 +787,9 @@ fn native_が要るかは_probe_の定義から読む() {
         "executed-test",
         "requires_native = true",
     );
-    let definition = fx.facts().probes[0].definition().expect("契約");
-    assert!(definition.requires_native);
+    assert!(fx.definition().requires_native);
     let plain = canonize_fx("mechanical-formal-property", "executed-test", "");
-    assert!(
-        !plain.facts().probes[0]
-            .definition()
-            .expect("契約")
-            .requires_native
-    );
+    assert!(!plain.definition().requires_native);
 }
 
 #[test]
@@ -898,7 +865,7 @@ fn native_でない_backend_の失敗は反証にもならない() {
 #[test]
 fn 走っていない_receipt_は断る() {
     let fx = canonize_fx("mechanical-formal-property", "executed-test", "");
-    let definition = fx.facts().probes[0].definition().expect("契約");
+    let definition = fx.definition();
     for reason in [
         NotRunReason::BuildFailed,
         NotRunReason::MissingPrerequisite,
@@ -1047,7 +1014,7 @@ fn 別の_probe_の_receipt_と対象外の仮説は断る() {
         declares_superseded: false,
     };
     let probe = &facts.probes[0];
-    let definition = probe.definition().expect("契約");
+    let definition = fx.definition();
     assert_eq!(
         canonize(
             &fx.registry(),
@@ -1066,7 +1033,7 @@ fn 資格を決める欄が無ければ断る() {
     let facts = fx.facts();
     let mut hypothesis = facts.hypothesis(H_FORMAL).expect("仮説").clone();
     let mut probe = facts.probes[0].clone();
-    let definition = probe.definition().expect("契約");
+    let definition = fx.definition();
     let passed = in_context(receipt("PROBE-P00001", Status::Passed, 5), "native");
     hypothesis.kind = None;
     assert_eq!(
