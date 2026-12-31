@@ -14,6 +14,7 @@
 //! 移行中。 台帳はまだ（音高, 綴り）で持っていて、鍵を差し替えるのは移行の段。
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use crate::alias::Method;
 use crate::inventory::{Unit, UnitSet, consonants, units};
@@ -64,6 +65,22 @@ pub struct TargetKey {
     pub tone: i32,
     /// 音高を除いた部分。
     pub target: Target,
+}
+
+/// 鍵を1本の文字列にする。 違う鍵は違う文字列になり、描いた綴り（エイリアス）は入らない。
+impl fmt::Display for TargetKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/", self.tone)?;
+        match self.target {
+            Target::Cv { kana, context } => match context {
+                Context::Isolated => write!(f, "cv/{kana}"),
+                Context::Head => write!(f, "head/{kana}"),
+                Context::After(vowel) => write!(f, "after/{vowel}/{kana}"),
+            },
+            Target::Vc { vowel, consonant } => write!(f, "vc/{vowel}/{consonant}"),
+            Target::Ending { vowel } => write!(f, "ending/{vowel}"),
+        }
+    }
 }
 
 /// 行が生む対象を、並びのまま全部（`REQ-2THZ3S`, `REQ-63528B`）。
@@ -525,5 +542,27 @@ mod tests {
         );
         assert_eq!(slot, Slot::Cv { mora: 1 });
         assert_eq!(in_row(&rules, Method::Cvvc, &line, "さ"), None);
+    }
+
+    /// 同じ綴りに描かれる対象も、鍵の文字列では分かれる。
+    #[test]
+    fn 違う鍵は違う文字列になる() {
+        let rules = Rules::builtin(UnitSet::Extended);
+        let mut seen = std::collections::BTreeSet::new();
+        let mut keys = 0_usize;
+        for tone in [60, 72] {
+            // 単独音の CV は、ほかの方式に出ない。 連続音の対象は CVVC の対象に含まれる。
+            for method in [Method::Single, Method::Cvvc] {
+                for target in Catalog::new(&rules, method, UnitSet::Extended)
+                    .aliases
+                    .into_keys()
+                {
+                    keys += 1;
+                    seen.insert(TargetKey { tone, target }.to_string());
+                }
+            }
+        }
+        assert!(keys > 500, "比べた鍵が少なすぎる: {keys}");
+        assert_eq!(seen.len(), keys);
     }
 }

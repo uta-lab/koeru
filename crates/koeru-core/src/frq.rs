@@ -7,7 +7,7 @@
 use std::io::Write as _;
 use std::path::Path;
 
-pub use koeru_formats::frq::{Frq, FrqError, HOP_SIZE, UNVOICED, frq_path};
+pub use koeru_formats::frq::{Frq, FrqError, HOP_SIZE, UNVOICED, frq_path, voiced};
 
 /// 周波数表をファイルへ書くときの失敗。
 #[derive(Debug, thiserror::Error)]

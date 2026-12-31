@@ -130,6 +130,30 @@ pub fn row_risk(row: &Row) -> RowRisk {
     }
 }
 
+/// 行を読む手間。 モーラ数と難読音の数（`REQ-ZG1CWD`）。 難読音の定義は [`row_risk`] と同じ。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reading {
+    pub moras: usize,
+    pub hard: usize,
+}
+
+/// 読み上げる文字列から数える。 台帳は単位を集合で持っていて、語順もモーラ数も持たない。
+#[must_use]
+pub fn reading(prompt: &str) -> Reading {
+    let all = units(UnitSet::Extended);
+    let core = units(UnitSet::Core);
+    let hard = |kana: &str| {
+        all.iter().any(|u| u.kana == kana && is_palatalized(u))
+            && !core.iter().any(|u| u.kana == kana)
+    };
+    let mut out = Reading { moras: 0, hard: 0 };
+    for kana in prompt.split_whitespace() {
+        out.moras += 1;
+        out.hard += usize::from(hard(kana));
+    }
+    out
+}
+
 /// 方式選択画面に出す1件（`REQ-2X53XQ`）。
 ///
 /// 到達点の文言はここが持たない。 「歌える曲の範囲を具体語で1行」は画面の言葉で、
@@ -248,6 +272,14 @@ mod tests {
         let r = row(vec![pick("きゃ"), pick("てゅ"), pick("か")]);
         let risk = row_risk(&r);
         assert_eq!((risk.palatalized, risk.hard, risk.moras), (2, 1, 3));
+        assert_eq!(reading("きゃ てゅ か"), Reading { moras: 3, hard: 1 });
+    }
+
+    /// 表に無い字も、読み上げる1拍として数える。
+    #[test]
+    fn 読み上げる文字列は空白で区切った拍で数える() {
+        assert_eq!(reading(""), Reading { moras: 0, hard: 0 });
+        assert_eq!(reading("か 〓 ヴぃ"), Reading { moras: 3, hard: 1 });
     }
 
     /// 長い行はそれだけで読み間違えやすい（`REQ-ZG1CWD`）。
