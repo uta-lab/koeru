@@ -2139,13 +2139,19 @@ impl Ledger {
     }
 
     /// 行の状態を引く。
+    ///
+    /// # Errors
+    ///
+    /// その行が無い（[`LedgerError::UnknownRow`]）、台帳を読めない。
     pub fn row_state(&mut self, row_id: &str) -> Result<RowState> {
         rows::table
             .filter(rows::id.eq(row_id))
             .select(rows::state)
             .first::<String>(&mut self.conn)
+            .optional()
+            .map_err(db("row_state"))?
             .map(|s| RowState::parse(&s))
-            .map_err(db("row_state"))
+            .ok_or(LedgerError::UnknownRow)
     }
 
     /// 行のテイクを世代順に引く。

@@ -20,7 +20,7 @@ use crate::problem::{
     SubbankConflict, Unexpected,
 };
 use crate::scalars::{MethodPresetId, OperationId, ProjectLease, Revision, SubbankId};
-use crate::shared::{RecordingMethod, Tone};
+use crate::shared::{RecordingMethod, Tone, int, whole_seconds};
 
 /// `InvalidRequest` の code。
 const INVALID: &str = "subbank.invalid_input";
@@ -52,15 +52,8 @@ pub(crate) struct Subbank {
     has_takes: bool,
 }
 
-fn count(n: usize) -> i32 {
-    i32::try_from(n).unwrap_or(i32::MAX)
-}
-
 impl Subbank {
     pub(crate) fn of(s: &SubbankSummary) -> Self {
-        // 端数は旧い口と同じく切り捨てる。
-        let remaining_seconds = std::time::Duration::try_from_secs_f64(s.remaining_seconds)
-            .map_or(0, |d| i32::try_from(d.as_secs()).unwrap_or(i32::MAX));
         Self {
             id: SubbankId(s.id.to_string()),
             voice_color: s.voice_color.as_ref().map(|c| c.as_str().to_owned()),
@@ -73,16 +66,16 @@ impl Subbank {
                 edited: s.range_edited,
             },
             progress: SubbankProgress {
-                recorded_rows: count(s.recorded_rows),
-                rows: count(s.rows),
-                remaining_seconds,
+                recorded_rows: int(s.recorded_rows),
+                rows: int(s.rows),
+                remaining_seconds: whole_seconds(s.remaining_seconds),
             },
             has_takes: s.takes > 0,
         }
     }
 }
 
-fn all(subbanks: &[SubbankSummary]) -> Vec<Subbank> {
+pub(crate) fn all(subbanks: &[SubbankSummary]) -> Vec<Subbank> {
     subbanks.iter().map(Subbank::of).collect()
 }
 
@@ -634,7 +627,7 @@ impl SubbankMutation {
                         removed_takes,
                     })) => RemoveSubbankOutcome::SubbankRemoved(SubbankRemoved {
                         subbank: SubbankId(subbank.to_string()),
-                        removed_takes: count(removed_takes),
+                        removed_takes: int(removed_takes),
                     }),
                     Based::Ran(Err(SubbankDenied::Refused(r))) => match r {
                         SubbankRefusal::UnknownSubbank => {

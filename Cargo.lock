@@ -2278,9 +2278,11 @@ version = "0.0.0"
 dependencies = [
  "apollo-compiler",
  "async-graphql",
+ "base64 0.22.1",
  "futures-executor",
  "koeru-core",
  "koeru-failure",
+ "koeru-formats",
  "koeru-model",
  "koeru-runtime",
  "serde",

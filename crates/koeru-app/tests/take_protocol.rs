@@ -13,6 +13,12 @@
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
 #![cfg(feature = "test-hooks")]
 
+mod support;
+
+/// 同じ手順を、画面と同じ IPC から当てる。
+#[path = "take_protocol/graphql.rs"]
+mod graphql;
+
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

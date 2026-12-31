@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use koeru_failure::Failure;
 use koeru_runtime::host::Receipts;
 use koeru_runtime::privacy::PrivacyStore;
+use koeru_runtime::recording::RecordingHost;
 use koeru_runtime::subbank::SubbankHost;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
 use uuid::Uuid;
@@ -42,6 +43,8 @@ pub struct Services {
     pub lifecycle: Arc<dyn ProjectLifecycle>,
     /// 枠の意図。 収録の状態を持つ側が実装する。
     pub subbanks: Arc<dyn SubbankHost>,
+    /// 録音の意図。 収録の状態を持つ側が実装する。
+    pub recording: Arc<dyn RecordingHost>,
     /// 確定した意図の控え。 `operationId` を取る意図は、どの領域のものもこれを通る。
     pub receipts: Receipts,
 }

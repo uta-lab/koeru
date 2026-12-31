@@ -259,6 +259,12 @@ impl Studio {
         Ok((tx, source))
     }
 
+    /// テスト用。 開いている入力への貸与。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_input_id(&self) -> Option<koeru_runtime::InputLeaseId> {
+        self.lease.as_ref().map(CaptureLease::id)
+    }
+
     /// テスト用。 状態機械だけを作り直し、録音中だったことを忘れさせる。
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn test_forget_session(&mut self) {

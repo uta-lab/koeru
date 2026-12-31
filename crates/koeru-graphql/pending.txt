@@ -4,7 +4,6 @@
 #
 # 型ごと届かないものは並ばない。 親の欄を実装すると、その型の欄が新しく並ぶ。
 Mutation.addSongToBank
-Mutation.adoptTake
 Mutation.applyBulkEdit
 Mutation.armInput
 Mutation.auditionTake
@@ -13,7 +12,6 @@ Mutation.calibrateInput
 Mutation.cancelJob
 Mutation.checkGuideLeak
 Mutation.chooseImageColor
-Mutation.chooseRecordingOrder
 Mutation.closeProject
 Mutation.commitExport
 Mutation.confirmEntry
@@ -23,7 +21,6 @@ Mutation.dismissProjectNotice
 Mutation.duplicateDistribution
 Mutation.endEditing
 Mutation.exportSettingsFile
-Mutation.finishTake
 Mutation.importSongs
 Mutation.mixInputChannels
 Mutation.moveBoundary
@@ -37,7 +34,6 @@ Mutation.removeDistributionImage
 Mutation.removeSongFromBank
 Mutation.renameProject
 Mutation.renameSong
-Mutation.renameTake
 Mutation.repackRecordingList
 Mutation.replaceDistributionImage
 Mutation.requestRetake
@@ -46,9 +42,7 @@ Mutation.retryAnalysis
 Mutation.revertBoundary
 Mutation.reviseDistribution
 Mutation.saveDistributionSettings
-Mutation.setGuideTempo
 Mutation.singSong
-Mutation.startTake
 Mutation.stopPlayback
 Mutation.switchEditingMode
 Mutation.switchReviewMode
@@ -61,7 +55,6 @@ Project.editor
 Project.jobs
 Project.method
 Project.notices
-Project.recording
 Project.review
 Project.tones
 Project.voice
@@ -70,8 +63,7 @@ Query.audio
 Query.catalog
 Query.library
 Query.songFileDrafts
-Query.spectrogramWindow
-Query.waveformWindow
+RecordingFacet.input
 RepertoireFacet.bank
 RepertoireFacet.previewLatency
 RepertoireFacet.song
@@ -83,4 +75,7 @@ Song.plan
 Song.range
 Song.singability
 Song.singable
+Take.analysis
+Take.capture
+Take.entries
 schema.subscription

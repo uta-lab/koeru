@@ -18,6 +18,7 @@ pub mod error;
 pub mod external;
 pub mod graphql;
 mod graphql_host;
+mod graphql_recording;
 mod graphql_subbank;
 pub mod latency;
 pub mod packaging;

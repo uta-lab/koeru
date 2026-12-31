@@ -14,6 +14,7 @@ use crate::problem::{
     CapabilityUnavailable, Details, ProjectLeaseExpired, RecoveryRequired, ReferenceNotFound,
     ResourceBusy, StorageProblem, Unexpected,
 };
+use crate::recording::RecordingFacet;
 use crate::repertoire::RepertoireFacet;
 use crate::scalars::{ProjectId, ProjectLease, Revision};
 use crate::{Refusal, Services};
@@ -70,6 +71,10 @@ impl Project {
 
     async fn revision(&self) -> Revision {
         Revision(self.session.revision().as_i64().to_string())
+    }
+
+    async fn recording(&self) -> RecordingFacet {
+        RecordingFacet(Arc::clone(&self.session))
     }
 
     async fn repertoire(&self) -> RepertoireFacet {

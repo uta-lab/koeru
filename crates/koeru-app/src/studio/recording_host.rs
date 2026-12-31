@@ -1,0 +1,136 @@
+//! 録音の意図の、GraphQL の入口（[`crate::graphql_recording`]）。 録り方は [`super::recording`] と
+//! 同じものを呼び、版と確定の状態を添えて返す。
+
+use koeru_core::db::{CaptureId, CaptureIntent, LedgerError, OperationId};
+use koeru_core::guide::GuideTempo;
+use koeru_failure::Outcome;
+use koeru_runtime::InputLeaseEnded;
+use koeru_runtime::host::{self, Applied, Based, HostFailure};
+use koeru_runtime::recording::{FinishAnswer, StartRequest, unknown_capture};
+use koeru_runtime::subbank::unknown_subbank;
+use koeru_runtime::time::now_rfc3339;
+
+use super::export::new_export_generation;
+use super::{Finish, Studio, guide_tempo_while_recording};
+use crate::capture_lease::CaptureLease;
+use crate::error::AppError;
+use crate::graphql_host::failure;
+
+impl Studio {
+    /// 録り始める（SDL の `startTake`）。
+    pub(crate) fn host_start_take(
+        &mut self,
+        request: &StartRequest,
+    ) -> Result<CaptureIntent, HostFailure> {
+        // 選び直したあとに届いた古い要求で、別のマイクから録らない。
+        if self.lease.as_ref().map(CaptureLease::id) != Some(request.input) {
+            return Err(HostFailure::of(InputLeaseEnded, Outcome::NotCommitted));
+        }
+        match (&request.row, request.subbank) {
+            (Some(row), _) => self.start_take_for(row),
+            (None, Some(id)) => {
+                let cells = self.subbanks().map_err(failure)?;
+                if !cells.iter().any(|s| s.id == id) {
+                    return Err(unknown_subbank());
+                }
+                self.start_take_in(Some(id))
+            }
+            (None, None) => self.start_take(),
+        }
+        .map_err(failure)?;
+        // 始まっている。 ここから落ちても、録っていることは `activeCapture` から分かる。
+        let committed = |e: AppError| failure(e.with_outcome(Outcome::Committed));
+        let capture = self
+            .recording
+            .as_ref()
+            .map(|r| r.capture.clone())
+            .ok_or_else(unknown_capture)?;
+        self.writer()
+            .map_err(committed)?
+            .intent(&capture)
+            .map_err(|e| committed(e.into()))?
+            .ok_or_else(unknown_capture)
+    }
+
+    /// 録り終える（SDL の `finishTake`）。 `revision` は、解析まで済んだあとの版。
+    pub(crate) fn host_finish_take(
+        &mut self,
+        operation: &OperationId,
+        capture: &CaptureId,
+    ) -> Result<Applied<FinishAnswer>, HostFailure> {
+        let finished = self.finish_capture(operation, capture);
+        let revision = self.ledger_revision();
+        let finished = match finished {
+            Ok(finished) => finished,
+            Err(e) => return Err(failure(e).at(revision.ok().map(|r| r.to_string()))),
+        };
+        let answer = match finished {
+            Finish::Committed { result, receipt } => {
+                // 応答は解析の失敗を運ばない（SDL の `TakeCommitted`）ので、ここで記録する。
+                if let Some(followup) = &result.followup {
+                    followup.record("recording.finish_take");
+                }
+                FinishAnswer::Committed {
+                    take: receipt.take_id,
+                    replayed: false,
+                }
+            }
+            Finish::Answered(answer) => answer.into(),
+            Finish::RecoveryRequired => FinishAnswer::RecoveryRequired,
+        };
+        let outcome = match answer {
+            FinishAnswer::Committed { .. } => Outcome::Committed,
+            _ => Outcome::NotCommitted,
+        };
+        let revision = revision.map_err(|e| failure(e.with_outcome(outcome)))?;
+        Ok(answer.at(revision.to_string()))
+    }
+
+    /// 採用を切り替える（SDL の `adoptTake`）。
+    pub(crate) fn host_adopt_take(
+        &mut self,
+        base: Option<&str>,
+        row_id: &str,
+        take_id: i32,
+    ) -> Result<Applied<Based<()>>, HostFailure> {
+        let adopted = {
+            let open = self.opened().map_err(failure)?;
+            let mut ledger = open.writer().map_err(failure)?;
+            host::commit_based(&mut ledger, base, |ledger| {
+                ledger.adopt_take(row_id, take_id)?;
+                new_export_generation(ledger)
+            })?
+        };
+        if matches!(adopted.value, Based::Ran(())) {
+            self.follow_adoption().map_err(|e| {
+                failure(e.with_outcome(Outcome::Committed)).at(Some(adopted.revision.clone()))
+            })?;
+        }
+        Ok(adopted)
+    }
+
+    /// ガイドのテンポを変える（SDL の `setGuideTempo`）。
+    pub(crate) fn host_set_guide_tempo(
+        &mut self,
+        tempo: GuideTempo,
+    ) -> Result<Applied<()>, HostFailure> {
+        if self.recording.is_some() {
+            let revision = self.ledger_revision().ok().map(|r| r.to_string());
+            return Err(failure(guide_tempo_while_recording()).at(revision));
+        }
+        let open = self.opened_mut().map_err(failure)?;
+        let session = (open.session_id != 0).then_some(open.session_id);
+        let mut started = None;
+        let applied = {
+            let mut ledger = open.writer().map_err(failure)?;
+            host::commit(&mut ledger, |ledger| {
+                started = ledger.set_guide_tempo(tempo, session, &now_rfc3339())?;
+                Ok::<_, LedgerError>(())
+            })?
+        };
+        if let Some(started) = started {
+            open.session_id = started;
+        }
+        Ok(applied)
+    }
+}

@@ -1,11 +1,22 @@
 //! 書き出し。手前の関門、配布に出す値、書き出しと履歴、書き出したものを見せる。
 
+use koeru_core::db::{Ledger, LedgerError};
 use koeru_core::project::Method;
 use koeru_failure::Class;
 
 use super::{Preflight, Studio, refused_package_settings};
 use crate::error::{AppError, Result};
 use crate::packaging;
+
+/// [`Studio::start_new_export_generation`] の台帳の側。
+pub(super) fn new_export_generation(ledger: &mut Ledger) -> std::result::Result<(), LedgerError> {
+    let mut s = ledger.review_state()?;
+    if !s.exported {
+        return Ok(());
+    }
+    s.exported = false;
+    ledger.put_review_state(&s)
+}
 
 impl Studio {
     /// 採用している素材が変わったので、書き出しの単位を1つ進める（`REQ-DVG4ZR`）。
@@ -17,14 +28,7 @@ impl Studio {
     /// モードと上限超過は動かさない。 まとめて確認へ移った人を、
     /// テイクを1つ録るたびに1件ずつの確認へ戻すことになる。
     pub(super) fn start_new_export_generation(&mut self) -> Result<()> {
-        let open = self.opened_mut()?;
-        let mut s = open.writer()?.review_state()?;
-        if !s.exported {
-            return Ok(());
-        }
-        s.exported = false;
-        open.writer()?.put_review_state(&s)?;
-        Ok(())
+        Ok(new_export_generation(&mut *self.writer()?)?)
     }
 
     /// ファイル名を NFC に揃える（`REQ-BF3CAC`）。

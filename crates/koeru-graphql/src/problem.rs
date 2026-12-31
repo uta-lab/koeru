@@ -9,7 +9,7 @@ use std::fmt;
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
 
-use crate::scalars::{OperationId, Revision, SubbankId};
+use crate::scalars::{DeviceId, OperationId, Revision, SubbankId};
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CallerAction {
@@ -191,6 +191,8 @@ problem_types! {
     RecoveryRequired {}
     CapabilityUnavailable {}
     SubbankConflict { existing: SubbankId }
+    InputLeaseEnded {}
+    DeviceUnavailable { device: Option<DeviceId> }
 }
 
 /// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
@@ -216,6 +218,8 @@ pub(crate) enum Problem {
     RecoveryRequired(RecoveryRequired),
     CapabilityUnavailable(CapabilityUnavailable),
     SubbankConflict(SubbankConflict),
+    InputLeaseEnded(InputLeaseEnded),
+    DeviceUnavailable(DeviceUnavailable),
 }
 
 /// 断りや入力の誤りの失敗の形。 runtime は値で返すので、code と文はここで付ける。

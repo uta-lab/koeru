@@ -268,6 +268,11 @@ impl Studio {
         self.writer()?.adopt_take(row_id, take_id)?;
         // 書き出したあとに採用を動かしたなら、次の書き出しへ進める。
         self.start_new_export_generation()?;
+        self.follow_adoption()
+    }
+
+    /// 採用が動いたあとに、台帳の外の写しを揃える。
+    pub(super) fn follow_adoption(&mut self) -> Result<()> {
         // 書き出しに出るエントリが変わったので、キューを組み直す。
         //
         // **忘れると、確認も編集も書き出しも、採用していない世代の行へ向く。**

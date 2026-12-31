@@ -15,10 +15,10 @@ use koeru_core::project::{Library, Manifest, Method, ProjectDir};
 use koeru_core::reclist::generate_single;
 use koeru_failure::Failure as _;
 use koeru_formats::wav::{MASTER_RATE_HZ, write_master_header};
+use koeru_runtime::ProjectRuntime;
 use koeru_runtime::recording::{
-    self, ActiveCapture, Attempt, Done, Finished, Request, Setup, TakeError, TakePort, Written,
+    self, ActiveCapture, Finished, Setup, TakeError, TakePort, Written,
 };
-use koeru_runtime::{ProjectRuntime, RuntimeError};
 
 fn tmp(tag: &str) -> PathBuf {
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -452,55 +452,6 @@ fn 取りこぼしたテイクは無効で載り_採用を動かさない() {
     let session = b.runtime.read(b.runtime.lease()).expect("読める");
     let facet = session.recording().expect("読める");
     assert_eq!(facet.row(&b.rows[0]).expect("ある").adopted, None);
-}
-
-// ## 意図の送り直し
-
-fn rename(label: &str) -> Request {
-    Request::Rename {
-        take: "1".to_owned(),
-        label: Some(label.to_owned()),
-    }
-}
-
-type Tried = Result<Attempt<Done<u32>, &'static str>, RuntimeError>;
-
-#[test]
-fn 同じ意図は1回だけ走り_違う要求には衝突を返す() {
-    let b = bench("once");
-    let rt = &b.runtime;
-    let op = OperationId::generate();
-    let first: Tried = rt.once(&op, rename("あ"), || Ok(Attempt::Done(1)));
-    let Ok(Attempt::Done(Done::Committed { value: 1, revision })) = first else {
-        panic!("確定すること: {first:?}");
-    };
-
-    let again: Tried = rt.once(&op, rename("あ"), || panic!("2回走らないこと"));
-    assert_eq!(
-        again.expect("答えること"),
-        Attempt::Done(Done::Replayed { revision })
-    );
-    let other: Tried = rt.once(&op, rename("い"), || panic!("走らないこと"));
-    assert_eq!(
-        other.expect("答えること"),
-        Attempt::Done(Done::OperationIdReused { revision })
-    );
-}
-
-#[test]
-fn 断りと失敗は覚えず_同じ識別子で送り直せる() {
-    let b = bench("once-refused");
-    let rt = &b.runtime;
-    let op = OperationId::generate();
-    let refused: Tried = rt.once(&op, rename("あ"), || Ok(Attempt::Refused("無い")));
-    assert_eq!(refused.expect("答えること"), Attempt::Refused("無い"));
-    let failed: Tried = rt.once(&op, rename("あ"), || Err(RuntimeError::Poisoned));
-    assert!(failed.is_err());
-    let done: Tried = rt.once(&op, rename("い"), || Ok(Attempt::Done(1)));
-    assert!(matches!(
-        done,
-        Ok(Attempt::Done(Done::Committed { value: 1, .. }))
-    ));
 }
 
 // ## 録る順

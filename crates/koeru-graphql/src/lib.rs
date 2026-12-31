@@ -29,6 +29,7 @@ mod operations;
 mod privacy;
 mod problem;
 mod project;
+mod recording;
 mod repertoire;
 mod scalars;
 mod shared;
@@ -45,7 +46,11 @@ pub use async_graphql::Response;
 
 /// 読みの root。 領域ごとの型を束ねる。
 #[derive(MergedObject, Debug, Default)]
-struct Query(project::ProjectQuery, privacy::PrivacyQuery);
+struct Query(
+    project::ProjectQuery,
+    privacy::PrivacyQuery,
+    recording::RecordingQuery,
+);
 
 /// 意図の root。
 #[derive(MergedObject, Debug, Default)]
@@ -53,6 +58,7 @@ struct Mutation(
     project::ProjectMutation,
     privacy::PrivacyMutation,
     subbank::SubbankMutation,
+    recording::RecordingMutation,
 );
 
 type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;

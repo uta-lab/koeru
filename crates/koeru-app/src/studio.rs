@@ -61,6 +61,7 @@ mod oto_review;
 mod playback;
 mod project;
 mod recording;
+mod recording_host;
 mod songs;
 #[cfg(any(test, feature = "test-hooks"))]
 mod test_hooks;
@@ -180,6 +181,15 @@ fn already_recording() -> AppError {
         "app.already_recording",
         Class::Rejected,
         "収録中は別の声を開けない。止めてから移ってほしい",
+    )
+}
+
+/// 録っている途中のテイクは、始めたときのテンポの収録セッションに属する。
+pub(crate) fn guide_tempo_while_recording() -> AppError {
+    AppError::new(
+        "recording.guide_tempo_while_recording",
+        Class::Rejected,
+        "録っている途中はガイドのテンポを変えない。止めてから変えてほしい",
     )
 }
 

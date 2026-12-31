@@ -46,6 +46,12 @@ string_scalar!(
     SongId,
     MethodPresetId,
     SubbankId,
+    CaptureId,
+    DeviceId,
+    InputLeaseId,
+    RowId,
+    TakeId,
+    TargetId,
 );
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +62,18 @@ scalar!(
     "DateTime",
     "RFC 3339 の日時。",
     "https://www.rfc-editor.org/rfc/rfc3339"
+);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ByteCount(pub(crate) u64);
+scalar!(ByteCount, "ByteCount", "バイト数。");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SampleCount(pub(crate) u64);
+scalar!(
+    SampleCount,
+    "SampleCount",
+    "マスターのレートで数えた標本の数。"
 );
 
 /// 呼び出し側が振る、確定を伴う意図の識別子。

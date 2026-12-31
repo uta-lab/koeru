@@ -32,6 +32,51 @@ impl fmt::Display for ProjectLease {
     }
 }
 
+/// 開いている入力ストリームへの貸与（`InputLeaseId` scalar）。 開き直すと別の値になる。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct InputLeaseId(Uuid);
+
+impl InputLeaseId {
+    /// 新しい貸与を振る。 ストリームを開いたときだけ呼ぶ。
+    #[must_use]
+    pub fn generate() -> Self {
+        Self(Uuid::new_v4())
+    }
+}
+
+impl fmt::Display for InputLeaseId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+/// 要求の指す入力が、いま開いているものではない。 形の読めない貸与も同じに扱う。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("入力への貸与がもう生きていない")]
+pub struct InputLeaseEnded;
+
+impl InputLeaseEnded {
+    pub const CODE: &'static str = "audio.input_lease_ended";
+}
+
+impl koeru_failure::Failure for InputLeaseEnded {
+    fn code(&self) -> &'static str {
+        Self::CODE
+    }
+
+    fn class(&self) -> koeru_failure::Class {
+        koeru_failure::Class::Conflict
+    }
+}
+
+impl FromStr for InputLeaseId {
+    type Err = InputLeaseEnded;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Uuid::parse_str(s).map(Self).map_err(|_| InputLeaseEnded)
+    }
+}
+
 /// wire から読み戻した文字列が UUID の形でない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("project への貸与の形が読めない")]

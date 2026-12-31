@@ -9,7 +9,8 @@
 //! 返すが書かない。 書くのは [`settle_mode`] で、テイクを確定したあとのように、条件が
 //! 変わりうる書き込みのあとに呼ぶ。
 
-mod intent;
+mod host;
+mod read;
 mod space;
 mod take;
 mod window;
@@ -18,8 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use koeru_core::db::subbank::SubbankRecord;
-use koeru_core::db::{CaptureIntent, IntentState, Ledger, LedgerError, LedgerRead, RecordingRead};
-use koeru_core::guide::GuideTempo;
+use koeru_core::db::{Ledger, LedgerError, LedgerRead, RecordingRead};
 use koeru_core::inventory::UnitSet;
 use koeru_core::order::{self as presentation, Mode};
 use koeru_core::pace;
@@ -32,9 +32,14 @@ use koeru_model::id::SubbankId;
 use koeru_model::subbank::{Cells, ToneRange, VoiceColor, default_ranges};
 
 use crate::error::RuntimeError;
-use crate::session::ProjectReadSession;
 
-pub use intent::{Attempt, Done, Request};
+pub use host::{
+    AdoptRequest, FinishAnswer, RecordingHost, StartRequest, choose_order, rename_take,
+    unknown_capture, unknown_take,
+};
+/// 読みと意図が運ぶ台帳の値。
+pub use koeru_core::db::{CaptureId, CaptureIntent, RowState, RowTakes, Take};
+pub use read::{Pitch, RowTarget, duration_ms};
 pub use space::{SpaceEstimate, required_bytes};
 pub use take::{ActiveCapture, Finished, TakeError, TakePort, Written};
 pub use window::{MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, WindowError};
@@ -43,7 +48,6 @@ pub use window::{MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, WindowError};
 #[derive(Debug, Default)]
 pub(crate) struct Held {
     waveforms: window::Waveforms,
-    receipts: intent::Receipts,
 }
 
 type Result<T> = std::result::Result<T, RuntimeError>;
@@ -462,98 +466,4 @@ fn once<T>(cell: &OnceLock<Arc<T>>, build: impl FnOnce() -> Result<T>) -> Result
     }
     let v = Arc::new(build()?);
     Ok(Arc::clone(cell.get_or_init(|| v)))
-}
-
-impl ProjectReadSession {
-    /// プロジェクトの作り方。 プリセットは manifest から、綴りの表は台帳の写しから。
-    fn setup(&self) -> Result<Arc<Setup>> {
-        once(&self.plan.setup, || {
-            let runtime = self.runtime.upgrade().ok_or(RuntimeError::LeaseExpired)?;
-            let preset = preset_of(&runtime.dir().read_manifest()?);
-            let rules = self.with_snapshot(|s| rules_of(s, preset.set))?;
-            Ok(Setup { preset, rules })
-        })
-    }
-
-    /// いまの録る順（`REQ-H7KYYF`）。 自動の移行を済ませた順を返すが、台帳には書かない。
-    ///
-    /// # Errors
-    ///
-    /// manifest か台帳を読めない、録音リストを作れない。
-    pub fn recording_order(&self) -> Result<Arc<Order>> {
-        once(&self.plan.order, || {
-            let setup = self.setup()?;
-            self.with_snapshot(|s| order(s, &setup))
-        })
-    }
-
-    /// 枠の一覧を、進み具合と担当音域まで組んで。
-    ///
-    /// # Errors
-    ///
-    /// manifest か台帳を読めない。
-    pub fn subbank_summaries(&self) -> Result<Arc<Vec<SubbankSummary>>> {
-        once(&self.plan.subbanks, || {
-            let setup = self.setup()?;
-            self.with_snapshot(|s| subbanks(s, setup.preset))
-        })
-    }
-
-    /// 残りの見積もり（`REQ-859NB4`, `DEC-7GMPAZ`）。
-    ///
-    /// # Errors
-    ///
-    /// manifest か台帳を読めない。
-    pub fn remaining(&self) -> Result<Remaining> {
-        let setup = self.setup()?;
-        self.with_snapshot(|s| remaining(s, setup.preset))
-    }
-
-    /// 音高ごとの `(録り終えた行, その音高の行の総数)`（`REQ-M5YW6F`）。
-    ///
-    /// # Errors
-    ///
-    /// 台帳を読めない。
-    pub fn progress_by_tone(&self) -> Result<BTreeMap<i32, (usize, usize)>> {
-        self.with_snapshot(RecordingRead::progress_by_tone)
-    }
-
-    /// まだ採用テイクが無い行の数。 残量の見積もりが使う（`OBL-ZD1SGQ`）。
-    ///
-    /// # Errors
-    ///
-    /// 台帳を読めない。
-    pub fn rows_without_take(&self) -> Result<u64> {
-        self.with_snapshot(RecordingRead::remaining_rows)
-    }
-
-    /// この音源で最後に使ったマイク（`REQ-4GQKKD`）。
-    ///
-    /// # Errors
-    ///
-    /// 台帳を読めない。
-    pub fn chosen_device(&self) -> Result<Option<String>> {
-        self.with_snapshot(RecordingRead::last_device)
-    }
-
-    /// ガイドのテンポ（`REQ-XED0WY`、`DEC-0XVAY6`）。
-    ///
-    /// # Errors
-    ///
-    /// 台帳を読めない。
-    pub fn guide_tempo(&self) -> Result<GuideTempo> {
-        self.with_snapshot(RecordingRead::guide_tempo)
-    }
-
-    /// いま録っている1回の予定。 孤児と書きかけは入らない。
-    ///
-    /// # Errors
-    ///
-    /// 台帳を読めない。
-    pub fn active_capture(&self) -> Result<Option<CaptureIntent>> {
-        Ok(self
-            .with_snapshot(RecordingRead::open_intents)?
-            .into_iter()
-            .find(|i| i.state == IntentState::Open))
-    }
 }

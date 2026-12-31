@@ -2,7 +2,10 @@
 //!
 //! 運び口（Tauri の IPC）を通した確認は `koeru-app` の `tests/graphql_transport.rs`。
 
-use std::path::PathBuf;
+#[path = "execute_recording/mod.rs"]
+mod recording;
+
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use koeru_core::project::{Library, Manifest, Method, ProjectError};
@@ -13,7 +16,7 @@ use koeru_graphql::{
 use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
 use koeru_runtime::privacy::PrivacyStore;
-use koeru_runtime::recording::SubbankSummary;
+use koeru_runtime::recording::{RecordingHost, SubbankSummary};
 use koeru_runtime::subbank::{
     AddRequest, RemoveRequest, ReorderRequest, ReviseRequest, SubbankAnswer, SubbankHost,
     SubbankRemoval, ToneRangeRequest,
@@ -178,7 +181,45 @@ struct Fixture {
     root: PathBuf,
     slot: Arc<Slot>,
     refuse: Arc<Mutex<Option<Refusal>>>,
+    recording: Arc<recording::Fake>,
     executor: Executor,
+}
+
+fn executor(
+    root: &Path,
+    slot: &Arc<Slot>,
+    refuse: &Arc<Mutex<Option<Refusal>>>,
+    recording: &Arc<recording::Fake>,
+) -> Executor {
+    let mut operations = json!({
+        "open": OPEN,
+        "privacy": PRIVACY,
+        "choose": CHOOSE,
+        "choose_default": CHOOSE_DEFAULT,
+        "choose_input": CHOOSE_INPUT,
+        "songs": SONGS,
+        "add": ADD,
+        "twice": TWICE,
+        "watch": WATCH,
+    });
+    for (name, document) in recording::operations() {
+        operations[name] = json!(document);
+    }
+    Executor::new(
+        Services {
+            privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
+            projects: Arc::clone(slot) as Arc<dyn OpenProjects>,
+            lifecycle: Arc::new(Opener {
+                library: root.join("library"),
+                slot: Arc::clone(slot),
+                refuse: Arc::clone(refuse),
+            }),
+            subbanks: Arc::new(NoSubbanks),
+            recording: Arc::clone(recording) as Arc<dyn RecordingHost>,
+            receipts: Receipts::default(),
+        },
+        Operations::from_persisted(&operations.to_string()).expect("読めること"),
+    )
 }
 
 impl Fixture {
@@ -191,37 +232,20 @@ impl Fixture {
         std::fs::create_dir_all(&root).expect("作れること");
         let slot = Arc::new(Slot::default());
         let refuse = Arc::new(Mutex::new(None));
-        let operations = json!({
-            "open": OPEN,
-            "privacy": PRIVACY,
-            "choose": CHOOSE,
-            "choose_default": CHOOSE_DEFAULT,
-            "choose_input": CHOOSE_INPUT,
-            "songs": SONGS,
-            "add": ADD,
-            "twice": TWICE,
-            "watch": WATCH,
-        });
-        let executor = Executor::new(
-            Services {
-                privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
-                projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
-                lifecycle: Arc::new(Opener {
-                    library: root.join("library"),
-                    slot: Arc::clone(&slot),
-                    refuse: Arc::clone(&refuse),
-                }),
-                subbanks: Arc::new(NoSubbanks),
-                receipts: Receipts::default(),
-            },
-            Operations::from_persisted(&operations.to_string()).expect("読めること"),
-        );
+        let recording = Arc::new(recording::Fake::new(Arc::clone(&slot)));
+        let executor = executor(&root, &slot, &refuse, &recording);
         Self {
             root,
             slot,
             refuse,
+            recording,
             executor,
         }
+    }
+
+    /// 台帳を開いたまま、実行の側だけを作り直す。
+    fn restart(&mut self) {
+        self.executor = executor(&self.root, &self.slot, &self.refuse, &self.recording);
     }
 
     fn open_project(&self) -> Arc<ProjectRuntime> {

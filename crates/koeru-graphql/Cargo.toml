@@ -18,6 +18,8 @@ koeru-model = { path = "../koeru-model" }
 koeru-runtime = { path = "../koeru-runtime" }
 # HTTP も websocket も使わないので、既定の feature を切る。 版を固定する理由は DEC-4X2A9Q。
 async-graphql = { version = "=7.2.1", default-features = false }
+# `Base64Bytes`。 MIT OR Apache-2.0。
+base64 = "0.22"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -30,3 +32,5 @@ apollo-compiler = "1.34.0"
 # 待つものが無い future を試験で1つ回すだけ。 rust-lang org、MIT OR Apache-2.0。
 futures-executor = { version = "0.3.34", default-features = false, features = ["std"] }
 koeru-core = { path = "../koeru-core" }
+# 波形の窓に読ませる WAV を置く。
+koeru-formats = { path = "../koeru-formats" }
