@@ -617,12 +617,12 @@ contracts = ['DEC-3Q4MW2']
 
 [[suite]]
 id = 'SUITE-CONF-001'
-title = '試験のための crate を製品が引かない'
+title = '試験のための crate を製品が引かない。 つないだ仕様が作り直しの対象に入っている'
 runner = 'cargo'
 package = 'koeru-conformance'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 1
+min_cases = 2
 contracts = ['DEC-3Q4MW2']
 
 # 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだずれていることの1件。
@@ -652,6 +652,39 @@ contracts = [
   'FB-JJDM6F',
   'FB-E30Q5E',
   'FB-WAAFR6',
+]
+
+# 生成した 26 件（場面 25 と 1本の道）。
+#
+# `OBL-WD7MQG` と `OBL-JCJA18` は挙げない。 試験は確認キューの遷移を見るが、製品はその遷移を
+# 呼んでいない（`crates/koeru-conformance/src/align_review/mod.rs` の表）。
+[[suite]]
+id = 'SUITE-CONF-003'
+title = 'align-review.fsl から生成した試験が、確認キューと台帳の実装で通る'
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'align_review'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 26
+contracts = [
+  'DEC-3Q4MW2',
+  'OBL-SC0NM9',
+  'OBL-5YMBRK',
+  'OBL-53EWQ2',
+  'OBL-1KF4J4',
+  'OBL-Y26XVS',
+  'OBL-ACQ1GX',
+  'OBL-8XMT2S',
+  'OBL-2D74VR',
+  'OBL-0XZ1G3',
+  'FB-NS5M65',
+  'FB-69XSG2',
+  'FB-ER8B5R',
+  'FB-00E9AQ',
+  'ACC-5A428H',
+  'ACC-12H7J2',
+  'ACC-8GF7VJ',
+  'ACC-SAG2EH',
 ]
 
 # ## xtask
