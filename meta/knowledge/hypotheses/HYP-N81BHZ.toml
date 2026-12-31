@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-N81BHZ'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+失敗の型の文言は、名前・綴り・パス・入力値を差し込まない。
+'''
+scope = '''
+`DEC-F4THVT`。 Rust の失敗の型に書いた文言。 数は差し込んでよい。
+
+外れると、音源の名前や歌詞が、失敗の記録に載って外へ出うる。 送る内容の制約は `REQ-J62SV0` が持つ。
+
+中の失敗の文言をそのまま通す型と、境界で組み立てる文言は、今の試験では見ていない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

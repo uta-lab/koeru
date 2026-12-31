@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-Z2WCSG'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+移行が済まない、または失敗した台帳は開かれず、元のまま残り、控えは1つだけになる。
+知らない版の台帳には書かない。
+'''
+scope = '''
+`DEC-32RA06` と `DEC-V5BG41`。 書き手と、読み取り専用の読み手の両方。
+
+外れると、アプリを新しくしただけで、録った音源の台帳を失う。
+
+控えが次の移行の成功まで残ることと、写せない対象で止まることは含めない。 どちらも確かめる試験が無い。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

@@ -1,0 +1,14 @@
+schema = 'design-hypothesis'
+id = 'HYP-NSJW16'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+取り込んだ UST / USTX の原文のバイト列が、project に残る。
+'''
+scope = '''
+`DEC-BGMMZ0`。 取り込む前の下見では、何も書かない。
+
+外れると、読み方の規則を直したときに、本人が曲を持ち込み直すことになる。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []
