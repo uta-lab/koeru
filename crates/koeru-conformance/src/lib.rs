@@ -23,6 +23,7 @@ pub mod align_review;
 pub mod procedure;
 mod project;
 pub mod project_lifecycle;
+pub mod project_storage;
 pub mod recording_input;
 
 /// つないだ仕様1本。 `koeru-conformance` の `wire` と `drive` が使う。
@@ -48,6 +49,7 @@ pub struct Conformance {
 pub const ALL: &[Conformance] = &[
     align_review::CONFORMANCE,
     project_lifecycle::CONFORMANCE,
+    project_storage::CONFORMANCE,
     recording_input::CONFORMANCE,
 ];
 
