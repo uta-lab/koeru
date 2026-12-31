@@ -76,7 +76,6 @@ fn desk(tag: &str) -> Desk {
     }
     let input = studio.test_input_id().expect("開いていること");
     drop(studio);
-    drop(state);
     Desk {
         root,
         app,
