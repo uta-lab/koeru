@@ -1,8 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { LibraryScreen } from ".";
-import { api } from "~/lib/ipc";
+import { 音高の一覧 } from "~/components/tone-picker/catalog.mock";
+import { CreateProjectDocument, MethodPresetsDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { MethodPresetId } from "~/lib/graphql/scalars";
+import { 一覧, 声, 読めない声 } from "~/lib/library.mock";
 import { withRouter } from "~/lib/story-router";
 
 /**
@@ -23,62 +27,32 @@ const rings = (covered: number) => {
   });
 };
 
-/** 育ち具合の違う4つ。環の埋まり方が並んで見える。 */
+/** 育ち具合の違う3つ。環の埋まり方が並んで見える。 */
 const 声たち = [
-  {
-    id: "11111111-1111-4111-8111-111111111111",
-    display_name: "ミナ",
-    method: "single",
-    item_count: 29,
-    state: {
-      display_name: "",
-      method: "single",
-      rows: 29,
-      covered: 30,
-      required: 102,
-      singable_songs: 2,
-      songs_in_bank: 4,
-      image_color: null,
-      rings: rings(30),
-      color: { hue: 318, chroma: 0.6, lightness: 0.45 },
-    },
-  },
-  {
-    id: "22222222-2222-4222-8222-222222222222",
-    display_name: "そら",
-    method: "single",
-    item_count: 29,
-    state: {
-      display_name: "",
-      method: "single",
-      rows: 29,
-      covered: 8,
-      required: 102,
-      singable_songs: 0,
-      songs_in_bank: 4,
-      image_color: null,
-      rings: rings(8),
-      color: { hue: 258, chroma: 0.3, lightness: 0.2 },
-    },
-  },
-  {
-    id: "33333333-3333-4333-8333-333333333333",
-    display_name: "みなも",
-    method: "single",
-    item_count: 29,
-    state: {
-      display_name: "",
-      method: "single",
-      rows: 29,
-      covered: 102,
-      required: 102,
-      singable_songs: 4,
-      songs_in_bank: 4,
-      image_color: null,
-      rings: rings(102),
-      color: { hue: 196, chroma: 0.5, lightness: 0.6 },
-    },
-  },
+  声("11111111-1111-4111-8111-111111111111", "ミナ", {
+    covered: 30,
+    required: 102,
+    singableSongs: 2,
+    songsInBank: 4,
+    rings: rings(30),
+    color: { hue: 318, chroma: 0.6, lightness: 0.45 },
+  }),
+  声("22222222-2222-4222-8222-222222222222", "そら", {
+    covered: 8,
+    required: 102,
+    singableSongs: 0,
+    songsInBank: 4,
+    rings: rings(8),
+    color: { hue: 258, chroma: 0.3, lightness: 0.2 },
+  }),
+  声("33333333-3333-4333-8333-333333333333", "みなも", {
+    covered: 102,
+    required: 102,
+    singableSongs: 4,
+    songsInBank: 4,
+    rings: rings(102),
+    color: { hue: 196, chroma: 0.5, lightness: 0.6 },
+  }),
 ];
 
 const meta = {
@@ -92,7 +66,7 @@ type Story = StoryObj<typeof meta>;
 
 export const 三つの声: Story = {
   beforeEach: () => {
-    mocked(api.listProjects).mockResolvedValue(声たち);
+    一覧(声たち);
   },
   render: () => withRouter(<LibraryScreen />),
   play: async ({ canvasElement }) => {
@@ -111,7 +85,7 @@ export const 三つの声: Story = {
 /** まだ1つも無いとき。空いた席だけが並ぶ。 */
 export const 何も無い: Story = {
   beforeEach: () => {
-    mocked(api.listProjects).mockResolvedValue([]);
+    一覧([]);
   },
   render: () => withRouter(<LibraryScreen />),
   play: async ({ canvasElement }) => {
@@ -124,18 +98,49 @@ export const 何も無い: Story = {
 /** 台帳を読めなかった音源も席を残す。 */
 export const 読めない音源がある: Story = {
   beforeEach: () => {
-    mocked(api.listProjects).mockResolvedValue([
-      ...声たち.slice(0, 1),
-      {
-        id: "44444444-4444-4444-8444-444444444444",
-        display_name: null,
-        method: null,
-        item_count: null,
-        state: null,
-      },
-    ]);
+    一覧([...声たち.slice(0, 1), 読めない声("44444444-4444-4444-8444-444444444444")]);
   },
   render: () => withRouter(<LibraryScreen />),
+};
+
+/** 作れなかった理由をその場に出す。 名前と作り方は打ち直させない。 */
+export const 作れなかった: Story = {
+  beforeEach: () => {
+    一覧([]);
+    音高の一覧([{ midi: 57, name: "A3" }], [{ label: "1本で始める", midi: [57] }]);
+    on(MethodPresetsDocument).respond(() => ({
+      catalog: {
+        methodPresets: [
+          {
+            id: "single" as MethodPresetId,
+            label: "単独音",
+            summary: "1音ずつ、間をあけて読む",
+            rowCount: 29,
+            unitCount: 102,
+            estimatedSeconds: 265,
+            passes: 1,
+            reach: "ゆっくりした曲が歌えます。",
+            reading: "1音ずつ読むので、読み間違えにくい。",
+          },
+        ],
+      },
+    }));
+    on(CreateProjectDocument).respond(() => ({
+      createProject: { outcome: { __typename: "StorageProblem", message: "入出力に失敗した" } },
+    }));
+  },
+  render: () => withRouter(<LibraryScreen />),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "新しく作る" }));
+    await userEvent.type(await canvas.findByLabelText("名前"), "ミナ");
+    await userEvent.click(canvas.getByRole("button", { name: "作る" }));
+    await waitFor(() => expect(canvasElement.textContent).toContain("入出力に失敗した"));
+    await expect(canvas.getByLabelText("名前")).toHaveValue("ミナ");
+    await expect(on(CreateProjectDocument).sent()).toMatchObject([
+      { displayName: "ミナ", preset: "single", tones: [57], rules: null },
+    ]);
+  },
 };
 
 export const 読み込み中: Story = { render: () => withRouter(<LibraryScreen />) };

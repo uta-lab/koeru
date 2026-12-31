@@ -30,9 +30,6 @@ import { api } from "~/lib/ipc";
 /** 台帳から読むもの。テイクが確定したらまとめて無効になる。 */
 const LEDGER = "ledger" as const;
 
-export const projectsQuery = () =>
-  queryOptions({ queryKey: [LEDGER, "projects"], queryFn: () => api.listProjects() });
-
 /**
  * いまの進み具合。
  *
@@ -41,15 +38,6 @@ export const projectsQuery = () =>
  */
 export const progressQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "progress"], queryFn: () => api.progress() });
-
-/**
- * 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
- *
- * 台帳の鍵の下に置かない。 テイクを録っても変わらず、変わるのは本人が閉じたときだけ。
- * 開いたあとでなければ読めない（`ProjectGate` の中に置く）。
- */
-export const presampNoticeQuery = (id: string) =>
-  queryOptions({ queryKey: ["presamp-notice", id], queryFn: () => api.presampNotice() });
 
 /**
  * 開いている音源の環と色（`DEC-ZKQGJ0`、`DEC-V1HS9G`）。
@@ -250,35 +238,6 @@ export const modelNoticeQuery = () =>
   queryOptions({
     queryKey: ["model-notice"],
     queryFn: () => api.modelNotice(),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-
-/**
- * 選べる作り方（`REQ-2X53XQ`）。
- *
- * 台帳ではない。 録音リストの定義から作るので、起動中は変わらない。
- */
-export const methodPresetsQuery = (tones: number) =>
-  queryOptions({
-    // 本数を鍵に混ぜる。 所要時間が本数に比例するので、別の本数は別の答え。
-    queryKey: ["methods", tones],
-    queryFn: () => api.methodPresets(tones),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-
-/** 選べる収録音高（`REQ-4RW96S`）。C-1〜G9 の 128 半音（`DEC-Q5WJYJ`）。起動中は変わらない。 */
-export const toneOptionsQuery = () =>
-  queryOptions({
-    queryKey: ["tone-options"],
-    queryFn: () => api.toneOptions(),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-
-/** 収録音高の推奨値（`REQ-4RW96S`）。推奨であって制約ではない。 */
-export const toneSuggestionsQuery = () =>
-  queryOptions({
-    queryKey: ["tone-suggestions"],
-    queryFn: () => api.toneSuggestions(),
     staleTime: Number.POSITIVE_INFINITY,
   });
 

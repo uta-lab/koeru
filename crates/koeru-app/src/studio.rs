@@ -29,7 +29,7 @@ use koeru_audio::backend::current as mac;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{Device, DeviceId, Session};
 use koeru_core::analysis::{TakeAnalysis, TakeMetrics};
-use koeru_core::db::{Answer, CaptureId, Ledger, Receipt};
+use koeru_core::db::{Answer, CaptureId, Receipt};
 use koeru_core::guide::GuideTempo;
 use koeru_core::leak::LeakCheck;
 use koeru_core::oto::Oto;
@@ -337,11 +337,6 @@ struct Open {
     review: ReviewQueue,
     /// エイリアス → そのエントリを持つ採用テイク。書き戻す先。
     review_takes: HashMap<String, i32>,
-    /// 開いたときに書き換えられていた `presamp.ini` を残したファイル名（`DEC-99N2X1`）。
-    ///
-    /// 本人が閉じるまで持つ。 画面は経路を移るたびに開き直すが、同じ音源なら
-    /// ここを通らないので、1度きりの応答で返すと移った先で消える。
-    presamp_restored: Option<String>,
     caches: ProjectCaches,
 }
 
@@ -899,11 +894,6 @@ fn delete_capture_file(root: &std::path::Path, rel: &str) {
             }
         }
     }
-}
-
-/// 録音リストの行の数。
-fn count_rows(ledger: &mut Ledger) -> Result<u32> {
-    Ok(u32::try_from(ledger.rows_with_takes()?.len()).unwrap_or(u32::MAX))
 }
 
 fn no_stream() -> AppError {

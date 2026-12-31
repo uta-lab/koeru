@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use koeru_failure::Failure;
 use koeru_runtime::host::Receipts;
+use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::subbank::SubbankHost;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
@@ -38,6 +39,7 @@ pub trait ProjectLifecycle: Send + Sync + 'static {
 /// resolver が呼ぶ runtime の入口。 領域が要るものを足すときは、ここに欄を1つ足す。
 pub struct Services {
     pub privacy: Arc<PrivacyStore>,
+    pub library: Arc<LibraryStore>,
     pub projects: Arc<dyn OpenProjects>,
     pub lifecycle: Arc<dyn ProjectLifecycle>,
     /// 枠の意図。 収録の状態を持つ側が実装する。
@@ -62,11 +64,16 @@ impl Services {
         lease: &str,
     ) -> Result<(Arc<ProjectRuntime>, ProjectLease), RuntimeError> {
         let lease: ProjectLease = lease.parse().map_err(|_| RuntimeError::LeaseExpired)?;
+        Ok((self.opened(&lease)?, lease))
+    }
+
+    /// 生きている貸与が指す project。
+    pub(crate) fn opened(&self, lease: &ProjectLease) -> Result<Arc<ProjectRuntime>, RuntimeError> {
         let runtime = self.projects.current().ok_or(RuntimeError::LeaseExpired)?;
-        if *runtime.lease() != lease {
+        if runtime.lease() != lease {
             return Err(RuntimeError::LeaseExpired);
         }
-        Ok((runtime, lease))
+        Ok(runtime)
     }
 }
 
