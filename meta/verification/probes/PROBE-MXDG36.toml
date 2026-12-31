@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-MXDG36'
+title = '実際に録った声を指定した音高で歌わせる（実音声）'
+targets = ['REQ-BP2GAA']
+limitations = '''
+音色の良し悪しは測らない。
+'''
+method = 'real-audio-measurement'
+
+runner = 'cargo'
+package = 'koeru-synth'
+target = 'preview_on_real_audio'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 0
+manual = 1

@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-EQ2961'
+title = '版のトリガーと読み取り専用スナップショットの一貫性（本物の SQLite と WAL）'
+targets = ['HYP-2QHBJQ', 'HYP-Z2WCSG']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-core'
+target = 'read_snapshot'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 9

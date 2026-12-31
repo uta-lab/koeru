@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-HK6Q0H'
+title = '試験のための crate を製品が引かない'
+targets = ['HYP-BQQ6HD']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 1

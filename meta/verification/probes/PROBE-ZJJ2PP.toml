@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-ZJJ2PP'
+title = 'test-receipt が Passed / Failed / NotApplicable / NotRun を区別する（fixture の crate を cargo で組み立てる）'
+targets = ['HYP-K242E6']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'xtask'
+target = 'probe'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 6

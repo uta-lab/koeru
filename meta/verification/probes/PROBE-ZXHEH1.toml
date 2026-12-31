@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-ZXHEH1'
+title = '仕様から試験を生成し、ずれと、つながっていない試験と、古い除外と、確かめられない到達例を落とす'
+targets = ['HYP-RAJWW0']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'fsl-testgen-rust'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 30

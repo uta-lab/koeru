@@ -1,0 +1,16 @@
+schema = 'probe'
+id = 'PROBE-2KJ1X9'
+title = 'テイクの解析が JobRuntime を通り、取り消し・期限切れ・貸与の失効でもテイクが残り、待ち数が状態ロックの外から読める'
+targets = ['REQ-JB00FB', 'HYP-C3RY2R', 'HYP-K57KVN', 'HYP-5NG15T', 'HYP-KCAA5W']
+limitations = '''
+`REQ-JB00FB` のうち、待っている数を見せられることだけ。 速さは測らない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'analysis_jobs'
+platforms = ['macos']
+backends = ['native']
+min_cases = 8

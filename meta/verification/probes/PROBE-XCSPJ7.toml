@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-XCSPJ7'
+title = '実行時の SDL が canonical SDL から未実装の一覧を引いた残りと一致し、画面の operation が実行時の schema で通る'
+targets = ['HYP-M2QB4Y']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'contract'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 6

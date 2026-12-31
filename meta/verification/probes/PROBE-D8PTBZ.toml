@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-D8PTBZ'
+title = '失敗の契約（文言に値を差し込まない、code が一意）'
+targets = ['HYP-N81BHZ', 'HYP-KCAA5W']
+limitations = '''
+中の失敗の文言をそのまま通す型と、境界で組み立てる文言は見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'failures'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 3

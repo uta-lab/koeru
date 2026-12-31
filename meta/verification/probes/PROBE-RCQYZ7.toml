@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-RCQYZ7'
+title = 'koeru-graphql の unit 試験（実行を許す operation の一覧の読み方、変数の形、想定外の失敗に付ける確定の状態）'
+targets = ['HYP-KCAA5W', 'HYP-PHPA43']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 7

@@ -1,0 +1,16 @@
+schema = 'probe'
+id = 'PROBE-9FQD3N'
+title = 'koeru-app の unit 試験'
+targets = ['REQ-75FAYQ', 'REQ-E923SW', 'REQ-JM8TNV', 'REQ-K9XWSQ']
+limitations = '''
+crate の単体試験をまとめて走らせる登録なので、`targets` は主なものだけ。
+`REQ-75FAYQ` と `REQ-JM8TNV` を見る試験は、macOS の native でだけ組む。
+`REQ-K9XWSQ` のうち、引数の並びと、指した先が無ければ使わないことだけ。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 100

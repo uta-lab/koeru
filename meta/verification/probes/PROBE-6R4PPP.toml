@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-6R4PPP'
+title = 'マスターは常に 44100 Hz で書かれる'
+targets = ['REQ-GV2THK']
+limitations = '''
+`REQ-GV2THK` のうち、マスターのレートが 44100 Hz で、録った音の高さが変わらないことだけ。
+32 bit float で受けることと、変換が1回だけであることは見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'master_is_44100'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 2

@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-55FSVQ'
+title = 'リングの端点は共有した参照から書けも読めもせず、複製もできない（doctest、うち5件は compile_fail）'
+targets = ['HYP-WKPR22']
+limitations = '''
+「組めないこと」だけを見る。 エラーの番号は照合しない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-audio'
+target = 'doc'
+platforms = ['macos', 'linux']
+min_cases = 7
