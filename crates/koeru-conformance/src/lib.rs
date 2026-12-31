@@ -21,6 +21,7 @@ use procedure::Procedure;
 
 pub mod align_review;
 pub mod procedure;
+mod project;
 pub mod project_lifecycle;
 pub mod recording_input;
 
