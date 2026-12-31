@@ -167,14 +167,14 @@ const DEVICE_WATCH_POLL_MS: u64 = 220;
 ///
 /// `finish_take` が `AppState` の `studio` を数秒握ることがあるので、
 /// 変化が無い間は毎周期そこを取りに行かない——読むのはカウンタのアトミックな
-/// load 1回だけ（`commands::AppState::device_watch_count`）。
+/// load 1回だけ（`commands::AppState::check_device_list`）。
 ///
 /// `stop` が立ったら抜ける。 アプリの終了（`RunEvent::Exit`）で立てる。
 fn watch_devices(handle: &tauri::AppHandle, stop: &std::sync::Arc<std::sync::atomic::AtomicBool>) {
     use std::sync::atomic::Ordering;
     use tauri::Manager as _;
 
-    let mut last = 0_usize;
+    let mut seen = None;
     while !stop.load(Ordering::Acquire) {
         std::thread::sleep(std::time::Duration::from_millis(DEVICE_WATCH_POLL_MS));
         if stop.load(Ordering::Acquire) {
@@ -183,22 +183,10 @@ fn watch_devices(handle: &tauri::AppHandle, stop: &std::sync::Arc<std::sync::ato
         let Some(state) = handle.try_state::<commands::AppState>() else {
             continue;
         };
-        let Some(count) = state.device_watch_count() else {
-            continue; // まだ一度もデバイスを開いていない。
-        };
-        if count == last {
-            continue;
-        }
-        last = count;
-        match state.lock_studio() {
-            Ok(mut studio) => {
-                if let Err(e) = studio.check_device() {
-                    // 自動の見張りが断られただけ。 画面へは渡さず、その場で記録する
-                    // （持ち主がその場で決めて縮退する経路。`DEC-F4THVT`）。
-                    e.record("device_watch.check");
-                }
-            }
-            Err(e) => e.record("device_watch.check"),
+        if let Err(e) = state.check_device_list(&mut seen) {
+            // 自動の見張りが断られただけ。 画面へは渡さず、その場で記録する
+            // （持ち主がその場で決めて縮退する経路。`DEC-F4THVT`）。
+            e.record("device_watch.check");
         }
     }
 }
