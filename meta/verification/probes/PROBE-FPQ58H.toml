@@ -1,10 +1,10 @@
 schema = 'probe'
 id = 'PROBE-FPQ58H'
 title = 'MFA の経路確信度が確信度へ届く'
-targets = ['REQ-K17FQ5', 'REQ-585TAP', 'REQ-2MGP75']
+targets = ['REQ-K17FQ5', 'REQ-2MGP75']
 limitations = '''
 アライナは走らせない。 事後確率は試験が組む。
-`REQ-585TAP` のうち、確信度の低い順に並ぶことだけ。 確認の時間の上限は見ない。
+確認の列が確信度の低い順に並ぶことも見るが、それを言う要件も仮説も、まだ無い。
 `REQ-2MGP75` のうち、(3) の成分と主因だけ。
 '''
 method = 'executed-test'

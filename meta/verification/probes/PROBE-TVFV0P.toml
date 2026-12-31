@@ -23,6 +23,8 @@ targets = [
 limitations = '''
 `OBL-WD7MQG` と `OBL-JCJA18` は挙げない。 試験は確認キューの遷移を見るが、製品はその遷移を呼んでいない
 （`crates/koeru-conformance/src/align_review/mod.rs` の表）。
+`OBL-53EWQ2` と `ACC-SAG2EH` のうち、外で変わった値の取り込みも、製品はまだ呼んでいない。 見るのは
+確認キューの遷移だけで、外で直した `oto.ini` を製品が取り込めることは示さない。
 '''
 method = 'executed-test'
 

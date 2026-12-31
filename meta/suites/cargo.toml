@@ -76,7 +76,7 @@ package = 'koeru-core'
 target = 'phonemizer_parity'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 3
-contracts = ['REQ-AQPB3Q', 'REQ-7JKQW6', 'DEC-34S7W5']
+contracts = ['REQ-AQPB3Q', 'DEC-34S7W5']
 
 [[suite]]
 id = 'SUITE-CORE-003'
@@ -237,7 +237,7 @@ package = 'koeru-synth'
 target = 'frequency_table_grid'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 2
-contracts = ['REQ-BZ2WHV', 'REQ-BP2GAA', 'DEC-5RXFBS']
+contracts = ['REQ-BP2GAA', 'DEC-5RXFBS']
 
 [[suite]]
 id = 'SUITE-SYNTH-003'
@@ -248,7 +248,7 @@ target = 'preview_on_real_audio'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 0
 manual = 1
-contracts = ['REQ-0QA9JC', 'DEC-5RXFBS']
+contracts = ['REQ-BP2GAA', 'DEC-5RXFBS']
 
 [[suite]]
 id = 'SUITE-SYNTH-004'
@@ -406,7 +406,7 @@ package = 'koeru-app'
 target = 'confidence_path'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 4
-contracts = ['REQ-K17FQ5', 'REQ-585TAP', 'REQ-2MGP75']
+contracts = ['REQ-K17FQ5', 'REQ-2MGP75']
 
 [[suite]]
 id = 'SUITE-APP-004'
@@ -417,7 +417,7 @@ target = 'export_package'
 platforms = ['macos']
 backends = ['native']
 min_cases = 16
-contracts = ['REQ-PE3VX3', 'REQ-DVG4ZR', 'REQ-ZPR57G', 'DEC-XA52CJ', 'REQ-J4D5M9', 'REQ-VN9RZ3', 'REQ-X1F7AX', 'REQ-F0PM6D']
+contracts = ['REQ-DVG4ZR', 'REQ-ZPR57G', 'DEC-XA52CJ', 'REQ-J4D5M9', 'REQ-VN9RZ3', 'REQ-X1F7AX', 'REQ-F0PM6D']
 
 [[suite]]
 id = 'SUITE-APP-005'
@@ -482,7 +482,7 @@ package = 'koeru-app'
 target = 'master_is_44100'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 2
-contracts = ['REQ-988SS4', 'REQ-GV2THK', 'DEC-XW9FX7']
+contracts = ['REQ-GV2THK', 'DEC-XW9FX7']
 
 [[suite]]
 id = 'SUITE-APP-011'
@@ -580,7 +580,7 @@ target = 'mixed_methods'
 platforms = ['macos']
 backends = ['native']
 min_cases = 7
-contracts = ['DEC-SN979J', 'REQ-49912V', 'REQ-NG55S8', 'REQ-Z3XAW6', 'REQ-MH6FCN', 'REQ-AQPB3Q']
+contracts = ['DEC-SN979J', 'REQ-NG55S8', 'REQ-MH6FCN', 'REQ-AQPB3Q']
 
 [[suite]]
 id = 'SUITE-APP-020'
@@ -601,7 +601,7 @@ target = 'graphql_lock'
 platforms = ['macos']
 backends = ['native']
 min_cases = 1
-contracts = ['DEC-NWRM7M', 'DEC-J1GMM7', 'REQ-HY9FJS']
+contracts = ['DEC-NWRM7M', 'DEC-J1GMM7']
 
 # ## fsl-testgen-rust、koeru-conformance
 
