@@ -195,6 +195,14 @@ pub enum LedgerError {
     #[error("確定した録音が無い")]
     CaptureNotFinalized,
 
+    /// 録っている途中はできない操作。 録り終えてから送り直す。
+    #[error("録っている途中はできない。録り終えてからにしてほしい")]
+    Recording,
+
+    /// 取りこぼしで無効にしたテイク（`REQ-H70YXC`）。 採用できない。
+    #[error("無効なテイクは採用できない")]
+    InvalidTake,
+
     /// 予定の状態の表記を知らない。 推し量って読まない。
     #[error("録音の予定の状態が読めない")]
     UnknownIntentState,
@@ -232,6 +240,8 @@ impl koeru_failure::Failure for LedgerError {
             Self::UnknownCapture => "ledger.unknown_capture",
             Self::CaptureNotOpen => "ledger.capture_not_open",
             Self::CaptureNotFinalized => "ledger.capture_not_finalized",
+            Self::Recording => "ledger.recording",
+            Self::InvalidTake => "ledger.invalid_take",
             Self::UnknownIntentState => "ledger.unknown_intent_state",
             Self::UnknownGapKind => "ledger.unknown_gap_kind",
             Self::MalformedMasterDigest => "ledger.malformed_master_digest",
@@ -284,7 +294,10 @@ impl koeru_failure::Failure for LedgerError {
             | Self::CaptureNotOpen
             | Self::UnknownSubbank => Class::Conflict,
             // 録音を終えてから始める。 書きかけしか無いものは、回復を経ないとテイクにできない。
-            Self::CaptureAlreadyOpen | Self::CaptureNotFinalized => Class::Rejected,
+            Self::CaptureAlreadyOpen
+            | Self::CaptureNotFinalized
+            | Self::Recording
+            | Self::InvalidTake => Class::Rejected,
         }
     }
 }
@@ -2091,18 +2104,26 @@ impl Ledger {
         Ok(())
     }
 
-    /// 採用テイクを切り替える（`REQ-XZ0PTZ`）。
+    /// 採用テイクを切り替える（`REQ-XZ0PTZ`、FSL の `readopt_earlier_take`）。
     ///
     /// カバレッジは変わらない。 行が生む単位は行が持っていて、テイクに依らない。
+    ///
+    /// # Errors
+    ///
+    /// 録っている途中（[`LedgerError::Recording`]）、その行にそのテイクが無い
+    /// （[`LedgerError::UnknownTake`]）、無効なテイク（[`LedgerError::InvalidTake`]）。
     pub fn adopt_take(&mut self, row_id: &str, take_id: i32) -> Result<()> {
-        let ok: i64 = takes::table
+        self.require_idle()?;
+        let invalid: i32 = takes::table
             .filter(takes::id.eq(take_id))
             .filter(takes::row_id.eq(row_id))
-            .count()
-            .get_result(&mut self.conn)
-            .map_err(db("take_belongs"))?;
-        if ok == 0 {
-            return Err(LedgerError::UnknownTake);
+            .select(takes::invalid)
+            .first(&mut self.conn)
+            .optional()
+            .map_err(db("take_belongs"))?
+            .ok_or(LedgerError::UnknownTake)?;
+        if invalid != 0 {
+            return Err(LedgerError::InvalidTake);
         }
         diesel::insert_into(adopted_takes::table)
             .values((

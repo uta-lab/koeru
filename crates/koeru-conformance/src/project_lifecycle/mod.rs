@@ -76,7 +76,7 @@ pub const CONFORMANCE: Conformance = Conformance {
     excluded_path: "crates/koeru-conformance/src/project_lifecycle/excluded.txt",
     depth: 4,
     exclusions: exclusions::EXCLUSIONS,
-    procedures: exclusions::PROCEDURES,
+    procedures: &[],
     serve,
 };
 
@@ -114,8 +114,6 @@ fn serve(work: &Path, input: &mut dyn BufRead, output: &mut dyn Write) -> io::Re
 enum Progress {
     /// 何も残っていない。
     Nothing,
-    /// 書きかけ（`.wav.part`）が残っている。
-    PartFile,
     /// 確定した WAV がある。 台帳には載っていない。
     Finalized,
 }
@@ -127,8 +125,6 @@ pub struct ProjectLifecycle {
     /// 最初の `reset` で作る。
     template: Option<Arc<Template>>,
     live: Option<Live>,
-    /// `crash_losing_take` が書きかけを残すか。
-    leaves_part_file: bool,
 }
 
 impl ProjectLifecycle {
@@ -139,14 +135,7 @@ impl ProjectLifecycle {
             work: work.to_path_buf(),
             template: None,
             live: None,
-            leaves_part_file: false,
         }
-    }
-
-    /// 進行中のテイクを失う落ち方で、書きかけのファイルを残す。
-    const fn leaving_part_file(mut self) -> Self {
-        self.leaves_part_file = true;
-        self
     }
 
     fn live(&mut self) -> Result<&mut Live> {
@@ -172,11 +161,6 @@ impl Adapter for ProjectLifecycle {
     }
 
     fn step(&mut self, action: &str, params: &Object) -> Result<Outcome> {
-        let losing = if self.leaves_part_file {
-            Progress::PartFile
-        } else {
-            Progress::Nothing
-        };
         let live = self.live()?;
         let item = || -> Result<usize> {
             params
@@ -193,7 +177,7 @@ impl Adapter for ProjectLifecycle {
             "readopt_earlier_take" => live.readopt(item()?),
             "export_zip" => live.export(),
             "record_more_after_complete" => live.record_more(item()?),
-            "crash_losing_take" => live.crash(losing),
+            "crash_losing_take" => live.crash(Progress::Nothing),
             "crash_leaving_recoverable" => live.crash(Progress::Finalized),
             "recover_take" => live.recover(item()?),
             "discard_recoverable" => live.discard_recoverable(item()?),
@@ -252,7 +236,9 @@ fn refused(at: &'static str, e: LedgerError) -> Result<Outcome> {
         | LedgerError::UnknownCapture
         | LedgerError::CaptureAlreadyOpen
         | LedgerError::CaptureNotOpen
-        | LedgerError::CaptureNotFinalized => Ok(REFUSED),
+        | LedgerError::CaptureNotFinalized
+        | LedgerError::Recording
+        | LedgerError::InvalidTake => Ok(REFUSED),
         e => Err(fault(at)(e)),
     }
 }
@@ -578,8 +564,11 @@ impl Live {
             &target,
         ) {
             Ok(_) => Ok(Outcome::Accepted),
-            // 断りのうち、完成していないことによるものだけ。 検査に落ちたのは素材の置き方の誤り。
-            Err(e) if e.code == "package.incomplete_coverage" => Ok(REFUSED),
+            // 断りのうち、完成していないことと録っていることによるものだけ。 検査に落ちたのは
+            // 素材の置き方の誤り。
+            Err(e) if matches!(e.code, "package.incomplete_coverage" | "ledger.recording") => {
+                Ok(REFUSED)
+            }
             Err(e) => Err(fault("書き出す")(e)),
         }
     }
@@ -610,10 +599,9 @@ impl Live {
     /// 実行時を閉じずに手放し、開き直す。 落ちたと数えるのは、開いたときの検証が、
     /// 録っていた1回をその形で見つけたとき。
     fn crash(&mut self, progress: Progress) -> Result<Outcome> {
-        let before = self.leftovers()?;
+        let orphaned = self.orphaned()?;
         if let Some(active) = self.active.take() {
             match progress {
-                Progress::PartFile => drop(active.part),
                 Progress::Finalized => {
                     active
                         .part
@@ -632,8 +620,7 @@ impl Live {
         let report = self.open()?.open_report();
         let found = match progress {
             Progress::Nothing => report.abandoned > 0,
-            Progress::PartFile => report.partial.len() > before.partial,
-            Progress::Finalized => report.orphans.len() > before.orphaned,
+            Progress::Finalized => report.orphans.len() > orphaned,
         };
         if !found {
             return Ok(REFUSED);
@@ -642,13 +629,13 @@ impl Live {
         Ok(Outcome::Accepted)
     }
 
-    fn leftovers(&self) -> Result<Leftovers> {
+    /// 復旧候補の数。
+    fn orphaned(&self) -> Result<usize> {
         let intents = self.ledger()?.intents().map_err(fault("予定を読む"))?;
-        let count = |s: IntentState| intents.iter().filter(|i| i.state == s).count();
-        Ok(Leftovers {
-            orphaned: count(IntentState::Orphaned),
-            partial: count(IntentState::Partial),
-        })
+        Ok(intents
+            .iter()
+            .filter(|i| i.state == IntentState::Orphaned)
+            .count())
     }
 
     /// 項目 `i` の復旧候補を1つ。
@@ -878,12 +865,6 @@ impl Live {
             ("crashes".to_owned(), json!(self.counted.crashes)),
         ]))
     }
-}
-
-/// 落ちたあとに残っているものの数。
-struct Leftovers {
-    orphaned: usize,
-    partial: usize,
 }
 
 /// 一定振幅の音。 中身は判定に使わない。

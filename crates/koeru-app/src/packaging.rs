@@ -467,6 +467,10 @@ pub struct Downgrade {
 ///
 /// 版の札は `dist` から取る（`REQ-DVG4ZR`）。 **書き出しのときに別に打たせない**
 /// ——同じ札が2つあると、配布物の `character.txt` と履歴で違う値になる。
+///
+/// # Errors
+///
+/// 録っている途中、被覆が満ちていない、検証に通らない、包めない、台帳へ書けない。
 // バージョン文字列は本人が書いた自由文。トレースへ載せない（`AGENTS.md` #3）。
 #[tracing::instrument(skip(dir, ledger, rules, manifest, released_at, dist))]
 pub fn export(
@@ -477,6 +481,7 @@ pub fn export(
     released_at: &str,
     dist: &Target,
 ) -> Result<Exported> {
+    ledger.require_idle()?;
     // 部分的なパッケージを出さない（`REQ-D0H2D5`, `INV-GN3Q8A`）。
     // 画面の関門と別に見る。 コマンドを直に叩かれても素通りさせない。
     let (material, resolution) = export_candidates(ledger)?;
@@ -516,7 +521,7 @@ pub fn export(
 ///
 /// # Errors
 ///
-/// 被覆が満ちていない、検証に通らない、包めない、台帳へ書けない。
+/// 録っている途中、被覆が満ちていない、検証に通らない、包めない、台帳へ書けない。
 #[tracing::instrument(skip(dir, ledger, rules, manifest, released_at, dist))]
 pub fn export_downgrade(
     dir: &ProjectDir,
@@ -527,6 +532,7 @@ pub fn export_downgrade(
     released_at: &str,
     dist: &Target,
 ) -> Result<Exported> {
+    ledger.require_idle()?;
     let set = koeru_core::inventory::UnitSet::Core;
     let target = alias_method(method);
     // 画面が出している一覧と同じ判定を通す（`REQ-ZR7EKJ`, `REQ-D0H2D5`）。
