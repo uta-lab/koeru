@@ -63,16 +63,6 @@ export type {
   VoiceStateView,
   VoiceView,
 } from "~/lib/bindings.gen";
-/* GraphQL へ移すまで SDL の型名のまま運ぶもの（`DEC-R9D5SA`）。 */
-export type {
-  ChoosePrivacyConsentInput,
-  ChoosePrivacyConsentOutcome,
-  ChoosePrivacyConsentPayload,
-  ConsentState,
-  ConsentSubject,
-  PrivacySettings,
-  StorageProblem,
-} from "~/lib/bindings.gen";
 
 /* サブバンクの枠。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-SN979J`）。 */
 export type {
@@ -91,7 +81,6 @@ import type {
   AddSubbankInput,
   AppError,
   ChooseImageColorInput,
-  ChoosePrivacyConsentInput,
   DuplicateDistributionInput,
   EnvelopeView,
   ExportDistributionInput,
@@ -225,7 +214,6 @@ export const api = {
   /** 表示名を変える（`DEC-DC5MGR`）。空にはできない。 */
   renameProject: (id: string, displayName: string) =>
     unwrap(commands.renameProject(id, displayName)),
-  openProject: (id: string) => unwrap(commands.openProject(id)),
   /** 開いている音源の枠を並びの順で（`REQ-TWR4K4`）。開いたあとでなければ読めない。 */
   subbanks: () => unwrap(commands.subbanks()),
   /** 枠を足す（`REQ-TWR4K4`）。 同じ組がもうあれば結果の枝で返る。 */
@@ -348,10 +336,6 @@ export const api = {
   /** 配布物と版を選んで書き出す。 書き出し済みの番号なら、同じ番号で記録が1件増える（`REQ-X1F7AX`）。 */
   exportDistribution: (input: ExportDistributionInput) =>
     unwrap(commands.exportDistribution(input)),
-  /** 同意と送った記録（`REQ-3QBQDJ`）。 project を開かずに読める。 */
-  privacy: () => unwrap(commands.privacy()),
-  /** 1つの同意を選ぶ（`REQ-5FHFXS`）。 保存できなかったことは結果の枝で返る。 */
-  choosePrivacyConsent: (input: ChoosePrivacyConsentInput) => commands.choosePrivacyConsent(input),
   useMixedChannels: () => unwrap(commands.useMixedChannels()),
   /** 取り込む前に中身を見る（`REQ-HY9FJS`）。台帳へ入れない。 */
   songFilePreview: (bytes: number[], fileName: string) =>

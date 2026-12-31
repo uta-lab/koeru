@@ -27,6 +27,9 @@ rationale = '''
 
 WHATWG の Shift_JIS は CP932 と完全に同一ではない（未定義バイトの扱いが違う）。
 UTAU が読み書きする範囲では一致するが、これは検証で確かめるべき仮定として残す。
+
+chardetng のような汎用の判定器は入れない。 UTAU 音源は CP932 と UTF-8 の2択なので、判定の順序だけで足りる。
+NFC の正規化は `unicode-normalization` に任せる。 macOS が NFD で返すファイル名を揃えるのに要る。
 '''
 review_triggers = [
   'encoding_rs の保守が止まったとき（自前実装へ切り替える。表は公有データから生成できる）',

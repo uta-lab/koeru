@@ -46,7 +46,6 @@ use crate::studio::{Preflight, Progress, SpaceEstimate, Studio, TakeResult};
 
 pub mod guide_tempo;
 pub mod image_color;
-pub mod privacy;
 pub mod problem;
 pub mod takes;
 
@@ -89,15 +88,14 @@ pub struct AppState {
     ///
     /// 見張りスレッド（`lib.rs`）が定期的に読む。 `finish_take` は `studio` を
     /// 数秒握ることがあるので、変化が無い間はロックを取らずに読みたい。
-    /// `arm_device` コマンドがストリームを開き直すたびにここを更新する。
+    /// [`AppState::follow_stream`] が揃える。
     device_watch: Arc<Mutex<Option<mac::DeviceListChangedHandle>>>,
     /// 開いているプロジェクトの実行時（`DEC-PN82FW`）。これも `studio` の外。
     ///
     /// T09 の GraphQL resolver は、ここから `ProjectRuntime` を取って `read` /
     /// `writer` へ貸与を添える。 `studio` のロックを取らない——`finish_take` が
-    /// 数秒握るあいだ、読みを待たせないため。 `commands::open_project`（と
-    /// [`AppState::open_project`]）が開く・移るたびに入れ替え、[`AppState::close_project`]
-    /// が空にする。
+    /// 数秒握るあいだ、読みを待たせないため。 [`AppState::open_project`] が開く・移る
+    /// たびに入れ替え、[`AppState::close_project`] が空にする。
     ///
     /// **この枠は consumer への契約ではない**（`DEC-NWRM7M`）。 「いま開いている
     /// project」を大域の状態として公開するのではなく、resolver が要求に添えて
@@ -137,30 +135,24 @@ impl AppState {
         }
     }
 
-    /// プロジェクトを開く（`open_project` コマンドの本体）。
-    ///
-    /// 開いたあとの進み具合を読めなくても、開いたことは取り消さない
-    /// （成功した操作の失敗は `Committed` を添えて返す）。
+    /// プロジェクトを開き、その実行時を返す（GraphQL の `openProject` の本体）。
     ///
     /// # Errors
     ///
-    /// [`Studio::open_project`] と [`Studio::progress`] の失敗。
-    pub fn open_project(&self, id: uuid::Uuid) -> Result<ProgressView> {
-        let (progress, runtime) = {
-            let mut s = lock(self)?;
-            let opened = s.open_project(id);
-            // 失敗しても枠は `Studio` の実際の状態から取る。 別の音源へ移るのに
-            // 失敗したら前の音源が開いたままなので、枠も前のまま
-            // （`Studio::open_project`）。
-            let progress = opened.and_then(|()| {
-                s.progress()
-                    .map_err(|e| e.with_outcome(koeru_failure::Outcome::Committed))
-            });
-            (progress, s.runtime())
-        };
-        // 実行時の枠を、状態ロックの外へ出しておく。
-        self.set_project_runtime(runtime);
-        Ok(ProgressView::from(progress?))
+    /// [`Studio::open_project`] の失敗。
+    pub fn open_project(&self, id: uuid::Uuid) -> Result<Arc<ProjectRuntime>> {
+        let mut s = lock(self)?;
+        let opened = s.open_project(id);
+        self.follow_stream(&s);
+        // 失敗しても枠は `Studio` の実際の状態から取る。 別の音源へ移るのに失敗したら
+        // 前の音源が開いたままなので、枠も前のまま（`Studio::open_project`）。
+        let runtime = s.runtime();
+        // 枠は `studio` のロックを放す前に入れ替える。 放してからだと、続けて開いた
+        // 2つの要求のあいだで、枠が先の project に戻りうる。
+        self.set_project_runtime(runtime.clone());
+        opened?;
+        // 開けたなら実行時はある。
+        runtime.ok_or_else(poisoned)
     }
 
     /// プロジェクトを閉じる。 枠も空にする。
@@ -172,30 +164,53 @@ impl AppState {
     ///
     /// [`Studio::close_project`] の失敗。 閉じられなかったときは枠も触らない。
     pub fn close_project(&self) -> Result<()> {
-        lock(self)?.close_project()?;
+        let mut s = lock(self)?;
+        let closed = s.close_project();
+        self.follow_stream(&s);
+        closed?;
         self.set_project_runtime(None);
         Ok(())
     }
 
-    /// 見張りスレッドから、`studio` のロックを取らずに読む（`REQ-6N8YEM`）。
+    /// 包絡とデバイスの見張りの持ち手を、`studio` が今持っているものに揃える。
     ///
-    /// 値が無ければ、まだ一度もデバイスを開いていない。
-    #[must_use]
-    pub(crate) fn device_watch_count(&self) -> Option<usize> {
-        self.device_watch
-            .lock()
-            .ok()?
-            .as_ref()
-            .map(mac::DeviceListChangedHandle::get)
+    /// どちらも状態ロックの外から読むので、ここに写しがある。 ストリームを開く・落とす操作の
+    /// あとに呼ぶ。 呼ばないと前のストリームの持ち手を読み続け、波形が止まったままになる。
+    pub fn follow_stream(&self, studio: &Studio) {
+        if let Ok(mut g) = self.envelope.lock() {
+            *g = studio.envelope_handle();
+        }
+        if let Ok(mut g) = self.device_watch.lock() {
+            *g = studio.device_watch_handle();
+        }
     }
 
-    /// 見張りスレッドから、変化を検知したときだけ `studio` のロックを取る。
+    /// 見張りの1周。 前に確かめてからデバイス一覧が動いていれば、選択中のデバイスを
+    /// 確かめ直す（`REQ-6N8YEM`）。 動いていなければ `studio` のロックを取らない。
+    ///
+    /// `seen` は最後に確かめた見張りと、そのときの回数。 見張りは開き直すたびに 0 から
+    /// 数え直すので、回数だけを覚えると、入れ替わったあとの変化を見落とす。
     ///
     /// # Errors
     ///
-    /// `Mutex` が毒されている（どこかのコマンドが panic した）。
-    pub(crate) fn lock_studio(&self) -> Result<std::sync::MutexGuard<'_, Studio>> {
-        lock(self)
+    /// [`Studio::check_device`] の失敗。 `Mutex` が毒されている。
+    pub fn check_device_list(&self, seen: &mut Option<SeenDeviceList>) -> Result<()> {
+        let Some(watch) = self.device_watch.lock().ok().and_then(|g| g.clone()) else {
+            return Ok(()); // デバイスを選んでいない。
+        };
+        let now = SeenDeviceList {
+            count: watch.get(),
+            watch,
+        };
+        if seen.as_ref() == Some(&now) {
+            return Ok(());
+        }
+        *seen = Some(now);
+        let mut studio = lock(self)?;
+        let checked = studio.check_device();
+        // 戻ったデバイスを開き直していれば、持ち手も新しくなっている。
+        self.follow_stream(&studio);
+        checked
     }
 
     /// 背後で待っている仕事の数（`REQ-JB00FB`）。 `pending_work` コマンドの本体。
@@ -218,6 +233,13 @@ impl AppState {
     pub fn test_lock_studio(&self) -> std::sync::MutexGuard<'_, Studio> {
         lock(self).expect("毒されていない")
     }
+}
+
+/// 最後に確かめたデバイス一覧（[`AppState::check_device_list`]）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeenDeviceList {
+    watch: mac::DeviceListChangedHandle,
+    count: usize,
 }
 
 /// 波形を送る間隔（ミリ秒、`REQ-H6C037`）。
@@ -910,12 +932,6 @@ pub fn dismiss_presamp_notice(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.dismiss_presamp_notice()
 }
 
-/// プロジェクトを開く。
-#[tauri::command(async)]
-pub fn open_project(state: State<'_, AppState>, id: String) -> Result<ProgressView> {
-    state.open_project(id.parse().map_err(|_| bad_id())?)
-}
-
 /// いまの進み具合。
 #[tauri::command(async)]
 pub fn progress(state: State<'_, AppState>) -> Result<ProgressView> {
@@ -940,20 +956,10 @@ pub fn chosen_device(state: State<'_, AppState>) -> Result<ChosenDeviceView> {
 /// 返るのは、OS 側の音声加工が残っているかどうか（`REQ-6TJV2S`）。
 #[tauri::command(async)]
 pub fn arm_device(state: State<'_, AppState>, device_id: String) -> Result<MicModeView> {
-    let (mode, envelope, watch) = {
-        let mut s = lock(&state)?;
-        let mode = s.arm_device(&koeru_audio::DeviceId::new(device_id))?;
-        (mode, s.envelope_handle(), s.device_watch_handle())
-    };
-    // 包絡の持ち手を、状態ロックの外へ出しておく（`REQ-H6C037`）。
-    if let Ok(mut g) = state.envelope.lock() {
-        *g = envelope;
-    }
-    // デバイスの見張りの持ち手も同じ理由で外へ出す（`REQ-6N8YEM`）。
-    if let Ok(mut g) = state.device_watch.lock() {
-        *g = watch;
-    }
-    Ok(MicModeView::parse(mode.as_str()))
+    let mut s = lock(&state)?;
+    let mode = s.arm_device(&koeru_audio::DeviceId::new(device_id));
+    state.follow_stream(&s);
+    Ok(MicModeView::parse(mode?.as_str()))
 }
 
 /// 有限だと分かっている小数。
@@ -1906,7 +1912,10 @@ pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
 /// 権限が無いと macOS は無音を返す。 成否ではなくピークを見る。
 #[tauri::command(async)]
 pub fn probe_input(state: State<'_, AppState>, ms: u32) -> Result<Finite> {
-    lock(&state)?.probe_input(u64::from(ms)).map(Finite::from)
+    let mut s = lock(&state)?;
+    let peak = s.probe_input(u64::from(ms));
+    state.follow_stream(&s);
+    peak.map(Finite::from)
 }
 
 /// いま録るべき行の収録を始める。

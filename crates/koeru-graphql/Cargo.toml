@@ -1,0 +1,32 @@
+[package]
+name = "koeru-graphql"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "KOERU の consumer への契約（canonical SDL）を、process 内で実行する薄い層（DEC-NWRM7M）"
+
+[lints]
+workspace = true
+
+# Tauri と koeru-app を引かない。 運び口が変わってもここは変わらない（DEC-PN82FW）。
+[dependencies]
+koeru-failure = { path = "../koeru-failure" }
+koeru-model = { path = "../koeru-model" }
+koeru-runtime = { path = "../koeru-runtime" }
+# HTTP も websocket も使わないので、既定の feature を切る。 版を固定する理由は DEC-4X2A9Q。
+async-graphql = { version = "=7.2.1", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+# canonical SDL と実行時の SDL を突き合わせる（`tests/contract/`）。 xtask と同じ版。
+apollo-compiler = "1.34.0"
+# 待つものが無い future を試験で1つ回すだけ。 rust-lang org、MIT OR Apache-2.0。
+futures-executor = { version = "0.3.34", default-features = false, features = ["std"] }
+koeru-core = { path = "../koeru-core" }

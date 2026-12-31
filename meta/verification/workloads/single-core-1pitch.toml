@@ -1,0 +1,41 @@
+schema = 'workload'
+id = 'workload:single-core-1pitch'
+title = '単独音、中核セット、1音階'
+scope = '初回の試唱、書き出しの小さいほう、初めて使う人の最初のプロジェクト'
+derived_from = ['REQ-859NB4']
+
+[[derived]]
+name = '総単位数'
+unit = '単位'
+op = 'product'
+inputs = [
+  { name = '中核セットの単位数', value = 102, unit = '単位/音階' },
+  { name = '音階の数', value = 1, unit = '音階' },
+]
+value = 102
+measured = false
+note = '中核セットの単位数は、KOERU が持つ単位の表を数えた値'
+
+[[derived]]
+name = '総行数'
+unit = '行'
+op = 'product'
+inputs = [
+  { name = '1音階の行数', value = 29, unit = '行/音階' },
+  { name = '音階の数', value = 1, unit = '音階' },
+]
+value = 29
+measured = false
+note = '1行に5単位までの、既定の録音リストの行数。 子音が変わる所でも行を切るので、102 を5で割った数より多い'
+
+[[derived]]
+name = '収録にかかる時間'
+unit = '秒'
+op = 'product'
+inputs = [
+  { ref = '総単位数' },
+  { name = '1単位の周期', value = 8.3, unit = '秒/単位' },
+]
+value = 846.6
+measured = false
+note = '1単位 8.3 秒は OREMO の周期から来た値で、KOERU の録音画面で測っていない（`REQ-859NB4`）'

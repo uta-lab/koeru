@@ -182,17 +182,38 @@ npm の依存ライセンスも見る。 Rust は `cargo deny check`、npm は
 組み合わせだけで、`src/` で使いはじめた組をそこへ足し忘れても検査は通る。使いはじめたら足す。
 
 story の axe が見るのは明るい面だけ（既定の `theme`）。 暗い面でも走らせるときは、
-`.storybook/preview.tsx` の `theme` の `defaultValue` を一時的に `dark` にし、終わったら戻す。
+`.storybook/preview.tsx` の `initialGlobals` の `theme` を一時的に `dark` にし、終わったら戻す。
 （`PAIRS` という表で網羅を見ていると書いていたが、その表は無かった。）
 
 `vp` の範囲を `ui/` の外へ広げない。 外すと `meta/` の TOML を畳み直して差分を濁らせる。**一度やった。**
 
 生成物は整形と lint から外してある（`vite.config.ts` の `GENERATED`）。
-`src/routeTree.gen.ts` は TanStack Router、`src/lib/bindings.gen.ts` は Rust から出る。
+`src/routeTree.gen.ts` は TanStack Router、`src/lib/bindings.gen.ts` は Rust、`src/gql/` は
+graphql-codegen から出る。
 
 lint の規則は、`lint.plugins` に載っているプラグインのぶんだけ効く。
 規則名だけ書いてもプラグインを挙げていなければ黙って無視される。 一度そうなった
 （`typescript/no-explicit-any` を書いたのに `oxlint` を直接叩いたときだけ落ちた）。
+
+### GraphQL の契約と生成物
+
+```bash
+# 画面の `graphql(…)` か SDL を直したら、整形してから作り直す（ui の中で）
+bun run check && bun run codegen
+# 古くないか見るだけ。 `check:static` に入っている
+bun run check:codegen
+
+# Rust の実装と SDL のずれ。 未実装の欄は `crates/koeru-graphql/pending.txt` にある
+cargo test -p koeru-graphql --test contract
+# 欄を実装したら、一覧を作り直す
+KOERU_WRITE_PENDING=1 cargo test -p koeru-graphql --test contract
+```
+
+`src/gql/persisted-documents.json` はアプリに埋め込まれ、ここに無い operation は実行されない。
+作り直したら、アプリも組み立て直す。
+
+画面が一覧にある欄を選んでも型検査は通るが、`--test contract` が operation の名前と欄を言って
+落ちる。
 
 ### 画面へ渡す型（生成物）
 

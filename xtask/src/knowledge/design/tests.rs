@@ -486,7 +486,7 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
     assert_eq!(calcs.len(), 2);
     assert_eq!(
         (calcs[0].value(), calcs[0].measured()),
-        (Some(444), Some(true))
+        (Some(444.0), Some(true))
     );
     assert_eq!((calcs[1].value(), calcs[1].measured()), (None, Some(false)));
     assert_eq!(
@@ -1102,7 +1102,10 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
     assert_eq!(count(Kind::Decision), schema("decision"));
     assert_eq!(count(Kind::Question), schema("question"));
     assert_eq!(count(Kind::Evidence), schema("evidence"));
-    assert_eq!(count(Kind::Workload), schema("scale-reference"));
+    assert_eq!(
+        count(Kind::Workload),
+        schema("scale-reference") + schema("workload")
+    );
     assert_eq!(
         count(Kind::Probe),
         schema("test-portfolio") + schema("probe")
@@ -1520,6 +1523,11 @@ fn 目標の形は写し方の表と読み込みの形に矛盾しない() {
         let kind = spec(shape.schema).expect("写し方がある").kind;
         let (prefix, required) = shape.entity.expect("1件1ファイル");
         assert!(required.contains(&"id"));
+        // 規模だけは opaque を持たず、名前で引く（`DEC-GR0QPN`）。
+        if kind == Kind::Workload {
+            assert!(id(&format!("{prefix}fix")).is_workload());
+            continue;
+        }
         let sample = format!("{prefix}4K7DP2");
         assert_eq!(
             sample.parse::<TargetId>().map(|t| t.kind()),

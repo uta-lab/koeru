@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use koeru_audio::backend::current as mac;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{Device, DeviceId, Session};
 use koeru_core::db::{CaptureId, FinalizedTake, NewIntent, SessionSnapshot};
@@ -186,6 +187,7 @@ impl Studio {
         self.session = Session::new();
         self.session.select_device(id.clone())?;
         self.device = Some(id.clone());
+        self.watch = Some(mac::watch(id));
         Ok(())
     }
 

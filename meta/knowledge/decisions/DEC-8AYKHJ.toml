@@ -38,9 +38,10 @@ miniaudio を経由する理由が薄い。 REQ-NSFE14(e) が「ネイティブ�
 放棄されても vendoring できるが、**もともと省ける配管しか省いてくれないなら、
 その1つを持つ理由がない。**
 
+PortAudio と RtAudio も、抽象レイヤなので採らない。 どちらも MIT 型で、ライセンスの問題ではない。
+
 束ねる相手は組織がメンテしているものに限る。
 Windows は windows-rs（Microsoft、Apache-2.0 / MIT）、
-macOS は coreaudio-rs（RustAudio org、Apache-2.0）、
 Linux は pipewire-rs（freedesktop.org 公式、MIT）。
 
 macOS だけは、束ねる相手が無い。 `coreaudio-rs` は RustAudio org だが、

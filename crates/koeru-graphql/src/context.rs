@@ -1,0 +1,88 @@
+//! resolver が使う入口。
+
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::{Arc, Mutex};
+
+use koeru_failure::Failure;
+use koeru_runtime::privacy::PrivacyStore;
+use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
+use uuid::Uuid;
+
+/// いま開いている project を引く口。 実装は運び口の側（`koeru-app`）が持つ。
+///
+/// **収録の状態のロックの下で実装しない。** テイクの確定はそのロックを数秒握るので、
+/// ここで取ると、収録中の読みが全部そのあいだ止まる。
+pub trait OpenProjects: Send + Sync + 'static {
+    /// 開いていなければ `None`。
+    fn current(&self) -> Option<Arc<ProjectRuntime>>;
+}
+
+/// 運び口の側が断った理由。 code と分類は、断った側が持つ。
+pub type Refusal = Box<dyn Failure + Send + Sync>;
+
+/// project を開く口。 実装は運び口の側（`koeru-app`）が持つ。 入れ替えるときに
+/// 音声の資源と背後の仕事を手放すので、runtime だけでは済まない。
+pub trait ProjectLifecycle: Send + Sync + 'static {
+    /// 開いて、その実行時を返す。 開いている project を指したら、そのまま返す
+    /// （貸与は変わらず、収録の区間も続く）。
+    ///
+    /// # Errors
+    ///
+    /// 開けない。 そのとき、前に開いていた project は開いたまま残る。
+    fn open(&self, project: Uuid) -> Result<Arc<ProjectRuntime>, Refusal>;
+}
+
+/// resolver が呼ぶ runtime の入口。 領域が要るものを足すときは、ここに欄を1つ足す。
+pub struct Services {
+    pub privacy: Arc<PrivacyStore>,
+    pub projects: Arc<dyn OpenProjects>,
+    pub lifecycle: Arc<dyn ProjectLifecycle>,
+}
+
+impl fmt::Debug for Services {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Services").finish_non_exhaustive()
+    }
+}
+
+impl Services {
+    /// 貸与が指す project。 閉じた、開き直した、別の project へ移ったなら失効。
+    ///
+    /// 貸与の形が読めないものも失効として扱う。 consumer にとって貸与は不透明な値で、
+    /// 「生きている貸与ではない」以上のことは言えない。
+    pub(crate) fn project(
+        &self,
+        lease: &str,
+    ) -> Result<(Arc<ProjectRuntime>, ProjectLease), RuntimeError> {
+        let lease: ProjectLease = lease.parse().map_err(|_| RuntimeError::LeaseExpired)?;
+        let runtime = self.projects.current().ok_or(RuntimeError::LeaseExpired)?;
+        if *runtime.lease() != lease {
+            return Err(RuntimeError::LeaseExpired);
+        }
+        Ok((runtime, lease))
+    }
+}
+
+/// 1つの Query の中で開いた読み。 同じ貸与には同じ版の読みを返す
+/// （`Query.project` の約束。 別名で2回引いても版が割れない）。
+///
+/// Query の要求にだけ付ける。 Mutation は確定したあとの版を読み直すので、使わない。
+#[derive(Debug, Default)]
+pub(crate) struct Reads(Mutex<HashMap<ProjectLease, Arc<ProjectReadSession>>>);
+
+impl Reads {
+    pub(crate) fn open(
+        &self,
+        runtime: &ProjectRuntime,
+        lease: ProjectLease,
+    ) -> Result<Arc<ProjectReadSession>, RuntimeError> {
+        let mut opened = self.0.lock().map_err(|_| RuntimeError::Poisoned)?;
+        if let Some(session) = opened.get(&lease) {
+            return Ok(Arc::clone(session));
+        }
+        let session = Arc::new(runtime.read(&lease)?);
+        opened.insert(lease, Arc::clone(&session));
+        Ok(session)
+    }
+}

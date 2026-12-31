@@ -17,8 +17,8 @@
 //! ```
 //!
 //! - `check-meta` / `check-references` / `check-schema` — X01〜X05 の土台（snapshot・graph・診断）の上
-//! - `check-budgets` / `check-coverage` — 旧い meta（`BUDGET` / `CMP`）を `Entry` のまま読む
-//!   互換 view。 D08 の切り替えまで
+//! - `check-budgets` — 旧い `BUDGET` と、配分を持つ定量の要件の両方を読む
+//! - `check-coverage` — 旧い meta（`CMP`）を `Entry` のまま読む互換 view。 D08 の切り替えまで
 
 use std::path::Path;
 

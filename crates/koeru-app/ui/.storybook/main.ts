@@ -12,8 +12,8 @@ import type { StorybookConfig } from "@storybook/react-vite";
  * `vitest.story.config.ts` に plugin を書いただけでは足りず、
  * 外すと iframe が起動しないまま 60 秒で諦める。一度そうなった。
  *
- * ビルダは `vite-plus`。 Storybook 10 の optional peer は `^0.1.15 || ^0.2.0` で、
- * このリポジトリの版はその外にある。動くことを確かめて採っている（`DEC-0YHGND`）。
+ * ビルダの `vite` は `vite-plus-core` の別名。 Storybook の peer 範囲はこの版番号
+ * （8.4 系）を `vite` 8 として受ける。
  */
 const config: StorybookConfig = {
   stories: ["../src/**/*.story.tsx"],
@@ -70,6 +70,10 @@ const config: StorybookConfig = {
         // `pathname` にしない。空白や非 ASCII、Windows のドライブ文字で外れる。
         // `node:url` を引くのは、設定を読むのが Bun ではないから。
         "~/lib/ipc": fileURLToPath(new URL("../src/lib/ipc.mock.ts", import.meta.url)),
+        // GraphQL は運び口だけを差し替える。 `client.ts` は本物を通す。
+        "~/lib/graphql/bridge": fileURLToPath(
+          new URL("../src/lib/graphql/bridge.mock.ts", import.meta.url),
+        ),
         ...(config.resolve?.alias as Record<string, string> | undefined),
       },
     },
