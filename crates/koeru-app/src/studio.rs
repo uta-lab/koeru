@@ -203,28 +203,6 @@ fn non_nfc_names() -> AppError {
     )
 }
 
-/// 先頭の配布物へ書こうとした設定が、台帳に断られた。 画面が配布物を意識しない旧い口のための失敗。
-fn refused_package_settings(r: koeru_core::db::shelf::DistributionRefusal) -> AppError {
-    use koeru_core::db::shelf::DistributionRefusal as R;
-    match r {
-        R::Conflict { .. } => AppError::new(
-            "package.archive_name_taken",
-            Class::Conflict,
-            "その配布名は別の配布物が使っている",
-        ),
-        R::VersionTaken => AppError::new(
-            "package.version_taken",
-            Class::Rejected,
-            "その版は、この配布物でもう書き出している",
-        ),
-        R::UnknownDistribution | R::UnknownSubbank | R::LastOne => AppError::new(
-            "package.unexpected_refusal",
-            Class::Internal,
-            "配布の設定が想定していない理由で断られた",
-        ),
-    }
-}
-
 fn unknown_slot() -> AppError {
     AppError::new(
         "review.unknown_slot",

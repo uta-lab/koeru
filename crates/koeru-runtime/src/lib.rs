@@ -46,6 +46,7 @@
 //! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）と `distribution`（WAV 走査が要る。T08 / T09）の facet は
 //! まだここに無い。 `session` モジュールに理由を書いてある。
 
+pub mod distribution;
 pub mod error;
 pub mod exporting;
 pub mod host;

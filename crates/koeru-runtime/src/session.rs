@@ -36,7 +36,8 @@ use std::time::Instant;
 use koeru_core::analysis::TakeAnalysis;
 use koeru_core::capture;
 use koeru_core::db::subbank::SubbankRecord;
-use koeru_core::db::{LedgerSnapshot, MaterialFacts, Revision, RowTakes, Take};
+use koeru_core::db::{Ledger, LedgerSnapshot, MaterialFacts, Revision, RowTakes, Take};
+use koeru_core::project::ProjectDir;
 use koeru_core::song::Song;
 use koeru_model::id::{SubbankId, TakeId};
 use koeru_model::materials::{self, Candidate, Facts, Resolution, Role, UseContext};
@@ -263,6 +264,30 @@ impl ProjectReadSession {
             .as_mut()
             .expect("読み取り中のセッションは常にスナップショットを持つ");
         Ok(f(snap)?)
+    }
+
+    /// 固定した版で、[`Ledger`] を取る読みを走らせる（[`LedgerSnapshot::with_ledger`]）。
+    ///
+    /// # Errors
+    ///
+    /// `read` の失敗。 読み手の鍵が壊れている。
+    pub fn with_ledger<T, E: From<RuntimeError>>(
+        &self,
+        read: impl FnOnce(&mut Ledger) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.with_snapshot(|s| Ok(s.with_ledger(read)))?
+    }
+
+    /// 開いている project のディレクトリ。 閉じたあとの読みは失効にする。
+    ///
+    /// # Errors
+    ///
+    /// project を閉じている。
+    pub fn dir(&self) -> Result<ProjectDir, RuntimeError> {
+        self.runtime
+            .upgrade()
+            .map(|r| r.dir().clone())
+            .ok_or(RuntimeError::LeaseExpired)
     }
 
     /// テイクを1件、スナップショットから直接引く。
