@@ -20,4 +20,4 @@ runner = 'cargo'
 package = 'koeru-package'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 73
+min_cases = 74
