@@ -78,7 +78,7 @@ mutation Open($project: ProjectId!) {
     outcome {
       __typename
       ... on ProjectOpened { lease project { id lease } }
-      ... on Problem { code class commit actions }
+      ... on Problem { code class commit actions message }
     }
   }
 }";
@@ -522,6 +522,7 @@ fn 指した_project_が無ければ_参照先なしになる() {
                 "class": "CONFLICT",
                 "commit": "NOT_COMMITTED",
                 "actions": ["REFRESH"],
+                "message": "その声が見つからない",
             }),
             "{response}"
         );
@@ -552,6 +553,11 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
             "CapabilityUnavailable",
             "project.migration_newer",
         ),
+        (
+            ProjectError::Io(std::io::ErrorKind::Interrupted.into()),
+            "StorageProblem",
+            "project.io",
+        ),
     ] {
         let response = open(refusal);
         assert_eq!(response.get("errors"), None, "{response}");
@@ -560,13 +566,25 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
         assert_eq!(outcome["code"], code);
         assert_eq!(outcome["commit"], "NOT_COMMITTED");
     }
-    // 契約に枝の無い理由は、`errors[]` に出る。
-    let response = open(ProjectError::Io(std::io::Error::from(
+    // 空きと権限は本人が直せるので、それと分かる文にする。
+    for kind in [
         std::io::ErrorKind::PermissionDenied,
-    )));
+        std::io::ErrorKind::StorageFull,
+    ] {
+        let response = open(ProjectError::Io(kind.into()));
+        let outcome = &response["data"]["openProject"]["outcome"];
+        assert_eq!(outcome["__typename"], "StorageProblem", "{response}");
+        assert_eq!(outcome["code"], "project.io");
+        assert_eq!(
+            outcome["message"],
+            "保存先の空きが足りないか、読み書きする権限が無い"
+        );
+    }
+    // 契約に枝の無い理由は、`errors[]` に出る。
+    let response = open(ProjectError::SnapshotOutOfOrder);
     assert_eq!(response["data"], Value::Null);
     let error = &response["errors"][0];
-    assert_eq!(error["extensions"]["code"], "project.io");
+    assert_eq!(error["extensions"]["code"], "project.snapshot_out_of_order");
     assert_eq!(error["extensions"]["outcome"], "not_committed");
     assert_eq!(error["message"], "想定外の失敗が起きた");
 }
