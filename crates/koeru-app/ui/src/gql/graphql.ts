@@ -31,6 +31,7 @@ export type OpenProjectMutation = { openProject: { outcome:
       | { __typename: 'RecoveryRequired', message: string }
       | { __typename: 'ReferenceNotFound', message: string }
       | { __typename: 'ResourceBusy', message: string }
+      | { __typename: 'StorageProblem', message: string }
      } };
 
 export type PrivacyQueryVariables = Exact<{ [key: string]: never; }>;
