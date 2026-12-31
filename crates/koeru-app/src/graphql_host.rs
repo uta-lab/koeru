@@ -109,7 +109,7 @@ pub(crate) fn in_project<R: Runtime, T>(
             .with_outcome(Outcome::NotStarted),
         )
     })?;
-    let mut studio = state.lock_studio().map_err(failure)?;
+    let mut studio = crate::commands::lock(&state).map_err(failure)?;
     if studio.runtime().map(|r| *r.lease()) != Some(lease) {
         return Err(koeru_runtime::RuntimeError::LeaseExpired.into());
     }
