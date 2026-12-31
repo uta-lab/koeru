@@ -718,7 +718,7 @@ contracts = [
   'ACC-AA2MKR',
 ]
 
-# 生成した 20 件（場面 19 と 1本の道）と、除いた手順がまだずれていることの1件。
+# 生成した 17 件（場面 16 と 1本の道）と、除いた手順がまだずれていることの1件。
 [[suite]]
 id = 'SUITE-CONF-005'
 title = 'project-storage.fsl から生成した試験が、録音を保存する実装で通る'
@@ -726,7 +726,7 @@ runner = 'cargo'
 package = 'koeru-conformance'
 target = 'project_storage'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 21
+min_cases = 18
 contracts = [
   'DEC-3Q4MW2',
   'OBL-WNE3D7',

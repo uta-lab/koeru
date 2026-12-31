@@ -43,7 +43,15 @@
 //! | 録っていたところと合わない `crash_*` | 落ち方は、どこまで書いていたかで決まる |
 //! | 録っている間の `abandon_stale_intent` | 検証は開くときにしか走らない |
 //!
-//! 相手の無い手に何を渡すかは `project_lifecycle` と同じ。 送り直す操作がまだ無いときの
+//! ## 受理するところまで届かない手
+//!
+//! `readopt_earlier_take`・`export_zip`・`record_more_after_complete` は、受理されるまでに9手
+//! かかる。 `fslc` は場面を作らず、計画にも断られる側しか入らない。 受理したあとの状態は
+//! `project_lifecycle` の試験が見る。
+//!
+//! ## 相手の無い手
+//!
+//! 何を渡すかは `project_lifecycle` と同じ。 送り直す操作がまだ無いときの
 //! `retry_commit` には、済んだ予定を指す知らない操作を渡す。
 
 pub mod exclusions;
