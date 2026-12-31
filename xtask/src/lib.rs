@@ -9,7 +9,7 @@
 //! - `check-profile`  未決の Question が塞いでいるリリースプロファイルを落とす
 //! - `dump-requirements`  要件の登録簿を区切り文字形式で書き出す（外部ツール向け）
 //! - `touched`        変更が触れた ID を、レビューに要る本文ごと出す
-//! - `check-portfolio` 試験の target がどれも `meta/suites/` に登録されているか（`probe::receipt`）
+//! - `check-portfolio` 試験の target がどれも登録されているか（`probe::receipt`）
 //! - `test-receipt`   試験を走らせて件数を登録と突き合わせ、受領証を書く（`probe::receipt`）
 //! - `check-schema`   canonical SDL と operation と能力の表を検査する（`checks::schema`）
 //! - `context`        現在の判断の文脈と、比較元からの意味の変化を出す（`context`、D01）
