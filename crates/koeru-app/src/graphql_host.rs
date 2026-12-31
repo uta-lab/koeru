@@ -63,7 +63,7 @@ pub(crate) fn applied<T>(
     let revision = revision_of(studio)?;
     Ok(Applied {
         value,
-        revision,
+        revision: revision.as_i64().to_string(),
         committed: revision != before,
     })
 }
@@ -81,7 +81,7 @@ pub(crate) fn based<T>(
                 expected: base.to_owned(),
                 actual: now,
             },
-            revision: now,
+            revision: now.as_i64().to_string(),
             committed: false,
         });
     }

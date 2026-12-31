@@ -3,7 +3,7 @@
 //! 貸与を確かめ、控えを通し、受領証を組む。 答えを union の枝へ写すのは領域の側。
 
 use koeru_failure::{Class, Outcome};
-use koeru_runtime::host::{Answer, Applied, HostFailure};
+use koeru_runtime::host::{Answer, Applied, HostFailure, Scope};
 use koeru_runtime::{ProjectLease, RuntimeError};
 
 use crate::Services;
@@ -78,10 +78,28 @@ where
     let answered = match services.project(lease) {
         Ok((_, lease)) => services
             .receipts
-            .run(lease, &operation, request, |r| apply(lease, r)),
+            .run(Scope::Lease(lease), &operation, request, |r| {
+                apply(lease, r)
+            }),
         Err(e @ RuntimeError::LeaseExpired) => Err(HostFailure::from(e)),
         Err(e) => return Err(Unexpected::of(&e, Outcome::NotStarted, phase)),
     };
+    conclude(operation_id, phase, answered)
+}
+
+/// 控えの答えから、受領証と行き先を組む。
+///
+/// 貸与を取らない意図は、[`Scope::Library`] で [`koeru_runtime::host::Receipts::run`] を
+/// 呼んだ答えをここへ渡す。 その場合は [`Settled::Expired`] にならない。
+///
+/// # Errors
+///
+/// 断りの形を組めない。
+pub(crate) fn conclude<T>(
+    operation_id: OperationId,
+    phase: &'static str,
+    answered: Result<Answer<T>, HostFailure>,
+) -> Result<Settled<T>, Unexpected> {
     Ok(match answered {
         Ok(Answer::Done {
             value,
@@ -94,7 +112,6 @@ where
             } else {
                 CommitState::NotCommitted
             };
-            let revision = revision.as_i64().to_string();
             Settled::Answered(value, receipt(operation_id, commit, revision, replayed))
         }
         // 受領証は先に処理した意図のもの。 この要求は何も書いていないので、失敗の側の確定の
@@ -104,12 +121,7 @@ where
                 Details::expected(&ReusedOperation, Outcome::NotCommitted, phase)?,
                 operation_id.clone(),
             ),
-            receipt(
-                operation_id,
-                CommitState::Committed,
-                revision.as_i64().to_string(),
-                true,
-            ),
+            receipt(operation_id, CommitState::Committed, revision, true),
         ),
         Err(e) if expired(&e) => Settled::Expired(
             ProjectLeaseExpired::new(Details::expected(&e, Outcome::NotStarted, phase)?),
