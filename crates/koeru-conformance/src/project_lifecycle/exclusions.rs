@@ -11,6 +11,9 @@
 use fsl_testgen_rust::drive::{Case, Cause, Exclusion};
 use serde_json::Value;
 
+use super::ProjectLifecycle;
+use crate::procedure::{Procedure, Side};
+
 /// 仕様と実装のずれを直す Issue。
 const DRIFT: Cause = Cause::Drift { issue: 618 };
 
@@ -88,30 +91,6 @@ pub const EXCLUSIONS: &[Exclusion] = &[
     },
 ];
 
-/// 最後の1手で、仕様と実装の答えが分かれる手順。
-#[derive(Debug, Clone, Copy)]
-pub struct Procedure {
-    pub id: &'static str,
-    pub cause: Cause,
-    pub reason: &'static str,
-    /// `crash_losing_take` が書きかけのファイルを残すか。
-    pub leaves_part_file: bool,
-    /// どちらも受理する手。
-    pub setup: &'static [Call],
-    pub last: Call,
-    /// `last` を受理する側。 もう片方は断る。
-    pub accepted_by: Side,
-}
-
-/// action と、項目の番号。
-pub type Call = (&'static str, Option<u64>);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Side {
-    Spec,
-    Implementation,
-}
-
 pub const PROCEDURES: &[Procedure] = &[
     // 生成した試験と計画では、落ちたときに書きかけが残らない。 残すとこの1件だけがずれる。
     Procedure {
@@ -119,9 +98,9 @@ pub const PROCEDURES: &[Procedure] = &[
         cause: DRIFT,
         reason: "書きかけだけを持つ予定も RecoveryPending に数えるので、枠を消せない。 \
                  本人が採れる復旧候補ではなく、捨てる口も無いので、消せないまま残る",
-        leaves_part_file: true,
-        setup: &[("start_take", Some(0)), ("crash_losing_take", None)],
-        last: ("remove_subbank", Some(0)),
+        connect: |work| Box::new(ProjectLifecycle::new(work).leaving_part_file()),
+        setup: &[("start_take", &[("i", 0)]), ("crash_losing_take", &[])],
+        last: ("remove_subbank", &[("i", 0)]),
         accepted_by: Side::Spec,
     },
     // 有効なテイクが2件ある行と、録っている行が要る。 計画の深さ（4手）では届かない。
@@ -129,15 +108,15 @@ pub const PROCEDURES: &[Procedure] = &[
         id: "UNGUARDED_ADOPT_WHILE_RECORDING",
         cause: DRIFT,
         reason: "録っている間の採用の切り替えを、Ledger::adopt_take も Studio::adopt_take も断らない",
-        leaves_part_file: false,
+        connect: |work| Box::new(ProjectLifecycle::new(work)),
         setup: &[
-            ("start_take", Some(0)),
-            ("finalize_valid_take", None),
-            ("start_take", Some(0)),
-            ("finalize_valid_take", None),
-            ("start_take", Some(1)),
+            ("start_take", &[("i", 0)]),
+            ("finalize_valid_take", &[]),
+            ("start_take", &[("i", 0)]),
+            ("finalize_valid_take", &[]),
+            ("start_take", &[("i", 1)]),
         ],
-        last: ("readopt_earlier_take", Some(0)),
+        last: ("readopt_earlier_take", &[("i", 0)]),
         accepted_by: Side::Implementation,
     },
 ];
