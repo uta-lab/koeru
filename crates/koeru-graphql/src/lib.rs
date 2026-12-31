@@ -34,7 +34,7 @@ mod scalars;
 
 use async_graphql::{EmptySubscription, MergedObject, SDLExportOptions, SchemaBuilder};
 
-pub use context::{OpenProjects, Services};
+pub use context::{OpenProjects, ProjectLifecycle, Refusal, Services};
 pub use executor::{ExecuteRequest, Executor};
 pub use operations::{Kind, Operations, OperationsError};
 
@@ -51,7 +51,11 @@ struct Query(
 
 /// 意図の root。
 #[derive(MergedObject, Debug, Default)]
-struct Mutation(privacy::PrivacyMutation, audio::AudioMutation);
+struct Mutation(
+    project::ProjectMutation,
+    privacy::PrivacyMutation,
+    audio::AudioMutation,
+);
 
 type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;
 

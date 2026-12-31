@@ -53,7 +53,7 @@ const ChoosePrivacyConsent = graphql(`
  * 直接来た人が一般を見る。 検索引数は経路が検証して既定を足すが、
  * ここは経路を `strict: false` で読むので、狭め直してから使う。
  *
- * `open_project` を呼ばない。 音源は外枠の `ProjectGate` が開く。 設定は
+ * `open_project` を呼ばない。 音源は外枠の `ProjectSession` が開く。 設定は
  * 音源を選ぶ前でも開けるので、`id` が無くても中身を出す。
  *
  * `h1` は設定そのもの。 タブの名前の見出しは、各タブの中身が `h2` で持つ。

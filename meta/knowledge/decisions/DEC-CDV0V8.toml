@@ -1,0 +1,42 @@
+schema = 'decision'
+id = 'DEC-CDV0V8'
+constraint_label = 'プロジェクトの台帳の置き場所'
+constraint = '何も入れずに動き、ネットワーク無しで完結すること。 落ちても、直前にコミットした状態で開けること'
+title = 'プロジェクトの台帳は同梱した SQLite に置き、diesel で読み書きする'
+status = 'accepted'
+owner = 'dino3616'
+options = [
+  '同梱した SQLite を diesel で扱う',
+  'OS にある SQLite を使う',
+  'rusqlite で SQL を直に書く',
+]
+selected = '同梱した SQLite を diesel で扱う'
+rationale = '''
+すでにこの形で動いている。 理由が部品の台帳と `Cargo.toml` のコメントにしか無かったので、ここへ移した。
+
+SQLite は同梱して組み立てる。 OS にあるものを使うと、版が端末ごとに変わる。 何も入れさせないこと
+（`REQ-4VGVSG`）と、ネットワーク無しで完結すること（`REQ-3WGS3C`）も、OS の側の事情に左右される。
+SQLite 本体はパブリックドメインで、配る条件は無い。
+
+diesel は組織が保守していて、更新が続いている。 license は MIT か Apache-2.0。
+マイグレーションは実行ファイルへ埋め込む。 外のファイルにすると、配布物から欠けたときに台帳を開けなくなる。
+
+[Unknown] rusqlite と比べた記録は無い。 選んだときに、優劣を確かめたわけではない。
+
+書き込みの順序と、落ちたときの扱いは `DEC-HJJJT1` が持つ。 ここが決めるのは、何で書くかだけ。
+'''
+review_triggers = [
+  'diesel の保守が止まったとき、または license が変わったとき',
+  '台帳の移行を、diesel のマイグレーションでは書けなくなったとき',
+  '同梱した SQLite に、上流の更新を待てない脆弱性が見つかったとき',
+]
+affects_requirements = [
+  'REQ-4VGVSG',
+  'REQ-3WGS3C',
+  'REQ-VMD52F',
+  'REQ-Y3Q5A5',
+  'REQ-SBRJ8T',
+]
+affects_decisions = [
+  'DEC-HJJJT1',
+]

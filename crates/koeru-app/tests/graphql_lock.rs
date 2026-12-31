@@ -224,3 +224,50 @@ fn 音声の操作のあとは_見張りの持ち手が揃っている() {
     assert!(seen.is_some(), "見張りの持ち手がロックの外へ出ていない");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// `armInput` は開くのに失敗しても、前の入力を手放している。 持ち手も手放す。
+///
+/// 残すと、見張りが選んでいないデバイスを確かめ続ける。
+#[test]
+fn 開けなかったら_前の見張りの持ち手を手放す() {
+    let root = std::env::temp_dir().join(format!(
+        "koeru-graphql-audio-release-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut studio = Studio::open(root.join("library")).expect("ライブラリを開ける");
+    let id = studio.create_project("試験").expect("作れる");
+    let (app, window) = support::app(&root, &json!({ "h-arm": ARM }));
+    app.manage(AppState::new(studio));
+    let state = app.state::<AppState>();
+    state.open_project(id).expect("開ける");
+    let lease = state
+        .project_runtime()
+        .expect("開いている")
+        .lease()
+        .to_string();
+    {
+        let mut held = state.test_lock_studio();
+        held.test_select_device(&koeru_audio::DeviceId::new(
+            "koeru-no-such-device".to_owned(),
+        ))
+        .expect("選べる");
+        state.follow_stream(&held);
+    }
+
+    let armed = support::execute(
+        &window,
+        "h-arm",
+        json!({ "lease": lease, "id": "5f0c9a52-7b0e-4d0a-9f0e-2d6a5b1c3e4f" }),
+    )
+    .expect("運び口が応答を返すこと");
+    assert_eq!(
+        armed["data"]["armInput"]["receipt"]["commit"], "NOT_COMMITTED",
+        "{armed}"
+    );
+
+    let mut seen = None;
+    state.check_device_list(&mut seen).expect("確かめられる");
+    assert!(seen.is_none(), "前の見張りの持ち手が残っている");
+    let _ = std::fs::remove_dir_all(&root);
+}

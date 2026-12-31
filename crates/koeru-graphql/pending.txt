@@ -23,7 +23,6 @@ Mutation.exportSettingsFile
 Mutation.finishTake
 Mutation.importSongs
 Mutation.moveBoundary
-Mutation.openProject
 Mutation.prepareExport
 Mutation.redoEdit
 Mutation.removeDistribution

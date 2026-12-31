@@ -50,14 +50,28 @@ impl Provenance {
 
 /// 入れ子の表を読む口。 `toml::Table` をそのまま渡さないための薄い包み。
 ///
-/// `Record::tables` が返す。 今の消費者はまだ入れ子の表を読まないので、
-/// ここも試験だけが引く。
-#[allow(dead_code)]
+/// [`Record::tables`] が返す。
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Fields<'a>(&'a toml::Table);
 
+/// 表の配列の欄を、表ごとに分ける。 表でない要素は落とす。
+fn tables_in<'a>(fields: &'a toml::Table, key: &str) -> Vec<Fields<'a>> {
+    fields
+        .get(key)
+        .and_then(toml::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(toml::Value::as_table)
+                .map(Fields)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+// 型つきの口（`knowledge::design`）が欄の名前ごとに引くので、どれかは production から
+// 呼ばれないことがある。
 #[allow(dead_code)]
-impl Fields<'_> {
+impl<'a> Fields<'a> {
     pub(crate) fn str(&self, key: &str) -> Option<&str> {
         str_of(self.0, key)
     }
@@ -72,6 +86,39 @@ impl Fields<'_> {
 
     pub(crate) fn bool(&self, key: &str) -> Option<bool> {
         self.0.get(key).and_then(toml::Value::as_bool)
+    }
+
+    /// 整数でも小数でも、数として読む。 TOML が許す `inf` と `nan` は数として読まない
+    /// ——比べると、どちらとも決まらない。
+    pub(crate) fn number(&self, key: &str) -> Option<f64> {
+        let n = match self.0.get(key)? {
+            // 規模や時間の数は 2^53 に届かないので、丸めは起きない。
+            toml::Value::Integer(n) => *n as f64,
+            toml::Value::Float(n) => *n,
+            _ => return None,
+        };
+        n.is_finite().then_some(n)
+    }
+
+    /// 欄が書かれているか。 型の違う値を「書かれていない」と取り違えないために引く。
+    pub(crate) fn has(&self, key: &str) -> bool {
+        self.0.contains_key(key)
+    }
+
+    pub(crate) fn names(&self) -> impl Iterator<Item = &'a str> {
+        self.0.keys().map(String::as_str)
+    }
+
+    pub(crate) fn tables(&self, key: &str) -> Vec<Fields<'a>> {
+        tables_in(self.0, key)
+    }
+
+    /// 欄が、1件以上の表だけの配列か。 [`Self::tables`] が黙って落とす要素が無いことを見る。
+    pub(crate) fn is_table_array(&self, key: &str) -> bool {
+        self.0
+            .get(key)
+            .and_then(toml::Value::as_array)
+            .is_some_and(|a| !a.is_empty() && a.iter().all(toml::Value::is_table))
     }
 }
 
@@ -177,20 +224,13 @@ impl Record {
     }
 
     /// 入れ子の表の配列（`[[allocations]]` / `[[derived]]` のような entity_arrays）。
-    ///
-    /// 今はまだ試験だけが呼ぶ。 コレクションの由来を区別したい消費者（D07a/D07b）が使う。
-    #[allow(dead_code)]
     pub(crate) fn tables(&self, key: &str) -> Vec<Fields<'_>> {
-        self.fields
-            .get(key)
-            .and_then(toml::Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .filter_map(toml::Value::as_table)
-                    .map(Fields)
-                    .collect()
-            })
-            .unwrap_or_default()
+        tables_in(&self.fields, key)
+    }
+
+    /// 欄が書かれているか。
+    pub(crate) fn has(&self, key: &str) -> bool {
+        self.fields.contains_key(key)
     }
 
     /// 書かれている欄の名前。 知らない欄を見つけるのに引く。

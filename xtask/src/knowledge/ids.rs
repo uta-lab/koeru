@@ -6,6 +6,7 @@
 //! - `PREFIX-AREANUMBER`（`PROFILE-M2`）。 領域と番号のあいだにハイフンが無い
 //! - `PREFIX-OPAQUE`（`DEC-6CQ3NA`）。 目標の形。 分類（領域）を持たず、opaque は
 //!   Crockford Base32 の6文字固定（`DEC-FDA2XB`）。 接頭辞は [`TARGET_PREFIXES`] だけ
+//! - `workload:<slug>`。 規模の記録だけは、人が付けた名前が ID を兼ねる（`DEC-GR0QPN`）
 //!
 //! 目標の形は、接頭辞が [`TARGET_PREFIXES`] にあり、`-` のあとが Crockford Base32 の6文字ちょうどの
 //! ときだけ。 今の形（領域か番号を持つ）はその形に当たらないので、読みは変わらない。 `DEC-123456`
@@ -63,6 +64,17 @@ pub(crate) fn is_crockford(b: u8) -> bool {
     b.is_ascii_digit() || (b.is_ascii_uppercase() && !matches!(b, b'I' | b'L' | b'O' | b'U'))
 }
 
+/// 規模の記録の ID の書き出し。 残りがファイル名（slug）。
+pub(crate) const WORKLOAD_SCHEME: &str = "workload:";
+
+/// slug に使える字だけか。 小文字の英数字とハイフン。
+pub(crate) fn is_slug(slug: &str) -> bool {
+    !slug.is_empty()
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
 /// 例示に使う opaque。 設計文書、発表資料、試験の fixture が、実体を持たない ID として書く。
 ///
 /// ここにあるものは払い出さず（`new-id`）、引用されていても「実体が無い」と言わない。
@@ -93,6 +105,8 @@ pub(crate) fn is_sample_opaque(opaque: &str) -> bool {
 /// 目標の形（`DEC-6CQ3NA`）は領域を持たず、opaque を `number` の場所に持つ。 外へは
 /// [`Id::opaque`] で出し、[`Id::number`] は空にする。 目標の形かどうかは持たず、形から決める
 /// ——持つと `Id` が大きくなり、`NodeKey` を2つ抱える `GraphIssue::Dangling` が膨らむ。
+///
+/// 規模の名前（`workload:<slug>`）は接頭辞が `workload` で、領域も番号も持たない。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Id {
     raw: String,
@@ -123,7 +137,7 @@ impl Id {
         self.area.as_deref()
     }
 
-    /// 先頭 0 を含めた、そのままの番号。 目標の形では空。
+    /// 先頭 0 を含めた、そのままの番号。 目標の形と規模の名前では空。
     pub(crate) fn number(&self) -> &str {
         if self.is_target() { "" } else { &self.number }
     }
@@ -142,6 +156,11 @@ impl Id {
             && TARGET_PREFIXES.contains(&self.prefix.as_str())
             && self.number.len() == OPAQUE_LEN
             && self.number.bytes().all(is_crockford)
+    }
+
+    /// 規模の名前（`workload:<slug>`）か。
+    pub(crate) fn is_workload(&self) -> bool {
+        self.raw.starts_with(WORKLOAD_SCHEME)
     }
 }
 
@@ -182,6 +201,18 @@ impl FromStr for Id {
                 prefix: prefix.to_owned(),
                 area: None,
                 number: token.to_owned(),
+            });
+        }
+
+        if let Some(slug) = s.strip_prefix(WORKLOAD_SCHEME) {
+            if !is_slug(slug) {
+                return Err(reject());
+            }
+            return Ok(Self {
+                raw: s.to_owned(),
+                prefix: WORKLOAD_SCHEME.trim_end_matches(':').to_owned(),
+                area: None,
+                number: String::new(),
             });
         }
 
@@ -367,6 +398,21 @@ mod tests {
             ("DEC", "fixfoo"),
         ] {
             let bad = format!("{prefix}-{rest}");
+            assert!(bad.parse::<Id>().is_err(), "{bad} を通してしまった");
+        }
+    }
+
+    /// 規模の名前は、番号も opaque も持たない。 使えない字の入った名前は拒む。
+    #[test]
+    fn 規模の名前は_id_として読める() {
+        let id: Id = "workload:continuous-8mora-3pitch".parse().expect("名前");
+        assert_eq!(id.to_string(), "workload:continuous-8mora-3pitch");
+        assert_eq!(
+            (id.prefix(), id.area(), id.number()),
+            ("workload", None, "")
+        );
+        assert!(!id.is_target());
+        for bad in ["workload:", "workload:Upper", "workload:a_b", "workload:音"] {
             assert!(bad.parse::<Id>().is_err(), "{bad} を通してしまった");
         }
     }

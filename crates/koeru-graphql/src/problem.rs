@@ -183,6 +183,7 @@ problem_types! {
     ActionRejected {}
     ReferenceNotFound {}
     EngineFailed {}
+    RecoveryRequired {}
 }
 
 /// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
@@ -207,6 +208,7 @@ pub(crate) enum Problem {
     ActionRejected(ActionRejected),
     ReferenceNotFound(ReferenceNotFound),
     EngineFailed(EngineFailed),
+    RecoveryRequired(RecoveryRequired),
 }
 
 /// 同じ操作の識別子で、違う要求が来た。 runtime は値で返すので、失敗の形はここで付ける。

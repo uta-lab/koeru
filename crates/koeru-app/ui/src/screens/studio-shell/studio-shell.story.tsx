@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { StudioShell } from ".";
-import { ProjectGate } from "~/components/project-gate";
+import { ProjectGate, ProjectSession } from "~/components/project-gate";
+import { 開いた回数, 開ける } from "~/components/project-gate/open.mock";
 import { type ProjectView, type Subbank, api } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
 
@@ -48,20 +49,6 @@ const subbank = (
   hasTakes: false,
 });
 
-const OPENED = {
-  next_row_id: "s003",
-  next_row_text: "さ し す せ そ",
-  covered: 10,
-  required: 102,
-  coverage: "InProgress",
-  handoff: "NotExported",
-  singable_songs: 0,
-  songs_in_bank: 4,
-  by_tone: [],
-  remaining_seconds: 600,
-  remaining_rows: 72,
-};
-
 const 棚 = () => {
   mocked(api.listProjects).mockResolvedValue([
     voice(NAGI, "ナギ", 175),
@@ -71,7 +58,7 @@ const 棚 = () => {
 
 const 開く = () => {
   棚();
-  mocked(api.openProject).mockResolvedValue(OPENED);
+  開ける();
   mocked(api.subbanks).mockResolvedValue([
     subbank("sb-1", "Normal", "A3", "CVVC"),
     subbank("sb-2", "Whisper", "A3", "CVVC"),
@@ -87,11 +74,13 @@ const Screen = () => (
 
 const shell = (id: string | undefined, path: string) =>
   withRouter(
-    <StudioShell id={id}>
-      <ProjectGate id={id}>
-        <Screen />
-      </ProjectGate>
-    </StudioShell>,
+    <ProjectSession id={id}>
+      <StudioShell id={id}>
+        <ProjectGate>
+          <Screen />
+        </ProjectGate>
+      </StudioShell>
+    </ProjectSession>,
     path,
   );
 
@@ -115,15 +104,14 @@ export const 音源を開いた: Story = {
     await expect(canvas.getByRole("list", { name: "Whisper" })).toBeVisible();
     await expect(canvas.getByRole("link", { name: "ハルカゼ" })).toBeVisible();
     // 枠が木に出てから、音源を開いたのは1回だけ。
-    await expect(api.openProject).toHaveBeenCalledTimes(1);
+    await expect(開いた回数()).toBe(1);
   },
 };
 
 /**
  * 外枠を畳んで開き直しても、音源を開き直さない。
  *
- * 木の読みが `openProjectQuery` を観測する側だと、木が付き直すたびに取り直しが走り、
- * 収録セッションが始め直しになる（`REQ-RJ3JMN`）。
+ * 開く指示を出すのが木の側だと、木が付き直すたびに指示が飛ぶ（`REQ-RJ3JMN`）。
  */
 export const 畳んで開き直す: Story = {
   beforeEach: 開く,
@@ -134,7 +122,7 @@ export const 畳んで開き直す: Story = {
     await userEvent.click(toggle);
     await userEvent.click(toggle);
     await canvas.findByRole("list", { name: "Normal" });
-    await expect(api.openProject).toHaveBeenCalledTimes(1);
+    await expect(開いた回数()).toBe(1);
   },
 };
 
@@ -184,7 +172,7 @@ export const 新しい音源: Story = {
     const canvas = within(canvasElement);
     const fresh = await canvas.findByRole("link", { name: "新しい音源" });
     await expect(fresh.getAttribute("aria-current")).toBe("page");
-    await expect(api.openProject).not.toHaveBeenCalled();
+    await expect(開いた回数()).toBe(0);
     await expect(api.subbanks).not.toHaveBeenCalled();
   },
 };

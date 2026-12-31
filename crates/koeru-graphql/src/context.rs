@@ -4,9 +4,11 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
+use koeru_failure::Failure;
 use koeru_runtime::audio::AudioService;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
+use uuid::Uuid;
 
 /// いま開いている project を引く口。 実装は運び口の側（`koeru-app`）が持つ。
 ///
@@ -17,10 +19,26 @@ pub trait OpenProjects: Send + Sync + 'static {
     fn current(&self) -> Option<Arc<ProjectRuntime>>;
 }
 
+/// 運び口の側が断った理由。 code と分類は、断った側が持つ。
+pub type Refusal = Box<dyn Failure + Send + Sync>;
+
+/// project を開く口。 実装は運び口の側（`koeru-app`）が持つ。 入れ替えるときに
+/// 音声の資源と背後の仕事を手放すので、runtime だけでは済まない。
+pub trait ProjectLifecycle: Send + Sync + 'static {
+    /// 開いて、その実行時を返す。 開いている project を指したら、そのまま返す
+    /// （貸与は変わらず、収録の区間も続く）。
+    ///
+    /// # Errors
+    ///
+    /// 開けない。 そのとき、前に開いていた project は開いたまま残る。
+    fn open(&self, project: Uuid) -> Result<Arc<ProjectRuntime>, Refusal>;
+}
+
 /// resolver が呼ぶ runtime の入口。 領域が要るものを足すときは、ここに欄を1つ足す。
 pub struct Services {
     pub privacy: Arc<PrivacyStore>,
     pub projects: Arc<dyn OpenProjects>,
+    pub lifecycle: Arc<dyn ProjectLifecycle>,
     pub audio: Arc<AudioService>,
 }
 

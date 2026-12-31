@@ -182,7 +182,7 @@ npm の依存ライセンスも見る。 Rust は `cargo deny check`、npm は
 組み合わせだけで、`src/` で使いはじめた組をそこへ足し忘れても検査は通る。使いはじめたら足す。
 
 story の axe が見るのは明るい面だけ（既定の `theme`）。 暗い面でも走らせるときは、
-`.storybook/preview.tsx` の `theme` の `defaultValue` を一時的に `dark` にし、終わったら戻す。
+`.storybook/preview.tsx` の `initialGlobals` の `theme` を一時的に `dark` にし、終わったら戻す。
 （`PAIRS` という表で網羅を見ていると書いていたが、その表は無かった。）
 
 `vp` の範囲を `ui/` の外へ広げない。 外すと `meta/` の TOML を畳み直して差分を濁らせる。**一度やった。**

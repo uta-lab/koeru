@@ -13,6 +13,7 @@
 | [DEC-06T0NC](DEC-06T0NC.toml) | 画面で色相を持ってよいもの | 押せるものの塗りとフォーカス環を無彩色へ移す。cyan と jade を画面から外す | accepted |
 | [DEC-07PYTX](DEC-07PYTX.toml) | ライセンス | ライセンスを AGPL-3.0-or-later にする | accepted |
 | [DEC-09Y1PE](DEC-09Y1PE.toml) | ファイル名 | 書き出すファイル名は ASCII 固定とし、読み込みは日本語にも対応する | accepted |
+| [DEC-0TX566](DEC-0TX566.toml) | 目標値が想定する規模 | 代表プロジェクトを「連続音、1行8モーラ、拡張セット、3音階」の1つにし、残りの規模は計算で出す | accepted |
 | [DEC-0XVAY6](DEC-0XVAY6.toml) | ガイドのテンポ | ガイドのテンポは音源ごとに 60〜180 BPM・5 刻みの整数で持ち、既定は 120。 変えたら収録セッションを切り、テイクのテンポはそのセッションの記録が持つ | accepted |
 | [DEC-0YHGND](DEC-0YHGND.toml) | アクセシビリティの自動検査 | Storybook の story を検査範囲にし、axe を実ブラウザで当てる。自前の配色検査は廃止する | accepted |
 | [DEC-13QKR2](DEC-13QKR2.toml) | プロジェクトの実体 | プロジェクトを UUID 名のディレクトリにし、人間可読な manifest を平文で添える | accepted |
@@ -78,6 +79,7 @@
 | [DEC-BB77KC](DEC-BB77KC.toml) | 背後の計算の実行域と、結果の受理 | 解析は同じプロセスの作業スレッドで走らせ、計算する口は差し替えられるようにする。結果の公開は JobRuntime の表の下で線形化し、台帳へ書くのは呼び出し側だけにする | accepted |
 | [DEC-BGMMZ0](DEC-BGMMZ0.toml) | 曲の取り込みの原文と冪等 | 取り込んだ曲は原文のバイト列を project の台帳に残し、OperationId で冪等にする | accepted |
 | [DEC-BSXC76](DEC-BSXC76.toml) | 画面が成立する窓の範囲 | 3列に下限を持たせて 1200px で段を切る。マイクの選択は Rust が持つ | accepted |
+| [DEC-CDV0V8](DEC-CDV0V8.toml) | プロジェクトの台帳の置き場所 | プロジェクトの台帳は同梱した SQLite に置き、diesel で読み書きする | accepted |
 | [DEC-CE4M4H](DEC-CE4M4H.toml) | 退避経路の段数 | Julius の実装は M5 へ送る。M3 の退避は segment.rs 1段にする | superseded |
 | [DEC-CYMSR8](DEC-CYMSR8.toml) | F0 推定の同梱 | M2 では Harvest のまま進む。SwiftF0 は実測で差が聞こえてから入れる | accepted |
 | [DEC-D5XY1C](DEC-D5XY1C.toml) | 孤児がどの録音か分かる | 録音を始める前に「この行をこの条件で録る」を台帳に1行残す段を足す。テイクの行は今までどおり WAV を確定してから | accepted |
@@ -173,4 +175,4 @@
 | [DEC-ZKQGJ0](DEC-ZKQGJ0.toml) | 画面の重心と視覚言語 | 中央に「育っていく声」を置く。声から決定的に形を生成し、ロゴも同じ規則から作る | accepted |
 | [DEC-ZQJND7](DEC-ZQJND7.toml) | 下位方式への移行 | 下位方式への書き出しを用意し、声質は検知せず素材の由来を提示する | superseded |
 
-163 件。
+165 件。

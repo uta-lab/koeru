@@ -29,9 +29,10 @@ mod ontology;
 
 pub(crate) use identity::{IdentityError, Locator, LocatorError, TargetId, check_identity};
 pub(crate) use legacy::{
-    Adoption, Allocation, Calculation, Component, Contract, ContractKind, Decision, Evidence,
-    Field, Hypothesis, Judgement, LegacyOrigin, Meaning, Object, Part, Probe, Quantity, Question,
-    ReleaseProfile, Requirement, Role, SCHEMAS, SourceFile, UnclassifiedTarget, Workload,
+    Adoption, Allocation, Calculation, CalculationInput, Component, Contract, ContractKind,
+    Decision, Evidence, Field, Hypothesis, Judgement, LegacyOrigin, Meaning, Object, Part, Probe,
+    Quantity, Question, ReleaseProfile, Requirement, Role, RowSpec, SCHEMAS, SourceFile,
+    UnclassifiedTarget, Workload,
 };
 pub(crate) use lift::{Design, DesignIssue};
 pub(crate) use ontology::{

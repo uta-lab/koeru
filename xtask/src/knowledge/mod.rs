@@ -27,8 +27,6 @@ pub(crate) use refs::{
     keeps_legacy_samples, legacy_abbreviations, scanned_files, squash,
 };
 pub(crate) use renames::Renames;
-// `Fields` と `Provenance` はまだここでは要らない。 `Record::tables` /
-// `Record::provenance` の戻り値としては使えていて、名指しで欲しい消費者
-// （X06 / X07 / D00）が出たときにここへ足す。 X05（`graph`）はどちらも
-// メソッド呼び出しだけで済み、型を名指す必要が無かった。
-pub(crate) use snapshot::{KnowledgeSnapshot, Record};
+// `Provenance` はまだここでは要らない。 `Record::provenance` の戻り値としては使えていて、
+// 名指しで欲しい消費者が出たときにここへ足す。
+pub(crate) use snapshot::{Fields, KnowledgeSnapshot, Record};

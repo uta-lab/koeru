@@ -58,7 +58,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::create_project,
             commands::rename_project,
             commands::voice_state,
-            commands::open_project,
             commands::presamp_notice,
             commands::dismiss_presamp_notice,
             commands::progress,

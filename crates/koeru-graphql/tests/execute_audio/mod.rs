@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use koeru_core::project::{Library, Manifest, Method};
 use koeru_failure::{Class, Outcome};
-use koeru_graphql::{ExecuteRequest, Executor, Operations, Services};
+use koeru_graphql::{ExecuteRequest, Executor, OpenProjects, Operations, Services};
 use koeru_model::leak::LeakCheck;
 use koeru_runtime::audio::{
     AudioEnvironment, AudioError, AudioHost, AudioService, Calibrated, ChannelSource, GainControl,
@@ -19,7 +19,7 @@ use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
-use super::Slot;
+use super::{Opener, Slot};
 
 const ENVIRONMENT: &str = "
 query Environment {
@@ -329,7 +329,12 @@ impl Fixture {
         let executor = Executor::new(
             Services {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
-                projects: slot,
+                projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
+                lifecycle: Arc::new(Opener {
+                    library: root.join("library"),
+                    slot,
+                    refuse: Arc::default(),
+                }),
                 audio: Arc::new(AudioService::new(Arc::clone(&host) as Arc<dyn AudioHost>)),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
