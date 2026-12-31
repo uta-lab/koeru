@@ -12,7 +12,7 @@ use crate::intent::{Settled, expired, settle, unhandled, unread};
 use crate::problem::{
     ActionRejected, CapabilityUnavailable, Details, DeviceUnavailable, EngineFailed,
     InputLeaseEnded, MutationReceipt, OperationIdReused, ProjectLeaseExpired, ReferenceNotFound,
-    ResourceBusy, Unexpected,
+    ResourceBusy, Stated, Unexpected,
 };
 use crate::scalars::{DeviceId, InputLeaseId, OperationId, PlaybackId, ProjectLease, TakeId};
 
@@ -35,6 +35,10 @@ fn kind(e: &HostFailure) -> Option<Kind> {
     // 台帳に無いテイク。 分類は衝突だが、契約では指したものが無いと返す。
     if e.code == "ledger.unknown_take" {
         return Some(Kind::NotFound);
+    }
+    // 合成器の失敗。 分類は直し方（oto を直す、素材を取り戻す）を言うので、code で見分ける。
+    if e.code.starts_with("synth.") {
+        return Some(Kind::Engine);
     }
     Some(match e.class {
         Class::DeviceUnavailable => Kind::Device,
@@ -69,6 +73,22 @@ fn ended(phase: &'static str) -> std::result::Result<InputLeaseEnded, Unexpected
 
 fn millis(duration_ms: i32) -> u64 {
     u64::try_from(duration_ms).unwrap_or(0)
+}
+
+/// 測らずに無音と読むと、届いているストリームを落とす。 consumer の欠陥なので、結果ではなく
+/// 要求の誤りとして断る（`DEC-F4THVT`）。
+fn probe_millis(duration_ms: i32, phase: &'static str) -> std::result::Result<u64, Unexpected> {
+    u64::try_from(duration_ms)
+        .ok()
+        .filter(|ms| *ms > 0)
+        .ok_or_else(|| {
+            let e = Stated {
+                code: "audio.invalid_duration",
+                class: Class::InvalidInput,
+                message: "測る長さが正でない",
+            };
+            Unexpected::of(&e, Outcome::NotStarted, phase)
+        })
 }
 
 /// 台帳の識別子として読めない値は、どのテイクも指さない番号にする。
@@ -530,13 +550,13 @@ struct PlaybackAlreadyEnded {
 
 fn arm_refusal(k: Kind) -> Option<fn(Details) -> ArmInputOutcome> {
     Some(match k {
-        Kind::Device => |d| ArmInputOutcome::DeviceUnavailable(DeviceUnavailable::new(d, None)),
         // 収録の途中は選び直せない。 union では混んでいると返す。
         Kind::Busy | Kind::Rejected => |d| ArmInputOutcome::ResourceBusy(ResourceBusy::new(d)),
         Kind::Unsupported => {
             |d| ArmInputOutcome::CapabilityUnavailable(CapabilityUnavailable::new(d))
         }
-        Kind::ProjectLeaseExpired | Kind::NotFound | Kind::Engine => return None,
+        // `Device` は選んだデバイスを添えるので、呼ぶ側が写す。
+        Kind::Device | Kind::ProjectLeaseExpired | Kind::NotFound | Kind::Engine => return None,
     })
 }
 
@@ -554,7 +574,7 @@ impl AudioMutation {
             input.operation_id,
             PHASE,
             port::ArmRequest {
-                device: input.device.0,
+                device: input.device.0.clone(),
             },
             |lease, r| services.audio.arm(lease, r),
         )?;
@@ -567,6 +587,11 @@ impl AudioMutation {
             ),
             Settled::Reused(p, receipt) => (receipt, ArmInputOutcome::OperationIdReused(p)),
             Settled::Expired(p, receipt) => (receipt, ArmInputOutcome::ProjectLeaseExpired(p)),
+            Settled::Failed(e, receipt) if kind(&e) == Some(Kind::Device) => {
+                let details = Details::expected(&e, e.outcome, PHASE)?;
+                let p = DeviceUnavailable::new(details, Some(input.device));
+                (receipt, ArmInputOutcome::DeviceUnavailable(p))
+            }
             Settled::Failed(e, receipt) => (receipt, refused(&e, PHASE, arm_refusal)?),
         };
         Ok(ArmInputPayload { receipt, outcome })
@@ -579,9 +604,8 @@ impl AudioMutation {
     ) -> Result<ProbeInputPayload> {
         const PHASE: &str = "audio.probe";
         let audio = &ctx.data::<Services>()?.audio;
-        let probed = on_input(&input.input, |id| {
-            audio.probe(id, millis(input.duration_ms))
-        });
+        let duration_ms = probe_millis(input.duration_ms, PHASE)?;
+        let probed = on_input(&input.input, |id| audio.probe(id, duration_ms));
         let outcome = match probed {
             Ok(Ok(p)) => ProbeInputOutcome::InputProbed(InputProbed {
                 peak: f64::from(p.peak),

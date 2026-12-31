@@ -183,6 +183,10 @@ fn 音声の操作の断りは_旧コマンドと同じ_code_になる() {
     .expect("運び口が応答を返すこと");
     let payload = &armed["data"]["armInput"];
     assert_eq!(payload["receipt"]["commit"], "NOT_COMMITTED", "{armed}");
+    assert_eq!(
+        payload["outcome"]["__typename"], "DeviceUnavailable",
+        "{armed}"
+    );
     assert_eq!(payload["outcome"]["code"], arm_code, "{armed}");
     let _ = std::fs::remove_dir_all(&root);
 }

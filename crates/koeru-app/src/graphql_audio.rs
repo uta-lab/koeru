@@ -301,14 +301,14 @@ impl<R: Runtime> AudioHost for Audio<R> {
 
     fn stop_playback(&self, playback: PlaybackId) -> Result<bool, HostFailure> {
         self.locked(|studio| {
-            if studio
-                .clip()
-                .is_some_and(|c| c.id == playback && c.is_playing())
-            {
-                studio.stop_preview();
-                return Ok(true);
-            }
-            Ok(false)
+            let Some(clip) = studio.clip().filter(|c| c.id == playback) else {
+                return Ok(false);
+            };
+            // 鳴り終わりは時刻で数えるので、終わったと言うときも出力の遅れのぶん音が残りうる。
+            // 答えがどちらでも止める。
+            let playing = clip.is_playing();
+            studio.stop_preview();
+            Ok(playing)
         })
     }
 }

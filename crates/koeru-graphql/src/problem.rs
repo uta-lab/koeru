@@ -188,8 +188,8 @@ problem_types! {
     ActionRejected {}
     ReferenceNotFound {}
     ResourceBusy {}
-    CapabilityUnavailable {}
     RecoveryRequired {}
+    CapabilityUnavailable {}
     SubbankConflict { existing: SubbankId }
     InputLeaseEnded {}
     DeviceUnavailable { device: Option<DeviceId> }
@@ -216,8 +216,8 @@ pub(crate) enum Problem {
     ActionRejected(ActionRejected),
     ReferenceNotFound(ReferenceNotFound),
     ResourceBusy(ResourceBusy),
-    CapabilityUnavailable(CapabilityUnavailable),
     RecoveryRequired(RecoveryRequired),
+    CapabilityUnavailable(CapabilityUnavailable),
     SubbankConflict(SubbankConflict),
     InputLeaseEnded(InputLeaseEnded),
     DeviceUnavailable(DeviceUnavailable),

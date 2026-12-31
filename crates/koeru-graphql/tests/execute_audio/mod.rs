@@ -39,6 +39,7 @@ mutation Arm($lease: ProjectLease!, $id: OperationId!, $device: DeviceId!) {
       __typename
       ... on InputArmed { input { id device processing gainControl channels { mixed channel mayMix } } }
       ... on Problem { code class commit }
+      ... on DeviceUnavailable { device }
     }
   }
 }";
@@ -55,8 +56,8 @@ mutation PlayTake($lease: ProjectLease!, $take: TakeId!) {
 }";
 
 const PROBE: &str = "
-mutation Probe($input: InputLeaseId!) {
-  probeInput(input: { input: $input, durationMs: 1 }) {
+mutation Probe($input: InputLeaseId!, $ms: Int = 1) {
+  probeInput(input: { input: $input, durationMs: $ms }) {
     outcome { __typename ... on InputProbed { peak alive } ... on Problem { code } }
   }
 }";
@@ -287,7 +288,10 @@ impl AudioHost for Fake {
         _: InputLeaseId,
         _: i32,
     ) -> Result<InputAnswer<Started>, HostFailure> {
-        self.start().map(Ok)
+        match self.on_input(())? {
+            Ok(()) => self.start().map(Ok),
+            Err(ended) => Ok(Err(ended)),
+        }
     }
 
     fn play_take(&self, _: ProjectLease, take: i32) -> Result<Started, HostFailure> {
@@ -490,7 +494,7 @@ fn 開いたあとの失敗は確定したと言い_送り直しでは開き直�
         first["outcome"],
         json!({
             "__typename": "DeviceUnavailable", "code": "app.late",
-            "class": "DEVICE_UNAVAILABLE", "commit": "COMMITTED",
+            "class": "DEVICE_UNAVAILABLE", "commit": "COMMITTED", "device": "mic",
         })
     );
     let again = f.arm(&id, "mic");
@@ -544,6 +548,45 @@ fn 読めない入力の貸与は_終わったものとして返す() {
     assert_eq!(
         probe("読めない".to_owned())["outcome"],
         json!({ "__typename": "InputLeaseEnded", "code": "audio.input_lease_ended" })
+    );
+}
+
+/// 0 ミリ秒で測ると必ず無音と読み、届いているストリームを落とす。
+#[test]
+fn 正でない長さの入力の確認は_測らずに断る() {
+    let f = Fixture::new("duration");
+    for ms in [0, -1] {
+        let response = f.run("probe", json!({ "input": input(), "ms": ms }));
+        let error = &response["errors"][0]["extensions"];
+        assert_eq!(error["code"], "audio.invalid_duration", "{response}");
+    }
+}
+
+#[test]
+fn 音高を鳴らせない理由は_入力の終わりと断りに分かれる() {
+    let f = Fixture::new("pitch");
+    let play = || {
+        f.data("pitch", "playGuidePitch", json!({ "input": input() }))["outcome"]["__typename"]
+            .clone()
+    };
+    f.host
+        .refuse_next(host_failure("recording.guide_leaks", Class::Rejected));
+    assert_eq!(play(), "ActionRejected");
+    *f.host.ended.lock().expect("毒されていない") = true;
+    assert_eq!(play(), "InputLeaseEnded");
+}
+
+/// 切り出しが素材に収まらないのは oto を直せば済む。 想定外の失敗として出すと直し方が消える。
+#[test]
+fn 合成器の失敗は_分類によらず_合成の失敗として返す() {
+    let f = Fixture::new("synth");
+    f.host.refuse_next(host_failure(
+        "synth.region_out_of_range",
+        Class::InvalidInput,
+    ));
+    assert_eq!(
+        f.data("audition", "auditionTake", json!({ "lease": f.lease }))["outcome"],
+        json!({ "__typename": "EngineFailed", "code": "synth.region_out_of_range" })
     );
 }
 
