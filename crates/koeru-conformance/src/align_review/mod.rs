@@ -47,7 +47,6 @@
 //! （製品では `Studio`、ここでは `Fixture::save_mode`）。 `Studio` が書き間違えても、
 //! ここでは落ちない。
 
-pub mod exclusions;
 mod spec;
 
 use std::collections::HashMap;
@@ -76,7 +75,7 @@ pub const CONFORMANCE: Conformance = Conformance {
     spec_path: "meta/specs/requirements/align-review.fsl",
     excluded_path: "crates/koeru-conformance/src/align_review/excluded.txt",
     depth: 4,
-    exclusions: exclusions::EXCLUSIONS,
+    exclusions: &[],
     procedures: &[],
     serve,
 };
@@ -306,7 +305,8 @@ fn answer(result: std::result::Result<(), ReviewError>) -> Result<Outcome> {
             | ReviewError::NotIndividualMode
             | ReviewError::BudgetNotExceeded
             | ReviewError::ReviewPending
-            | ReviewError::NotPinned,
+            | ReviewError::NotPinned
+            | ReviewError::Pinned,
         ) => Ok(REFUSED),
     }
 }
