@@ -108,7 +108,7 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
       data: { items: allRows },
     },
     { data: songs },
-    { data: subbanks },
+    { data: subbanks, isFetching: readingSubbanks },
     { data: devices },
     { data: chosen },
     {
@@ -125,6 +125,13 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
       guideQuery(lease),
     ],
   });
+
+  const box = subbank === null ? undefined : subbanks.find((s) => s.id === subbank);
+  // 消した枠を指していると一覧が空になるだけで、理由が分からない。 枠を足した直後は
+  // 前の一覧が先に出るので、読み終えてから決める。
+  if (subbank !== null && box === undefined && !readingSubbanks) {
+    throw new Error("指した枠がこの版に無い");
+  }
 
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
@@ -151,12 +158,11 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
   };
 
   /**
-   * 確定したら、進み具合を書いてから台帳を無効化する。 無効化だけだと、
+   * 確定したら、進み具合を先に書く。 `useRecorder` の無効化だけだと、
    * 取り直しが返るまで数が一拍遅れて動く。
    */
   const onSettled = ({ progress: p }: { progress: RecordingProgress }) => {
     queryClient.setQueryData(progressQuery(lease, subbank).queryKey, p);
-    void queryClient.invalidateQueries({ queryKey: ledgerKey });
   };
 
   const recorder = useRecorder({
@@ -288,7 +294,6 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
     else recorder.retake(center.id);
   };
 
-  const box = subbank === null ? undefined : subbanks.find((s) => s.id === subbank);
   const coverage =
     box === undefined
       ? { done: progress.covered, total: progress.required }

@@ -98,7 +98,6 @@ export const TakeWaveform = ({
    * 描くのは effect の中だけ。 読みを問い合わせに載せない——幅を canvas の実測から
    * 決めるので、鍵を描画前に作れない。
    *
-   *
    * 関数を切り出して依存に載せない。 `useCallback` を外すと毎描画で
    * 別物になり、`react/exhaustive-deps` が「毎回走る」と正しく指摘する。
    * **`useCallback` で包み直すより、依存を素の値にするほうが読める。**

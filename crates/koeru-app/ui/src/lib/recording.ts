@@ -11,8 +11,8 @@ import type {
   SetGuideTempoMutationVariables,
   TypedDocumentString,
 } from "~/gql/graphql";
-import { execute, graphqlQuery } from "~/lib/graphql/client";
-import type { ProjectLease, Revision, SubbankId, TakeId } from "~/lib/graphql/scalars";
+import { execute, graphqlQuery, newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectLease, Revision, SubbankId, TakeId } from "~/lib/graphql/scalars";
 
 /** 開いている音源。 貸与が切れていれば、その理由を投げる。 */
 const opened = <T extends { __typename: string }>(project: T) => {
@@ -404,16 +404,27 @@ const AdoptTakeDocument = graphql(`
  *
  * 版は送る直前に読み直し、読んだ一覧は画面にも出す。 マイクを開くだけでも収録セッションが
  * 始まって版が進むので、画面を開いたときの版を送ると、行もテイクも変わっていないのに断られる。
+ *
+ * それでも衝突したら、1回だけ読み直して送り直す。 読みはテイクの確定を待たないが、採用は
+ * 待つので、確定の途中に押すと、待つあいだに版が進む。 中身の違う指示になるので、
+ * 2回目は別の `operationId` で送る。
  */
 export const adoptTake = async (
   queryClient: QueryClient,
   variables: Omit<AdoptTakeMutationVariables, "baseRevision">,
 ): Promise<void> => {
-  const rows = await readRows(variables.lease);
-  queryClient.setQueryData(rowsQuery(variables.lease).queryKey, rows);
-  const baseRevision = rows.revision;
-  const { adoptTake: payload } = await execute(AdoptTakeDocument, { ...variables, baseRevision });
-  const { outcome } = payload;
+  const send = async (operationId: OperationId) => {
+    const rows = await readRows(variables.lease);
+    queryClient.setQueryData(rowsQuery(variables.lease).queryKey, rows);
+    const { adoptTake: payload } = await execute(AdoptTakeDocument, {
+      ...variables,
+      operationId,
+      baseRevision: rows.revision,
+    });
+    return payload.outcome;
+  };
+  let outcome = await send(variables.operationId);
+  if (outcome.__typename === "RevisionConflict") outcome = await send(newOperationId());
   if (outcome.__typename !== "TakeAdopted") throw new Error(outcome.message);
 };
 

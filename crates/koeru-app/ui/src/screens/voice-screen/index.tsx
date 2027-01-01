@@ -206,14 +206,13 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
    *
    * 進み具合は確定が返した値をそのまま書く。 無効化だけにすると、
    * 取り直しが返るまで数字が一拍遅れて動く——連続収録では数秒ごとに起きる。
-   * 書いたうえで台帳全体を無効化し、環と一覧を取り直させる。
+   * 環と一覧は、このあと `useRecorder` が台帳全体を無効化して取り直させる。
    *
    * カバレッジでは代用できない。 採用テイクを切り替えても録り直しても、
    * カバレッジは変わらない（`REQ-XZ0PTZ`）。
    */
   const onSettled = ({ progress: p }: { progress: RecordingProgress }) => {
     queryClient.setQueryData(progressQuery(lease).queryKey, p);
-    void queryClient.invalidateQueries({ queryKey: ledgerKey });
     setGrown((n) => n + 1);
   };
 

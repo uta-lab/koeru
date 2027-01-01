@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ProjectLease, SubbankId } from "~/lib/graphql/scalars";
 import { api, type TakeView } from "~/lib/ipc";
+import { ledgerKey } from "~/lib/queries";
 import { type RecordingProgress, readProgress } from "~/lib/recording";
 
 /** テイクが1つ確定したときに呼び側へ渡すもの。 */
@@ -23,7 +25,7 @@ type RecorderOptions = {
    * （`EVID-M9YWQK` で実測）。呼び側が `useSuspenseQueries` で束ねて渡す。
    */
   advanceMs: number;
-  /** テイクが確定した。台帳が変わっているので、一覧は作り直す。 */
+  /** テイクが確定した。 台帳の読みは、このあとフックが無効にする。 */
   onSettled: (s: Settled) => void;
   /** 本人へ出す1行。画面の読み上げ領域へそのまま渡る。 */
   onStatus: (message: string) => void;
@@ -112,6 +114,7 @@ export const useRecorder = ({
   leadInMs,
   beatMs,
 }: RecorderOptions) => {
+  const queryClient = useQueryClient();
   const [take, setTake] = useState<TakeView | null>(null);
   /** 助走の残りの拍。 数えていなければ `null`。 */
   const [count, setCount] = useState<number | null>(null);
@@ -271,8 +274,10 @@ export const useRecorder = ({
       // 失敗しても必ず下ろす。下ろさないと、止めるボタンが戻らない。
       setSettling(false);
       settlingRef.current = false;
+      // 確定や、そのあとの読みが失敗しても、台帳はもう変わっていることがある。
+      void queryClient.invalidateQueries({ queryKey: ledgerKey });
     }
-  }, [lease, onSettled, onStatus, subbank]);
+  }, [lease, onSettled, onStatus, queryClient, subbank]);
 
   /**
    * 単発の収録（`REQ-F5HF3B`）。本人が止めるまで録る。

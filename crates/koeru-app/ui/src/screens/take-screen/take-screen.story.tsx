@@ -108,6 +108,7 @@ export const 採用を切り替える: Story = {
     );
     await expect(on(AdoptTakeDocument).sent()).toMatchObject([
       { lease: leaseOf(ID), row: "s002", baseRevision: "7" },
+      { lease: leaseOf(ID), row: "s002", baseRevision: "7" },
     ]);
   },
 };

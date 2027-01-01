@@ -11,6 +11,7 @@ import {
   AdoptTakeDocument,
   ChooseRecordingOrderDocument,
   RecordingProgressDocument,
+  RecordingRowsDocument,
   RenameTakeDocument,
   SetGuideTempoDocument,
 } from "~/gql/graphql";
@@ -330,6 +331,82 @@ export const 採用を戻す: Story = {
       ]),
     );
     await expect(c.queryByRole("alert")).toBeNull();
+  },
+};
+
+const 版が動いた = {
+  adoptTake: {
+    outcome: { __typename: "RevisionConflict" as const, message: "ほかの操作で変わりました。" },
+  },
+};
+
+/**
+ * 別の画面の確定を待つあいだに版が進んだ。 読み直した版と新しい識別子で、1回だけ送り直す。
+ */
+export const 採用が確定と重なる: Story = {
+  render: () => framed("&row=n1"),
+  beforeEach: () => {
+    on(AdoptTakeDocument).respond(({ baseRevision }) => {
+      if (baseRevision === "8") return { adoptTake: { outcome: { __typename: "TakeAdopted" } } };
+      行を答える(rows, "8" as Revision);
+      return 版が動いた;
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("radio", { name: "テイク 1" }));
+    await waitFor(() => expect(on(AdoptTakeDocument).sent()).toHaveLength(2));
+    const [one, two] = on(AdoptTakeDocument).sent();
+    await expect(one).toMatchObject({ row: "n1", take: "11", baseRevision: "1" });
+    await expect(two).toMatchObject({ row: "n1", take: "11", baseRevision: "8" });
+    await expect(two?.operationId).not.toBe(one?.operationId);
+    await waitFor(() => expect(c.getByRole("radio", { name: "テイク 1" })).toBeEnabled());
+    await expect(c.queryByRole("alert")).toBeNull();
+  },
+};
+
+/** 送り直しても衝突したら、そこで止めて理由を出す。 */
+export const 採用が続けて衝突する: Story = {
+  render: () => framed("&row=n1"),
+  beforeEach: () => on(AdoptTakeDocument).respond(() => 版が動いた),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("radio", { name: "テイク 1" }));
+    await expect(await c.findByRole("alert")).toHaveTextContent("ほかの操作で変わりました。");
+    await expect(on(AdoptTakeDocument).sent()).toHaveLength(2);
+  },
+};
+
+/** 消した枠を指している。 空の一覧にせず、理由を出す。 */
+export const 枠が無い: Story = {
+  render: () => framed("&subbank=99"),
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
+      "指した枠がこの版に無い",
+    );
+  },
+};
+
+/** 確定のあとの読みが失敗しても、テイクは台帳にある。 一覧は読み直す。 */
+export const 確定のあとの読みが失敗する: Story = {
+  beforeEach: () => {
+    入力({
+      devices: [{ id: "mic-1", name: "内蔵マイク" }],
+      chosen: "mic-1",
+      open: true,
+      recording: true,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const stop = await c.findByRole("button", { name: "止める" });
+    const read = on(RecordingRowsDocument).sent().length;
+    on(RecordingProgressDocument).respond(() => ({
+      project: { __typename: "ProjectLeaseExpired", message: "音源を開き直してください。" },
+    }));
+    await userEvent.click(stop);
+    await expect(await c.findByRole("alert")).toHaveTextContent("音源を開き直してください。");
+    await waitFor(() => expect(on(RecordingRowsDocument).sent().length).toBeGreaterThan(read));
   },
 };
 
