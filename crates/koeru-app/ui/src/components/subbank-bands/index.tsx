@@ -6,7 +6,7 @@ import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ArrowIcon, LaneKeyboard } from "~/components/lane-keyboard";
 import { type ToneSpan, canShift, shiftView, snapSpan } from "~/components/lane-keyboard/geometry";
 import { Segment } from "~/components/segment";
-import type { RecordingMethod } from "~/lib/ipc";
+import type { RecordingMethod } from "~/gql/graphql";
 import { isBlackKey, toneName } from "~/lib/tones";
 
 /** 帯に並べる枠1つ。 */

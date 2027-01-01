@@ -4,7 +4,7 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 import { RecordScreen } from ".";
 import { AppShell } from "~/components/app-shell";
 import { NAGI, 棚_三つ } from "~/components/app-shell/fixtures";
-import { ProjectSession } from "~/components/project-gate";
+import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
 import { boardPitch, boardWave } from "~/components/record-timeline/fixture";
 import {
@@ -17,7 +17,7 @@ import {
 import { on } from "~/lib/graphql/bridge.mock";
 import type { Revision } from "~/lib/graphql/scalars";
 import { api } from "~/lib/ipc";
-import type { SongView, Subbank, TakeView } from "~/lib/ipc";
+import type { SongView, TakeView } from "~/lib/ipc";
 import {
   ガイドを答える,
   テイク,
@@ -29,6 +29,7 @@ import {
   音高を答える,
 } from "~/lib/recording.mock";
 import { withRouter } from "~/lib/story-router";
+import { type MockSubbank, 枠を返す } from "~/lib/subbanks.mock";
 
 const NORMAL = "1";
 const WHISPER = "2";
@@ -44,14 +45,12 @@ const rows = [
   行("w2", "な に ぬ ね の", { subbank: WHISPER }),
 ];
 
-const subbank = (id: string, voiceColor: string, done: number, total: number): Subbank => ({
+const subbank = (id: string, voiceColor: string, done: number, total: number): MockSubbank => ({
   id,
   voiceColor,
   method: "CVVC",
-  preset: null,
   tone: { midi: 57, name: "A3" },
-  toneRange: { low: { midi: 50, name: "D3" }, high: { midi: 62, name: "D4" }, edited: false },
-  progress: { recordedRows: done, rows: total, remainingSeconds: 60 },
+  progress: { recordedRows: done, rows: total },
   hasTakes: done > 0,
 });
 
@@ -130,7 +129,9 @@ const framed = (search: string) => (
             { id: WHISPER, voiceColor: "Whisper", tone: "A3", method: "CVVC" },
           ]}
         >
-          <RecordScreen />
+          <ProjectGate>
+            <RecordScreen />
+          </ProjectGate>
         </AppShell>
       </ProjectSession>,
       `/record?id=${NAGI}${search}`,
@@ -151,10 +152,7 @@ const meta = {
     波形を答える();
     音高を答える(pitch);
     mocked(api.songStatus).mockResolvedValue(songs);
-    mocked(api.subbanks).mockResolvedValue([
-      subbank(NORMAL, "Normal", 1, 3),
-      subbank(WHISPER, "Whisper", 0, 2),
-    ]);
+    枠を返す(() => [subbank(NORMAL, "Normal", 1, 3), subbank(WHISPER, "Whisper", 0, 2)]);
     mocked(api.listDevices).mockResolvedValue([{ id: "mic-1", name: "内蔵マイク" }]);
     mocked(api.chosenDevice).mockResolvedValue({ id: "mic-1", armed: true, recording: false });
     mocked(api.streamEnvelope).mockResolvedValue(1);
@@ -499,7 +497,7 @@ export const ボード: Story = {
     波形を答える(boardPoints);
     音高を答える(boardPitch(8));
     mocked(api.songStatus).mockResolvedValue(BOARD_SONGS);
-    mocked(api.subbanks).mockResolvedValue([subbank(NORMAL, "Normal", 93, 131)]);
+    枠を返す(() => [subbank(NORMAL, "Normal", 93, 131)]);
     mocked(api.listDevices).mockResolvedValue([{ id: "usb", name: "USB Audio CODEC" }]);
     mocked(api.chosenDevice).mockResolvedValue({ id: "usb", armed: true, recording: false });
     mocked(api.songPlan).mockResolvedValue({

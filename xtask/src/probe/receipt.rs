@@ -219,7 +219,7 @@ fn cargo_metadata(root: &Path) -> Result<serde_json::Value, String> {
 }
 
 /// 試験を持ちうる target（`cargo metadata` から）。 (package, target) の組。
-fn cargo_targets(root: &Path) -> Result<BTreeSet<(String, String)>, String> {
+pub(super) fn cargo_targets(root: &Path) -> Result<BTreeSet<(String, String)>, String> {
     let meta = cargo_metadata(root)?;
     let mut set = BTreeSet::new();
     for pkg in meta["packages"].as_array().into_iter().flatten() {

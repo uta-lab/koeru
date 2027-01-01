@@ -160,6 +160,37 @@ impl ProbeDefinition {
         .collect()
     }
 
+    /// `old` より弱くなった契約の欄と、その中身。 通る条件が緩むものだけを挙げる。
+    pub(crate) fn weakened_from(&self, old: &Self) -> Vec<(&'static str, String)> {
+        let mut out = Vec::new();
+        if self.min_cases < old.min_cases {
+            out.push((
+                "min_cases",
+                format!("が {} から {} に減った", old.min_cases, self.min_cases),
+            ));
+        }
+        if self.manual > old.manual {
+            out.push((
+                "manual",
+                format!("が {} から {} に増えた", old.manual, self.manual),
+            ));
+        }
+        for (field, was, now) in [
+            ("platforms", &old.platforms, &self.platforms),
+            ("backends", &old.backends, &self.backends),
+        ] {
+            let lost: Vec<&str> = was
+                .iter()
+                .filter(|v| !now.contains(v))
+                .map(String::as_str)
+                .collect();
+            if !lost.is_empty() {
+                out.push((field, format!("から {} が消えた", lost.join("・"))));
+            }
+        }
+        out
+    }
+
     /// この環境で件数を求めるか。
     pub(crate) fn applies(&self, ctx: &ExecutionContext) -> bool {
         self.platforms.iter().any(|p| p == ctx.platform)

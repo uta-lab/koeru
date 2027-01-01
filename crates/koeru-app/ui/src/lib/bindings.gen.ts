@@ -41,20 +41,6 @@ export const commands = {
 	 * 既存のテイクを消さない。 世代を1つ足して積み、採用を新しい方へ切り替える。
 	 */
 	startRetake: (rowId: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("start_retake", { rowId }, options)),
-	/** 枠を並びの順で（`RecordingFacet.subbanks`）。 並びが録る順の既定（`REQ-TWR4K4`）。 */
-	subbanks: (options?: InvokeOptions) => typedError<Subbank[], AppError>(__TAURI_INVOKE("subbanks", undefined, options)),
-	/** 声色ごとに枠を束ねたもの（`RecordingFacet.voiceColors`）。 */
-	voiceColors: (options?: InvokeOptions) => typedError<VoiceColor[], AppError>(__TAURI_INVOKE("voice_colors", undefined, options)),
-	/** 枠を足す（`Mutation.addSubbank`、`REQ-TWR4K4`）。 足した枠は未収録から始まる。 */
-	addSubbank: (input: AddSubbankInput, options?: InvokeOptions) => typedError<AddSubbankPayload, AppError>(__TAURI_INVOKE("add_subbank", { input }, options)),
-	/** 枠の声色・収録音階・方式を付け替える（`Mutation.reviseSubbank`、`REQ-8HS7D5`）。 */
-	reviseSubbank: (input: ReviseSubbankInput, options?: InvokeOptions) => typedError<ReviseSubbankPayload, AppError>(__TAURI_INVOKE("revise_subbank", { input }, options)),
-	/** 枠を並べ替える（`Mutation.reorderSubbanks`）。 並びが録る順の既定になる（`REQ-TWR4K4`）。 */
-	reorderSubbanks: (input: ReorderSubbanksInput, options?: InvokeOptions) => typedError<ReorderSubbanksPayload, AppError>(__TAURI_INVOKE("reorder_subbanks", { input }, options)),
-	/** 枠の担当音域を直す（`Mutation.setSubbankToneRange`、`REQ-9TS7B7`）。 */
-	setSubbankToneRange: (input: SetSubbankToneRangeInput, options?: InvokeOptions) => typedError<SetSubbankToneRangePayload, AppError>(__TAURI_INVOKE("set_subbank_tone_range", { input }, options)),
-	/** 枠を消す（`Mutation.removeSubbank`、`REQ-H6WX9Q`）。 その枠のテイクも消える。 */
-	removeSubbank: (input: RemoveSubbankInput, options?: InvokeOptions) => typedError<RemoveSubbankPayload, AppError>(__TAURI_INVOKE("remove_subbank", { input }, options)),
 	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
 	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
 	/**
@@ -362,36 +348,6 @@ export const tauriEvents = {
 };
 
 /* Types */
-export type AddSubbankInput = {
-	/**  省くと声色なし。 */
-	voiceColor: string | null,
-	/**  `Catalog.methodPresets` の `id`。 方式はプリセットが決める。 */
-	preset: string,
-	/**  収録音階（MIDI）。 */
-	tone: number,
-	/**  この枠の後ろに置く。 省くと末尾。 */
-	after: string | null,
-};
-
-/**  `AddSubbankOutcome` の union。 枝の名前は `__typename` に載る。 */
-export type AddSubbankOutcome = { __typename: "SubbankAdded"; subbank: Subbank } | {
-	__typename: "SubbankConflict",
-} & SubbankConflict | {
-	__typename: "ReferenceNotFound",
-} & Problem | {
-	__typename: "InvalidRequest",
-} & InvalidRequest | {
-	__typename: "StorageProblem",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-export type AddSubbankPayload = {
-	outcome: AddSubbankOutcome,
-};
-
 /**  画面へ返す失敗。 */
 export type AppError = {
 	code: string,
@@ -970,61 +926,6 @@ export type RemoveDistributionPayload = {
 	outcome: RemoveDistributionOutcome,
 };
 
-/**  画面は消えるテイクの数を示して確認を取り、その数を `acknowledgedTakes` に入れる。 */
-export type RemoveSubbankInput = {
-	subbank: string,
-	/**  本人に示した、消えるテイクの数。 */
-	acknowledgedTakes: number,
-};
-
-/**
- *  `RemoveSubbankOutcome` の union。 録っている途中の枠と、復旧候補が残っている枠は
- *  消せない（`ActionRejected`）。
- */
-export type RemoveSubbankOutcome = {
-	__typename: "SubbankRemoved",
-} & SubbankRemoved | {
-	__typename: "RevisionConflict",
-} & RevisionConflict | {
-	__typename: "ActionRejected",
-} & Problem | {
-	__typename: "ResourceBusy",
-} & Problem | {
-	__typename: "ReferenceNotFound",
-} & Problem | {
-	__typename: "StorageProblem",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-export type RemoveSubbankPayload = {
-	outcome: RemoveSubbankOutcome,
-};
-
-export type ReorderSubbanksInput = {
-	/**  すべての枠を、新しい並びで。 欠けや重複は `InvalidRequest`。 */
-	order: string[],
-};
-
-/**  `ReorderSubbanksOutcome` の union。 */
-export type ReorderSubbanksOutcome = { __typename: "SubbanksReordered"; subbanks: Subbank[] } | {
-	__typename: "RevisionConflict",
-} & RevisionConflict | {
-	__typename: "InvalidRequest",
-} & InvalidRequest | {
-	__typename: "StorageProblem",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-export type ReorderSubbanksPayload = {
-	outcome: ReorderSubbanksOutcome,
-};
-
 /**  確認キューの1件（`REQ-2MGP75`）。 */
 export type ReviewItemView = {
 	/**
@@ -1123,40 +1024,6 @@ export type ReviseDistributionPayload = {
 	outcome: ReviseDistributionOutcome,
 };
 
-/**  省いた欄は変えない。 声色を声色なしへ戻すときは `clearVoiceColor` を使う。 */
-export type ReviseSubbankInput = {
-	subbank: string,
-	voiceColor: string | null,
-	clearVoiceColor: boolean | null,
-	/**  収録音階（MIDI）。 付け替えても音声は変えない（`REQ-8HS7D5`）。 */
-	tone: number | null,
-	/**  録ってある枠では断る（`REQ-8HS7D5`）。 */
-	preset: string | null,
-};
-
-/**  `ReviseSubbankOutcome` の union。 */
-export type ReviseSubbankOutcome = { __typename: "SubbankRevised"; subbank: Subbank } | {
-	__typename: "SubbankConflict",
-} & SubbankConflict | {
-	__typename: "RevisionConflict",
-} & RevisionConflict | {
-	__typename: "ActionRejected",
-} & Problem | {
-	__typename: "ReferenceNotFound",
-} & Problem | {
-	__typename: "InvalidRequest",
-} & InvalidRequest | {
-	__typename: "StorageProblem",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-export type ReviseSubbankPayload = {
-	outcome: ReviseSubbankOutcome,
-};
-
 /**
  *  読んだ版が古い（`RevisionConflict`）。
  * 
@@ -1181,35 +1048,6 @@ export type RevisionConflict = {
 export type RingView = {
 	covered: number,
 	total: number,
-};
-
-export type SetSubbankToneRangeInput = {
-	subbank: string,
-	/**  省くと既定（floor 割り当て）へ戻す。 */
-	range: ToneRangeInput | null,
-};
-
-/**  `SetSubbankToneRangeOutcome` の union。 */
-export type SetSubbankToneRangeOutcome = 
-/**  直した枠と、既定が動いた同じ声色の枠。 */
-{ __typename: "SubbankToneRangeSet"; subbanks: Subbank[] } | {
-	__typename: "RevisionConflict",
-} & RevisionConflict | {
-	__typename: "ActionRejected",
-} & Problem | {
-	__typename: "ReferenceNotFound",
-} & Problem | {
-	__typename: "InvalidRequest",
-} & InvalidRequest | {
-	__typename: "StorageProblem",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-export type SetSubbankToneRangePayload = {
-	outcome: SetSubbankToneRangeOutcome,
 };
 
 /**  取り込む前の1曲（`REQ-HY9FJS`）。まだ台帳に無い。 */
@@ -1319,27 +1157,12 @@ export type Subbank = {
 	hasTakes: boolean,
 };
 
-/**  同じ声色・方式・収録音階の枠が、もうある（`SubbankConflict`）。 */
-export type SubbankConflict = {
-	code: string,
-	class: FailureClass,
-	commit: FailureOutcome,
-	actions: FailureAction[],
-	message: string,
-	existing: string,
-};
-
 export type SubbankProgress = {
 	/**  採用テイクのある行。 */
 	recordedRows: number,
 	rows: number,
 	/**  固定の見積もり（`DEC-7GMPAZ`）。 */
 	remainingSeconds: number,
-};
-
-export type SubbankRemoved = {
-	subbank: string,
-	removedTakes: number,
 };
 
 /**  区画が切り替わった1箇所（`REQ-1MVSM3`）。 */
@@ -1421,6 +1244,7 @@ export type ToneRange = {
 	edited: boolean,
 };
 
+/**  省くと既定（floor 割り当て）へ戻す（`ToneRangeInput`）。 */
 export type ToneRangeInput = {
 	/**  MIDI。 */
 	low: number,
@@ -1448,14 +1272,6 @@ export type UnencodableView = {
 	suggestion: string | null,
 	/**  エイリアスのときだけ、その行へ戻れる。 */
 	row_id: string | null,
-};
-
-/**  声色（`VoiceColor`）。 同じ綴りの声色を持つ枠の束。 */
-export type VoiceColor = {
-	/**  `null` は声色なし。 */
-	name: string | null,
-	/**  枠の並びの順。 */
-	subbanks: Subbank[],
 };
 
 /**  画面へ返す音源のいまの姿。 */

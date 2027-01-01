@@ -25,7 +25,6 @@ import {
   ledgerKey,
   songPlanQuery,
   songStatusQuery,
-  subbanksQuery,
 } from "~/lib/queries";
 import {
   adoptTake,
@@ -38,6 +37,7 @@ import {
   rowsQuery,
   setGuideTempo,
 } from "~/lib/recording";
+import { subbanksQuery } from "~/lib/subbanks";
 import { useRecorder } from "~/lib/use-recorder";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
@@ -118,7 +118,7 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
       progressQuery(lease, subbank),
       rowsQuery(lease),
       songStatusQuery(id),
-      subbanksQuery(id),
+      subbanksQuery(lease),
       devicesQuery(),
       chosenDeviceQuery(id),
       guideQuery(lease),

@@ -1,23 +1,26 @@
 //! Requirement Coverage（D07b）。 要件ごとに、何が覆っているかを関係ごとに分けて出す。
 //!
 //! 要件の網羅を `needs_component` のような真偽1つで表さない（実装計画 8）。 同じ要件を
-//! 3つの別の問いが見る。 混ぜると、形式にしただけで実現したことになり、部品を採っただけで
+//! 3つの別の問いが見る。 混ぜると、形式にしただけで実現したことになり、コードが引いただけで
 //! 確かめたことになる。
 //!
 //! - `formalizes` — どの FSL の contract が、要件の一部を形式にしているか。 一部であって
 //!   完全な表現ではない（`partial`）
-//! - `implements` — どの部品が要件を実現するか。 採用の部品だけが数えられる（`DEC-FDA2XB`）。
-//!   不適・採用候補は要件と結びついていても数えず、`unadopted` に分けて残す。
-//!   今の供給元は台帳の採用行。 台帳を消した後に何が張るかは D08 が決める（`DEC-3E0Q1W`）
+//! - `implements` — 製品のどのファイルが要件を引いているか（[`code`]、`DEC-GR0QPN`）。
+//!   部品の台帳の採用行は、台帳があるあいだも数えない。 両方を数えると、台帳を消したときに
+//!   軸が痩せたのか、走査がずれたのかを見分けられない
 //! - `targets` — どの Probe が要件を確かめるためのものか。 実行したことは意味しない
 //!   （Receipt が持つ）
 //!
-//! 関係の規則は D00 の語彙（`knowledge::design`）が持つ。 ここは graph の edge を読んで
-//! 数えるだけで、覆っていない要件の合否は持たない。
+//! 関係の規則は D00 の語彙（`knowledge::design`）が持つ。 `formalizes` と `targets` は graph の
+//! edge を読む。 覆っていない要件の合否は持たない。
+
+mod code;
 
 use crate::graph::{NodeKey, SemanticGraph};
-use crate::knowledge::Id;
 use crate::knowledge::design::{Design, Kind, relation};
+use crate::knowledge::{Id, IdForms};
+use crate::repo::RepoView;
 
 /// 1本の関係から見た被覆。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,8 +29,8 @@ pub(crate) struct Axis {
     pub(crate) relation: &'static str,
     /// 要件の一部だけを表す関係か。 そうなら、空でないことは完全な被覆ではない。
     pub(crate) partial: bool,
-    /// 要件を覆う側の ID。 重複なし、昇順。
-    pub(crate) by: Vec<Id>,
+    /// 要件を覆う側。 コードはファイルの locator で、ほかは ID。 重複なし、昇順。
+    pub(crate) by: Vec<NodeKey>,
 }
 
 impl Axis {
@@ -43,12 +46,10 @@ pub(crate) struct RequirementCoverage {
     pub(crate) title: Option<String>,
     /// 形式にしている contract。
     pub(crate) formalizes: Axis,
-    /// 実現する採用の部品。
+    /// 引いている製品のコード。
     pub(crate) implements: Axis,
     /// 確かめるための Probe。
     pub(crate) targets: Axis,
-    /// 要件と結びついているが、採用ではないために `implements` に数えない部品。
-    pub(crate) unadopted: Vec<Id>,
 }
 
 impl RequirementCoverage {
@@ -77,9 +78,11 @@ pub(crate) struct Coverage {
 }
 
 impl Coverage {
-    /// `graph` は `design.graph()`。 要件は、種類が要件の node すべて
-    /// （技術要件と、定量の要件である上限）。
-    pub(crate) fn build(design: &Design, graph: &SemanticGraph) -> Self {
+    /// `design` は `view` から読んだもので、`graph` は `design.graph()`。 要件は、種類が要件の
+    /// node すべて（技術要件と、定量の要件である上限）。
+    pub(crate) fn build(view: &RepoView, design: &Design, graph: &SemanticGraph) -> Self {
+        let forms = IdForms::of(design.objects().map(|o| o.id().as_str()));
+        let code = code::citing_files(view, forms);
         let mut requirements: Vec<RequirementCoverage> = graph
             .nodes()
             .filter(|n| Kind::of(n) == Some(Kind::Requirement))
@@ -93,14 +96,20 @@ impl Coverage {
                     requirement: id.clone(),
                     title,
                     formalizes: axis(graph, id, "formalizes"),
-                    // 採用でない部品は D00 の組み立てが `implements` にしないので、
-                    // ここで採否を見直さない。
-                    implements: axis(graph, id, "implements"),
+                    implements: Axis {
+                        relation: "implements",
+                        partial: false,
+                        by: code
+                            .get(id.as_str())
+                            .into_iter()
+                            .flatten()
+                            .map(|rel| NodeKey::Locator {
+                                kind: Kind::Source.name(),
+                                value: rel.clone(),
+                            })
+                            .collect(),
+                    },
                     targets: axis(graph, id, "targets"),
-                    // `supports_requirements` は調査（EVID）も張る。 部品だけを取る。
-                    unadopted: sources(graph, id, "supports_requirements", |k| {
-                        k == Kind::Dependency
-                    }),
                 }
             })
             .collect();
@@ -122,43 +131,25 @@ impl Coverage {
     }
 }
 
-/// `name` は D00 の語彙にある関係。 張ってよい側の種類は、その規則が決める。
+/// `requirement` へ `name` の edge を張っている node。 `name` は D00 の語彙にある関係で、
+/// 張ってよい側の種類は、その規則が決める。
 fn axis(graph: &SemanticGraph, requirement: &Id, name: &'static str) -> Axis {
     let rule = relation(name);
-    Axis {
-        relation: name,
-        partial: rule.is_some_and(|r| r.partial),
-        by: sources(graph, requirement, name, |k| {
-            rule.is_some_and(|r| r.from.admits(k))
-        }),
-    }
-}
-
-/// `requirement` へ `name` の edge を張っている、種類が `admits` を通る node の ID。
-fn sources(
-    graph: &SemanticGraph,
-    requirement: &Id,
-    name: &str,
-    admits: impl Fn(Kind) -> bool,
-) -> Vec<Id> {
-    let mut out: Vec<Id> = graph
+    let admits = |kind| rule.is_some_and(|r| r.from.admits(kind));
+    let mut by: Vec<NodeKey> = graph
         .incoming(&NodeKey::Object(requirement.clone()))
         .iter()
         .filter(|rel| rel.name == name)
-        .filter(|rel| {
-            graph
-                .node(&rel.from)
-                .and_then(Kind::of)
-                .is_some_and(&admits)
-        })
-        .filter_map(|rel| match &rel.from {
-            NodeKey::Object(id) => Some(id.clone()),
-            NodeKey::Locator { .. } => None,
-        })
+        .filter(|rel| graph.node(&rel.from).and_then(Kind::of).is_some_and(admits))
+        .map(|rel| rel.from.clone())
         .collect();
-    out.sort();
-    out.dedup();
-    out
+    by.sort();
+    by.dedup();
+    Axis {
+        relation: name,
+        partial: rule.is_some_and(|r| r.partial),
+        by,
+    }
 }
 
 #[cfg(test)]
