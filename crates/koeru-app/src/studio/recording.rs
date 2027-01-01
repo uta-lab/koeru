@@ -546,7 +546,21 @@ impl TakePort for Studio {
         let lease = self.lease.as_ref().ok_or_else(no_stream)?;
 
         // 指示のあとも `TAIL_MS` ぶん書く（`REQ-GDEXJ3`）。ここで待つ。
-        let finished = lease.pump().finish_take()?;
+        let finished = match lease.pump().finish_take() {
+            Ok(finished) => finished,
+            Err(e) => {
+                // 書けなくても録音は終わっている。 状態機械を録音中のまま残すと、
+                // 入力を開き直すまで次を始められない。
+                if let Err(unsettled) = self.session.finish_take() {
+                    koeru_failure::record_failure(
+                        &unsettled,
+                        koeru_failure::Outcome::NotCommitted,
+                        "recording.settle",
+                    );
+                }
+                return Err(e.into());
+            }
+        };
         // このテイクの中で増えたぶんの3つの数と、範囲に入った欠落の位置（`REQ-H70YXC`）。
         let gaps = guard.finish(lease);
 

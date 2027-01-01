@@ -48,7 +48,9 @@ use futures_util::stream;
 use koeru_audio::resample::Resampler;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{ring, wav};
-use koeru_runtime::audio::{InputFrame, Watch};
+use koeru_failure::Outcome;
+use koeru_runtime::audio::{InputFrame, InputSeen, Watch};
+use koeru_runtime::host::HostFailure;
 use tokio::sync::watch;
 
 /// 常時保持する長さ（ミリ秒）。`REQ-GDEXJ3` の下限は 1000ms。
@@ -106,26 +108,37 @@ pub struct Published {
     /// 何枚目か。 1から。 0 は、まだ1枚も無い。
     number: u64,
     frame: Arc<InputFrame>,
+    /// 録っている途中で書けなくなった理由と、何回目か。 止めるか次を録り始めるまで残すので、
+    /// あとから見始めた受け手にも届く。
+    failed: Option<(u64, HostFailure)>,
 }
 
-/// 受け手1つぶんの包絡の流れ。 最初の1枚はいまの状態で、排出が止まると終わる。
+/// 受け手1つぶんの入力の流れ。 最初の1枚はいまの状態で、排出が止まると終わる。
 ///
 /// 引かれるまで読まない。 間が空いたら最新の1枚だけを渡し、飛ばした枚数を添える。
-pub fn frames(mut latest: watch::Receiver<Published>) -> Watch<InputFrame> {
+/// 書き込みの失敗は1回につき1件で、包絡より先に渡す。
+pub fn frames(mut latest: watch::Receiver<Published>) -> Watch<InputSeen> {
     latest.mark_changed();
-    stream::unfold((latest, None), |(mut latest, last)| async move {
+    stream::unfold((latest, None, 0), |(mut latest, last, told)| async move {
         loop {
             // 知らせる側（排出スレッド）が居なくなると `Err`。
             latest.changed().await.ok()?;
-            let Published { number, frame } = latest.borrow_and_update().clone();
-            if number == 0 {
+            let Published {
+                number,
+                frame,
+                failed,
+            } = latest.borrow_and_update().clone();
+            if let Some((count, e)) = failed.filter(|(count, _)| *count != told) {
+                return Some((InputSeen::WriteFailed(e), (latest, last, count)));
+            }
+            if number == 0 || last == Some(number) {
                 continue;
             }
             let frame = InputFrame {
                 dropped: last.map_or(0, |last| number - last - 1),
                 ..(*frame).clone()
             };
-            return Some((frame, (latest, Some(number))));
+            return Some((InputSeen::Frame(frame), (latest, Some(number), told)));
         }
     })
     .boxed()
@@ -222,6 +235,8 @@ pub struct Pump {
     position: Arc<AtomicU64>,
     /// 観測する側へ渡す包絡（[`Published`]）。
     published: watch::Receiver<Published>,
+    #[cfg(any(test, feature = "test-hooks"))]
+    full: Arc<AtomicBool>,
     rate_hz: u32,
 }
 
@@ -244,6 +259,10 @@ pub enum PumpError {
     #[error("テイクの書き込みに失敗した")]
     Wav(#[from] wav::WavError),
 
+    /// 止める前に書けなくなり、録音がそこで終わっていた。 観測する側へも同じ失敗を知らせる。
+    #[error("テイクの書き込みに失敗した")]
+    Interrupted(#[source] Arc<wav::WavError>),
+
     /// rename は済んだが、置き場所のディレクトリを fsync できなかった。
     ///
     /// WAV は確定した名前でそこにある。 ただ電源を失うと名前ごと消えうるので、
@@ -257,6 +276,7 @@ impl koeru_failure::Failure for PumpError {
         match self {
             Self::Gone => "pump.gone",
             Self::Wav(e) => e.code(),
+            Self::Interrupted(e) => e.code(),
             Self::SyncDir(_) => "pump.sync_dir_failed",
         }
     }
@@ -266,6 +286,7 @@ impl koeru_failure::Failure for PumpError {
             // 排出スレッドは収録の寿命のあいだ生きている前提。
             Self::Gone => koeru_failure::Class::Internal,
             Self::Wav(e) => e.class(),
+            Self::Interrupted(e) => e.class(),
             Self::SyncDir(e) => koeru_failure::io_class(e),
         }
     }
@@ -287,6 +308,8 @@ impl Pump {
         let probe = Arc::new(Mutex::new(None));
         let position = Arc::new(AtomicU64::new(0));
         let (publish, published) = watch::channel(Published::default());
+        #[cfg(any(test, feature = "test-hooks"))]
+        let full = Arc::new(AtomicBool::new(false));
 
         let handle = std::thread::spawn({
             let stop = Arc::clone(&stop);
@@ -297,6 +320,8 @@ impl Pump {
                 probe: Arc::clone(&probe),
                 position: Arc::clone(&position),
                 publish,
+                #[cfg(any(test, feature = "test-hooks"))]
+                full: Arc::clone(&full),
             };
             move || run(consumer, device_rate_hz, &cmd_rx, &stop, &shared)
         });
@@ -311,9 +336,17 @@ impl Pump {
             probe,
             position,
             published,
+            #[cfg(any(test, feature = "test-hooks"))]
+            full,
             // 保持しているのは変換後のフレーム。 デバイスのレートで割ると狂う。
             rate_hz: MASTER_RATE_HZ,
         }
+    }
+
+    /// 保存先が埋まったことにする・戻す。 次の書き込みから効く。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_fill_disk(&self, full: bool) {
+        self.full.store(full, Ordering::Release);
     }
 
     /// いまのリングの位置。 リングへ入れた通算フレーム数（マスターの時間軸）。
@@ -466,6 +499,9 @@ struct Shared {
     position: Arc<AtomicU64>,
     /// 包絡を知らせる側。 排出スレッドだけが持つので、止まると流れが閉じる。
     publish: watch::Sender<Published>,
+    /// 保存先が埋まったことにする。
+    #[cfg(any(test, feature = "test-hooks"))]
+    full: Arc<AtomicBool>,
 }
 
 impl Shared {
@@ -478,18 +514,46 @@ impl Shared {
             if envelope.position / every == latest.frame.position / every {
                 return false;
             }
-            *latest = Published {
-                number: latest.number + 1,
-                frame: Arc::new(InputFrame {
-                    position: envelope.position,
-                    steps: envelope.steps.iter().copied().collect(),
-                    clipped_runs: envelope.clipped_runs,
-                    preroll_ms: held as u64 * 1000 / u64::from(MASTER_RATE_HZ),
-                    dropped: 0,
-                }),
-            };
+            latest.number += 1;
+            latest.frame = Arc::new(InputFrame {
+                position: envelope.position,
+                steps: envelope.steps.iter().copied().collect(),
+                clipped_runs: envelope.clipped_runs,
+                preroll_ms: held as u64 * 1000 / u64::from(MASTER_RATE_HZ),
+                dropped: 0,
+            });
             true
         });
+    }
+
+    /// 録っている途中で書けなくなったことを、記録して知らせる。
+    ///
+    /// 止める指示を待つと、歌い終えるまで本人に分からない。
+    fn write_failed(&self, count: u64, e: &Arc<wav::WavError>) {
+        let e = PumpError::Interrupted(Arc::clone(e));
+        koeru_failure::record_failure(&e, Outcome::NotCommitted, "pump.write");
+        let e = HostFailure::of(e, Outcome::NotCommitted);
+        self.publish
+            .send_modify(|latest| latest.failed = Some((count, e)));
+    }
+
+    /// 失敗を下げる。 止めた側へ返したか、次を録り始めた。
+    fn forget_failure(&self) {
+        self.publish.send_if_modified(|latest| {
+            latest.failed = None;
+            false
+        });
+    }
+
+    fn write(&self, part: &mut wav::PartialTake, samples: &[f32]) -> Result<(), wav::WavError> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if self.full.load(Ordering::Acquire) {
+            return Err(wav::WavError::Io {
+                op: "write_samples",
+                source: std::io::ErrorKind::StorageFull.into(),
+            });
+        }
+        part.write(samples)
     }
 }
 
@@ -538,6 +602,9 @@ fn run(
     // 割れた回数（`REQ-XBTGR5`）。塊の切れ目で連続を切らないよう持ち越す。
     let mut clip = koeru_core::analysis::FullScaleCounter::default();
     let mut rec: Option<Recording> = None;
+    // 止める前に書けなくなった録音の失敗。 あとから来る止める指示へ返す。
+    let mut failed: Option<Arc<wav::WavError>> = None;
+    let mut failures = 0_u64;
     // リングへ入れた通算フレーム数。 `ring_buf` が持つのは `[total - len, total)`。
     let mut total = 0_u64;
 
@@ -545,12 +612,14 @@ fn run(
         // ## 指示
         match cmd.try_recv() {
             Ok(Cmd::Start { path, from, reply }) => {
+                failed = None;
+                shared.forget_failure();
                 match wav::PartialTake::create(&path, MASTER_RATE_HZ) {
                     Ok(mut part) => {
                         // 押した瞬間より前の音を先に書く（`REQ-GDEXJ3`）。 指示のあとに
                         // 流れてきたぶんも、もう録音の中身なので続けて書く。
                         let head = head_from(&ring_buf, total, from, preroll_want as u64);
-                        let written = part.write(&head.samples);
+                        let written = shared.write(&mut part, &head.samples);
                         if let Err(e) = written {
                             let _ = reply.send(Err(e));
                         } else {
@@ -570,13 +639,17 @@ fn run(
                     }
                 }
             }
-            Ok(Cmd::Finish { reply }) => match rec.as_mut() {
-                Some(r) => {
+            Ok(Cmd::Finish { reply }) => match (rec.as_mut(), failed.take()) {
+                (Some(r), _) => {
                     // フレームで数える。 壁時計だと詰まったときに短く切れる。
                     r.tail_left = Some(tail_want);
                     r.reply = Some(reply);
                 }
-                None => {
+                (None, Some(e)) => {
+                    shared.forget_failure();
+                    let _ = reply.send(Err(PumpError::Interrupted(e)));
+                }
+                (None, None) => {
                     // 録音していないのに終了を求められた。握り潰さず切る。
                     drop(reply);
                 }
@@ -663,9 +736,15 @@ fn run(
             let n = got.len();
             let take_n = r.tail_left.map_or(n, |left| left.min(n));
             if take_n > 0 {
-                if let Err(e) = r.part.write(&got[..take_n]) {
+                if let Err(e) = shared.write(&mut r.part, &got[..take_n]) {
                     if let Some(reply) = r.reply.take() {
+                        // 止める指示が先に来ている。 待っている側が失敗を受け取って記録する。
                         let _ = reply.send(Err(e.into()));
+                    } else {
+                        let e = Arc::new(e);
+                        failures += 1;
+                        shared.write_failed(failures, &e);
+                        failed = Some(e);
                     }
                     rec = None;
                     continue;
@@ -870,16 +949,99 @@ mod tests {
         dir
     }
 
+    fn seen(w: &mut Watch<InputSeen>) -> InputSeen {
+        tauri::async_runtime::block_on(w.next()).expect("続いている")
+    }
+
+    /// 書き込みの失敗が届くまで読み、その code を返す。
+    fn failure(w: &mut Watch<InputSeen>) -> &'static str {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline {
+            if let InputSeen::WriteFailed(e) = seen(w) {
+                return e.code;
+            }
+        }
+        panic!("失敗が届かない");
+    }
+
+    /// 次の `count` 件が、どれも包絡であることを見る。
+    fn only_frames(w: &mut Watch<InputSeen>, count: usize) {
+        for _ in 0..count {
+            assert!(matches!(seen(w), InputSeen::Frame(_)));
+        }
+    }
+
+    fn finish_code(pump: &Pump) -> &'static str {
+        koeru_failure::Failure::code(&pump.finish_take().expect_err("確定できない"))
+    }
+
+    #[test]
+    fn 録っている途中で書けなくなると_止める前に1件届き_止めても同じ失敗が返る() {
+        let (tx, rx) = ring::channel(1 << 16);
+        let pump = Pump::start(rx, MASTER_RATE_HZ);
+        let _feeder = Feeder::start(tx);
+        wait_until(&pump, 30_000);
+        let dir = scratch("full");
+        let mut watching = frames(pump.published());
+
+        pump.start_take(dir.join("full_1.wav"), pump.position())
+            .expect("始められる");
+        pump.test_fill_disk(true);
+        assert_eq!(failure(&mut watching), "wav.io_failed");
+        only_frames(&mut watching, 3);
+        // 止めるまでは、あとから見始めても届く。
+        assert_eq!(failure(&mut frames(pump.published())), "wav.io_failed");
+
+        assert_eq!(finish_code(&pump), "wav.io_failed");
+        assert!(dir.join("full_1.wav.part").exists(), "書きかけを残す");
+        assert!(!dir.join("full_1.wav").exists());
+        only_frames(&mut frames(pump.published()), 3);
+
+        // 次のテイクは録れて、次の失敗もまた届く。
+        pump.test_fill_disk(false);
+        pump.start_take(dir.join("full_2.wav"), pump.position())
+            .expect("始められる");
+        pump.finish_take().expect("確定できる");
+        pump.start_take(dir.join("full_3.wav"), pump.position())
+            .expect("始められる");
+        pump.test_fill_disk(true);
+        assert_eq!(failure(&mut watching), "wav.io_failed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 終了の指示のあとも末尾を書く（`REQ-GDEXJ3`）。 そこで落ちた失敗は待っている側へ返る。
+    #[test]
+    fn 止めたあとに書けなくなっても_書き込みの失敗として返る() {
+        let (mut tx, rx) = ring::channel(1 << 16);
+        let pump = Pump::start(rx, MASTER_RATE_HZ);
+        let dir = scratch("tail");
+        pump.start_take(dir.join("tail_1.wav"), pump.position())
+            .expect("始められる");
+
+        // 音を流さないあいだに指示だけを届け、末尾の最初の塊で落とす。
+        let (reply, answer) = channel();
+        pump.cmd.send(Cmd::Finish { reply }).expect("届く");
+        std::thread::sleep(Duration::from_millis(50));
+        pump.test_fill_disk(true);
+        tx.push(&[0.5; 4096]);
+        let e = answer.recv().expect("答えが返る").expect_err("落ちる");
+        assert_eq!(koeru_failure::Failure::code(&e), "wav.io_failed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// 受け手が1枚も引かないまま録っても欠けず、引いたときに渡るのは最新の1枚だけ。
     #[test]
     fn 遅い受け手がいても録音は欠けず_受け手には最新だけが渡る() {
-        let next = |w: &mut Watch<InputFrame>| tauri::async_runtime::block_on(w.next());
+        let next = |w: &mut Watch<InputSeen>| match seen(w) {
+            InputSeen::Frame(frame) => frame,
+            InputSeen::WriteFailed(e) => panic!("書けている: {e:?}"),
+        };
         let (tx, rx) = ring::channel(1 << 16);
         let pump = Pump::start(rx, MASTER_RATE_HZ);
         let feeder = Feeder::start(tx);
         wait_until(&pump, 30_000);
         let mut slow = frames(pump.published());
-        let first = next(&mut slow).expect("いまの状態がある");
+        let first = next(&mut slow);
         assert_eq!(first.dropped, 0);
 
         let dir = scratch("slow");
@@ -893,7 +1055,7 @@ mod tests {
         );
 
         // 50ms（2205 フレーム）ごとに1枚。 塊が大きいと、1枚が複数の区切りをまたぐ。
-        let caught_up = next(&mut slow).expect("続いている");
+        let caught_up = next(&mut slow);
         assert!(caught_up.position >= first.position + 100_000);
         assert!(caught_up.dropped >= 10, "{}", caught_up.dropped);
         assert_eq!(caught_up.steps.len(), ENVELOPE_STEPS);

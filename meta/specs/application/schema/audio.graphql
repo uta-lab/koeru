@@ -325,7 +325,12 @@ extend type Subscription {
   playbackEvents(playback: PlaybackId!): PlaybackEvent!
 }
 
-union InputEnvelopeEvent = InputEnvelopeFrame | InputLeaseEnded
+"""
+録っている途中で書けなくなったら、止める操作を待たずに `StorageProblem` を1件流す。
+録音はそこで終わっていて、`finishTake` も同じ失敗を返す。 入力は開いたままなので、
+流れは続く。
+"""
+union InputEnvelopeEvent = InputEnvelopeFrame | StorageProblem | InputLeaseEnded
 
 type InputEnvelopeFrame {
   "この貸与で数えた標本の通算。 進んでいないフレームは送らない。"
