@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { StudioShell } from ".";
 import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { 開いた回数, 開ける } from "~/components/project-gate/open.mock";
-import { LibraryDocument } from "~/gql/graphql";
+import { LibraryDocument, SubbanksDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
-import { type Subbank, api } from "~/lib/ipc";
 import { 一覧, 声 } from "~/lib/library.mock";
 import { withRouter } from "~/lib/story-router";
+import { type MockSubbank, 枠を返す } from "~/lib/subbanks.mock";
 
 const NAGI = "11111111-1111-4111-8111-111111111111";
 const HARUKAZE = "22222222-2222-4222-8222-222222222222";
@@ -27,19 +27,13 @@ const subbank = (
   id: string,
   voiceColor: string | null,
   tone: string,
-  method: Subbank["method"],
-): Subbank => ({
+  method: MockSubbank["method"],
+): MockSubbank => ({
   id,
   voiceColor,
   method,
-  preset: null,
   tone: { midi: 57, name: tone },
-  toneRange: {
-    low: { midi: 57, name: tone },
-    high: { midi: 69, name: tone },
-    edited: false,
-  },
-  progress: { recordedRows: 0, rows: 131, remainingSeconds: 0 },
+  progress: { recordedRows: 0, rows: 131 },
   hasTakes: false,
 });
 
@@ -50,7 +44,7 @@ const 棚 = () => {
 const 開く = () => {
   棚();
   開ける();
-  mocked(api.subbanks).mockResolvedValue([
+  枠を返す(() => [
     subbank("sb-1", "Normal", "A3", "CVVC"),
     subbank("sb-2", "Whisper", "A3", "CVVC"),
   ]);
@@ -127,7 +121,7 @@ export const 開く途中: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole("link", { name: "ハルカゼ" });
     await expect(canvas.getByText("サブバンクを読んでいます")).toBeVisible();
-    await expect(api.subbanks).not.toHaveBeenCalled();
+    await expect(on(SubbanksDocument).sent()).toHaveLength(0);
   },
 };
 
@@ -135,7 +129,7 @@ export const 開く途中: Story = {
 export const 枠を読めなかった: Story = {
   beforeEach: () => {
     開く();
-    mocked(api.subbanks).mockRejectedValue(new Error("音源が開かれていません"));
+    on(SubbanksDocument).fail({ message: "音源が開かれていません" });
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -164,6 +158,6 @@ export const 新しい音源: Story = {
     const fresh = await canvas.findByRole("link", { name: "新しい音源" });
     await expect(fresh.getAttribute("aria-current")).toBe("page");
     await expect(開いた回数()).toBe(0);
-    await expect(api.subbanks).not.toHaveBeenCalled();
+    await expect(on(SubbanksDocument).sent()).toHaveLength(0);
   },
 };

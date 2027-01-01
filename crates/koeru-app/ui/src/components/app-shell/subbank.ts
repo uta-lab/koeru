@@ -1,4 +1,5 @@
-import type { RecordingMethod, Subbank } from "~/lib/ipc";
+import type { RecordingMethod } from "~/gql/graphql";
+import type { Subbank } from "~/lib/subbanks";
 
 /**
  * シェルが枠について知っておくこと。 識別子と、名乗り（声色・音階・方式）だけ。
@@ -6,7 +7,8 @@ import type { RecordingMethod, Subbank } from "~/lib/ipc";
  * 進み具合は持たない。 サイドバーに出すのは「どの枠があるか」で、
  * 数が動くたびに木を描き直す理由が無い。
  */
-export type SubbankItem = Pick<Subbank, "id" | "voiceColor" | "method"> & {
+export type SubbankItem = Pick<Subbank, "voiceColor" | "method"> & {
+  id: string;
   /** 収録音階の英語音名。 MIDI 番号は出さない（`REQ-RBX08S`）。 */
   tone: string;
 };

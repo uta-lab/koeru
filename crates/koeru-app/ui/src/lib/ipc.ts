@@ -51,7 +51,6 @@ export type {
   SongView,
   SpaceView,
   SpectrogramView,
-  Subbank,
   SungSongView,
   TakeSummaryView,
   TakeView,
@@ -60,21 +59,7 @@ export type {
   VoiceView,
 } from "~/lib/bindings.gen";
 
-/* サブバンクの枠。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-SN979J`）。 */
-export type {
-  AddSubbankInput,
-  AddSubbankOutcome,
-  AddSubbankPayload,
-  RemoveSubbankInput,
-  RemoveSubbankOutcome,
-  RemoveSubbankPayload,
-  ReviseSubbankInput,
-  ReviseSubbankOutcome,
-  ReviseSubbankPayload,
-} from "~/lib/bindings.gen";
-
 import type {
-  AddSubbankInput,
   AppError,
   DuplicateDistributionInput,
   EnvelopeView,
@@ -82,8 +67,6 @@ import type {
   MicModeView,
   PackageSettingsView,
   RemoveDistributionInput,
-  RemoveSubbankInput,
-  ReviseSubbankInput,
   ReviseDistributionInput,
   SetGuideTempoInput,
   SongSelection,
@@ -177,14 +160,6 @@ export const api = {
   ...commands,
 
   listDevices: () => unwrap(commands.listDevices()),
-  /** 開いている音源の枠を並びの順で（`REQ-TWR4K4`）。開いたあとでなければ読めない。 */
-  subbanks: () => unwrap(commands.subbanks()),
-  /** 枠を足す（`REQ-TWR4K4`）。 同じ組がもうあれば結果の枝で返る。 */
-  addSubbank: (input: AddSubbankInput) => unwrap(commands.addSubbank(input)),
-  /** 枠の声色・音階・方式を付け替える（`REQ-8HS7D5`）。 録った枠の方式は断られる。 */
-  reviseSubbank: (input: ReviseSubbankInput) => unwrap(commands.reviseSubbank(input)),
-  /** 枠を消す（`REQ-H6WX9Q`）。 テイクも消える。 消える数は本人に見せた数を渡す。 */
-  removeSubbank: (input: RemoveSubbankInput) => unwrap(commands.removeSubbank(input)),
   /** 開いている音源の環と色（`DEC-ZKQGJ0`）。 */
   voiceState: () => unwrap(commands.voiceState()),
   progress: () => unwrap(commands.progress()),

@@ -4,20 +4,19 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 import { VoicebankScreen } from ".";
 import { AppShell } from "~/components/app-shell";
 import { NAGI, NEW_VOICE_2, 棚_三つ } from "~/components/app-shell/fixtures";
-import { ProjectSession } from "~/components/project-gate";
+import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
-import { ChooseImageColorDocument } from "~/gql/graphql";
+import {
+  ChooseImageColorDocument,
+  type RecordingMethod,
+  ReviseSubbankDocument,
+} from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import { api } from "~/lib/ipc";
-import type {
-  ProgressView,
-  RecordingMethod,
-  RowTakesView,
-  SongView,
-  Subbank,
-  VoiceStateView,
-} from "~/lib/ipc";
+import type { ProgressView, RowTakesView, SongView, VoiceStateView } from "~/lib/ipc";
+import type { Revision } from "~/lib/graphql/scalars";
 import { withRouter } from "~/lib/story-router";
+import { type MockSubbank, 枠を返す } from "~/lib/subbanks.mock";
 import type { ImageColor } from "~/lib/voice-color";
 
 const tone = (midi: number, name: string) => ({ midi, name });
@@ -29,14 +28,12 @@ const subbank = (
   method: RecordingMethod,
   done: number,
   total: number,
-): Subbank => ({
+): MockSubbank => ({
   id,
   voiceColor,
   method,
-  preset: method === "SINGLE" ? "single" : method === "CVVC" ? "cvvc" : "sequential",
   tone: t,
-  toneRange: { low: t, high: t, edited: false },
-  progress: { recordedRows: done, rows: total, remainingSeconds: (total - done) * 12 },
+  progress: { recordedRows: done, rows: total },
   hasTakes: done > 0,
 });
 
@@ -45,7 +42,7 @@ const G4 = tone(67, "G4");
 const C5 = tone(72, "C5");
 
 /** ボード（S06-Voice）の7枠。 */
-const SUBBANKS: Subbank[] = [
+const SUBBANKS: MockSubbank[] = [
   subbank("sb-normal-a3", "Normal", A3, "CVVC", 93, 131),
   subbank("sb-normal-g4", "Normal", G4, "CVVC", 31, 131),
   subbank("sb-whisper-a3", "Whisper", A3, "CVVC", 10, 131),
@@ -151,12 +148,12 @@ const SONGS: SongView[] = [
 ];
 
 const 台帳 = (
-  over: { voice?: Partial<VoiceStateView>; subbanks?: Subbank[]; songs?: SongView[] } = {},
+  over: { voice?: Partial<VoiceStateView>; subbanks?: MockSubbank[]; songs?: SongView[] } = {},
 ) => {
   開ける();
   mocked(api.voiceState).mockResolvedValue({ ...voice, ...over.voice });
   mocked(api.progress).mockResolvedValue(progress);
-  mocked(api.subbanks).mockResolvedValue(over.subbanks ?? SUBBANKS);
+  枠を返す(() => over.subbanks ?? SUBBANKS);
   mocked(api.rowsWithTakes).mockResolvedValue(ROWS);
   mocked(api.songStatus).mockResolvedValue(over.songs ?? SONGS);
   mocked(api.packagePortrait).mockResolvedValue(null);
@@ -181,7 +178,7 @@ const 台帳 = (
 const inShell = (
   imageColor: ImageColor | null = null,
   selectedId: string = NAGI,
-  subbanks: readonly Subbank[] = SUBBANKS,
+  subbanks: readonly MockSubbank[] = SUBBANKS,
 ) =>
   withRouter(
     <ProjectSession id={selectedId}>
@@ -192,7 +189,9 @@ const inShell = (
         subbanks={subbanks.map((s) => ({ ...s, tone: s.tone.name }))}
         subbanksFailed={false}
       >
-        <VoicebankScreen />
+        <ProjectGate>
+          <VoicebankScreen />
+        </ProjectGate>
       </AppShell>
     </ProjectSession>,
     `/voicebank?id=${selectedId}`,
@@ -302,29 +301,26 @@ export const 声がまだ無い: Story = {
 export const 改名が途中で断られる: Story = {
   beforeEach: () => {
     台帳();
-    mocked(api.subbanks)
-      .mockResolvedValueOnce(SUBBANKS)
-      .mockResolvedValue(
-        SUBBANKS.map((s) => (s.id === "sb-normal-a3" ? { ...s, voiceColor: "Soft" } : s)),
-      );
-    mocked(api.reviseSubbank)
-      .mockResolvedValueOnce({
-        outcome: {
-          __typename: "SubbankRevised",
-          subbank: subbank("sb-normal-a3", "Soft", A3, "CVVC", 93, 131),
+    let list = SUBBANKS;
+    枠を返す(() => list);
+    on(ReviseSubbankDocument).respond(({ subbank: target }) => {
+      // 1つ目は保存し、2つ目は断る。
+      if (target !== "sb-normal-a3") {
+        return {
+          reviseSubbank: {
+            receipt: { revision: "2" as Revision },
+            outcome: { __typename: "SubbankConflict", message: "同じ枠がもうあります。" },
+          },
+        };
+      }
+      list = list.map((s) => (s.id === target ? { ...s, voiceColor: "Soft" } : s));
+      return {
+        reviseSubbank: {
+          receipt: { revision: "2" as Revision },
+          outcome: { __typename: "SubbankRevised" },
         },
-      })
-      .mockResolvedValue({
-        outcome: {
-          __typename: "SubbankConflict",
-          code: "subbank.conflict",
-          class: "conflict",
-          commit: "not_committed",
-          actions: [],
-          message: "同じ枠がもうあります。",
-          existing: "1",
-        },
-      });
+      };
+    });
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -345,12 +341,17 @@ export const 改名が途中で断られる: Story = {
       ).toEqual(["Soft", "Normal", "Whisper", "Growl"]),
     );
     // Return で送ったあと、欄から外れてもう一度送らない。
-    await expect(api.reviseSubbank).toHaveBeenCalledTimes(2);
+    // 2つ目は、1つ目の受領証の版を読んでいた版にする。
+    await expect(on(ReviseSubbankDocument).sent()).toMatchObject([
+      { subbank: "sb-normal-a3", baseRevision: "1", voiceColor: "Soft" },
+      { subbank: "sb-normal-g4", baseRevision: "2", voiceColor: "Soft" },
+    ]);
   },
 };
 
 /** 読んでいるあいだ。 */
 export const 読んでいる: Story = {
+  beforeEach: 開ける,
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByRole("status")).toHaveTextContent(
       "読んでいます",
