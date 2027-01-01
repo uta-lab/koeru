@@ -265,6 +265,16 @@ impl Studio {
         self.lease.as_ref().map(CaptureLease::id)
     }
 
+    /// テスト用。 開いている入力の書き込みを、`full` のあいだ空き容量の不足で落とす。
+    ///
+    /// # Panics
+    ///
+    /// 入力を開いていない。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_fill_disk(&self, full: bool) {
+        self.pump().expect("開いていること").test_fill_disk(full);
+    }
+
     /// テスト用。 状態機械だけを作り直し、録音中だったことを忘れさせる。
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn test_forget_session(&mut self) {

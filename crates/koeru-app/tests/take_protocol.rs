@@ -413,6 +413,49 @@ fn ファイルを確定できなければ_台帳に載せず_書きかけの印
         }
     );
     assert_eq!(b.answer(&op, &capture), None, "受領証は無い");
+
+    // 入力を開き直さなくても、次を録れる。
+    let next = b.start();
+    b.studio
+        .finish_capture(&OperationId::generate(), &next)
+        .expect("確定できること");
+}
+
+#[test]
+fn 録っている途中で書けなくなると_前のテイクは残り_書きかけの印が付き_次を録れる() {
+    let mut b = bench("full");
+    let first = b.start();
+    b.studio
+        .finish_capture(&OperationId::generate(), &first)
+        .expect("確定できること");
+
+    let second = b.start();
+    b.studio.test_fill_disk(true);
+    let op = OperationId::generate();
+    let e = b
+        .studio
+        .finish_capture(&op, &second)
+        .expect_err("確定できないこと");
+    assert_eq!(
+        (e.code, e.outcome),
+        ("wav.io_failed", FailureOutcome::NotCommitted)
+    );
+    assert_eq!(
+        b.trace(),
+        Trace {
+            files: vec![b.wav(1), format!("{}.part", b.wav(2))],
+            intents: vec![intent("committed", true), intent("partial", false)],
+            takes: vec![(1, true, true)],
+        }
+    );
+    assert_eq!(b.answer(&op, &second), None, "受領証は無い");
+
+    b.studio.test_fill_disk(false);
+    let third = b.start();
+    b.studio
+        .finish_capture(&OperationId::generate(), &third)
+        .expect("確定できること");
+    assert_eq!(b.trace().takes.len(), 2);
 }
 
 /// WAV は確定したが台帳に載る前に落ちたときに残るもの。 本人が採るか捨てるまで残す
