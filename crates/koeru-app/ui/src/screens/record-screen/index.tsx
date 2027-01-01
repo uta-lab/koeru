@@ -23,10 +23,10 @@ import {
   progressQuery,
   recordingOrderQuery,
   rowsWithTakesQuery,
-  subbanksQuery,
   takePitchQuery,
 } from "~/lib/queries";
 import { singSong, songPlanQuery } from "~/lib/songs";
+import { subbanksQuery } from "~/lib/subbanks";
 import { useRecorder } from "~/lib/use-recorder";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
@@ -117,7 +117,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
       progressQuery(id),
       rowsWithTakesQuery(id),
       graphqlQuery(RecordScreenDocument, { lease }),
-      subbanksQuery(id),
+      subbanksQuery(lease),
       recordingOrderQuery(id, subbank),
       devicesQuery(),
       chosenDeviceQuery(id),

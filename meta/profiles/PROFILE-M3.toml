@@ -33,6 +33,10 @@ includes_requirements = [
   'REQ-75FAYQ',
   'REQ-SPXC84',
   'REQ-PK0Y62',
+  'REQ-2RNPWK',
+  'REQ-1VG5KC',
+  'REQ-03ZV2N',
+  'REQ-JKAJV1',
 ]
 includes_fsl = [
   'ACC-5A428H',

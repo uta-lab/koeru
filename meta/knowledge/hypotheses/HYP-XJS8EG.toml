@@ -1,0 +1,18 @@
+schema = 'design-hypothesis'
+id = 'HYP-XJS8EG'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、1テイクのアライメントと oto の5値の推定は、p95 で 300 ms 以内に終わる。
+'''
+scope = '''
+MFA のモデルを2つとも常駐させたあとの、録音1件ぶん（`DEC-5G2CEN`）。 端末は4コア。
+守る線は `REQ-2RNPWK` が持つ。 これは、今の実装で届くかの見込み。
+
+外れると、録音のたびに前処理が後ろへ溜まり、初回の試唱が遅れる。
+
+[Unknown] MFA の2パス（1パス目、話者への適応、2パス目）で測った値は無い。
+確かめるには、実音声のテイクを方式ごとに用意し、想定する端末で繰り返し測って p95 を見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

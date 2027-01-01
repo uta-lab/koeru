@@ -43,9 +43,13 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
+use futures_util::StreamExt as _;
+use futures_util::stream;
 use koeru_audio::resample::Resampler;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{ring, wav};
+use koeru_runtime::audio::{InputFrame, Watch};
+use tokio::sync::watch;
 
 /// 常時保持する長さ（ミリ秒）。`REQ-GDEXJ3` の下限は 1000ms。
 pub const PREROLL_CAPACITY_MS: u64 = 1500;
@@ -87,8 +91,45 @@ const ENVELOPE_STEP_MS: u64 = 5;
 /// 保持する目盛りの数。[`PREROLL_CAPACITY_MS`] ぶん。
 const ENVELOPE_STEPS: usize = (PREROLL_CAPACITY_MS / ENVELOPE_STEP_MS) as usize;
 
+/// 包絡を観測する側へ知らせる間隔（ミリ秒、`DEC-RM0QCP`）。 音の時間軸で数える。
+const OBSERVE_MS: u64 = 50;
+
 /// 排出するものが無いときに待つ時間。
 const IDLE_SLEEP_MS: u64 = 2;
+
+/// 排出スレッドがいちばん新しく知らせた包絡。 前のものは置き換わる。
+///
+/// 持つのは常に1枚なので、受け手が遅れても増えない。 排出スレッドは受け手を待たない。
+/// 知らせるのは排出スレッドで、音声のコールバックは関わらない（`REQ-9PAPR3`）。
+#[derive(Debug, Clone, Default)]
+pub struct Published {
+    /// 何枚目か。 1から。 0 は、まだ1枚も無い。
+    number: u64,
+    frame: Arc<InputFrame>,
+}
+
+/// 受け手1つぶんの包絡の流れ。 最初の1枚はいまの状態で、排出が止まると終わる。
+///
+/// 引かれるまで読まない。 間が空いたら最新の1枚だけを渡し、飛ばした枚数を添える。
+pub fn frames(mut latest: watch::Receiver<Published>) -> Watch<InputFrame> {
+    latest.mark_changed();
+    stream::unfold((latest, None), |(mut latest, last)| async move {
+        loop {
+            // 知らせる側（排出スレッド）が居なくなると `Err`。
+            latest.changed().await.ok()?;
+            let Published { number, frame } = latest.borrow_and_update().clone();
+            if number == 0 {
+                continue;
+            }
+            let frame = InputFrame {
+                dropped: last.map_or(0, |last| number - last - 1),
+                ..(*frame).clone()
+            };
+            return Some((frame, (latest, Some(number))));
+        }
+    })
+    .boxed()
+}
 
 /// いま流れている音の包絡（`REQ-H6C037`）。
 ///
@@ -179,6 +220,8 @@ pub struct Pump {
     probe: Arc<Mutex<Option<Vec<f32>>>>,
     /// リングへ入れた通算フレーム数（マスターの時間軸）。
     position: Arc<AtomicU64>,
+    /// 観測する側へ渡す包絡（[`Published`]）。
+    published: watch::Receiver<Published>,
     rate_hz: u32,
 }
 
@@ -243,6 +286,7 @@ impl Pump {
         let recent_peak = Arc::new(Mutex::new(0.0_f32));
         let probe = Arc::new(Mutex::new(None));
         let position = Arc::new(AtomicU64::new(0));
+        let (publish, published) = watch::channel(Published::default());
 
         let handle = std::thread::spawn({
             let stop = Arc::clone(&stop);
@@ -252,6 +296,7 @@ impl Pump {
                 peak: Arc::clone(&recent_peak),
                 probe: Arc::clone(&probe),
                 position: Arc::clone(&position),
+                publish,
             };
             move || run(consumer, device_rate_hz, &cmd_rx, &stop, &shared)
         });
@@ -265,6 +310,7 @@ impl Pump {
             recent_peak,
             probe,
             position,
+            published,
             // 保持しているのは変換後のフレーム。 デバイスのレートで割ると狂う。
             rate_hz: MASTER_RATE_HZ,
         }
@@ -315,6 +361,14 @@ impl Pump {
     #[must_use]
     pub fn envelope_handle(&self) -> Arc<Mutex<Envelope>> {
         Arc::clone(&self.envelope)
+    }
+
+    /// 包絡の知らせの受け口。 アプリの状態ロックの外から [`frames`] へ渡す。
+    ///
+    /// 排出スレッドが止まると閉じるので、握り続けてもストリームの寿命は延びない。
+    #[must_use]
+    pub fn published(&self) -> watch::Receiver<Published> {
+        self.published.clone()
     }
 
     /// 前回見てから今までの入力ピーク。読むと 0 へ戻る（`REQ-FW99Z9`）。
@@ -410,6 +464,33 @@ struct Shared {
     probe: Arc<Mutex<Option<Vec<f32>>>>,
     /// リングへ入れた通算フレーム数（[`Pump::position`]）。
     position: Arc<AtomicU64>,
+    /// 包絡を知らせる側。 排出スレッドだけが持つので、止まると流れが閉じる。
+    publish: watch::Sender<Published>,
+}
+
+impl Shared {
+    /// [`OBSERVE_MS`] の区切りをまたいでいれば、いまの包絡を知らせる。
+    ///
+    /// 前に知らせた位置からの差で見ない。 塊の端数が毎回足され、間隔が延びていく。
+    fn publish(&self, envelope: &Envelope, held: usize) {
+        let every = u64::from(MASTER_RATE_HZ) * OBSERVE_MS / 1000;
+        self.publish.send_if_modified(|latest| {
+            if envelope.position / every == latest.frame.position / every {
+                return false;
+            }
+            *latest = Published {
+                number: latest.number + 1,
+                frame: Arc::new(InputFrame {
+                    position: envelope.position,
+                    steps: envelope.steps.iter().copied().collect(),
+                    clipped_runs: envelope.clipped_runs,
+                    preroll_ms: held as u64 * 1000 / u64::from(MASTER_RATE_HZ),
+                    dropped: 0,
+                }),
+            };
+            true
+        });
+    }
 }
 
 fn run(
@@ -566,6 +647,7 @@ fn run(
             g.position += carried;
             carried = 0;
             g.clipped_runs = clip.runs();
+            shared.publish(&g, ring_buf.len());
         }
         if let Ok(mut g) = shared.peak.lock() {
             *g = got.iter().fold(*g, |m, v| m.max(v.abs()));
@@ -670,6 +752,8 @@ fn finalize(rec: &mut Option<Recording>) {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use super::*;
 
     fn ring(total: u64, len: u64) -> VecDeque<f32> {
@@ -734,50 +818,113 @@ mod tests {
         assert_eq!(head.preroll_frames, 100);
     }
 
+    /// マイクと同じく、落とすまで流し続ける。 末尾の延長（`TAIL_MS`）はフレームで数えるので、
+    /// 流れが止まると確定しない。 流す値は通算の位置そのもの。
+    struct Feeder {
+        feeding: Arc<AtomicBool>,
+        thread: Option<JoinHandle<()>>,
+    }
+
+    impl Feeder {
+        fn start(mut tx: ring::Producer) -> Self {
+            let feeding = Arc::new(AtomicBool::new(true));
+            let thread = std::thread::spawn({
+                let feeding = Arc::clone(&feeding);
+                move || {
+                    let mut next = 0_u32;
+                    while feeding.load(Ordering::Acquire) {
+                        #[allow(clippy::cast_precision_loss, reason = "2^24 までは正確")]
+                        let v: Vec<f32> = (next..next + 512).map(|i| i as f32).collect();
+                        next += u32::try_from(tx.push(&v)).unwrap_or(0);
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
+                }
+            });
+            Self {
+                feeding,
+                thread: Some(thread),
+            }
+        }
+    }
+
+    impl Drop for Feeder {
+        fn drop(&mut self) {
+            self.feeding.store(false, Ordering::Release);
+            if let Some(t) = self.thread.take() {
+                t.join().expect("止まる");
+            }
+        }
+    }
+
+    fn wait_until(pump: &Pump, pos: u64) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while pump.position() < pos {
+            assert!(Instant::now() < deadline, "排出が進まない");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("koeru-pump-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("作れる");
+        dir
+    }
+
+    /// 受け手が1枚も引かないまま録っても欠けず、引いたときに渡るのは最新の1枚だけ。
+    #[test]
+    fn 遅い受け手がいても録音は欠けず_受け手には最新だけが渡る() {
+        let next = |w: &mut Watch<InputFrame>| tauri::async_runtime::block_on(w.next());
+        let (tx, rx) = ring::channel(1 << 16);
+        let pump = Pump::start(rx, MASTER_RATE_HZ);
+        let feeder = Feeder::start(tx);
+        wait_until(&pump, 30_000);
+        let mut slow = frames(pump.published());
+        let first = next(&mut slow).expect("いまの状態がある");
+        assert_eq!(first.dropped, 0);
+
+        let dir = scratch("slow");
+        pump.start_take(dir.join("slow_1.wav"), pump.position())
+            .expect("始められる");
+        wait_until(&pump, first.position + 100_000);
+        let finished = pump.finish_take().expect("確定できる");
+        assert!(
+            finished.samples.windows(2).all(|w| w[1] - w[0] == 1.0),
+            "途中が欠けている"
+        );
+
+        // 50ms（2205 フレーム）ごとに1枚。 塊が大きいと、1枚が複数の区切りをまたぐ。
+        let caught_up = next(&mut slow).expect("続いている");
+        assert!(caught_up.position >= first.position + 100_000);
+        assert!(caught_up.dropped >= 10, "{}", caught_up.dropped);
+        assert_eq!(caught_up.steps.len(), ENVELOPE_STEPS);
+
+        // 排出が止まると、溜まっていた1枚のあとに終わる。
+        drop(feeder);
+        drop(pump);
+        let rest = tauri::async_runtime::block_on(slow.collect::<Vec<_>>());
+        assert!(rest.len() <= 1, "{}", rest.len());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// 本物の排出スレッドで、指示の位置を渡してから遅れて始めても頭が動かない。
     ///
-    /// 流す値は通算の位置そのもの。 テイクの先頭の値を見れば、どこから遡ったかが分かる。
+    /// テイクの先頭の値を見れば、どこから遡ったかが分かる。
     #[test]
     fn 排出スレッドは渡された位置から遡る() {
-        use std::time::{Duration, Instant};
-
-        let (mut tx, rx) = koeru_audio::ring::channel(1 << 16);
+        let (tx, rx) = ring::channel(1 << 16);
         let pump = Pump::start(rx, MASTER_RATE_HZ);
-        // マイクと同じく、止めるまで流し続ける。 末尾の延長（`TAIL_MS`）はフレームで数えるので、
-        // 流れが止まると確定しない。
-        let feeding = Arc::new(AtomicBool::new(true));
-        let feeder = std::thread::spawn({
-            let feeding = Arc::clone(&feeding);
-            move || {
-                let mut next = 0_u32;
-                while feeding.load(Ordering::Acquire) {
-                    #[allow(clippy::cast_precision_loss, reason = "2^24 までは正確")]
-                    let v: Vec<f32> = (next..next + 512).map(|i| i as f32).collect();
-                    next += u32::try_from(tx.push(&v)).unwrap_or(0);
-                    std::thread::sleep(Duration::from_millis(1));
-                }
-            }
-        });
-        let wait_until = |pos: u64| {
-            let deadline = Instant::now() + Duration::from_secs(10);
-            while pump.position() < pos {
-                assert!(Instant::now() < deadline, "排出が進まない");
-                std::thread::sleep(Duration::from_millis(1));
-            }
-        };
+        let feeder = Feeder::start(tx);
 
-        wait_until(30_000);
+        wait_until(&pump, 30_000);
         let from = pump.position();
         // 予定を書いているあいだにも音は流れてくる。
-        wait_until(from + 10_000);
+        wait_until(&pump, from + 10_000);
 
-        let dir = std::env::temp_dir().join(format!("koeru-pump-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("作れる");
+        let dir = scratch("head");
         let path = dir.join("head_1.wav");
         pump.start_take(path.clone(), from).expect("始められる");
         let finished = pump.finish_take().expect("確定できる");
-        feeding.store(false, Ordering::Release);
-        feeder.join().expect("止まる");
+        drop(feeder);
 
         let preroll = u64::from(MASTER_RATE_HZ) * PREROLL_MS / 1000;
         assert_eq!(finished.preroll_frames as u64, preroll);

@@ -40,15 +40,15 @@ CC BY 4.0 は MIT と違い帰属表示が義務である。 アプリ内のラ�
 
 予算は上げる。 展開後 97.0 MiB（うち 95.8 MiB が `final.alimdl` と `final.mdl`）。
 Julius の 3.6MB、snfa の 1MB とは桁が違う。
-- 同梱物: 50MB → 100MB（REQ-2B8XSG / TGT-ALN-003 / TGT-PLT-003）
-- align のピークメモリ: 64MB → 160MB。2つのモデルを常駐させる（TGT-ALN-004）。
+- 同梱物: 50MB → 100MiB（REQ-2B8XSG）
+- align のピークメモリ: 64MB → 160MB。2つのモデルを常駐させる（REQ-2B8XSG）。
   逐次ロードなら 112MB で済むが、REQ-D55Z2F の逐次推定でテイクごとに 48MiB を読み直すことになり、
-  TGT-ALN-001（1テイク p95 300ms）と TGT-ALN-005（ロード → 初回推定 200ms）を割る
-- 配分は BUDGET-MEMORY-001 の editor（512MB → 416MB）から回す。 note が
+  REQ-2RNPWK（1テイク p95 300ms）と REQ-03ZV2N（ロード → 初回推定 200ms）を割る
+- 配分は、アプリ全体のメモリ（REQ-KZEH30）の editor（512MB → 416MB）から回す。 note が
   「枠を割るならここから削る」と名指ししていた行で、Q-WJT9B0 が既にディスクキャッシュ前提への
   変更を要求している。上限 1500MB と「8GB 搭載機で他アプリと共存」という scope は動かさない。
   編集中の山は 1456MB のまま変わらない
-- インストーラ: 120MB / 110MB → 300MB / 250MB（TGT-PLT-001 / TGT-PLT-002）。
+- インストーラ: 120MB / 110MB → 300MB / 250MB（REQ-ECC6WG）。
   モデル 88MiB ＋ Kaldi 約30MiB ＋ 本体 ＋ Windows は WebView2 固定版。実測ではなく枠
 
 Julius と単独音ヒューリスティックは退避として残す。 DEC-K43D4C / DEC-EW4BS8 / DEC-8KVDY9 を
@@ -56,7 +56,7 @@ Julius と単独音ヒューリスティックは退避として残す。 DEC-K4
 （いまの oto は `koeru-synth` の segment が出している）。同梱物は 97MiB ＋ Julius 3.6MB になる。
 
 到達水準は宣言しない。 REQ-BD6SHY は MFA を「研究・評価の基準線としてのみ用いる」と定めていたが、
-MFA 自身が本番になると、比較する上位の基準線が消える。 TGT-ALN-007 の暫定参照値
+MFA 自身が本番になると、比較する上位の基準線が消える。 境界誤差の暫定参照値
 （MFA の CSJ 実測 10ms 以内 63.44%）も、自分自身の数字になるため成立しない。
 基準線を持たず、精度を対外的に宣言しない。 根拠にするのは
 「最も良いと実測されているものを使っている」という事実だけにする。DEC-H54VHF（評価ハーネスを M6 へ）と整合する。
@@ -65,9 +65,15 @@ review_triggers = [
   '上流の著者、または学習コーパスの権利者から異議が示されたとき。 そのときは Julius（DEC-EW4BS8）へ戻す',
   '学習コーパスの条件が派生モデルへ及ぶという法的見解が定まったとき',
   'Kaldi の C++ を C シム経由で Rust からリンクする作業が、手元で通らないと分かったとき',
-  'メモリの実測が 160MB の配分を割ったとき。そのときは逐次ロードへ落とし、TGT-ALN-001 と TGT-ALN-005 を緩める',
+  'メモリの実測が 160MB の配分を割ったとき。そのときは逐次ロードへ落とし、REQ-2RNPWK と REQ-03ZV2N を緩める',
   'インストーラが 300MB / 250MB の枠を超えたとき',
   'Microsoft Speech Language Translation Japanese のライセンスが、再配布を明示的に禁じていると判明したとき',
+]
+establishes_requirements = [
+  'REQ-2RNPWK',
+  'REQ-1VG5KC',
+  'REQ-03ZV2N',
+  'REQ-ECC6WG',
 ]
 affects_requirements = [
   'REQ-VX9NCN',
@@ -80,6 +86,7 @@ affects_requirements = [
   'REQ-4VGVSG',
   'REQ-RW7E51',
   'REQ-KZEH30',
+  'REQ-FRYQ4R',
 ]
 affects_decisions = [
   'DEC-K43D4C',
@@ -98,14 +105,6 @@ affects_components = [
   'CMP-003',
   'CMP-004',
   'CMP-059',
-]
-affects_targets = [
-  'TGT-ALN-003',
-  'TGT-ALN-004',
-  'TGT-ALN-007',
-  'TGT-PLT-001',
-  'TGT-PLT-002',
-  'TGT-PLT-003',
 ]
 affects_budgets = [
   'BUDGET-MEMORY-001',

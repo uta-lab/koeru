@@ -1,7 +1,8 @@
 //! GraphQL の運び口（`DEC-NWRM7M`）。
 //!
 //! 画面から来る要求を [`Executor`] へ渡し、応答をそのまま返す。 領域の操作が増えても
-//! コマンドは増えない。 判断も、状態のロックも、ここには置かない。
+//! コマンドは増えない。 判断も、状態のロックも、ここには置かない。 購読は
+//! [`crate::graphql_stream`] が運ぶ。
 //!
 //! tauri-specta の登録（[`crate::builder`]）には載せない。 載せると、応答の型が Rust から
 //! 作られて、契約の正本が2つになる。
@@ -27,6 +28,7 @@ use crate::graphql_audio::Audio;
 use crate::graphql_export::Exports;
 use crate::graphql_recording::Recording;
 use crate::graphql_songs::{Application, Songs};
+use crate::graphql_stream::{self, Subscriptions};
 use crate::graphql_subbank::Subbanks;
 
 /// 画面が使う operation の一覧。 画面を組むときに graphql-codegen が作る
@@ -94,6 +96,7 @@ pub fn manage<R: Runtime>(
         },
         operations,
     )));
+    app.manage(Arc::new(Subscriptions::default()));
 }
 
 /// 一覧にある operation を1つ実行する。
@@ -128,9 +131,17 @@ pub fn invoke_handler<R: Runtime>(
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     // マクロの閉包は、受け取る型を書かないと推論できない。
     let transport: Box<dyn Fn(Invoke<R>) -> bool + Send + Sync> =
-        Box::new(tauri::generate_handler![graphql_execute]);
+        Box::new(tauri::generate_handler![
+            graphql_execute,
+            graphql_stream::graphql_subscribe,
+            graphql_stream::graphql_ack,
+            graphql_stream::graphql_unsubscribe,
+        ]);
     move |invoke| {
-        if invoke.message.command() == "graphql_execute" {
+        if matches!(
+            invoke.message.command(),
+            "graphql_execute" | "graphql_subscribe" | "graphql_ack" | "graphql_unsubscribe"
+        ) {
             transport(invoke)
         } else {
             legacy(invoke)

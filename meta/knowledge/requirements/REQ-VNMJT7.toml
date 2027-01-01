@@ -1,0 +1,19 @@
+schema = 'requirement'
+id = 'REQ-VNMJT7'
+title = '解析結果をメモリに置く量を、収録中と編集中で変える'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-S2YZD7',
+]
+statement = '解析結果のメモリ上の LRU は、収録中は 512MB まで、エディタが前面にある間は 128MB までにする。 モードが変わったら、超えた分をその場で解放する'
+kind = 'quantitative'
+metric = 'analysis_lru_memory'
+operator = '<='
+limit = 512
+unit = 'MB'
+scope = '収録中。 編集中の上限は 128MB で、本文が持つ'
+workloads = ['workload:continuous-8mora-3pitch']
+established_by = ['DEC-T2CSD0']
+notes = [
+  'どちらの値も、アプリ全体のメモリ（`REQ-KZEH30`）の配分と同じ。 片方だけを変えない',
+]

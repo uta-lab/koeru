@@ -7,7 +7,11 @@
 // （`tests/bindings.rs` と同じ）。
 #![cfg(not(windows))]
 
+#[path = "support/stream.rs"]
+mod stream;
 mod support;
+
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -68,6 +72,34 @@ fn 一覧に無いものは_文書を送っても実行しない() {
         response["errors"][0]["extensions"]["code"],
         "graphql.unknown_operation"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 購読の口でも一覧だけを通す。 断りは1件目の応答で届き、そのまま閉じる。
+#[test]
+fn 購読できないものは_理由を1件流して閉じる() {
+    let dir = dir("subscribe");
+    let (_app, window) = support::app(&dir, &operations());
+    for (operation, code) in [
+        (
+            "subscription S { playbackEvents(playback: \"x\") { __typename } }",
+            "graphql.unknown_operation",
+        ),
+        ("h-privacy", "graphql.not_a_subscription"),
+    ] {
+        let mut watching =
+            stream::subscribe(&window, operation, Value::Null).expect("始められること");
+        let refused = watching.next();
+        assert_eq!(refused["type"], "next", "{refused}");
+        assert_eq!(
+            refused["payload"]["errors"][0]["extensions"]["code"], code,
+            "{refused}"
+        );
+        assert_eq!(watching.next(), json!({ "type": "complete" }));
+        // 終わったものをやめても、断られない。
+        watching.unsubscribe();
+        assert!(watching.is_quiet(Duration::from_millis(50)));
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 

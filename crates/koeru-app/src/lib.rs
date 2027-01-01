@@ -23,6 +23,7 @@ mod graphql_export;
 mod graphql_host;
 mod graphql_recording;
 mod graphql_songs;
+mod graphql_stream;
 mod graphql_subbank;
 pub mod latency;
 pub mod packaging;
@@ -66,13 +67,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::rows_with_takes,
             commands::recording_order,
             commands::set_recording_order,
-            commands::subbank::subbanks,
-            commands::subbank::voice_colors,
-            commands::subbank::add_subbank,
-            commands::subbank::revise_subbank,
-            commands::subbank::reorder_subbanks,
-            commands::subbank::set_subbank_tone_range,
-            commands::subbank::remove_subbank,
             commands::adopt_take,
             commands::otos_of_take,
             commands::play_take,
@@ -241,6 +235,12 @@ pub fn run() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || watch_devices(&handle, &stop));
                 Ok(())
+            }
+        })
+        .on_page_load(|webview, page| {
+            use tauri::Manager as _;
+            if page.event() == tauri::webview::PageLoadEvent::Started {
+                graphql_stream::forget_page(webview.app_handle(), webview.label());
             }
         })
         .invoke_handler(graphql::invoke_handler(specta_builder.invoke_handler()))

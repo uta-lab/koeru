@@ -21,10 +21,15 @@
 //! ——「曲を止めると、積んである合成の前処理も捨てる」という規則は
 //! `Studio::stop_preview` 側にコメントで残す。
 
-use std::time::Instant;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
+use futures_util::StreamExt as _;
+use futures_util::stream;
 use koeru_audio::backend::current as mac;
-use koeru_runtime::audio::PlaybackId;
+use koeru_runtime::audio::{PlaybackEnd, PlaybackId, PlaybackSeen, Watch};
+use tokio::sync::watch;
 
 use crate::capture_lease::DropFirst;
 use crate::preview::Running;
@@ -34,7 +39,7 @@ pub(crate) fn clip_ms(samples: usize, rate_hz: u32) -> f64 {
     f64::from(u32::try_from(samples).unwrap_or(u32::MAX)) * 1000.0 / f64::from(rate_hz.max(1))
 }
 
-/// 単発の再生1回ぶん。
+/// 再生1回ぶん。
 ///
 /// 鳴り終わりは鳴らし始めてからの時刻で数える。 出力の callback が読んだ位置ではないので、
 /// 出力の遅れのぶん先に終わったと言う。
@@ -48,7 +53,92 @@ pub struct Clip {
 impl Clip {
     #[must_use]
     pub fn is_playing(&self) -> bool {
-        self.started.elapsed().as_secs_f64() * 1000.0 < self.duration_ms
+        self.position_ms() < self.duration_ms
+    }
+
+    fn position_ms(&self) -> f64 {
+        self.started.elapsed().as_secs_f64() * 1000.0
+    }
+}
+
+/// 再生の経過を知らせる間隔（`DEC-RM0QCP`）。
+const PROGRESS: Duration = Duration::from_millis(50);
+
+/// 覚えておく再生の数。 購読が届く前に鳴り終わっても、終わり方を答えられるようにする。
+const REMEMBERED: usize = 8;
+
+/// 最近の再生を、`Studio` のロックの外から読む持ち手。
+///
+/// 覚えるのは [`REMEMBERED`] 件まで。 読む側は時刻と終わり方だけを見るので、購読を
+/// 付けても外しても再生には触らない。
+#[derive(Debug, Clone, Default)]
+pub struct PlaybackLog(Arc<Mutex<VecDeque<Logged>>>);
+
+#[derive(Debug, Clone)]
+struct Logged {
+    clip: Clip,
+    /// 終わり方。 鳴り終わりは時刻で分かるので、止めるか差し替えるまで `None` のまま。
+    end: watch::Receiver<Option<PlaybackEnd>>,
+}
+
+impl PlaybackLog {
+    fn push(&self, logged: Logged) {
+        let mut log = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if log.len() == REMEMBERED {
+            log.pop_front();
+        }
+        log.push_back(logged);
+    }
+
+    /// 再生の経過。 位置は引かれたときに読むので、受け手が遅れても溜まらない。
+    ///
+    /// 覚えていない再生は、止まったものとして答える。
+    pub fn events(&self, id: PlaybackId) -> Watch<PlaybackSeen> {
+        let found = {
+            let log = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            log.iter().find(|l| l.clip.id == id).cloned()
+        };
+        let Some(Logged { clip, end }) = found else {
+            return stream::iter([PlaybackSeen::Ended(PlaybackEnd::Stopped)]).boxed();
+        };
+        // 最初の1件は待たずに、いまの位置を言う。
+        stream::unfold(Some((end, false)), move |state| async move {
+            let (mut end, sent) = state?;
+            if sent {
+                let left = (clip.duration_ms - clip.position_ms()).max(0.0) / 1000.0;
+                let wait = PROGRESS.min(Duration::from_secs_f64(left));
+                // 止められたら、間隔を待たずに起きる。
+                let _ = tokio::time::timeout(wait, end.changed()).await;
+            }
+            let ended = *end.borrow();
+            let ended = ended.or((!clip.is_playing()).then_some(PlaybackEnd::Completed));
+            Some(match ended {
+                Some(end) => (PlaybackSeen::Ended(end), None),
+                None => {
+                    let position_ms = clip.position_ms().min(clip.duration_ms);
+                    (PlaybackSeen::Progress { position_ms }, Some((end, true)))
+                }
+            })
+        })
+        .boxed()
+    }
+}
+
+/// 鳴らしている再生。 落とすと、終わり方を [`PlaybackLog`] の読み手へ知らせる。
+#[derive(Debug)]
+struct Sounding {
+    clip: Clip,
+    end: watch::Sender<Option<PlaybackEnd>>,
+}
+
+impl Drop for Sounding {
+    fn drop(&mut self) {
+        let end = if self.clip.is_playing() {
+            PlaybackEnd::Stopped
+        } else {
+            PlaybackEnd::Completed
+        };
+        self.end.send_replace(Some(end));
     }
 }
 
@@ -80,22 +170,26 @@ impl Drop for Output {
 pub struct PlaybackLease {
     current: Option<Output>,
     /// いまの再生。 曲の試唱も持つ。 契約の停止は、この id で相手を指す。
-    clip: Option<Clip>,
+    clip: Option<Sounding>,
+    log: PlaybackLog,
 }
 
 impl PlaybackLease {
     #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            current: None,
-            clip: None,
-        }
+    pub fn new() -> Self {
+        Self::default()
     }
 
     /// いまの再生。 鳴り終わっていても、次に差し替えるまで残る。
     #[must_use]
-    pub const fn clip(&self) -> Option<Clip> {
-        self.clip
+    pub fn clip(&self) -> Option<Clip> {
+        self.clip.as_ref().map(|s| s.clip)
+    }
+
+    /// 最近の再生の持ち手。 出力枠の寿命で1つなので、差し替えのたびに取り直さない。
+    #[must_use]
+    pub fn log(&self) -> PlaybackLog {
+        self.log.clone()
     }
 
     /// いまの出力を止める。 曲を歌わせていれば、その合成も止まる。
@@ -110,8 +204,21 @@ impl PlaybackLease {
     /// 単発の再生に差し替える。 前の出力を止めるのは呼び出し側の役目
     /// （[`Self::stop`]）——ここでは差し替えるだけ。
     pub fn set_clip(&mut self, playback: mac::Playback, duration_ms: f64) {
-        self.track(duration_ms);
+        self.sound(duration_ms);
         self.current = Some(Output::Clip(playback));
+    }
+
+    /// 鳴らし始めたことを覚え、その再生の id を返す。
+    fn sound(&mut self, duration_ms: f64) -> PlaybackId {
+        let clip = Clip {
+            id: PlaybackId::generate(),
+            duration_ms,
+            started: Instant::now(),
+        };
+        let (end, ended) = watch::channel(None);
+        self.log.push(Logged { clip, end: ended });
+        self.clip = Some(Sounding { clip, end });
+        clip.id
     }
 
     /// 曲の試唱に差し替える。 前提は [`Self::set_clip`] と同じ。
@@ -121,18 +228,8 @@ impl PlaybackLease {
         running: Running,
         duration_ms: f64,
     ) -> PlaybackId {
-        let id = self.track(duration_ms);
+        let id = self.sound(duration_ms);
         self.current = Some(Output::Song(DropFirst::new(stream, running)));
-        id
-    }
-
-    fn track(&mut self, duration_ms: f64) -> PlaybackId {
-        let id = PlaybackId::generate();
-        self.clip = Some(Clip {
-            id,
-            duration_ms,
-            started: Instant::now(),
-        });
         id
     }
 }
@@ -140,12 +237,82 @@ impl PlaybackLease {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, Mutex};
 
     #[test]
     fn 新規のレースは何も鳴っていない() {
         let lease = PlaybackLease::new();
         assert!(lease.current.is_none());
+    }
+
+    /// 鳴らしてから終わるまでに流れたものを全部読む。
+    fn seen(events: Watch<PlaybackSeen>) -> Vec<PlaybackSeen> {
+        tauri::async_runtime::block_on(events.collect())
+    }
+
+    #[test]
+    fn 鳴り終わると_進みのあとに終わりを1件流して閉じる() {
+        let mut lease = PlaybackLease::new();
+        lease.sound(120.0);
+        let id = lease.clip().expect("鳴らしている").id;
+        let all = seen(lease.log().events(id));
+        let (last, progress) = all.split_last().expect("終わりがある");
+        assert_eq!(*last, PlaybackSeen::Ended(PlaybackEnd::Completed));
+        // 何件届くかは言わない。 混んだ機械では、待つあいだに鳴り終わる。
+        let positions: Vec<f64> = progress
+            .iter()
+            .map(|p| match p {
+                PlaybackSeen::Progress { position_ms } => *position_ms,
+                PlaybackSeen::Ended(_) => panic!("途中で終わった: {all:?}"),
+            })
+            .collect();
+        assert!(positions.is_sorted(), "{positions:?}");
+        // 終わってから購読しても、終わり方を答える。 差し替えたあとも変わらない。
+        let completed = [PlaybackSeen::Ended(PlaybackEnd::Completed)];
+        assert_eq!(seen(lease.log().events(id)), completed);
+        lease.sound(1_000.0);
+        assert_eq!(seen(lease.log().events(id)), completed);
+    }
+
+    #[test]
+    fn 止めるとすぐに終わりが届き_購読をやめても再生は止まらない() {
+        let mut lease = PlaybackLease::new();
+        lease.sound(600_000.0);
+        let id = lease.clip().expect("鳴らしている").id;
+        let log = lease.log();
+
+        // 進みは繰り返し届く。 読み終えると購読は落ちる。
+        let progress = seen(log.events(id).take(2).boxed());
+        assert!(
+            matches!(progress[..], [PlaybackSeen::Progress { position_ms: a }, PlaybackSeen::Progress { position_ms: b }] if a < b),
+            "{progress:?}"
+        );
+        assert!(lease.clip().is_some_and(|c| c.is_playing()));
+
+        let waiting = std::thread::spawn(move || seen(log.events(id)));
+        std::thread::sleep(Duration::from_millis(20));
+        lease.stop();
+        let all = waiting.join().expect("終わること");
+        assert_eq!(all.last(), Some(&PlaybackSeen::Ended(PlaybackEnd::Stopped)));
+    }
+
+    #[test]
+    fn 覚える数には上限があり_忘れた再生は止まったものと答える() {
+        let mut lease = PlaybackLease::new();
+        lease.sound(600_000.0);
+        let first = lease.clip().expect("鳴らしている").id;
+        for _ in 0..REMEMBERED {
+            lease.sound(600_000.0);
+        }
+        assert_eq!(
+            lease.log.0.lock().expect("毒されていない").len(),
+            REMEMBERED
+        );
+        for id in [first, PlaybackId::generate()] {
+            assert_eq!(
+                seen(lease.log().events(id)),
+                [PlaybackSeen::Ended(PlaybackEnd::Stopped)]
+            );
+        }
     }
 
     #[test]

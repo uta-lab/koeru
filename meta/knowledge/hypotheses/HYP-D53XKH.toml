@@ -1,0 +1,14 @@
+schema = 'design-hypothesis'
+id = 'HYP-D53XKH'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、書き出す前の検証は、oto エントリが約 3,750 件あっても 5 秒以内に終わる。
+'''
+scope = '''
+書き出しを押してから、足りないものと直す所が画面に出るまで。
+
+5 秒という線の理由の記録は無い。 確かめるには、同じ規模のプロジェクトで測り、待てる長さかを見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

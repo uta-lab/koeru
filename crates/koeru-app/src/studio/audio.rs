@@ -5,10 +5,12 @@ use koeru_audio::Device;
 use koeru_audio::backend::current as mac;
 use koeru_core::leak::LeakCheck;
 use koeru_runtime::audio::{ChannelSource, InputLeaseId};
+use tokio::sync::watch;
 
 use super::Studio;
 use crate::capture_lease::CaptureLease;
-use crate::playback_lease::Clip;
+use crate::playback_lease::{Clip, PlaybackLog};
+use crate::pump::Published;
 
 impl Studio {
     /// 開いている入力への貸与。
@@ -37,8 +39,19 @@ impl Studio {
         self.leak
     }
 
-    /// いまの単発の再生。
-    pub(crate) const fn clip(&self) -> Option<Clip> {
+    /// いまの再生。
+    pub(crate) fn clip(&self) -> Option<Clip> {
         self.output.clip()
+    }
+
+    /// 最近の再生の持ち手。 状態ロックの外から読むために出す。
+    pub(crate) fn playback_log(&self) -> PlaybackLog {
+        self.output.log()
+    }
+
+    /// 開いている入力と、その包絡の知らせの受け口。 状態ロックの外から読むために出す。
+    pub(crate) fn input_feed(&self) -> Option<(InputLeaseId, watch::Receiver<Published>)> {
+        let lease = self.lease.as_ref()?;
+        Some((lease.id(), lease.pump().published()))
     }
 }

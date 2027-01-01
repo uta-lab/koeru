@@ -28,7 +28,7 @@ impl Studio {
         Ok(Self {
             library: Library::open(library_root)?,
             boot: crate::LibraryBoot::default(),
-            // 起動時に1度だけ選ぶ（`TGT-ALN-004`。テイクごとに 96MiB を読み直さない）。
+            // 起動時に1度だけ選ぶ（`REQ-2B8XSG`。テイクごとに 96MiB を読み直さない）。
             // モデルが無いのはビルドの失敗（`DEC-281C1R`）。ここで止める。
             aligner: crate::align::Chosen::detect()?,
             open: None,

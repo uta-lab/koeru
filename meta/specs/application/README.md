@@ -145,22 +145,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 `Query.waveformWindow` を小さい画素数で読む。 行と確認の `key`（結合した文字列）は
 `RowId` / `EntryId` / `TargetId` に分かれる。
 
-### サブバンクの枠（`DEC-DEH9HF` の例外）
-
-SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド。 型と欄の名前は SDL のまま。
-貸与・操作の識別子・読んだ版は運ばないので、入力から落とし、payload の `receipt` も持たない。
-`OperationIdReused` は返らない。 開いていないときは `ProjectLeaseExpired` を返す。
-
-| コマンド | 行き先 | 種類 | 落とした欄 |
-|---|---|---|---|
-| `subbanks` | `RecordingFacet.subbanks` | Query | — |
-| `voice_colors` | `RecordingFacet.voiceColors` | Query | — |
-| `add_subbank` | `Mutation.addSubbank` | Mutation | `lease`・`operationId`・`receipt` |
-| `revise_subbank` | `Mutation.reviseSubbank` | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
-| `reorder_subbanks` | `Mutation.reorderSubbanks` | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
-| `set_subbank_tone_range` | `Mutation.setSubbankToneRange` | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
-| `remove_subbank` | `Mutation.removeSubbank` | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
-
 ### 配布物と版（`DEC-DEH9HF` の例外）
 
 SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド（`DEC-XA52CJ`）。 型と欄の名前は

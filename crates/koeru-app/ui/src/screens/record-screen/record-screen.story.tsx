@@ -17,15 +17,9 @@ import {
 import { on } from "~/lib/graphql/bridge.mock";
 import type { RowId, SongId } from "~/lib/graphql/scalars";
 import { api } from "~/lib/ipc";
-import type {
-  GuideTempo,
-  PitchTrack,
-  ProgressView,
-  RowTakesView,
-  Subbank,
-  TakeView,
-} from "~/lib/ipc";
+import type { GuideTempo, PitchTrack, ProgressView, RowTakesView, TakeView } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
+import { type MockSubbank, 枠を返す } from "~/lib/subbanks.mock";
 
 const NORMAL = "1";
 const WHISPER = "2";
@@ -66,14 +60,12 @@ const rows = [
   row("w2", WHISPER, "な に ぬ ね の"),
 ];
 
-const subbank = (id: string, voiceColor: string, done: number, total: number): Subbank => ({
+const subbank = (id: string, voiceColor: string, done: number, total: number): MockSubbank => ({
   id,
   voiceColor,
   method: "CVVC",
-  preset: null,
   tone: { midi: 57, name: "A3" },
-  toneRange: { low: { midi: 50, name: "D3" }, high: { midi: 62, name: "D4" }, edited: false },
-  progress: { recordedRows: done, rows: total, remainingSeconds: 60 },
+  progress: { recordedRows: done, rows: total },
   hasTakes: done > 0,
 });
 
@@ -185,10 +177,7 @@ const meta = {
     mocked(api.rowsWithTakes).mockResolvedValue(rows);
     開ける();
     曲バンク([FIRST_SONG]);
-    mocked(api.subbanks).mockResolvedValue([
-      subbank(NORMAL, "Normal", 1, 3),
-      subbank(WHISPER, "Whisper", 0, 2),
-    ]);
+    枠を返す(() => [subbank(NORMAL, "Normal", 1, 3), subbank(WHISPER, "Whisper", 0, 2)]);
     mocked(api.recordingOrder).mockImplementation(async (sb) => ({
       mode: "CoverageEfficiency",
       row_ids: sb === WHISPER ? ["w1", "w2"] : ["n2", "n3", "w1", "w2"],
@@ -429,7 +418,7 @@ export const ボード: Story = {
   beforeEach: () => {
     mocked(api.rowsWithTakes).mockResolvedValue(boardRows());
     曲バンク(BOARD_SONGS);
-    mocked(api.subbanks).mockResolvedValue([subbank(NORMAL, "Normal", 93, 131)]);
+    枠を返す(() => [subbank(NORMAL, "Normal", 93, 131)]);
     mocked(api.recordingOrder).mockResolvedValue({ mode: "SongBankFirst", row_ids: ["b3"] });
     mocked(api.listDevices).mockResolvedValue([{ id: "usb", name: "USB Audio CODEC" }]);
     mocked(api.chosenDevice).mockResolvedValue({ id: "usb", armed: true, recording: false });

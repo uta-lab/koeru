@@ -60,8 +60,7 @@ impl Reach {
     /// 「編集画面を開かずに済む」と対外的に言えるか。
     ///
     /// どの方式でも偽。 単独音は保留（`REQ-V30392`）、
-    /// 連続音以上は空にならない前提。`TGT-ALN-007` が数値目標を置いていないのと同じ理由で、
-    /// 根拠が実測に無い間は宣言しない（`DEC-5G2CEN`）。
+    /// 連続音以上は空にならない前提。 根拠が実測に無い間は宣言しない（`DEC-5G2CEN`）。
     #[must_use]
     pub const fn may_claim_no_editing(self) -> bool {
         false
@@ -106,7 +105,7 @@ mod tests {
     }
 
     /// どの方式でも「開かずに済む」とは言わない。
-    /// 根拠が実測に無い（`TGT-ALN-007`、`DEC-5G2CEN`）。
+    /// 根拠が実測に無い（`DEC-5G2CEN`）。
     #[test]
     fn 開かずに済むとは言わない() {
         for m in [Method::Single, Method::Sequential, Method::Cvvc] {

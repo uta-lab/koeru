@@ -77,7 +77,3 @@ affects_components = [
   'CMP-003',
   'CMP-004',
 ]
-affects_targets = [
-  'TGT-ALN-003',
-  'TGT-PLT-003',
-]

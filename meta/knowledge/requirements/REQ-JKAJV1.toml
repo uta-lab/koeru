@@ -1,0 +1,20 @@
+schema = 'requirement'
+id = 'REQ-JKAJV1'
+title = '全件再推定では、マスターの WAV を順に読む'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-D55Z2F',
+]
+statement = '全件再推定でマスターの WAV を読み直すときは、ファイルの並びに沿って順に読み、読み込みに使う時間を 2 分以内にする'
+kind = 'quantitative'
+metric = 'full_reestimation_read_duration'
+operator = '<='
+limit = 120
+unit = 's'
+scope = '全件再推定の 10 分のうち、ディスクから読む時間'
+workloads = ['workload:continuous-8mora-3pitch']
+established_by = ['DEC-E6HE5K']
+notes = [
+  '1秒あたりの量ではなく読み方で縛る。 プロジェクトの容量が決まらず、量を出せないため（`DEC-E6HE5K`）',
+  '回転ディスクでテイクごとに飛び飛びに読むと、10 分を読み込みだけで使い切る',
+]

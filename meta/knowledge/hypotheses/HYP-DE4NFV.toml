@@ -1,0 +1,18 @@
+schema = 'design-hypothesis'
+id = 'HYP-DE4NFV'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、ZIP の生成は、単独音の1音階なら 3 秒以内、多音階の連続音なら 45 秒以内に終わる。
+書いたあとの読み戻し検証は、生成にかかった時間の 30% 以内に終わる。
+'''
+scope = '''
+単独音は `workload:single-core-1pitch`、多音階は `workload:continuous-8mora-3pitch` の規模。
+書き出し前の検証と、周波数表の生成は含めない。
+
+3 秒、45 秒、30% のどれも、理由の記録が無い。 元の条件は、単独音が約 120 項目・約 21MB、
+多音階の連続音が約 750 項目・約 275MB で、今の2つの規模とは行数が違う。
+確かめるには、2つの規模で書き出しを測り、待てる長さかを見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

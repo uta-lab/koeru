@@ -1,0 +1,19 @@
+schema = 'requirement'
+id = 'REQ-R0YDRD'
+title = '波形とスペクトログラムのスクロールとズームを 60fps で描く'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-NZ6BNG',
+  'REQ-WXS4X3',
+]
+statement = '原音設定の編集画面で、波形とスペクトログラムを横に動かす・拡大する間、1フレームを 16.7 ms 以内に描く。 スペクトログラムは描き直すだけで、計算し直さない'
+kind = 'quantitative'
+metric = 'editor_frame_time'
+operator = '<='
+limit = 16.7
+unit = 'ms'
+scope = 'チャートの計算が済んでいる範囲。 最初の計算の時間は含めない'
+notes = [
+  '60fps は、描き直しだけなら最大に拡大しても届くと見込んだ線（`Q-WJT9B0`）。 実測ではない',
+  'メインスレッドで使ってよい時間は `REQ-WXS4X3` が持つ。 こちらは、合成と描画を含めた1フレーム全体の線',
+]

@@ -19,17 +19,18 @@ import { type VoiceSong, VoiceSongs } from "~/components/voice-songs";
 import { graphql } from "~/gql";
 import type { RenameProjectMutationVariables } from "~/gql/graphql";
 import { execute, graphqlQuery, newOperationId } from "~/lib/graphql/client";
-import type { OperationId, ProjectId } from "~/lib/graphql/scalars";
-import { api, errorMessage, type RowTakesView, type Subbank } from "~/lib/ipc";
+import type {
+  MethodPresetId,
+  OperationId,
+  ProjectId,
+  ProjectLease,
+  SubbankId,
+} from "~/lib/graphql/scalars";
+import { api, errorMessage, type RowTakesView } from "~/lib/ipc";
 import { renameProject } from "~/lib/library";
-import {
-  ledgerKey,
-  packageImageQuery,
-  progressQuery,
-  rowsWithTakesQuery,
-  subbanksQuery,
-} from "~/lib/queries";
+import { ledgerKey, packageImageQuery, progressQuery, rowsWithTakesQuery } from "~/lib/queries";
 import { singSong, songPlanQuery } from "~/lib/songs";
+import { readSubbanks, type Subbank, SubbanksDocument, subbanksQuery } from "~/lib/subbanks";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 import { type ImageColor, imageColorFromWire, imageColorToWire } from "~/lib/voice-color";
 
@@ -159,6 +160,104 @@ const VoicebankDocument = graphql(`
   }
 `);
 
+const AddSubbank = graphql(`
+  mutation AddSubbank(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $voiceColor: String
+    $preset: MethodPresetId!
+    $tone: Int!
+  ) {
+    addSubbank(
+      input: {
+        lease: $lease
+        operationId: $operationId
+        voiceColor: $voiceColor
+        preset: $preset
+        tone: $tone
+      }
+    ) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+const ReviseSubbank = graphql(`
+  mutation ReviseSubbank(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $baseRevision: Revision!
+    $subbank: SubbankId!
+    $voiceColor: String
+    $clearVoiceColor: Boolean
+    $preset: MethodPresetId
+  ) {
+    reviseSubbank(
+      input: {
+        lease: $lease
+        operationId: $operationId
+        baseRevision: $baseRevision
+        subbank: $subbank
+        voiceColor: $voiceColor
+        clearVoiceColor: $clearVoiceColor
+        preset: $preset
+      }
+    ) {
+      receipt {
+        revision
+      }
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+const RemoveSubbank = graphql(`
+  mutation RemoveSubbank(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $baseRevision: Revision!
+    $subbank: SubbankId!
+    $acknowledgedTakes: Int!
+  ) {
+    removeSubbank(
+      input: {
+        lease: $lease
+        operationId: $operationId
+        baseRevision: $baseRevision
+        subbank: $subbank
+        acknowledgedTakes: $acknowledgedTakes
+      }
+    ) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+/**
+ * 今の版。 付け替えと削除はこれを `baseRevision` にする。
+ *
+ * 画面の読みの版は使わない。 枠と関係の無い書き込み（入力の選択など）でも版は進み、
+ * 読み直しが起きないまま押すと、中身が同じでも衝突で断られる。 消えるテイクの数は
+ * `acknowledgedTakes` が照らす。
+ */
+const currentRevision = async (lease: ProjectLease) =>
+  readSubbanks(await execute(SubbanksDocument, { lease })).revision;
+
 /** 枠の名乗り（声色と音階。 「Normal A3」）。 歌えない曲の「どの枠の」に使う。 */
 const whereLabel = (s: Subbank) =>
   [s.voiceColor, s.tone.name].filter((p) => p !== null && p !== "").join(" ");
@@ -174,18 +273,18 @@ const VoicebankBody = ({ id }: { id: string }) => {
   /*
    * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
    */
-  const [{ data: opened }, { data: progress }, { data: subbanks }, { data: rows }] =
+  const [{ data: voicebank }, { data: progress }, { data: subbanks }, { data: rows }] =
     useSuspenseQueries({
       queries: [
         graphqlQuery(VoicebankDocument, { lease }),
         progressQuery(id),
-        subbanksQuery(id),
+        subbanksQuery(lease),
         rowsWithTakesQuery(id),
       ],
     });
-  if (opened.project.__typename !== "Project") throw new Error(opened.project.message);
-  const { displayName, voice } = opened.project;
-  const songs = opened.project.repertoire.bank;
+  if (voicebank.project.__typename !== "Project") throw new Error(voicebank.project.message);
+  const { displayName, voice } = voicebank.project;
+  const songs = voicebank.project.repertoire.bank;
 
   const [notice, setNotice] = useState<string | null>(null);
   /** 枠の操作の失敗。 帯の上に出す。 上の段に出すと、帯まで送った画面では見えない。 */
@@ -279,9 +378,26 @@ const VoicebankBody = ({ id }: { id: string }) => {
     setSubbankNotice(outcome.message ?? "枠を変えられませんでした。");
   };
 
+  /** 貸与。 `ProjectGate` の中なので、開いていないことは起きない。 */
+  const opened = (): ProjectLease => {
+    if (lease === null) throw new Error("音源が開かれていません");
+    return lease;
+  };
+
   const add = useMutation({
-    mutationFn: (input: { voiceColor: string | null; preset: string; tone: number }) =>
-      api.addSubbank({ ...input, after: null }),
+    mutationFn: async (input: {
+      operationId: OperationId;
+      voiceColor: string | null;
+      preset: string;
+      tone: number;
+    }) => {
+      const { addSubbank } = await execute(AddSubbank, {
+        ...input,
+        preset: input.preset as MethodPresetId,
+        lease: opened(),
+      });
+      return addSubbank;
+    },
     onMutate: () => setSubbankNotice(null),
     onError: failSubbank,
     onSuccess: settleSubbank,
@@ -289,8 +405,22 @@ const VoicebankBody = ({ id }: { id: string }) => {
   });
 
   const remove = useMutation({
-    mutationFn: (subbank: BandSubbank) =>
-      api.removeSubbank({ subbank: subbank.id, acknowledgedTakes: subbank.takes }),
+    mutationFn: async ({
+      operationId,
+      subbank,
+    }: {
+      operationId: OperationId;
+      subbank: BandSubbank;
+    }) => {
+      const { removeSubbank } = await execute(RemoveSubbank, {
+        lease: opened(),
+        operationId,
+        baseRevision: await currentRevision(opened()),
+        subbank: subbank.id as SubbankId,
+        acknowledgedTakes: subbank.takes,
+      });
+      return removeSubbank;
+    },
     onMutate: () => setSubbankNotice(null),
     onError: failSubbank,
     onSuccess: settleSubbank,
@@ -302,16 +432,21 @@ const VoicebankBody = ({ id }: { id: string }) => {
     mutationFn: async (
       changes: readonly { subbank: string; voiceColor?: string | null; preset?: string }[],
     ) => {
+      let baseRevision = await currentRevision(opened());
       for (const change of changes) {
         const clear = change.voiceColor === null;
-        const { outcome } = await api.reviseSubbank({
-          subbank: change.subbank,
+        const { reviseSubbank } = await execute(ReviseSubbank, {
+          lease: opened(),
+          operationId: newOperationId(),
+          baseRevision,
+          subbank: change.subbank as SubbankId,
           voiceColor: change.voiceColor ?? null,
           clearVoiceColor: clear ? true : null,
-          tone: null,
-          preset: change.preset ?? null,
+          preset: (change.preset ?? null) as MethodPresetId | null,
         });
+        const { outcome } = reviseSubbank;
         if (outcome.__typename !== "SubbankRevised") return { outcome };
+        baseRevision = reviseSubbank.receipt.revision;
       }
       return { outcome: { __typename: "SubbankRevised" } };
     },
@@ -445,8 +580,8 @@ const VoicebankBody = ({ id }: { id: string }) => {
             </p>
           )
         }
-        onAdd={(input) => add.mutate(input)}
-        onRemove={(subbank) => remove.mutate(subbank)}
+        onAdd={(input) => add.mutate({ ...input, operationId: newOperationId() })}
+        onRemove={(subbank) => remove.mutate({ operationId: newOperationId(), subbank })}
         onChangeMethod={(items, preset) =>
           revise.mutate(items.map((s) => ({ subbank: s.id, preset })))
         }

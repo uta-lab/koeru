@@ -6,14 +6,17 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use async_graphql::futures_util::StreamExt as _;
+use async_graphql::futures_util::stream;
 use koeru_core::project::{Library, Manifest, Method};
 use koeru_failure::{Class, Failure, Outcome};
 use koeru_graphql::{ExecuteRequest, Executor, OpenProjects, Operations, Services};
 use koeru_model::leak::LeakCheck;
 use koeru_runtime::audio::{
     ArmRequest, AudioEnvironment, AudioHost, CalibrateRequest, Calibrated, ChannelSource,
-    GainControl, InputAnswer, InputDevice, InputLease, InputLeaseEnded, InputLeaseId,
-    MicProcessing, MixRequest, OutputRoute, PlaybackId, Probe, Started,
+    GainControl, InputAnswer, InputDevice, InputFrame, InputLease, InputLeaseEnded, InputLeaseId,
+    MicProcessing, MixRequest, OutputRoute, PlaybackEnd, PlaybackId, PlaybackSeen, Probe, Started,
+    Watch,
 };
 use koeru_runtime::host::{Applied, HostFailure, Receipts};
 use koeru_runtime::library::LibraryStore;
@@ -127,6 +130,24 @@ mutation Stop($playback: PlaybackId!) {
       ... on PlaybackStopped { playback }
       ... on PlaybackAlreadyEnded { playback }
     }
+  }
+}";
+
+const ENVELOPE: &str = "
+subscription Envelope($input: InputLeaseId!) {
+  inputEnvelope(input: $input) {
+    __typename
+    ... on InputEnvelopeFrame { position steps { low high } clippedRuns prerollMs dropped }
+    ... on Problem { code }
+  }
+}";
+
+const PLAYBACK: &str = "
+subscription Playback($playback: PlaybackId!) {
+  playbackEvents(playback: $playback) {
+    __typename
+    ... on PlaybackProgress { positionMs }
+    ... on PlaybackEnded { reason }
   }
 }";
 
@@ -321,6 +342,35 @@ impl AudioHost for Fake {
         }
         self.answer(stopped)
     }
+
+    fn input_envelope(&self, _: InputLeaseId) -> Result<Watch<InputFrame>, HostFailure> {
+        let frames = self.on_input(vec![
+            InputFrame {
+                // 32 bit に収まらない位置。
+                position: 5_000_000_000,
+                steps: vec![(-0.5, 0.25)],
+                clipped_runs: 2,
+                preroll_ms: 1500,
+                dropped: 0,
+            },
+            InputFrame {
+                position: 5_000_002_205,
+                dropped: 3,
+                ..InputFrame::default()
+            },
+        ])?;
+        Ok(stream::iter(frames.unwrap_or_default()).boxed())
+    }
+
+    fn playback_events(&self, playback: PlaybackId) -> Result<Watch<PlaybackSeen>, HostFailure> {
+        let end = if *self.playing.lock().expect("毒されていない") == Some(playback) {
+            PlaybackEnd::Completed
+        } else {
+            PlaybackEnd::Stopped
+        };
+        let progress = PlaybackSeen::Progress { position_ms: 12.5 };
+        self.answer(stream::iter([progress, PlaybackSeen::Ended(end)]).boxed())
+    }
 }
 
 struct Fixture {
@@ -365,6 +415,8 @@ impl Fixture {
             "pitch": PITCH,
             "audition": AUDITION,
             "stop": STOP,
+            "envelope": ENVELOPE,
+            "playback": PLAYBACK,
         });
         let executor = Executor::new(
             Services {
@@ -407,6 +459,17 @@ impl Fixture {
         let response = self.run(operation, variables);
         assert_eq!(response.get("errors"), None, "{response}");
         response["data"][field].clone()
+    }
+
+    /// 購読し、閉じるまでに届いた応答を全部読む。
+    fn watch(&self, operation: &str, variables: Value) -> Vec<Value> {
+        let responses = self.executor.subscribe(ExecuteRequest {
+            operation: operation.to_owned(),
+            variables,
+        });
+        futures_executor::block_on_stream(responses)
+            .map(|r| serde_json::to_value(r).expect("直列化できること"))
+            .collect()
     }
 
     fn arm(&self, id: &str, device: &str) -> Value {
@@ -723,6 +786,76 @@ fn 鳴らした再生は識別子と長さを返し_1回だけ止められる() 
         f.data("stop", "stopPlayback", json!({ "playback": "読めない" }))["outcome"]["__typename"],
         "PlaybackAlreadyEnded"
     );
+}
+
+#[test]
+fn 包絡は契約の形で流れ_貸与の終わりを1件流して閉じる() {
+    let f = Fixture::new("envelope");
+    let ended = json!({ "data": { "inputEnvelope": {
+        "__typename": "InputLeaseEnded", "code": "audio.input_lease_ended",
+    } } });
+    assert_eq!(
+        f.watch("envelope", json!({ "input": input() })),
+        [
+            json!({ "data": { "inputEnvelope": {
+                "__typename": "InputEnvelopeFrame", "position": 5_000_000_000_u64,
+                "steps": [{ "low": -0.5, "high": 0.25 }],
+                "clippedRuns": 2, "prerollMs": 1500.0, "dropped": 0,
+            } } }),
+            json!({ "data": { "inputEnvelope": {
+                "__typename": "InputEnvelopeFrame", "position": 5_000_002_205_u64,
+                "steps": [], "clippedRuns": 0, "prerollMs": 0.0, "dropped": 3,
+            } } }),
+            ended.clone(),
+        ]
+    );
+    let only_ended = [ended];
+    let unreadable = f.watch("envelope", json!({ "input": "読めない" }));
+    assert_eq!(unreadable, only_ended);
+    *f.host.ended.lock().expect("毒されていない") = true;
+    let closed = f.watch("envelope", json!({ "input": input() }));
+    assert_eq!(closed, only_ended);
+}
+
+#[test]
+fn 再生の経過は_終わり方を1件流して閉じる() {
+    let f = Fixture::new("playback");
+    let events = |playback: &Value| f.watch("playback", json!({ "playback": playback }));
+    let end = |reason: &str| {
+        json!({ "data": { "playbackEvents": {
+            "__typename": "PlaybackEnded", "reason": reason,
+        } } })
+    };
+    let started = f.data("pitch", "playGuidePitch", json!({ "input": input() }));
+    assert_eq!(
+        events(&started["outcome"]["playback"]),
+        [
+            json!({ "data": { "playbackEvents": {
+                "__typename": "PlaybackProgress", "positionMs": 12.5,
+            } } }),
+            end("COMPLETED"),
+        ]
+    );
+    assert_eq!(events(&json!("読めない")), [end("STOPPED")]);
+}
+
+#[test]
+fn 購読できない要求は_理由を1件流して閉じる() {
+    let f = Fixture::new("refused-watch");
+    for (operation, variables, code) in [
+        (ENVELOPE, Value::Null, "graphql.unknown_operation"),
+        ("environment", Value::Null, "graphql.not_a_subscription"),
+        ("envelope", Value::Null, "graphql.invalid_request"),
+    ] {
+        let all = f.watch(operation, variables);
+        assert_eq!(all.len(), 1, "{all:?}");
+        assert_eq!(all[0]["errors"][0]["extensions"]["code"], code, "{all:?}");
+    }
+    f.host
+        .refuse_next(host_failure("app.broken", Class::Internal));
+    let all = f.watch("envelope", json!({ "input": input() }));
+    assert_eq!(all.len(), 1, "{all:?}");
+    assert_eq!(all[0]["errors"][0]["extensions"]["code"], "app.broken");
 }
 
 /// どれも操作の途中で起こりうる。 枝が無いと、画面は想定外の失敗としか言えない。

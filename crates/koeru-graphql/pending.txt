@@ -25,7 +25,9 @@ Project.jobs
 Project.review
 Project.tones
 RecordingFacet.input
+Subscription.jobEvents
+Subscription.jobQueue
+Subscription.projectEvents
 Take.analysis
 Take.capture
 Take.entries
-schema.subscription
