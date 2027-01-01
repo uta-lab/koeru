@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "~/components/app-shell";
 import { useProjectLease } from "~/components/project-gate";
 import { libraryQuery } from "~/lib/library";
-import { subbanksQuery } from "~/lib/queries";
+import { subbanksQuery } from "~/lib/subbanks";
 import { imageColorFromWire } from "~/lib/voice-color";
 
 /**
@@ -19,8 +19,8 @@ import { imageColorFromWire } from "~/lib/voice-color";
  */
 export const StudioShell = ({ id, children }: { id: string | undefined; children: ReactNode }) => {
   const projects = useQuery(libraryQuery());
-  const opened = useProjectLease() !== null;
-  const subbanks = useQuery({ ...subbanksQuery(id ?? ""), enabled: opened });
+  const lease = useProjectLease();
+  const subbanks = useQuery({ ...subbanksQuery(lease), enabled: lease !== null });
 
   return (
     <AppShell
