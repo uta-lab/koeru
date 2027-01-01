@@ -17,7 +17,7 @@
 //! `DEC-KQJG7M` が通常モードを合計5分とした。方式ごとに件数を持たずに済み、
 //! 多音階で上限が膨らむ問題が消える。
 //!
-//! 1件あたりの確認時間は未実測（`TGT-ALN-007` の note）。[`ReviewQueue::new`] に
+//! 1件あたりの確認時間は未実測。 [`ReviewQueue::new`] に
 //! 見積もりを渡す形にして、実測が出たら呼び出し側だけ直せばよいようにしてある。
 //!
 //! [`meta/specs/requirements/align-review.fsl`]: https://github.com/uta-lab/koeru/blob/main/meta/specs/requirements/align-review.fsl
@@ -29,7 +29,7 @@ use crate::oto::Oto;
 
 use crate::confidence::{Cause, Confidence};
 
-/// 通常モードで人に確認させる合計時間の上限（`DEC-KQJG7M`, `TGT-ALN-008`）。
+/// 通常モードで人に確認させる合計時間の上限（`DEC-KQJG7M`, `REQ-585TAP`）。
 pub const REVIEW_BUDGET: Duration = Duration::from_secs(5 * 60);
 
 /// 5値のどれか。固定は値単位で持つ（`REQ-SPXC84`）。
@@ -329,7 +329,7 @@ pub struct ReviewQueue {
     mode: ReviewMode,
     over_budget: bool,
     exported: bool,
-    /// 1件あたりの確認にかかる見積もり時間。未実測（`TGT-ALN-007`）。
+    /// 1件あたりの確認にかかる見積もり時間。未実測。
     per_item: Duration,
     /// 合計時間の上限（`DEC-KQJG7M`）。
     budget: Duration,

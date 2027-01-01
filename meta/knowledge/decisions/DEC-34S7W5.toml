@@ -31,7 +31,7 @@ presamp.ini の書き出しを既に要求しており、`character.yaml` に `d
 WASM を採らなかった理由はもう2つある。 macOS で JIT を使うと
 `com.apple.security.cs.allow-jit` が要り、hardened runtime の W^X を外すことになる。
 他人のコードを安全に走らせるために選んだ機構が、OS 側の防御を1段外す取り引きになる。
-インタプリタなら避けられるが、常駐ぶんが `BUDGET-MEMORY-001` の編集中モードの余裕
+インタプリタなら避けられるが、常駐ぶんが `REQ-KZEH30` の編集中モードの余裕
 （1456MB に対して上限 1500MB）を削る。
 
 書けないものを2つ認める。 (1) 音素の時間位置。presamp.ini は綴りの表で、
