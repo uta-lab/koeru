@@ -578,7 +578,7 @@ package = 'koeru-app'
 target = 'subbanks'
 platforms = ['macos']
 backends = ['native']
-min_cases = 9
+min_cases = 10
 contracts = ['DEC-SN979J', 'DEC-NWRM7M', 'REQ-TWR4K4', 'REQ-H6WX9Q', 'REQ-8HS7D5', 'REQ-9TS7B7', 'REQ-RJ3JMN', 'REQ-H7KYYF']
 
 [[suite]]
