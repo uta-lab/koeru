@@ -75,11 +75,11 @@ fn compare(
             let lost = match target_exists(before) {
                 Ok(false) => None,
                 Ok(true) => Some(format!(
-                    "試験の target は残っているのに、消えたか読めない。 試験が1件も無くなったのなら、\
-                     登録は残して min_cases を下げ、{REASONS} に理由を書く"
+                    "（消えたか、読めない）。 試験の target は残っている。 試験が1件も無くなったのなら、\
+                     登録は残して min_cases を 0 に下げ、{REASONS} に理由を書く"
                 )),
                 Err(e) => Some(format!(
-                    "消えた。 試験の target が残っているかを確かめられない: {e}"
+                    "。 試験の target が残っているかを確かめられない: {e}"
                 )),
             };
             if let Some(how) = lost {

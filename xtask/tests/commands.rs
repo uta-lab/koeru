@@ -2590,7 +2590,9 @@ fn check_meta_は試験の登録の契約が弱くなると落ちる() {
         assert_eq!(run.code, 1, "{run:?}");
         assert_has_line(
             &run,
-            &format!("  NG {what}の登録が試験の target は残っているのに、消えたか読めない。"),
+            &format!(
+                "  NG {what}の登録が無い（消えたか、読めない）。 試験の target は残っている。"
+            ),
         );
         fx.write(rel, &text);
     }
