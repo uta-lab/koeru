@@ -27,6 +27,7 @@ mod distribution;
 mod executor;
 mod inputs;
 mod intent;
+mod jobs;
 mod library;
 mod operations;
 mod privacy;
@@ -75,7 +76,11 @@ struct Mutation(
 
 /// 観測の root。
 #[derive(MergedSubscription, Debug, Default)]
-struct Subscription(audio::AudioSubscription);
+struct Subscription(
+    project::ProjectSubscription,
+    audio::AudioSubscription,
+    jobs::JobSubscription,
+);
 
 type Schema = async_graphql::Schema<Query, Mutation, Subscription>;
 

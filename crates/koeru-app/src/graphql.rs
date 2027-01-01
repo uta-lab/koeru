@@ -16,6 +16,7 @@ use koeru_graphql::{
 };
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::host::Receipts;
+use koeru_runtime::jobs::JobRuntime;
 use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use tauri::ipc::Invoke;
@@ -70,6 +71,10 @@ impl<R: Runtime> OpenProjects for OpenProject<R> {
     // テイクの確定のあいだ画面の読みが全部止まる（`tests/graphql_lock.rs` が見る）。
     fn current(&self) -> Option<Arc<ProjectRuntime>> {
         self.0.try_state::<AppState>()?.project_runtime()
+    }
+
+    fn jobs(&self) -> Option<Arc<JobRuntime>> {
+        Some(self.0.try_state::<AppState>()?.jobs())
     }
 }
 

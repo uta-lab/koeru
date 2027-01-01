@@ -56,6 +56,7 @@ pub mod catalog;
 pub mod distribution;
 pub mod error;
 pub mod exporting;
+pub mod feed;
 pub mod host;
 pub mod importing;
 pub mod jobs;
