@@ -4,6 +4,7 @@
 //! この crate 自身が持つ失敗は、貸与の失効と mutex の毒だけ。
 
 use koeru_core::db::LedgerError;
+use koeru_core::preset::PresetError;
 use koeru_core::project::ProjectError;
 use koeru_failure::{Class, Failure};
 
@@ -27,6 +28,10 @@ pub enum RuntimeError {
 
     #[error(transparent)]
     Project(#[from] ProjectError),
+
+    /// 方式プリセットから録音リストを作れない。
+    #[error(transparent)]
+    Reclist(#[from] PresetError),
 }
 
 impl Failure for RuntimeError {
@@ -36,6 +41,7 @@ impl Failure for RuntimeError {
             Self::Poisoned => "runtime.poisoned",
             Self::Ledger(e) => e.code(),
             Self::Project(e) => e.code(),
+            Self::Reclist(e) => e.code(),
         }
     }
 
@@ -51,6 +57,7 @@ impl Failure for RuntimeError {
             Self::Poisoned => Class::Internal,
             Self::Ledger(e) => e.class(),
             Self::Project(e) => e.class(),
+            Self::Reclist(e) => e.class(),
         }
     }
 }

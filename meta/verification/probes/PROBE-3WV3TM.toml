@@ -1,0 +1,21 @@
+schema = 'probe'
+id = 'PROBE-3WV3TM'
+title = 'project-storage.fsl から生成した試験が、録音を保存する実装で通る'
+targets = [
+  'OBL-WNE3D7',
+  'OBL-1Z8DAG',
+  'OBL-QS42WG',
+]
+limitations = '''
+落ちるのは、同じプロセスの中で実行時を手放して開き直すことで起こす。 電源断は見ない。
+製品がこの順で手を呼ぶかも見ない。 仕様と実装で書き方が違い、アダプタが写して合わせているところと、
+アダプタが断る手は、`crates/koeru-conformance/src/project_storage/mod.rs` の表にある。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-conformance'
+target = 'project_storage'
+platforms = ['macos', 'linux', 'windows']
+# 生成した 17 件（場面 16 と 1本の道）と、除いた手順がまだずれていることの1件。
+min_cases = 18

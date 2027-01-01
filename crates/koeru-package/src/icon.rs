@@ -121,6 +121,14 @@ pub fn to_portrait(source: &[u8]) -> Result<Portrait> {
     })
 }
 
+/// 画像の種類の名前。 [`to_bmp`] か [`to_portrait`] を通ったものだけを渡す。
+///
+/// 受け付けるのは PNG と JPEG（`DEC-Y97RRD`）だけなので、読めない種類は来ない。
+#[must_use]
+pub fn media_type(source: &[u8]) -> &'static str {
+    image::guess_format(source).map_or("application/octet-stream", |f| f.to_mime_type())
+}
+
 /// 寸法を確かめてから展開する。
 ///
 /// **展開の前に止める。** `load_from_memory` は画素を全部確保してから
@@ -216,6 +224,22 @@ mod tests {
         let w = i32::from_le_bytes([bmp[18], bmp[19], bmp[20], bmp[21]]);
         let h = i32::from_le_bytes([bmp[22], bmp[23], bmp[24], bmp[25]]);
         (w, h.abs())
+    }
+
+    #[test]
+    fn 受け取った絵の種類を言える() {
+        let source = png(10, 10);
+        assert_eq!(media_type(&source), "image/png");
+        let mut jpeg = Cursor::new(Vec::new());
+        image::load_from_memory(&source)
+            .expect("読めること")
+            .to_rgb8()
+            .write_to(&mut jpeg, ImageFormat::Jpeg)
+            .expect("書けること");
+        let jpeg = jpeg.into_inner();
+        assert_eq!(media_type(&jpeg), "image/jpeg");
+        let portrait = to_portrait(&jpeg).expect("変換できること").png;
+        assert_eq!(media_type(&portrait), "image/png");
     }
 
     #[test]

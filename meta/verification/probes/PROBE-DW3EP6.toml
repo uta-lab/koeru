@@ -30,4 +30,4 @@ package = 'koeru-app'
 target = 'export_package'
 platforms = ['macos']
 backends = ['native']
-min_cases = 16
+min_cases = 20

@@ -88,6 +88,9 @@ impl From<RuntimeError> for HostFailure {
     }
 }
 
+/// 版が分からない。 貸与が切れている、台帳を読めない、まだ project が無い。
+pub const UNKNOWN_REVISION: &str = "unknown";
+
 /// 持つ側が返す答え。
 #[derive(Debug, Clone)]
 pub struct Applied<T> {

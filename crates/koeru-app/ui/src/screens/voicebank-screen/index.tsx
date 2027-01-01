@@ -10,12 +10,18 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import { subbankLabel } from "~/components/app-shell/subbank";
 import { Breath } from "~/components/breath";
+import { useProjectLease } from "~/components/project-gate";
 import { songState } from "~/components/record-sidebar/from-views";
 import { type Band, type BandSubbank, SubbankBands } from "~/components/subbank-bands";
 import type { ToneSpan } from "~/components/lane-keyboard/geometry";
 import { VoiceIdentity } from "~/components/voice-identity";
 import { type VoiceSong, VoiceSongs } from "~/components/voice-songs";
+import { graphql } from "~/gql";
+import type { RenameProjectMutationVariables } from "~/gql/graphql";
+import { execute, newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectId } from "~/lib/graphql/scalars";
 import { api, errorMessage, type RowTakesView, type Subbank } from "~/lib/ipc";
+import { renameProject } from "~/lib/library";
 import {
   ledgerKey,
   packageImageQuery,
@@ -95,6 +101,19 @@ const toBands = (subbanks: readonly Subbank[], rows: readonly RowTakesView[]): B
   return bands;
 };
 
+const ChooseImageColor = graphql(`
+  mutation ChooseImageColor($lease: ProjectLease!, $operationId: OperationId!, $color: ImageColor) {
+    chooseImageColor(input: { lease: $lease, operationId: $operationId, color: $color }) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
 /** 枠の名乗り（声色と音階。 「Normal A3」）。 歌えない曲の「どの枠の」に使う。 */
 const whereLabel = (s: Subbank) =>
   [s.voiceColor, s.tone.name].filter((p) => p !== null && p !== "").join(" ");
@@ -103,6 +122,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
   const heading = useScreenFocus();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const lease = useProjectLease();
 
   /*
    * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
@@ -155,21 +175,29 @@ const VoicebankBody = ({ id }: { id: string }) => {
   );
 
   const rename = useMutation({
-    mutationFn: (name: string) => api.renameProject(id, name),
+    mutationFn: (variables: RenameProjectMutationVariables) => renameProject(variables),
     onMutate: () => setNotice(null),
     onError: fail,
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 
   const chooseColor = useMutation({
-    mutationFn: (color: ImageColor | null) =>
-      api.chooseImageColor({ color: imageColorToWire(color) }),
+    mutationFn: async (variables: { operationId: OperationId; color: ImageColor | null }) => {
+      if (lease === null) throw new Error("音源が開かれていません");
+      const { chooseImageColor } = await execute(ChooseImageColor, {
+        lease,
+        operationId: variables.operationId,
+        color: imageColorToWire(variables.color),
+      });
+      return chooseImageColor.outcome;
+    },
     onMutate: () => setNotice(null),
     onError: fail,
-    onSuccess: ({ outcome }) => {
-      if (outcome.__typename === "ImageColorChosen") void invalidate();
-      else setNotice(outcome.message);
+    onSuccess: (outcome) => {
+      if (outcome.__typename !== "ImageColorChosen") setNotice(outcome.message);
     },
+    // 取り直しを待たない。 待つと、そのあいだ次の色を選べない。
+    onSettled: () => void invalidate(),
   });
 
   const putPortrait = useMutation({
@@ -328,10 +356,13 @@ const VoicebankBody = ({ id }: { id: string }) => {
                 started: recordedRows > 0,
               }
         }
-        onRename={(name) => rename.mutate(name)}
+        onRename={(displayName) =>
+          rename.mutate({ operationId: newOperationId(), project: id as ProjectId, displayName })
+        }
         onImageColor={(color) => {
           // 返事を待つあいだの押し直しは受けない。 どちらの返事が最後に着くかで色が決まってしまう。
-          if (!chooseColor.isPending) chooseColor.mutate(color);
+          if (chooseColor.isPending) return;
+          chooseColor.mutate({ operationId: newOperationId(), color });
         }}
         onPortraitFile={(file) => putPortrait.mutate(file)}
         onPortraitClear={() => putPortrait.mutate(null)}

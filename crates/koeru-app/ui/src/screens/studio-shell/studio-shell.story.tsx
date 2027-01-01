@@ -4,30 +4,24 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 import { StudioShell } from ".";
 import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { 開いた回数, 開ける } from "~/components/project-gate/open.mock";
-import { type ProjectView, type Subbank, api } from "~/lib/ipc";
+import { LibraryDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import { type Subbank, api } from "~/lib/ipc";
+import { 一覧, 声 } from "~/lib/library.mock";
 import { withRouter } from "~/lib/story-router";
 
 const NAGI = "11111111-1111-4111-8111-111111111111";
 const HARUKAZE = "22222222-2222-4222-8222-222222222222";
 
-const voice = (id: string, name: string, hue: number): ProjectView => ({
-  id,
-  display_name: name,
-  method: "single",
-  item_count: 29,
-  state: {
-    display_name: "",
-    method: "single",
-    rows: 29,
+const voice = (id: string, name: string, hue: number) =>
+  声(id, name, {
     covered: 30,
     required: 102,
-    singable_songs: 2,
-    songs_in_bank: 4,
-    image_color: null,
+    singableSongs: 2,
+    songsInBank: 4,
     rings: [],
     color: { hue, chroma: 0.6, lightness: 0.5 },
-  },
-});
+  });
 
 const subbank = (
   id: string,
@@ -50,10 +44,7 @@ const subbank = (
 });
 
 const 棚 = () => {
-  mocked(api.listProjects).mockResolvedValue([
-    voice(NAGI, "ナギ", 175),
-    voice(HARUKAZE, "ハルカゼ", 290),
-  ]);
+  一覧([voice(NAGI, "ナギ", 175), voice(HARUKAZE, "ハルカゼ", 290)]);
 };
 
 const 開く = () => {
@@ -156,7 +147,7 @@ export const 枠を読めなかった: Story = {
 /** 棚を読めなかった。 場の画面は出られる。 */
 export const 棚を読めなかった: Story = {
   beforeEach: () => {
-    mocked(api.listProjects).mockRejectedValue(new Error("一覧を読めませんでした"));
+    on(LibraryDocument).fail({ message: "一覧を読めませんでした" });
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -927,7 +927,17 @@ impl Library {
     /// プロジェクトを作る。ディレクトリ名は UUID で、以後変えない。
     #[tracing::instrument(skip(self, m))]
     pub fn create(&self, m: &Manifest) -> Result<ProjectDir> {
-        let id = Uuid::new_v4();
+        self.create_with_id(Uuid::new_v4(), m)
+    }
+
+    /// 識別子を指してプロジェクトを作る。 同じ指示の送り直しが、同じ場所を指すため
+    /// （`DEC-NWRM7M` の `operationId`）。 ある場所へ作り直すことはしないので、呼ぶ側が
+    /// 無いことを確かめる。
+    ///
+    /// # Errors
+    ///
+    /// ディレクトリか manifest を書けない。
+    pub fn create_with_id(&self, id: Uuid, m: &Manifest) -> Result<ProjectDir> {
         let dir = ProjectDir {
             id,
             root: self.root.join(id.to_string()),

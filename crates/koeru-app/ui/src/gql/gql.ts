@@ -15,18 +15,48 @@ import * as types from './graphql';
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
+    "\n  query MethodPresets($toneCount: Int!) {\n    catalog {\n      methodPresets(toneCount: $toneCount) {\n        id\n        label\n        summary\n        rowCount\n        unitCount\n        estimatedSeconds\n        passes\n        reach\n        reading\n      }\n    }\n  }\n": typeof types.MethodPresetsDocument,
+    "\n  query ProjectNotices($lease: ProjectLease!) {\n    project(lease: $lease) {\n      __typename\n      ... on Project {\n        notices {\n          kind\n          ... on RulesFileRestored {\n            keptAs\n          }\n        }\n      }\n    }\n  }\n": typeof types.ProjectNoticesDocument,
+    "\n  mutation DismissProjectNotice($lease: ProjectLease!, $operationId: OperationId!) {\n    dismissProjectNotice(\n      input: { lease: $lease, operationId: $operationId, kind: RULES_FILE_RESTORED }\n    ) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": typeof types.DismissProjectNoticeDocument,
     "\n  fragment PrivacyPanel_PrivacySettings on PrivacySettings {\n    usage\n    crashReports\n    lastSentAt\n  }\n": typeof types.PrivacyPanel_PrivacySettingsFragmentDoc,
     "\n  mutation OpenProject($project: ProjectId!) {\n    openProject(input: { project: $project }) {\n      outcome {\n        __typename\n        ... on ProjectOpened {\n          lease\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": typeof types.OpenProjectDocument,
+    "\n  query ToneCatalog {\n    catalog {\n      toneOptions {\n        midi\n        name\n      }\n      toneSuggestions {\n        label\n        tones {\n          midi\n          name\n        }\n      }\n    }\n  }\n": typeof types.ToneCatalogDocument,
+    "\n  fragment VoiceTile_ProjectListing on ProjectListing {\n    __typename\n    ... on ProjectSummary {\n      displayName\n      method\n      voice {\n        covered\n        required\n        singableSongs\n        songsInBank\n        rings {\n          covered\n          total\n        }\n        color {\n          hue\n          chroma\n          lightness\n        }\n      }\n    }\n    ... on UnreadableProject {\n      unreadableName: displayName\n      message\n    }\n  }\n": typeof types.VoiceTile_ProjectListingFragmentDoc,
+    "\n  query Library {\n    library {\n      projects {\n        ...VoiceTile_ProjectListing\n        __typename\n        ... on ProjectSummary {\n          id\n          displayName\n          voice {\n            color {\n              hue\n              chroma\n              lightness\n            }\n            imageColor\n          }\n        }\n        ... on UnreadableProject {\n          id\n          unreadableName: displayName\n        }\n      }\n    }\n  }\n": typeof types.LibraryDocument,
+    "\n  mutation RenameProject($operationId: OperationId!, $project: ProjectId!, $displayName: String!) {\n    renameProject(\n      input: { operationId: $operationId, project: $project, displayName: $displayName }\n    ) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": typeof types.RenameProjectDocument,
+    "\n  mutation CreateProject(\n    $operationId: OperationId!\n    $displayName: String!\n    $preset: MethodPresetId!\n    $tones: [Int!]!\n    $rules: FileInput\n  ) {\n    createProject(\n      input: {\n        operationId: $operationId\n        displayName: $displayName\n        preset: $preset\n        tones: $tones\n        rules: $rules\n      }\n    ) {\n      outcome {\n        __typename\n        ... on ProjectCreated {\n          project {\n            id\n          }\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": typeof types.CreateProjectDocument,
     "\n  query Privacy {\n    privacy {\n      ...PrivacyPanel_PrivacySettings\n    }\n  }\n": typeof types.PrivacyDocument,
     "\n  mutation ChoosePrivacyConsent(\n    $operationId: OperationId!\n    $subject: ConsentSubject!\n    $granted: Boolean!\n  ) {\n    choosePrivacyConsent(\n      input: { operationId: $operationId, subject: $subject, granted: $granted }\n    ) {\n      outcome {\n        __typename\n        ... on PrivacyConsentChosen {\n          privacy {\n            ...PrivacyPanel_PrivacySettings\n          }\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": typeof types.ChoosePrivacyConsentDocument,
+    "\n  mutation ChooseImageColor($lease: ProjectLease!, $operationId: OperationId!, $color: ImageColor) {\n    chooseImageColor(input: { lease: $lease, operationId: $operationId, color: $color }) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": typeof types.ChooseImageColorDocument,
 };
 const documents: Documents = {
+    "\n  query MethodPresets($toneCount: Int!) {\n    catalog {\n      methodPresets(toneCount: $toneCount) {\n        id\n        label\n        summary\n        rowCount\n        unitCount\n        estimatedSeconds\n        passes\n        reach\n        reading\n      }\n    }\n  }\n": types.MethodPresetsDocument,
+    "\n  query ProjectNotices($lease: ProjectLease!) {\n    project(lease: $lease) {\n      __typename\n      ... on Project {\n        notices {\n          kind\n          ... on RulesFileRestored {\n            keptAs\n          }\n        }\n      }\n    }\n  }\n": types.ProjectNoticesDocument,
+    "\n  mutation DismissProjectNotice($lease: ProjectLease!, $operationId: OperationId!) {\n    dismissProjectNotice(\n      input: { lease: $lease, operationId: $operationId, kind: RULES_FILE_RESTORED }\n    ) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": types.DismissProjectNoticeDocument,
     "\n  fragment PrivacyPanel_PrivacySettings on PrivacySettings {\n    usage\n    crashReports\n    lastSentAt\n  }\n": types.PrivacyPanel_PrivacySettingsFragmentDoc,
     "\n  mutation OpenProject($project: ProjectId!) {\n    openProject(input: { project: $project }) {\n      outcome {\n        __typename\n        ... on ProjectOpened {\n          lease\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": types.OpenProjectDocument,
+    "\n  query ToneCatalog {\n    catalog {\n      toneOptions {\n        midi\n        name\n      }\n      toneSuggestions {\n        label\n        tones {\n          midi\n          name\n        }\n      }\n    }\n  }\n": types.ToneCatalogDocument,
+    "\n  fragment VoiceTile_ProjectListing on ProjectListing {\n    __typename\n    ... on ProjectSummary {\n      displayName\n      method\n      voice {\n        covered\n        required\n        singableSongs\n        songsInBank\n        rings {\n          covered\n          total\n        }\n        color {\n          hue\n          chroma\n          lightness\n        }\n      }\n    }\n    ... on UnreadableProject {\n      unreadableName: displayName\n      message\n    }\n  }\n": types.VoiceTile_ProjectListingFragmentDoc,
+    "\n  query Library {\n    library {\n      projects {\n        ...VoiceTile_ProjectListing\n        __typename\n        ... on ProjectSummary {\n          id\n          displayName\n          voice {\n            color {\n              hue\n              chroma\n              lightness\n            }\n            imageColor\n          }\n        }\n        ... on UnreadableProject {\n          id\n          unreadableName: displayName\n        }\n      }\n    }\n  }\n": types.LibraryDocument,
+    "\n  mutation RenameProject($operationId: OperationId!, $project: ProjectId!, $displayName: String!) {\n    renameProject(\n      input: { operationId: $operationId, project: $project, displayName: $displayName }\n    ) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": types.RenameProjectDocument,
+    "\n  mutation CreateProject(\n    $operationId: OperationId!\n    $displayName: String!\n    $preset: MethodPresetId!\n    $tones: [Int!]!\n    $rules: FileInput\n  ) {\n    createProject(\n      input: {\n        operationId: $operationId\n        displayName: $displayName\n        preset: $preset\n        tones: $tones\n        rules: $rules\n      }\n    ) {\n      outcome {\n        __typename\n        ... on ProjectCreated {\n          project {\n            id\n          }\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": types.CreateProjectDocument,
     "\n  query Privacy {\n    privacy {\n      ...PrivacyPanel_PrivacySettings\n    }\n  }\n": types.PrivacyDocument,
     "\n  mutation ChoosePrivacyConsent(\n    $operationId: OperationId!\n    $subject: ConsentSubject!\n    $granted: Boolean!\n  ) {\n    choosePrivacyConsent(\n      input: { operationId: $operationId, subject: $subject, granted: $granted }\n    ) {\n      outcome {\n        __typename\n        ... on PrivacyConsentChosen {\n          privacy {\n            ...PrivacyPanel_PrivacySettings\n          }\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": types.ChoosePrivacyConsentDocument,
+    "\n  mutation ChooseImageColor($lease: ProjectLease!, $operationId: OperationId!, $color: ImageColor) {\n    chooseImageColor(input: { lease: $lease, operationId: $operationId, color: $color }) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n": types.ChooseImageColorDocument,
 };
 
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query MethodPresets($toneCount: Int!) {\n    catalog {\n      methodPresets(toneCount: $toneCount) {\n        id\n        label\n        summary\n        rowCount\n        unitCount\n        estimatedSeconds\n        passes\n        reach\n        reading\n      }\n    }\n  }\n"): typeof import('./graphql').MethodPresetsDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ProjectNotices($lease: ProjectLease!) {\n    project(lease: $lease) {\n      __typename\n      ... on Project {\n        notices {\n          kind\n          ... on RulesFileRestored {\n            keptAs\n          }\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').ProjectNoticesDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DismissProjectNotice($lease: ProjectLease!, $operationId: OperationId!) {\n    dismissProjectNotice(\n      input: { lease: $lease, operationId: $operationId, kind: RULES_FILE_RESTORED }\n    ) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').DismissProjectNoticeDocument;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -38,11 +68,35 @@ export function graphql(source: "\n  mutation OpenProject($project: ProjectId!) 
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
+export function graphql(source: "\n  query ToneCatalog {\n    catalog {\n      toneOptions {\n        midi\n        name\n      }\n      toneSuggestions {\n        label\n        tones {\n          midi\n          name\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').ToneCatalogDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment VoiceTile_ProjectListing on ProjectListing {\n    __typename\n    ... on ProjectSummary {\n      displayName\n      method\n      voice {\n        covered\n        required\n        singableSongs\n        songsInBank\n        rings {\n          covered\n          total\n        }\n        color {\n          hue\n          chroma\n          lightness\n        }\n      }\n    }\n    ... on UnreadableProject {\n      unreadableName: displayName\n      message\n    }\n  }\n"): typeof import('./graphql').VoiceTile_ProjectListingFragmentDoc;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Library {\n    library {\n      projects {\n        ...VoiceTile_ProjectListing\n        __typename\n        ... on ProjectSummary {\n          id\n          displayName\n          voice {\n            color {\n              hue\n              chroma\n              lightness\n            }\n            imageColor\n          }\n        }\n        ... on UnreadableProject {\n          id\n          unreadableName: displayName\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').LibraryDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RenameProject($operationId: OperationId!, $project: ProjectId!, $displayName: String!) {\n    renameProject(\n      input: { operationId: $operationId, project: $project, displayName: $displayName }\n    ) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').RenameProjectDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateProject(\n    $operationId: OperationId!\n    $displayName: String!\n    $preset: MethodPresetId!\n    $tones: [Int!]!\n    $rules: FileInput\n  ) {\n    createProject(\n      input: {\n        operationId: $operationId\n        displayName: $displayName\n        preset: $preset\n        tones: $tones\n        rules: $rules\n      }\n    ) {\n      outcome {\n        __typename\n        ... on ProjectCreated {\n          project {\n            id\n          }\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').CreateProjectDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
 export function graphql(source: "\n  query Privacy {\n    privacy {\n      ...PrivacyPanel_PrivacySettings\n    }\n  }\n"): typeof import('./graphql').PrivacyDocument;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation ChoosePrivacyConsent(\n    $operationId: OperationId!\n    $subject: ConsentSubject!\n    $granted: Boolean!\n  ) {\n    choosePrivacyConsent(\n      input: { operationId: $operationId, subject: $subject, granted: $granted }\n    ) {\n      outcome {\n        __typename\n        ... on PrivacyConsentChosen {\n          privacy {\n            ...PrivacyPanel_PrivacySettings\n          }\n        }\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').ChoosePrivacyConsentDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChooseImageColor($lease: ProjectLease!, $operationId: OperationId!, $color: ImageColor) {\n    chooseImageColor(input: { lease: $lease, operationId: $operationId, color: $color }) {\n      outcome {\n        __typename\n        ... on Problem {\n          message\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').ChooseImageColorDocument;
 
 
 export function graphql(source: string) {

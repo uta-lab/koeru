@@ -76,12 +76,14 @@ const hasLease = (value: unknown): boolean =>
  *
  * 貸与を取る読みは `ledgerKey` の下に置く。 台帳を変えるものは、旧コマンドでも
  * Mutation でも `ledgerKey` を無効化するので、どちらの運び口の読みもまとめて取り直る。
+ * 貸与を取らなくても台帳から読むもの（声の一覧）は、`onLedger` で同じ鍵の下に置く。
  */
 export const graphqlQuery = <TResult, TVariables extends Record<string, unknown>>(
   document: TypedDocumentString<TResult, TVariables>,
   variables: TVariables,
+  { onLedger = hasLease(variables) }: { onLedger?: boolean } = {},
 ) => {
-  const scope = hasLease(variables) ? ledgerKey : [];
+  const scope = onLedger ? ledgerKey : [];
   return queryOptions({
     queryKey: [...scope, "graphql", operationHash(document), variables] as const,
     queryFn: () => execute(document, variables),

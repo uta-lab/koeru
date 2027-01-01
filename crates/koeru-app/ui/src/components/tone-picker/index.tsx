@@ -1,8 +1,27 @@
-import { useSuspenseQueries } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { Button } from "~/components/button";
-import { toneOptionsQuery, toneSuggestionsQuery } from "~/lib/queries";
+import { graphql } from "~/gql";
+import { graphqlQuery } from "~/lib/graphql/client";
+
+export const ToneCatalogDocument = graphql(`
+  query ToneCatalog {
+    catalog {
+      toneOptions {
+        midi
+        name
+      }
+      toneSuggestions {
+        label
+        tones {
+          midi
+          name
+        }
+      }
+    }
+  }
+`);
 
 type TonePickerProps = {
   /** いま選んでいる収録音高（MIDI）。昇順。 */
@@ -27,9 +46,11 @@ type TonePickerProps = {
  */
 export const TonePicker = ({ tones, onChange }: TonePickerProps) => {
   const addId = useId();
-  const [{ data: options }, { data: suggestions }] = useSuspenseQueries({
-    queries: [toneOptionsQuery(), toneSuggestionsQuery()],
+  const { data } = useSuspenseQuery({
+    ...graphqlQuery(ToneCatalogDocument, {}),
+    staleTime: Number.POSITIVE_INFINITY,
   });
+  const { toneOptions: options, toneSuggestions: suggestions } = data.catalog;
   const [pending, setPending] = useState<string>("");
 
   const nameOf = (midi: number) => options.find((o) => o.midi === midi)?.name ?? "";
@@ -106,8 +127,8 @@ export const TonePicker = ({ tones, onChange }: TonePickerProps) => {
               <Button
                 size="sm"
                 variant="ghost"
-                aria-label={`${s.label}（${s.midi.map(nameOf).join(" ")}）にする`}
-                onClick={() => onChange(sorted([...s.midi]))}
+                aria-label={`${s.label}（${s.tones.map((t) => t.name).join(" ")}）にする`}
+                onClick={() => onChange(sorted(s.tones.map((t) => t.midi)))}
               >
                 {s.label}
               </Button>

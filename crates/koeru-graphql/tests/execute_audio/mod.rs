@@ -16,11 +16,12 @@ use koeru_runtime::audio::{
     MicProcessing, MixRequest, OutputRoute, PlaybackId, Probe, Started,
 };
 use koeru_runtime::host::{Applied, HostFailure, Receipts};
+use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
-use super::{NoSubbanks, Opener, Slot};
+use super::{NoSubbanks, Opener, Slot, distribution};
 
 const ENVIRONMENT: &str = "
 query Environment {
@@ -368,6 +369,7 @@ impl Fixture {
         let executor = Executor::new(
             Services {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
+                library: Arc::new(LibraryStore::at(root.join("library"))),
                 projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
                 lifecycle: Arc::new(Opener {
                     library: root.join("library"),
@@ -376,6 +378,7 @@ impl Fixture {
                 }),
                 audio: Arc::clone(&host) as Arc<dyn AudioHost>,
                 subbanks: Arc::new(NoSubbanks),
+                exports: Arc::new(distribution::Scripted::default()),
                 receipts: Receipts::default(),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),

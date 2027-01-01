@@ -2,8 +2,9 @@
 
 use koeru_core::project::Method;
 use koeru_failure::Class;
+use koeru_runtime::distribution;
 
-use super::{Preflight, Studio, refused_package_settings};
+use super::{Preflight, Studio};
 use crate::error::{AppError, Result};
 use crate::packaging;
 
@@ -75,30 +76,54 @@ impl Studio {
     #[tracing::instrument(skip(self))]
     pub fn package_settings(&mut self) -> Result<koeru_core::db::Distribution> {
         let manifest = self.opened()?.dir().read_manifest()?;
-        packaging::settings(&mut *self.writer()?, &manifest)
+        Ok(distribution::settings(&mut *self.writer()?, &manifest)?)
     }
 
     /// 配布に出す値を保存する（`PROFILE-M4`）。
+    ///
+    /// # Errors
+    ///
+    /// プロジェクトを開いていない、受け付けられない設定、台帳を書けない。
     #[tracing::instrument(skip(self, d))]
     pub fn set_package_settings(&mut self, d: &koeru_core::db::Distribution) -> Result<()> {
-        packaging::check_settings(d)?;
+        Ok(distribution::save_settings(&mut *self.writer()?, d)?)
+    }
+
+    /// 画面から来た設定を、保存してある値に重ねて保存する。 画像は変えない。
+    ///
+    /// 読みと書きを、1回取った書き手の鍵の下で行う。 GraphQL の意図は `Studio` の鍵を取らずに
+    /// 同じ値を書くので、鍵を離すと、あいだに入れ替わった画像を元へ戻してしまう。
+    ///
+    /// # Errors
+    ///
+    /// プロジェクトを開いていない、受け付けられない設定、台帳を読み書きできない。
+    #[tracing::instrument(skip(self, input))]
+    pub fn merge_package_settings(&mut self, input: &distribution::SettingsInput) -> Result<()> {
+        let manifest = self.opened()?.dir().read_manifest()?;
         let mut ledger = self.writer()?;
-        // フォルダ名と下書きの版は配布物ごとの値（`DEC-XA52CJ`）。 配布物が1つだった頃の画面は
-        // これを音源の設定として読み書きするので、先頭の配布物へ書く。 断られたら何も書かない。
-        if let Some(first) = ledger.distributions()?.into_iter().next() {
-            let version = d.version.as_deref().filter(|v| !v.is_empty());
-            let change = koeru_core::db::shelf::DistributionRevision {
-                archive_name: Some(&d.distribution_name),
-                draft_version: version,
-                clear_draft_version: version.is_none(),
-                ..Default::default()
-            };
-            if let Err(refusal) = ledger.revise_distribution(first.id, &change)? {
-                return Err(refused_package_settings(refusal));
-            }
-        }
-        ledger.set_distribution(d)?;
-        Ok(())
+        let next = distribution::merged(distribution::settings(&mut ledger, &manifest)?, input);
+        Ok(distribution::save_settings(&mut ledger, &next)?)
+    }
+
+    /// アイコンか立ち絵を入れ替える（`REQ-350GRR`）。 `None` は外す。 画像は受け取った側が
+    /// [`distribution::prepare_image`] で確かめてから渡す。
+    ///
+    /// # Errors
+    ///
+    /// プロジェクトを開いていない、台帳を読み書きできない。
+    #[tracing::instrument(skip(self, role, image))]
+    pub fn set_package_image(
+        &mut self,
+        role: distribution::ImageRole,
+        image: Option<distribution::PreparedImage>,
+    ) -> Result<()> {
+        let manifest = self.opened()?.dir().read_manifest()?;
+        Ok(distribution::set_image(
+            &mut *self.writer()?,
+            &manifest,
+            role,
+            image,
+        )?)
     }
 
     /// いま書き出せるか（`REQ-PE3VX3`, `REQ-96JNRE`）。

@@ -21,11 +21,10 @@ pub struct Prepared {
     pub review: ReviewQueue,
     /// エイリアスの鍵から、そのエントリを持つ採用テイクへ。
     pub review_takes: HashMap<String, i32>,
-    /// 書き換えられていた `presamp.ini` を残したファイル名。 戻していなければ `None`。
-    pub presamp_restored: Option<String>,
 }
 
-/// 支度をする。 `set` は project の方式が使う単位の集合。
+/// 支度をする。 `set` は project の方式が使う単位の集合。 書き換えられた
+/// `presamp.ini` を戻したら、知らせを実行時に置く（[`ProjectRuntime::rules_notice`]）。
 ///
 /// 書き手は文ごとに取って手放す。 ファイルを触る `restore_presamp` は書き手を
 /// 握らずに行う。
@@ -63,10 +62,10 @@ pub fn prepare(runtime: &ProjectRuntime, set: UnitSet) -> Result<Prepared, Runti
     if presamp_restored.is_some() {
         tracing::info!("書き換えられた綴りの表を戻した");
     }
+    runtime.set_rules_notice(presamp_restored);
     Ok(Prepared {
         rules: koeru_core::presamp::parse(&snapshot).or_builtin(set),
         review,
         review_takes,
-        presamp_restored,
     })
 }

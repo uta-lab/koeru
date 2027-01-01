@@ -24,9 +24,9 @@
 //!
 //! # まだ無い facet
 //!
-//! `editor`（T13 で既存契約との接続を検証。M6の編集機能追加は別計画）と `distribution`（配布物の WAV 走査が
-//! 要る。T08 / T09）はここに無い。 台帳の読みだけでは組めない・まだ設計が
-//! 無いという理由でここに置いていないだけで、忘れているわけではない。
+//! `editor`（T13 で既存契約との接続を検証。M6の編集機能追加は別計画）はここに無い。
+//! 配布の面は、このセッションの版を [`crate::distribution`] が読む。 WAV を読む部分があり、
+//! 台帳の読みだけでは組めない。
 //!
 //! `materials`（素材の解決の事実）は台帳の読みだけで組めるので、ここにある（`DEC-A8ZMX9`）。
 
@@ -36,7 +36,8 @@ use std::time::Instant;
 use koeru_core::analysis::TakeAnalysis;
 use koeru_core::capture;
 use koeru_core::db::subbank::SubbankRecord;
-use koeru_core::db::{LedgerSnapshot, MaterialFacts, Revision, RowTakes, Take};
+use koeru_core::db::{Ledger, LedgerSnapshot, MaterialFacts, Revision, RowTakes, Take};
+use koeru_core::project::ProjectDir;
 use koeru_core::song::Song;
 use koeru_model::id::{SubbankId, TakeId};
 use koeru_model::materials::{self, Candidate, Facts, Resolution, Role, UseContext};
@@ -46,6 +47,8 @@ use koeru_model::subbank::Cells;
 use crate::error::RuntimeError;
 use crate::lease::ProjectLease;
 use crate::runtime::ProjectRuntime;
+use crate::subbank::preset_of;
+use crate::voice::{VoiceState, rules_of, voice_state};
 
 /// 収録 facet（`meta/specs/application/schema/recording.graphql` の
 /// `RecordingFacet` の下敷き）。
@@ -265,6 +268,30 @@ impl ProjectReadSession {
         Ok(f(snap)?)
     }
 
+    /// 固定した版で、[`Ledger`] を取る読みを走らせる（[`LedgerSnapshot::with_ledger`]）。
+    ///
+    /// # Errors
+    ///
+    /// `read` の失敗。 読み手の鍵が壊れている。
+    pub fn with_ledger<T, E: From<RuntimeError>>(
+        &self,
+        read: impl FnOnce(&mut Ledger) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.with_snapshot(|s| Ok(s.with_ledger(read)))?
+    }
+
+    /// 開いている project のディレクトリ。 閉じたあとの読みは失効にする。
+    ///
+    /// # Errors
+    ///
+    /// project を閉じている。
+    pub fn dir(&self) -> Result<ProjectDir, RuntimeError> {
+        self.runtime
+            .upgrade()
+            .map(|r| r.dir().clone())
+            .ok_or(RuntimeError::LeaseExpired)
+    }
+
     /// テイクを1件、スナップショットから直接引く。
     ///
     /// [`RecordingFacet`] を組まずに済む——`RecordingFacet.take(id)`
@@ -276,6 +303,21 @@ impl ProjectReadSession {
     /// スナップショットを読めない。
     pub fn take(&self, take_id: i32) -> Result<Option<Take>, RuntimeError> {
         self.with_snapshot(|s| s.take(take_id))
+    }
+
+    /// 音源の姿（`Project.voice`）。 方式と表示名は manifest から、綴りは台帳の写しから。
+    ///
+    /// # Errors
+    ///
+    /// manifest かスナップショットを読めない。 実行時が閉じている。
+    pub fn voice(&self) -> Result<VoiceState, RuntimeError> {
+        let runtime = self.runtime.upgrade().ok_or(RuntimeError::LeaseExpired)?;
+        let manifest = runtime.dir().read_manifest()?;
+        let preset = preset_of(&manifest);
+        let mut guard = self.snapshot.lock().map_err(|_| RuntimeError::Poisoned)?;
+        let snapshot = guard.as_mut().ok_or(RuntimeError::Poisoned)?;
+        let rules = rules_of(snapshot, preset.set)?;
+        voice_state(snapshot, &rules, preset, &manifest.display_name)
     }
 
     /// 収録 facet。 初めて呼んだときだけ `rows_with_takes` を読む。

@@ -8,66 +8,8 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	/** 入力デバイスを挙げる。 */
 	listDevices: (options?: InvokeOptions) => typedError<DeviceView[], AppError>(__TAURI_INVOKE("list_devices", undefined, options)),
-	/**
-	 * ライブラリの中身を挙げる。
-	 * 
-	 * 音源ごとに台帳を読む（`Q-N5K70M`）。 名前と項目数だけを返していたときは、
-	 * 一覧に到達度も歌える曲も無く、どれを再開すべきかが開くまで分からなかった。
-	 */
-	listProjects: (options?: InvokeOptions) => typedError<ProjectView[], AppError>(__TAURI_INVOKE("list_projects", undefined, options)),
-	/**
-	 * 選べる作り方（`REQ-2X53XQ`）。
-	 * 
-	 * プリセットは `koeru_core::preset` が正本。 数はそこから導く——
-	 * 所要時間も到達点も値として持たない（`REQ-QSVF0D`）。
-	 * 
-	 * **収録音高の本数を受け取る。** 方式と音高は別の選択で（`REQ-QSVF0D`）、
-	 * 本数は所要時間にだけ効く。リストは本数を変えても同じ（`REQ-M5YW6F`）。
-	 * 
-	 * **差が5分未満のものを2つ並べない**（`REQ-2X53XQ`）。並べると、選ぶ側は
-	 * 「どちらでもいい」と読む。畳むのは `pace::distinct_offers`。
-	 */
-	methodPresets: (tones: number, options?: InvokeOptions) => typedError<MethodPresetView[], AppError>(__TAURI_INVOKE("method_presets", { tones }, options)),
-	/**
-	 * 収録音高の推奨値（`REQ-4RW96S`）。
-	 * 
-	 * 推奨であって制約ではない。 本数も音高も本人が決める（`REQ-QSVF0D`）ので、
-	 * ここが返すのは「迷ったらこれ」の出発点だけ。
-	 */
-	toneSuggestions: (options?: InvokeOptions) => __TAURI_INVOKE<ToneSuggestionView[]>("tone_suggestions", undefined, options),
-	/**
-	 * 選べる収録音高（`REQ-4RW96S`, `REQ-RBX08S`）。
-	 * 
-	 * `prefix.map` が覆う C-1〜G9 の 128 半音（`DEC-Q5WJYJ`）。
-	 * 画面に MIDI 番号を出さないので、名前を添えて返す。
-	 */
-	toneOptions: (options?: InvokeOptions) => __TAURI_INVOKE<ToneOptionView[]>("tone_options", undefined, options),
-	/**
-	 * プロジェクトを作る。
-	 * 
-	 * 方式プリセットを選ばせる（`REQ-QSVF0D`, `REQ-2X53XQ`）。 画面が出した
-	 * [`method_presets`] の `id` をそのまま渡す。
-	 * 
-	 * `presamp` は本人が選んだ `presamp.ini` の中身（`DEC-99N2X1`）。 選ばなければ
-	 * `null` で、同梱の既定になる。ここで固定し、あとから変える道は無い。
-	 */
-	createProject: (displayName: string, presetId: string, tones: number[], presamp: number[] | null, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("create_project", { displayName, presetId, tones, presamp }, options)),
-	/**
-	 * 表示名を変える（`DEC-DC5MGR`）。
-	 * 
-	 * 動くのは表示名だけ。 ディレクトリ名は不変の UUID なので、パスは動かない。
-	 */
-	renameProject: (id: string, displayName: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_project", { id, displayName }, options)),
 	/** 開いている音源の環と色（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。 */
 	voiceState: (options?: InvokeOptions) => typedError<VoiceStateView, AppError>(__TAURI_INVOKE("voice_state", undefined, options)),
-	/**
-	 * 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
-	 * 
-	 * 戻していなければ `null`。 本人が閉じるまで同じ名前を返す。
-	 */
-	presampNotice: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("presamp_notice", undefined, options)),
-	/** 戻したことを知らせる札を下ろす（`DEC-99N2X1`）。 */
-	dismissPresampNotice: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("dismiss_presamp_notice", undefined, options)),
 	/** いまの進み具合。 */
 	progress: (options?: InvokeOptions) => typedError<ProgressView, AppError>(__TAURI_INVOKE("progress", undefined, options)),
 	/**
@@ -344,18 +286,16 @@ export const commands = {
 	 */
 	setPackageSettings: (input: PackageSettingsView, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_settings", { input }, options)),
 	/**
-	 * 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。
+	 * 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。 `None` は外す。
 	 * 
 	 * 受け取った時点で 100×100 の BMP にできるかを確かめる。 書き出しまで
 	 * 黙っていると、選んだ画像が使えないことに最後の一歩で気づく。
 	 */
 	setPackageIcon: (bytes: number[] | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_icon", { bytes }, options)),
 	/**
-	 * 立ち絵を入れ替える（`REQ-350GRR`）。
+	 * 立ち絵を入れ替える（`REQ-350GRR`）。 `None` は外す。
 	 * 
-	 * 受け取った時点で PNG へ揃える。 配布物に入る名前は `portrait.png` に
-	 * 固定してあるので、JPEG をそのまま持つと中身と拡張子が食い違う。
-	 * 読めない画像もここで断る——書き出しまで黙っていると、最後の一歩で気づく。
+	 * 読めない画像はここで断る——書き出しまで黙っていると、最後の一歩で気づく。
 	 */
 	setPackagePortrait: (bytes: number[] | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_portrait", { bytes }, options)),
 	/** 音源アイコンの元画像を返す。選んでいなければ `None`。 */
@@ -436,11 +376,6 @@ export const commands = {
 	guideTempo: (options?: InvokeOptions) => typedError<GuideTempo, AppError>(__TAURI_INVOKE("guide_tempo", undefined, options)),
 	/** ガイドのテンポを変える（`Mutation.setGuideTempo`）。 録ったテイクは変えない。 */
 	setGuideTempo: (input: SetGuideTempoInput, options?: InvokeOptions) => typedError<SetGuideTempoPayload, AppError>(__TAURI_INVOKE("set_guide_tempo", { input }, options)),
-	/**
-	 * イメージカラーを選ぶ（`Mutation.chooseImageColor`）。 `null` で、声から作る色へ戻す。
-	 * 録ったものは変えない。
-	 */
-	chooseImageColor: (input: ChooseImageColorInput, options?: InvokeOptions) => typedError<ChooseImageColorPayload, AppError>(__TAURI_INVOKE("choose_image_color", { input }, options)),
 };
 
 /** Built-in Tauri events */
@@ -547,33 +482,6 @@ export type CalibrationView = {
 	peak_dbfs: number | null,
 	/**  目標範囲（-12〜-6 dBFS）に入ったか。入らなくても収録には進める。 */
 	settled: boolean,
-};
-
-/**  [`choose_image_color`] の入力（`ChooseImageColorInput`）。 */
-export type ChooseImageColorInput = {
-	/**  選ぶ色。 `null` で、選んでいない状態（声から作る色）へ戻す。 */
-	color: ImageColor | null,
-};
-
-/**
- *  `ChooseImageColorOutcome` の union。 枝の名前は `__typename` に載る。
- * 
- *  `OperationIdReused` は、操作の識別子を運ばないので返らない。 SDL の union と同じ枝を
- *  持つために置く。 開いていないときは `ProjectLeaseExpired` を返す。
- */
-export type ChooseImageColorOutcome = {
-	__typename: "ImageColorChosen",
-} & ImageColorChosen | {
-	__typename: "StorageProblem",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-/**  [`choose_image_color`] の応答（`ChooseImageColorPayload`）。 `operationId` を取らないので受領証は無い。 */
-export type ChooseImageColorPayload = {
-	outcome: ChooseImageColorOutcome,
 };
 
 /**  この音源で選ばれているマイク（`REQ-4GQKKD`）。 */
@@ -827,12 +735,6 @@ export type GuideTempo = {
  */
 export type ImageColor = "LIME" | "GREEN" | "TEAL" | "CYAN" | "SKY" | "BLUE" | "INDIGO" | "VIOLET" | "PURPLE" | "PLUM" | "PINK";
 
-/**  選んだあとの色（`ImageColorChosen`）。 */
-export type ImageColorChosen = {
-	/**  `null` は選んでいない。 */
-	color: ImageColor | null,
-};
-
 /**
  *  取り込んだ曲（`REQ-HY9FJS`）。
  * 
@@ -884,32 +786,6 @@ export type LeakView = {
 	lag_ms: number,
 	/**  回り込んでいるとみなすか。 */
 	leaking: boolean,
-};
-
-/**
- *  画面へ返す方式プリセット1つ（`REQ-2X53XQ`）。
- * 
- *  選ぶときだけオブジェクトになるもの（`docs/reports/ux/ooui-model.md`）。
- *  選ばれたら音源の属性に落ちるので、永続する実体を持たない。
- */
-export type MethodPresetView = {
-	/**  方式の識別子。画面に出さない——出すのは `label` のほう。 */
-	id: string,
-	label: string,
-	/**  ひとことで何をする方式か。 */
-	summary: string,
-	/**  読み上げる行の数。 */
-	rows: number,
-	/**  そこから取れる音の数。カバレッジの分母になる。 */
-	units: number,
-	/**  全部読み終えるまでの見積もり（秒、`REQ-859NB4`）。 */
-	seconds: number,
-	/**  何周録るか。音階の数（`REQ-M5YW6F`）。 */
-	passes: number,
-	/**  読み終えると何ができるか（`REQ-2X53XQ` の到達点）。 */
-	reach: string,
-	/**  読み上げの難しさ（`REQ-2X53XQ`）。良し悪しではなく、何が起きるかを書く。 */
-	reading: string,
 };
 
 /**
@@ -1151,19 +1027,6 @@ export type ProgressView = {
 	 *  音域の広い曲は歌えない。
 	 */
 	by_tone: ToneProgressView[],
-};
-
-/**  画面へ返すプロジェクト。 */
-export type ProjectView = {
-	/**  不変の識別子。 */
-	id: string,
-	/**  表示名。manifest が読めなければ `None`。 */
-	display_name: string | null,
-	method: string | null,
-	/**  項目数。 */
-	item_count: number | null,
-	/**  育ち具合。台帳を読めなければ `None`。 */
-	state: VoiceStateView | null,
 };
 
 /**  作り方（`RecordingMethod`）。 枠は多音階を名乗らない——音階は枠ごとに1つ。 */
@@ -1832,13 +1695,6 @@ export type Tone = {
 	name: string,
 };
 
-/**  選べる音高1つ（`REQ-RBX08S`）。 */
-export type ToneOptionView = {
-	midi: number,
-	/**  英語音名。画面に出すのはこちらで、MIDI 番号は出さない。 */
-	name: string,
-};
-
 /**  音高ひとつぶんの消化率（`REQ-M5YW6F`）。 */
 export type ToneProgressView = {
 	/**  英語音名（`REQ-RBX08S`）。内部は MIDI で、画面に出すのはこちら。 */
@@ -1862,15 +1718,6 @@ export type ToneRangeInput = {
 	low: number,
 	/**  MIDI。 */
 	high: number,
-};
-
-/**  収録音高の推奨値1件（`REQ-4RW96S`）。 */
-export type ToneSuggestionView = {
-	label: string,
-	/**  なぜこれを勧めるか。1行。 */
-	why: string,
-	/**  音高（MIDI）。名前は画面が `tone_name` で引く。 */
-	midi: number[],
 };
 
 /**  入れた枠のどれも受け持たない高さ（`UncoveredRange`）。 */

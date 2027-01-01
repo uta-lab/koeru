@@ -29,7 +29,6 @@ export type {
   ImportedSongView,
   LatencyView,
   LeakView,
-  MethodPresetView,
   MicModeView,
   NoteView,
   OtoView,
@@ -42,7 +41,6 @@ export type {
   ProgressView,
   ReviewItemView,
   ReviewSummaryView,
-  ProjectView,
   RecordingMethod,
   ReleaseView,
   RingView,
@@ -57,8 +55,6 @@ export type {
   SungSongView,
   TakeSummaryView,
   TakeView,
-  ToneOptionView,
-  ToneSuggestionView,
   UnencodableView,
   VoiceStateView,
   VoiceView,
@@ -80,7 +76,6 @@ export type {
 import type {
   AddSubbankInput,
   AppError,
-  ChooseImageColorInput,
   DuplicateDistributionInput,
   EnvelopeView,
   ExportDistributionInput,
@@ -182,38 +177,6 @@ export const api = {
   ...commands,
 
   listDevices: () => unwrap(commands.listDevices()),
-  listProjects: () => unwrap(commands.listProjects()),
-  /** 選べる作り方（`REQ-2X53XQ`）。いまは単独音だけ。 */
-  /** 選べる作り方（`REQ-2X53XQ`）。`tones` は収録音高の本数。 */
-  methodPresets: (tones: number) => unwrap(commands.methodPresets(tones)),
-  /** 選べる収録音高（`REQ-4RW96S`）。C-1〜G9（`DEC-Q5WJYJ`）。 */
-  toneOptions: () => commands.toneOptions(),
-  /** 収録音高の推奨値（`REQ-4RW96S`）。推奨であって制約ではない。 */
-  toneSuggestions: () => commands.toneSuggestions(),
-  /**
-   * 方式プリセットを選んで作る（`REQ-QSVF0D`）。
-   *
-   * `presamp` は本人が選んだ `presamp.ini` の中身。 選ばなければ同梱の既定。
-   * 作るときに固定し、あとから変える道は無い（`DEC-99N2X1`）。
-   */
-  createProject: ({
-    displayName,
-    presetId,
-    tones,
-    presamp,
-  }: {
-    displayName: string;
-    presetId: string;
-    tones: number[];
-    presamp: number[] | null;
-  }) => unwrap(commands.createProject(displayName, presetId, tones, presamp)),
-  /** 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。 */
-  presampNotice: () => unwrap(commands.presampNotice()),
-  /** 戻したことを知らせる札を下ろす。 */
-  dismissPresampNotice: () => unwrap(commands.dismissPresampNotice()),
-  /** 表示名を変える（`DEC-DC5MGR`）。空にはできない。 */
-  renameProject: (id: string, displayName: string) =>
-    unwrap(commands.renameProject(id, displayName)),
   /** 開いている音源の枠を並びの順で（`REQ-TWR4K4`）。開いたあとでなければ読めない。 */
   subbanks: () => unwrap(commands.subbanks()),
   /** 枠を足す（`REQ-TWR4K4`）。 同じ組がもうあれば結果の枝で返る。 */
@@ -412,8 +375,6 @@ export const api = {
   guideTempo: () => unwrap(commands.guideTempo()),
   /** ガイドのテンポを変える（`DEC-0XVAY6`）。 選べない値と録っている途中は結果の枝で返る。 */
   setGuideTempo: (input: SetGuideTempoInput) => unwrap(commands.setGuideTempo(input)),
-  /** イメージカラーを選ぶ（`DEC-DE1SN0`）。 `null` で声から作る色へ戻す。 */
-  chooseImageColor: (input: ChooseImageColorInput) => unwrap(commands.chooseImageColor(input)),
   /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
   revealProject: () => unwrap(commands.revealProject()),
 };
@@ -455,10 +416,4 @@ export type {
 } from "~/lib/bindings.gen";
 
 /* イメージカラー。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-DE1SN0`）。 */
-export type {
-  ChooseImageColorInput,
-  ChooseImageColorOutcome,
-  ChooseImageColorPayload,
-  ImageColor,
-  ImageColorChosen,
-} from "~/lib/bindings.gen";
+export type { ImageColor } from "~/lib/bindings.gen";

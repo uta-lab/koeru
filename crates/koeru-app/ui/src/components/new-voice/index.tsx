@@ -4,9 +4,32 @@ import { Suspense, useId, useState } from "react";
 import { Button } from "~/components/button";
 import { Field } from "~/components/field";
 import { TonePicker } from "~/components/tone-picker";
+import { graphql } from "~/gql";
+import { graphqlQuery } from "~/lib/graphql/client";
+import type { MethodPresetId } from "~/lib/graphql/scalars";
 import { DEFAULT_TONE_MIDI } from "~/lib/tones";
-import { methodPresetsQuery } from "~/lib/queries";
 import { cx } from "~/lib/tv";
+
+export const MethodPresetsDocument = graphql(`
+  query MethodPresets($toneCount: Int!) {
+    catalog {
+      methodPresets(toneCount: $toneCount) {
+        id
+        label
+        summary
+        rowCount
+        unitCount
+        estimatedSeconds
+        passes
+        reach
+        reading
+      }
+    }
+  }
+`);
+
+/** 選んだ `presamp.ini`。 中身は base64。 */
+type RulesFile = { name: string; content: string };
 
 type NewVoiceProps = {
   /**
@@ -16,9 +39,9 @@ type NewVoiceProps = {
    */
   onCreate: (
     displayName: string,
-    presetId: string,
+    presetId: MethodPresetId,
     tones: number[],
-    presamp: number[] | null,
+    presamp: RulesFile | null,
   ) => void;
   /** 作っている最中か。 */
   creating: boolean;
@@ -27,6 +50,9 @@ type NewVoiceProps = {
 
 /** 綴りの表の上限。 presamp.ini は数 KB で、これを超えるものは別のファイル。 */
 const MAX_PRESAMP_BYTES = 256 * 1024;
+
+const toBase64 = (bytes: Uint8Array) =>
+  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
 
 /** 秒を「約 N 分」にする。単位を省かない（`docs/reports/ux/direction.md`）。 */
 const minutes = (seconds: number) => `約 ${Math.max(1, Math.round(seconds / 60))} 分`;
@@ -62,19 +88,24 @@ export const NewVoice = ({ onCreate, creating, onClose }: NewVoiceProps) => {
   const nameId = useId();
   const groupId = useId();
   const presampId = useId();
-  const [presamp, setPresamp] = useState<{ name: string; bytes: number[] } | null>(null);
+  const [presamp, setPresamp] = useState<RulesFile | null>(null);
   const [presampError, setPresampError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [tones, setTones] = useState<number[]>([DEFAULT_TONE_MIDI]);
-  const { data: presets } = useSuspenseQuery(methodPresetsQuery(tones.length));
+  const { data } = useSuspenseQuery({
+    // 本数は所要時間にだけ効く。 中身は起動中は変わらない。
+    ...graphqlQuery(MethodPresetsDocument, { toneCount: tones.length }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const presets = data.catalog.methodPresets;
   // 先頭は所要時間がいちばん短いもの（Rust 側が並べている）。
   // 初めての人が最初に触るので、いちばん軽いところに置く。
-  const [presetId, setPresetId] = useState(presets[0]?.id ?? "");
+  const [presetId, setPresetId] = useState<MethodPresetId | null>(presets[0]?.id ?? null);
 
   const submit = () => {
     const trimmed = name.trim();
-    if (trimmed === "" || creating || presetId === "" || tones.length === 0) return;
-    onCreate(trimmed, presetId, tones, presamp?.bytes ?? null);
+    if (trimmed === "" || creating || presetId === null || tones.length === 0) return;
+    onCreate(trimmed, presetId, tones, presamp);
   };
 
   const choosePresamp = async (file: File) => {
@@ -84,7 +115,7 @@ export const NewVoice = ({ onCreate, creating, onClose }: NewVoiceProps) => {
       return;
     }
     setPresampError(null);
-    setPresamp({ name: file.name, bytes: Array.from(new Uint8Array(await file.arrayBuffer())) });
+    setPresamp({ name: file.name, content: toBase64(new Uint8Array(await file.arrayBuffer())) });
   };
 
   return (
@@ -143,13 +174,13 @@ export const NewVoice = ({ onCreate, creating, onClose }: NewVoiceProps) => {
                   <div className="flex items-baseline justify-between gap-3">
                     <dt className="text-xs text-slate-11">かかる時間</dt>
                     <dd className="font-mono text-sm text-slate-12 tabular-nums">
-                      {minutes(p.seconds)}
+                      {minutes(p.estimatedSeconds)}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-3">
                     <dt className="text-xs text-slate-11">読む行</dt>
                     <dd className="font-mono text-sm text-slate-12 tabular-nums">
-                      {p.rows} 行 · {p.units} 音
+                      {p.rowCount} 行 · {p.unitCount} 音
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-3">
@@ -213,7 +244,7 @@ export const NewVoice = ({ onCreate, creating, onClose }: NewVoiceProps) => {
         <Button
           variant="primary"
           onClick={submit}
-          disabled={name.trim() === "" || creating || presetId === "" || tones.length === 0}
+          disabled={name.trim() === "" || creating || presetId === null || tones.length === 0}
         >
           {creating ? "作っています" : "作る"}
         </Button>

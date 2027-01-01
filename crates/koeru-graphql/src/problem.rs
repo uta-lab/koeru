@@ -9,7 +9,8 @@ use std::fmt;
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
 
-use crate::scalars::{DeviceId, OperationId, Revision, SubbankId};
+use crate::distribution::ExportReadiness;
+use crate::scalars::{DeviceId, DistributionId, OperationId, ProjectId, Revision, SubbankId};
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CallerAction {
@@ -129,10 +130,24 @@ impl Details {
         commit: Outcome,
         phase: &'static str,
     ) -> Result<Self, Unexpected> {
+        let details = Self::unrecorded(e, commit, phase)?;
+        koeru_failure::record_failure(e, commit, phase);
+        Ok(details)
+    }
+
+    /// 写すだけで、記録しない。 操作の失敗ではなく、読みの中身の1つとして返すもの。
+    ///
+    /// # Errors
+    ///
+    /// [`Self::expected`] と同じ。
+    pub(crate) fn unrecorded<E: Failure + ?Sized>(
+        e: &E,
+        commit: Outcome,
+        phase: &'static str,
+    ) -> Result<Self, Unexpected> {
         let Some(class) = FailureClass::of(e.class()) else {
             return Err(Unexpected::of(e, commit, phase));
         };
-        koeru_failure::record_failure(e, commit, phase);
         Ok(Self {
             code: e.code().to_owned(),
             class,
@@ -191,6 +206,9 @@ problem_types! {
     RecoveryRequired {}
     CapabilityUnavailable {}
     SubbankConflict { existing: SubbankId }
+    UnreadableProject { id: ProjectId, display_name: Option<String> }
+    DistributionConflict { existing: DistributionId }
+    ExportBlocked { readiness: ExportReadiness }
     InputLeaseEnded {}
     DeviceUnavailable { device: Option<DeviceId> }
     EngineFailed {}
@@ -219,6 +237,9 @@ pub(crate) enum Problem {
     RecoveryRequired(RecoveryRequired),
     CapabilityUnavailable(CapabilityUnavailable),
     SubbankConflict(SubbankConflict),
+    UnreadableProject(UnreadableProject),
+    DistributionConflict(DistributionConflict),
+    ExportBlocked(ExportBlocked),
     InputLeaseEnded(InputLeaseEnded),
     DeviceUnavailable(DeviceUnavailable),
     EngineFailed(EngineFailed),
