@@ -40,7 +40,7 @@ CC BY 4.0 は MIT と違い帰属表示が義務である。 アプリ内のラ�
 
 予算は上げる。 展開後 97.0 MiB（うち 95.8 MiB が `final.alimdl` と `final.mdl`）。
 Julius の 3.6MB、snfa の 1MB とは桁が違う。
-- 同梱物: 50MB → 100MB（REQ-2B8XSG）
+- 同梱物: 50MB → 100MiB（REQ-2B8XSG）
 - align のピークメモリ: 64MB → 160MB。2つのモデルを常駐させる（REQ-2B8XSG）。
   逐次ロードなら 112MB で済むが、REQ-D55Z2F の逐次推定でテイクごとに 48MiB を読み直すことになり、
   REQ-2RNPWK（1テイク p95 300ms）と REQ-03ZV2N（ロード → 初回推定 200ms）を割る
