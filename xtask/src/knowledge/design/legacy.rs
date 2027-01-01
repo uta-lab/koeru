@@ -510,6 +510,8 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("backends"),
             data("min_cases"),
             data("manual"),
+            // 上の契約を弱めた理由。 `probe::reduction` が前の版と比べて見る。
+            data("reduction_reasons"),
             data("fixtures"),
         ],
         open: false,

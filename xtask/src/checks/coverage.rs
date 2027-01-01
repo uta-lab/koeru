@@ -6,6 +6,7 @@ use super::CheckContext;
 use crate::diagnostic::Report;
 use crate::knowledge::design::Design;
 use crate::knowledge::{fsl_sites, list_of, requirements, str_of, with_schema};
+use crate::repo::RepoView;
 use crate::views::coverage::Coverage;
 
 /// 要件が、何に支えられているかを出す。
@@ -28,17 +29,25 @@ pub(crate) fn check_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
     }
 }
 
-/// 要件ごとに、形式にした contract、実現する部品、確かめる Probe を並べる。
+/// 要件ごとに、形式にした contract、引いているコード、確かめる Probe を並べる。
 ///
 /// どれにも覆われない要件があっても落とさない。 覆われていることも、満たしていることの証明ではない。
+/// 落とすのは、コードの引用が1件も無いときだけ。 走査がずれても、一覧は空のまま緑になる。
 fn list_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
+    let view = RepoView::working_tree(ctx.root);
     let design = Design::from_entries(ctx.root, ctx.entries, &fsl_sites(ctx.root));
-    let coverage = Coverage::build(&design, &design.graph());
+    let coverage = Coverage::build(&view, &design, &design.graph());
     let s = coverage.summary();
+    if s.implemented == 0 {
+        rep.error_code(
+            "coverage.no-code-citation",
+            "要件を引いている製品のコードが1件も無い。 走査の範囲を確かめる",
+        );
+    }
     rep.note_code(
         "coverage.summary",
         format!(
-            "要件 {} 件（定量の上限を含む） / 形式にした {} 件 / 部品が実現する {} 件 / Probe が確かめる {} 件 / どれにも覆われない {} 件",
+            "要件 {} 件（定量の上限を含む） / 形式にした {} 件 / コードが引く {} 件 / Probe が確かめる {} 件 / どれにも覆われない {} 件",
             s.requirements, s.formalized, s.implemented, s.targeted, s.uncovered
         ),
     );
@@ -51,7 +60,7 @@ fn list_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
         rep.note_code(
             code,
             format!(
-                "{}: 形式 {} / 部品 {} / Probe {} — {}",
+                "{}: 形式 {} / コード {} / Probe {} — {}",
                 r.requirement,
                 r.formalizes.by.len(),
                 r.implements.by.len(),

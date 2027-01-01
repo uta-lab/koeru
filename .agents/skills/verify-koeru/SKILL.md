@@ -60,6 +60,10 @@ Windows では走らせない。 tauri-build が検索パスに置く空の `msv
 件数を求められるどの環境でも下回らない数にする（書いていない OS では cfg で外れる
 ものがある）。
 
+登録の契約（`min_cases`・`manual`・`platforms`・`backends`）を前の版より弱めるか、登録を
+消すと、`check-meta` が落ちる。 本当に減らすときの理由の書き方は
+[meta/README.md](../../../meta/README.md) の「試験の登録」にある。
+
 ### 受領証を突き合わせる（view）
 
 要る Probe（`meta/suites/` の登録）の `platforms` × `backends` のセルごとに、受領証が届いて
