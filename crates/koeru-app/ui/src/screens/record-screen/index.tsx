@@ -22,9 +22,9 @@ import {
   rowsWithTakesQuery,
   songPlanQuery,
   songStatusQuery,
-  subbanksQuery,
   takePitchQuery,
 } from "~/lib/queries";
+import { subbanksQuery } from "~/lib/subbanks";
 import { useRecorder } from "~/lib/use-recorder";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
@@ -102,7 +102,7 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
       progressQuery(id),
       rowsWithTakesQuery(id),
       songStatusQuery(id),
-      subbanksQuery(id),
+      subbanksQuery(lease),
       recordingOrderQuery(id, subbank),
       inputDevicesQuery(),
       inputQuery(lease),

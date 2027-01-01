@@ -15,10 +15,10 @@ import type {
   ProgressView,
   RowTakesView,
   SongView,
-  Subbank,
   TakeView,
 } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
+import { type MockSubbank, 枠を返す } from "~/lib/subbanks.mock";
 
 const NORMAL = "1";
 const WHISPER = "2";
@@ -59,14 +59,12 @@ const rows = [
   row("w2", WHISPER, "な に ぬ ね の"),
 ];
 
-const subbank = (id: string, voiceColor: string, done: number, total: number): Subbank => ({
+const subbank = (id: string, voiceColor: string, done: number, total: number): MockSubbank => ({
   id,
   voiceColor,
   method: "CVVC",
-  preset: null,
   tone: { midi: 57, name: "A3" },
-  toneRange: { low: { midi: 50, name: "D3" }, high: { midi: 62, name: "D4" }, edited: false },
-  progress: { recordedRows: done, rows: total, remainingSeconds: 60 },
+  progress: { recordedRows: done, rows: total },
   hasTakes: done > 0,
 });
 
@@ -176,15 +174,12 @@ const meta = {
     mocked(api.progress).mockResolvedValue(progress);
     mocked(api.rowsWithTakes).mockResolvedValue(rows);
     mocked(api.songStatus).mockResolvedValue(songs);
-    mocked(api.subbanks).mockResolvedValue([
-      subbank(NORMAL, "Normal", 1, 3),
-      subbank(WHISPER, "Whisper", 0, 2),
-    ]);
+    開ける();
+    枠を返す(() => [subbank(NORMAL, "Normal", 1, 3), subbank(WHISPER, "Whisper", 0, 2)]);
     mocked(api.recordingOrder).mockImplementation(async (sb) => ({
       mode: "CoverageEfficiency",
       row_ids: sb === WHISPER ? ["w1", "w2"] : ["n2", "n3", "w1", "w2"],
     }));
-    開ける();
     入力({ devices: [{ id: "mic-1", name: "内蔵マイク" }], chosen: "mic-1", open: true });
     mocked(api.guideTempo).mockResolvedValue(tempo);
     mocked(api.autoAdvanceMs).mockResolvedValue(3000);
@@ -442,7 +437,7 @@ export const ボード: Story = {
   beforeEach: () => {
     mocked(api.rowsWithTakes).mockResolvedValue(boardRows());
     mocked(api.songStatus).mockResolvedValue(BOARD_SONGS);
-    mocked(api.subbanks).mockResolvedValue([subbank(NORMAL, "Normal", 93, 131)]);
+    枠を返す(() => [subbank(NORMAL, "Normal", 93, 131)]);
     mocked(api.recordingOrder).mockResolvedValue({ mode: "SongBankFirst", row_ids: ["b3"] });
     入力({ devices: [{ id: "usb", name: "USB Audio CODEC" }], chosen: "usb", open: true });
     mocked(api.waveformWindow).mockImplementation(async ({ pixels }) => boardPoints(pixels));

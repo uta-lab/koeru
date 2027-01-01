@@ -1,5 +1,5 @@
 /* eslint-disable */
-import type { Base64Bytes, CaptureId, DateTime, DeviceId, InputLeaseId, MethodPresetId, OperationId, ProjectId, ProjectLease } from '../lib/graphql/scalars';
+import type { Base64Bytes, CaptureId, DateTime, DeviceId, InputLeaseId, MethodPresetId, OperationId, ProjectId, ProjectLease, Revision, SubbankId } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -205,6 +205,16 @@ export type RenameProjectMutation = { renameProject: { outcome:
       | { __typename: 'StorageProblem', message: string }
      } };
 
+export type SubbanksQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type SubbanksQuery = { project:
+    | { __typename: 'Project', revision: Revision, recording: { subbanks: Array<{ id: SubbankId, voiceColor: string | null, method: RecordingMethod, hasTakes: boolean, tone: { midi: number, name: string }, progress: { recordedRows: number, rows: number } }> } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
 export type CreateProjectMutationVariables = Exact<{
   operationId: OperationId;
   displayName: string;
@@ -251,6 +261,68 @@ export type ChooseImageColorMutation = { chooseImageColor: { outcome:
       | { __typename: 'OperationIdReused', message: string }
       | { __typename: 'ProjectLeaseExpired', message: string }
       | { __typename: 'StorageProblem', message: string }
+     } };
+
+export type AddSubbankMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  voiceColor?: string | null | undefined;
+  preset: MethodPresetId;
+  tone: number;
+}>;
+
+
+export type AddSubbankMutation = { addSubbank: { outcome:
+      | { __typename: 'InvalidRequest', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'StorageProblem', message: string }
+      | { __typename: 'SubbankAdded' }
+      | { __typename: 'SubbankConflict', message: string }
+     } };
+
+export type ReviseSubbankMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  baseRevision: Revision;
+  subbank: SubbankId;
+  voiceColor?: string | null | undefined;
+  clearVoiceColor?: boolean | null | undefined;
+  preset?: MethodPresetId | null | undefined;
+}>;
+
+
+export type ReviseSubbankMutation = { reviseSubbank: { receipt: { revision: Revision }, outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'InvalidRequest', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'RevisionConflict', message: string }
+      | { __typename: 'StorageProblem', message: string }
+      | { __typename: 'SubbankConflict', message: string }
+      | { __typename: 'SubbankRevised' }
+     } };
+
+export type RemoveSubbankMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  baseRevision: Revision;
+  subbank: SubbankId;
+  acknowledgedTakes: number;
+}>;
+
+
+export type RemoveSubbankMutation = { removeSubbank: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'ResourceBusy', message: string }
+      | { __typename: 'RevisionConflict', message: string }
+      | { __typename: 'StorageProblem', message: string }
+      | { __typename: 'SubbankRemoved' }
      } };
 
 export class TypedDocumentString<TResult, TVariables>
@@ -534,6 +606,35 @@ export const RenameProjectDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:05a09603e6ef1564e4ca6511774d8ca94a0f449b73e2b5af4292dcaa458a59e4"}) as unknown as TypedDocumentString<RenameProjectMutation, RenameProjectMutationVariables>;
+export const SubbanksDocument = new TypedDocumentString(`
+    query Subbanks($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      revision
+      recording {
+        subbanks {
+          id
+          voiceColor
+          method
+          tone {
+            midi
+            name
+          }
+          hasTakes
+          progress {
+            recordedRows
+            rows
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:d991c7b5400cfbcf169be562a9c059a092b9443584ee26c612485d49b13d4847"}) as unknown as TypedDocumentString<SubbanksQuery, SubbanksQueryVariables>;
 export const CreateProjectDocument = new TypedDocumentString(`
     mutation CreateProject($operationId: OperationId!, $displayName: String!, $preset: MethodPresetId!, $tones: [Int!]!, $rules: FileInput) {
   createProject(
@@ -601,3 +702,48 @@ export const ChooseImageColorDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:9ddddc7853f3aeef9c82140e305ee549a290fbf75b4f39f398dd9c2767485d48"}) as unknown as TypedDocumentString<ChooseImageColorMutation, ChooseImageColorMutationVariables>;
+export const AddSubbankDocument = new TypedDocumentString(`
+    mutation AddSubbank($lease: ProjectLease!, $operationId: OperationId!, $voiceColor: String, $preset: MethodPresetId!, $tone: Int!) {
+  addSubbank(
+    input: {lease: $lease, operationId: $operationId, voiceColor: $voiceColor, preset: $preset, tone: $tone}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:23de9326313f3220ae868102ebe8b5b4f1b33b01546d4e5a60b64619bb1eaa44"}) as unknown as TypedDocumentString<AddSubbankMutation, AddSubbankMutationVariables>;
+export const ReviseSubbankDocument = new TypedDocumentString(`
+    mutation ReviseSubbank($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $subbank: SubbankId!, $voiceColor: String, $clearVoiceColor: Boolean, $preset: MethodPresetId) {
+  reviseSubbank(
+    input: {lease: $lease, operationId: $operationId, baseRevision: $baseRevision, subbank: $subbank, voiceColor: $voiceColor, clearVoiceColor: $clearVoiceColor, preset: $preset}
+  ) {
+    receipt {
+      revision
+    }
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:a9bd81b8d63fa099e6bf30eda8708e9d5d54b1c2ac4a6fb3de38a37a67da6da7"}) as unknown as TypedDocumentString<ReviseSubbankMutation, ReviseSubbankMutationVariables>;
+export const RemoveSubbankDocument = new TypedDocumentString(`
+    mutation RemoveSubbank($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $subbank: SubbankId!, $acknowledgedTakes: Int!) {
+  removeSubbank(
+    input: {lease: $lease, operationId: $operationId, baseRevision: $baseRevision, subbank: $subbank, acknowledgedTakes: $acknowledgedTakes}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:b13bf314eaecddf2acd9b8a05593a5bbd59bd3be8fe6fb8819f83b075d7f6e22"}) as unknown as TypedDocumentString<RemoveSubbankMutation, RemoveSubbankMutationVariables>;
