@@ -40,6 +40,7 @@ import { VoiceSettings } from "~/components/voice-settings";
 import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery } from "~/lib/input-lease";
 import { api, errorMessage, type ProgressView } from "~/lib/ipc";
+import { playGuidePitch, playTake, singing, stopPlayback } from "~/lib/playback";
 import {
   autoAdvanceQuery,
   ledgerKey,
@@ -277,24 +278,24 @@ const VoiceBody = ({
    * 前の失敗を消すのが `onMutate` に寄るので、書き忘れる場所が無くなる。
    */
   const playRaw = useMutation({
-    mutationFn: (takeId: number) => api.playTake(takeId),
+    mutationFn: (takeId: number) => playTake(queryClient, lease, takeId),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 音の高さを鳴らす（`REQ-6BHMK8` の音高提示）。回り込みが無いときだけ出す。 */
   const playPitch = useMutation({
-    mutationFn: (midi: number) => api.playPitch(midi),
+    mutationFn: (midi: number) => playGuidePitch(queryClient, lease, midi),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 鳴っている音を止める。失敗しても言わない——止まっているのが望みなので。 */
-  const stopPreview = useMutation({ mutationFn: () => api.stopPreview() });
+  const stopPreview = useMutation({ mutationFn: () => stopPlayback(queryClient) });
 
   /** 曲を歌わせる（`REQ-0QA00K`）。先頭フレーズができた時点で鳴りはじめる。 */
   const sing = useMutation({
-    mutationFn: (songId: string) => api.singSong(songId),
+    mutationFn: (songId: string) => singing(queryClient, api.singSong(songId)),
     onMutate: () => setError(null),
     onError: fail,
     /*
@@ -573,8 +574,9 @@ const VoiceBody = ({
                   どちらも Rust 側でストリームを要求する（起動し直した直後は、
                   選択が戻っていても開いていない）。
                 */}
-                <CalibrationCard ready={armed} onStatus={setStatus} />
+                <CalibrationCard project={lease} ready={armed} onStatus={setStatus} />
                 <LeakCard
+                  project={lease}
                   ready={armed}
                   midi={GUIDE_MIDI}
                   onStatus={setStatus}

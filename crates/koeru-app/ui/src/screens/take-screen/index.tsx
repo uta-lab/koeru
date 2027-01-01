@@ -5,13 +5,14 @@ import { useState } from "react";
 import { Breath } from "~/components/breath";
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
-import { ProjectGate, ProjectSession } from "~/components/project-gate";
+import { ProjectGate, ProjectSession, useProjectLease } from "~/components/project-gate";
 import { ReviewEntry } from "~/components/review-entry";
 import { TakeGenerations } from "~/components/take-generations";
 import { TakeValues } from "~/components/take-values";
 import { TakeWaveform } from "~/components/take-waveform";
 import type { VoiceTab } from "~/components/voice-header";
 import { api, errorMessage } from "~/lib/ipc";
+import { auditionTake, playTake, stopPlayback } from "~/lib/playback";
 import {
   ledgerKey,
   otosQuery,
@@ -89,6 +90,7 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
   const navigate = useNavigate();
   const heading = useScreenFocus();
   const queryClient = useQueryClient();
+  const lease = useProjectLease();
 
   const [{ data: rows }, { data: review }, { data: entries }] = useSuspenseQueries({
     queries: [rowsWithTakesQuery(id), reviewSummaryQuery(id), reviewQueueQuery(id)],
@@ -172,20 +174,20 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
   });
 
   const playRaw = useMutation({
-    mutationFn: (takeId: number) => api.playTake(takeId),
+    mutationFn: (takeId: number) => playTake(queryClient, lease, takeId),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   const sing = useMutation({
     mutationFn: ({ takeId, midi }: { takeId: number; midi: number }) =>
-      api.preview({ takeId, midi, lengthMs: PREVIEW_LENGTH_MS }),
+      auditionTake(queryClient, lease, { take: takeId, tone: midi, lengthMs: PREVIEW_LENGTH_MS }),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 鳴っている音を止める。失敗しても言わない——止まっているのが望みなので。 */
-  const stopPreview = useMutation({ mutationFn: () => api.stopPreview() });
+  const stopPreview = useMutation({ mutationFn: () => stopPlayback(queryClient) });
 
   /** いま見ている音。選ぶ前は、この回から取れた先頭。 */
   const activeAlias = selected ?? otos[0]?.alias ?? null;

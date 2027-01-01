@@ -664,7 +664,7 @@ fn 画面のクリップ閾値がrustと一致する() {
 
 /// 境界の enum が、バックエンドの文字列を取りこぼしていない。
 ///
-/// [`koeru_app_lib::commands`] の `parse` は、知らない文字列を
+/// `commands.rs` の `parse` と `graphql_audio.rs` の写しは、知らない文字列を
 /// `Unknown` / `Unavailable` へ落とす。 落ちても型は通り、テストも通り、
 /// 画面には「判定できません」と出るだけ——`REQ-6TJV2S` の警告が黙って消える。
 ///

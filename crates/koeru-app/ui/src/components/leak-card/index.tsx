@@ -1,10 +1,34 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
-import { api, errorMessage } from "~/lib/ipc";
+import { graphql } from "~/gql";
+import { execute } from "~/lib/graphql/client";
+import type { ProjectLease } from "~/lib/graphql/scalars";
+import { dropInput, openedInput } from "~/lib/input-lease";
+import { errorMessage } from "~/lib/ipc";
+import { playGuidePitch } from "~/lib/playback";
+
+const CheckGuideLeak = graphql(`
+  mutation CheckGuideLeak($input: InputLeaseId!, $tone: Int!) {
+    checkGuideLeak(input: { input: $input, tone: $tone }) {
+      outcome {
+        __typename
+        ... on GuideLeakChecked {
+          check {
+            leaking
+          }
+        }
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
 
 type LeakCardProps = {
+  project: ProjectLease;
   ready: boolean;
   /** 確かめるのに鳴らす音（MIDI）。 */
   midi: number;
@@ -23,9 +47,18 @@ type LeakCardProps = {
  *
  * 止めない。 回り込んでいても録れる。鳴らさないだけ。
  */
-export const LeakCard = ({ ready, midi, onStatus, onChecked }: LeakCardProps) => {
+export const LeakCard = ({ project, ready, midi, onStatus, onChecked }: LeakCardProps) => {
+  const queryClient = useQueryClient();
+
   const run = useMutation({
-    mutationFn: () => api.checkGuideLeak(midi),
+    mutationFn: async () => {
+      const input = await openedInput(queryClient, project);
+      const { checkGuideLeak } = await execute(CheckGuideLeak, { input, tone: midi });
+      const { outcome } = checkGuideLeak;
+      if (outcome.__typename === "InputLeaseEnded") void dropInput(queryClient, project, input);
+      if (outcome.__typename !== "GuideLeakChecked") throw new Error(outcome.message);
+      return outcome.check;
+    },
     onMutate: () => onStatus("音を鳴らして、マイクに入るか確かめています"),
     onSuccess: (r) => {
       onChecked(r.leaking);
@@ -33,7 +66,7 @@ export const LeakCard = ({ ready, midi, onStatus, onChecked }: LeakCardProps) =>
     },
   });
 
-  const play = useMutation({ mutationFn: () => api.playPitch(midi) });
+  const play = useMutation({ mutationFn: () => playGuidePitch(queryClient, project, midi) });
 
   const result = run.data ?? null;
   const error = run.error ?? play.error;

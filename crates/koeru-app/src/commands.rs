@@ -714,55 +714,6 @@ impl From<f64> for Finite {
  * ——`Some(-inf)` は JSON で `null` になり、`None` と見分けが付かない。
  */
 
-/// ゲインをどこで触れるか（`REQ-XT9T78`）。
-///
-/// バックエンドの enum を写さず、ここで定義する。
-/// 書いていない OS では変種が減るので、写すと生成する TS が
-/// ビルドした OS で変わってしまう。 画面の型が OS で変わってはいけない。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub enum GainControlView {
-    /// ハードウェア側のボリューム。校正に使える。
-    Hardware,
-    /// ソフトウェア実装。校正に使わない（`REQ-XT9T78`）。
-    Software,
-    /// 読み書きできない。
-    Unavailable,
-}
-
-impl GainControlView {
-    fn parse(s: &str) -> Self {
-        match s {
-            "hardware" => Self::Hardware,
-            "software" => Self::Software,
-            _ => Self::Unavailable,
-        }
-    }
-}
-
-/// 出力先の種別（`REQ-6BHMK8`）。
-///
-/// ドライバの自己申告なので、安全側の根拠にしない。
-/// 回り込みは録音側でしか確かめられない。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub enum OutputKindView {
-    /// ヘッドホンと申告している。装着されている保証は無い。
-    Headphones,
-    /// スピーカと申告している。
-    Speakers,
-    /// 判定できなかった。
-    Unknown,
-}
-
-impl OutputKindView {
-    fn parse(s: &str) -> Self {
-        match s {
-            "headphones" => Self::Headphones,
-            "speakers" => Self::Speakers,
-            _ => Self::Unknown,
-        }
-    }
-}
-
 /// 画面へ返す残量の見積もり（`REQ-GF2NTS`）。
 #[derive(Debug, Clone, Copy, Serialize, specta::Type)]
 pub struct SpaceView {
@@ -795,22 +746,6 @@ impl From<SpaceEstimate> for SpaceView {
             available_bytes: e.available_bytes,
         }
     }
-}
-
-/// 画面へ返す校正の結果（`REQ-XT9T78`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct CalibrationView {
-    /// 決めたゲイン（0.0〜1.0）。触れなければ `null`。
-    pub gain: Option<f32>,
-    /// `hardware` / `software` / `unavailable`。
-    ///
-    /// `hardware` 以外では自動調整しない（`REQ-XT9T78`）。
-    /// 画面は OS 設定での調整を1回だけ案内する。
-    pub control: GainControlView,
-    /// 最後に測ったピーク（dBFS）。無音は `null`。
-    pub peak_dbfs: Option<f64>,
-    /// 目標範囲（-12〜-6 dBFS）に入ったか。入らなくても収録には進める。
-    pub settled: bool,
 }
 
 /// 画面へ返す曲の状態（`REQ-WP18MC`, `REQ-TX88WX`, `REQ-0G4YNG`）。
@@ -1237,14 +1172,6 @@ pub fn model_notice() -> Result<String> {
     Studio::model_notice()
 }
 
-/// 全チャンネルを混ぜる（`REQ-9FWDSQ`）。
-///
-/// 全チャンネルに有意な信号があるときだけ選べる。
-#[tauri::command(async)]
-pub fn use_mixed_channels(state: State<'_, AppState>) -> Result<()> {
-    lock(&state)?.use_mixed_channels()
-}
-
 /// 曲ごとの状態を、手が届く順に返す（`REQ-WP18MC`）。
 #[tauri::command(async)]
 pub fn song_status(state: State<'_, AppState>) -> Result<Vec<SongView>> {
@@ -1515,83 +1442,10 @@ pub const fn auto_advance_ms() -> Finite {
     Finite(koeru_core::guide::AUTO_ADVANCE_MS)
 }
 
-/// 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
-///
-/// 一次の足切りでしかない。 ドライバの自己申告なので、
-/// 実際の回り込みは [`check_guide_leak`] が録った音で確かめる。
-#[tauri::command]
-pub fn output_kind() -> Result<OutputKindView> {
-    Ok(OutputKindView::parse(Studio::output_kind().as_str()))
-}
-
-/// ガイドを鳴らしながら録って、回り込みを確かめる（`REQ-6BHMK8`）。
-///
-/// これを置かないと、全テイクにガイドが混入した音源が完成に到達しうる。
-#[tauri::command(async)]
-pub fn check_guide_leak(state: State<'_, AppState>, midi: i32) -> Result<LeakView> {
-    let c = lock(&state)?.check_guide_leak(midi)?;
-    Ok(LeakView {
-        correlation: c.correlation,
-        lag_ms: c.lag_ms,
-        leaking: c.leaking,
-    })
-}
-
-/// 音高を鳴らす（`REQ-XED0WY` の音高提示）。
-///
-/// 回り込みが確かめられていなければ鳴らさない。
-#[tauri::command(async)]
-pub fn play_pitch(state: State<'_, AppState>, midi: i32) -> Result<()> {
-    lock(&state)?.play_pitch(midi)
-}
-
-/// 画面へ返す回り込みの検査結果（`REQ-6BHMK8`）。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub struct LeakView {
-    /// 見つかった相関（0.0〜1.0）。
-    #[specta(type = specta_typescript::Number)]
-    pub correlation: f64,
-    /// そのときの遅れ（ミリ秒）。参考値。
-    #[specta(type = specta_typescript::Number)]
-    pub lag_ms: f64,
-    /// 回り込んでいるとみなすか。
-    pub leaking: bool,
-}
-
 /// 残量を見積もる（`REQ-GF2NTS`）。
 #[tauri::command(async)]
 pub fn estimate_space(state: State<'_, AppState>) -> Result<SpaceView> {
     Ok(lock(&state)?.estimate_space()?.into())
-}
-
-/// 入力レベルを校正する（`REQ-XT9T78`）。
-///
-/// 関門にしない。 収束しなくても収録に進める。
-#[tauri::command(async)]
-pub fn calibrate(state: State<'_, AppState>, seconds: Finite) -> Result<CalibrationView> {
-    let c = lock(&state)?.calibrate(seconds.0)?;
-    Ok(CalibrationView {
-        gain: c.gain,
-        control: GainControlView::parse(&c.control),
-        peak_dbfs: c.peak_dbfs.is_finite().then_some(c.peak_dbfs),
-        settled: c.settled,
-    })
-}
-
-/// 保存してある校正と、いまのゲインの差（`REQ-8MDQTW`）。
-///
-/// 勝手に戻さない。 差があることを返すだけ。
-#[tauri::command(async)]
-pub fn gain_drift(state: State<'_, AppState>) -> Result<Option<(Finite, Finite)>> {
-    Ok(lock(&state)?
-        .gain_drift()?
-        .map(|(a, b)| (a.into(), b.into())))
-}
-
-/// 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。
-#[tauri::command(async)]
-pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
-    lock(&state)?.restore_saved_gain().map(|_| ())
 }
 
 /// いま録るべき行の収録を始める。
@@ -1769,29 +1623,10 @@ pub fn stop_envelope_stream(state: State<'_, AppState>, generation: u32) {
     );
 }
 
-/// 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。
-///
-/// 返すのは長さ（ミリ秒）。
-#[tauri::command(async)]
-pub fn play_take(state: State<'_, AppState>, take_id: i32) -> Result<Finite> {
-    lock(&state)?.play_take(take_id).map(Finite::from)
-}
-
 /// 収録を止めて、テイクを確定させる。
 #[tauri::command(async)]
 pub fn finish_take(state: State<'_, AppState>) -> Result<TakeView> {
     Ok(lock(&state)?.finish_take()?.into())
-}
-
-/// 収録済みのテイクを、指定した音高で鳴らす。
-#[tauri::command(async)]
-pub fn preview(
-    state: State<'_, AppState>,
-    take_id: i32,
-    midi: i32,
-    length_ms: Finite,
-) -> Result<u32> {
-    Ok(count(lock(&state)?.preview(take_id, midi, length_ms.0)?))
 }
 
 /// プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。
@@ -1826,31 +1661,6 @@ mod tests {
         assert_eq!(count64(0), 0);
         assert_eq!(count64(u64::from(u32::MAX) + 1), u32::MAX);
         assert_eq!(count64(u64::MAX), u32::MAX);
-    }
-
-    /// 境界の enum は、知らない綴りを取りこぼさず既定へ落とす。
-    ///
-    /// 落とすこと自体は正しい。 落ちたことに気づけるかは
-    /// `tests/offline.rs` の `境界のenumがバックエンドの綴りを網羅している` が見る。
-    #[test]
-    fn 境界のenumが綴りを写す() {
-        assert!(matches!(
-            GainControlView::parse("software"),
-            GainControlView::Software
-        ));
-        assert!(matches!(
-            GainControlView::parse("なにか別のもの"),
-            GainControlView::Unavailable
-        ));
-
-        assert!(matches!(
-            OutputKindView::parse("headphones"),
-            OutputKindView::Headphones
-        ));
-        assert!(matches!(
-            OutputKindView::parse("なにか別のもの"),
-            OutputKindView::Unknown
-        ));
     }
 }
 

@@ -13,6 +13,7 @@ import { TakeSwitch, takeName } from "~/components/take-switch";
 import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery, openInput } from "~/lib/input-lease";
 import { api, errorMessage, type ProgressView, type RenameTakeInput } from "~/lib/ipc";
+import { playTake, singing } from "~/lib/playback";
 import {
   autoAdvanceQuery,
   guideTempoQuery,
@@ -251,14 +252,14 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
   });
 
   const play = useMutation({
-    mutationFn: (takeId: number) => api.playTake(takeId),
+    mutationFn: (takeId: number) => playTake(queryClient, lease, takeId),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 */
   const sing = useMutation({
-    mutationFn: (song: string) => api.singSong(song),
+    mutationFn: (song: string) => singing(queryClient, api.singSong(song)),
     onMutate: () => setError(null),
     onError: fail,
   });

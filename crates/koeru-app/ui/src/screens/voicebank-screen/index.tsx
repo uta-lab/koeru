@@ -28,6 +28,7 @@ import type {
 } from "~/lib/graphql/scalars";
 import { api, errorMessage, type RowTakesView } from "~/lib/ipc";
 import { renameProject } from "~/lib/library";
+import { singing, stopPlayback } from "~/lib/playback";
 import {
   ledgerKey,
   packageImageQuery,
@@ -414,7 +415,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
   });
 
   const stopPreview = useMutation({
-    mutationFn: () => api.stopPreview(),
+    mutationFn: () => stopPlayback(queryClient),
     onSettled: () => {
       if (stopTimer.current !== null) clearTimeout(stopTimer.current);
       setPlaying(null);
@@ -423,7 +424,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 鳴り終わる長さは返事が言う。 */
   const sing = useMutation({
-    mutationFn: (songId: string) => api.singSong(songId),
+    mutationFn: (songId: string) => singing(queryClient, api.singSong(songId)),
     onMutate: () => setNotice(null),
     onError: fail,
     onSuccess: (sung, songId) => {

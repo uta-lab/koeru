@@ -19,17 +19,13 @@ export { Channel };
 export type {
   AppError,
   BankSongView,
-  CalibrationView,
   EnvelopeView,
   ExportedView,
   FindingView,
-  GainControlView,
   ImportedSongView,
   LatencyView,
-  LeakView,
   NoteView,
   OtoView,
-  OutputKindView,
   PackageFileView,
   PackageSettingsView,
   PackageStateView,
@@ -177,13 +173,8 @@ export const api = {
   renameTake: (input: RenameTakeInput) => unwrap(commands.renameTake(input)),
   /** 確定したテイクの音高の記録。 解析がまだ置いていなければ `null`。 */
   takePitch: (take: number) => unwrap(commands.takePitch(take)),
-  /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。 */
-  playTake: (takeId: number) => unwrap(commands.playTake(takeId)),
   prerollMs: () => unwrap(commands.prerollMs()),
   estimateSpace: () => unwrap(commands.estimateSpace()),
-  calibrate: (seconds: number) => unwrap(commands.calibrate(seconds)),
-  gainDrift: () => unwrap(commands.gainDrift()),
-  restoreSavedGain: () => unwrap(commands.restoreSavedGain()),
   /*
    * 失敗しない3つ。 生成側も結果型で包んでいないので、そのまま素通しにする。
    * `unwrap` に通すと、包まれていないものを剥がそうとして型が合わない。
@@ -193,9 +184,6 @@ export const api = {
   streamEnvelope: (onFrame: Channel<EnvelopeView>) => commands.streamEnvelope(onFrame),
   /** 止める相手を名指しする。 番号を渡さないと、新しい流れを殺しうる。 */
   stopEnvelopeStream: (generation: number) => commands.stopEnvelopeStream(generation),
-  outputKind: () => unwrap(commands.outputKind()),
-  checkGuideLeak: (midi: number) => unwrap(commands.checkGuideLeak(midi)),
-  playPitch: (midi: number) => unwrap(commands.playPitch(midi)),
   songStatus: () => unwrap(commands.songStatus()),
   /** その曲を歌うために、あと録る行（`REQ-WP18MC`）。 */
   songPlan: (id: string) => unwrap(commands.songPlan(id)),
@@ -264,7 +252,6 @@ export const api = {
   /** 配布物と版を選んで書き出す。 書き出し済みの番号なら、同じ番号で記録が1件増える（`REQ-X1F7AX`）。 */
   exportDistribution: (input: ExportDistributionInput) =>
     unwrap(commands.exportDistribution(input)),
-  useMixedChannels: () => unwrap(commands.useMixedChannels()),
   /** 取り込む前に中身を見る（`REQ-HY9FJS`）。台帳へ入れない。 */
   songFilePreview: (bytes: number[], fileName: string) =>
     unwrap(commands.songFilePreview(bytes, fileName)),
@@ -292,12 +279,8 @@ export const api = {
 
   /*
    * ここから下は、位置引数のままだと取り違えても型が通るもの。
-   * `takeId` / `midi` / `lengthMs` はどれも `number` で、並べ替えても気づけない。
+   * `takeId` / `fromMs` / `toMs` はどれも `number` で、並べ替えても気づけない。
    */
-
-  /** そのテイクを、指定の音高で鳴らす（`REQ-0QA00K`）。 */
-  preview: ({ takeId, midi, lengthMs }: { takeId: number; midi: number; lengthMs: number }) =>
-    unwrap(commands.preview(takeId, midi, lengthMs)),
 
   /** 個別確認をやめる（`OBL-2D74VR`）。上限を超えていなければ通らない。 */
   switchReviewMode: (mode: "batch" | "suggest_rerecord") => unwrap(commands.switchReviewMode(mode)),

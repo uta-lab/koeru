@@ -7,6 +7,7 @@
  * - 録る直前（`startTake`）: `await ensureInput(queryClient, project, 選んでいるマイク, 未選択の文)`。
  *   読み直し、選んでいるマイクが開いていれば今の貸与を返す。 閉じているか別のマイクなら
  *   開いて確かめてから返し、届かなければ投げる。 返った貸与はその操作にだけ使い、持ち続けない。
+ * - 開いているマイクに鳴らす・測る: `await openedInput(queryClient, project)`。 開き直さない。
  * - 流し続ける（`inputEnvelope`）: `useQuery(inputQuery(project)).data?.input?.id`。
  * - `InputLeaseEnded` が返ったら `dropInput(queryClient, project, 切れた貸与)`。
  *   古い貸与を消して読み直す。 開き直されていれば、新しいものが入る。
@@ -223,6 +224,13 @@ export const ensureInput = async (
     throw new Error("マイクから音が届いていません。設定で確かめてください。");
   }
   return input;
+};
+
+/** 開いている貸与。 開き直さず、開いていなければ投げる。 鳴らす操作と校正が使う。 */
+export const openedInput = async (queryClient: QueryClient, project: ProjectLease) => {
+  const { input } = await queryClient.fetchQuery(inputQuery(project));
+  if (input === null) throw new Error("入力ストリームを開いていない");
+  return input.id;
 };
 
 /** 切れた貸与を捨てて読み直す。 ほかの貸与に替わっていれば、残す。 */

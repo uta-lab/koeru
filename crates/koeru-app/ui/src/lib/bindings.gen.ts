@@ -41,12 +41,6 @@ export const commands = {
 	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
 	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
 	/**
-	 * 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。
-	 * 
-	 * 返すのは長さ（ミリ秒）。
-	 */
-	playTake: (takeId: number, options?: InvokeOptions) => typedError<Finite, AppError>(__TAURI_INVOKE("play_take", { takeId }, options)),
-	/**
 	 * いま入ってきている音の包絡を送り続ける（`REQ-H6C037`）。
 	 * 
 	 * `invoke` で引かせず Channel で送る理由は `DEC-3A2BDH`。
@@ -67,51 +61,16 @@ export const commands = {
 	stopEnvelopeStream: (generation: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_envelope_stream", { generation }, options),
 	/** 収録を止めて、テイクを確定させる。 */
 	finishTake: (options?: InvokeOptions) => typedError<TakeView, AppError>(__TAURI_INVOKE("finish_take", undefined, options)),
-	/** 収録済みのテイクを、指定した音高で鳴らす。 */
-	preview: (takeId: number, midi: number, lengthMs: Finite, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preview", { takeId, midi, lengthMs }, options)),
 	/** プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。 */
 	prerollMs: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preroll_ms", undefined, options)),
 	/** 残量を見積もる（`REQ-GF2NTS`）。 */
 	estimateSpace: (options?: InvokeOptions) => typedError<SpaceView, AppError>(__TAURI_INVOKE("estimate_space", undefined, options)),
-	/**
-	 * 入力レベルを校正する（`REQ-XT9T78`）。
-	 * 
-	 * 関門にしない。 収束しなくても収録に進める。
-	 */
-	calibrate: (seconds: Finite, options?: InvokeOptions) => typedError<CalibrationView, AppError>(__TAURI_INVOKE("calibrate", { seconds }, options)),
-	/**
-	 * 保存してある校正と、いまのゲインの差（`REQ-8MDQTW`）。
-	 * 
-	 * 勝手に戻さない。 差があることを返すだけ。
-	 */
-	gainDrift: (options?: InvokeOptions) => typedError<[Finite, Finite] | null, AppError>(__TAURI_INVOKE("gain_drift", undefined, options)),
-	/** 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。 */
-	restoreSavedGain: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("restore_saved_gain", undefined, options)),
 	/**
 	 * 次のフレーズへ進むまでの長さ（ミリ秒、`REQ-9CQ937`）。
 	 * 
 	 * 単独音はガイドを使わないので固定長。 発話の検出結果を条件にしない。
 	 */
 	autoAdvanceMs: (options?: InvokeOptions) => __TAURI_INVOKE<Finite>("auto_advance_ms", undefined, options),
-	/**
-	 * 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
-	 * 
-	 * 一次の足切りでしかない。 ドライバの自己申告なので、
-	 * 実際の回り込みは [`check_guide_leak`] が録った音で確かめる。
-	 */
-	outputKind: (options?: InvokeOptions) => typedError<OutputKindView, AppError>(__TAURI_INVOKE("output_kind", undefined, options)),
-	/**
-	 * ガイドを鳴らしながら録って、回り込みを確かめる（`REQ-6BHMK8`）。
-	 * 
-	 * これを置かないと、全テイクにガイドが混入した音源が完成に到達しうる。
-	 */
-	checkGuideLeak: (midi: number, options?: InvokeOptions) => typedError<LeakView, AppError>(__TAURI_INVOKE("check_guide_leak", { midi }, options)),
-	/**
-	 * 音高を鳴らす（`REQ-XED0WY` の音高提示）。
-	 * 
-	 * 回り込みが確かめられていなければ鳴らさない。
-	 */
-	playPitch: (midi: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("play_pitch", { midi }, options)),
 	/** 曲ごとの状態を、手が届く順に返す（`REQ-WP18MC`）。 */
 	songStatus: (options?: InvokeOptions) => typedError<SongView[], AppError>(__TAURI_INVOKE("song_status", undefined, options)),
 	/**
@@ -187,12 +146,6 @@ export const commands = {
 	spectrogramWindow: (takeId: number, fromMs: Finite, toMs: Finite, columns: number, rows: number, options?: InvokeOptions) => typedError<SpectrogramView, AppError>(__TAURI_INVOKE("spectrogram_window", { takeId, fromMs, toMs, columns, rows }, options)),
 	/** 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
 	preflight: (options?: InvokeOptions) => typedError<PreflightView, AppError>(__TAURI_INVOKE("preflight", undefined, options)),
-	/**
-	 * 全チャンネルを混ぜる（`REQ-9FWDSQ`）。
-	 * 
-	 * 全チャンネルに有意な信号があるときだけ選べる。
-	 */
-	useMixedChannels: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("use_mixed_channels", undefined, options)),
 	/** 鳴らしている音を止める。 */
 	stopPreview: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stop_preview", undefined, options)),
 	/** 確認の進み具合を読む。 */
@@ -403,23 +356,6 @@ export type BankSongView = {
 	license: string,
 };
 
-/**  画面へ返す校正の結果（`REQ-XT9T78`）。 */
-export type CalibrationView = {
-	/**  決めたゲイン（0.0〜1.0）。触れなければ `null`。 */
-	gain: number | null,
-	/**
-	 *  `hardware` / `software` / `unavailable`。
-	 * 
-	 *  `hardware` 以外では自動調整しない（`REQ-XT9T78`）。
-	 *  画面は OS 設定での調整を1回だけ案内する。
-	 */
-	control: GainControlView,
-	/**  最後に測ったピーク（dBFS）。無音は `null`。 */
-	peak_dbfs: number | null,
-	/**  目標範囲（-12〜-6 dBFS）に入ったか。入らなくても収録には進める。 */
-	settled: boolean,
-};
-
 /**  名前を付けて残す配布物（`Distribution`）。 */
 export type Distribution = {
 	/**  `DistributionId`。 wire では文字列で、画面は中身を解釈しない。 */
@@ -620,21 +556,6 @@ export type FindingView = {
 export type Finite = number;
 
 /**
- *  ゲインをどこで触れるか（`REQ-XT9T78`）。
- * 
- *  バックエンドの enum を写さず、ここで定義する。
- *  書いていない OS では変種が減るので、写すと生成する TS が
- *  ビルドした OS で変わってしまう。 画面の型が OS で変わってはいけない。
- */
-export type GainControlView = 
-/**  ハードウェア側のボリューム。校正に使える。 */
-"Hardware" | 
-/**  ソフトウェア実装。校正に使わない（`REQ-XT9T78`）。 */
-"Software" | 
-/**  読み書きできない。 */
-"Unavailable";
-
-/**
  *  ガイドのテンポ（`GuideTempo`）。 範囲と刻みも渡すので、画面は数を写さない
  *  （`DEC-0XVAY6`）。
  */
@@ -698,16 +619,6 @@ export type LatencyView = {
 	meets: boolean | null,
 };
 
-/**  画面へ返す回り込みの検査結果（`REQ-6BHMK8`）。 */
-export type LeakView = {
-	/**  見つかった相関（0.0〜1.0）。 */
-	correlation: number,
-	/**  そのときの遅れ（ミリ秒）。参考値。 */
-	lag_ms: number,
-	/**  回り込んでいるとみなすか。 */
-	leaking: boolean,
-};
-
 /**  ノートの範囲（`[from, to)`）。 */
 export type NoteRange = {
 	from: number,
@@ -748,20 +659,6 @@ export type OtoView = {
 	preutterance_ms: number,
 	overlap_ms: number,
 };
-
-/**
- *  出力先の種別（`REQ-6BHMK8`）。
- * 
- *  ドライバの自己申告なので、安全側の根拠にしない。
- *  回り込みは録音側でしか確かめられない。
- */
-export type OutputKindView = 
-/**  ヘッドホンと申告している。装着されている保証は無い。 */
-"Headphones" | 
-/**  スピーカと申告している。 */
-"Speakers" | 
-/**  判定できなかった。 */
-"Unknown";
 
 /**  配布物に入るファイル1つ。 */
 export type PackageFileView = {
