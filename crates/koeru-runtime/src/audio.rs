@@ -6,6 +6,7 @@
 use std::fmt;
 use std::str::FromStr;
 
+use futures_util::stream::BoxStream;
 use koeru_failure::{Class, Failure};
 use koeru_model::leak::LeakCheck;
 use uuid::Uuid;
@@ -165,6 +166,38 @@ pub struct Started {
     pub duration_ms: f64,
 }
 
+/// 観測の流れ。 落とすと観測だけをやめ、見ていた作業は止まらない（`DEC-RM0QCP`）。
+///
+/// 引かれたときにはじめて次を読む。 引かない受け手のために溜めるものは無い。
+pub type Watch<T> = BoxStream<'static, T>;
+
+/// いま流れている音の包絡の1枚（`REQ-H6C037`）。
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InputFrame {
+    /// 排出しはじめてからの通算の標本数（マスターの時間軸）。 1枚ごとに増える。
+    pub position: u64,
+    /// 目盛りごとの最小と最大。 古いものが先頭。
+    pub steps: Vec<(f32, f32)>,
+    /// ストリームを開いてからフルスケールに達した回数（`REQ-XBTGR5`）。
+    pub clipped_runs: u64,
+    pub preroll_ms: u64,
+    /// この受け手が前に受け取った1枚から、受け取らずに置き換わった枚数。
+    pub dropped: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackEnd {
+    Completed,
+    Stopped,
+}
+
+/// 再生の経過。 `Ended` が最後の1件。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PlaybackSeen {
+    Progress { position_ms: f64 },
+    Ended(PlaybackEnd),
+}
+
 /// 入力への貸与が生きていない。 選び直した、外れた、project を閉じた。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("入力への貸与がもう生きていない")]
@@ -266,4 +299,12 @@ pub trait AudioHost: Send + Sync + 'static {
     ) -> Result<Started, HostFailure>;
     /// 止めたら `true`。 もう鳴り終わっていたら `false`。
     fn stop_playback(&self, playback: PlaybackId) -> Result<bool, HostFailure>;
+    /// 入力の包絡。 最初の1枚はいまの状態で、貸与が終わると流れも終わる。
+    ///
+    /// 収録の状態のロックを取らない。 詰まった受け手には、古いものを捨てて最新だけを渡す。
+    fn input_envelope(&self, input: InputLeaseId) -> Result<Watch<InputFrame>, HostFailure>;
+    /// 再生の経過。 終わりを1件流して閉じる。 覚えていない再生は、止まったものとして答える。
+    ///
+    /// 収録の状態のロックを取らない。 位置は引かれたときに読むので、詰まっても溜まらない。
+    fn playback_events(&self, playback: PlaybackId) -> Result<Watch<PlaybackSeen>, HostFailure>;
 }
