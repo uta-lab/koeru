@@ -1,6 +1,6 @@
 schema = 'probe'
 id = 'PROBE-YMKT18'
-title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通る'
+title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通り、途中の購読は録音を変えない'
 targets = ['REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
 limitations = '''
 音はリングへ直に流し、OS のストリームは通さない。 `REQ-H70YXC` の欠落の検出は見ない。
@@ -14,4 +14,4 @@ package = 'koeru-app'
 target = 'take_protocol'
 platforms = ['macos']
 backends = ['native']
-min_cases = 21
+min_cases = 26

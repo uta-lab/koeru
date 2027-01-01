@@ -379,13 +379,13 @@ contracts = ['DEC-NWRM7M', 'DEC-TNRJ1G', 'DEC-4X2A9Q']
 
 [[suite]]
 id = 'SUITE-GQL-003'
-title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation、録音の読みと意図）'
+title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation、録音の読みと意図、音声の購読）'
 runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 71
-contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-350GRR', 'REQ-J4D5M9', 'REQ-H7KYYF', 'REQ-XZ0PTZ']
+min_cases = 74
+contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'DEC-RM0QCP', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-350GRR', 'REQ-J4D5M9', 'REQ-H7KYYF', 'REQ-XZ0PTZ']
 
 # ## koeru-app
 
@@ -594,13 +594,13 @@ contracts = ['DEC-SN979J', 'REQ-NG55S8', 'REQ-MH6FCN', 'REQ-AQPB3Q']
 
 [[suite]]
 id = 'SUITE-APP-020'
-title = 'GraphQL の運び口が、IPC から契約の実行まで届く。 一覧に無い operation は実行しない'
+title = 'GraphQL の運び口が、IPC から契約の実行まで届く。 一覧に無い operation は実行も購読もしない'
 runner = 'cargo'
 package = 'koeru-app'
 target = 'graphql_transport'
 platforms = ['macos', 'linux']
-min_cases = 3
-contracts = ['DEC-NWRM7M']
+min_cases = 4
+contracts = ['DEC-NWRM7M', 'DEC-RM0QCP']
 
 [[suite]]
 id = 'SUITE-APP-021'
@@ -615,14 +615,14 @@ contracts = ['DEC-NWRM7M', 'DEC-J1GMM7']
 
 [[suite]]
 id = 'SUITE-APP-022'
-title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通る'
+title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通り、途中の購読は録音を変えない'
 runner = 'cargo'
 package = 'koeru-app'
 target = 'take_protocol'
 platforms = ['macos']
 backends = ['native']
-min_cases = 21
-contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'DEC-NWRM7M', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
+min_cases = 26
+contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'DEC-NWRM7M', 'DEC-RM0QCP', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
 
 # ## fsl-testgen-rust、koeru-conformance
 
