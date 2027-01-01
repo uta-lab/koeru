@@ -4,6 +4,7 @@
 //! graph の `Registry` に載せる語彙を作るので `graph` の型を引く。 `graph` が引くのは
 //! この module の下の読み取りだけで、`design` は引かない。
 
+mod citing;
 pub(crate) mod design;
 mod fsl;
 mod ids;
@@ -13,6 +14,7 @@ mod refs;
 mod renames;
 mod snapshot;
 
+pub(crate) use citing::CodeCitations;
 pub(crate) use fsl::{ID_POLICY_FILE, fsl_ids, fsl_sites, fsl_sites_view, id_policy};
 pub(crate) use ids::{
     Id, OPAQUE_LEN, RENUMBERING, TARGET_PREFIXES, is_renumbered, is_sample_opaque,

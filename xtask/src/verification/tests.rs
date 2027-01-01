@@ -779,14 +779,13 @@ fn 環境を持たない_receipt_は断る() {
     );
 }
 
+/// native でしか走らない Probe の欄。 2つは食い違えない。
+const NATIVE_ONLY: &str = "backends = ['native']\nrequires_native = true";
+
 /// native が要るかは、Probe の定義（`ProbeDefinition::requires_native`）が持つ。
 #[test]
 fn native_が要るかは_probe_の定義から読む() {
-    let fx = canonize_fx(
-        "mechanical-formal-property",
-        "executed-test",
-        "requires_native = true",
-    );
+    let fx = canonize_fx("mechanical-formal-property", "executed-test", NATIVE_ONLY);
     assert!(fx.definition().requires_native);
     let plain = canonize_fx("mechanical-formal-property", "executed-test", "");
     assert!(!plain.definition().requires_native);
@@ -812,11 +811,7 @@ fn 走って通った_receipt_は支持の候補になる() {
 /// native が要る Probe を unsupported の backend で走らせた Receipt は、canonize できない。
 #[test]
 fn native_が要る_probe_を_native_でない_backend_で走らせた_receipt_は断る() {
-    let fx = canonize_fx(
-        "mechanical-formal-property",
-        "executed-test",
-        "requires_native = true",
-    );
+    let fx = canonize_fx("mechanical-formal-property", "executed-test", NATIVE_ONLY);
     // X04 は対象外の環境を `NotApplicable` にする。
     let mut skipped = receipt("PROBE-P00001", Status::NotApplicable, 0);
     skipped.applies = false;
@@ -847,11 +842,7 @@ fn native_が要る_probe_を_native_でない_backend_で走らせた_receipt_�
 /// 落ちた Receipt も、native でなければ反証にならない。 native が要る主張について何も言わない。
 #[test]
 fn native_でない_backend_の失敗は反証にもならない() {
-    let fx = canonize_fx(
-        "mechanical-formal-property",
-        "executed-test",
-        "requires_native = true",
-    );
+    let fx = canonize_fx("mechanical-formal-property", "executed-test", NATIVE_ONLY);
     assert_eq!(
         run(
             &fx,

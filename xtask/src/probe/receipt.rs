@@ -22,7 +22,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use super::document;
-use super::model::{Counts, ExecutionContext, NotRunReason, ProbeDefinition, Receipt, Status};
+use super::model::{
+    Counts, ExecutionContext, NotRunReason, ProbeDefinition, Receipt, Status, is_native_only,
+};
 use crate::diagnostic::Report;
 use crate::knowledge::{Entry, list_of, str_of, with_schema};
 
@@ -180,6 +182,14 @@ fn check_form(s: &ProbeDefinition, rep: &mut Report) {
         if !BACKENDS.contains(&b.as_str()) {
             rep.error(format!("{}: backends の `{b}` を知らない", s.id));
         }
+    }
+    if s.requires_native != is_native_only(&s.backends) {
+        rep.error(format!(
+            "{}: requires_native が {} なのに、backends は {}。 native だけを名乗る登録でだけ true にする",
+            s.id,
+            s.requires_native,
+            s.backends.join("・")
+        ));
     }
     if !RUNNERS.contains(&s.runner.as_str()) {
         rep.error(format!("{}: runner の `{}` を知らない", s.id, s.runner));
@@ -1002,7 +1012,7 @@ mod registration_tests {
             probe(
                 "PROBE-P00001",
                 &format!(
-                    "targets = ['HYP-F00002']\n{CONTRACT}\nrequires_native = true\n\
+                    "targets = ['HYP-F00002']\n{CONTRACT}\n\
                      fixtures = ['fixtures/voice.wav']"
                 ),
             ),
@@ -1019,8 +1029,46 @@ mod registration_tests {
         assert_eq!(d.id, "PROBE-P00001");
         assert_eq!((d.min_cases, d.manual), (2, 1));
         assert_eq!(d.backends, ["native", "unsupported"], "既定");
-        assert!(d.requires_native);
+        assert!(!d.requires_native);
         assert_eq!(d.prerequisites.fixtures, ["fixtures/voice.wav"]);
+    }
+
+    /// native でしか走らない試験の結果を、ほかの backend の受領証で済ませない。
+    #[test]
+    fn requires_native_は_native_だけを名乗る登録とだけ一致する() {
+        for (backends, requires_native, fits) in [
+            ("backends = ['native']", "requires_native = true", true),
+            ("backends = ['native']", "requires_native = false", false),
+            ("backends = ['native']", "", false),
+            (
+                "backends = ['native', 'unsupported']",
+                "requires_native = true",
+                false,
+            ),
+            ("backends = ['native', 'unsupported']", "", true),
+            (
+                "backends = ['unsupported']",
+                "requires_native = true",
+                false,
+            ),
+            ("", "requires_native = true", false),
+            ("", "requires_native = false", true),
+        ] {
+            let (_, errors) = registered([probe(
+                "PROBE-P00001",
+                &format!("targets = ['HYP-F00002']\n{CONTRACT}\n{backends}\n{requires_native}"),
+            )]);
+            let case = format!("{backends} / {requires_native}: {errors:?}");
+            if fits {
+                assert!(errors.is_empty(), "{case}");
+            } else {
+                assert_eq!(errors.len(), 1, "{case}");
+                assert!(
+                    errors[0].contains("PROBE-P00001: requires_native が"),
+                    "{case}"
+                );
+            }
+        }
     }
 
     /// 契約が無いものとして外すと、要る試験が黙って1件減る。
@@ -1066,14 +1114,14 @@ mod registration_tests {
             .1
         };
         assert_eq!(
-            body("platforms = ['linux', 'windows']\nbackends = ['native']"),
+            body("platforms = ['linux', 'windows']\nbackends = ['native']\nrequires_native = true"),
             [
                 "PROBE-P00001: linux・windows の native はどの環境も作らない。どこでも数えない suite になる"
             ]
         );
         // 1つでも走る所があればよい。
         for environment in [
-            "platforms = ['macos', 'linux']\nbackends = ['native']",
+            "platforms = ['macos', 'linux']\nbackends = ['native']\nrequires_native = true",
             "platforms = ['linux']\nbackends = ['native', 'unsupported']",
             "platforms = ['linux']",
         ] {
