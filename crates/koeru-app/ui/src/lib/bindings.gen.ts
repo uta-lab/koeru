@@ -286,18 +286,16 @@ export const commands = {
 	 */
 	setPackageSettings: (input: PackageSettingsView, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_settings", { input }, options)),
 	/**
-	 * 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。
+	 * 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。 `None` は外す。
 	 * 
 	 * 受け取った時点で 100×100 の BMP にできるかを確かめる。 書き出しまで
 	 * 黙っていると、選んだ画像が使えないことに最後の一歩で気づく。
 	 */
 	setPackageIcon: (bytes: number[] | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_icon", { bytes }, options)),
 	/**
-	 * 立ち絵を入れ替える（`REQ-350GRR`）。
+	 * 立ち絵を入れ替える（`REQ-350GRR`）。 `None` は外す。
 	 * 
-	 * 受け取った時点で PNG へ揃える。 配布物に入る名前は `portrait.png` に
-	 * 固定してあるので、JPEG をそのまま持つと中身と拡張子が食い違う。
-	 * 読めない画像もここで断る——書き出しまで黙っていると、最後の一歩で気づく。
+	 * 読めない画像はここで断る——書き出しまで黙っていると、最後の一歩で気づく。
 	 */
 	setPackagePortrait: (bytes: number[] | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_portrait", { bytes }, options)),
 	/** 音源アイコンの元画像を返す。選んでいなければ `None`。 */

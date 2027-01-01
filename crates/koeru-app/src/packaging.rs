@@ -18,18 +18,21 @@ use koeru_core::project::{Manifest, Method, ProjectDir};
 use koeru_core::reclist::Slot;
 use koeru_core::release::{NewRelease, Validation, archive_base_name, content_hash};
 use koeru_failure::Class;
-use koeru_model::distribution::next_version;
-use koeru_model::id::{DistributionId, RowId, SubbankId, TakeId};
+use koeru_model::id::{RowId, SubbankId, TakeId};
 use koeru_model::materials::{
     self, Adoption, Delivery, Facts, Production, Resolution, Role, UseContext,
 };
 use koeru_model::subbank::Cells;
+use koeru_model::target::{Catalog, TargetKey};
 use koeru_package::archive::{self, Written};
 use koeru_package::bank::{Character, Portrait, Readme, Sample, Subbank, VoiceBank};
 use koeru_package::coverage::Coverage;
 use koeru_package::profile::{self, Profile};
 use koeru_package::tree::{self, Content, PackagedFile};
 use koeru_package::validate::{self, Finding, Unencodable};
+use koeru_runtime::distribution::export::MissingTarget;
+use koeru_runtime::distribution::profile_of;
+pub use koeru_runtime::distribution::{Target, settings, target_of};
 use koeru_runtime::exporting;
 
 use crate::error::{AppError, Result};
@@ -51,6 +54,9 @@ pub struct PackageState {
     ///
     /// 全件持つ。 「あと3件」だけでは何を録ればよいか分からない。
     pub missing_aliases: Vec<String>,
+    /// 足りていない対象（`DEC-TCD2G5`）。 [`Self::missing_aliases`] は枠をまたいで綴りの重なりを
+    /// 畳んでいて、どの高さの音が足りないかを言えない。
+    pub missing_targets: Vec<MissingTarget>,
     /// この方式の必要エイリアス表を持っているか（`REQ-MGBR8R`）。
     ///
     /// CVVC は VC 単位をインベントリが持っていないので表が無い。
@@ -113,88 +119,13 @@ pub struct Exported {
     pub release: koeru_core::release::Release,
 }
 
-/// 配布に出す値を読む。無ければ既定値を作る（`DEC-S4WCKF`）。
-///
-/// 既定の配布名は表示名から作る。 空欄から始めさせない。
-///
-/// フォルダ名と版は配布物ごとの値（`DEC-XA52CJ`）で、ここでは先頭の配布物（既定の「すべて」）の
-/// ものを重ねて返す。 配布物が1つの音源の画面は、いまの口のまま同じに見える。
-/// 音源で1つの値だけが欲しいときは [`source_settings`]。
-#[tracing::instrument(skip(ledger, manifest))]
-pub fn settings(ledger: &mut Ledger, manifest: &Manifest) -> Result<Distribution> {
-    let mut d = source_settings(ledger, manifest)?;
-    if let Some(first) = ledger.distributions()?.into_iter().next() {
-        if let Some(name) = first.archive_name {
-            d.distribution_name = name;
-        }
-        d.version = first.draft_version;
-    }
-    Ok(d)
-}
-
-/// 音源で1つの配布の値（画像・名義・声の提供者・web・サンプル音声・規約）。 無ければ既定値。
-///
-/// 配布物ごとに変わる値（フォルダ名・版・規約の上書き）は入っていない。
-fn source_settings(ledger: &mut Ledger, manifest: &Manifest) -> Result<Distribution> {
-    Ok(ledger.distribution()?.unwrap_or_else(|| Distribution {
-        distribution_name: names::default_distribution_name(&manifest.display_name),
-        profile: Profile::default().as_str().to_owned(),
-        portrait_opacity: 1.0,
-        ..Distribution::default()
-    }))
-}
-
-/// 書き出す配布物と版（`REQ-J4D5M9`, `REQ-X1F7AX`）。
-#[derive(Debug, Clone)]
-pub struct Target {
-    pub distribution: DistributionId,
-    /// この配布物で書き出すときの値。 音源で1つの値に、配布物のフォルダ名・規約の上書き・版を
-    /// 載せたもの。
-    pub settings: Distribution,
-}
-
-/// 書き出す配布物を決める。 `id` を省くと先頭の配布物。 配布物が無ければ `None`。
-///
-/// 版は `version`、無ければ下書きの番号、下書きも無ければ最後に書き出した番号の次
-/// （`REQ-X1F7AX`）。 規約は配布物の上書きがあればそれ、無ければ音源の規約。
-///
-/// # Errors
-///
-/// 台帳を読めない。
-pub fn target_of(
-    ledger: &mut Ledger,
-    manifest: &Manifest,
-    id: Option<DistributionId>,
-    version: Option<&str>,
-) -> Result<Option<Target>> {
-    let records = ledger.distributions()?;
-    let Some(record) = records
-        .into_iter()
-        .find(|r| id.is_none_or(|want| r.id == want))
-    else {
-        return Ok(None);
-    };
-    let released = ledger.released_versions(record.id)?;
-    let version = match (version, &record.draft_version) {
-        (Some(v), _) => v.to_owned(),
-        (None, Some(draft)) => draft.clone(),
-        (None, None) => {
-            let taken: Vec<&str> = released.iter().map(String::as_str).collect();
-            next_version(released.last().map(String::as_str), &taken)
-        }
-    };
-    let mut settings = source_settings(ledger, manifest)?;
-    if let Some(name) = record.archive_name {
-        settings.distribution_name = name;
-    }
-    if record.terms.is_some() {
-        settings.terms = record.terms;
-    }
-    settings.version = Some(version);
-    Ok(Some(Target {
-        distribution: record.id,
-        settings,
-    }))
+/// 台帳に配布物が1つも無い。 最後の1つは消せないので、壊れた台帳でしか起きない。
+pub(crate) fn no_distribution() -> AppError {
+    AppError::new(
+        "package.no_distribution",
+        Class::Corrupt,
+        "配布物が1つも無い",
+    )
 }
 
 /// 書き出しの手前にある、この層の外の関門。
@@ -206,25 +137,6 @@ pub fn target_of(
 pub struct Gates {
     /// 原音設定の確認が済んでいるか。
     pub otos_ready: bool,
-}
-
-/// 保存してあるプロファイルを解く（`REQ-P17Y7Y`）。
-///
-/// **知らない名前を既定へ倒さない。** `Profile::parse` が `None` を返すのは
-/// 「その名前を知らない」という意味で、両対応のつもりで CP932 を出すのとは
-/// 違う。新しい版が書いた値や、打ち間違えた値が黙って別の符号化になる。
-///
-/// # Errors
-///
-/// 保存してある名前が3つのどれでもない。
-fn resolved_profile(d: &Distribution) -> Result<Profile> {
-    Profile::parse(&d.profile).ok_or_else(|| {
-        AppError::new(
-            "package.unknown_profile",
-            Class::Corrupt,
-            "保存してある書き出し方が分からない",
-        )
-    })
 }
 
 /// 録ったままの方式で届ける用途（`DEC-A8ZMX9`）。
@@ -323,6 +235,42 @@ fn coverage_of(
     }))
 }
 
+/// 足りていない対象を、枠の順に（`REQ-D0H2D5`, `DEC-TCD2G5`）。
+///
+/// 綴りは [`coverage_of`] と同じ要求表から引く。 同じ高さに同じ方式の枠が並ぶと同じ対象が
+/// 2度足りないので、重ねを除く。 要求表を持たない方式の枠は、何が足りないかを言えない。
+fn missing_targets(
+    by_cell: &BTreeMap<SubbankId, BTreeSet<String>>,
+    cells: &Cells,
+    rules: &Rules,
+) -> Vec<MissingTarget> {
+    let set = koeru_core::inventory::UnitSet::Core;
+    let empty = BTreeSet::new();
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for cell in cells.as_slice() {
+        let covered = by_cell.get(&cell.id).unwrap_or(&empty);
+        let Some(c) = koeru_package::coverage::coverage(rules, cell.method, set, covered) else {
+            continue;
+        };
+        let catalog = Catalog::new(rules, cell.method, set);
+        for alias in c.missing {
+            // 要求表も `Catalog` も同じ規則で描くので、要求した綴りには必ず対象がある。
+            let Some(&target) = catalog.class(&alias).first() else {
+                continue;
+            };
+            let key = TargetKey {
+                tone: cell.tone,
+                target,
+            };
+            if seen.insert(key) {
+                out.push(MissingTarget { key, alias });
+            }
+        }
+    }
+    out
+}
+
 /// すべての枠で成り立つ方式（`REQ-M5YW6F`, `DEC-SN979J`）。
 ///
 /// 書き出せる方式の一覧、下位方式の一覧、下位方式の関門が、同じこれを通る。
@@ -364,7 +312,19 @@ pub fn state(
     gates: Gates,
 ) -> Result<PackageState> {
     let distribution = settings(ledger, manifest)?;
-    let profile = resolved_profile(&distribution)?;
+    state_with(dir, ledger, rules, manifest, gates, distribution)
+}
+
+/// [`state`] を、渡した設定で見る。 書き出そうとした配布物の設定で、何が足りないかを言うときに使う。
+pub(crate) fn state_with(
+    dir: &ProjectDir,
+    ledger: &mut Ledger,
+    rules: &Rules,
+    manifest: &Manifest,
+    gates: Gates,
+    distribution: Distribution,
+) -> Result<PackageState> {
+    let profile = profile_of(&distribution)?;
     // 検証の指摘と同じ鍵で持つ（`REQ-96JNRE`）。
     //
     // **素の WAV 名で持っていた。** 多音階の指摘は `G3/s001.wav` の形で
@@ -435,6 +395,7 @@ pub fn state(
             .as_ref()
             .map(|c| c.missing.clone())
             .unwrap_or_default(),
+        missing_targets: missing_targets(&covered, &material.cells, rules),
         required_table_known: coverage.is_some(),
         otos_ready: gates.otos_ready,
         available_profiles: [Profile::Classic, Profile::OpenUtau, Profile::Both]
@@ -467,6 +428,10 @@ pub struct Downgrade {
 ///
 /// 版の札は `dist` から取る（`REQ-DVG4ZR`）。 **書き出しのときに別に打たせない**
 /// ——同じ札が2つあると、配布物の `character.txt` と履歴で違う値になる。
+///
+/// # Errors
+///
+/// 被覆が満ちていない、検証に通らない、包めない、台帳へ書けない。
 // バージョン文字列は本人が書いた自由文。トレースへ載せない（`AGENTS.md` #3）。
 #[tracing::instrument(skip(dir, ledger, rules, manifest, released_at, dist))]
 pub fn export(
@@ -477,30 +442,8 @@ pub fn export(
     released_at: &str,
     dist: &Target,
 ) -> Result<Exported> {
-    // 部分的なパッケージを出さない（`REQ-D0H2D5`, `INV-GN3Q8A`）。
-    // 画面の関門と別に見る。 コマンドを直に叩かれても素通りさせない。
-    let (material, resolution) = export_candidates(ledger)?;
-    let Some(coverage) = coverage_of(
-        &covered_by_cell(&resolution),
-        &material.cells,
-        rules,
-        manifest,
-    )?
-    else {
-        return Err(AppError::new(
-            "package.no_required_table",
-            Class::Rejected,
-            "この作り方に必要な音の表をまだ持っていない",
-        ));
-    };
-    if !coverage.is_complete() {
-        return Err(AppError::new(
-            "package.incomplete_coverage",
-            Class::Rejected,
-            format!("まだ録れていない音が {} 件ある", coverage.missing.len()),
-        ));
-    }
-    write_package(dir, ledger, rules, manifest, released_at, dist, None)
+    let package = assemble(dir, ledger, rules, manifest, dist, None)?;
+    write_package(dir, ledger, released_at, dist, &package)
 }
 
 /// 下位方式へ書き出す（`REQ-D0H2D5`, `REQ-Z29XFW`, `REQ-T5MVAR`）。
@@ -527,17 +470,159 @@ pub fn export_downgrade(
     released_at: &str,
     dist: &Target,
 ) -> Result<Exported> {
+    let package = assemble(dir, ledger, rules, manifest, dist, Some(method))?;
+    write_package(dir, ledger, released_at, dist, &package)
+}
+
+/// 関門を通って組み立てた配布物。 まだ何も書いていない。
+///
+/// 書き出しの計画（[`crate::exports`]）と書き出しが、同じこれを通る。 別々に数えると、計画が
+/// 言った中身と書き出した中身がずれる。
+#[derive(Debug)]
+pub(crate) struct Package {
+    bank: VoiceBank,
+    profile: Profile,
+    method: Method,
+    terms: Option<String>,
+    pub(crate) report: validate::Report,
+}
+
+impl Package {
+    /// 履歴に残す方式（`REQ-DVG4ZR`）。
+    pub(crate) const fn method(&self) -> Method {
+        self.method
+    }
+
+    pub(crate) fn alias_count(&self) -> usize {
+        self.bank.aliases().len()
+    }
+
+    /// 配布物に入るファイル。
+    ///
+    /// # Errors
+    ///
+    /// 検証に通っていない（[`Self::report`] が持つ）、組み立てられない。
+    pub(crate) fn files(&self) -> Result<Vec<PackagedFile>> {
+        if !self.report.may_export() {
+            // 件数を添える。 種別文字列だけだと、画面を開き直して
+            // `package_state` を引くまで何が引っかかったのか分からない。
+            // 中身は載せない——エイリアスもパスも、送信してよい語ではない。
+            return Err(AppError::new(
+                "package.validation_failed",
+                Class::Rejected,
+                format!(
+                    "書き出し前の検査に通っていない（指摘 {} 件、書けない文字 {} 件）",
+                    self.report.findings.len(),
+                    self.report.unencodable.len()
+                ),
+            ));
+        }
+        // 欄の名前は許可リストのもの（`tests/offline.rs`）。 `findings` と名付けると、
+        // 次に触った人が件数ではなく中身（エイリアスとパス）を載せられる形になる。
+        tracing::debug!(count = self.report.findings.len(), "検査を通った");
+        tree::build(&self.bank, self.profile).map_err(AppError::from_failure)
+    }
+}
+
+/// 被覆を確かめて、音源を組み立てる。 `method` を渡すと下位方式で組む。
+///
+/// 台帳は読むだけ。 固定した版の読み（`LedgerSnapshot`）からも呼ぶ。
+///
+/// # Errors
+///
+/// 被覆が満ちていない、要求表が無い、書き出し方がこの環境では使えない、台帳を読めない。
+#[tracing::instrument(skip(dir, ledger, rules, manifest, dist))]
+pub(crate) fn assemble(
+    dir: &ProjectDir,
+    ledger: &mut Ledger,
+    rules: &Rules,
+    manifest: &Manifest,
+    dist: &Target,
+    method: Option<Method>,
+) -> Result<Package> {
+    let down = match method {
+        None => {
+            require_coverage(ledger, rules, manifest)?;
+            None
+        }
+        Some(method) => Some(require_downgrade(ledger, rules, method)?),
+    };
+    let mut distribution = dist.settings.clone();
+    let profile = profile_of(&distribution)?;
+    if !profile::is_available(profile) {
+        return Err(AppError::new(
+            "package.profile_unavailable",
+            Class::Unsupported,
+            "この書き出し方は、いまの環境では使えない",
+        ));
+    }
+    // 元の名前に方式を足した別の名前（`REQ-Z29XFW`）。 同じ名前にすると、
+    // 受け取った側のフォルダで上書きが起きる。
+    if let Some(t) = &down {
+        let base = if distribution.distribution_name.is_empty() {
+            names::default_distribution_name(&manifest.display_name)
+        } else {
+            distribution.distribution_name.clone()
+        };
+        distribution.distribution_name = koeru_package::downgrade::root_name(&base, t.method);
+    }
+
+    let bank = bank_of(dir, ledger, rules, manifest, &distribution, down.as_ref())?;
+    let report = validate::validate(&bank, profile, &exporting::master_facts(&bank));
+    Ok(Package {
+        bank,
+        profile,
+        // 下位方式の回は、出した方式を残す（`REQ-DVG4ZR`）。
+        // **プロジェクトの方式を書いていた。** どの回に何を配ったかが
+        // 履歴から読めなくなる。
+        method: down.map_or(manifest.method, |t| project_method(t.method)),
+        terms: distribution.terms,
+        report,
+    })
+}
+
+/// 部分的なパッケージを出さない（`REQ-D0H2D5`, `INV-GN3Q8A`）。
+///
+/// 画面の関門と別に見る。 コマンドを直に叩かれても素通りさせない。
+fn require_coverage(ledger: &mut Ledger, rules: &Rules, manifest: &Manifest) -> Result<()> {
+    let (material, resolution) = export_candidates(ledger)?;
+    let Some(coverage) = coverage_of(
+        &covered_by_cell(&resolution),
+        &material.cells,
+        rules,
+        manifest,
+    )?
+    else {
+        return Err(AppError::new(
+            "package.no_required_table",
+            Class::Rejected,
+            "この作り方に必要な音の表をまだ持っていない",
+        ));
+    };
+    if !coverage.is_complete() {
+        return Err(AppError::new(
+            "package.incomplete_coverage",
+            Class::Rejected,
+            format!("まだ録れていない音が {} 件ある", coverage.missing.len()),
+        ));
+    }
+    Ok(())
+}
+
+/// 下位方式へ降りられるかを確かめ、組み直すための上書きを返す。
+///
+/// 画面が出している一覧と同じ判定を通す（`REQ-ZR7EKJ`, `REQ-D0H2D5`）。
+///
+/// **変換後の綴りで見ていた。** 連続音の素材が持つのは `- か` で、
+/// 単独音が要求するのは素の `か`。それを作り出すのが5値の再導出
+/// なのに、その手前で「`か` を持っていない」と断っていた——
+/// **画面が「出せます」と言う音源が、押すと必ず落ちる。**
+///
+/// 枠ごとに見る（`methods_in_every_cell`）。 一覧と同じものを通すので、
+/// 出せると言ったものは出せ、出せないと言ったものは出ない。
+fn require_downgrade(ledger: &mut Ledger, rules: &Rules, method: Method) -> Result<Downgraded> {
     let set = koeru_core::inventory::UnitSet::Core;
     let target = alias_method(method);
-    // 画面が出している一覧と同じ判定を通す（`REQ-ZR7EKJ`, `REQ-D0H2D5`）。
-    //
-    // **変換後の綴りで見ていた。** 連続音の素材が持つのは `- か` で、
-    // 単独音が要求するのは素の `か`。それを作り出すのがこの下の再導出
-    // なのに、その手前で「`か` を持っていない」と断っていた——
-    // **画面が「出せます」と言う音源が、押すと必ず落ちる。**
-    //
-    // 枠ごとに見る（`methods_in_every_cell`）。 一覧と同じものを通すので、
-    // 出せると言ったものは出せ、出せないと言ったものは出ない。
     let (material, resolution) = export_candidates(ledger)?;
     if !methods_in_every_cell(&covered_by_cell(&resolution), &material.cells, |c| {
         koeru_package::coverage::downgradable(rules, set, c)
@@ -550,14 +635,13 @@ pub fn export_downgrade(
             "その作り方では、いまの素材から出せない",
         ));
     }
-    let Some(down) = downgraded_for(rules, target)? else {
-        return Err(AppError::new(
+    downgraded_for(rules, target)?.ok_or_else(|| {
+        AppError::new(
             "package.no_required_table",
             Class::Rejected,
             "その作り方に必要な音の表をまだ持っていない",
-        ));
-    };
-    write_package(dir, ledger, rules, manifest, released_at, dist, Some(&down))
+        )
+    })
 }
 
 /// 下位方式の要求表と、5値を作り直す規約プリセット。 要求表が無ければ `None`。
@@ -579,60 +663,18 @@ fn downgraded_for(rules: &Rules, target: koeru_core::alias::Method) -> Result<Op
 ///
 /// 素の書き出しと下位方式で違うのは、組み立てる中身と音源ルートの名前だけ。
 /// **2本書くと片方だけが直る**——検証・改名・記録の順序は1箇所に置く。
-#[tracing::instrument(skip(dir, ledger, rules, manifest, released_at, dist, down))]
+#[tracing::instrument(skip(dir, ledger, released_at, dist, package))]
 fn write_package(
     dir: &ProjectDir,
     ledger: &mut Ledger,
-    rules: &Rules,
-    manifest: &Manifest,
     released_at: &str,
     dist: &Target,
-    down: Option<&Downgraded>,
+    package: &Package,
 ) -> Result<Exported> {
-    let mut distribution = dist.settings.clone();
-    let version = distribution.version.clone().unwrap_or_default();
-    let profile = resolved_profile(&distribution)?;
-    if !profile::is_available(profile) {
-        return Err(AppError::new(
-            "package.profile_unavailable",
-            Class::Unsupported,
-            "この書き出し方は、いまの環境では使えない",
-        ));
-    }
-    // 元の名前に方式を足した別の名前（`REQ-Z29XFW`）。 同じ名前にすると、
-    // 受け取った側のフォルダで上書きが起きる。
-    if let Some(t) = down {
-        let base = if distribution.distribution_name.is_empty() {
-            names::default_distribution_name(&manifest.display_name)
-        } else {
-            distribution.distribution_name.clone()
-        };
-        distribution.distribution_name = koeru_package::downgrade::root_name(&base, t.method);
-    }
-
-    let bank = bank_of(dir, ledger, rules, manifest, &distribution, down)?;
-    let report = validate::validate(&bank, profile, &exporting::master_facts(&bank));
-    if !report.may_export() {
-        // 件数を添える。 種別文字列だけだと、画面を開き直して
-        // `package_state` を引くまで何が引っかかったのか分からない。
-        // 中身は載せない——エイリアスもパスも、送信してよい語ではない。
-        return Err(AppError::new(
-            "package.validation_failed",
-            Class::Rejected,
-            format!(
-                "書き出し前の検査に通っていない（指摘 {} 件、書けない文字 {} 件）",
-                report.findings.len(),
-                report.unencodable.len()
-            ),
-        ));
-    }
-    // 欄の名前は許可リストのもの（`tests/offline.rs`）。 `findings` と名付けると、
-    // 次に触った人が件数ではなく中身（エイリアスとパス）を載せられる形になる。
-    tracing::debug!(count = report.findings.len(), "検査を通った");
-
-    let files = tree::build(&bank, profile).map_err(AppError::from_failure)?;
+    let version = dist.settings.version.clone().unwrap_or_default();
+    let files = package.files()?;
     // ここから確定（`keep`）までのどこで落ちても、`exports/` は書き出す前に戻る。
-    let staged = exporting::stage(&bank, &files, profile, &dir.exports_dir())
+    let staged = exporting::stage(&package.bank, &files, package.profile, &dir.exports_dir())
         .map_err(AppError::from_failure)?;
 
     // 番号を先に見て、最終名まで作ってから台帳へ書く。
@@ -646,15 +688,12 @@ fn write_package(
     let release = ledger.record_release(
         &NewRelease {
             distribution: dist.distribution,
-            version: version.clone(),
-            // 下位方式の回は、出した方式を残す（`REQ-DVG4ZR`）。
-            // **プロジェクトの方式を書いていた。** どの回に何を配ったかが
-            // 履歴から読めなくなる。
-            method: down.map_or(manifest.method, |t| project_method(t.method)),
-            alias_count: i32::try_from(bank.aliases().len()).unwrap_or(i32::MAX),
+            version,
+            method: package.method,
+            alias_count: i32::try_from(package.alias_count()).unwrap_or(i32::MAX),
             validation: Validation::Passed,
             oto_hash: content_hash(&oto_bytes(&files)),
-            terms_hash: content_hash(distribution.terms.unwrap_or_default().as_bytes()),
+            terms_hash: content_hash(package.terms.as_deref().unwrap_or_default().as_bytes()),
             released_at: released_at.to_owned(),
         },
         archive::ZIP_EXT,
@@ -1098,27 +1137,6 @@ const fn project_method(m: koeru_core::alias::Method) -> Method {
     }
 }
 
-/// 配布に出す値を保存する前に確かめる（`REQ-SCB5W6`, `REQ-P17Y7Y`）。
-///
-/// 使えない配布名と、知らない書き出し方を保存させない。 保存できてしまうと、
-/// 書き出しの直前まで気づかない。呼び出し口は文字列で受けるので
-/// （`set_package_settings`）、ここが最後の関門。
-///
-/// # Errors
-///
-/// 配布名が `REQ-SCB5W6` の条件を満たさない、書き出し方が3つのどれでもない。
-pub fn check_settings(d: &Distribution) -> Result<()> {
-    if let Some(p) = names::check_segment(&d.distribution_name).first() {
-        return Err(AppError::new(
-            p.kind(),
-            Class::InvalidInput,
-            "その配布名は使えない",
-        ));
-    }
-    resolved_profile(d)?;
-    Ok(())
-}
-
 /// 音源ルートの中身を、包まずに一覧する。
 ///
 /// 書き出す前に「何が入るか」を見せるために使う（`REQ-JM685Q` の同梱物一覧と
@@ -1134,8 +1152,19 @@ pub fn preview(
     manifest: &Manifest,
 ) -> Result<Vec<(String, u64)>> {
     let d = settings(ledger, manifest)?;
-    let profile = resolved_profile(&d)?;
-    let bank = bank_of(dir, ledger, rules, manifest, &d, None)?;
+    preview_with(dir, ledger, rules, manifest, &d)
+}
+
+/// [`preview`] を、渡した設定で見る。
+pub(crate) fn preview_with(
+    dir: &ProjectDir,
+    ledger: &mut Ledger,
+    rules: &Rules,
+    manifest: &Manifest,
+    d: &Distribution,
+) -> Result<Vec<(String, u64)>> {
+    let profile = profile_of(d)?;
+    let bank = bank_of(dir, ledger, rules, manifest, d, None)?;
     let files = tree::build(&bank, profile).map_err(AppError::from_failure)?;
     Ok(files
         .iter()

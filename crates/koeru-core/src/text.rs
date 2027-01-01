@@ -53,6 +53,36 @@ pub fn normalize_names_to_nfc(dir: &std::path::Path) -> std::io::Result<usize> {
     Ok(fixed)
 }
 
+/// [`normalize_names_to_nfc`] を通したらどうなるか（`REQ-BF3CAC`）。 書き換えない。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NfcOutlook {
+    /// 直る名前の数。
+    pub fixable: usize,
+    /// NFC 名に別のファイルが居て、直せずに残る名前。
+    pub stuck: Vec<String>,
+}
+
+/// 名前を直す前に、何が直って何が残るかを見る（`REQ-BF3CAC`）。
+///
+/// # Errors
+///
+/// ディレクトリを読めない。
+pub fn nfc_outlook(dir: &std::path::Path) -> std::io::Result<NfcOutlook> {
+    let mut out = NfcOutlook::default();
+    // 分解の仕方が違う2つの名前が、同じ NFC 名へ寄ることがある。 直るのは片方だけ。
+    let mut taken = std::collections::BTreeSet::new();
+    for name in find_non_nfc_names(dir)? {
+        let (from, nfc) = (dir.join(&name), to_nfc(&name));
+        let to = dir.join(&nfc);
+        if (to.exists() && !is_same_file(&from, &to)?) || !taken.insert(nfc) {
+            out.stuck.push(name);
+        } else {
+            out.fixable += 1;
+        }
+    }
+    Ok(out)
+}
+
 /// 2つのパスが同じファイルを指しているか。
 ///
 /// macOS では、綴りが違っても同じファイルのことがある。
@@ -137,6 +167,30 @@ mod tests {
         assert_eq!(normalize_names_to_nfc(&dir).expect("通ること"), 0);
         assert!(find_non_nfc_names(&dir).expect("読めること").is_empty());
         assert!(dir.join("s001_1.wav").is_file());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 見るだけの口は、直したときに起きることを言い、名前を変えない。
+    #[test]
+    fn 直る名前と残る名前を_書き換えずに言い分ける() {
+        let dir = std::env::temp_dir().join(format!("koeru-nfc-outlook-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("作れること");
+        for name in ["\u{304B}\u{3099}.wav", "\u{306F}\u{309A}.wav", "ぱ.wav"] {
+            std::fs::write(dir.join(name), name).expect("書けること");
+        }
+        let before = find_non_nfc_names(&dir).expect("読めること");
+        let outlook = nfc_outlook(&dir).expect("読めること");
+        assert_eq!(find_non_nfc_names(&dir).expect("読めること"), before);
+        assert_eq!(outlook.fixable + outlook.stuck.len(), before.len());
+
+        let fixed = normalize_names_to_nfc(&dir).expect("直せること");
+        assert_eq!(outlook.fixable, fixed);
+        assert_eq!(outlook.stuck, find_non_nfc_names(&dir).expect("読めること"));
+        // 綴りの違いを同じファイルとみなす OS では、「ぱ」は1つしか置けない。
+        #[cfg(target_os = "linux")]
+        assert_eq!((outlook.fixable, outlook.stuck.len()), (1, 1));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

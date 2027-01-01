@@ -22,6 +22,7 @@
 //! `operationId` の送り直しで受領証を読み直せる。
 
 mod context;
+mod distribution;
 mod executor;
 mod inputs;
 mod intent;
@@ -34,6 +35,7 @@ mod repertoire;
 mod scalars;
 mod shared;
 mod subbank;
+mod target;
 mod voice;
 
 use async_graphql::{EmptySubscription, MergedObject, SDLExportOptions, SchemaBuilder};
@@ -60,6 +62,7 @@ struct Mutation(
     library::LibraryMutation,
     privacy::PrivacyMutation,
     subbank::SubbankMutation,
+    distribution::DistributionMutation,
 );
 
 type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;

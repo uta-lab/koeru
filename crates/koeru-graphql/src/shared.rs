@@ -6,7 +6,7 @@ use async_graphql::{
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use koeru_model::alias::Method;
-use koeru_runtime::catalog;
+use koeru_runtime::distribution::export;
 
 /// 音高（`REQ-RBX08S`）。 画面に出すのは `name` で、MIDI 番号は出さない。
 #[derive(SimpleObject, Debug, Clone)]
@@ -43,13 +43,24 @@ impl From<Method> for RecordingMethod {
     }
 }
 
-impl From<catalog::Method> for RecordingMethod {
-    fn from(m: catalog::Method) -> Self {
+impl From<export::Method> for RecordingMethod {
+    fn from(m: export::Method) -> Self {
         match m {
-            catalog::Method::Single => Self::Single,
-            catalog::Method::Sequential => Self::Sequential,
-            catalog::Method::Cvvc => Self::Cvvc,
-            catalog::Method::MultiPitchSequential => Self::MultiPitchSequential,
+            export::Method::Single => Self::Single,
+            export::Method::Sequential => Self::Sequential,
+            export::Method::Cvvc => Self::Cvvc,
+            export::Method::MultiPitchSequential => Self::MultiPitchSequential,
+        }
+    }
+}
+
+impl From<RecordingMethod> for export::Method {
+    fn from(m: RecordingMethod) -> Self {
+        match m {
+            RecordingMethod::Single => Self::Single,
+            RecordingMethod::Sequential => Self::Sequential,
+            RecordingMethod::Cvvc => Self::Cvvc,
+            RecordingMethod::MultiPitchSequential => Self::MultiPitchSequential,
         }
     }
 }

@@ -11,6 +11,7 @@ use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError, settings};
 use uuid::Uuid;
 
 use crate::context::Reads;
+use crate::distribution::DistributionFacet;
 use crate::intent::{Settled, settle, storage, unhandled};
 use crate::problem::{
     CapabilityUnavailable, Details, MutationReceipt, OperationIdReused, ProjectLeaseExpired,
@@ -105,6 +106,10 @@ impl Project {
 
     async fn repertoire(&self) -> RepertoireFacet {
         RepertoireFacet(Arc::clone(&self.session))
+    }
+
+    async fn distribution(&self) -> DistributionFacet {
+        DistributionFacet::of(Arc::clone(&self.session))
     }
 }
 

@@ -2,6 +2,10 @@
 //!
 //! 運び口（Tauri の IPC）を通した確認は `koeru-app` の `tests/graphql_transport.rs`。
 
+/// 配布の面と意図。
+#[path = "execute/distribution.rs"]
+mod distribution;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -10,6 +14,7 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
     Services,
 };
+use koeru_runtime::distribution::export::ExportHost;
 use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
 use koeru_runtime::library::LibraryStore;
@@ -248,6 +253,7 @@ struct Fixture {
     root: PathBuf,
     slot: Arc<Slot>,
     refuse: Arc<Mutex<Option<Refusal>>>,
+    exports: Arc<distribution::Scripted>,
     executor: Executor,
 }
 
@@ -261,7 +267,8 @@ impl Fixture {
         std::fs::create_dir_all(&root).expect("作れること");
         let slot = Arc::new(Slot::default());
         let refuse = Arc::new(Mutex::new(None));
-        let operations = json!({
+        let exports = Arc::new(distribution::Scripted::default());
+        let mut operations = json!({
             "open": OPEN,
             "privacy": PRIVACY,
             "choose": CHOOSE,
@@ -279,6 +286,10 @@ impl Fixture {
             "notice": NOTICE,
             "dismiss": DISMISS,
         });
+        operations
+            .as_object_mut()
+            .expect("オブジェクトであること")
+            .append(&mut distribution::operations());
         let executor = Executor::new(
             Services {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
@@ -290,6 +301,7 @@ impl Fixture {
                     refuse: Arc::clone(&refuse),
                 }),
                 subbanks: Arc::new(NoSubbanks),
+                exports: Arc::clone(&exports) as Arc<dyn ExportHost>,
                 receipts: Receipts::default(),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),
@@ -298,6 +310,7 @@ impl Fixture {
             root,
             slot,
             refuse,
+            exports,
             executor,
         }
     }

@@ -11,6 +11,12 @@
 // その契約そのものは `align.rs` の単体試験が見ている。
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
 
+mod support;
+
+/// GraphQL の口。 旧いコマンドと同じ結果になることを見る。
+#[path = "export_package/graphql.rs"]
+mod graphql;
+
 use std::path::PathBuf;
 
 use koeru_app_lib::Studio;
