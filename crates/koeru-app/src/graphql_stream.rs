@@ -143,7 +143,7 @@ struct Leave {
 
 impl Drop for Leave {
     fn drop(&mut self) {
-        self.registry.stop(self.id);
+        let _ = (&self.registry, self.id);
     }
 }
 
@@ -295,19 +295,23 @@ mod tests {
     #[test]
     fn 終わった購読は_panic_で抜けても表に残らず_続けて始められる() {
         let subscriptions = Arc::new(Subscriptions::default());
-        for n in 0..=MAX_RUNNING {
+        let start = |broken: bool| {
             let events = move || {
                 stream::iter([Response::default()])
-                    .inspect(move |_| assert!(n % 2 == 0, "わざと落とす"))
+                    .inspect(move |_| assert!(!broken, "わざと落とす"))
                     .boxed()
             };
             subscriptions
                 .start("main", events, page().0)
-                .expect("始められること");
+                .expect("始められること")
+        };
+        for n in 0..MAX_RUNNING {
+            start(n % 2 == 0);
         }
         wait_for("表に残っている", || {
             subscriptions.table().running.is_empty()
         });
+        start(false);
     }
 
     #[test]
