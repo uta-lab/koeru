@@ -100,6 +100,42 @@ export const 閉じていれば開いて確かめる: Story = {
   },
 };
 
+/**
+ * 画面で選んでいるマイクと違うマイクでは録らせない。
+ *
+ * 収録中に別のマイクを選ぶと、Rust は断って前のマイクを開けたままにする。 画面の選択は
+ * 新しいほうになるので、次に録る前に開き直す（`REQ-4GQKKD`）。
+ */
+export const 選んでいるマイクと違えば開き直す: Story = {
+  render: () => <Holder preferred="usb" />,
+  beforeEach: () => {
+    rust = 入力({ chosen: "builtin", open: true, recording: true });
+  },
+  play: async ({ canvasElement }) => {
+    await shows(canvasElement, "input-1");
+    await press(canvasElement, "録る前");
+    await shows(canvasElement, "input-1", "収録中はマイクを変えられない");
+
+    rust?.録り終える();
+    await press(canvasElement, "録る前");
+    await shows(canvasElement, "input-2", "input-2");
+    await expect(on(ArmInputDocument).sent()).toMatchObject([{ device: "usb" }, { device: "usb" }]);
+  },
+};
+
+/** 選んだマイクを開けなければ、前のマイクも残っていない。 */
+export const 開けなければ前の入力も残らない: Story = {
+  render: () => <Holder preferred="usb" />,
+  beforeEach: () => {
+    入力({ chosen: "builtin", open: true, unopenable: ["usb"] });
+  },
+  play: async ({ canvasElement }) => {
+    await shows(canvasElement, "input-1");
+    await press(canvasElement, "録る前");
+    await shows(canvasElement, "なし", "マイクを開けない");
+  },
+};
+
 export const 届かなければ貸与を返さない: Story = {
   render: () => <Holder />,
   beforeEach: () => {

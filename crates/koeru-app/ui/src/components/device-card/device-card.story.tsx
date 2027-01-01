@@ -108,11 +108,7 @@ export const OS側の加工が入っている: Story = {
 /** 開けなかった理由を出す。 */
 export const 収録中は選び直せない: Story = {
   beforeEach: () => {
-    on(ArmInputDocument).respond(() => ({
-      armInput: {
-        outcome: { __typename: "ResourceBusy", message: "収録中はマイクを変えられない" },
-      },
-    }));
+    マイク二つ({ recording: true });
   },
   play: async ({ canvasElement }) => {
     await USBを選ぶ(canvasElement);
