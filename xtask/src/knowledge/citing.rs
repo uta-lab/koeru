@@ -110,11 +110,12 @@ fn is_in_module(rel: &str, module: &str) -> bool {
 /// 別ファイルの module（`#[cfg(test)] mod x;`）の名前。
 ///
 /// 構文は読まず、`rustfmt` が揃える字下げで項目の終わりを決める。 試験の後ろに本体が続く
-/// ファイルがあるので、ファイルの終わりまでは捨てない。
+/// ファイルがあるので、ファイルの終わりまでは捨てない。 複数行の文字列の中で `}` が行頭に
+/// 来ると、そこを終わりと読み違える。
 fn product_lines(text: &str) -> (Vec<&str>, Vec<&str>) {
     let mut out: Vec<&str> = Vec::new();
     let mut modules = Vec::new();
-    let mut lines = text.lines();
+    let mut lines = text.lines().peekable();
     while let Some(line) = lines.next() {
         let attribute = line.trim_start();
         if !is_test_cfg(attribute) {
@@ -130,21 +131,37 @@ fn product_lines(text: &str) -> (Vec<&str>, Vec<&str>) {
         {
             out.pop();
         }
-        // 本体の括弧を開いたか。 開く前なら、字下げした続きの行の `;` でも終わる。
+        // 括弧を開いているあいだは、閉じる行でしか終わらない。 複数行の文字列の中身が行頭に来る。
         let mut opened = false;
-        for line in lines.by_ref() {
+        // 開いていないのに字下げが浅くなったら、`;` の無い末尾の式が終わっている。
+        while let Some(line) = lines.next_if(|l| opened || l.starts_with(indent)) {
             let own = line
                 .strip_prefix(indent)
                 .filter(|l| !l.starts_with([' ', '\t']) && !l.starts_with("//"));
-            if own.is_some_and(|l| l.ends_with(['}', ';', ','])) || (!opened && line.ends_with(';'))
-            {
+            let ends = if opened {
+                own.is_some_and(closes_item)
+            } else {
+                line.ends_with(';') || own.is_some_and(|l| l.ends_with(['}', ',']))
+            };
+            if ends {
                 modules.extend(own.and_then(declared_module));
                 break;
             }
-            opened |= own.is_some_and(|l| l.ends_with(['{', '(', '[']));
+            if let Some(own) = own.filter(|l| !l.starts_with("#[")) {
+                // `)` か `})` だけの行は、引数の終わりか、`;` の無い式の終わり。
+                let closed = own.trim_start_matches('}') == ")";
+                opened = own.ends_with(['{', '(', '[']) || (opened && !closed);
+            }
         }
     }
     (out, modules)
+}
+
+/// 開いた括弧を閉じて、項目を終える行か。 `}"#;` のような文字列の終わりは、閉じていない `"` を持つ。
+fn closes_item(line: &str) -> bool {
+    line.starts_with(['}', ')', ']'])
+        && line.ends_with(['}', ';', ','])
+        && line.matches('"').count().is_multiple_of(2)
 }
 
 /// `mod x;` の `x`。
@@ -234,6 +251,8 @@ mod tests {
             "#[cfg(test)]\n#[allow(\n    dead_code,\n    reason = \"r\"\n)]\nfn a() {\n    b();\n}",
             "#[cfg(test)]\nfn a<T>(\n    t: T,\n) -> T\nwhere\n    T: Copy,\n{\n    t\n}",
             "/// 説明\n#[derive(Debug)]\n#[cfg(test)]\n// 説明\nstruct A {\n    b: u8,\n}",
+            "#[cfg(test)]\n#[allow(\n    unused_imports,\n    reason = \"r\"\n)]\nuse a::b;",
+            "#[cfg(test)]\nlet a = b(|| {\n    c\n})?;",
         ] {
             assert_eq!(
                 kept(&format!("before\n\n{item}\nafter")),
@@ -246,6 +265,35 @@ mod tests {
             kept("//! 説明\n#[cfg(test)]\nmod a;\nafter"),
             "//! 説明|after"
         );
+    }
+
+    /// 複数行の文字列の中身と終わりは、字下げに関わらず行頭に来る。
+    #[test]
+    fn 試験の中の複数行の文字列を項目の終わりと読まない() {
+        for string in ["r#\"\na;\n\"#", "r#\"{\n  \"a\": 1\n}\"#", "\"\nb,\n\""] {
+            let text = format!(
+                "#[cfg(test)]\nmod tests {{\n    const A: &str = {string};\n\n    fn b() {{}}\n}}\nafter"
+            );
+            assert_eq!(kept(&text), "after", "{string}");
+        }
+    }
+
+    #[test]
+    fn セミコロンの無い末尾の式の後ろに続く本体を残す() {
+        for tail in [
+            "// 説明\n    b.with(|p| *p)",
+            "b(\n        c,\n    )",
+            "b(|c| {\n        c\n    })",
+        ] {
+            let text = format!(
+                "fn a() {{\n    #[cfg(not(test))]\n    b();\n    #[cfg(test)]\n    {tail}\n}}\nafter"
+            );
+            assert_eq!(
+                kept(&text),
+                "fn a() {|    #[cfg(not(test))]|    b();|}|after",
+                "{tail}"
+            );
+        }
     }
 
     #[test]
