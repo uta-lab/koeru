@@ -5,8 +5,8 @@
  * 開きも閉じもしない。 開くのは `openInput` と `ensureInput` だけ。
  *
  * - 録る直前（`startTake`）: `await ensureInput(queryClient, project, 選んでいるマイク, 未選択の文)`。
- *   読み直し、開いていれば今の貸与を返す。 閉じていれば開いて確かめてから返し、
- *   届かなければ投げる。 返った貸与はその操作にだけ使い、持ち続けない。
+ *   読み直し、選んでいるマイクが開いていれば今の貸与を返す。 閉じているか別のマイクなら
+ *   開いて確かめてから返し、届かなければ投げる。 返った貸与はその操作にだけ使い、持ち続けない。
  * - 流し続ける（`inputEnvelope`）: `useQuery(inputQuery(project)).data?.input?.id`。
  * - `InputLeaseEnded` が返ったら `dropInput(queryClient, project, 切れた貸与)`。
  *   古い貸与を消して読み直す。 開き直されていれば、新しいものが入る。
@@ -213,7 +213,9 @@ export const ensureInput = async (
   noDevice: string,
 ): Promise<InputLeaseId> => {
   const now = await queryClient.fetchQuery(inputQuery(project));
-  if (now.input !== null) return now.input.id;
+  if (now.input !== null && (preferred === undefined || now.input.device === preferred)) {
+    return now.input.id;
+  }
   const want = preferred ?? now.chosenDevice;
   if (want === null) throw new Error(noDevice);
   const { input } = await openInput(queryClient, project, want);

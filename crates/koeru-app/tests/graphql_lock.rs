@@ -316,11 +316,10 @@ fn 選んだマイクと収録中かは_旧コマンドと同じに読める() {
 
     let row = {
         let mut held = state.test_lock_studio();
-        // 選択はあるがストリームが無い。 抜けたマイクがこの形になる。
-        held.test_select_device(&koeru_audio::DeviceId::new(
-            "koeru-no-such-device".to_owned(),
-        ))
-        .expect("選べる");
+        // 選択はあるがストリームが無い。 抜けたマイクがこの形になる。 識別子は、下の予定が
+        // 台帳に残す区間のものに合わせる——開くと、同じ識別子の区間が残る。
+        held.test_select_device(&koeru_audio::DeviceId::new("test".to_owned()))
+            .expect("選べる");
         let row = held
             .progress()
             .expect("読める")
@@ -328,11 +327,13 @@ fn 選んだマイクと収録中かは_旧コマンドと同じに読める() {
             .expect("次の行がある")
             .0;
         held.test_begin_capture(&row).expect("収録を始められる");
-        let (_, armed, recording) = held.chosen_device().expect("読める");
+        let (chosen, armed, recording) = held.chosen_device().expect("読める");
+        assert_eq!(chosen.as_deref(), Some("test"));
         assert!(!armed && recording);
         row
     };
     let now = read();
+    assert_eq!(now["chosenDevice"], json!("test"), "{now}");
     assert_eq!(now["input"], json!(null), "{now}");
     assert_eq!(now["activeCapture"]["row"], json!(row), "{now}");
     let _ = std::fs::remove_dir_all(&root);
