@@ -704,7 +704,7 @@ fn 境界のenumがバックエンドの綴りを網羅している() {
             assert!(
                 known.contains(&spelled.as_str()),
                 "{path} の {what} が `{spelled}` を返すのに、\
-                 commands.rs の parse がそれを知らない。\
+                 境界の写し（commands.rs か graphql_audio.rs）がそれを知らない。\
                  知らない綴りは Unknown / Unavailable へ落ちるので、\
                  画面からは判定できなかったのと見分けが付かない",
             );

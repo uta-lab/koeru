@@ -12,12 +12,11 @@ import { RecordToolbar } from "~/components/record-toolbar";
 import { TakeSwitch, takeName } from "~/components/take-switch";
 import { graphql } from "~/gql";
 import { graphqlQuery } from "~/lib/graphql/client";
+import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
+import { ensureInput, inputDevicesQuery, inputQuery, openInput } from "~/lib/input-lease";
 import { api, errorMessage, type ProgressView, type RenameTakeInput } from "~/lib/ipc";
-import { hasInput, PROBE_MS } from "~/lib/levels";
 import {
   autoAdvanceQuery,
-  chosenDeviceQuery,
-  devicesQuery,
   guideTempoQuery,
   ledgerKey,
   progressQuery,
@@ -60,13 +59,14 @@ const RecordScreenDocument = graphql(`
 export const RecordScreen = () => {
   const heading = useScreenFocus();
   const { id, subbank, row } = useSearch({ strict: false });
+  const lease = useProjectLease();
 
   return (
     <main className="flex h-full min-h-0">
       <h1 ref={heading} tabIndex={-1} className="sr-only">
         収録
       </h1>
-      {id === undefined ? (
+      {id === undefined || lease === null ? (
         <p className="m-auto text-sm text-2">音源を選ぶと録れます。</p>
       ) : (
         <Suspense
@@ -78,7 +78,13 @@ export const RecordScreen = () => {
           }
         >
           {/* 音源を替えたら、選んでいた行やマイクを持ち越さない。 */}
-          <RecordBody key={id} id={id} subbank={subbank ?? null} initialRow={row ?? null} />
+          <RecordBody
+            key={id}
+            id={id}
+            lease={lease}
+            subbank={subbank ?? null}
+            initialRow={row ?? null}
+          />
         </Suspense>
       )}
     </main>
@@ -87,17 +93,15 @@ export const RecordScreen = () => {
 
 type RecordBodyProps = {
   id: string;
+  lease: ProjectLease;
   /** 録る枠。 `null` なら全部の枠を通した録る順。 */
   subbank: string | null;
   /** 開いた直後に中央へ置く行。 原音設定の「録り直す」から来るときに要る。 */
   initialRow: string | null;
 };
 
-const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
+const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
   const queryClient = useQueryClient();
-  const lease = useProjectLease();
-  // `ProjectGate` の中なので届いている。
-  if (lease === null) throw new Error("音源が開かれていません");
 
   /*
    * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
@@ -119,8 +123,8 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
       graphqlQuery(RecordScreenDocument, { lease }),
       subbanksQuery(lease),
       recordingOrderQuery(id, subbank),
-      devicesQuery(),
-      chosenDeviceQuery(id),
+      inputDevicesQuery(),
+      inputQuery(lease),
       guideTempoQuery(id),
       autoAdvanceQuery(),
     ],
@@ -143,29 +147,13 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
    * 選んでいるマイク（`REQ-4GQKKD`）。 初期値は Rust から取る。 画面だけで持つと、
    * 別の場から戻るたびに選択が消える。
    */
-  const [deviceId, setDeviceId] = useState<string | undefined>(chosen.id ?? undefined);
+  const [deviceId, setDeviceId] = useState<DeviceId | undefined>(chosen.chosenDevice ?? undefined);
 
   const fail = (e: unknown) => setError(errorMessage(e));
 
-  /**
-   * 録る前にマイクを開き直す（`REQ-4GQKKD`）。 手順は音源の面と同じ。
-   *
-   * 開いただけでは録れない。 `probe_input` が通るまで `start_take` を受け付けない
-   * （`OBL-RVQ1MV`）ので、開いたら確かめる。
-   */
+  /** 録る前にマイクを開き直す（`REQ-4GQKKD`）。 手順は音源の面と同じ。 */
   const ensureArmed = async () => {
-    const now = await api.chosenDevice();
-    if (now.armed) return;
-    // 画面で選んでいるほうを優先する。 Rust が覚えているのは最後に開けたマイク。
-    const want = deviceId ?? now.id;
-    if (want === null || want === undefined) {
-      throw new Error("マイクを選ぶと録れます。");
-    }
-    await api.armDevice(want);
-    const peak = await api.probeInput(PROBE_MS);
-    if (!hasInput(peak)) {
-      throw new Error("マイクから音が届いていません。設定で確かめてください。");
-    }
+    await ensureInput(queryClient, lease, deviceId, "マイクを選ぶと録れます。");
   };
 
   /**
@@ -274,10 +262,9 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
 
   /** マイクを替える。 開いて、届いているかを確かめるところまで（`REQ-4GQKKD`）。 */
   const switchDevice = useMutation({
-    mutationFn: async (next: string) => {
-      await api.armDevice(next);
-      const peak = await api.probeInput(PROBE_MS);
-      if (!hasInput(peak)) throw new Error("マイクから音が届いていません。");
+    mutationFn: async (next: DeviceId) => {
+      const { input } = await openInput(queryClient, lease, next);
+      if (input === null) throw new Error("マイクから音が届いていません。");
     },
     onMutate: (next) => {
       setDeviceId(next);
@@ -326,7 +313,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
           onTempoChange={(bpm) => changeTempo.mutate(bpm)}
           devices={devices}
           deviceId={deviceId}
-          onDeviceChange={(next) => switchDevice.mutate(next)}
+          onDeviceChange={(next) => switchDevice.mutate(next as DeviceId)}
           locked={busy}
           pending={switchOrder.isPending || changeTempo.isPending || switchDevice.isPending}
         />

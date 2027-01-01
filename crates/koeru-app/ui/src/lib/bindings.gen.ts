@@ -6,28 +6,8 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/** 入力デバイスを挙げる。 */
-	listDevices: (options?: InvokeOptions) => typedError<DeviceView[], AppError>(__TAURI_INVOKE("list_devices", undefined, options)),
 	/** いまの進み具合。 */
 	progress: (options?: InvokeOptions) => typedError<ProgressView, AppError>(__TAURI_INVOKE("progress", undefined, options)),
-	/**
-	 * この音源で選ばれているマイク。
-	 * 
-	 * 開いたあとに呼ぶ。 台帳から引くので、音源が開いていないと読めない。
-	 */
-	chosenDevice: (options?: InvokeOptions) => typedError<ChosenDeviceView, AppError>(__TAURI_INVOKE("chosen_device", undefined, options)),
-	/**
-	 * デバイスを選び、ストリームを開く。
-	 * 
-	 * 返るのは、OS 側の音声加工が残っているかどうか（`REQ-6TJV2S`）。
-	 */
-	armDevice: (deviceId: string, options?: InvokeOptions) => typedError<MicModeView, AppError>(__TAURI_INVOKE("arm_device", { deviceId }, options)),
-	/**
-	 * 入力が届いているかを確かめる（`REQ-FW99Z9`）。
-	 * 
-	 * 権限が無いと macOS は無音を返す。 成否ではなくピークを見る。
-	 */
-	probeInput: (ms: number, options?: InvokeOptions) => typedError<Finite, AppError>(__TAURI_INVOKE("probe_input", { ms }, options)),
 	/**
 	 * いま録るべき行の収録を始める。
 	 * 
@@ -370,24 +350,6 @@ export type CalibrationView = {
 	settled: boolean,
 };
 
-/**  この音源で選ばれているマイク（`REQ-4GQKKD`）。 */
-export type ChosenDeviceView = {
-	/**  選ばれているマイクの識別子。一度も選んでいなければ `None`。 */
-	id: string | null,
-	/**  いまストリームが開いているか。開いていなければ、録る前に開き直す。 */
-	armed: boolean,
-	/**  いま収録中か。面を移った先でも「止める」を出すのに要る。 */
-	recording: boolean,
-};
-
-/**  画面へ返すデバイス。 */
-export type DeviceView = {
-	/**  永続識別子（`REQ-4GQKKD`）。同一性の判定はこれで行う。 */
-	id: string,
-	/**  表示名。一覧に出すためだけ。 */
-	name: string,
-};
-
 /**  名前を付けて残す配布物（`Distribution`）。 */
 export type Distribution = {
 	/**  `DistributionId`。 wire では文字列で、画面は中身を解釈しない。 */
@@ -590,7 +552,9 @@ export type Finite = number;
 /**
  *  ゲインをどこで触れるか（`REQ-XT9T78`）。
  * 
- *  これもバックエンドから写さない。理由は [`MicModeView`] と同じ。
+ *  バックエンドの enum を写さず、ここで定義する。
+ *  書いていない OS では変種が減るので、写すと生成する TS が
+ *  ビルドした OS で変わってしまう。 画面の型が OS で変わってはいけない。
  */
 export type GainControlView = 
 /**  ハードウェア側のボリューム。校正に使える。 */
@@ -640,23 +604,6 @@ export type LeakView = {
 	/**  回り込んでいるとみなすか。 */
 	leaking: boolean,
 };
-
-/**
- *  OS 側の音声加工の状態（`REQ-6TJV2S`）。
- * 
- *  バックエンドの `MicrophoneMode` を写さず、ここで定義する。
- *  書いていない OS では変種が減るので、写すと生成する TS が
- *  ビルドした OS で変わってしまう。 画面の型が OS で変わってはいけない。
- */
-export type MicModeView = 
-/**  加工なし。これが望ましい。 */
-"Standard" | 
-/**  音声分離が入っている。 */
-"VoiceIsolation" | 
-/**  広帯域。 */
-"WideSpectrum" | 
-/**  判定できなかった。加工が無いことの根拠にはしない。 */
-"Unknown";
 
 /**
  *  同じ操作の識別子で、違う要求が来た（`OperationIdReused`）。

@@ -133,6 +133,13 @@ mutation Stop($playback: PlaybackId!) {
   }
 }";
 
+const INPUT: &str = "
+query Input($lease: ProjectLease!) {
+  project(lease: $lease) {
+    ... on Project { recording { input { id device processing } } }
+  }
+}";
+
 const ENVELOPE: &str = "
 subscription Envelope($input: InputLeaseId!) {
   inputEnvelope(input: $input) {
@@ -162,6 +169,8 @@ pub(crate) struct Fake {
     ended: Mutex<bool>,
     /// 鳴っているもの。
     playing: Mutex<Option<PlaybackId>>,
+    /// 最後に開いた入力。
+    open: Mutex<Option<InputLease>>,
 }
 
 impl Fake {
@@ -241,10 +250,14 @@ impl AudioHost for Fake {
         })
     }
 
+    fn current_input(&self, _: ProjectLease) -> Result<Option<InputLease>, HostFailure> {
+        self.answer(self.open.lock().expect("毒されていない").clone())
+    }
+
     fn arm(&self, _: ProjectLease, r: &ArmRequest) -> Result<Applied<InputLease>, HostFailure> {
         // 開いたあとの失敗も数える。
         *self.armed.lock().expect("毒されていない") += 1;
-        self.answer(applied(InputLease {
+        let opened = InputLease {
             id: InputLeaseId::generate(),
             device: r.device.clone(),
             processing: MicProcessing::Standard,
@@ -256,7 +269,10 @@ impl AudioHost for Fake {
                 may_mix: true,
             },
             last_leak: None,
-        }))
+        };
+        let answer = self.answer(applied(opened))?;
+        *self.open.lock().expect("毒されていない") = Some(answer.value.clone());
+        Ok(answer)
     }
 
     fn probe(&self, _: InputLeaseId, _: u64) -> Result<InputAnswer<Probe>, HostFailure> {
@@ -415,6 +431,7 @@ impl Fixture {
             "pitch": PITCH,
             "audition": AUDITION,
             "stop": STOP,
+            "input": INPUT,
             "envelope": ENVELOPE,
             "playback": PLAYBACK,
         });
@@ -908,4 +925,18 @@ fn 収録中と保存の失敗は_想定外の失敗にしない() {
         assert_eq!(answer["outcome"]["__typename"], want, "{field}: {answer}");
         assert_eq!(answer["outcome"]["code"], code, "{field}: {answer}");
     }
+}
+
+/// 画面を離れて戻ったあとも、開いたままの入力の貸与を引き直せる。
+#[test]
+fn 開いている入力を引き直せて_開いていなければnull() {
+    let f = Fixture::new("current");
+    let current =
+        || f.data("input", "project", json!({ "lease": f.lease }))["recording"]["input"].clone();
+    assert_eq!(current(), Value::Null);
+    let armed = f.arm(&operation_id(), "mic")["outcome"]["input"].clone();
+    assert_eq!(
+        current(),
+        json!({ "id": armed["id"], "device": "mic", "processing": "STANDARD" })
+    );
 }

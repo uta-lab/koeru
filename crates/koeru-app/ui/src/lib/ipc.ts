@@ -19,14 +19,11 @@ export { Channel };
 export type {
   AppError,
   CalibrationView,
-  ChosenDeviceView,
-  DeviceView,
   EnvelopeView,
   ExportedView,
   FindingView,
   GainControlView,
   LeakView,
-  MicModeView,
   OtoView,
   OutputKindView,
   PackageFileView,
@@ -51,7 +48,6 @@ import type {
   DuplicateDistributionInput,
   EnvelopeView,
   ExportDistributionInput,
-  MicModeView,
   PackageSettingsView,
   RemoveDistributionInput,
   ReviseDistributionInput,
@@ -145,13 +141,7 @@ const unwrap = async <T>(
 export const api = {
   ...commands,
 
-  listDevices: () => unwrap(commands.listDevices()),
   progress: () => unwrap(commands.progress()),
-  /** この音源で選ばれているマイク（`REQ-4GQKKD`）。選択の持ち主は Rust 側。 */
-  chosenDevice: () => unwrap(commands.chosenDevice()),
-  /** OS 側の音声加工の状態（`REQ-6TJV2S`）。`Standard` 以外は録った音が本人の声でなくなる。 */
-  armDevice: (deviceId: string) => unwrap(commands.armDevice(deviceId)),
-  probeInput: (ms: number) => unwrap(commands.probeInput(ms)),
   /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-SN979J`）。 */
   startTake: (subbank: string | null = null) => unwrap(commands.startTake(subbank)),
   /** 行を指定して録り直す（`REQ-TZ67WK`）。既存のテイクは消えない。 */
@@ -322,15 +312,6 @@ export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "over
  * 綴りは Rust 側の `TextEncoding::as_str` に合わせる。
  */
 export type OtoEncoding = "cp932" | "utf8";
-
-/** 画面に出す言い方。Rust の識別子をそのまま見せない。 */
-export const micModeLabel = (m: MicModeView): string =>
-  ({
-    Standard: "加工なし",
-    VoiceIsolation: "声を強調する処理",
-    WideSpectrum: "周囲音を広く拾う処理",
-    Unknown: "判定できません",
-  })[m];
 
 /* ガイドのテンポ。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`）。 */
 export type {

@@ -17,8 +17,9 @@ use koeru_runtime::recording::{
 use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError};
 
 use crate::Services;
+use crate::audio::InputLease;
 use crate::context::Reads;
-use crate::intent::invalid;
+use crate::intent::{invalid, unhandled};
 use crate::problem::{Details, InvalidRequest, ProjectLeaseExpired, ReferenceNotFound, Unexpected};
 use crate::scalars::{
     ByteCount, CaptureId, DateTime, DeviceId, ProjectLease, RowId, SampleCount, SubbankId, TakeId,
@@ -131,6 +132,15 @@ impl RecordingFacet {
     async fn chosen_device(&self) -> Result<Option<DeviceId>> {
         let device = self.0.chosen_device().map_err(|e| unreadable(&e))?;
         Ok(device.map(DeviceId))
+    }
+
+    /// 台帳ではなく開いているストリームを読むので、この版の内容とは限らない。
+    async fn input(&self, ctx: &Context<'_>) -> Result<Option<InputLease>> {
+        let audio = &ctx.data::<Services>()?.audio;
+        let input = audio
+            .current_input(*self.0.lease())
+            .map_err(|e| unhandled(&e, READ))?;
+        Ok(input.map(InputLease::from))
     }
 
     async fn active_capture(&self) -> Result<Option<Capture>> {
