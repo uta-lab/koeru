@@ -1,7 +1,8 @@
 //! 型つきの ID。
 //!
 //! meta と FSL が使う ID は文字列のまま比べられてきたが、形は名前空間ごとに違う。
-//! - `PREFIX-AREA-NUMBER`（`SUITE-XTASK-004`）。 付け直す前の版では、要件も判断もこの形
+//! - `PREFIX-AREA-NUMBER`（`TR-fix-01`。 領域は大文字で書くが、ここでは実在する ID の引用に
+//!   見えないように小文字にしてある）。 付け直す前の版では、要件も判断もこの形
 //! - `PREFIX-NUMBER`（`CMP-081`）。 領域を持たない
 //! - `PREFIX-AREANUMBER`（`PROFILE-M2`）。 領域と番号のあいだにハイフンが無い
 //! - `PREFIX-OPAQUE`（`DEC-6CQ3NA`）。 目標の形。 分類（領域）を持たず、opaque は
@@ -147,7 +148,7 @@ impl Id {
         self.is_target().then_some(self.number.as_str())
     }
 
-    /// 目標の形か。 領域か番号を持つ形（`SUITE-XTASK-004`）と区別する。
+    /// 目標の形か。 領域か番号を持つ形（`TR-fix-01`）と区別する。
     ///
     /// 目標の接頭辞で、領域が無く、`number` が Crockford Base32 の6文字。 今の形の読みは
     /// その並びにならない（`from_str` が目標の形を先に見るので、当たるものは必ず目標の形）。
@@ -281,10 +282,10 @@ mod tests {
             ("DEC", Some("FIX"), "041")
         );
 
-        let id: Id = "SUITE-XTASK-004".parse().expect("複数文字の接頭辞");
+        let id: Id = up("SUITE-fix-004").parse().expect("複数文字の接頭辞");
         assert_eq!(
             (id.prefix(), id.area(), id.number()),
-            ("SUITE", Some("XTASK"), "004")
+            ("SUITE", Some("FIX"), "004")
         );
 
         let id: Id = "CMP-081".parse().expect("PREFIX-NUMBER");
@@ -322,7 +323,7 @@ mod tests {
 
     /// `PROFILE` 以外でハイフンを省いた形は、実在する ID ではなく打ち間違いとして拒む。
     ///
-    /// `SUITE-XTASK004` を許すと、`SUITE-XTASK-004` の打ち間違いが実在する ID に化ける。
+    /// `TR-fix01` を許すと、`TR-fix-01` の打ち間違いが実在する ID に化ける。
     #[test]
     fn hyphenless_area_は_profile_だけ() {
         assert!("TR-REC02".parse::<Id>().is_err());
