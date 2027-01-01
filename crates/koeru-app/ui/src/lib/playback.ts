@@ -93,10 +93,10 @@ type Held = PlaybackId | "unknown";
 const held = new WeakMap<QueryClient, Promise<Held>>();
 
 /* 呼んだ時点で持ち替える。 鳴り出す前に押された「止める」が、鳴り出すのを待てる。 */
-const hold = <T>(client: QueryClient, play: Promise<T>, name: (started: T) => Held) => {
+const hold = (client: QueryClient, play: Promise<PlaybackId>) => {
   held.set(
     client,
-    play.then(name, () => "unknown" as const),
+    play.catch(() => "unknown" as const),
   );
   return play;
 };
@@ -117,7 +117,7 @@ const startTake = async (lease: ProjectLease | null, take: number) => {
 
 /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。 鳴らせなかった理由は投げる。 */
 export const playTake = (client: QueryClient, lease: ProjectLease | null, take: number) =>
-  hold(client, startTake(lease, take), (playback) => playback);
+  hold(client, startTake(lease, take));
 
 const startAudition = async (
   lease: ProjectLease | null,
@@ -138,7 +138,7 @@ export const auditionTake = (
   client: QueryClient,
   lease: ProjectLease | null,
   audition: { take: number; tone: number; lengthMs: number },
-) => hold(client, startAudition(lease, audition), (playback) => playback);
+) => hold(client, startAudition(lease, audition));
 
 const startGuidePitch = async (client: QueryClient, project: ProjectLease, tone: number) => {
   const input = await openedInput(client, project);
@@ -150,18 +150,27 @@ const startGuidePitch = async (client: QueryClient, project: ProjectLease, tone:
 
 /** 音の高さを鳴らす（`REQ-XED0WY`）。 鳴らせなかった理由は投げる。 */
 export const playGuidePitch = (client: QueryClient, project: ProjectLease, tone: number) =>
-  hold(client, startGuidePitch(client, project, tone), (playback) => playback);
+  hold(client, startGuidePitch(client, project, tone));
 
-/** 曲を歌わせる呼び出しを渡す。 id が返らないので、次の「止める」は丸ごと止める。 */
-export const singing = <T>(client: QueryClient, sung: Promise<T>) =>
-  hold(client, sung, () => "unknown");
+/**
+ * 曲を歌わせる呼び出しを渡す。 id が返らないので、次の「止める」は丸ごと止める。
+ * 歌い出すのは待たない。 旧 `stop_preview` は Rust のロックで順に並ぶ。
+ */
+export const singing = <T>(client: QueryClient, sung: Promise<T>) => {
+  held.set(client, Promise.resolve("unknown"));
+  return sung;
+};
 
 /** 鳴っている音を止める。 鳴り終わっていても失敗にしない。 */
 export const stopPlayback = async (client: QueryClient) => {
-  const playback = await (held.get(client) ?? "unknown");
+  const target = held.get(client);
+  const playback = await (target ?? "unknown");
   if (playback !== "unknown") {
     const { stopPlayback: payload } = await execute(StopPlayback, { playback });
     if (payload.outcome.__typename === "PlaybackStopped") return;
   }
+  // 待つあいだに鳴らしたものは、止めない。
+  // 待つあいだに鳴らしたものは、止めない。
+  if (held.get(client) !== target) return;
   await api.stopPreview();
 };

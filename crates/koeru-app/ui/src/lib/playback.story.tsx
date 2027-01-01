@@ -21,7 +21,10 @@ const PROJECT = "lease" as ProjectLease;
 const Holder = () => {
   const queryClient = useQueryClient();
   const play = useMutation({ mutationFn: () => playTake(queryClient, PROJECT, 1) });
-  const sing = useMutation({ mutationFn: () => singing(queryClient, Promise.resolve()) });
+  // 歌い出しは返らないままにする。 「止める」は待たない。
+  const sing = useMutation({
+    mutationFn: () => singing(queryClient, new Promise<never>(() => {})),
+  });
   const stop = useMutation({ mutationFn: () => stopPlayback(queryClient) });
 
   return (
@@ -96,29 +99,51 @@ export const 名指ししたものが鳴っていなければ丸ごと止める:
 
 let 鳴り出す = () => {};
 
+/** 最初の operation の答えを、`鳴り出す` まで返さない。 */
+const 最初の答えを待たせる = () => {
+  const answer = send.getMockImplementation();
+  if (answer === undefined) throw new Error("operation の答えを決めていない");
+  const gate = new Promise<void>((resolve) => {
+    鳴り出す = resolve;
+  });
+  let first = true;
+  send.mockImplementation(async (request) => {
+    if (first) {
+      first = false;
+      await gate;
+    }
+    return answer(request);
+  });
+};
+
 export const 鳴り出す前に押した止めるは鳴り出してから効く: Story = {
   render: () => <Holder />,
   beforeEach: () => {
     stopped("PlaybackStopped");
     on(PlayTakeDocument).respond(() => started("p1"));
-    const answer = send.getMockImplementation();
-    if (answer === undefined) throw new Error("operation の答えを決めていない");
-    const gate = new Promise<void>((resolve) => {
-      鳴り出す = resolve;
-    });
-    let first = true;
-    send.mockImplementation(async (request) => {
-      if (first) {
-        first = false;
-        await gate;
-      }
-      return answer(request);
-    });
+    最初の答えを待たせる();
   },
   play: async ({ canvasElement }) => {
     await press(canvasElement, "鳴らす");
     await press(canvasElement, "止める");
     await expect(名指しした数()).toEqual([]);
+    鳴り出す();
+    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p1" }]));
+    await expect(api.stopPreview).not.toHaveBeenCalled();
+  },
+};
+
+export const 止めるを押したあとに鳴らしたものは止めない: Story = {
+  render: () => <Holder />,
+  beforeEach: () => {
+    stopped("PlaybackAlreadyEnded");
+    on(PlayTakeDocument).respond(() => started("p1"));
+    最初の答えを待たせる();
+  },
+  play: async ({ canvasElement }) => {
+    await press(canvasElement, "鳴らす");
+    await press(canvasElement, "止める");
+    await press(canvasElement, "鳴らす");
     鳴り出す();
     await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p1" }]));
     await expect(api.stopPreview).not.toHaveBeenCalled();
