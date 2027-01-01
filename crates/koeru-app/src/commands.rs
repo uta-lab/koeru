@@ -39,7 +39,7 @@ use tokio::sync::watch;
 use koeru_audio::backend::current as mac;
 use koeru_failure::Class;
 use koeru_runtime::ProjectRuntime;
-use koeru_runtime::audio::{InputFrame, InputLeaseId, PlaybackId, PlaybackSeen, Watch};
+use koeru_runtime::audio::{InputLeaseId, InputSeen, PlaybackId, PlaybackSeen, Watch};
 use koeru_runtime::distribution::{ImageRole, SettingsInput, VersionInput, prepare_image};
 use koeru_runtime::jobs::JobRuntime;
 use koeru_runtime::recording::SpaceEstimate;
@@ -212,7 +212,7 @@ impl AppState {
     /// 入力の包絡を観測する。 `studio` のロックを取らない。
     ///
     /// いま開いている入力と違えば、もう終わった流れを返す。
-    pub(crate) fn watch_input(&self, input: InputLeaseId) -> Watch<InputFrame> {
+    pub(crate) fn watch_input(&self, input: InputLeaseId) -> Watch<InputSeen> {
         let held = self.input.lock().ok().and_then(|g| g.clone());
         match held {
             Some((id, published)) if id == input => crate::pump::frames(published),

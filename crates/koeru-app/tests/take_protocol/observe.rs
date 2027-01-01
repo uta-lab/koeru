@@ -84,6 +84,37 @@ fn 録っている途中で見るのをやめても_遅れても_テイクは有
     stuck.unsubscribe();
 }
 
+/// 空き容量が尽きたことを、歌い終えてから知ると録り直しになる。
+#[test]
+fn 録っている途中で書けなくなると_止める前に画面へ届き_止めても同じ失敗が返る() {
+    let d = desk("observe-full");
+    let fill = |full| {
+        let state = d.app.state::<AppState>();
+        state.test_lock_studio().test_fill_disk(full);
+    };
+    let capture = d.start();
+    let mut watching = envelope(&d, &d.input.to_string()).expect("始められること");
+    watching.next();
+    fill(true);
+    let problem = (0..100)
+        .map(|_| watching.next())
+        .find(|m| event(m)["__typename"] != "InputEnvelopeFrame")
+        .expect("失敗が届くこと");
+    let want = json!({ "__typename": "StorageProblem", "code": "wav.io_failed" });
+    assert_eq!(*event(&problem), want);
+    assert_eq!(
+        event(&watching.next())["__typename"],
+        "InputEnvelopeFrame",
+        "入力は開いたままなので、流れは続く"
+    );
+
+    let done = d.send("finish", json!({ "capture": capture }));
+    assert_eq!(done["outcome"], want, "{done}");
+    fill(false);
+    let next = d.send("finish", json!({ "capture": d.start() }));
+    assert_eq!(next["outcome"]["take"]["validity"], "VALID", "{next}");
+}
+
 #[test]
 fn 続けられる購読には上限があり_外すと空く() {
     let d = desk("observe-limit");
