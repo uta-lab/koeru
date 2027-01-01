@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-A0DF8R'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、録れた音の印を台帳に書いてから画面に出るまでは、16 ms 以内に収まる。
+'''
+scope = '''
+テイクが確定したあと、収録画面の進み具合が変わるまで。 テイクの確定そのものは含めない。
+
+16 ms は1フレームぶんで、それより短くしたい理由の記録は無い。 台帳への書き込みと、画面との
+やり取りの往復が入るので、1フレームに収まらない見込みがある。
+確かめるには、確定から描画までを測り、遅れとして見えるかを見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

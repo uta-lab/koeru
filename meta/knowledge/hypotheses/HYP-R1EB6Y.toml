@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-R1EB6Y'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+録音しながら裏で走る前処理が同時に使う論理コアは、端末の半分以下に収まる。
+'''
+scope = '''
+`REQ-2BNB31` の前処理。 裏の仕事は、録音直後の前処理、試唱、後回しの仕事の3列に分かれ、それぞれ1本のスレッドで動く。
+[Unknown] 解析のライブラリが中で並列に動くかは、確かめていない。
+
+外れると、録音の取りこぼしか、画面の引っかかりとして出る。
+
+半分という線の理由の記録は無い。 確かめるには、続けて録りながら、プロセスが使うコアの数を記録する。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

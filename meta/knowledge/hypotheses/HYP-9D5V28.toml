@@ -1,0 +1,18 @@
+schema = 'design-hypothesis'
+id = 'HYP-9D5V28'
+hypothesis_kind = 'workflow-fit'
+statement = '''
+多音階の連続音を録る人は、1回 30 分以内に区切って、最後まで録り進められる。
+'''
+scope = '''
+`workload:continuous-8mora-3pitch` の規模。 中断と再開の仕組みは `REQ-65FD1C` が持つ。
+
+回数の見込みは置かない。 読み上げだけの下限が 11,232 秒（約 3.1 時間）あるので、
+30 分ずつに区切ると、少なくとも7回になる。
+
+外れると、途中でやめる人が出るか、1回が長くなって声が変わる。
+確かめるには、実際に多音階を録る人の、1回の長さと回数、やめた所を記録する。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

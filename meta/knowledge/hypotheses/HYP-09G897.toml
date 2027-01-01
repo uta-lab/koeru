@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-09G897'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、アライナのモデルを読み始めてから最初の推定ができるまでは、200 ms 以内に収まる。
+'''
+scope = '''
+約 96MiB を SSD から読む最初の1回。 守る線は `REQ-03ZV2N` が持つ。
+
+[Assumption] SSD の順読みでも 100〜500 ms の幅に入ると見ていて、割れる見込みのほうが高い。
+割れたら、読む時機を前へずらす。 線そのものは緩めない。
+
+確かめるには、端末を起動し直した直後に測る。 2回目からは OS のキャッシュに載っていて、速く見える。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

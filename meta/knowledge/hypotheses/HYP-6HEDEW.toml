@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-6HEDEW'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、約 750 ファイルぶんの `.frq` の生成は 3 秒以内に終わる。
+'''
+scope = '''
+録音したときに F0 と振幅を確定してあるとき（`REQ-BZ2WHV`）。 書き出しの時点で F0 を推定し直すなら、
+この時間には収まらない。
+
+3 秒という線の理由の記録は無い。 確かめるには、約 750 テイクのプロジェクトを書き出して測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

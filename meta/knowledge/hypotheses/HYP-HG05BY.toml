@@ -1,0 +1,14 @@
+schema = 'design-hypothesis'
+id = 'HYP-HG05BY'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、50 音符の歌詞を音素へ分け、エイリアスを決め、足りない音を判定するまでは、50 ms 以内に終わる。
+'''
+scope = '''
+音源の台帳を読み終えたあとの計算。 `REQ-FE43WT` の配分のうち、押したあとの1行にあたる。
+
+[Unknown] 実測は無い。 確かめるには、50 音符の曲を方式ごとに用意して測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []
