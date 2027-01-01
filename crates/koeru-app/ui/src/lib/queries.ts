@@ -48,16 +48,6 @@ export const progressQuery = (id: string) =>
 export const voiceStateQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "voice"], queryFn: () => api.voiceState() });
 
-/**
- * 開いている音源の枠（`REQ-TWR4K4`）。サイドバーの木とパンくずが読む。
- *
- * 開いたあとでなければ読めない。 呼ぶ側は貸与（`useProjectLease`）が届いたことを
- * 確かめること。
- * 枠を足す・付け替える・並べ替える・消すと変わるので、台帳の鍵の下に置く。
- */
-export const subbanksQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "subbanks"], queryFn: () => api.subbanks() });
-
 export const songStatusQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "songs"], queryFn: () => api.songStatus() });
 

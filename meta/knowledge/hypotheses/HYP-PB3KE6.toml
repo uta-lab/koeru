@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-PB3KE6'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、破壊的な操作の直前に取るスナップショットは 1 秒以内に終わる。
+'''
+scope = '''
+`REQ-D53Q35` が挙げる操作の直前。 WAV は写さず、台帳とメタデータだけを写す。
+取る関数はあるが、操作からはまだ呼んでいない。
+
+1 秒という線の理由の記録は無い。 確かめるには、代表プロジェクトの台帳で測り、
+操作が引っかかって感じるかを見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

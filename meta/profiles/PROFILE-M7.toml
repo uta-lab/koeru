@@ -18,6 +18,7 @@ includes_requirements = [
   'REQ-VJPVP3',
   'REQ-DEEM8M',
   'REQ-5FHFXS',
+  'REQ-ECC6WG',
 ]
 includes_fsl = [
   'FB-GV3CRH',

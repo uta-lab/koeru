@@ -38,19 +38,16 @@ review_triggers = [
 ]
 establishes_requirements = [
   'REQ-KZEH30',
+  'REQ-VNMJT7',
 ]
 affects_requirements = [
   'REQ-RW7E51',
+  'REQ-2B8XSG',
+  'REQ-CEAQ6X',
+  'REQ-555C6Q',
 ]
 affects_budgets = [
   'BUDGET-MEMORY-001',
-]
-affects_targets = [
-  'TGT-PLT-011',
-  'TGT-ALN-004',
-  'TGT-SYN-014',
-  'TGT-EDT-008',
-  'TGT-EDT-011',
 ]
 affects_questions = [
   'Q-WJT9B0',

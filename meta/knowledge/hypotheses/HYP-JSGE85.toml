@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-JSGE85'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+購入から5年ほどのノート PC（SSD）で、アプリを起動してから最初の画面が出るまでは、3 秒以内に収まる。
+'''
+scope = '''
+端末を起動し直したあとの最初の1回。 最初の画面はライブラリの一覧。
+
+起動のときに、アライナのモデル約 96MiB を読み終えるまで待つ。 3 秒に収まらないなら、ここを後ろへ
+ずらすのが最初の手になる。 読み終わる時機を動かすと `REQ-03ZV2N` の測り方も変わる。
+
+3 秒という線の理由の記録は無い。 確かめるには、想定する端末で起動し直して測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

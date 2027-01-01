@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-2QVYQK'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+アプリが突然落ちても、失う編集は直前の 2 秒ぶんまでに収まる。
+想定する端末で、記録の1回のコミットは 100 ms 以内に終わる。
+'''
+scope = '''
+設定、採用の切り替え、原音設定の編集など、台帳に書く操作。 録音中の音は含めない。
+録音の途中で落ちると、残ったファイルは見つけるが、それを採る操作がまだ無い。 復旧は `REQ-SBRJ8T` が求めている。
+
+2 秒と 100 ms のどちらも、理由の記録が無い。 確かめるには、操作の直後にプロセスを落として
+残ったものを見る。 コミットの時間は、台帳が大きいプロジェクトで測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

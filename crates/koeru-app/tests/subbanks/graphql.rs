@@ -1,17 +1,21 @@
-//! 枠の意図を、旧いコマンドと GraphQL の両方から当てて、同じ結果になることを見る
+//! 枠の意図を、[`Studio`] の操作と GraphQL の両方から当てて、同じ結果になることを見る
 //! （`DEC-SN979J`、`DEC-NWRM7M`）。
 //!
-//! 同じ手順で作った音源を2つ置き、片方にはコマンドを、もう片方には画面と同じ IPC で
-//! operation を当てる。 1手ごとに、答えと枠の一覧を突き合わせる。
+//! 同じ手順で作った音源を2つ置き、片方には `Studio` を、もう片方には画面と同じ IPC で
+//! operation を当てる。 1手ごとに、答えの枝と枠の一覧を突き合わせる。 断ったときの code と
+//! 文言は、画面がそのまま出すので、ここに書いた値と比べる。
 
 use std::path::PathBuf;
 
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
-use koeru_app_lib::commands::subbank as legacy;
-use koeru_app_lib::studio::SubbankSummary;
+use koeru_app_lib::error::{AppError, Result};
+use koeru_app_lib::studio::{
+    AddSubbank, ReviseSubbank, SubbankAnswer, SubbankDenied, SubbankSummary,
+};
 use koeru_audio::DeviceId;
 use koeru_core::db::Ledger;
+use koeru_core::db::subbank::SubbankRefusal;
 use koeru_model::id::SubbankId;
 use serde_json::{Value, json};
 use tauri::test::MockRuntime;
@@ -134,71 +138,173 @@ impl Side {
     }
 }
 
-/// 旧いコマンドと GraphQL の、対になる音源。
+/// `Studio` と GraphQL の、対になる音源。
 struct Pair {
     old: Side,
     new: Side,
 }
 
-/// 失敗の分類・確定の状態・次の手は、GraphQL では enum の名前（大文字）で、旧いコマンドでは
-/// 小文字で運ぶ。 旧いコマンドの綴りへ揃える。
-fn as_legacy(mut outcome: Value) -> Value {
-    let lower = |v: &mut Value| {
-        if let Value::String(s) = v {
-            *s = s.to_lowercase();
-        }
-    };
-    if let Some(fields) = outcome.as_object_mut() {
-        for key in ["class", "commit"] {
-            if let Some(v) = fields.get_mut(key) {
-                lower(v);
-            }
-        }
-        if let Some(Value::Array(actions)) = fields.get_mut("actions") {
-            actions.iter_mut().for_each(lower);
+/// `Studio` の答え。 成功は枝の名前と、その枝が運ぶ値。
+struct Said {
+    branch: &'static str,
+    /// 断ったときの code と文言。
+    problem: Option<(String, String)>,
+    /// 入力の誤りの、欄と code。
+    violation: Option<Value>,
+    /// 成功が運ぶ値。 `outcome` の欄の名前で持つ。
+    data: Value,
+}
+
+impl Said {
+    fn refusal(branch: &'static str, code: &str, message: &str) -> Self {
+        Self {
+            branch,
+            problem: Some((code.to_owned(), message.to_owned())),
+            violation: None,
+            data: json!({}),
         }
     }
-    outcome
+
+    fn unknown_subbank() -> Self {
+        let e = AppError::from(koeru_core::db::LedgerError::UnknownSubbank);
+        Self::refusal("ReferenceNotFound", e.code, &e.message)
+    }
+
+    fn invalid(field: &str, code: &str) -> Self {
+        Self {
+            violation: Some(json!([{ "field": field, "code": code }])),
+            ..Self::refusal(
+                "InvalidRequest",
+                "subbank.invalid_input",
+                "入力が正しくない",
+            )
+        }
+    }
+
+    fn of<T>(
+        branch: &'static str,
+        answer: Result<SubbankAnswer<T>>,
+        data: impl FnOnce(T) -> Value,
+    ) -> Self {
+        match answer.expect("扱えること") {
+            Ok(value) => Self {
+                branch,
+                problem: None,
+                violation: None,
+                data: data(value),
+            },
+            Err(SubbankDenied::Invalid(v)) => Self::invalid(v.field, v.code),
+            Err(SubbankDenied::Refused(r)) => match r {
+                SubbankRefusal::Conflict { existing } => Self {
+                    data: json!({ "existing": existing.to_string() }),
+                    ..Self::refusal(
+                        "SubbankConflict",
+                        "subbank.conflict",
+                        "同じ声色・方式・収録音階の枠がもうある",
+                    )
+                },
+                SubbankRefusal::UnknownSubbank => Self::unknown_subbank(),
+                SubbankRefusal::BadOrder => Self::invalid("order", "subbank.bad_order"),
+                SubbankRefusal::TakesChanged { .. } => Self::refusal(
+                    "RevisionConflict",
+                    "subbank.takes_changed",
+                    "消えるテイクの数が変わった。読み直してほしい",
+                ),
+                SubbankRefusal::MethodLocked => Self::refusal(
+                    "ActionRejected",
+                    "subbank.method_locked",
+                    "録ってある枠の方式は変えられない",
+                ),
+                SubbankRefusal::Recording => Self::refusal(
+                    "ActionRejected",
+                    "subbank.recording",
+                    "録っている途中は変えられない。録り終えてからにしてほしい",
+                ),
+                other => panic!("想定していない断り: {other:?}"),
+            },
+        }
+    }
+}
+
+/// `fragment S` が返す形。
+fn wire(s: &SubbankSummary) -> Value {
+    let tone = |midi: i32| json!({ "midi": midi, "name": koeru_core::tone::name(midi) });
+    let method = match s.method {
+        koeru_core::alias::Method::Single => "SINGLE",
+        koeru_core::alias::Method::Sequential => "SEQUENTIAL",
+        koeru_core::alias::Method::Cvvc => "CVVC",
+    };
+    json!({
+        "id": s.id.to_string(),
+        "voiceColor": s.voice_color.as_ref().map(|c| c.as_str()),
+        "method": method,
+        "preset": s.preset_id,
+        "tone": tone(s.tone),
+        "toneRange": {
+            "low": tone(s.range.low),
+            "high": tone(s.range.high),
+            "edited": s.range_edited,
+        },
+        "progress": {
+            "recordedRows": s.recorded_rows,
+            "rows": s.rows,
+            "remainingSeconds": s.remaining_seconds.max(0.0) as u32,
+        },
+        "hasTakes": s.takes > 0,
+    })
+}
+
+fn wires(all: &[SubbankSummary]) -> Value {
+    all.iter().map(wire).collect()
+}
+
+fn subbank_id(s: &str) -> Option<SubbankId> {
+    s.parse().ok().map(SubbankId::new)
 }
 
 impl Pair {
     /// 1手当てて、答えと、そのあとの枠の一覧が同じことを見る。 答えの枝の名前を返す。
-    fn step<P: serde::Serialize>(
-        &self,
-        operation: &str,
-        input: Value,
-        old: impl FnOnce(&App<MockRuntime>) -> koeru_app_lib::error::Result<P>,
-    ) -> String {
-        let old = old(&self.old.app).expect("コマンドが返ること");
-        let old = serde_json::to_value(old).expect("直列化できる")["outcome"].clone();
+    fn step(&self, operation: &str, input: Value, old: impl FnOnce(&mut Studio) -> Said) -> String {
+        let old = self.old.studio(old);
         let new = self.new.send(operation, input.clone());
-        assert_eq!(
-            as_legacy(new["outcome"].clone()),
-            old,
-            "{operation} {input}"
-        );
+        let outcome = &new["outcome"];
+        let context = format!("{operation} {input}: {outcome}");
+        assert_eq!(outcome["__typename"], old.branch, "{context}");
+        if let Some((code, message)) = &old.problem {
+            assert_eq!(outcome["code"], json!(code), "{context}");
+            assert_eq!(outcome["message"], json!(message), "{context}");
+        }
+        if let Some(violation) = &old.violation {
+            assert_eq!(&outcome["violations"], violation, "{context}");
+        }
+        for (key, value) in old.data.as_object().expect("オブジェクトであること") {
+            assert_eq!(&outcome[key], value, "{context}");
+        }
         assert_eq!(
             self.new.subbanks(),
             self.old.subbanks(),
             "{operation} {input}"
         );
-        old["__typename"].as_str().expect("枝の名前").to_owned()
+        old.branch.to_owned()
     }
 
     fn add(&self, color: Option<&str>, preset: &str, tone: i32, after: Option<&str>) -> String {
         self.step(
             "add",
             json!({ "voiceColor": color, "preset": preset, "tone": tone, "after": after }),
-            |app| {
-                legacy::add_subbank(
-                    app.state(),
-                    legacy::AddSubbankInput {
-                        voice_color: color.map(str::to_owned),
-                        preset: preset.to_owned(),
-                        tone,
-                        after: after.map(str::to_owned),
-                    },
-                )
+            |s| {
+                let after = match after.map(subbank_id) {
+                    None => None,
+                    Some(Some(id)) => Some(id),
+                    Some(None) => return Said::unknown_subbank(),
+                };
+                let added = s.add_subbank(&AddSubbank {
+                    voice_color: color,
+                    preset,
+                    tone,
+                    after,
+                });
+                Said::of("SubbankAdded", added, |a| json!({ "subbank": wire(&a) }))
             },
         )
     }
@@ -217,28 +323,41 @@ impl Pair {
                 "subbank": subbank, "voiceColor": color, "clearVoiceColor": clear,
                 "tone": tone, "preset": preset,
             }),
-            |app| {
-                legacy::revise_subbank(
-                    app.state(),
-                    legacy::ReviseSubbankInput {
-                        subbank: subbank.to_owned(),
-                        voice_color: color.map(str::to_owned),
-                        clear_voice_color: clear,
+            |s| {
+                let Some(id) = subbank_id(subbank) else {
+                    return Said::unknown_subbank();
+                };
+                let revised = s.revise_subbank(
+                    id,
+                    &ReviseSubbank {
+                        voice_color: color,
+                        clear_voice_color: clear.unwrap_or(false),
                         tone,
-                        preset: preset.map(str::to_owned),
+                        preset,
                     },
+                );
+                Said::of(
+                    "SubbankRevised",
+                    revised,
+                    |a| json!({ "subbank": wire(&a) }),
                 )
             },
         )
     }
 
     fn reorder(&self, order: &[&str]) -> String {
-        self.step("reorder", json!({ "order": order }), |app| {
-            legacy::reorder_subbanks(
-                app.state(),
-                legacy::ReorderSubbanksInput {
-                    order: order.iter().map(|s| (*s).to_owned()).collect(),
-                },
+        self.step("reorder", json!({ "order": order }), |s| {
+            let Some(ids) = order
+                .iter()
+                .map(|o| subbank_id(o))
+                .collect::<Option<Vec<_>>>()
+            else {
+                return Said::invalid("order", "subbank.bad_order");
+            };
+            Said::of(
+                "SubbanksReordered",
+                s.reorder_subbanks(&ids),
+                |all| json!({ "subbanks": wires(&all) }),
             )
         })
     }
@@ -250,13 +369,14 @@ impl Pair {
                 "subbank": subbank,
                 "range": range.map(|(low, high)| json!({ "low": low, "high": high })),
             }),
-            |app| {
-                legacy::set_subbank_tone_range(
-                    app.state(),
-                    legacy::SetSubbankToneRangeInput {
-                        subbank: subbank.to_owned(),
-                        range: range.map(|(low, high)| legacy::ToneRangeInput { low, high }),
-                    },
+            |s| {
+                let Some(id) = subbank_id(subbank) else {
+                    return Said::unknown_subbank();
+                };
+                Said::of(
+                    "SubbankToneRangeSet",
+                    s.set_subbank_tone_range(id, range),
+                    |changed| json!({ "subbanks": wires(&changed) }),
                 )
             },
         )
@@ -266,13 +386,15 @@ impl Pair {
         self.step(
             "remove",
             json!({ "subbank": subbank, "acknowledgedTakes": acknowledged }),
-            |app| {
-                legacy::remove_subbank(
-                    app.state(),
-                    legacy::RemoveSubbankInput {
-                        subbank: subbank.to_owned(),
-                        acknowledged_takes: acknowledged,
-                    },
+            |s| {
+                let Some(id) = subbank_id(subbank) else {
+                    return Said::unknown_subbank();
+                };
+                let takes = usize::try_from(acknowledged).expect("数えられる");
+                Said::of(
+                    "SubbankRemoved",
+                    s.remove_subbank(id, takes),
+                    |r| json!({ "subbank": r.subbank.to_string(), "removedTakes": r.removed_takes }),
                 )
             },
         )
@@ -300,7 +422,7 @@ fn ids(subbanks: &[SubbankSummary]) -> Vec<String> {
 }
 
 #[test]
-fn 枠の意図は旧いコマンドと同じ結果になる() {
+fn 枠の意図は_studio_と同じ結果になる() {
     let pair = Pair {
         old: Side::new("parity-old"),
         new: Side::new("parity-new"),

@@ -194,7 +194,7 @@ pub fn check(models: &[ModelEntry]) -> Result<()> {
 /// CC BY 系は帰属表示・ライセンス・変更の明示を必ず含める。
 #[must_use]
 pub fn notice(models: &[ModelEntry]) -> String {
-    let mut s = String::from("# 同梱しているモデルと辞書\n");
+    let mut s = String::from("# 同梱しているモデル\n");
     for m in models {
         s.push_str(&format!(
             "\n## {}\n\n- 用途: {}\n- 出所: {}\n- ライセンス: {}\n",
@@ -229,7 +229,6 @@ mod tests {
     #[test]
     fn 台帳を読める() {
         let m = models().expect("読める");
-        assert!(m.len() >= 3);
         assert!(m.iter().any(|e| e.id == "mfa-japanese-acoustic"));
     }
 
@@ -256,14 +255,27 @@ mod tests {
     /// 未確認を空欄にしない（`REQ-PK0Y62`）。
     #[test]
     fn 未確認は未確認と書いてある() {
-        let m = models().expect("読める");
-        let julius = m
-            .iter()
-            .find(|e| e.id == "julius-segmentation-kit")
-            .expect("ある");
-        assert_eq!(julius.corpus_status, CorpusStatus::Unverified);
-        assert!(julius.corpus.contains("未確認"));
-        assert_eq!(julius.commercial_ok, Commercial::Unverified);
+        let doc: toml_edit::DocumentMut = r#"
+            [[model]]
+            id = "x"
+            name = "x"
+            purpose = "x"
+            source_url = "x"
+            license = "MIT"
+            attribution = ""
+            corpus_status = "unverified"
+            corpus = "x"
+            commercial_ok = "unverified"
+            judgement = "DEC-X"
+            note = ""
+        "#
+        .parse()
+        .expect("TOML");
+        let tables = doc["model"].as_array_of_tables().expect("配列");
+        let e = entry(tables.get(0).expect("1件")).expect("読める");
+        assert_eq!(e.corpus_status, CorpusStatus::Unverified);
+        assert_eq!(e.commercial_ok, Commercial::Unverified);
+        assert!(notice(&[e]).contains("- 学習データの条件: 未確認（判断記録 DEC-X）\n"));
     }
 
     /// CC BY 系は帰属表示が要る（`DEC-5G2CEN`）。

@@ -16,8 +16,8 @@ rationale = '''
 それはルートの分割とは別のこと。 収録画面の中を、マイク・いま録るところ・
 テイク・曲という面に分け、それぞれが名前つきの landmark を持つ形にした。
 
-ルートを分けるのは採らない。 `meta/budgets/platform.toml` が
-「初回起動から最初のフレーズまで4操作以内」を要求しており、
+ルートを分けるのは採らない。 `REQ-4AA6YM` が、
+インストールの完了から最初のフレーズまでを4操作に限っており、
 `meta/specs/requirements/first-run.fsl` の `reachable ReachesFirstPhraseCleanly` が
 その到達性を検証している。オブジェクトごとにルートを増やすと、
 選ぶ操作がそのぶん増えて、この2つを同時に満たせない。
@@ -26,13 +26,13 @@ rationale = '''
 OOUI を理解していないからではない。 M6（原音設定エディタ）でテイクを
 単体で開く必要が出たときに、そこだけルートを足す。
 
-順序としても、要件と FSL が先。 ルートを分けるなら、`platform.toml` の
+順序としても、要件と FSL が先。 ルートを分けるなら、`REQ-4AA6YM` の
 操作数と `first-run.fsl` の到達性を先に書き換える（`AGENTS.md` の前提）。
 '''
 review_triggers = [
   'M6 でテイクを単体で開く必要が出たとき',
   '収録画面のカードが増えて、1画面に収まらなくなったとき',
-  'platform.toml の操作数の上限を見直すとき',
+  'REQ-4AA6YM の操作数の上限を見直すとき',
 ]
 affects_requirements = [
   'REQ-E65GR8',

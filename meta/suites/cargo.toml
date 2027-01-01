@@ -396,7 +396,7 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 113
+min_cases = 114
 
 [[suite]]
 id = 'SUITE-APP-002'
@@ -572,7 +572,7 @@ contracts = ['DEC-BB77KC', 'DEC-PN82FW', 'DEC-F4THVT', 'REQ-JB00FB']
 
 [[suite]]
 id = 'SUITE-APP-018'
-title = 'サブバンクの枠を足す・付け替える・並べ替える・担当音域を直す・消すが、収録セッションを始め直さない。 枠を指すと、その枠の録る順から録る。 GraphQL の意図は旧いコマンドと同じ結果になる'
+title = 'サブバンクの枠を足す・付け替える・並べ替える・担当音域を直す・消すが、収録セッションを始め直さない。 枠を指すと、その枠の録る順から録る。 GraphQL の意図は Studio の操作と同じ結果になる'
 runner = 'cargo'
 package = 'koeru-app'
 target = 'subbanks'

@@ -40,6 +40,7 @@ includes_requirements = [
   'REQ-VN9RZ3',
   'REQ-X1F7AX',
   'REQ-F0PM6D',
+  'REQ-MMT27C',
 ]
 includes_fsl = [
   'ACC-NT2DA6',
