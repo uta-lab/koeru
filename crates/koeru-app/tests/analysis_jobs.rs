@@ -25,10 +25,12 @@ use std::sync::{Arc, Barrier};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use diesel::prelude::*;
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
 use koeru_app_lib::studio::TakeResult;
 use koeru_audio::wav::MASTER_RATE_HZ;
+use koeru_failure::Outcome;
 use koeru_runtime::jobs::{
     CancelOutcome, JobError, JobId, JobKind, JobRuntime, JobSpec, JobStatus, Priority,
 };
@@ -180,6 +182,46 @@ fn 確定の解析は_jobruntime_を通り応答の形は変わらない() {
         u64::try_from(result.take_id).expect("正の ID")
     );
     assert_eq!(jobs.counts().pending, 0);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 解析の結果は工程ごとに確定する。 途中で落ちた仕事を「確定していない」と言うと、
+/// 置けたぶんが無いことになる。
+#[test]
+fn 置く途中で落ちた解析は_確定したか分からないと残す() {
+    let (studio, root, row) = opened("half");
+    let (jobs, lease) = (studio.jobs(), lease_of(&studio));
+    let db = studio
+        .runtime()
+        .expect("開いている")
+        .dir()
+        .root()
+        .join("project.db");
+    let mut conn = SqliteConnection::establish(&db.to_string_lossy()).expect("開けること");
+    diesel::sql_query(
+        "CREATE TRIGGER refuse BEFORE INSERT ON oto_values BEGIN SELECT RAISE(ABORT, 'x'); END",
+    )
+    .execute(&mut conn)
+    .expect("実行できること");
+
+    let release = block_foreground(&jobs, lease);
+    let handle = derive_in_thread(studio, row);
+    let job = queued_analysis(&jobs, &lease);
+    let _ = release.send(());
+    let (mut studio, result) = join(handle);
+
+    assert!(result.followup.is_some(), "テイクは残り、失敗が載る");
+    let JobStatus::Failed { failure, .. } = jobs.job(job).expect("表にある").status else {
+        panic!("失敗になること");
+    };
+    assert_eq!(failure.outcome, Outcome::Unknown);
+    let takes = studio.rows_with_takes().expect("引ける");
+    assert!(
+        takes
+            .iter()
+            .any(|r| r.takes.iter().any(|t| t.id == result.take_id))
+    );
 
     let _ = std::fs::remove_dir_all(&root);
 }

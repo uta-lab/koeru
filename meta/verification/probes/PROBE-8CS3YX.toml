@@ -1,6 +1,6 @@
 schema = 'probe'
 id = 'PROBE-8CS3YX'
-title = 'JobRuntime を偽の長い計算で確かめる（優先度・lane・試行・取消・上限・期限・公開の線形化点）'
+title = 'JobRuntime を偽の長い計算で確かめる（優先度・lane・試行・取消・上限・期限・公開の線形化点・観測）'
 targets = ['HYP-C3RY2R', 'REQ-2BNB31', 'HYP-K57KVN', 'REQ-E923SW']
 limitations = '''
 計算は偽物。 本物の解析と試唱が抜ける時間は測らない。
@@ -13,4 +13,4 @@ runner = 'cargo'
 package = 'koeru-runtime'
 target = 'jobs'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 47
+min_cases = 52

@@ -7,10 +7,11 @@ use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_core::analysis::TakeAnalysis;
 use koeru_core::fingerprint::Digest;
 use koeru_core::frq;
+use koeru_failure::Outcome;
 // 背後の仕事（`DEC-BB77KC`）。 `Receipt` は台帳の受領証（`koeru_core::db::Receipt`）が
 // 名乗っているので、仕事の受領証は `jobs::Receipt` と書く。
 use koeru_runtime::jobs::{
-    self, ComputeError, JobKind, JobSpec, OverflowPolicy, Priority, PublishError,
+    self, ComputeError, JobKind, JobSpec, JobTarget, OverflowPolicy, Priority, PublishError,
 };
 use koeru_synth::f0;
 
@@ -99,6 +100,7 @@ impl Studio {
                 take_analysis::analyze_take(&input, &|| probe.check()).map_err(ComputeError::from)
             },
         )
+        .target(JobTarget::Take(take_id))
         .overflow(OverflowPolicy::Defer)
         .input_bytes(bytes)
         .deadline(deadline)
@@ -144,9 +146,10 @@ impl Studio {
     /// （`RuntimeError::LeaseExpired`）。 通ったら [`Self::admit_take_analysis`] が置く。
     ///
     /// **仕事の状態は、置けたかで決める。** 全部置けたら `Succeeded`（受領証はテイクの ID）。
-    /// 途中の工程が落ちたら `Failed`——失敗の code と分類は落ちた工程のもの。 `JobRuntime` が
-    /// 確定の状態を失敗の分類の既定から決めるので、置けた工程があっても `Failed` の確定の
-    /// 状態は分類の既定になる。 画面へ返す `followup` は確定済みで出す。
+    /// 途中の工程が落ちたら `Failed`——失敗の code と分類は落ちた工程のもの。 確定の状態は、
+    /// 置きはじめる前なら「確定していない」、置きはじめていれば「分からない」。 工程は
+    /// 1つずつ確定するので一部だけ残りうるが、契約の `CommitState` は一部を言えない。
+    /// 画面へ返す `followup` は確定済みで出す。
     fn admit_take_analysis_job(
         &mut self,
         done: jobs::Completed<TakeAnalysisOutput>,
@@ -163,14 +166,21 @@ impl Studio {
             return Err(Unfinished {
                 derived: Box::new(DerivedTake::unplaced(&output)),
                 failure,
+                outcome: Outcome::NotCommitted,
             });
         }
+        let outcome = if output.steps.is_empty() {
+            Outcome::NotCommitted
+        } else {
+            Outcome::Unknown
+        };
         let mut derived = self.admit_take_analysis(output);
         match derived.failure.take() {
             None => Ok((derived, receipt)),
             Some(failure) => Err(Unfinished {
                 derived: Box::new(derived),
                 failure,
+                outcome,
             }),
         }
     }

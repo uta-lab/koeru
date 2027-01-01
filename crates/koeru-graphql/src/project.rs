@@ -4,22 +4,27 @@
 
 use std::sync::Arc;
 
-use async_graphql::{Context, Enum, InputObject, Interface, Object, Result, SimpleObject, Union};
+use async_graphql::futures_util::stream::{self, Stream, StreamExt as _};
+use async_graphql::{
+    Context, Enum, InputObject, Interface, Object, Result, SimpleObject, Subscription, Union,
+};
 use koeru_failure::{Action, Class, Failure, Outcome};
+use koeru_runtime::feed::Seen;
 use koeru_runtime::library::LibraryDenied;
 use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError, settings};
 use uuid::Uuid;
 
 use crate::context::Reads;
 use crate::distribution::DistributionFacet;
-use crate::intent::{Settled, settle, storage, unhandled};
+use crate::intent::{Settled, lease_expired, settle, storage, unhandled};
 use crate::problem::{
     CapabilityUnavailable, Details, MutationReceipt, OperationIdReused, ProjectLeaseExpired,
     RecoveryRequired, ReferenceNotFound, ResourceBusy, StorageProblem, Unexpected,
 };
 use crate::recording::RecordingFacet;
 use crate::repertoire::RepertoireFacet;
-use crate::scalars::{OperationId, ProjectId, ProjectLease, Revision};
+use crate::scalars::{EventCursor, OperationId, ProjectId, ProjectLease, Revision};
+use crate::shared::EventGap;
 use crate::voice::{ImageColor, VoiceSummary};
 use crate::{Refusal, Services};
 
@@ -46,6 +51,51 @@ impl ProjectQuery {
             Err(e) => Err(Unexpected::of(&e, Outcome::NotCommitted, PHASE).into()),
         }
     }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct ProjectSubscription;
+
+#[Subscription]
+impl ProjectSubscription {
+    /// 貸与が終わったら、それを1件流して閉じる。
+    async fn project_events(
+        &self,
+        ctx: &Context<'_>,
+        lease: ProjectLease,
+        after: Option<EventCursor>,
+    ) -> Result<impl Stream<Item = Result<ProjectEvent, Unexpected>> + use<>> {
+        let seen = match ctx.data::<Services>()?.project(&lease.0) {
+            Ok((runtime, lease)) => runtime.watch(&lease, after.as_ref().map(|c| c.0.as_str())),
+            Err(_) => stream::iter([Seen::LeaseClosed]).boxed(),
+        };
+        Ok(seen.map(|seen| {
+            Ok(match seen {
+                Seen::Event { cursor, value } => ProjectEvent::ProjectChanged(ProjectChanged {
+                    cursor: cursor.into(),
+                    revision: Revision(value.to_string()),
+                }),
+                Seen::Gap { resume_after } => ProjectEvent::EventGap(resume_after.into()),
+                // 実行時ごと落ちたときも、貸与は終わっている。
+                Seen::LeaseClosed | Seen::Gone => {
+                    ProjectEvent::ProjectLeaseExpired(lease_expired("project.events")?)
+                }
+            })
+        }))
+    }
+}
+
+#[derive(Union, Debug)]
+enum ProjectEvent {
+    ProjectChanged(ProjectChanged),
+    EventGap(EventGap),
+    ProjectLeaseExpired(ProjectLeaseExpired),
+}
+
+#[derive(SimpleObject, Debug)]
+struct ProjectChanged {
+    cursor: EventCursor,
+    revision: Revision,
 }
 
 #[derive(Union, Debug)]
