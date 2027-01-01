@@ -191,6 +191,10 @@ impl ProbeDefinition {
                 out.push((field, format!("から {} が消えた", lost.join("・"))));
             }
         }
+        // `backends` を広げただけに見えても、native で走らせていない受領証が証拠に数えられる。
+        if old.requires_native && !self.requires_native {
+            out.push(("requires_native", "が true から false になった".to_owned()));
+        }
         out
     }
 
