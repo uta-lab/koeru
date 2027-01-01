@@ -120,7 +120,7 @@ cargo xtask test-receipt     # 試験を走らせ、件数を suite と突き合
 
 `check-meta` は、要件が参照する `REQ-*` が登録簿に実在すること、`formalized_as` が FSL に実在すること、`depends_on` が解決することを検査する。本文の無い ID を参照する状態には戻れない。 suite の `contracts` も同じく実在を見る。
 
-`check-meta` は前の版とも比べる（`DEC-FDA2XB`）。 落とすのは次の3つ。
+`check-meta` は前の版とも比べる（`DEC-FDA2XB`）。 落とすのは次の3つと、試験の登録の契約が弱くなったもの（下の「試験の登録」）。
 
 - 採用済みの判断の `selected` が、同じ ID のまま書き換わった。 意味を変えるなら新しい判断を作って `supersedes` で繋ぐ。 意味を変えない修正なら、同じ変更で、その判断の `meaning_preserving_edits`（文字列の配列、省略可能）に1件足す
 - 同じ種類のファイルが改名され、ID が変わった。 ID は内容を直しても変わらない
@@ -143,5 +143,14 @@ doctest は試験 binary にならないので、crate ごとに `target = 'doc'
 - `min_cases` — 実行した件数の下限。 これを割ると落ちる。 数え方が壊れて 0 件になったり、cfg で丸ごと外れたりしたのを見つけるための床で、正確な件数ではない
 - `manual` — `#[ignore]` にしてある手動のハーネスの数。 これより多く無視すると落ちる。 黙って外した試験を見つける
 - `platforms` / `backends` — 件数を求める環境。 `unsupported` は書いていない OS の席で、Linux・Windows が当たる。 `--cfg koeru_force_unsupported_backend` で組んだ macOS も当たるが、受領証は求めない（`DEC-FBV5BE`）。 手元で走らせて届けば判定する
+
+**契約は、理由を書かずに弱められない。** 登録を下げれば、試験が減っても `test-receipt` は緑のまま通るので、`check-meta` が `verification/probes/` の登録を前の版と比べる。 落とすのは、`min_cases` が減った、`manual` が増えた、`platforms` か `backends` から消えたものがある、試験の target が残っているのに登録が消えた、のどれか。
+
+本当に減らすか移すときは、同じ変更で、その Probe の `reduction_reasons`（文字列の配列）に `'欄の名前: 理由'` を1件足す。 効くのは書いた欄だけで、前の変更で書いた理由は次の引き下げには効かない。 試験が1件も無くなっても target（crate の doctest など）が残るなら、登録は消さずに `min_cases` を 0 にして理由を書く。
+
+```toml
+min_cases = 12
+reduction_reasons = ['min_cases: 符号化の試験 8 件を koeru-formats へ移した']
+```
 
 前提（モデル・fixture・マイク・実音声）を欠いたときの扱いは `DEC-60V7MK` が決めている。 手動のハーネスは `#[ignore = "理由"]` を付け、その数を `manual` に書く。

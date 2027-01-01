@@ -58,7 +58,7 @@ impl fmt::Display for TargetId {
 /// 目標の ID として読めなかった理由。 文言は固定で、入力を差し込まない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum IdentityError {
-    /// `<接頭辞>-<opaque>` の形ではない。 `SUITE-XTASK-004` のような、分類を含む形もここ。
+    /// `<接頭辞>-<opaque>` の形ではない。 `TR-fix-01` のような、分類を含む形もここ。
     NotTargetForm,
     /// 接頭辞が目標の語彙に無い。
     UnknownPrefix,
