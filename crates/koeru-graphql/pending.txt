@@ -44,7 +44,9 @@ Song.plan
 Song.range
 Song.singability
 Song.singable
+Subscription.jobEvents
+Subscription.jobQueue
+Subscription.projectEvents
 Take.analysis
 Take.capture
 Take.entries
-schema.subscription

@@ -2180,6 +2180,7 @@ name = "koeru-app"
 version = "0.0.0"
 dependencies = [
  "diesel",
+ "futures-util",
  "koeru-align",
  "koeru-audio",
  "koeru-core",
@@ -2200,6 +2201,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-specta",
  "thiserror 2.0.30",
+ "tokio",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -2320,6 +2322,7 @@ name = "koeru-runtime"
 version = "0.0.0"
 dependencies = [
  "diesel",
+ "futures-util",
  "koeru-core",
  "koeru-failure",
  "koeru-formats",

@@ -9,7 +9,7 @@
 //! # 領域を足すとき
 //!
 //! 1. 領域のファイル（`src/<領域>.rs`、SDL のファイルと同じ名前）を足す
-//! 2. root に欄があるなら [`Query`] / [`Mutation`] の組に1つ足す
+//! 2. root に欄があるなら [`Query`] / [`Mutation`] / [`Subscription`] の組に1つ足す
 //! 3. runtime の新しい入口が要るなら [`Services`] に欄を1つ足す
 //! 4. `KOERU_WRITE_PENDING=1 cargo test -p koeru-graphql --test contract` で
 //!    未実装の一覧（`pending.txt`）を作り直す
@@ -40,7 +40,7 @@ mod subbank;
 mod target;
 mod voice;
 
-use async_graphql::{EmptySubscription, MergedObject, SDLExportOptions, SchemaBuilder};
+use async_graphql::{MergedObject, MergedSubscription, SDLExportOptions, SchemaBuilder};
 
 pub use context::{OpenProjects, ProjectLifecycle, Refusal, Services};
 pub use executor::{ExecuteRequest, Executor};
@@ -71,13 +71,21 @@ struct Mutation(
     distribution::DistributionMutation,
 );
 
-type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;
+/// 観測の root。
+#[derive(MergedSubscription, Debug, Default)]
+struct Subscription(audio::AudioSubscription);
 
-fn builder() -> SchemaBuilder<Query, Mutation, EmptySubscription> {
-    Schema::build(Query::default(), Mutation::default(), EmptySubscription)
-        // `Problem` はどの欄の型にもなっていない。 登録しないと `... on Problem` が
-        // 検証を通らず、SDL からも `implements Problem` ごと消える。
-        .register_output_type::<problem::Problem>()
+type Schema = async_graphql::Schema<Query, Mutation, Subscription>;
+
+fn builder() -> SchemaBuilder<Query, Mutation, Subscription> {
+    Schema::build(
+        Query::default(),
+        Mutation::default(),
+        Subscription::default(),
+    )
+    // `Problem` はどの欄の型にもなっていない。 登録しないと `... on Problem` が
+    // 検証を通らず、SDL からも `implements Problem` ごと消える。
+    .register_output_type::<problem::Problem>()
 }
 
 /// 実行時の schema を SDL にする。 canonical SDL との突き合わせに使う。
