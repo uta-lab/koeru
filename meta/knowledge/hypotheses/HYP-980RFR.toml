@@ -1,0 +1,19 @@
+schema = 'design-hypothesis'
+id = 'HYP-980RFR'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、録音項目が約 750 件のプロジェクトは、開いてから 3 秒以内に、進み具合と次に録る項目が出る。
+'''
+scope = '''
+プロジェクトを選んでから、画面に次の項目が出るまで。 アプリの起動は含めない。
+中断したところから続けられることは `REQ-NM3H6P` と `REQ-R0V2KM` が持つ。
+テイクの読み込みだけの線（2,000 件で 2 秒）も `REQ-R0V2KM` にある。
+
+元の条件は「約 3,750 項目」だった。 ほかの目標値では、約 750 がファイルの数、約 3,750 が oto エントリの数
+なので、3,750 を oto エントリの数と読み、録音項目は約 750 件とした。 この読み替えの記録は無い。
+
+3 秒という線の理由の記録は無い。 確かめるには、約 750 件のプロジェクトを開いて測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

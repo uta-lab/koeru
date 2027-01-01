@@ -1,0 +1,16 @@
+schema = 'requirement'
+id = 'REQ-MMT27C'
+title = '下位方式へ書き出すときの oto の引き直しを、1件 1 ms 以内にする'
+confidence = 'Assumption'
+statement = '下位方式へ書き出すとき、既にあるアライメントの結果から oto の5値を引き直す処理を、1エントリ 1 ms 以内、代表プロジェクト全体で 1 秒以内に終える'
+kind = 'quantitative'
+metric = 'oto_rederivation_duration_total'
+operator = '<='
+limit = 1000
+unit = 'ms'
+scope = '推論を伴わない引き直しだけ。 書き出しは上位の方式から下位へだけ行う（`DEC-AAE1TA`）'
+workloads = ['workload:continuous-8mora-3pitch']
+established_by = ['DEC-E6HE5K']
+notes = [
+  '1件ごとの 1 ms は、エントリが 1,000 件までなら全体の 1 秒と両立する。 代表プロジェクトのエントリは 3,528 モーラより多いので、守るのが難しいのは全体の側',
+]

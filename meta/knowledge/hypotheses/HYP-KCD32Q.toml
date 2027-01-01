@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-KCD32Q'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、1曲を歌うのにあと録る行を選ぶ計算は、連続音でも 50 ms 以内に終わる。
+'''
+scope = '''
+1曲ぶんの足りない音から、録る行の組を選ぶまで。
+
+50 ms という線の理由の記録は無い。 単独音の全部の単位を 50 ms 以内に選ぶことは、単体試験が見ている。
+連続音と、想定する端末では測っていない。 確かめるには、連続音の録音リストと1曲で同じ計算を測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

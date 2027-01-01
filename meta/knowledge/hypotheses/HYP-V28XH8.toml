@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-V28XH8'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、3 時間続けて収録しても、取りこぼしは1度も起きない。
+'''
+scope = '''
+KOERU だけを前面で使い、裏の前処理が動いている状態。 取りこぼしを見つけたテイクの扱いは `REQ-H70YXC` が持つ。
+
+外れると、テイクが無効になって録り直しが続く。
+
+[Unknown] 長時間の実測は無い。 確かめるには、実機のマイクで 3 時間録り、欠けたフレームの数と位置を見る。
+ほかのアプリを動かした場合は、別に測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

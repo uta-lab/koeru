@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-X1XN42'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、代表プロジェクト（`workload:continuous-8mora-3pitch`）の全件再推定は 10 分以内に終わる。
+'''
+scope = '''
+裏で走らせ、途中で止めずに最後まで通したとき。 守る線は `REQ-1VG5KC` が持つ。
+
+採用しているテイクが 936 件なら、1件あたりに使えるのは約 0.64 秒。 1件が 300 ms で終われば約 4.7 分になる。
+外れると、規則を変えたあとの引き直しが、休憩の間に終わらない。
+
+[Unknown] MFA の2パスで測った値は無い。 確かめるには、代表プロジェクトの規模の音声で通して測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

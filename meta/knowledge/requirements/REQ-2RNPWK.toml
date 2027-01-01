@@ -1,0 +1,19 @@
+schema = 'requirement'
+id = 'REQ-2RNPWK'
+title = '1テイクの解析と原音設定を 300 ms 以内に終える'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-D55Z2F',
+]
+statement = '1テイクのアライメントと oto の5値の推定を、p95 で 300 ms 以内に終える'
+kind = 'quantitative'
+metric = 'take_analysis_latency_p95'
+operator = '<='
+limit = 300
+unit = 'ms'
+scope = 'モデルを読み込んだあとの、録音1件ぶん。 モデルの読み込みは含めない'
+established_by = ['DEC-5G2CEN']
+notes = [
+  'MFA の2パスでの実測は無い。 以前の余裕の計算は、別の推論経路の速さから出していて、MFA には当たらない',
+  '2つのモデルを常駐させるのは、この線を守るため（`DEC-5G2CEN`）。 1つずつ読むとテイクごとに 47.9MiB を読み直す',
+]

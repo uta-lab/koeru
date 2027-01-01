@@ -585,7 +585,7 @@ pub struct Studio {
     /// 使うアライナ（`REQ-20TXB2`, `DEC-5G2CEN`）。
     ///
     /// MFA のモデルが読めれば MFA、読めなければ退避経路。
-    /// 起動時に1度だけ選ぶ——テイクごとに 96MiB を読み直さない（`TGT-ALN-004`）。
+    /// 起動時に1度だけ選ぶ——テイクごとに 96MiB を読み直さない（`REQ-2B8XSG`）。
     aligner: crate::align::Chosen,
     open: Option<Open>,
     /// キャプチャストリームと排出スレッド（`REQ-GDEXJ3`）。収録画面にいる間ずっと開いている。

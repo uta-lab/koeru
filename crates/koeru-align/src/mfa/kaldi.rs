@@ -160,9 +160,9 @@ type Result<T> = std::result::Result<T, MfaError>;
 
 /// 読み込んだ MFA モデル。
 ///
-/// `final.alimdl` と `final.mdl` を両方常駐させる（`TGT-ALN-004` の 160MB）。
+/// `final.alimdl` と `final.mdl` を両方常駐させる（`REQ-2B8XSG` の 160MB）。
 /// 逐次ロードならピークは半分で済むが、`REQ-D55Z2F` の逐次推定でテイクごとに
-/// 48MiB を読み直すことになり、`TGT-ALN-001` と `TGT-ALN-005` を割る（`DEC-5G2CEN`）。
+/// 48MiB を読み直すことになり、`REQ-2RNPWK` を割る（`DEC-5G2CEN`）。
 #[derive(Debug)]
 pub struct MfaAligner {
     handle: *mut KoeruKaldi,

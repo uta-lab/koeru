@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-SMNSS1'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、5,000 エントリの `oto.ini` の書き出しは 200 ms 以内に終わる。
+'''
+scope = '''
+台帳の値から文字列を組み、ファイルへ書くまで。 同じ中身を2度書くと同じバイト列になることは `REQ-E87SAD` が持つ。
+
+200 ms という線の理由の記録は無い。 確かめるには、5,000 エントリの台帳で測り、
+書き出し全体の時間の中で気になる長さかを見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

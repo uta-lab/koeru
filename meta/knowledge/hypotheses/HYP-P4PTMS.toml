@@ -1,0 +1,19 @@
+schema = 'design-hypothesis'
+id = 'HYP-P4PTMS'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、8フレーズを録り終えた直後の初回の試唱は、押してから 5.5 秒以内に鳴る。
+'''
+scope = '''
+単独音。 最後の1件の前処理が残ったまま押したとき。 守る線（30 秒）は `REQ-FE43WT`、
+中央値と p95 の目標は `REQ-JB00FB` が持つ。
+
+5.5 秒は、原音設定に 3 秒を見込んでいた頃の見積もりの上の端。 周波数表の推定が音の長さと同じだけ
+かかると 10〜12 秒へ延びる、という見積もりもあった。 どちらも実測ではない。
+
+外れると、初めて自分の声で歌を聴く場面が、無言の待ち時間から始まる。
+確かめるには、想定する端末で、録り終えた直後に押して測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []
