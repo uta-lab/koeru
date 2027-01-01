@@ -547,7 +547,7 @@ impl Studio {
         // 状態のロックを握ったまま待つ（`preview::start`）。
         let running = preview::start(
             &self.jobs,
-            lease,
+            (lease, id),
             owned,
             samples,
             song_cache,

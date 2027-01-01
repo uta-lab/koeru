@@ -63,6 +63,11 @@ pub const RETAIN_FINISHED_FOR: Duration = Duration::from_secs(10 * 60);
 /// 貸与は 16 バイトの値で、**仮の値**（`Q-6JSSKP`）。
 pub const CLOSED_LEASES_REMEMBERED: usize = 64;
 
+/// 仕事1件の変化を何件まで持つか。 1回の試行で4件ほど。 **仮の値**（`Q-6JSSKP`）。
+///
+/// 超えたぶんは捨て、遅れた受け手には欠けたことを知らせる。
+pub const WATCHED_JOB_EVENTS: usize = 32;
+
 /// 公開の途中の仕事を取り消そうとしたとき、公開が終わるのを待つ上限。
 ///
 /// 公開は短い（writer の短い書き込み）ので普通は待ち切れる。 待ち切れないのは

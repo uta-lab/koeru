@@ -16,8 +16,8 @@
 //! # 決めていないこと
 //!
 //! 上限・期限・保持の値はすべて仮で、実測していない（`Q-6JSSKP`、
-//! [`config`] の定数）。 待ち数をどう画面へ流すか（`jobEvents`）と、解析の非同期の
-//! 見せ方（`AnalysisPending`）はここでは決めない（T09 / T12）。 `crates/koeru-app` の
+//! [`config`] の定数）。 解析の非同期の見せ方（`AnalysisPending`）はここでは決めない
+//! （T09 / T12）。 `crates/koeru-app` の
 //! `Studio` への接続（解析・再推定・試唱の前処理）は T07b-2 で済み、`workers.rs` は消した。
 
 pub mod config;
@@ -33,8 +33,8 @@ pub use config::{JobConfig, JobConfigError, LaneConfig};
 pub use error::{Cancelled, ComputeError, JobError, PublishError, PublishRefused};
 pub use ids::{Attempt, CoalesceKey, JobId, ParseJobIdError, Receipt};
 pub use model::{
-    BasedOn, CancelOutcome, JobCounts, JobFailure, JobKind, JobSnapshot, JobStatus, LaneStats,
-    OverflowPolicy, Priority,
+    BasedOn, CancelOutcome, JobCounts, JobFailure, JobKind, JobSnapshot, JobStatus, JobTarget,
+    LaneStats, OverflowPolicy, Priority,
 };
 pub use runtime::JobRuntime;
 pub use spec::{CancelProbe, Completed, JobHandle, JobSpec, JobTicket, Published};
