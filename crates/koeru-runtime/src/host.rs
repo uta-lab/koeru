@@ -81,6 +81,10 @@ impl Failure for HostFailure {
     fn action(&self) -> Action {
         self.action
     }
+
+    fn outcome(&self) -> Outcome {
+        self.outcome
+    }
 }
 
 impl From<RuntimeError> for HostFailure {

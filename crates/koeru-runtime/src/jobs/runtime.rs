@@ -14,6 +14,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use futures_util::stream::{self, StreamExt as _};
 use koeru_failure::{Class, Failure, Outcome};
 
 use super::config::{JobConfig, PUBLISH_WAIT_FOR_CANCEL};
@@ -28,6 +29,7 @@ use super::state::{
     CancelEffect, End, Fate, Finisher, Reason, RunCtx, State, Submission, Task, Verdict,
 };
 use super::trace::Outbox;
+use crate::feed::{Seen, Watch};
 use crate::lease::ProjectLease;
 
 /// 表と、それを待つ条件変数。 作業スレッドと監視スレッドが `Arc` で持つ。
@@ -298,6 +300,7 @@ impl JobRuntime {
             overflow,
             deadline,
             retry_of,
+            target,
             compute,
         } = spec;
         let slot = Slot::new(callback);
@@ -318,6 +321,7 @@ impl JobRuntime {
             overflow,
             deadline,
             retry_of,
+            target,
             probe,
             resolver,
             task,
@@ -393,9 +397,8 @@ impl JobRuntime {
                 Ok(Published { value, receipt })
             }
             Err(e) => {
-                // 確定の状態は、失敗の分類が言える範囲で。 書いたかを知っているのは
-                // 呼び出し側で、必要ならそちらで上書きする。
-                guard.finish(Err(JobFailure::of(&e, e.class().outcome())));
+                // 書いたかを知っているのは呼び出し側。
+                guard.finish(Err(JobFailure::of(&e, e.outcome())));
                 Err(PublishError::Admit(e))
             }
         }
@@ -493,6 +496,40 @@ impl JobRuntime {
     #[must_use]
     pub fn lanes(&self) -> Vec<LaneStats> {
         self.shared.lock().lane_stats()
+    }
+
+    // ## 観測（`DEC-RM0QCP`）
+
+    /// 仕事1件の今の状態と、以後の変化。 落とさず、終わった状態を渡すと閉じる。
+    ///
+    /// 進み具合だけの変化は流さない。 状態が変わったときの値を運ぶ。
+    ///
+    /// やめても仕事は止まらない。 止めるのは [`Self::cancel`]。
+    #[must_use]
+    pub fn watch_job(
+        &self,
+        lease: &ProjectLease,
+        job: JobId,
+        after: Option<&str>,
+    ) -> Watch<Seen<JobSnapshot>> {
+        self.shared.lock().watch(lease, job, after)
+    }
+
+    /// 貸与の、待ちと走っているものの数。 最初の1件は今の数。 貸与が閉じると終わる。
+    ///
+    /// 途中の数は捨て、引かれたときの最新だけを渡す。
+    #[must_use]
+    pub fn watch_queue(&self, lease: &ProjectLease) -> Watch<JobCounts> {
+        let Some(mut counts) = self.shared.lock().watch_queue(lease) else {
+            return stream::empty().boxed();
+        };
+        counts.mark_changed();
+        stream::unfold(counts, |mut counts| async move {
+            counts.changed().await.ok()?;
+            let now = *counts.borrow_and_update();
+            Some((now, counts))
+        })
+        .boxed()
     }
 
     // ## 停止

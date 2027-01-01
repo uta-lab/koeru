@@ -6,12 +6,12 @@
 use std::fmt;
 use std::str::FromStr;
 
-use futures_util::stream::BoxStream;
 use koeru_failure::{Class, Failure};
 use koeru_model::leak::LeakCheck;
 use uuid::Uuid;
 
 use crate::ProjectLease;
+pub use crate::feed::Watch;
 use crate::host::{Applied, HostFailure};
 
 /// 読み戻した文字列が UUID の形でない。
@@ -165,11 +165,6 @@ pub struct Started {
     pub id: PlaybackId,
     pub duration_ms: f64,
 }
-
-/// 観測の流れ。 落とすと観測だけをやめ、見ていた作業は止まらない（`DEC-RM0QCP`）。
-///
-/// 引かれたときにはじめて次を読む。 引かない受け手のために溜めるものは無い。
-pub type Watch<T> = BoxStream<'static, T>;
 
 /// いま流れている音の包絡の1枚（`REQ-H6C037`）。
 #[derive(Debug, Clone, Default, PartialEq)]

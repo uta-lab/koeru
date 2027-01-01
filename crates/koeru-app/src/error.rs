@@ -85,6 +85,10 @@ impl Failure for AppError {
     fn class(&self) -> Class {
         self.class.into()
     }
+
+    fn outcome(&self) -> Outcome {
+        self.outcome.into()
+    }
 }
 
 impl AppError {
