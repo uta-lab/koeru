@@ -771,7 +771,9 @@ fn 採用は読んだ版の上でだけ切り替わり_受領証の版で次を�
     assert_eq!(typename(&stale), "RevisionConflict");
     assert_eq!(stale["outcome"]["actual"], now);
     assert_eq!(stale["receipt"]["commit"], "NOT_COMMITTED");
-    assert_eq!(typename(&adopt(now, row, &takes[1])), "TakeAdopted");
+    let newer = adopt(now, row, &takes[1]);
+    assert_eq!(typename(&newer), "TakeAdopted");
+    assert_eq!(newer["outcome"]["row"]["adoptedTake"], json!(takes[1]));
 
     let now = b.revision();
     for (row, take) in [(&b.rows[1], takes[0].as_str()), (row, "9999"), (row, "名")] {
