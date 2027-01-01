@@ -97,8 +97,10 @@ impl Source {
         Ok(rules_of(ledger, preset_of(&self.manifest).set)?)
     }
 
-    /// 組み立てる前の関門。 順は旧いコマンド（`Studio::export_gate`）と同じ。
+    /// 組み立てる前の関門。 録っている途中は出さない。 ほかの順は旧いコマンド
+    /// （`Studio::export_gate`）と同じ。
     fn gate(&self, ledger: &mut Ledger) -> Result<()> {
+        ledger.require_idle()?;
         require_settings(ledger, &self.queue.queue)?;
         if !self.names.stuck.is_empty() {
             return Err(non_nfc_names());
@@ -504,7 +506,7 @@ mod tests {
     use std::sync::Arc;
 
     use koeru_audio::wav::PartialTake;
-    use koeru_core::db::{FinalizedTake, SessionSnapshot, koeru_oto::Oto};
+    use koeru_core::db::{CaptureId, FinalizedTake, NewIntent, SessionSnapshot, koeru_oto::Oto};
     use koeru_core::oto::Boundary;
     use koeru_core::project::Library;
     use koeru_core::reclist::Slot;
@@ -558,20 +560,7 @@ mod tests {
                 .install_reclist_for_tones(&list, &rules, preset.method, Some(preset.id), &[60])
                 .expect("書ける");
             std::fs::create_dir_all(dir.audio_dir()).expect("作れる");
-            let session = ledger
-                .start_session(&SessionSnapshot {
-                    started_at: now_rfc3339(),
-                    device_id: "test".to_owned(),
-                    sample_rate_hz: 44_100,
-                    channels: 1,
-                    effects_state: "clean".to_owned(),
-                    route: "test".to_owned(),
-                    source_channel: 0,
-                    master_rate_hz: 44_100,
-                    resampler: "test".to_owned(),
-                    upstream_conversion: "unknown".to_owned(),
-                })
-                .expect("始められる");
+            let session = start_session(&mut ledger);
             let all = ledger.rows_with_takes().expect("引ける");
             for row in all.iter().take(rows) {
                 let units = ledger
@@ -648,6 +637,23 @@ mod tests {
                 .min()
                 .expect("録った素材がある")
         }
+    }
+
+    fn start_session(ledger: &mut Ledger) -> i32 {
+        ledger
+            .start_session(&SessionSnapshot {
+                started_at: now_rfc3339(),
+                device_id: "test".to_owned(),
+                sample_rate_hz: 44_100,
+                channels: 1,
+                effects_state: "clean".to_owned(),
+                route: "test".to_owned(),
+                source_channel: 0,
+                master_rate_hz: 44_100,
+                resampler: "test".to_owned(),
+                upstream_conversion: "unknown".to_owned(),
+            })
+            .expect("始められる")
     }
 
     /// 1行を録り、原音設定を自動で確定したことにする。
@@ -785,6 +791,41 @@ mod tests {
         };
         assert_eq!(release.method, port::Method::Single);
         assert_eq!(usize::try_from(release.alias_count), Ok(down.alias_count));
+    }
+
+    /// 録り終えると採用が変わりうるので、途中の音源から計画を作らない。
+    #[test]
+    fn 録っている途中は_計画を断る() {
+        let bank = Bank::full();
+        let earlier = bank.planned(&PrepareRequest::default());
+        let capture = CaptureId::generate();
+        bank.write(|ledger| {
+            let session_id = start_session(ledger);
+            let row = ledger.rows_with_takes().expect("引ける").swap_remove(0);
+            ledger.declare_capture(&NewIntent {
+                capture: &capture,
+                row_id: &row.row_id,
+                session_id,
+                rel_path: "audio/now_2.wav",
+                declared_at: &now_rfc3339(),
+            })
+        })
+        .expect("予定を書ける");
+
+        let Prepared::Blocked { reason, readiness } = bank.prepare(&PrepareRequest::default())
+        else {
+            panic!("断る")
+        };
+        assert_eq!(reason.code, "ledger.recording");
+        assert!(!readiness.may_export);
+        assert!(matches!(
+            bank.commit(&earlier.id).value,
+            Committed::Stale { .. }
+        ));
+
+        bank.write(|ledger| ledger.discard_capture(&capture, &now_rfc3339()))
+            .expect("捨てられる");
+        bank.planned(&PrepareRequest::default());
     }
 
     /// 1つの計画で2回書き出すと、本人が見ていない版の上に2件目が載る。

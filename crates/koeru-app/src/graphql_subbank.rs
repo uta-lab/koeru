@@ -2,9 +2,10 @@
 
 use koeru_runtime::ProjectLease;
 use koeru_runtime::host::{Applied, Based, HostFailure};
+use koeru_runtime::recording::SubbankSummary;
 use koeru_runtime::subbank::{
     AddRequest, AddSubbank, RemoveRequest, ReorderRequest, ReviseRequest, ReviseSubbank,
-    SubbankAnswer, SubbankHost, SubbankRemoval, SubbankSummary, ToneRangeRequest,
+    SubbankAnswer, SubbankHost, SubbankRemoval, ToneRangeRequest,
 };
 use tauri::{AppHandle, Runtime};
 

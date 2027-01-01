@@ -191,12 +191,14 @@ pub struct ProjectReadSession {
     lease: ProjectLease,
     revision: Revision,
     open_report: Arc<capture::Report>,
-    runtime: Weak<ProjectRuntime>,
+    pub(crate) runtime: Weak<ProjectRuntime>,
     recording: OnceLock<Arc<RecordingFacet>>,
     review: OnceLock<Arc<ReviewFacet>>,
     repertoire: OnceLock<Arc<RepertoireFacet>>,
     materials: OnceLock<Arc<MaterialsFacet>>,
     subbanks: OnceLock<Arc<Vec<SubbankRecord>>>,
+    /// 録る順と枠の一覧。 読む口は [`crate::recording`] が足す。
+    pub(crate) plan: crate::recording::PlanCache,
 }
 
 impl std::fmt::Debug for ProjectReadSession {
@@ -228,6 +230,7 @@ impl ProjectReadSession {
             repertoire: OnceLock::new(),
             materials: OnceLock::new(),
             subbanks: OnceLock::new(),
+            plan: crate::recording::PlanCache::default(),
         }
     }
 
@@ -253,9 +256,9 @@ impl ProjectReadSession {
     ///
     /// セッションが生きている間、`snapshot` は常に `Some`——`close` に相当する
     /// 操作を外へ公開していないので、`None` になるのは [`Drop::drop`] の中だけ。
-    fn with_snapshot<T>(
+    pub(crate) fn with_snapshot<T, E: Into<RuntimeError>>(
         &self,
-        f: impl FnOnce(&mut LedgerSnapshot) -> Result<T, koeru_core::db::LedgerError>,
+        f: impl FnOnce(&mut LedgerSnapshot) -> Result<T, E>,
     ) -> Result<T, RuntimeError> {
         let mut guard = self.snapshot.lock().map_err(|_| RuntimeError::Poisoned)?;
         #[allow(
@@ -265,7 +268,7 @@ impl ProjectReadSession {
         let snap = guard
             .as_mut()
             .expect("読み取り中のセッションは常にスナップショットを持つ");
-        Ok(f(snap)?)
+        f(snap).map_err(Into::into)
     }
 
     /// 固定した版で、[`Ledger`] を取る読みを走らせる（[`LedgerSnapshot::with_ledger`]）。
@@ -277,7 +280,7 @@ impl ProjectReadSession {
         &self,
         read: impl FnOnce(&mut Ledger) -> Result<T, E>,
     ) -> Result<T, E> {
-        self.with_snapshot(|s| Ok(s.with_ledger(read)))?
+        self.with_snapshot(|s| Ok::<_, RuntimeError>(s.with_ledger(read)))?
     }
 
     /// 開いている project のディレクトリ。 閉じたあとの読みは失効にする。

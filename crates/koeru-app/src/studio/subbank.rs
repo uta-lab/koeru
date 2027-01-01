@@ -13,10 +13,11 @@ use koeru_core::db::subbank::SubbankRefusal;
 use koeru_failure::Outcome;
 use koeru_model::id::SubbankId;
 use koeru_runtime::host::{self, Based};
+use koeru_runtime::recording;
+pub use koeru_runtime::recording::SubbankSummary;
 use koeru_runtime::subbank::{self, Hosted};
 pub use koeru_runtime::subbank::{
-    AddSubbank, ReviseSubbank, SubbankAnswer, SubbankDenied, SubbankRemoval, SubbankSummary,
-    Violation,
+    AddSubbank, ReviseSubbank, SubbankAnswer, SubbankDenied, SubbankRemoval, Violation,
 };
 
 use super::Studio;
@@ -39,8 +40,8 @@ impl Studio {
     /// プロジェクトを開いていない、台帳を読めない。
     #[tracing::instrument(skip(self))]
     pub fn subbanks(&mut self) -> Result<Vec<SubbankSummary>> {
-        let manifest = self.opened()?.dir().read_manifest()?;
-        Ok(subbank::list(&mut *self.writer()?, &manifest)?)
+        let project = self.current_preset()?;
+        Ok(recording::subbanks(&mut *self.writer()?, project)?)
     }
 
     /// 枠を足す（SDL の `addSubbank`、`REQ-TWR4K4`）。 足した枠は未収録から始まる。

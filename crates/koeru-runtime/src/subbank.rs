@@ -1,4 +1,5 @@
-//! サブバンクの枠（`DEC-SN979J`）。 一覧・足す・付け替える・並べ替える・担当音域・消す。
+//! サブバンクの枠の意図（`DEC-SN979J`）。 足す・付け替える・並べ替える・担当音域・消す。
+//! 枠の一覧は、スナップショットからも引くので [`crate::recording::subbanks`] にある。
 //!
 //! **どれも収録セッションを始め直さない**（`REQ-RJ3JMN`）。 開いている台帳の書き手だけを
 //! 使う。 枠を足しても消しても、録っている途中のセッションはそのまま続く。
@@ -12,41 +13,18 @@
 use std::path::Path;
 
 pub use koeru_core::db::subbank::SubbankRefusal;
-use koeru_core::db::subbank::{NewSubbank, PresetChange, SubbankRecord, SubbankRevision};
+use koeru_core::db::subbank::{NewSubbank, PresetChange, SubbankRevision};
 use koeru_core::db::{Ledger, LedgerError};
 use koeru_core::presamp::Rules;
 use koeru_core::preset::{MethodPreset, PresetError};
 use koeru_core::project::{Manifest, Method, ProjectDir, ProjectError};
 use koeru_failure::{Class, Failure};
 use koeru_model::id::SubbankId;
-use koeru_model::subbank::{ToneRange, ToneRangeError, VoiceColor, default_ranges};
+use koeru_model::subbank::{ToneRange, ToneRangeError, VoiceColor};
 
 use crate::host::{Applied, Based, HostFailure};
 use crate::lease::ProjectLease;
-
-/// 画面に出す枠の1つ（SDL の `Subbank`）。
-#[derive(Debug, Clone, PartialEq)]
-pub struct SubbankSummary {
-    pub id: SubbankId,
-    /// `None` は声色なし。
-    pub voice_color: Option<VoiceColor>,
-    pub method: koeru_core::alias::Method,
-    /// 作ったときの方式プリセット。 古い project の枠は持たない。
-    pub preset_id: Option<String>,
-    /// 収録音階（MIDI）。
-    pub tone: i32,
-    /// 担当音域。 直していなければ floor 割り当ての既定（`REQ-9TS7B7`）。
-    pub range: ToneRange,
-    /// 本人が直した範囲か。
-    pub range_edited: bool,
-    pub rows: usize,
-    /// 採用テイクのある行。
-    pub recorded_rows: usize,
-    /// 固定の見積もり（`DEC-7GMPAZ`）。
-    pub remaining_seconds: f64,
-    /// 確定したテイクの数。 無効にしたものも数える——消すと一緒に消えるので。
-    pub takes: usize,
-}
+use crate::recording::{SubbankSummary, subbanks};
 
 /// 入力のどこが通らなかったか（SDL の `InputViolation`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -232,35 +210,8 @@ pub fn manifest_method(p: &MethodPreset, multi_pitch: bool) -> Method {
     }
 }
 
-/// 枠を並びの順で（SDL の `RecordingFacet.subbanks`）。
-///
-/// # Errors
-///
-/// 台帳を読めない。
-pub fn list(ledger: &mut Ledger, manifest: &Manifest) -> Result<Vec<SubbankSummary>, LedgerError> {
-    let project = preset_of(manifest);
-    let records = ledger.subbanks()?;
-    let keys: Vec<(Option<&VoiceColor>, i32)> = records
-        .iter()
-        .map(|s| (s.voice_color.as_ref(), s.tone))
-        .collect();
-    let defaults = default_ranges(&keys);
-    let mut out = Vec::with_capacity(records.len());
-    for (s, default) in records.iter().zip(defaults) {
-        let set = s
-            .preset_id
-            .as_deref()
-            .and_then(koeru_core::preset::by_id)
-            .unwrap_or(project)
-            .set;
-        let left = ledger.unrecorded_rows_of(s.id, set)?;
-        out.push(summary(s, default, &left));
-    }
-    Ok(out)
-}
-
 fn all(ledger: &mut Ledger, dir: &ProjectDir) -> Result<Vec<SubbankSummary>, SubbankError> {
-    Ok(list(ledger, &dir.read_manifest()?)?)
+    Ok(subbanks(ledger, preset_of(&dir.read_manifest()?))?)
 }
 
 /// 1つの枠を、一覧と同じ形で。 足した・付け替えた直後に返す。
@@ -495,26 +446,6 @@ fn ensure_tone_dirs(ledger: &mut Ledger, dir: &ProjectDir) -> Result<(), Subbank
         }
     }
     Ok(())
-}
-
-fn summary(
-    s: &SubbankRecord,
-    default: ToneRange,
-    left: &[koeru_core::reclist::Row],
-) -> SubbankSummary {
-    SubbankSummary {
-        id: s.id,
-        voice_color: s.voice_color.clone(),
-        method: s.method,
-        preset_id: s.preset_id.clone(),
-        tone: s.tone,
-        range: s.edited_range.unwrap_or(default),
-        range_edited: s.edited_range.is_some(),
-        rows: s.rows,
-        recorded_rows: s.recorded_rows,
-        remaining_seconds: koeru_core::pace::fixed_seconds(s.method, left, 1),
-        takes: s.takes,
-    }
 }
 
 fn delete_take_file(path: &Path) {

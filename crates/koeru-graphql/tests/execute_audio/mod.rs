@@ -21,7 +21,7 @@ use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
-use super::{NoSubbanks, Opener, Slot, distribution};
+use super::{NoSubbanks, Opener, Slot, distribution, recording};
 
 const ENVIRONMENT: &str = "
 query Environment {
@@ -373,11 +373,12 @@ impl Fixture {
                 projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
                 lifecycle: Arc::new(Opener {
                     library: root.join("library"),
-                    slot,
+                    slot: Arc::clone(&slot),
                     refuse: Arc::default(),
                 }),
                 audio: Arc::clone(&host) as Arc<dyn AudioHost>,
                 subbanks: Arc::new(NoSubbanks),
+                recording: Arc::new(recording::Fake::new(slot)),
                 exports: Arc::new(distribution::Scripted::default()),
                 receipts: Receipts::default(),
             },

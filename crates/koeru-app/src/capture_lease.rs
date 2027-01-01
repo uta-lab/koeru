@@ -11,7 +11,7 @@
 //! `Studio::xrun_baseline`（`usize` 1つ）を置き換える。
 
 use koeru_audio::backend::current as mac;
-use koeru_audio::stats::{CaptureStats, GapKind};
+use koeru_audio::stats::{CaptureStats, GapKind, Gaps};
 use koeru_runtime::audio::InputLeaseId;
 
 use crate::pump::{Pump, native_frames_to_master};
@@ -68,9 +68,49 @@ impl<A, B> Drop for DropFirst<A, B> {
 /// ストリームはここごと落ちるが、見張りは戻るのを待って生き続ける（`Studio::watch`）。
 #[derive(Debug)]
 pub struct CaptureLease {
-    resources: DropFirst<Pump, mac::Capture>,
+    resources: DropFirst<Pump, Source>,
     /// 開き直すと別の値になる。 consumer が持つ貸与と突き合わせる。
     id: InputLeaseId,
+}
+
+/// リングへ書く側。
+#[derive(Debug)]
+enum Source {
+    Device(mac::Capture),
+    /// 実機の代わりに、数えたものだけを持つ。 音は試験がリングへ流す。
+    #[cfg(any(test, feature = "test-hooks"))]
+    Counted(CountedSource),
+}
+
+/// 試験が進める、コールバックの数えたものの写し。 マスターと同じレートで流れるものとする。
+#[cfg(any(test, feature = "test-hooks"))]
+#[derive(Debug, Clone, Default)]
+pub struct CountedSource(std::sync::Arc<std::sync::Mutex<(CaptureStats, Gaps)>>);
+
+#[cfg(any(test, feature = "test-hooks"))]
+impl CountedSource {
+    fn read(&self) -> (CaptureStats, Gaps) {
+        self.0.lock().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    /// いまの位置で取りこぼしを1回起こす。
+    pub fn drop_out(&self) {
+        if let Ok(mut g) = self.0.lock() {
+            g.0.dropped += 1;
+            let position = g.0.frames;
+            g.1.entries.push(koeru_audio::stats::Gap {
+                kind: GapKind::Dropped,
+                position,
+            });
+        }
+    }
+
+    /// `frames` ぶん届いたことにする。
+    pub fn advance(&self, frames: u64) {
+        if let Ok(mut g) = self.0.lock() {
+            g.0.frames += frames;
+        }
+    }
 }
 
 impl CaptureLease {
@@ -80,7 +120,16 @@ impl CaptureLease {
     /// `mac::open` と `Pump::start` を済ませてから渡す。
     pub fn new(capture: mac::Capture, pump: Pump) -> Self {
         Self {
-            resources: DropFirst::new(pump, capture),
+            resources: DropFirst::new(pump, Source::Device(capture)),
+            id: InputLeaseId::generate(),
+        }
+    }
+
+    /// 実機なしで、本物の排出スレッドを回す。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(crate) fn counted(source: CountedSource, pump: Pump) -> Self {
+        Self {
+            resources: DropFirst::new(pump, Source::Counted(source)),
             id: InputLeaseId::generate(),
         }
     }
@@ -90,14 +139,43 @@ impl CaptureLease {
         self.id
     }
 
+    /// 開いた実機。 試験の入力には無い。
     #[must_use]
-    pub fn capture(&self) -> &mac::Capture {
-        self.resources.second()
+    pub fn capture(&self) -> Option<&mac::Capture> {
+        match self.resources.second() {
+            Source::Device(capture) => Some(capture),
+            #[cfg(any(test, feature = "test-hooks"))]
+            Source::Counted(_) => None,
+        }
     }
 
     #[must_use]
     pub fn pump(&self) -> &Pump {
         self.resources.first()
+    }
+
+    fn stats(&self) -> CaptureStats {
+        match self.resources.second() {
+            Source::Device(capture) => capture.stats(),
+            #[cfg(any(test, feature = "test-hooks"))]
+            Source::Counted(source) => source.read().0,
+        }
+    }
+
+    fn gaps(&self) -> Gaps {
+        match self.resources.second() {
+            Source::Device(capture) => capture.gaps(),
+            #[cfg(any(test, feature = "test-hooks"))]
+            Source::Counted(source) => source.read().1,
+        }
+    }
+
+    fn device_rate_hz(&self) -> u32 {
+        match self.resources.second() {
+            Source::Device(capture) => capture.format().sample_rate_hz,
+            #[cfg(any(test, feature = "test-hooks"))]
+            Source::Counted(_) => koeru_audio::wav::MASTER_RATE_HZ,
+        }
     }
 }
 
@@ -169,9 +247,9 @@ impl TakeGuard {
     #[must_use]
     pub fn begin(lease: &CaptureLease, from: u64) -> Self {
         Self {
-            baseline: lease.capture().stats(),
+            baseline: lease.stats(),
             from,
-            device_rate_hz: lease.capture().format().sample_rate_hz,
+            device_rate_hz: lease.device_rate_hz(),
         }
     }
 
@@ -188,12 +266,12 @@ impl TakeGuard {
     /// （`Studio::arm_device` が録音中を断る）ので、通常この経路には来ない。
     #[must_use]
     pub fn finish(&self, lease: &CaptureLease) -> TakeGaps {
-        let now = lease.capture().stats();
+        let now = lease.stats();
         let Some(diff) = now.since(self.baseline) else {
             tracing::warn!("世代が変わったストリームの差分は取れない");
             return TakeGaps::default();
         };
-        let raw = lease.capture().gaps();
+        let raw = lease.gaps();
         let entries = raw
             .entries
             .iter()

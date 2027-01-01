@@ -36,6 +36,12 @@ const MAGIC: &[u8; 8] = b"FREQ0003";
 /// 無声・無音を表す F0。内部で補間している連続 F0 をここに書かない（`REQ-BZ2WHV`）。
 pub const UNVOICED: f64 = 0.0;
 
+/// 有声のところの F0。 無声・無音と、数でない値は `None`。 0 Hz を音高として読ませない。
+#[must_use]
+pub fn voiced(f0: f64) -> Option<f64> {
+    (f0.is_finite() && f0 > UNVOICED).then_some(f0)
+}
+
 /// 周波数表を作るときの失敗。 ファイルへ書く失敗は `koeru_core::frq::FrqWriteError`。
 #[derive(Debug, thiserror::Error)]
 pub enum FrqError {

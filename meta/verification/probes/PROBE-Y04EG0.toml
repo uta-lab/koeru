@@ -25,5 +25,5 @@ runner = 'cargo'
 package = 'koeru-conformance'
 target = 'project_lifecycle'
 platforms = ['macos', 'linux', 'windows']
-# 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだずれていることの1件。
-min_cases = 22
+# 生成した 21 件（場面 20 と 1本の道）。
+min_cases = 21

@@ -32,6 +32,7 @@ mod operations;
 mod privacy;
 mod problem;
 mod project;
+mod recording;
 mod repertoire;
 mod scalars;
 mod shared;
@@ -55,6 +56,7 @@ struct Query(
     library::LibraryQuery,
     privacy::PrivacyQuery,
     audio::AudioQuery,
+    recording::RecordingQuery,
 );
 
 /// 意図の root。
@@ -65,6 +67,7 @@ struct Mutation(
     privacy::PrivacyMutation,
     audio::AudioMutation,
     subbank::SubbankMutation,
+    recording::RecordingMutation,
     distribution::DistributionMutation,
 );
 

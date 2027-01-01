@@ -1,0 +1,327 @@
+//! 収録の面の計算。 録る順、枠の一覧、残り。
+//!
+//! 台帳は [`RecordingRead`] 越しに読むので、書き手からもスナップショットからも同じ答えになる。
+//!
+//! # 録る順の自動の移行は、書き手の側だけが書く
+//!
+//! 曲バンクが空か全曲が完全になったら被覆効率へ移る（`REQ-H7KYYF` の (a)）。 移ったことは
+//! 台帳に残す——残さないと、曲を足したときに元の順へ戻る。 読み（[`order`]）は移ったあとの順を
+//! 返すが書かない。 書くのは [`settle_mode`] で、テイクを確定したあとのように、条件が
+//! 変わりうる書き込みのあとに呼ぶ。
+
+mod host;
+mod read;
+mod space;
+mod take;
+mod window;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, OnceLock};
+
+use koeru_core::db::subbank::SubbankRecord;
+use koeru_core::db::{Ledger, LedgerError, RecordingRead};
+use koeru_core::order::{self as presentation, Mode};
+use koeru_core::pace;
+use koeru_core::presamp::Rules;
+use koeru_core::preset::{self, MethodPreset};
+use koeru_core::reclist::Row;
+use koeru_model::id::SubbankId;
+use koeru_model::subbank::{ToneRange, VoiceColor, default_ranges};
+
+use crate::error::RuntimeError;
+use crate::voice::song_status_of;
+
+pub use host::{
+    AdoptRequest, FinishAnswer, RecordingHost, StartRequest, choose_order, rename_take,
+    unknown_capture, unknown_take,
+};
+/// 読みと意図が運ぶ台帳の値。
+pub use koeru_core::db::{CaptureId, CaptureIntent, RowState, RowTakes, Take};
+pub use read::{Pitch, RowTarget, duration_ms};
+pub use space::{SpaceEstimate, required_bytes};
+pub use take::{ActiveCapture, Finished, TakeError, TakePort, Written};
+pub use window::{MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, WindowError};
+
+/// [`ProjectRuntime`](crate::ProjectRuntime) が持つ、貸与と同じ寿命の写し。 台帳には無い。
+#[derive(Debug, Default)]
+pub(crate) struct Held {
+    waveforms: window::Waveforms,
+}
+
+type Result<T> = std::result::Result<T, RuntimeError>;
+
+/// 録る順と残りの計算が要る、プロジェクトの作り方。
+#[derive(Debug, Clone)]
+pub struct Setup {
+    pub preset: MethodPreset,
+    pub rules: Rules,
+}
+
+/// 枠が作られたときのプリセット。 持たない枠は `None`。
+fn preset_id_of(s: &SubbankRecord) -> Option<MethodPreset> {
+    s.preset_id.as_deref().and_then(preset::by_id)
+}
+
+/// いまの録る順と、その並び（`REQ-H7KYYF`）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Order {
+    pub mode: Mode,
+    /// まだ録っていない行を、録る順に。 枠を跨いだ1本で、行の属する枠を添える。
+    rows: Vec<(SubbankId, String)>,
+}
+
+impl Order {
+    /// 枠を指すと、その枠の行だけ（`DEC-SN979J`）。
+    ///
+    /// 枠で絞るのは、並べたあと。 枠ごとに並べ直すと、曲バンク優先の点が枠をまたいで
+    /// 比べられなくなる。
+    pub fn rows(&self, subbank: Option<SubbankId>) -> impl Iterator<Item = &str> {
+        self.rows
+            .iter()
+            .filter(move |(cell, _)| subbank.is_none_or(|id| *cell == id))
+            .map(|(_, id)| id.as_str())
+    }
+}
+
+/// 自動の移行を済ませた録る順のモード。 `(台帳の値, いま使う値)`。
+fn settled_mode<L: RecordingRead>(ledger: &mut L, setup: &Setup) -> Result<(Mode, Mode)> {
+    let (stored, pinned) = ledger.recording_order()?;
+    let status = song_status_of(ledger, &setup.rules, setup.preset)?;
+    let empty = status.is_empty();
+    // 「完全」は必要単位がすべて収録済みのこと（`REQ-H7KYYF` の (a)）。
+    //
+    // **歌えるかで見ていた。** 歌えるかは音域も含むので、収録音高から遠い曲が
+    // 1つでもバンクにあると決して満たされず、自動の切り替えが起きなかった
+    // ——その曲の音域は、どの行を録っても変わらない。
+    let complete = !empty && status.iter().all(|s| s.missing_units == 0);
+    let mode = if pinned || !presentation::auto_switches(empty, complete) {
+        stored
+    } else {
+        Mode::CoverageEfficiency
+    };
+    Ok((stored, mode))
+}
+
+/// 自動の移行が起きていれば、台帳に書く（`REQ-H7KYYF` の (a)）。
+///
+/// # Errors
+///
+/// 台帳を読み書きできない、録音リストを作れない。
+pub fn settle_mode(ledger: &mut Ledger, setup: &Setup) -> Result<Mode> {
+    let (stored, mode) = settled_mode(ledger, setup)?;
+    if mode != stored {
+        // 自動の移行では `pinned` を立てない。 立てると本人が選んだことになる。
+        ledger.set_recording_order(mode, false)?;
+    }
+    Ok(mode)
+}
+
+/// 自動の移行を台帳に書いてから並べる。
+///
+/// # Errors
+///
+/// 台帳を読み書きできない、録音リストを作れない。
+pub fn settle_order(ledger: &mut Ledger, setup: &Setup) -> Result<Order> {
+    let mode = settle_mode(ledger, setup)?;
+    present(ledger, setup, mode)
+}
+
+/// いまの録る順（`REQ-H7KYYF`）。 台帳は書き換えない。
+///
+/// # Errors
+///
+/// 台帳を読めない、録音リストを作れない。
+pub fn order<L: RecordingRead>(ledger: &mut L, setup: &Setup) -> Result<Order> {
+    let (_, mode) = settled_mode(ledger, setup)?;
+    present(ledger, setup, mode)
+}
+
+/// 並べる。 決めるのは「次に何を録るか」の並びだけで、録音リストの正準順も
+/// 行集合も動かない。
+fn present<L: RecordingRead>(ledger: &mut L, setup: &Setup, mode: Mode) -> Result<Order> {
+    let Setup { preset, rules } = setup;
+
+    let recorded: BTreeSet<String> = ledger
+        .rows_with_takes()?
+        .into_iter()
+        .filter(|r| r.adopted.is_some())
+        .map(|r| r.row_id)
+        .collect();
+    let cells = ledger.cells()?;
+    // 曲が要る綴りは、そのノートを受け持つ枠ごとに（`REQ-VQ3NW7`, `DEC-SN979J`, `DEC-9VVVG0`）。
+    let mut song_required: BTreeMap<SubbankId, BTreeSet<String>> = BTreeMap::new();
+    for (_, song) in ledger.songs_in_bank()? {
+        for (c, a) in song.required_by_cell(rules, preset.set, &cells, cells.default_color()) {
+            song_required.entry(c).or_default().insert(a);
+        }
+    }
+    // 並べるのは台帳の行（`REQ-H7KYYF`, `DEC-V4M7BS`）。
+    //
+    // **プリセットから生成し直したリストを並べていた。** 詰め直した行も、
+    // 録った綴りに合わせて組み直した行も一度も並ばず、録り終えた綴りを
+    // もう一度読ませるフルリストの行が出続けた。
+    let listed = ledger.listed_rows(preset.set)?;
+
+    // 枠ごとに並べ、枠の並びの順に繋ぐ（`REQ-M5YW6F`, `REQ-TWR4K4`）。
+    //
+    // **音高を跨いで1本で並べていた。** 被覆を和集合で渡したので、1音高を
+    // 録り終えると全部の綴りが揃ったことになり、残りの音高ではどの行も
+    // 点が 0——モードに関係なく正準順へ戻っていた。
+    //
+    // 枠の並びは録る順の既定で、移行した音源では収録音高の昇順と同じ。 並べ直すのは、
+    // 各枠の中だけ。 点数は枠の方式で数える——方式の違う枠の綴りを混ぜない。
+    let by_cell = ledger.covered_aliases_by_cell()?;
+    let none = BTreeSet::new();
+    let mut rows = Vec::new();
+    for cell in cells.as_slice() {
+        let here: Vec<Row> = listed
+            .iter()
+            .filter(|(c, _)| *c == cell.id)
+            .map(|(_, r)| r.clone())
+            .collect();
+        rows.extend(
+            presentation::present(
+                rules,
+                mode,
+                cell.method,
+                &here,
+                &recorded,
+                by_cell.get(&cell.id).unwrap_or(&none),
+                song_required.get(&cell.id).unwrap_or(&none),
+            )
+            .into_iter()
+            .map(|id| (cell.id, id)),
+        );
+    }
+    Ok(Order { mode, rows })
+}
+
+/// 次に録る行の `(行, 読み上げる文字列)`（`REQ-H7KYYF`, `REQ-VCSD03`）。 `None` なら全部の枠から。
+///
+/// 提示順の先頭。 提示順が空なら正準順へ落ちる——提示は未収録の行だけを並べるので、
+/// 除外や再生成で空になっても、録れる行が残っていれば録れる。
+///
+/// # Errors
+///
+/// 台帳を読めない。
+pub fn next_row(
+    ledger: &mut Ledger,
+    order: &Order,
+    subbank: Option<SubbankId>,
+) -> Result<Option<(String, String)>> {
+    for id in order.rows(subbank) {
+        if let Some(text) = ledger.unrecorded_row_text(id)? {
+            return Ok(Some((id.to_owned(), text)));
+        }
+    }
+    Ok(ledger.first_unrecorded_row(subbank)?)
+}
+
+/// 画面に出す枠の1つ（SDL の `Subbank`）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubbankSummary {
+    pub id: SubbankId,
+    /// `None` は声色なし。
+    pub voice_color: Option<VoiceColor>,
+    pub method: koeru_core::alias::Method,
+    /// 作ったときの方式プリセット。 古い project の枠は持たない。
+    pub preset_id: Option<String>,
+    /// 収録音階（MIDI）。
+    pub tone: i32,
+    /// 担当音域。 直していなければ floor 割り当ての既定（`REQ-9TS7B7`）。
+    pub range: ToneRange,
+    /// 本人が直した範囲か。
+    pub range_edited: bool,
+    pub rows: usize,
+    /// 採用テイクのある行。
+    pub recorded_rows: usize,
+    /// 固定の見積もり（`DEC-7GMPAZ`）。
+    pub remaining_seconds: f64,
+    /// 確定したテイクの数。 無効にしたものも数える——消すと一緒に消えるので。
+    pub takes: usize,
+}
+
+/// 枠を並びの順で（SDL の `RecordingFacet.subbanks`）。
+///
+/// # Errors
+///
+/// 台帳を読めない。
+pub fn subbanks<L: RecordingRead>(
+    ledger: &mut L,
+    project: MethodPreset,
+) -> std::result::Result<Vec<SubbankSummary>, LedgerError> {
+    let records = ledger.subbanks()?;
+    let keys: Vec<(Option<&VoiceColor>, i32)> = records
+        .iter()
+        .map(|s| (s.voice_color.as_ref(), s.tone))
+        .collect();
+    let defaults = default_ranges(&keys);
+    let mut out = Vec::with_capacity(records.len());
+    for (s, default) in records.iter().zip(defaults) {
+        let set = preset_id_of(s).unwrap_or(project).set;
+        let left = ledger.unrecorded_rows_of(s.id, set)?;
+        out.push(SubbankSummary {
+            id: s.id,
+            voice_color: s.voice_color.clone(),
+            method: s.method,
+            preset_id: s.preset_id.clone(),
+            tone: s.tone,
+            range: s.edited_range.unwrap_or(default),
+            range_edited: s.edited_range.is_some(),
+            rows: s.rows,
+            recorded_rows: s.recorded_rows,
+            remaining_seconds: pace::fixed_seconds(s.method, &left, 1),
+            takes: s.takes,
+        });
+    }
+    Ok(out)
+}
+
+/// 残り（`REQ-859NB4`）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Remaining {
+    pub rows: usize,
+    pub seconds: f64,
+}
+
+/// 残りの行と、固定の見積もり。 実測は採らない（`DEC-7GMPAZ`）。
+///
+/// 枠ごとに、台帳にある行のうち採用の無いものを、その枠の方式で数える
+/// （`REQ-QSVF0D`, `REQ-TWR4K4`, `DEC-SN979J`）。 **作ったときの方式で数える**
+/// ——方式の違う枠が並ぶと、音源に1つの方式で全部の枠を数えた残りは、どの枠の残りでも
+/// なくなる。 台帳の行そのもので数えるので、行の ID の形（`s001@G3`、枠の番号つき）
+/// に依らず、録った行は減り、詰め直した行は数に入る。
+///
+/// # Errors
+///
+/// 台帳を読めない。
+pub fn remaining<L: RecordingRead>(ledger: &mut L, project: MethodPreset) -> Result<Remaining> {
+    let cells = ledger.cells()?;
+    let mut out = Remaining {
+        rows: 0,
+        seconds: 0.0,
+    };
+    for cell in cells.as_slice() {
+        let left = ledger.unrecorded_rows_of(cell.id, project.set)?;
+        out.seconds += pace::fixed_seconds(cell.method, &left, 1);
+        out.rows += left.len();
+    }
+    Ok(out)
+}
+
+/// 読みセッションが、最初に引かれたときに1回だけ組むもの。
+#[derive(Debug, Default)]
+pub(crate) struct PlanCache {
+    setup: OnceLock<Arc<Setup>>,
+    order: OnceLock<Arc<Order>>,
+    subbanks: OnceLock<Arc<Vec<SubbankSummary>>>,
+}
+
+/// 最初に呼ばれたときだけ組む。 組めなかったら書かず、次に呼んだときにもう一度試す。
+fn once<T>(cell: &OnceLock<Arc<T>>, build: impl FnOnce() -> Result<T>) -> Result<Arc<T>> {
+    if let Some(v) = cell.get() {
+        return Ok(Arc::clone(v));
+    }
+    let v = Arc::new(build()?);
+    Ok(Arc::clone(cell.get_or_init(|| v)))
+}

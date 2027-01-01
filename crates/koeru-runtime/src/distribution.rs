@@ -28,7 +28,8 @@ use koeru_package::profile::Profile;
 
 use crate::ProjectReadSession;
 use crate::host::HostFailure;
-use crate::subbank::{self, SubbankSummary, Violation, range_violation};
+use crate::recording::{SubbankSummary, subbanks};
+use crate::subbank::{Violation, preset_of, range_violation};
 
 pub mod export;
 pub mod intent;
@@ -422,7 +423,7 @@ pub fn list(
     manifest: &Manifest,
 ) -> Result<Vec<DistributionSummary>, LedgerError> {
     let fallback = names::default_distribution_name(&manifest.display_name);
-    let subbanks = subbank::list(ledger, manifest)?;
+    let subbanks = subbanks(ledger, preset_of(manifest))?;
     let records = ledger.distributions()?;
     let releases = ledger.releases()?;
     let mut out = Vec::with_capacity(records.len());

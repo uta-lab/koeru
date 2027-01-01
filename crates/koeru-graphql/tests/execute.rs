@@ -7,8 +7,10 @@ mod audio;
 /// 配布の面と意図。
 #[path = "execute/distribution.rs"]
 mod distribution;
+#[path = "execute_recording/mod.rs"]
+mod recording;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use koeru_core::project::{Library, Manifest, Method, ProjectError};
@@ -21,9 +23,10 @@ use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
 use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
+use koeru_runtime::recording::{RecordingHost, SubbankSummary};
 use koeru_runtime::subbank::{
     AddRequest, RemoveRequest, ReorderRequest, ReviseRequest, SubbankAnswer, SubbankHost,
-    SubbankRemoval, SubbankSummary, ToneRangeRequest,
+    SubbankRemoval, ToneRangeRequest,
 };
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
@@ -255,8 +258,61 @@ struct Fixture {
     root: PathBuf,
     slot: Arc<Slot>,
     refuse: Arc<Mutex<Option<Refusal>>>,
+    recording: Arc<recording::Fake>,
     exports: Arc<distribution::Scripted>,
     executor: Executor,
+}
+
+fn executor(
+    root: &Path,
+    slot: &Arc<Slot>,
+    refuse: &Arc<Mutex<Option<Refusal>>>,
+    recording: &Arc<recording::Fake>,
+    exports: &Arc<distribution::Scripted>,
+) -> Executor {
+    let mut operations = json!({
+        "open": OPEN,
+        "privacy": PRIVACY,
+        "choose": CHOOSE,
+        "choose_default": CHOOSE_DEFAULT,
+        "choose_input": CHOOSE_INPUT,
+        "songs": SONGS,
+        "add": ADD,
+        "twice": TWICE,
+        "watch": WATCH,
+        "library": LIBRARY,
+        "create": CREATE,
+        "rename": RENAME,
+        "rename_only": RENAME_ONLY,
+        "color": COLOR,
+        "notice": NOTICE,
+        "dismiss": DISMISS,
+    });
+    operations
+        .as_object_mut()
+        .expect("オブジェクトであること")
+        .append(&mut distribution::operations());
+    for (name, document) in recording::operations() {
+        operations[name] = json!(document);
+    }
+    Executor::new(
+        Services {
+            privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
+            library: Arc::new(LibraryStore::at(root.join("library"))),
+            projects: Arc::clone(slot) as Arc<dyn OpenProjects>,
+            audio: Arc::new(audio::Fake::default()),
+            lifecycle: Arc::new(Opener {
+                library: root.join("library"),
+                slot: Arc::clone(slot),
+                refuse: Arc::clone(refuse),
+            }),
+            subbanks: Arc::new(NoSubbanks),
+            recording: Arc::clone(recording) as Arc<dyn RecordingHost>,
+            exports: Arc::clone(exports) as Arc<dyn ExportHost>,
+            receipts: Receipts::default(),
+        },
+        Operations::from_persisted(&operations.to_string()).expect("読めること"),
+    )
 }
 
 impl Fixture {
@@ -269,53 +325,28 @@ impl Fixture {
         std::fs::create_dir_all(&root).expect("作れること");
         let slot = Arc::new(Slot::default());
         let refuse = Arc::new(Mutex::new(None));
+        let recording = Arc::new(recording::Fake::new(Arc::clone(&slot)));
         let exports = Arc::new(distribution::Scripted::default());
-        let mut operations = json!({
-            "open": OPEN,
-            "privacy": PRIVACY,
-            "choose": CHOOSE,
-            "choose_default": CHOOSE_DEFAULT,
-            "choose_input": CHOOSE_INPUT,
-            "songs": SONGS,
-            "add": ADD,
-            "twice": TWICE,
-            "watch": WATCH,
-            "library": LIBRARY,
-            "create": CREATE,
-            "rename": RENAME,
-            "rename_only": RENAME_ONLY,
-            "color": COLOR,
-            "notice": NOTICE,
-            "dismiss": DISMISS,
-        });
-        operations
-            .as_object_mut()
-            .expect("オブジェクトであること")
-            .append(&mut distribution::operations());
-        let executor = Executor::new(
-            Services {
-                privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
-                library: Arc::new(LibraryStore::at(root.join("library"))),
-                projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
-                audio: Arc::new(audio::Fake::default()),
-                lifecycle: Arc::new(Opener {
-                    library: root.join("library"),
-                    slot: Arc::clone(&slot),
-                    refuse: Arc::clone(&refuse),
-                }),
-                subbanks: Arc::new(NoSubbanks),
-                exports: Arc::clone(&exports) as Arc<dyn ExportHost>,
-                receipts: Receipts::default(),
-            },
-            Operations::from_persisted(&operations.to_string()).expect("読めること"),
-        );
+        let executor = executor(&root, &slot, &refuse, &recording, &exports);
         Self {
             root,
             slot,
             refuse,
+            recording,
             exports,
             executor,
         }
+    }
+
+    /// 台帳を開いたまま、実行の側だけを作り直す。
+    fn restart(&mut self) {
+        self.executor = executor(
+            &self.root,
+            &self.slot,
+            &self.refuse,
+            &self.recording,
+            &self.exports,
+        );
     }
 
     fn open_project(&self) -> Arc<ProjectRuntime> {

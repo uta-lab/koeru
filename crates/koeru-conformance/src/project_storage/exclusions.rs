@@ -3,9 +3,6 @@
 //! 生成した試験（`cargo test`）には除外が無い。 [`EXCLUSIONS`] は `fslc drive` の計画の場面で、
 //! 当たった場面の一覧を `excluded.txt` に記録する。 [`PROCEDURES`] は、計画の深さより長い手順と、
 //! 書きかけを残して落ちる手順。
-//!
-//! 録っている間の採用の切り替えと書き出しを断らないずれは、`project_lifecycle` の一覧にある。
-//! ここでも同じ口を通るが、計画の深さでは届かないので、二重には置かない。
 
 use fsl_testgen_rust::drive::{Case, Cause, Exclusion};
 use serde_json::Value;
@@ -77,16 +74,6 @@ pub const EXCLUSIONS: &[Exclusion] = &[
         },
     },
     Exclusion {
-        id: "UNGUARDED_ADOPT_INVALID",
-        cause: DRIFT,
-        reason: "Ledger::adopt_take は、その行のテイクかどうかしか見ない。 無効なテイクも採用する",
-        covers: |c| {
-            c.target.action == "readopt_earlier_take"
-                && count(c, "takes") < 2
-                && count(c, "invalid") > 0
-        },
-    },
-    Exclusion {
         id: "UNGUARDED_RECOVER_WHILE_RECORDING",
         cause: DRIFT,
         reason: "録っている間に孤児を採る・捨てるのを、台帳は断らない。 \
@@ -113,6 +100,27 @@ pub const PROCEDURES: &[Procedure] = &[
             ("crash_losing_part", &[]),
         ],
         last: ("abandon_stale_intent", &[("i", 0)]),
+        accepted_by: Side::Spec,
+    },
+    // 予定を書いてから書きかけを開くまでの間。 `Studio` は続けて行うので、この間に手は届かない。
+    Procedure {
+        id: "READOPT_AFTER_DECLARE",
+        cause: Cause::OutsideLayer,
+        reason: "台帳は、書きかけを開いたかを見ない。 予定を書いたところから録っていると数え、\
+                 採用の切り替えと書き出しを断る",
+        connect: |work| Box::new(ProjectStorage::new(work)),
+        setup: &[
+            ("declare_capture", &[("i", 0)]),
+            ("start_take", &[("i", 0)]),
+            ("finalize_file", &[]),
+            ("commit_take", &[]),
+            ("declare_capture", &[("i", 0)]),
+            ("start_take", &[("i", 0)]),
+            ("finalize_file", &[]),
+            ("commit_take", &[]),
+            ("declare_capture", &[("i", 1)]),
+        ],
+        last: ("readopt_earlier_take", &[("i", 0)]),
         accepted_by: Side::Spec,
     },
     Procedure {

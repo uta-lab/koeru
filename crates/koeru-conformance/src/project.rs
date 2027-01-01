@@ -73,7 +73,9 @@ fn refused(at: &'static str, e: LedgerError) -> Result<Outcome> {
         | LedgerError::UnknownCapture
         | LedgerError::CaptureAlreadyOpen
         | LedgerError::CaptureNotOpen
-        | LedgerError::CaptureNotFinalized => Ok(REFUSED),
+        | LedgerError::CaptureNotFinalized
+        | LedgerError::Recording
+        | LedgerError::InvalidTake => Ok(REFUSED),
         e => Err(fault(at)(e)),
     }
 }
@@ -393,7 +395,7 @@ impl Project {
         Ok(Outcome::Accepted)
     }
 
-    /// 書き出す。 断りと数えるのは、完成していないことによるものだけ。
+    /// 書き出す。 断りと数えるのは、完成していないことと、録っていることによるものだけ。
     pub(crate) fn export(&self) -> Result<Outcome> {
         let mut ledger = self.ledger()?;
         derive_missing(&mut ledger)?;
@@ -411,8 +413,10 @@ impl Project {
             &target,
         ) {
             Ok(_) => Ok(Outcome::Accepted),
-            // 断りのうち、完成していないことによるものだけ。 検査に落ちたのは素材の置き方の誤り。
-            Err(e) if e.code == "package.incomplete_coverage" => Ok(REFUSED),
+            // 検査に落ちたのは、断りではなく素材の置き方の誤り。
+            Err(e) if matches!(e.code, "package.incomplete_coverage" | "ledger.recording") => {
+                Ok(REFUSED)
+            }
             Err(e) => Err(fault("書き出す")(e)),
         }
     }

@@ -296,6 +296,34 @@ fn load_intent(
     row.map(build).transpose().map_err(Tx::Ledger)
 }
 
+/// 録音に使っている予定があるか。
+fn is_recording(c: &mut SqliteConnection) -> diesel::QueryResult<bool> {
+    let open: i64 = capture_intents::table
+        .filter(capture_intents::state.eq(IntentState::Open.as_str()))
+        .count()
+        .get_result(c)?;
+    Ok(open > 0)
+}
+
+/// 予定を書いた順に。 `states` を渡すと、その状態のものだけ。
+pub(super) fn load_intents(
+    c: &mut SqliteConnection,
+    states: Option<&[&str]>,
+) -> Result<Vec<CaptureIntent>> {
+    let mut q = capture_intents::table
+        .order(capture_intents::id.asc())
+        .select(INTENT_COLUMNS)
+        .into_boxed();
+    if let Some(s) = states {
+        q = q.filter(capture_intents::state.eq_any(s.to_vec()));
+    }
+    q.load::<Row>(c)
+        .map_err(db("intents"))?
+        .into_iter()
+        .map(build)
+        .collect()
+}
+
 type ReceiptRow = (String, String, i32, String);
 
 fn build_receipt((operation, capture, take_id, committed_at): ReceiptRow) -> Receipt {
@@ -441,11 +469,7 @@ impl Ledger {
         let rel_path = ledger_path(n.rel_path);
         self.conn
             .transaction::<_, Tx, _>(|c| {
-                let busy: i64 = capture_intents::table
-                    .filter(capture_intents::state.eq(IntentState::Open.as_str()))
-                    .count()
-                    .get_result(c)?;
-                if busy > 0 {
+                if is_recording(c)? {
                     return Err(Tx::Ledger(LedgerError::CaptureAlreadyOpen));
                 }
                 diesel::insert_into(capture_intents::table)
@@ -550,6 +574,21 @@ impl Ledger {
         self.close_open(capture, &OPEN_STATES, IntentState::Discarded, Some(at))
     }
 
+    /// 録っている途中なら断る。
+    ///
+    /// 復旧候補を採る・捨てる口は、これを先に呼ぶ。 予定を閉じる手（[`Self::commit_capture`]、
+    /// [`Self::discard_capture`]）は、別の1回を録っているかを見ない。
+    ///
+    /// # Errors
+    ///
+    /// 録っている途中（[`LedgerError::Recording`]）、台帳を読めない。
+    pub fn require_idle(&mut self) -> Result<()> {
+        if is_recording(&mut self.conn).map_err(db("require_idle"))? {
+            return Err(LedgerError::Recording);
+        }
+        Ok(())
+    }
+
     /// 落ちたときに録音に使っていた予定へ印を付ける（`crate::capture`）。
     ///
     /// 付けられるのは `open` の予定だけ。 一度付けた印は、本人の操作（採る・捨てる）でしか
@@ -610,7 +649,7 @@ impl Ledger {
     ///
     /// 状態の表記が読めない（[`LedgerError::UnknownIntentState`]）。
     pub fn intents(&mut self) -> Result<Vec<CaptureIntent>> {
-        self.load_intents(None)
+        load_intents(&mut self.conn, None)
     }
 
     /// 閉じていない予定を書いた順に。
@@ -619,22 +658,7 @@ impl Ledger {
     ///
     /// 状態の表記が読めない（[`LedgerError::UnknownIntentState`]）。
     pub fn open_intents(&mut self) -> Result<Vec<CaptureIntent>> {
-        self.load_intents(Some(&OPEN_STATES))
-    }
-
-    fn load_intents(&mut self, states: Option<&[&str]>) -> Result<Vec<CaptureIntent>> {
-        let mut q = capture_intents::table
-            .order(capture_intents::id.asc())
-            .select(INTENT_COLUMNS)
-            .into_boxed();
-        if let Some(s) = states {
-            q = q.filter(capture_intents::state.eq_any(s.to_vec()));
-        }
-        q.load::<Row>(&mut self.conn)
-            .map_err(db("intents"))?
-            .into_iter()
-            .map(build)
-            .collect()
+        load_intents(&mut self.conn, Some(&OPEN_STATES))
     }
 
     /// その場所を、どれかの予定かテイクが既に持っているか。
@@ -738,6 +762,58 @@ mod tests {
             valid: true,
         })
         .expect("確定できる")
+    }
+
+    #[test]
+    fn 録っている途中は_採用を戻さない() {
+        let (mut l, rows, sid) = ledger();
+        let mut take = |path: &str| {
+            let capture = declare(&mut l, &rows[0], sid, path);
+            match commit(&mut l, &OperationId::generate(), &capture) {
+                Commit::Committed(receipt) => receipt.take_id,
+                other => panic!("確定すること: {other:?}"),
+            }
+        };
+        let earlier = take("audio/a_1.wav");
+        take("audio/a_2.wav");
+
+        let now = declare(&mut l, &rows[0], sid, "audio/a_3.wav");
+        assert!(matches!(
+            l.adopt_take(&rows[0], earlier),
+            Err(LedgerError::Recording)
+        ));
+        assert!(matches!(l.require_idle(), Err(LedgerError::Recording)));
+
+        // 録っている1回を捨てれば、どちらも通る。
+        l.discard_capture(&now, "t").expect("捨てられる");
+        l.require_idle().expect("録っていない");
+        l.adopt_take(&rows[0], earlier).expect("戻せる");
+    }
+
+    #[test]
+    fn 無効なテイクは採用しない() {
+        let (mut l, rows, sid) = ledger();
+        let capture = declare(&mut l, &rows[0], sid, "audio/a_1.wav");
+        let invalid = match l.commit_capture(&CommitRequest {
+            operation: &OperationId::generate(),
+            capture: &capture,
+            frames: 44_100,
+            recorded_at: "t",
+            valid: false,
+        }) {
+            Ok(Commit::Committed(receipt)) => receipt.take_id,
+            other => panic!("確定すること: {other:?}"),
+        };
+        assert!(matches!(
+            l.adopt_take(&rows[0], invalid),
+            Err(LedgerError::InvalidTake)
+        ));
+        assert!(matches!(
+            l.adopt_take(&rows[1], invalid),
+            Err(LedgerError::UnknownTake)
+        ));
+        let row = l.rows_with_takes().expect("読める").swap_remove(0);
+        assert_eq!(row.adopted, None);
     }
 
     #[test]

@@ -176,6 +176,8 @@ from_failure!(
     koeru_runtime::library::LibraryError,
     koeru_runtime::exporting::ExportError,
     koeru_runtime::importing::ImportError,
+    koeru_runtime::recording::TakeError,
+    koeru_runtime::recording::WindowError,
     koeru_runtime::subbank::SubbankError,
     koeru_runtime::distribution::DistributionError,
     koeru_runtime::distribution::SettingsRejection,

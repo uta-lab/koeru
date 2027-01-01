@@ -12,10 +12,9 @@ use koeru_model::id::SubbankId;
 use koeru_model::subbank::{Cell, Cells, ToneRange, VoiceColor};
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::intent::OPEN_STATES;
-use super::{Ledger, LedgerError, Result, RowOrigin, RowState, db, insert_rows};
+use super::{Ledger, LedgerError, Result, RowOrigin, RowState, db, insert_rows, recording};
 use crate::alias::Method;
-use crate::inventory::{UnitSet, units};
+use crate::inventory::UnitSet;
 use crate::reclist::Row as ReclistRow;
 use crate::schema::{
     adopted_takes, capture_intents, commit_receipts, row_aliases, row_units, rows, subbanks, takes,
@@ -257,7 +256,7 @@ fn count_of(m: &CountBySubbank, id: i32) -> usize {
 }
 
 /// 枠の並びの順で読む。
-fn load(c: &mut SqliteConnection) -> Result<Vec<SubbankRecord>> {
+pub(super) fn load(c: &mut SqliteConnection) -> Result<Vec<SubbankRecord>> {
     let stored: Vec<StoredSubbank> = subbanks::table
         .order((subbanks::ordinal.asc(), subbanks::id.asc()))
         .select((
@@ -327,6 +326,9 @@ fn takes_in(c: &mut SqliteConnection, id: SubbankId) -> QueryResult<i64> {
 }
 
 /// その枠の行が持つ、閉じていない予定から断る理由を引く。
+///
+/// 書きかけ（`.wav.part`）だけの予定は数えない。 採れる復旧候補ではなく、捨てる口も無い。
+/// **数えていたので、録音の途中で一度落ちると、その枠を二度と消せなかった**（#618）。
 fn open_capture_refusal(
     c: &mut SqliteConnection,
     id: SubbankId,
@@ -334,7 +336,7 @@ fn open_capture_refusal(
     let states: Vec<String> = capture_intents::table
         .inner_join(rows::table.on(rows::id.eq(capture_intents::row_id)))
         .filter(rows::subbank_id.eq(id.get()))
-        .filter(capture_intents::state.eq_any(OPEN_STATES))
+        .filter(capture_intents::state.eq_any(["open", "orphaned"]))
         .select(capture_intents::state)
         .load(c)?;
     Ok(if states.iter().any(|s| s == "open") {
@@ -346,7 +348,8 @@ fn open_capture_refusal(
     })
 }
 
-/// テイクを持たない枠の行を全部消す。 呼ぶ側が、テイクも閉じていない予定も無いことを確かめてある。
+/// テイクを持たない枠の行を全部消す。 呼ぶ側が、テイクが無く、録音中でも復旧待ちでもないことを
+/// 確かめてある。
 fn delete_untaken_rows_of(c: &mut SqliteConnection, id: SubbankId) -> QueryResult<()> {
     let ids: Vec<String> = rows::table
         .filter(rows::subbank_id.eq(id.get()))
@@ -464,14 +467,7 @@ impl Ledger {
     ///
     /// 台帳を読めない。
     pub fn next_row_of(&mut self, id: SubbankId) -> Result<Option<(String, String)>> {
-        rows::table
-            .filter(rows::subbank_id.eq(id.get()))
-            .filter(rows::state.eq(RowState::Unrecorded.as_str()))
-            .order(rows::ordinal.asc())
-            .select((rows::id, rows::text))
-            .first::<(String, String)>(&mut self.conn)
-            .optional()
-            .map_err(db("next_row_of"))
+        recording::first_unrecorded_row(&mut self.conn, Some(id))
     }
 
     /// その音階を持つ枠のうち、並びの先頭のもの。 無ければ `None`。
@@ -500,31 +496,7 @@ impl Ledger {
     ///
     /// 台帳を読めない。
     pub fn unrecorded_rows_of(&mut self, id: SubbankId, set: UnitSet) -> Result<Vec<ReclistRow>> {
-        let table = units(set);
-        Ok(rows::table
-            .filter(rows::subbank_id.eq(id.get()))
-            .filter(rows::state.ne(RowState::Excluded.as_str()))
-            .filter(diesel::dsl::not(diesel::dsl::exists(
-                adopted_takes::table.filter(adopted_takes::row_id.eq(rows::id)),
-            )))
-            .order(rows::ordinal.asc())
-            .select((rows::id, rows::text, rows::file_stem))
-            .load::<(String, String, String)>(&mut self.conn)
-            .map_err(db("unrecorded_rows_of"))?
-            .into_iter()
-            .map(|(id, text, file_stem)| {
-                let units = text
-                    .split_whitespace()
-                    .filter_map(|k| table.iter().find(|u| u.kana == k).cloned())
-                    .collect();
-                ReclistRow {
-                    id,
-                    text,
-                    units,
-                    file_stem,
-                }
-            })
-            .collect())
+        recording::unrecorded_rows_of(&mut self.conn, id, set)
     }
 
     /// 枠を足す（`REQ-TWR4K4`、FSL の `add_subbank`）。 足した枠は未収録から始まる。
@@ -665,7 +637,8 @@ impl Ledger {
     /// 行を録っている途中か、復旧候補が残っていれば断る——候補を消したことにすると、
     /// 本人が選んでいない候補が消える（`OBL-QS42WG`）。
     ///
-    /// WAV は消さない。 [`RemovedSubbank::files`] を呼び出し側が消す。
+    /// WAV は消さない。 [`RemovedSubbank::files`] を呼び出し側が消す。 書きかけは返さない
+    /// ——消えると本人に示していないので、ファイルは残す。
     ///
     /// # Errors
     ///
@@ -1073,5 +1046,47 @@ mod tests {
             Ok(0),
             "ほかの枠は消せる"
         );
+    }
+
+    /// 書きかけには、採る口も捨てる口も無い。 断ると、本人には消す手が無くなる。
+    #[test]
+    fn 書きかけだけが残る枠は消せて_方式も変えられる() {
+        let rules = crate::presamp::Rules::builtin(UnitSet::Core);
+        let list = generate_single(UnitSet::Core, 5).expect("生成できる");
+        let (mut l, _, ids) = ledger();
+        let sid = l.start_session(&session()).expect("始められる");
+        for (n, id) in ids.iter().take(2).enumerate() {
+            let row = rows_of(&mut l, *id)[0].0.clone();
+            let capture = CaptureId::generate();
+            l.declare_capture(&NewIntent {
+                capture: &capture,
+                row_id: &row,
+                session_id: sid,
+                rel_path: &format!("audio/a_{n}.wav"),
+                declared_at: "2026-11-01T00:00:01Z",
+            })
+            .expect("予定を書ける");
+            l.mark_leftover(&capture, Leftover::Partial, "2026-11-01T00:00:02Z")
+                .expect("印を付けられる");
+        }
+        let removed = l.remove_subbank(ids[0], 0).expect("台帳は書ける");
+        // 残っているファイルは返さない。 消えると本人に示していない。
+        assert_eq!(removed.map(|r| r.files), Ok(vec![]));
+        let revised = l
+            .revise_subbank(
+                ids[1],
+                &SubbankRevision {
+                    voice_color: None,
+                    tone: None,
+                    preset: Some(PresetChange {
+                        preset_id: "single",
+                        method: Method::Single,
+                        list: &list,
+                        rules: &rules,
+                    }),
+                },
+            )
+            .expect("台帳は書ける");
+        assert_eq!(revised, Ok(()));
     }
 }

@@ -431,7 +431,7 @@ pub struct Downgrade {
 ///
 /// # Errors
 ///
-/// 被覆が満ちていない、検証に通らない、包めない、台帳へ書けない。
+/// 録っている途中、被覆が満ちていない、検証に通らない、包めない、台帳へ書けない。
 // バージョン文字列は本人が書いた自由文。トレースへ載せない（`AGENTS.md` #3）。
 #[tracing::instrument(skip(dir, ledger, rules, manifest, released_at, dist))]
 pub fn export(
@@ -442,6 +442,7 @@ pub fn export(
     released_at: &str,
     dist: &Target,
 ) -> Result<Exported> {
+    ledger.require_idle()?;
     let package = assemble(dir, ledger, rules, manifest, dist, None)?;
     write_package(dir, ledger, released_at, dist, &package)
 }
@@ -459,7 +460,7 @@ pub fn export(
 ///
 /// # Errors
 ///
-/// 被覆が満ちていない、検証に通らない、包めない、台帳へ書けない。
+/// 録っている途中、被覆が満ちていない、検証に通らない、包めない、台帳へ書けない。
 #[tracing::instrument(skip(dir, ledger, rules, manifest, released_at, dist))]
 pub fn export_downgrade(
     dir: &ProjectDir,
@@ -470,6 +471,7 @@ pub fn export_downgrade(
     released_at: &str,
     dist: &Target,
 ) -> Result<Exported> {
+    ledger.require_idle()?;
     let package = assemble(dir, ledger, rules, manifest, dist, Some(method))?;
     write_package(dir, ledger, released_at, dist, &package)
 }

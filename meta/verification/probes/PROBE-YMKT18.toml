@@ -1,0 +1,17 @@
+schema = 'probe'
+id = 'PROBE-YMKT18'
+title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通る'
+targets = ['REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
+limitations = '''
+音はリングへ直に流し、OS のストリームは通さない。 `REQ-H70YXC` の欠落の検出は見ない。
+`REQ-SBRJ8T` のうち、落ちたあとに残った録音を次に開いたときに見つけることだけで、復旧の画面は見ない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'take_protocol'
+platforms = ['macos']
+backends = ['native']
+min_cases = 18

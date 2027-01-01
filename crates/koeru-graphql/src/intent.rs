@@ -40,15 +40,21 @@ fn receipt(
 ///
 /// [`settle`] の外で断らない。 使い回した `operationId` の衝突より先に答えてしまう。
 pub(crate) fn unread<T>(services: &Services, lease: ProjectLease, value: T) -> Applied<T> {
-    let revision = services
-        .projects
-        .current()
-        .and_then(|runtime| Some(runtime.read(&lease).ok()?.revision().to_string()));
     Applied {
         value,
-        revision: revision.unwrap_or_else(|| UNKNOWN_REVISION.to_owned()),
+        revision: revision(services, lease).unwrap_or_else(|| UNKNOWN_REVISION.to_owned()),
         committed: false,
     }
+}
+
+/// [`unread`] の、断りを失敗で返す意図のもの。
+pub(crate) fn unread_as(services: &Services, lease: ProjectLease, e: HostFailure) -> HostFailure {
+    e.at(revision(services, lease))
+}
+
+fn revision(services: &Services, lease: ProjectLease) -> Option<String> {
+    let runtime = services.projects.current()?;
+    Some(runtime.read(&lease).ok()?.revision().to_string())
 }
 
 /// 貸与が切れた失敗か。 開いていないことも、生きている貸与が無いことに当たる。

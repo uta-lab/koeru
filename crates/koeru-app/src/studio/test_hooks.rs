@@ -9,8 +9,9 @@ use koeru_core::db::{CaptureId, FinalizedTake, NewIntent, SessionSnapshot};
 use koeru_runtime::time::now_rfc3339;
 
 use super::{ActiveCapture, Studio, TakeResult};
-use crate::capture_lease::TakeGuard;
+use crate::capture_lease::{CaptureLease, CountedSource, TakeGuard};
 use crate::error::{AppError, Result};
+use crate::pump::Pump;
 use crate::take_analysis::TakeFacts;
 
 impl Studio {
@@ -231,6 +232,45 @@ impl Studio {
         Ok((capture, path))
     }
 
+    // ## テスト用（`tests/take_protocol.rs`）
+
+    /// 実機無しで、録れるところまで進める。 音は、返したリングへ試験が流す。
+    ///
+    /// 排出スレッド・ファイルの確定・台帳は本物を通す。 代わりを置くのは OS の
+    /// ストリームと、コールバックが数えたものだけ。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_open_input(
+        &mut self,
+        id: &DeviceId,
+    ) -> Result<(koeru_audio::ring::Producer, CountedSource)> {
+        self.test_session()?;
+        self.test_select_device(id)?;
+        self.session.open_stream()?;
+        self.session.effects_all_disabled()?;
+        self.session.calibrate_gain()?;
+        self.session.input_is_alive()?;
+        let (tx, rx) = koeru_audio::ring::channel(MASTER_RATE_HZ as usize);
+        let source = CountedSource::default();
+        self.lease = Some(CaptureLease::counted(
+            source.clone(),
+            Pump::start(rx, MASTER_RATE_HZ),
+        ));
+        self.estimate_space()?;
+        Ok((tx, source))
+    }
+
+    /// テスト用。 開いている入力への貸与。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_input_id(&self) -> Option<koeru_runtime::audio::InputLeaseId> {
+        self.lease.as_ref().map(CaptureLease::id)
+    }
+
+    /// テスト用。 状態機械だけを作り直し、録音中だったことを忘れさせる。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_forget_session(&mut self) {
+        self.session = Session::new();
+    }
+
     // ## テスト用（`tests/analysis_jobs.rs`）
     //
     // 実機のマイク無しで、確定のあとの派生物（解析・受理）が `JobRuntime` を通ることを確かめる。
@@ -328,8 +368,13 @@ impl Studio {
     /// 返すのは（波形の段の数、集めた F0 系列の数、探索下限が決まっているか）。
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn test_project_caches(&self) -> Result<(usize, usize, bool)> {
-        let c = &self.opened()?.caches;
-        Ok((c.mipmaps.len(), c.observed_f0.len(), c.f0_floor.is_some()))
+        let open = self.opened()?;
+        let c = &open.caches;
+        Ok((
+            open.runtime.cached_waveforms()?,
+            c.observed_f0.len(),
+            c.f0_floor.is_some(),
+        ))
     }
 
     /// テスト用。 話者音域の写しを埋める。 本番は `derive_take` が溜める。

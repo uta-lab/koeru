@@ -170,9 +170,13 @@ pub struct Started {
 #[error("入力への貸与がもう生きていない")]
 pub struct InputLeaseEnded;
 
+impl InputLeaseEnded {
+    pub const CODE: &'static str = "audio.input_lease_ended";
+}
+
 impl Failure for InputLeaseEnded {
     fn code(&self) -> &'static str {
-        "audio.input_lease_ended"
+        Self::CODE
     }
 
     fn class(&self) -> Class {

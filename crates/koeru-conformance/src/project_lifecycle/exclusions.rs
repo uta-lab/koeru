@@ -1,18 +1,13 @@
 //! 除いた場面と、その理由。 ここ以外に除外を置かない。
 //!
-//! 生成した試験（`cargo test`）には除外が無い。 除いてあるのは次の2つ。
+//! 生成した試験（`cargo test`）には除外が無い。 除いてあるのは `fslc drive` の計画の場面だけで、
+//! 当たった場面の一覧は `excluded.txt` に記録する。
 //!
-//! - [`EXCLUSIONS`]: `fslc drive` の計画の場面。 当たった場面の一覧は `excluded.txt` に記録する
-//! - [`PROCEDURES`]: 計画に出てこない手順。 計画の深さより長いものと、書きかけを残して落ちるもの
-//!
-//! どちらも、いまもずれていることを毎回確かめる。 通るようになった除外、当たる場面の無い除外、
-//! 記録から増減した除外は落ちる（`fsl_testgen_rust::drive`、`tests/project_lifecycle/main.rs`）。
+//! いまもずれていることを毎回確かめる。 通るようになった除外、当たる場面の無い除外、記録から
+//! 増減した除外は落ちる（`fsl_testgen_rust::drive`）。
 
 use fsl_testgen_rust::drive::{Case, Cause, Exclusion};
 use serde_json::Value;
-
-use super::ProjectLifecycle;
-use crate::procedure::{Procedure, Side};
 
 /// 仕様と実装のずれを直す Issue。
 const DRIFT: Cause = Cause::Drift { issue: 618 };
@@ -60,20 +55,10 @@ pub const EXCLUSIONS: &[Exclusion] = &[
         covers: |c| removable(c) && !idle(c) && !records_target(c),
     },
     Exclusion {
-        id: "UNGUARDED_ADOPT_INVALID",
-        cause: DRIFT,
-        reason: "Ledger::adopt_take は、その行のテイクかどうかしか見ない。 無効なテイクも採用する",
-        covers: |c| {
-            c.target.action == "readopt_earlier_take"
-                && present(c)
-                && count(c, "takes") < 2
-                && count(c, "invalid") > 0
-        },
-    },
-    Exclusion {
         id: "UNGUARDED_RECOVER_WHILE_RECORDING",
         cause: DRIFT,
-        reason: "録っている間に復旧候補を採る・捨てるのを、台帳は断らない。 \
+        reason: "録っている間に復旧候補を採る・捨てるのを、台帳は断らない。 project-storage は、\
+                 予定を書いてから書きかけを開くまでの間は受け入れるので、台帳だけでは両方に合わない。 \
                  Studio には復旧候補を採る口も捨てる口もまだ無い",
         covers: |c| {
             matches!(
@@ -82,42 +67,6 @@ pub const EXCLUSIONS: &[Exclusion] = &[
             ) && !idle(c)
                 && count(c, "recoverable") > 0
         },
-    },
-    Exclusion {
-        id: "UNGUARDED_EXPORT_WHILE_RECORDING",
-        cause: DRIFT,
-        reason: "録っている間の書き出しを、packaging::export も Studio の関門も断らない",
-        covers: |c| c.target.action == "export_zip" && !idle(c) && complete(c),
-    },
-];
-
-pub const PROCEDURES: &[Procedure] = &[
-    // 生成した試験と計画では、落ちたときに書きかけが残らない。 残すとこの1件だけがずれる。
-    Procedure {
-        id: "PART_FILE_BLOCKS_REMOVAL",
-        cause: DRIFT,
-        reason: "書きかけだけを持つ予定も RecoveryPending に数えるので、枠を消せない。 \
-                 本人が採れる復旧候補ではなく、捨てる口も無いので、消せないまま残る",
-        connect: |work| Box::new(ProjectLifecycle::new(work).leaving_part_file()),
-        setup: &[("start_take", &[("i", 0)]), ("crash_losing_take", &[])],
-        last: ("remove_subbank", &[("i", 0)]),
-        accepted_by: Side::Spec,
-    },
-    // 有効なテイクが2件ある行と、録っている行が要る。 計画の深さ（4手）では届かない。
-    Procedure {
-        id: "UNGUARDED_ADOPT_WHILE_RECORDING",
-        cause: DRIFT,
-        reason: "録っている間の採用の切り替えを、Ledger::adopt_take も Studio::adopt_take も断らない",
-        connect: |work| Box::new(ProjectLifecycle::new(work)),
-        setup: &[
-            ("start_take", &[("i", 0)]),
-            ("finalize_valid_take", &[]),
-            ("start_take", &[("i", 0)]),
-            ("finalize_valid_take", &[]),
-            ("start_take", &[("i", 1)]),
-        ],
-        last: ("readopt_earlier_take", &[("i", 0)]),
-        accepted_by: Side::Implementation,
     },
 ];
 

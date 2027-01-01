@@ -38,12 +38,13 @@ use koeru_failure::Class;
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::distribution::{ImageRole, SettingsInput, VersionInput, prepare_image};
 use koeru_runtime::jobs::JobRuntime;
+use koeru_runtime::recording::SpaceEstimate;
 
 pub mod distribution;
 pub mod subbank;
 
 use crate::error::{AppError, Result};
-use crate::studio::{Preflight, Progress, SpaceEstimate, Studio, TakeResult};
+use crate::studio::{Preflight, Progress, Studio, TakeResult};
 
 pub mod guide_tempo;
 pub mod image_color;
@@ -553,25 +554,13 @@ impl From<koeru_core::db::Take> for TakeSummaryView {
 
 impl From<koeru_core::db::RowTakes> for RowTakesView {
     fn from(r: koeru_core::db::RowTakes) -> Self {
-        // 読み間違いリスク（`REQ-ZG1CWD`）。行のテキストから数える——
-        // 台帳は単位を集合で持っていて、語順もモーラ数も持たない。
-        let moras: Vec<&str> = r.text.split_whitespace().collect();
-        let core = koeru_core::inventory::units(koeru_core::inventory::UnitSet::Core);
-        let all = koeru_core::inventory::units(koeru_core::inventory::UnitSet::Extended);
-        let risk_hard = moras
-            .iter()
-            .filter(|k| {
-                all.iter()
-                    .any(|u| u.kana == **k && koeru_core::pace::is_palatalized(u))
-                    && !core.iter().any(|u| u.kana == **k)
-            })
-            .count();
+        let reading = koeru_core::pace::reading(&r.text);
 
         Self {
             row_id: r.row_id,
             subbank: r.subbank.to_string(),
-            moras: count(moras.len()),
-            risk_hard: count(risk_hard),
+            moras: count(reading.moras),
+            risk_hard: count(reading.hard),
             text: r.text,
             state: r.state.as_str().to_owned(),
             units: r.units,

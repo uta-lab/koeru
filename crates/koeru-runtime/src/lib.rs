@@ -62,6 +62,7 @@ pub mod lease;
 pub mod library;
 pub mod opening;
 pub mod privacy;
+pub mod recording;
 pub mod review;
 pub mod runtime;
 pub mod session;

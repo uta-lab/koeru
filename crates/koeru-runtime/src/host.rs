@@ -9,6 +9,7 @@
 //! 送り直せば実行し直す。
 
 use std::any::Any;
+use std::convert::Infallible;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use koeru_core::db::{Ledger, OperationId, Revision};
@@ -209,6 +210,42 @@ where
         }
     }
     Ok(write(ledger, run)?.map(Based::Ran))
+}
+
+/// 断りを値で返さない意図を [`write`] する。 `run` の失敗がそのまま断りになる。
+///
+/// # Errors
+///
+/// [`write`] と同じ。
+pub fn commit<T, E>(
+    ledger: &mut Ledger,
+    run: impl FnOnce(&mut Ledger) -> Result<T, E>,
+) -> Result<Applied<T>, HostFailure>
+where
+    E: Failure + Send + Sync + 'static,
+{
+    Ok(write(ledger, |l| run(l).map(accepted))?.map(|Ok(value)| value))
+}
+
+/// 断りを値で返さない意図を [`write_based`] する。
+///
+/// # Errors
+///
+/// [`write`] と同じ。
+pub fn commit_based<T, E>(
+    ledger: &mut Ledger,
+    base: Option<&str>,
+    run: impl FnOnce(&mut Ledger) -> Result<T, E>,
+) -> Result<Applied<Based<T>>, HostFailure>
+where
+    E: Failure + Send + Sync + 'static,
+{
+    Ok(write_based(ledger, base, |l| run(l).map(accepted))?
+        .map(|based| based.map(|Ok(value)| value)))
+}
+
+const fn accepted<T>(value: T) -> Result<T, Infallible> {
+    Ok(value)
 }
 
 /// 控えを通した答え。

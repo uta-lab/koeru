@@ -29,12 +29,11 @@ use koeru_audio::backend::current as mac;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{Device, DeviceId, Session};
 use koeru_core::analysis::{TakeAnalysis, TakeMetrics};
-use koeru_core::db::{Answer, CaptureId, Receipt};
+use koeru_core::db::{Answer, Receipt};
 use koeru_core::guide::GuideTempo;
 use koeru_core::leak::LeakCheck;
 use koeru_core::oto::Oto;
 use koeru_core::project::{CoverageState, HandoffState, Library, ProjectDir};
-use koeru_core::waveform;
 use koeru_failure::{Class, Failure};
 use koeru_runtime::importing;
 use koeru_runtime::jobs::{JobId, JobRuntime};
@@ -63,6 +62,7 @@ mod oto_review;
 mod playback;
 mod project;
 mod recording;
+mod recording_host;
 mod songs;
 #[cfg(any(test, feature = "test-hooks"))]
 mod test_hooks;
@@ -86,11 +86,6 @@ const PRERENDER_KEY: &str = "prerender_songs";
 ///
 /// 3回では中央値も p95 も意味が無い。
 const LATENCY_MIN_SAMPLES: usize = 10;
-
-/// 段を持ち回すテイクの数（`REQ-BV92MN`）。
-///
-/// 上限を置く。 3時間ぶんの段を全部持つとメモリが尽きる。
-const MIPMAP_CACHE: usize = 8;
 
 /// リングの容量（サンプル）。8秒ぶん。
 ///
@@ -187,6 +182,15 @@ fn already_recording() -> AppError {
         "app.already_recording",
         Class::Rejected,
         "収録中は別の声を開けない。止めてから移ってほしい",
+    )
+}
+
+/// 録っている途中のテイクは、始めたときのテンポの収録セッションに属する。
+pub(crate) fn guide_tempo_while_recording() -> AppError {
+    AppError::new(
+        "recording.guide_tempo_while_recording",
+        Class::Rejected,
+        "録っている途中はガイドのテンポを変えない。止めてから変えてほしい",
     )
 }
 
@@ -358,8 +362,6 @@ struct ProjectCaches {
     observed_f0: Vec<Vec<f64>>,
     /// 話者音域から決めた探索下限。まだ分からなければ `None`。
     f0_floor: Option<f64>,
-    /// テイクごとの波形の段（`REQ-BV92MN`）。上限を置いて持ち回す。
-    mipmaps: HashMap<i32, (Arc<waveform::Mipmap>, u32)>,
 }
 
 impl ProjectCaches {
@@ -368,19 +370,12 @@ impl ProjectCaches {
             song_cache: Arc::new(Mutex::new(PhraseCache::new())),
             observed_f0: Vec::new(),
             f0_floor: None,
-            mipmaps: HashMap::new(),
         }
     }
 }
 
-/// 録音している1回。 台帳の予定と同じ識別子を持つ（`DEC-D5XY1C`）。
-#[derive(Debug, Clone)]
-struct ActiveCapture {
-    row_id: String,
-    capture: CaptureId,
-    /// このテイクの基準（`REQ-H70YXC`）。`Studio::xrun_baseline` を置き換える（T06c）。
-    guard: TakeGuard,
-}
+/// 録音している1回。 `guard` はこのテイクの基準（`REQ-H70YXC`）。
+type ActiveCapture = koeru_runtime::recording::ActiveCapture<TakeGuard>;
 
 /// 録音を確定する要求の結果（`DEC-NWRM7M`、`DEC-F4THVT`）。
 #[derive(Debug)]
@@ -517,27 +512,6 @@ impl Failure for Unfinished {
 
     fn class(&self) -> Class {
         self.failure.class.into()
-    }
-}
-
-/// 残量の見積もり（`REQ-GF2NTS`）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SpaceEstimate {
-    /// まだ録っていない行の数。
-    pub remaining_rows: u64,
-    /// 残り全部に要るバイト数。
-    pub required_bytes: u64,
-    /// 保存先の空き。引けなければ `None`。
-    pub available_bytes: Option<u64>,
-    /// その残量で録りきれる件数（`REQ-GF2NTS`）。
-    pub rows_that_fit: u64,
-}
-
-impl SpaceEstimate {
-    /// 残り全部を録りきれるか。
-    #[must_use]
-    pub const fn is_sufficient(&self) -> bool {
-        self.rows_that_fit >= self.remaining_rows
     }
 }
 

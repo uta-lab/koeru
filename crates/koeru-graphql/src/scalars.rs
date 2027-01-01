@@ -46,6 +46,7 @@ string_scalar!(
     SongId,
     MethodPresetId,
     SubbankId,
+    CaptureId,
     DistributionId,
     ReleaseId,
     ExportPlanId,
@@ -57,11 +58,6 @@ string_scalar!(
     PlaybackId,
 );
 
-/// バイト数。 JSON の数で運ぶ。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct ByteCount(pub(crate) u64);
-scalar!(ByteCount, "ByteCount");
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct DateTime(pub(crate) String);
 // 4つ目の引数が `@specifiedBy`。 canonical の URL と違うと契約の試験が落ちる。
@@ -70,6 +66,18 @@ scalar!(
     "DateTime",
     "RFC 3339 の日時。",
     "https://www.rfc-editor.org/rfc/rfc3339"
+);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ByteCount(pub(crate) u64);
+scalar!(ByteCount, "ByteCount", "バイト数。");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SampleCount(pub(crate) u64);
+scalar!(
+    SampleCount,
+    "SampleCount",
+    "マスターのレートで数えた標本の数。"
 );
 
 /// 呼び出し側が振る、確定を伴う意図の識別子。

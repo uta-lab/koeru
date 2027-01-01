@@ -6,9 +6,10 @@ use async_graphql::{Context, InputObject, Object, Result, SimpleObject, Union};
 use koeru_failure::{Class, Outcome};
 use koeru_model::id::SubbankId as Id;
 use koeru_runtime::host::Based;
+use koeru_runtime::recording::SubbankSummary;
 use koeru_runtime::subbank::{
     AddRequest, RemoveRequest, ReorderRequest, ReviseRequest, SubbankDenied, SubbankRefusal,
-    SubbankRemoval, SubbankSummary, ToneRangeRequest, Violation, unknown_subbank,
+    SubbankRemoval, ToneRangeRequest, Violation, unknown_subbank,
 };
 
 use crate::Services;
@@ -19,7 +20,7 @@ use crate::problem::{
     SubbankConflict, Unexpected,
 };
 use crate::scalars::{MethodPresetId, OperationId, ProjectLease, Revision, SubbankId};
-use crate::shared::{RecordingMethod, Tone, int};
+use crate::shared::{RecordingMethod, Tone, int, whole_seconds};
 
 /// `InvalidRequest` の code。
 const INVALID: &str = "subbank.invalid_input";
@@ -53,9 +54,6 @@ pub(crate) struct Subbank {
 
 impl Subbank {
     pub(crate) fn of(s: &SubbankSummary) -> Self {
-        // 端数は旧い口と同じく切り捨てる。
-        let remaining_seconds = std::time::Duration::try_from_secs_f64(s.remaining_seconds)
-            .map_or(0, |d| i32::try_from(d.as_secs()).unwrap_or(i32::MAX));
         Self {
             id: SubbankId(s.id.to_string()),
             voice_color: s.voice_color.as_ref().map(|c| c.as_str().to_owned()),
@@ -70,14 +68,14 @@ impl Subbank {
             progress: SubbankProgress {
                 recorded_rows: int(s.recorded_rows),
                 rows: int(s.rows),
-                remaining_seconds,
+                remaining_seconds: whole_seconds(s.remaining_seconds),
             },
             has_takes: s.takes > 0,
         }
     }
 }
 
-fn all(subbanks: &[SubbankSummary]) -> Vec<Subbank> {
+pub(crate) fn all(subbanks: &[SubbankSummary]) -> Vec<Subbank> {
     subbanks.iter().map(Subbank::of).collect()
 }
 

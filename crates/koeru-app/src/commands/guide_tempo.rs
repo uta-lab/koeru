@@ -15,7 +15,7 @@ use koeru_failure::Class;
 use super::problem::{InputViolation, InvalidRequest, Problem};
 use super::{AppState, Finite, lock};
 use crate::error::{AppError, FailureClass, Result};
-use crate::studio::GuideTempoChange;
+use crate::studio::{GuideTempoChange, guide_tempo_while_recording};
 
 /// ガイドのテンポ（`GuideTempo`）。 範囲と刻みも渡すので、画面は数を写さない
 /// （`DEC-0XVAY6`）。
@@ -94,11 +94,7 @@ fn out_of_range() -> InvalidRequest {
 }
 
 fn while_recording() -> Problem {
-    problem(&AppError::new(
-        "recording.guide_tempo_while_recording",
-        Class::Rejected,
-        "録っている途中はガイドのテンポを変えない。止めてから変えてほしい",
-    ))
+    problem(&guide_tempo_while_recording())
 }
 
 /// 変えた結果を union へ写す。 台帳に書けなかったものは `StorageProblem` の枝へ、

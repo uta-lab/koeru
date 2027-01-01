@@ -468,30 +468,13 @@ impl Studio {
             .map(|(tone, (done, total))| (tone, done, total))
             .collect();
 
-        // 残り（`REQ-859NB4`）。固定の見積もりで出す——実測は採らない（`DEC-7GMPAZ`）。
-        //
-        // 枠ごとに、台帳にある行のうち採用の無いものを、その枠の方式で数える
-        // （`REQ-QSVF0D`, `REQ-TWR4K4`, `DEC-SN979J`）。 **作ったときの方式で数える**
-        // ——方式の違う枠が並ぶと、音源に1つの方式で全部の枠を数えた残りは、どの枠の残りでも
-        // なくなる。 台帳の行そのもので数えるので、行の ID の形（`s001@G3`、枠の番号つき）
-        // に依らず、録った行は減り、詰め直した行は数に入る。
-        let (remaining_rows, remaining_seconds) = {
-            let ledger = &mut *self.writer()?;
-            let cells = ledger.cells()?;
-            let mut rows = 0_usize;
-            let mut seconds = 0.0_f64;
-            for cell in cells.as_slice() {
-                let left = ledger.unrecorded_rows_of(cell.id, preset.set)?;
-                seconds += koeru_core::pace::fixed_seconds(cell.method, &left, 1);
-                rows += left.len();
-            }
-            (rows, seconds)
-        };
+        // 残り（`REQ-859NB4`）。
+        let remaining = koeru_runtime::recording::remaining(&mut *self.writer()?, preset)?;
 
         Ok(Progress {
             next_row,
-            remaining_seconds,
-            remaining_rows,
+            remaining_seconds: remaining.seconds,
+            remaining_rows: remaining.rows,
             covered: covered.len(),
             required: required.len(),
             coverage,

@@ -345,6 +345,16 @@ platforms = ['macos', 'linux', 'windows']
 min_cases = 11
 contracts = ['DEC-BGMMZ0', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-HY9FJS']
 
+[[suite]]
+id = 'SUITE-RUNTIME-006'
+title = '収録の手順と読みを、本物のプロジェクトと SQLite で確かめる（入力の側の1手ごとの台帳、途中で落ちたときの印、送り直し、録る順、波形の窓）'
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'recording'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 14
+contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-GDEXJ3', 'REQ-H70YXC', 'REQ-H7KYYF', 'REQ-BV92MN']
+
 # ## koeru-graphql
 
 [[suite]]
@@ -369,13 +379,13 @@ contracts = ['DEC-NWRM7M', 'DEC-TNRJ1G', 'DEC-4X2A9Q']
 
 [[suite]]
 id = 'SUITE-GQL-003'
-title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation）'
+title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation、録音の読みと意図）'
 runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 54
-contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-350GRR', 'REQ-J4D5M9']
+min_cases = 71
+contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-350GRR', 'REQ-J4D5M9', 'REQ-H7KYYF', 'REQ-XZ0PTZ']
 
 # ## koeru-app
 
@@ -603,6 +613,17 @@ backends = ['native']
 min_cases = 5
 contracts = ['DEC-NWRM7M', 'DEC-J1GMM7']
 
+[[suite]]
+id = 'SUITE-APP-022'
+title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通る'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'take_protocol'
+platforms = ['macos']
+backends = ['native']
+min_cases = 18
+contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'DEC-NWRM7M', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
+
 # ## fsl-testgen-rust、koeru-conformance
 
 [[suite]]
@@ -625,7 +646,7 @@ platforms = ['macos', 'linux', 'windows']
 min_cases = 2
 contracts = ['DEC-3Q4MW2']
 
-# 生成した 21 件（場面 20 と 1本の道）と、除いた手順がまだずれていることの1件。
+# 生成した 21 件（場面 20 と 1本の道）。
 [[suite]]
 id = 'SUITE-CONF-002'
 title = 'project-lifecycle.fsl から生成した試験が、KOERU の実装で通る'
@@ -633,7 +654,7 @@ runner = 'cargo'
 package = 'koeru-conformance'
 target = 'project_lifecycle'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 22
+min_cases = 21
 contracts = [
   'DEC-3Q4MW2',
   'OBL-MXJ8BB',

@@ -1,6 +1,6 @@
 //! `meta/specs/requirements/recording-input.fsl` と、収録セッションの状態機械。
 //!
-//! つなぎ先は `koeru_audio::Session`。 容量の見積もりだけ、必要量を `koeru_app_lib::storage` に
+//! つなぎ先は `koeru_audio::Session`。 容量の見積もりだけ、必要量を `koeru_runtime::recording` に
 //! 数えさせて渡す。 `Studio` は通さない（`DEC-3Q4MW2`）。
 //!
 //! `Session` は仕様を写した型なので、ここで見えるのは写し間違いまで。 `Studio` が遷移を正しい
@@ -39,9 +39,8 @@ use std::io::{self, BufRead, Write};
 use std::path::Path;
 
 use fsl_testgen_rust::{Adapter, AdapterError, Object, Outcome, Rejection, wire};
-use koeru_app_lib::storage;
-use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{Device, DeviceId, Effects, Gain, Liveness, Session};
+use koeru_runtime::recording::required_bytes;
 use serde_json::json;
 
 use crate::Conformance;
@@ -84,7 +83,7 @@ impl Adapter for RecordingInput {
         let s = &mut self.session;
         let device = DeviceId::new("conformance");
         // 足りる・足りないの境目の、両側。
-        let required = storage::required_bytes(ROWS, MASTER_RATE_HZ);
+        let required = required_bytes(ROWS);
         let answer = match action {
             "select_device" => s.select_device(device),
             "open_stream" => s.open_stream(),
