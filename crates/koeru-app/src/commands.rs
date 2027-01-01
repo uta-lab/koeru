@@ -143,6 +143,11 @@ impl AppState {
         self.runtime.lock().ok()?.clone()
     }
 
+    /// 背後の仕事の実行域。 `studio` のロックを取らない。
+    pub(crate) fn jobs(&self) -> Arc<JobRuntime> {
+        Arc::clone(&self.jobs)
+    }
+
     fn set_project_runtime(&self, runtime: Option<Arc<ProjectRuntime>>) {
         if let Ok(mut g) = self.runtime.lock() {
             *g = runtime;

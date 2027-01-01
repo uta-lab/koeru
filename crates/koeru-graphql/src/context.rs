@@ -8,6 +8,7 @@ use koeru_failure::Failure;
 use koeru_runtime::audio::AudioHost;
 use koeru_runtime::distribution::export::ExportHost;
 use koeru_runtime::host::Receipts;
+use koeru_runtime::jobs::JobRuntime;
 use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::recording::RecordingHost;
@@ -22,6 +23,10 @@ use uuid::Uuid;
 pub trait OpenProjects: Send + Sync + 'static {
     /// 開いていなければ `None`。
     fn current(&self) -> Option<Arc<ProjectRuntime>>;
+
+    /// 背後の仕事。 アプリの寿命で1つなので、開き直しても変わらない。
+    /// アプリの状態がまだ無ければ `None`。
+    fn jobs(&self) -> Option<Arc<JobRuntime>>;
 }
 
 /// 運び口の側が断った理由。 code と分類は、断った側が持つ。
@@ -83,6 +88,12 @@ impl Services {
             return Err(RuntimeError::LeaseExpired);
         }
         Ok(runtime)
+    }
+
+    /// 生きている貸与の、背後の仕事。 貸与が失効していれば `None`。
+    pub(crate) fn jobs(&self, lease: &str) -> Option<(Arc<JobRuntime>, ProjectLease)> {
+        let (_, lease) = self.project(lease).ok()?;
+        Some((self.projects.jobs()?, lease))
     }
 }
 

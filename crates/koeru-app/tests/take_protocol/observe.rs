@@ -128,6 +128,42 @@ fn プロジェクトを閉じると終わりが届き_次の入力は新しく�
 }
 
 #[test]
+fn 変更と待ちの数も_studio_のロックの外から流れ_閉じると終わりが届く() {
+    let d = desk("observe-project");
+    let state = d.app.state::<AppState>();
+    let watch = |operation: &str| {
+        subscribe(&d.window, operation, json!({ "lease": d.lease })).expect("始められること")
+    };
+    let data = |watching: &mut Watching, field: &str| {
+        let message = watching.next();
+        assert_eq!(message["payload"].get("errors"), None, "{message}");
+        message["payload"]["data"][field].clone()
+    };
+
+    let held = state.test_lock_studio();
+    let (mut changes, mut queue) = (watch("changes"), watch("queue"));
+    let changed =
+        |revision: String| json!({ "__typename": "ProjectChanged", "revision": revision });
+    assert_eq!(data(&mut changes, "projectEvents"), changed(d.revision()));
+    assert_eq!(
+        data(&mut queue, "jobQueue"),
+        json!({ "__typename": "JobQueueCounts", "pending": 0, "running": 0 })
+    );
+    d.ledger(|l| {
+        let review = l.review_state().expect("読めること");
+        l.put_review_state(&review).expect("書けること");
+    });
+    assert_eq!(data(&mut changes, "projectEvents"), changed(d.revision()));
+    drop(held);
+
+    state.close_project().expect("閉じられること");
+    for (watching, field) in [(&mut changes, "projectEvents"), (&mut queue, "jobQueue")] {
+        assert_eq!(data(watching, field)["__typename"], "ProjectLeaseExpired");
+        assert_eq!(watching.next(), json!({ "type": "complete" }));
+    }
+}
+
+#[test]
 fn 知らない再生は_止まったものとして終わる() {
     let d = desk("observe-playback");
     let unknown = json!({ "playback": "5f0c9a52-7b0e-4d0a-9f0e-2d6a5b1c3e4f" });

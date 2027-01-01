@@ -10,10 +10,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use koeru_core::capture;
-use koeru_core::db::{Ledger, LedgerReader};
+use koeru_core::db::{Ledger, LedgerReader, Revision};
 use koeru_core::project::ProjectDir;
+use koeru_failure::Outcome;
 
 use crate::error::RuntimeError;
+use crate::feed::{Feed, Seen, Watch};
 use crate::lease::ProjectLease;
 use crate::session::ProjectReadSession;
 use crate::time::now_rfc3339;
@@ -24,6 +26,12 @@ use crate::time::now_rfc3339;
 /// （T05 の「メモリ予算に触るものは実装着手前に数値を積み直す」対象。
 /// `meta/knowledge/questions/` へ論点を積む前段として、ここでは小さく倒してある）。
 const READER_POOL_CAP: usize = 2;
+
+/// 版の変化を何件まで持つか。 1件は数十バイト。
+///
+/// **仮の数。** テイクの確定1回で十数件進むので、数回ぶんを見込んだ。 足りなくても
+/// 欠けとして届き、読み直せば済む。
+const WATCHED_REVISIONS: usize = 256;
 
 /// project の実行時。
 ///
@@ -37,7 +45,9 @@ pub struct ProjectRuntime {
     /// 値なので、書き手が版として持たず、開いた瞬間の不変な値として持ち回す
     /// （`DEC-J1GMM7`。免れない不変の `Arc` は台帳に無いものだけに限ると決めた）。
     open_report: Arc<capture::Report>,
-    writer: Mutex<Ledger>,
+    writer: Mutex<Writer>,
+    /// 版の変化（`projectEvents`）。 貸与と同じ寿命。
+    changes: Feed<Revision>,
     readers: Mutex<Vec<LedgerReader>>,
     closed: AtomicBool,
     self_weak: Weak<ProjectRuntime>,
@@ -85,6 +95,12 @@ impl ProjectRuntime {
                 );
                 capture::Report::default()
             });
+        let mut writer = Writer {
+            ledger: writer,
+            announced: None,
+        };
+        let changes = Feed::new(WATCHED_REVISIONS);
+        writer.announce(&changes);
         let lease = ProjectLease::generate();
         tracing::info!(id = %lease, "project lease opened");
         Ok(Arc::new_cyclic(|weak| Self {
@@ -92,6 +108,7 @@ impl ProjectRuntime {
             lease,
             open_report: Arc::new(report),
             writer: Mutex::new(writer),
+            changes,
             readers: Mutex::new(Vec::new()),
             closed: AtomicBool::new(false),
             self_weak: weak.clone(),
@@ -181,7 +198,20 @@ impl ProjectRuntime {
         let guard = self.writer.lock().map_err(|_| RuntimeError::Poisoned)?;
         // 鍵を待つあいだに閉じられていたら、閉じた貸与で書かない。
         self.check_lease(lease)?;
-        Ok(WriterGuard(guard))
+        Ok(WriterGuard {
+            writer: guard,
+            changes: &self.changes,
+        })
+    }
+
+    /// 版の変化。 `after` が無ければ、最初の1件は今の版。 落とさず、貸与が閉じると閉じる。
+    ///
+    /// 書き手の鍵を取らない。 やめても、何も止まらない（`DEC-RM0QCP`）。
+    pub fn watch(&self, lease: &ProjectLease, after: Option<&str>) -> Watch<Seen<Revision>> {
+        if self.check_lease(lease).is_err() {
+            return Seen::LeaseClosed.only();
+        }
+        self.changes.follow(after, |_| false)
     }
 
     /// 一貫した読み。 1つの版に固定した [`ProjectReadSession`] を返す。
@@ -266,8 +296,38 @@ impl ProjectRuntime {
         if let Ok(mut pool) = self.readers.lock() {
             pool.clear();
         }
+        self.changes.close();
         tracing::info!(id = %lease, "project lease closed");
         Ok(())
+    }
+}
+
+/// 書き手の接続と、最後に知らせた版。
+struct Writer {
+    ledger: Ledger,
+    announced: Option<Revision>,
+}
+
+impl Writer {
+    /// 版が動いていれば知らせる。 どの行が変わったかは言わない。
+    fn announce(&mut self, changes: &Feed<Revision>) {
+        match self.ledger.revision() {
+            Ok(now) if self.announced == Some(now) => {}
+            Ok(now) => {
+                self.announced = Some(now);
+                changes.push(now);
+            }
+            Err(e) => {
+                koeru_failure::record_failure(&e, Outcome::NotCommitted, "project.changed");
+                self.lose(changes);
+            }
+        }
+    }
+
+    /// 変わったかもしれないが、版が分からない。
+    fn lose(&mut self, changes: &Feed<Revision>) {
+        self.announced = None;
+        changes.lose();
     }
 }
 
@@ -275,7 +335,25 @@ impl ProjectRuntime {
 ///
 /// スコープを抜けるまで mutex を握る。 長生きさせない
 /// （[`ProjectRuntime::writer`] のドキュメントにある締め切りの罠を参照）。
-pub struct WriterGuard<'a>(MutexGuard<'a, Ledger>);
+///
+/// 手放すときに、版が動いていれば知らせる（[`ProjectRuntime::watch`]）。 書いた側に
+/// 知らせさせると、忘れた所だけ画面が古いまま残る。
+pub struct WriterGuard<'a> {
+    writer: MutexGuard<'a, Writer>,
+    changes: &'a Feed<Revision>,
+}
+
+// 鍵を放す前に走るので、知らせる順は書いた順になる。
+impl Drop for WriterGuard<'_> {
+    fn drop(&mut self) {
+        // 巻き戻しの途中で台帳に触って、もう一度落ちない。
+        if std::thread::panicking() {
+            self.writer.lose(self.changes);
+        } else {
+            self.writer.announce(self.changes);
+        }
+    }
+}
 
 impl std::fmt::Debug for WriterGuard<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -287,12 +365,12 @@ impl std::ops::Deref for WriterGuard<'_> {
     type Target = Ledger;
 
     fn deref(&self) -> &Ledger {
-        &self.0
+        &self.writer.ledger
     }
 }
 
 impl std::ops::DerefMut for WriterGuard<'_> {
     fn deref_mut(&mut self) -> &mut Ledger {
-        &mut self.0
+        &mut self.writer.ledger
     }
 }

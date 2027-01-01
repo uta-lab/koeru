@@ -19,16 +19,18 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use koeru_failure::Outcome;
+use tokio::sync::watch;
 
-use super::config::{CLOSED_LEASES_REMEMBERED, JobConfig, LaneConfig};
+use super::config::{CLOSED_LEASES_REMEMBERED, JobConfig, LaneConfig, WATCHED_JOB_EVENTS};
 use super::error::{JobError, PublishRefused};
 use super::ids::{Attempt, CoalesceKey, JobId, Receipt};
 use super::model::{
-    BasedOn, JobCounts, JobFailure, JobKind, JobSnapshot, JobStatus, LaneStats, OverflowPolicy,
-    Priority,
+    BasedOn, JobCounts, JobFailure, JobKind, JobSnapshot, JobStatus, JobTarget, LaneStats,
+    OverflowPolicy, Priority,
 };
 use super::spec::{ProbeShared, Resolve};
 use super::trace::{Outbox, TraceEvent};
+use crate::feed::{Feed, Seen, Watch};
 use crate::lease::ProjectLease;
 use crate::time::now_rfc3339;
 
@@ -184,6 +186,9 @@ pub(crate) struct JobEntry {
     pub resolver: Arc<dyn Resolve>,
     pub cancel_requested: Option<Reason>,
     pub deadline: Option<Instant>,
+    pub target: Option<JobTarget>,
+    /// 外から見える変化。 仕事と同じ寿命で、やり直しても続く。
+    pub feed: Feed<JobSnapshot>,
 }
 
 struct QueueItem {
@@ -239,6 +244,7 @@ pub(crate) struct Submission {
     pub overflow: OverflowPolicy,
     pub deadline: Option<Duration>,
     pub retry_of: Option<JobId>,
+    pub target: Option<JobTarget>,
     pub probe: Arc<ProbeShared>,
     pub resolver: Arc<dyn Resolve>,
     pub task: Task,
@@ -268,6 +274,8 @@ pub(crate) struct State {
     /// 新しい試行に置き換えられたが、まだ計算が戻っていない試行（と、その lane）。
     /// 期限を過ぎて戻らなければ、固まったと見なす。
     orphans: HashMap<(JobId, Attempt), usize>,
+    /// 見られている貸与の、待ちと走行の数。 最新だけを持つ。 貸与を閉じると落とす。
+    queues: HashMap<ProjectLease, watch::Sender<JobCounts>>,
     /// 生きている作業スレッドと監視スレッドの数。
     pub threads_alive: usize,
     retain_max: usize,
@@ -311,6 +319,7 @@ impl State {
             finished: VecDeque::new(),
             computed: VecDeque::new(),
             orphans: HashMap::new(),
+            queues: HashMap::new(),
             threads_alive: threads,
             retain_max: config.retain_finished_max,
             retain_for: config.retain_finished_for,
@@ -348,6 +357,67 @@ impl State {
             outcome,
             failure,
         })
+    }
+
+    // ## 観測
+
+    /// 外から見える状態が変わったことを、見ている側へ渡す。 状態を変えた所が呼ぶ。
+    ///
+    /// 誰も待たない。 遅い受け手がいても、表の操作は止まらない。
+    fn announce(&self, id: JobId) {
+        let Some(e) = self.jobs.get(&id) else {
+            return;
+        };
+        e.feed.push(Self::snapshot_of(id, e));
+        if let Some(queue) = self.queues.get(&e.lease) {
+            queue.send_replace(self.counts_of(&e.lease));
+        }
+    }
+
+    /// 仕事1件の今の状態と、以後の変化。
+    pub(crate) fn watch(
+        &mut self,
+        lease: &ProjectLease,
+        id: JobId,
+        after: Option<&str>,
+    ) -> Watch<Seen<JobSnapshot>> {
+        if self.closed.contains(lease) {
+            return Seen::LeaseClosed.only();
+        }
+        self.evict(Instant::now());
+        match self.jobs.get(&id) {
+            Some(e) if e.lease == *lease => e.feed.follow(after, |job| job.status.is_terminal()),
+            _ => Seen::Gone.only(),
+        }
+    }
+
+    /// 貸与の待ちと走行の数。 閉じた貸与は `None`。
+    pub(crate) fn watch_queue(
+        &mut self,
+        lease: &ProjectLease,
+    ) -> Option<watch::Receiver<JobCounts>> {
+        if self.closed.contains(lease) {
+            return None;
+        }
+        let now = self.counts_of(lease);
+        let queue = self
+            .queues
+            .entry(*lease)
+            .or_insert_with(|| watch::Sender::new(now));
+        Some(queue.subscribe())
+    }
+
+    /// 貸与ごとの数。 計算が終わって公開を待つ仕事は、走行に数えない。
+    fn counts_of(&self, lease: &ProjectLease) -> JobCounts {
+        let mut counts = JobCounts::default();
+        for e in self.jobs.values().filter(|e| e.lease == *lease) {
+            match e.phase {
+                Phase::Queued { .. } => counts.pending += 1,
+                Phase::Running { .. } => counts.running += 1,
+                _ => {}
+            }
+        }
+        counts
     }
 
     // ## 貸与
@@ -454,6 +524,11 @@ impl State {
         if let Some(at) = deadline {
             self.deadlines.insert((at, id, attempt));
         }
+        // やり直しを見ている側は、同じ流れで新しい試行を見る。
+        let feed = self
+            .jobs
+            .remove(&id)
+            .map_or_else(|| Feed::new(WATCHED_JOB_EVENTS), |old| old.feed);
         self.jobs.insert(
             id,
             JobEntry {
@@ -478,8 +553,11 @@ impl State {
                 resolver: s.resolver,
                 cancel_requested: None,
                 deadline,
+                target: s.target,
+                feed,
             },
         );
+        self.announce(id);
         let admission = if deferred {
             "deferred"
         } else if coalesced {
@@ -602,6 +680,7 @@ impl State {
                 lane: lane_ix,
                 bytes: item.bytes,
             };
+            self.announce(item.job);
             out.trace(self.event(item.job, "none", "running", None));
             self.promote(lane_ix, out);
             return Some((item.task, ctx));
@@ -679,6 +758,7 @@ impl State {
                         self.deadlines.remove(&(at, ctx.job, ctx.attempt));
                     }
                 }
+                self.announce(ctx.job);
                 self.computed.push_back((ctx.job, ctx.attempt));
                 out.trace(self.event(ctx.job, "none", "computed", None));
                 self.evict(Instant::now());
@@ -754,6 +834,14 @@ impl State {
             Phase::Failed { failure, .. } => ("failed", Some(*failure)),
             _ => ("cancelled", None),
         };
+        // 置き換えは終わりではない。 続けて新しい試行の状態が流れる。
+        let replaced = matches!(
+            phase,
+            Phase::Cancelled {
+                reason: Reason::Superseded,
+                ..
+            }
+        );
         let attempt = entry.attempt;
         entry.phase = phase;
         let now = Instant::now();
@@ -761,6 +849,9 @@ impl State {
         entry.queue = None;
         if let Some(err) = resolve {
             out.resolve(Arc::clone(&entry.resolver), err);
+        }
+        if !replaced {
+            self.announce(id);
         }
         out.trace(self.event(id, admission, outcome, failure));
         self.finished.push_back((id, attempt));
@@ -852,14 +943,21 @@ impl State {
             .filter(|(_, e)| e.lease == *lease)
             .map(|(id, _)| *id)
             .collect();
-        ids.into_iter()
+        let cancelled = ids
+            .iter()
             .filter(|id| {
                 matches!(
-                    self.cancel_entry(*id, Reason::LeaseClosed, out),
+                    self.cancel_entry(**id, Reason::LeaseClosed, out),
                     Some(CancelEffect::Immediate | CancelEffect::Signalled)
                 )
             })
-            .count()
+            .count();
+        // 走っている計算が戻るのを待たずに、見ている側を離す。
+        for e in ids.iter().filter_map(|id| self.jobs.get(id)) {
+            e.feed.close();
+        }
+        self.queues.remove(lease);
+        cancelled
     }
 
     /// 止めはじめる。 待ちは取り消し、走っている仕事へ合図を立てる。
@@ -1210,6 +1308,7 @@ impl State {
             priority: e.priority,
             attempt: e.attempt,
             lease: e.lease,
+            target: e.target.clone(),
             status: Self::status_of(e),
         }
     }

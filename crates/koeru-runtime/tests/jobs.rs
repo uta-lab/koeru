@@ -11,12 +11,15 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use futures_util::{FutureExt as _, StreamExt as _};
 use koeru_core::project::{Library, Manifest, Method, ProjectDir};
 use koeru_failure::{Class, Failure, Outcome};
+use koeru_runtime::feed::{Seen, Watch};
 use koeru_runtime::jobs::{
-    BasedOn, CancelOutcome, CancelProbe, CoalesceKey, Completed, ComputeError, JobConfig, JobError,
-    JobFailure, JobId, JobKind, JobRuntime, JobSpec, JobStatus, JobTicket, LaneConfig,
-    OverflowPolicy, Priority, PublishError, PublishRefused, Published, Receipt,
+    BasedOn, CancelOutcome, CancelProbe, CoalesceKey, Completed, ComputeError, JobConfig,
+    JobCounts, JobError, JobFailure, JobId, JobKind, JobRuntime, JobSnapshot, JobSpec, JobStatus,
+    JobTarget, JobTicket, LaneConfig, OverflowPolicy, Priority, PublishError, PublishRefused,
+    Published, Receipt,
 };
 use koeru_runtime::{ProjectLease, ProjectRuntime, RuntimeError};
 
@@ -1653,6 +1656,177 @@ fn 終わった仕事は保持の件数と期間を過ぎれば引けない() {
     let id = t.job();
     t.wait().expect_err("失敗する");
     eventually("期間を過ぎれば引けない", || rt.job(id).is_none());
+}
+
+// ## 観測
+
+/// いま届くものを全部読む。 閉じていれば `true`。 待たない。
+fn drain<T>(watch: &mut Watch<T>) -> (Vec<T>, bool) {
+    let mut all = Vec::new();
+    loop {
+        match watch.next().now_or_never() {
+            Some(Some(seen)) => all.push(seen),
+            Some(None) => return (all, true),
+            None => return (all, false),
+        }
+    }
+}
+
+/// 届いたものを、試行の番号と状態の名前で言う。
+fn told(seen: &[Seen<JobSnapshot>]) -> Vec<String> {
+    let name = |job: &JobSnapshot| match job.status {
+        JobStatus::Queued { .. } => "待ち",
+        JobStatus::Running { progress: None, .. } => "走行",
+        JobStatus::Running { .. } => "計算済み",
+        JobStatus::Succeeded { .. } => "成功",
+        JobStatus::Failed { .. } => "失敗",
+        JobStatus::Cancelled { .. } => "取消",
+    };
+    seen.iter()
+        .map(|s| match s {
+            Seen::Event { value, .. } => format!("{}{}", value.attempt.get(), name(value)),
+            Seen::Gap { .. } => "欠け".to_owned(),
+            Seen::LeaseClosed => "貸与の終わり".to_owned(),
+            Seen::Gone => "無い".to_owned(),
+        })
+        .collect()
+}
+
+#[test]
+fn 仕事の変化は今の状態から順に届き_見るのをやめても仕事は終わる() {
+    let rt = JobRuntime::start(roomy());
+    let (blocker, first) = occupy(&rt, lease(1), Priority::PostRecording);
+    let queued = rt
+        .submit(
+            quick(lease(1), Priority::PostRecording, 1).target(JobTarget::Song("曲".to_owned())),
+        )
+        .expect("受け付けること");
+    let job = queued.job();
+    let mut watch = rt.watch_job(&lease(1), job, None);
+    for _ in 0..100 {
+        drop(rt.watch_job(&lease(1), job, None));
+    }
+    let (now, closed) = drain(&mut watch);
+    assert_eq!((told(&now), closed), (vec!["1待ち".to_owned()], false));
+    assert!(matches!(
+        &now[0],
+        Seen::Event { value, .. } if value.target == Some(JobTarget::Song("曲".to_owned()))
+    ));
+
+    blocker.release();
+    first.wait().expect("終わる");
+    commit(&rt, queued.wait().expect("終わる"), 7).expect("公開できる");
+    let (rest, closed) = drain(&mut watch);
+    assert_eq!(told(&rest), ["1走行", "1計算済み", "1成功"]);
+    assert!(closed, "終わった状態を渡したら閉じる");
+
+    // 終わったあとから見ても、終わり方が分かる。 途中からなら、続きが全部届く。
+    let (late, closed) = drain(&mut rt.watch_job(&lease(1), job, None));
+    assert_eq!((told(&late), closed), (vec!["1成功".to_owned()], true));
+    let Seen::Event { cursor, .. } = &now[0] else {
+        panic!("今の状態が先に届くこと");
+    };
+    let (resumed, closed) =
+        drain(&mut rt.watch_job(&lease(1), job, Some(cursor.to_string().as_str())));
+    assert_eq!((resumed, closed), (rest, true));
+}
+
+#[test]
+fn やり直しは同じ流れに続き_遅れた受け手には欠けが届く() {
+    let rt = JobRuntime::start(roomy());
+    let (blocker, first) = occupy(&rt, lease(1), Priority::PostRecording);
+    let mut ticket = rt
+        .submit(quick(lease(1), Priority::PostRecording, 0))
+        .expect("受け付けること");
+    let job = ticket.job();
+    let mut watch = rt.watch_job(&lease(1), job, None);
+    let mut slow = rt.watch_job(&lease(1), job, None);
+    drain(&mut slow);
+    let mut again = |n: u32| {
+        ticket = rt
+            .submit(quick(lease(1), Priority::PostRecording, n).retry_of(job))
+            .expect("受け付けること");
+    };
+    again(1);
+    // 置き換えられた試行の取消は、終わりではないので流さない。
+    assert_eq!(told(&drain(&mut watch).0), ["1待ち", "2待ち"]);
+
+    for n in 2..=40 {
+        again(n);
+    }
+    assert_eq!(told(&drain(&mut slow).0), ["欠け"]);
+    blocker.release();
+    first.wait().expect("終わる");
+    assert_eq!(ticket.wait().expect("終わる").into_value(), 40);
+    assert_eq!(told(&drain(&mut slow).0), ["41走行", "41計算済み"]);
+}
+
+#[test]
+fn 貸与を閉じると見ている側も終わり_ほかの貸与の仕事は見えない() {
+    let rt = JobRuntime::start(roomy());
+    let (blocker, running) = occupy(&rt, lease(1), Priority::PostRecording);
+    let job = running.job();
+    let mut watch = rt.watch_job(&lease(1), job, None);
+    let mut queue = rt.watch_queue(&lease(1));
+    let (other, closed) = drain(&mut rt.watch_job(&lease(2), job, None));
+    assert_eq!((told(&other), closed), (vec!["無い".to_owned()], true));
+
+    // 計算が戻るのは待たない。
+    rt.cancel_lease(&lease(1));
+    let (seen, closed) = drain(&mut watch);
+    assert_eq!(told(&seen), ["1走行", "貸与の終わり"]);
+    assert!(closed);
+    assert!(drain(&mut queue).1, "数の流れも終わる");
+    assert!(drain(&mut rt.watch_queue(&lease(1))).1);
+    let (late, _) = drain(&mut rt.watch_job(&lease(1), job, None));
+    assert_eq!(told(&late), ["貸与の終わり"]);
+    blocker.release();
+}
+
+#[test]
+fn 保持を過ぎた仕事は_無いと答える() {
+    let rt = JobRuntime::start(roomy().retention(1, Duration::from_secs(600)));
+    let submit = || {
+        let t = rt
+            .submit(quick(lease(1), Priority::PostRecording, 1))
+            .expect("受け付けること");
+        let job = t.job();
+        commit(&rt, t.wait().expect("終わる"), 1).expect("公開できる");
+        job
+    };
+    let (old, new) = (submit(), submit());
+    assert_eq!(
+        told(&drain(&mut rt.watch_job(&lease(1), old, None)).0),
+        ["無い"]
+    );
+    assert_eq!(
+        told(&drain(&mut rt.watch_job(&lease(1), new, None)).0),
+        ["1成功"]
+    );
+}
+
+#[test]
+fn 待ちと走行の数は貸与ごとに_最新だけが届く() {
+    let rt = JobRuntime::start(roomy());
+    let mut queue = rt.watch_queue(&lease(1));
+    let counts = |pending, running| vec![JobCounts { pending, running }];
+    assert_eq!(drain(&mut queue), (counts(0, 0), false));
+    let (blocker, first) = occupy(&rt, lease(1), Priority::PostRecording);
+    let tickets: Vec<_> = (0..20)
+        .map(|n| {
+            rt.submit(quick(lease(1 + n % 2), Priority::PostRecording, n))
+                .expect("受け付けること")
+        })
+        .collect();
+    // 受け手が引かないあいだの数は溜めない。
+    assert_eq!(drain(&mut queue), (counts(10, 1), false));
+    blocker.release();
+    first.wait().expect("終わる");
+    for t in tickets {
+        t.wait().expect("終わる");
+    }
+    // 公開していない結果が残っていても、0 に戻る。
+    assert_eq!(drain(&mut queue), (counts(0, 0), false));
 }
 
 // ## 型の約束
