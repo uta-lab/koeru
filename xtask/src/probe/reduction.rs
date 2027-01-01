@@ -86,7 +86,7 @@ fn compare(
                 rep.error_code(
                     "meta.probe-lost",
                     format!(
-                        "{}（{} の {}）の登録が{how}",
+                        "{}（{} の {}）の登録が無い{how}",
                         before.id, before.package, before.target
                     ),
                 );
