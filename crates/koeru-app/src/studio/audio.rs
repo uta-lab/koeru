@@ -1,8 +1,8 @@
 //! 音声の操作の結果を、契約の側へ渡すための読み出し。 操作そのものは `devices` と
 //! `playback` が持つ。
 
-use koeru_audio::Device;
 use koeru_audio::backend::current as mac;
+use koeru_audio::{Device, DeviceId};
 use koeru_core::leak::LeakCheck;
 use koeru_runtime::audio::{ChannelSource, InputLeaseId};
 
@@ -14,6 +14,13 @@ impl Studio {
     /// 開いている入力への貸与。
     pub(crate) fn input_id(&self) -> Option<InputLeaseId> {
         self.lease.as_ref().map(CaptureLease::id)
+    }
+
+    /// 開いているストリームの機器。 開いていなければ `None`。
+    ///
+    /// `device` だけで見ない。 抜けたマイクの選択は、ストリームを落としたあとも残る。
+    pub(crate) fn open_device(&self) -> Option<DeviceId> {
+        self.lease.as_ref().and(self.device.clone())
     }
 
     /// 入力を選んだままか。 無音と判定すると未選択へ戻る（[`Studio::probe_input`]）。

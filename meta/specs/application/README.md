@@ -80,12 +80,8 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 
 | コマンド | 行き先 | 種類 |
 |---|---|---|
-| `list_devices` | `Query.audio` の `inputDevices` | Query |
 | `voice_state` | `Project.voice`。 画面が読む方式と行の数は `Project.voice` に無いので、残る | Query |
 | `progress` | `Project.voice` と `RecordingFacet` の `remaining` / `byTone` / `order` | Query |
-| `chosen_device` | `RecordingFacet` の `chosenDevice` / `input` / `activeCapture` | Query |
-| `arm_device` | `Mutation.armInput` | Mutation |
-| `probe_input` | `Mutation.probeInput` | Mutation |
 | `start_take` | `Mutation.startTake`（`row` を省く） | Mutation |
 | `start_retake` | `Mutation.startTake`（`row` を指す） | Mutation |
 | `rows_with_takes` | `RecordingFacet.rows` | Query |

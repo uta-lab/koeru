@@ -13,7 +13,7 @@ import { fn } from "storybook/test";
 import * as actual from "./ipc";
 
 // 判断を持たないものは本物をそのまま使う。ここを差し替える理由が無い。
-export { errorMessage, isAppError, micModeLabel } from "./ipc";
+export { errorMessage, isAppError } from "./ipc";
 
 /**
  * `Channel` は差し替える。

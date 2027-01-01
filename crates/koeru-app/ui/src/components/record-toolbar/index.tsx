@@ -2,7 +2,7 @@ import { type CSSProperties, useId } from "react";
 
 import { Icon, type IconName } from "~/components/icon";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/select";
-import type { DeviceView, GuideTempo } from "~/lib/ipc";
+import type { GuideTempo } from "~/lib/ipc";
 import { RECORDING_ORDERS, recordingOrderLabel } from "~/lib/labels";
 
 type RecordToolbarProps = {
@@ -14,7 +14,7 @@ type RecordToolbarProps = {
   tempo: GuideTempo;
   /** テンポを変えたとき。 範囲と刻みの中の値だけが来る（`DEC-0XVAY6`）。 */
   onTempoChange: (bpm: number) => void;
-  devices: readonly DeviceView[];
+  devices: readonly { id: string; name: string }[];
   /** 選んでいるマイク。 まだ選んでいなければ `undefined`。 */
   deviceId: string | undefined;
   onDeviceChange: (deviceId: string) => void;
