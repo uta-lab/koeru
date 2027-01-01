@@ -106,6 +106,7 @@
 | [DEC-H0P98J](DEC-H0P98J.toml) | 完成 | 完成状態と手渡し状態を直交させる | accepted |
 | [DEC-H54VHF](DEC-H54VHF.toml) | 到達水準の判定時期 | M3 では評価ハーネスを持たない。到達水準の判定は M6 へ回す | accepted |
 | [DEC-HD1KK2](DEC-HD1KK2.toml) | 出力の経路 | 出力は tracing に一本化し、println! / eprintln! / dbg! を使わない | accepted |
+| [DEC-HG48ZN](DEC-HG48ZN.toml) | 固定した値と外で直した値の優先 | 固定した値を残す。 外で直した値は、固定していない値にだけ取り込む | accepted |
 | [DEC-HJJJT1](DEC-HJJJT1.toml) | クラッシュ復帰 | テイクの永続化を、ファイル確定が DB コミットに先行する順序で行う | accepted |
 | [DEC-HSA9RB](DEC-HSA9RB.toml) | 録音品質の判定 | 録音品質の判定は確認時に行い、録り直しの提案までに留める | superseded |
 | [DEC-J1C7RV](DEC-J1C7RV.toml) | 方式と収録音高の分け方 | 収録音高をプリセットから外し、本数も音高も本人に選ばせる | accepted |
@@ -175,4 +176,4 @@
 | [DEC-ZKQGJ0](DEC-ZKQGJ0.toml) | 画面の重心と視覚言語 | 中央に「育っていく声」を置く。声から決定的に形を生成し、ロゴも同じ規則から作る | accepted |
 | [DEC-ZQJND7](DEC-ZQJND7.toml) | 下位方式への移行 | 下位方式への書き出しを用意し、声質は検知せず素材の由来を提示する | superseded |
 
-165 件。
+166 件。
