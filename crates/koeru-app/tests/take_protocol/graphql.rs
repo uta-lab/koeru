@@ -443,6 +443,100 @@ fn 録音の画面が読むものは_旧いコマンドが返していたもの�
     same(Some(second));
 }
 
+/// 1音の曲を取り込み、その識別子を返す。
+fn import_note(studio: &mut Studio, lyric: &str, midi: i32) -> String {
+    let ust = format!(
+        "[#VERSION]\nUST Version1.2\n[#SETTING]\nTempo=150.00\n[#0000]\nLength=480\n\
+         Lyric={lyric}\nNoteNum={midi}\n[#TRACKEND]\n"
+    );
+    studio
+        .import_songs(ust.as_bytes(), "試験.ust", &["試験".to_owned()])
+        .expect("取り込めること")
+        .remove(0)
+        .0
+}
+
+impl Desk {
+    /// 録音の画面の読み。 `take` は音高を見るテイク。
+    fn recording(&self, take: &str) -> Value {
+        let variables = json!({ "lease": self.lease, "subbank": null, "take": take });
+        let response = support::execute(&self.window, "reads", variables).expect("応答が返ること");
+        response["data"]["r"]["recording"].clone()
+    }
+}
+
+/// 枠ごとにまとめ、枠の中は台帳へ入れた順（`REQ-TWR4K4`）。 旧いコマンドは、詰め直した
+/// 行を枠をまたいで入れた順に並べていた。
+#[test]
+fn 詰め直した行は_枠ごとに入れた順で並び_ほかは旧いコマンドと同じ() {
+    let d = desk("repack");
+    let take = d.take();
+    let old = {
+        let state = d.app.state::<AppState>();
+        let mut studio = state.test_lock_studio();
+        studio
+            .add_subbank(&AddSubbank {
+                voice_color: None,
+                preset: "single",
+                tone: 72,
+                after: None,
+            })
+            .expect("書けること")
+            .expect("足せること");
+        // 後ろの枠の行を先に入れる。
+        for (lyric, midi) in [("か", 72), ("さ", 60)] {
+            let song = import_note(&mut studio, lyric, midi);
+            let added = studio.repack_for_selection(&[(song, Vec::new())]);
+            assert!(added.expect("詰め直せること") > 0, "{lyric}");
+        }
+        reads_of(&mut studio, None, take.parse().expect("番号"))["recording"].take()
+    };
+    let new = d.recording(&take);
+
+    let subbanks: Vec<Value> = new["subbanks"]
+        .as_array()
+        .expect("並び")
+        .iter()
+        .map(|s| s["id"].clone())
+        .collect();
+    let ledger = old["rows"]["items"].as_array().expect("並び").clone();
+    let mut grouped = ledger.clone();
+    grouped.sort_by_key(|row| subbanks.iter().position(|id| *id == row["subbank"]));
+    assert_ne!(ledger, grouped, "前提: 入れた順では枠が混ざる");
+    assert_eq!(
+        rounded(new["rows"]["items"].clone()),
+        rounded(json!(grouped))
+    );
+    assert_eq!(new["order"], old["order"]);
+}
+
+/// 曲に要る音を録り終えると被覆効率へ移り、そのあと曲を足しても戻らない（`REQ-H7KYYF`）。
+/// 読みは台帳に書かないので、移ったことは確定が残す。
+#[test]
+fn 曲に要る音を録り終えたら_そのあと曲を足しても録る順は戻らない() {
+    let d = desk("order-after-take");
+    let state = d.app.state::<AppState>();
+    {
+        // 1行目は「あ い う え お」。 バンクをこの1曲だけにする。
+        let mut studio = state.test_lock_studio();
+        let short = import_note(&mut studio, "い", 60);
+        for (id, _, _) in studio.all_songs().expect("読めること") {
+            if id != short {
+                studio.set_song_in_bank(&id, false).expect("外せること");
+            }
+        }
+    }
+    let mode = |take: &str| d.recording(take)["order"]["mode"].clone();
+    assert_eq!(mode("9999"), "SONG_BANK_FIRST");
+    let take = d.take();
+    assert_eq!(mode(&take), "COVERAGE_EFFICIENCY");
+    let next = d.recording(&take)["order"]["upcoming"].clone();
+
+    import_note(&mut state.test_lock_studio(), "ん", 60);
+    assert_eq!(mode(&take), "COVERAGE_EFFICIENCY");
+    assert_eq!(d.recording(&take)["order"]["upcoming"], next);
+}
+
 #[test]
 fn 波形は旧いコマンドが返していたものと同じ() {
     let d = desk("wave");
