@@ -229,7 +229,8 @@ export const ensureInput = async (
 /** 開いている貸与。 開き直さず、開いていなければ投げる。 鳴らす操作と校正が使う。 */
 export const openedInput = async (queryClient: QueryClient, project: ProjectLease) => {
   const { input } = await queryClient.fetchQuery(inputQuery(project));
-  if (input === null) throw new Error("入力ストリームを開いていない");
+  // 呼ぶ操作は入力を開いたあとにしか出てこないので、開いていたマイクが無くなっている。
+  if (input === null) throw new Error("マイクを見失った。つながっているか確かめてほしい");
   return input.id;
 };
 

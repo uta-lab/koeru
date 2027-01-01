@@ -76,7 +76,9 @@ export const マイクが抜けた: Story = {
     rust?.閉じる();
     await press(canvasElement, "確かめる");
     await waitFor(() =>
-      expect(canvasElement.textContent).toContain("入力ストリームを開いていない"),
+      expect(canvasElement.textContent).toContain(
+        "マイクを見失った。つながっているか確かめてほしい",
+      ),
     );
     await expect(on(CheckGuideLeakDocument).sent()).toEqual([]);
   },

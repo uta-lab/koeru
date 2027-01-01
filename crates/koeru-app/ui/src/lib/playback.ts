@@ -170,7 +170,6 @@ export const stopPlayback = async (client: QueryClient) => {
     if (payload.outcome.__typename === "PlaybackStopped") return;
   }
   // 待つあいだに鳴らしたものは、止めない。
-  // 待つあいだに鳴らしたものは、止めない。
   if (held.get(client) !== target) return;
   await api.stopPreview();
 };
