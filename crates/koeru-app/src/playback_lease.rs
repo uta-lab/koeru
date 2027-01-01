@@ -93,7 +93,6 @@ impl PlaybackLog {
     /// 再生の経過。 位置は引かれたときに読むので、受け手が遅れても溜まらない。
     ///
     /// 覚えていない再生は、止まったものとして答える。
-    #[must_use]
     pub fn events(&self, id: PlaybackId) -> Watch<PlaybackSeen> {
         let found = {
             let log = self.0.lock().unwrap_or_else(PoisonError::into_inner);
