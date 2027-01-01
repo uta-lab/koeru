@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-AW57HH'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、原音設定の数値の表は、5,000 行あっても 60fps でスクロールする。
+'''
+scope = '''
+原音設定の編集画面の表。 表はまだ作っていない。
+
+5,000 行は、旧い規模（3,120 モーラ）からの逆算で、1モーラあたり 1.6 行にあたる。
+60fps という線の理由の記録は無い。
+確かめるには、表を作ったあと、5,000 行で1フレームの時間を測る。
+引っかかりが気にならないなら、線のほうを動かす。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

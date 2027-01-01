@@ -918,3 +918,30 @@ impl Studio {
         Ok(self.writer()?.otos_of(take_id)?)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ledger;
+
+    /// 台帳の id と、それを配布物へ入れる `resources` の元。
+    const SHIPPED_FROM: [(&str, &str); 1] = [(
+        "mfa-japanese-acoustic",
+        "../koeru-align/models/japanese_mfa/acoustic",
+    )];
+
+    /// ライセンス表記に出るものは、配布物へ入るものだけ（`REQ-PK0Y62`）。
+    #[test]
+    fn 台帳のモデルは配布物に入る() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).expect("設定を読める");
+        let resources = conf["bundle"]["resources"].as_object().expect("ある");
+        for model in ledger::models().expect("台帳を読める") {
+            let from = SHIPPED_FROM.iter().find(|(id, _)| *id == model.id);
+            assert!(
+                from.is_some_and(|(_, source)| resources.contains_key(*source)),
+                "{} が配布物に入らない",
+                model.id
+            );
+        }
+    }
+}

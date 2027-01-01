@@ -1,0 +1,21 @@
+schema = 'requirement'
+id = 'REQ-8RDEX4'
+title = 'スペクトログラムのディスクキャッシュに上限を置く'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-CEAQ6X',
+]
+statement = 'スペクトログラムの画像をディスクへ置くとき、1プロジェクトの使用量を、3音階で 350MB 以下、5音階で 600MB 以下にする'
+kind = 'quantitative'
+metric = 'spectrogram_cache_disk_usage'
+operator = '<='
+limit = 350
+unit = 'MB'
+scope = '3音階の代表プロジェクト。 5音階の上限は 600MB で、本文が持つ'
+workloads = ['workload:continuous-8mora-3pitch']
+established_by = ['DEC-E6HE5K']
+notes = [
+  'ディスクキャッシュを前提にするかは `Q-WJT9B0` が開いている。 前提にしないと決めたら、この要件は消す',
+  '350MB と 600MB は、1画素1バイトで計算した画像の大きさから置いた（`Q-WJT9B0`）。 実測ではない',
+  '[Risk] どちらも旧い規模（3音階 3,120 秒、5音階 5,200 秒）での計算。 今の代表の規模（1音階 1,176 モーラ）を同じ式（1モーラ1秒、毎秒 437 × 257 バイト）に入れると、3音階で約 396MB、5音階で約 660MB になり、上限に収まらない。 値は `Q-WJT9B0` で決める',
+]

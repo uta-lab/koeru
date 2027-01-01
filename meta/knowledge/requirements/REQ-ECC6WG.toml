@@ -1,0 +1,20 @@
+schema = 'requirement'
+id = 'REQ-ECC6WG'
+title = 'インストーラの大きさに上限を置く'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-RW7E51',
+]
+statement = 'ダウンロードするインストーラの大きさ（圧縮後）を、Windows x64 で 300MB 以下、macOS arm64 と Linux x64 で 250MB 以下にする'
+kind = 'quantitative'
+metric = 'installer_download_size'
+operator = '<='
+limit = 300
+unit = 'MB'
+scope = 'Windows x64。 macOS と Linux の上限は 250MB で、本文が持つ'
+established_by = ['DEC-5G2CEN']
+notes = [
+  '枠であって実測ではない。 配布物を組み立てたら実際の大きさに置き換える',
+  '差の 50MB は、Windows にだけ同梱する WebView2 固定版のぶん。 macOS は OS の WebView を使い、Linux は Flatpak の runtime に含める',
+  '[Risk] `REQ-XFZVY4` は、WebView2 固定版で約 180MB 増えるとしている。 50MB の差では収まらない見込みがある',
+]

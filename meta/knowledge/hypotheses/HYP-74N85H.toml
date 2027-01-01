@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-74N85H'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、曲全体の合成は、曲の長さの半分以内の時間で終わる。
+'''
+scope = '''
+既定の合成コアで、キャッシュが無いとき。 先頭のフレーズが鳴ったあと、残りは裏で作る。
+
+外れて曲の長さに近づくと、鳴っている途中で次のフレーズが間に合わなくなる。
+
+半分という線の理由の記録は無い。 確かめるには、1曲を頭から作って、かかった時間を曲の長さで割る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

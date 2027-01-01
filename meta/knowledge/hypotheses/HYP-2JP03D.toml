@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-2JP03D'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、ライブラリ全体のバックアップは、多音階の音源1本あたり 60 秒以内に書き出せる。
+'''
+scope = '''
+`REQ-7HGJNY` の書き出し。 非採用のテイクも含む。 書き出す関数はあるが、画面からはまだ呼んでいない。
+
+60 秒という線の理由の記録は無い。 1本の容量は、録り直しの割合を測るまで決まらない。
+確かめるには、実際に録った多音階のプロジェクトで測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []
