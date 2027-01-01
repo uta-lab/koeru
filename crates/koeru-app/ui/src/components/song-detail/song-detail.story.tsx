@@ -1,32 +1,38 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn, mocked } from "storybook/test";
+import { fn } from "storybook/test";
 
 import { SongDetail } from ".";
-import { api } from "~/lib/ipc";
-import type { SongView } from "~/lib/ipc";
+import { leaseOf } from "~/components/project-gate/open.mock";
+import { makeFragmentData } from "~/gql";
+import { SongDetail_SongFragmentDoc, SongPlanDocument, type SongPlanQuery } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { RowId, SongId } from "~/lib/graphql/scalars";
 
-const song: SongView = {
-  id: "s2",
-  title: "さくらさくら",
-  singability: "Unavailable",
-  singable: false,
-  covered: 12,
-  required: 24,
-  missing_units: 12,
-  missing_rows: 3,
-  seconds: 36,
-  total_moras: 24,
-  previewable: true,
-  transpose: 0,
-  recommended_transpose: 0,
-  rescuing_tone: null,
-  range: null,
+type Plan = NonNullable<
+  Extract<SongPlanQuery["project"], { __typename: "Project" }>["repertoire"]["song"]
+>["plan"];
+
+const row = (id: string, prompt: string, unitCount: number): Plan["rows"][number] => ({
+  id: id as RowId,
+  prompt,
+  unitCount,
+});
+
+const 段取り = (plan: Plan) => () => {
+  on(SongPlanDocument).respond(() => ({
+    project: { __typename: "Project", repertoire: { song: { plan } } },
+  }));
 };
+
+const song = makeFragmentData(
+  { id: "s2" as SongId, title: "さくらさくら" },
+  SongDetail_SongFragmentDoc,
+);
 
 const meta = {
   title: "領域/SongDetail",
   component: SongDetail,
-  args: { voiceId: "11111111-1111-4111-8111-111111111111", song, onRecordFrom: fn() },
+  args: { lease: leaseOf("v1"), song, onRecordFrom: fn() },
   decorators: [(Story) => <div className="w-96">{Story()}</div>],
 } satisfies Meta<typeof SongDetail>;
 
@@ -34,34 +40,27 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const あと三行: Story = {
-  beforeEach: () => {
-    mocked(api.songPlan).mockResolvedValue({
-      rows: [
-        { row_id: "s018", text: "ら り る れ ろ", units: 5 },
-        { row_id: "s019", text: "りゃ りゅ りょ", units: 3 },
-        { row_id: "s020", text: "わ を ん", units: 3 },
-      ],
-      covers: 11,
-      unreachable: 0,
-      seconds: 36,
-    });
-  },
+  beforeEach: 段取り({
+    rows: [
+      row("s018", "ら り る れ ろ", 5),
+      row("s019", "りゃ りゅ りょ", 3),
+      row("s020", "わ を ん", 3),
+    ],
+    covers: 11,
+    unreachable: 0,
+    estimatedSeconds: 36,
+  }),
 };
 
 export const 届かない音がある: Story = {
-  beforeEach: () => {
-    mocked(api.songPlan).mockResolvedValue({
-      rows: [{ row_id: "s018", text: "ら り る れ ろ", units: 5 }],
-      covers: 5,
-      unreachable: 2,
-      seconds: 12,
-    });
-  },
+  beforeEach: 段取り({
+    rows: [row("s018", "ら り る れ ろ", 5)],
+    covers: 5,
+    unreachable: 2,
+    estimatedSeconds: 12,
+  }),
 };
 
 export const 全部録れている: Story = {
-  beforeEach: () => {
-    mocked(api.songPlan).mockResolvedValue({ rows: [], covers: 0, unreachable: 0, seconds: 0 });
-  },
-  args: { song: { ...song, singable: true, missing_units: 0, missing_rows: 0 } },
+  beforeEach: 段取り({ rows: [], covers: 0, unreachable: 0, estimatedSeconds: 0 }),
 };

@@ -2,13 +2,22 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
-import type { SongView } from "~/lib/ipc";
-import { songPlanQuery } from "~/lib/queries";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+import type { ProjectLease } from "~/lib/graphql/scalars";
+import { songPlanQuery } from "~/lib/songs";
+
+/** この部品が読む欄。 使う側はこれを operation に並べ、中身には触らない（`DEC-582HQC`）。 */
+const SongDetailFragment = graphql(`
+  fragment SongDetail_Song on Song {
+    id
+    title
+  }
+`);
 
 type SongDetailProps = {
-  /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
-  voiceId: string;
-  song: SongView;
+  /** いま開いている音源の貸与。 録る行を引く。 */
+  lease: ProjectLease;
+  song: FragmentType<typeof SongDetailFragment>;
   /** その行から録りはじめる。曲から収録へ直接入る（`REQ-WP18MC`）。 */
   onRecordFrom: (rowId: string) => void;
 };
@@ -22,8 +31,14 @@ type SongDetailProps = {
  * **曲から、その行の収録へ直接入る**（`DEC-M2SG2E` の横移動）。
  * コレクションを経由せず、別のオブジェクトの詳細へ入る経路。
  */
-export const SongDetail = ({ voiceId, song, onRecordFrom }: SongDetailProps) => {
-  const { data: plan } = useSuspenseQuery(songPlanQuery(voiceId, song.id));
+export const SongDetail = ({ lease, song: ref, onRecordFrom }: SongDetailProps) => {
+  const song = getFragmentData(SongDetailFragment, ref);
+  const { data: plan } = useSuspenseQuery(songPlanQuery(lease, song.id));
+  /*
+   * 同じ読みの行は1つにまとめる。 行は枠ごとに別の行なので、収録音高を足した音源では
+   * 同じ読みが枠の数だけ届く。 本人が読むのは読み1つぶん。
+   */
+  const rows = [...new Map(plan.rows.map((r) => [r.prompt, r])).values()];
   const first = plan.rows[0];
 
   return (
@@ -39,25 +54,27 @@ export const SongDetail = ({ voiceId, song, onRecordFrom }: SongDetailProps) => 
             一覧の側と同じ文にすると、同じ面に同じ文が2回出る。
           */}
           <p className="text-sm text-slate-12">
-            この <span className="font-mono tabular-nums">{plan.rows.length}</span> 行（
+            この <span className="font-mono tabular-nums">{rows.length}</span> 行（
             <span className="font-mono tabular-nums">{plan.covers}</span> 音）を録ると歌えます。
           </p>
           <p className="text-xs text-slate-11">
             読むのに{" "}
             <span className="font-mono tabular-nums">
-              約 {Math.max(1, Math.round(plan.seconds / 60))}
+              約 {Math.max(1, Math.round(plan.estimatedSeconds / 60))}
             </span>{" "}
             分。
           </p>
 
           <ul className="flex flex-col gap-2">
-            {plan.rows.map((r) => (
+            {rows.map((r) => (
               <li
-                key={r.row_id}
+                key={r.id}
                 className="flex h-9 items-center justify-between gap-3 rounded-lg bg-slate-3 px-3"
               >
-                <span className="select-text text-sm text-slate-12">{r.text}</span>
-                <span className="font-mono text-xs text-slate-11 tabular-nums">{r.units} 音</span>
+                <span className="select-text text-sm text-slate-12">{r.prompt}</span>
+                <span className="font-mono text-xs text-slate-11 tabular-nums">
+                  {r.unitCount} 音
+                </span>
               </li>
             ))}
           </ul>
@@ -74,8 +91,8 @@ export const SongDetail = ({ voiceId, song, onRecordFrom }: SongDetailProps) => 
             どれを指しているのか分からなかった——印の付いた行が無い。
           */}
           {first !== undefined && (
-            <Button variant="primary" onClick={() => onRecordFrom(first.row_id)}>
-              「{first.text}」から録る
+            <Button variant="primary" onClick={() => onRecordFrom(first.id)}>
+              「{first.prompt}」から録る
             </Button>
           )}
         </>

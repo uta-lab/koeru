@@ -25,7 +25,7 @@ import { PackagePanel } from "~/components/package-panel";
 import { ReviewPanel } from "~/components/review-panel";
 import { PendingWork } from "~/components/pending-work";
 import { PresampNotice } from "~/components/presamp-notice";
-import { ProjectGate, ProjectSession } from "~/components/project-gate";
+import { ProjectGate, ProjectSession, useProjectLease } from "~/components/project-gate";
 import { ReleaseList } from "~/components/release-list";
 import { SongDetail } from "~/components/song-detail";
 import { RecordingOrder } from "~/components/recording-order";
@@ -37,6 +37,8 @@ import { ToneProgressList } from "~/components/tone-progress";
 import { VoiceHeader, type VoiceTab } from "~/components/voice-header";
 import { VoicePortrait } from "~/components/voice-portrait";
 import { VoiceSettings } from "~/components/voice-settings";
+import { graphql } from "~/gql";
+import { graphqlQuery } from "~/lib/graphql/client";
 import { api, errorMessage, type ProgressView } from "~/lib/ipc";
 import { hasInput, PROBE_MS } from "~/lib/levels";
 import {
@@ -48,10 +50,48 @@ import {
   reviewQueueQuery,
   recordingOrderQuery,
   rowsWithTakesQuery,
-  songStatusQuery,
-  voiceStateQuery,
 } from "~/lib/queries";
+import { singSong } from "~/lib/songs";
 import { useRecorder } from "~/lib/use-recorder";
+
+const VoiceScreenDocument = graphql(`
+  query VoiceScreen($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        displayName
+        method
+        voice {
+          required
+          ...VoicePortrait_VoiceSummary
+        }
+        recording {
+          subbanks {
+            progress {
+              rows
+            }
+          }
+        }
+        repertoire {
+          bank {
+            id
+            title
+            singable
+            coverage {
+              missingUnits
+            }
+            ...SongList_Song
+            ...SongDetail_Song
+            ...SongKey_Song
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
 
 /** 回り込みの確認と音高提示に使う音（MIDI）。C4。 */
 const GUIDE_MIDI = 60;
@@ -131,6 +171,9 @@ const VoiceBody = ({
 }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const lease = useProjectLease();
+  // `ProjectGate` の中なので届いている。
+  if (lease === null) throw new Error("音源が開かれていません");
 
   /*
    * まとめて並行に取る。
@@ -141,25 +184,29 @@ const VoiceBody = ({
    */
   const [
     { data: progress },
-    { data: voice },
+    { data: opened },
     { data: rows },
     { data: reviewEntries },
-    { data: songs },
     { data: devices },
     { data: chosen },
     { data: order },
   ] = useSuspenseQueries({
     queries: [
       progressQuery(id),
-      voiceStateQuery(id),
+      graphqlQuery(VoiceScreenDocument, { lease }),
       rowsWithTakesQuery(id),
       reviewQueueQuery(id),
-      songStatusQuery(id),
       devicesQuery(),
       chosenDeviceQuery(id),
       recordingOrderQuery(id),
     ],
   });
+  if (opened.project.__typename !== "Project") throw new Error(opened.project.message);
+  const { displayName, voice, recording: facet } = opened.project;
+  // 方式の字は小文字の綴り（`~/lib/labels` の `methodLabel`）。
+  const method = opened.project.method.toLowerCase();
+  const songs = opened.project.repertoire.bank;
+  const rowCount = facet.subbanks.reduce((n, s) => n + s.progress.rows, 0);
 
   /*
    * 提示順（`REQ-H7KYYF`）。
@@ -196,7 +243,7 @@ const VoiceBody = ({
   /** 曲の面で選んでいる曲。 */
   const [songId, setSongId] = useState<string | null>(null);
   /** 名前。改名で動く（`DEC-DC5MGR`）。 */
-  const [name, setName] = useState(voice.display_name);
+  const [name, setName] = useState(displayName);
   /** 確定した直後だけ環を伸ばす（`DEC-ZKQGJ0`）。 */
   const [grown, setGrown] = useState(0);
 
@@ -318,7 +365,7 @@ const VoiceBody = ({
 
   /** 曲を歌わせる（`REQ-0QA00K`）。先頭フレーズができた時点で鳴りはじめる。 */
   const sing = useMutation({
-    mutationFn: (songId: string) => api.singSong(songId),
+    mutationFn: (songId: string) => singSong(lease, songId),
     onMutate: () => setError(null),
     onError: fail,
     /*
@@ -328,7 +375,7 @@ const VoiceBody = ({
      * 黙って鳴らすと、そこだけ別人に聞こえた理由が分からない。
      */
     onSuccess: (sung) => {
-      const n = sung.subbank_switches.length;
+      const n = sung.pitchRegionSwitches.length;
       if (n > 0) {
         setStatus(`音の高さの区画が ${n} 箇所で切り替わりました`);
       }
@@ -346,11 +393,11 @@ const VoiceBody = ({
    *
    * 既定は「まだ歌えない曲のうち先頭」。 曲の面は次に何を録るかを決める場所なので、
    * 全部録れている曲を開いても、そこに読むものが無い。
-   * `song_status` は手が届く順に返す（`REQ-WP18MC`）ので、先頭が歌える曲になる。
+   * `RepertoireFacet.bank` は手が届く順に返す（`REQ-WP18MC`）ので、先頭が歌える曲になる。
    */
   const selectedSong =
     songs.find((s) => s.id === songId) ??
-    songs.find((s) => s.missing_units > 0) ??
+    songs.find((s) => s.coverage.missingUnits > 0) ??
     songs[0] ??
     null;
   /**
@@ -373,7 +420,7 @@ const VoiceBody = ({
     <main className="flex h-full flex-col overflow-hidden">
       <VoiceHeader
         name={name}
-        method={voice.method}
+        method={method}
         deviceName={deviceName}
         tab={tab}
         onTab={(next) => void navigate({ to: "/voice", search: { id, tab: next } })}
@@ -421,7 +468,7 @@ const VoiceBody = ({
           */}
           <div className="flex min-h-0 min-w-0 max-w-115 flex-1 flex-col items-center gap-3 overflow-y-auto max-[1200px]:max-w-none max-[1200px]:flex-none max-[1200px]:overflow-visible">
             <VoicePortrait
-              state={voice}
+              voice={voice}
               preparing={sing.isPending}
               onStop={() => stopPreview.mutate()}
               grow={grown > 0}
@@ -519,14 +566,14 @@ const VoiceBody = ({
                   選択に紐づけると、1曲も無い人には永久に出てこない。
                 */}
                 <Suspense fallback={<CardSkeleton title="曲を持ち込む" />}>
-                  <SongBank voiceId={id} onImported={setSongId} />
+                  <SongBank lease={lease} onImported={setSongId} />
                 </Suspense>
 
                 {selectedSong !== null && (
                   <>
                     <Suspense fallback={<CardSkeleton title={selectedSong.title} />}>
                       <SongDetail
-                        voiceId={id}
+                        lease={lease}
                         song={selectedSong}
                         onRecordFrom={(rowId) => {
                           void navigate({ to: "/voice", search: { id, tab: "sound" } });
@@ -535,11 +582,11 @@ const VoiceBody = ({
                       />
                     </Suspense>
                     {/* キーは本人が決める（`REQ-111XHB`, `DEC-0578FF`）。 */}
-                    <SongKey song={selectedSong} />
+                    <SongKey lease={lease} song={selectedSong} />
                     {/* 歌いたいところを目標にする（`REQ-HY9FJS`, `REQ-3C7JZY`）。 */}
                     <Suspense fallback={<CardSkeleton title={selectedSong.title} />}>
                       <SongTarget
-                        voiceId={id}
+                        lease={lease}
                         songId={selectedSong.id}
                         title={selectedSong.title}
                       />
@@ -700,8 +747,8 @@ const VoiceBody = ({
             <VoiceSettings
               id={id}
               name={name}
-              method={voice.method}
-              rows={voice.rows}
+              method={method}
+              rows={rowCount}
               onRenamed={setName}
             />
           )}

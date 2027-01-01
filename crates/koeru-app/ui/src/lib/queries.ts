@@ -40,15 +40,6 @@ export const progressQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "progress"], queryFn: () => api.progress() });
 
 /**
- * 開いている音源の環と色（`DEC-ZKQGJ0`、`DEC-V1HS9G`）。
- *
- * 台帳の鍵の下に置く。 テイクが確定すると環が伸び、色も動く——
- * 採用テイクの観測から作っているので、切り替えても変わる（`REQ-XZ0PTZ`）。
- */
-export const voiceStateQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "voice"], queryFn: () => api.voiceState() });
-
-/**
  * 開いている音源の枠（`REQ-TWR4K4`）。サイドバーの木とパンくずが読む。
  *
  * 開いたあとでなければ読めない。 呼ぶ側は貸与（`useProjectLease`）が届いたことを
@@ -58,38 +49,8 @@ export const voiceStateQuery = (id: string) =>
 export const subbanksQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "subbanks"], queryFn: () => api.subbanks() });
 
-export const songStatusQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "songs"], queryFn: () => api.songStatus() });
-
-/**
- * 取り込んだ曲すべて（`REQ-HY9FJS`）。曲バンクを組み替える画面が読む。
- *
- * `songStatusQuery` とは別の鍵にする。 あちらはバンクの中だけで、
- * 外した曲が出てこない——同じ鍵に載せると、外した瞬間に戻す的も消える。
- */
-export const allSongsQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "all-songs"], queryFn: () => api.allSongs() });
-
-/**
- * その曲を歌うために、あと録る行（`REQ-WP18MC`）。
- *
- * 曲ごとに引く。 収録済み単位が増えるたびに変わるので、台帳の鍵の下に置く。
- */
-export const songPlanQuery = (id: string, songId: string) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "song-plan", songId],
-    queryFn: () => api.songPlan(songId),
-  });
-
 export const rowsWithTakesQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "rows"], queryFn: () => api.rowsWithTakes() });
-
-/** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶ画面が読む。 */
-export const songNotesQuery = (id: string, songId: string) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "song-notes", songId],
-    queryFn: () => api.songNotes(songId),
-  });
 
 /**
  * いまの録る順（`REQ-H7KYYF`）。台帳が変われば並びも変わる。
@@ -228,18 +189,6 @@ export const reviewQueueQuery = (id: string) =>
  */
 export const staleTakesQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "stale"], queryFn: () => api.staleTakes() });
-
-/**
- * 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。
- *
- * 台帳ではない。 実行ファイルに焼き込んだ台帳から作るので、起動中は変わらない。
- */
-export const modelNoticeQuery = () =>
-  queryOptions({
-    queryKey: ["model-notice"],
-    queryFn: () => api.modelNotice(),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
 
 /** デバイスは台帳ではない。抜き差しで変わるが、画面の操作では変わらない。 */
 export const devicesQuery = () =>

@@ -4,8 +4,7 @@ import { Avatar } from "~/components/avatar";
 import { Button } from "~/components/button";
 import { ImageColorPicker } from "~/components/image-color-picker";
 import { PortraitSlot } from "~/components/portrait-slot";
-import type { VoiceView } from "~/lib/ipc";
-import type { ImageColor } from "~/lib/voice-color";
+import type { ImageColor, VoiceTint } from "~/lib/voice-color";
 
 /** 身元の段に並べる3つの数。 */
 export type VoiceCounts = {
@@ -24,7 +23,7 @@ type VoiceIdentityProps = {
   /** 立ち絵の URL。 */
   portrait: string | null;
   /** 声から作った色。 1つも録れていなければ `null`。 */
-  color: VoiceView | null;
+  color: VoiceTint | null;
   imageColor: ImageColor | null;
   counts: VoiceCounts;
   /**

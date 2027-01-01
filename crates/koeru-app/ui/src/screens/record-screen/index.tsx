@@ -4,11 +4,14 @@ import { Suspense, useState } from "react";
 
 import { ShellToolbarEnd, useSidebarCollapsedWhile } from "~/components/app-shell";
 import { Breath } from "~/components/breath";
+import { useProjectLease } from "~/components/project-gate";
 import { RecordSidebar } from "~/components/record-sidebar";
 import { rowItem, songItem } from "~/components/record-sidebar/from-views";
 import { RecordStage, type StagePhase } from "~/components/record-stage";
 import { RecordToolbar } from "~/components/record-toolbar";
 import { TakeSwitch, takeName } from "~/components/take-switch";
+import { graphql } from "~/gql";
+import { graphqlQuery } from "~/lib/graphql/client";
 import { api, errorMessage, type ProgressView, type RenameTakeInput } from "~/lib/ipc";
 import { hasInput, PROBE_MS } from "~/lib/levels";
 import {
@@ -20,13 +23,30 @@ import {
   progressQuery,
   recordingOrderQuery,
   rowsWithTakesQuery,
-  songPlanQuery,
-  songStatusQuery,
   subbanksQuery,
   takePitchQuery,
 } from "~/lib/queries";
+import { singSong, songPlanQuery } from "~/lib/songs";
 import { useRecorder } from "~/lib/use-recorder";
 import { useScreenFocus } from "~/lib/use-screen-focus";
+
+const RecordScreenDocument = graphql(`
+  query RecordScreen($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        repertoire {
+          bank {
+            ...RecordSidebar_Song
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
 
 /**
  * 収録の画面（S04）。 左に曲と行、中央に録る行と波形と F0、ツールバーの右に
@@ -75,6 +95,9 @@ type RecordBodyProps = {
 
 const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
   const queryClient = useQueryClient();
+  const lease = useProjectLease();
+  // `ProjectGate` の中なので届いている。
+  if (lease === null) throw new Error("音源が開かれていません");
 
   /*
    * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
@@ -82,7 +105,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
   const [
     { data: progress },
     { data: allRows },
-    { data: songs },
+    { data: opened },
     { data: subbanks },
     { data: order },
     { data: devices },
@@ -93,7 +116,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
     queries: [
       progressQuery(id),
       rowsWithTakesQuery(id),
-      songStatusQuery(id),
+      graphqlQuery(RecordScreenDocument, { lease }),
       subbanksQuery(id),
       recordingOrderQuery(id, subbank),
       devicesQuery(),
@@ -102,6 +125,8 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
       autoAdvanceQuery(),
     ],
   });
+  if (opened.project.__typename !== "Project") throw new Error(opened.project.message);
+  const songs = opened.project.repertoire.bank;
 
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
@@ -184,8 +209,10 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
    *
    * 読めなくても一覧は成り立つので `useQuery`。 読んでいるあいだは印を付けない。
    */
-  const plan = useQuery({ ...songPlanQuery(id, songId ?? ""), enabled: songId !== null });
-  const songRowIds = new Set(songId === null ? [] : (plan.data?.rows.map((p) => p.row_id) ?? []));
+  const plan = useQuery({ ...songPlanQuery(lease, songId ?? ""), enabled: songId !== null });
+  const songRowIds = new Set<string>(
+    songId === null ? [] : (plan.data?.rows.map((p) => p.id) ?? []),
+  );
 
   /*
    * 次に録る行は Rust が決める。 枠を指していれば、その枠の録る順の先頭。
@@ -267,7 +294,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 */
   const sing = useMutation({
-    mutationFn: (song: string) => api.singSong(song),
+    mutationFn: (song: string) => singSong(lease, song),
     onMutate: () => setError(null),
     onError: fail,
   });

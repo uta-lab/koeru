@@ -4,14 +4,24 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 import { RecordScreen } from ".";
 import { AppShell } from "~/components/app-shell";
 import { NAGI, 棚_三つ } from "~/components/app-shell/fixtures";
+import { ProjectGate, ProjectSession } from "~/components/project-gate";
+import { 開ける } from "~/components/project-gate/open.mock";
 import { boardPitch, boardWave } from "~/components/record-timeline/fixture";
+import { makeFragmentData } from "~/gql";
+import {
+  RecordScreenDocument,
+  RecordSidebar_SongFragmentDoc,
+  type RecordSidebar_SongFragment,
+  SongPlanDocument,
+} from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { RowId, SongId } from "~/lib/graphql/scalars";
 import { api } from "~/lib/ipc";
 import type {
   GuideTempo,
   PitchTrack,
   ProgressView,
   RowTakesView,
-  SongView,
   Subbank,
   TakeView,
 } from "~/lib/ipc";
@@ -81,25 +91,26 @@ const progress: ProgressView = {
   by_tone: [],
 };
 
-const songs: SongView[] = [
-  {
-    id: "s1",
-    title: "かえるの合唱",
-    singability: "Unavailable",
-    singable: false,
-    covered: 5,
-    required: 24,
-    missing_units: 19,
-    missing_rows: 3,
-    seconds: 18.4,
-    total_moras: 24,
-    previewable: false,
-    transpose: 0,
-    recommended_transpose: 0,
-    rescuing_tone: null,
-    range: null,
-  },
-];
+const FIRST_SONG: RecordSidebar_SongFragment = {
+  id: "s1" as SongId,
+  title: "かえるの合唱",
+  singability: "UNAVAILABLE",
+  range: null,
+  coverage: { covered: 5, required: 24, missingRows: 3 },
+  key: { rescuingTone: null },
+};
+
+/** 左の列に出す曲を決める。 */
+const 曲バンク = (bank: readonly RecordSidebar_SongFragment[]) => {
+  on(RecordScreenDocument).respond(() => ({
+    project: {
+      __typename: "Project",
+      repertoire: {
+        bank: bank.map((s) => makeFragmentData(s, RecordSidebar_SongFragmentDoc)),
+      },
+    },
+  }));
+};
 
 const tempo: GuideTempo = {
   bpm: 120,
@@ -145,16 +156,20 @@ const points = Array.from({ length: 600 }, (_, i) => {
 const framed = (search: string) => (
   <div className="h-225 w-360">
     {withRouter(
-      <AppShell
-        voices={棚_三つ}
-        selectedId={NAGI}
-        subbanks={[
-          { id: NORMAL, voiceColor: "Normal", tone: "A3", method: "CVVC" },
-          { id: WHISPER, voiceColor: "Whisper", tone: "A3", method: "CVVC" },
-        ]}
-      >
-        <RecordScreen />
-      </AppShell>,
+      <ProjectSession id={NAGI}>
+        <AppShell
+          voices={棚_三つ}
+          selectedId={NAGI}
+          subbanks={[
+            { id: NORMAL, voiceColor: "Normal", tone: "A3", method: "CVVC" },
+            { id: WHISPER, voiceColor: "Whisper", tone: "A3", method: "CVVC" },
+          ]}
+        >
+          <ProjectGate>
+            <RecordScreen />
+          </ProjectGate>
+        </AppShell>
+      </ProjectSession>,
       `/record?id=${NAGI}${search}`,
     )}
   </div>
@@ -168,7 +183,8 @@ const meta = {
   beforeEach: () => {
     mocked(api.progress).mockResolvedValue(progress);
     mocked(api.rowsWithTakes).mockResolvedValue(rows);
-    mocked(api.songStatus).mockResolvedValue(songs);
+    開ける();
+    曲バンク([FIRST_SONG]);
     mocked(api.subbanks).mockResolvedValue([
       subbank(NORMAL, "Normal", 1, 3),
       subbank(WHISPER, "Whisper", 0, 2),
@@ -371,48 +387,31 @@ const boardRows = (): RowTakesView[] => {
   return [...listed, ...rest];
 };
 
-const boardSong = (over: Partial<SongView> & Pick<SongView, "id" | "title">): SongView => ({
-  ...(songs[0] as SongView),
-  singability: "Complete",
-  singable: true,
-  covered: 24,
-  required: 24,
-  missing_rows: 0,
-  rescuing_tone: null,
-  ...over,
+const boardSong = (
+  id: string,
+  title: string,
+  low: string,
+  high: string,
+  over: { covered?: number; missingRows?: number; rescuingTone?: string } = {},
+): RecordSidebar_SongFragment => ({
+  id: id as SongId,
+  title,
+  singability: over.missingRows === undefined ? "COMPLETE" : "UNAVAILABLE",
+  range: { low: { name: low }, high: { name: high } },
+  coverage: { covered: over.covered ?? 24, required: 24, missingRows: over.missingRows ?? 0 },
+  key: {
+    rescuingTone: over.rescuingTone === undefined ? null : { name: over.rescuingTone },
+  },
 });
 
-const tone = (midi: number, name: string) => ({ midi, name });
-
-const BOARD_SONGS: SongView[] = [
-  boardSong({
-    id: "s1",
-    title: "さくらさくら",
-    range: { low: tone(57, "A3"), high: tone(62, "D4") },
-  }),
-  boardSong({
-    id: "s2",
-    title: "帰り道ワルツ",
-    range: { low: tone(55, "G3"), high: tone(64, "E4") },
-  }),
-  boardSong({
-    id: "s3",
-    title: "ひかりのあと",
-    singability: "Unavailable",
-    singable: false,
-    covered: 16,
-    missing_rows: 4,
-    range: { low: tone(57, "A3"), high: tone(65, "F4") },
-  }),
-  boardSong({
-    id: "s4",
-    title: "夜明けのテスト",
-    singability: "Unavailable",
-    singable: false,
+const BOARD_SONGS: RecordSidebar_SongFragment[] = [
+  boardSong("s1", "さくらさくら", "A3", "D4"),
+  boardSong("s2", "帰り道ワルツ", "G3", "E4"),
+  boardSong("s3", "ひかりのあと", "A3", "F4", { covered: 16, missingRows: 4 }),
+  boardSong("s4", "夜明けのテスト", "D4", "A5", {
     covered: 10,
-    missing_rows: 6,
-    rescuing_tone: "D4",
-    range: { low: tone(62, "D4"), high: tone(69, "A5") },
+    missingRows: 6,
+    rescuingTone: "D4",
   }),
 ];
 
@@ -429,19 +428,32 @@ export const ボード: Story = {
   render: () => framed(`&subbank=${encodeURIComponent(JSON.stringify(NORMAL))}`),
   beforeEach: () => {
     mocked(api.rowsWithTakes).mockResolvedValue(boardRows());
-    mocked(api.songStatus).mockResolvedValue(BOARD_SONGS);
+    曲バンク(BOARD_SONGS);
     mocked(api.subbanks).mockResolvedValue([subbank(NORMAL, "Normal", 93, 131)]);
     mocked(api.recordingOrder).mockResolvedValue({ mode: "SongBankFirst", row_ids: ["b3"] });
     mocked(api.listDevices).mockResolvedValue([{ id: "usb", name: "USB Audio CODEC" }]);
     mocked(api.chosenDevice).mockResolvedValue({ id: "usb", armed: true, recording: false });
     mocked(api.waveformWindow).mockImplementation(async ({ pixels }) => boardPoints(pixels));
     mocked(api.takePitch).mockResolvedValue(boardPitch(8));
-    mocked(api.songPlan).mockResolvedValue({
-      rows: ["b3", "b4", "b5", "b6"].map((row_id) => ({ row_id, text: "", units: 1 })),
-      covers: 4,
-      unreachable: 0,
-      seconds: 0,
-    });
+    on(SongPlanDocument).respond(() => ({
+      project: {
+        __typename: "Project",
+        repertoire: {
+          song: {
+            plan: {
+              rows: ["b3", "b4", "b5", "b6"].map((id) => ({
+                id: id as RowId,
+                prompt: "",
+                unitCount: 1,
+              })),
+              covers: 4,
+              unreachable: 0,
+              estimatedSeconds: 0,
+            },
+          },
+        },
+      },
+    }));
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
