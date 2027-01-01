@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use async_graphql::{Context, Enum, InputObject, Interface, Object, Result, SimpleObject, Union};
 use koeru_failure::{Action, Class, Failure, Outcome};
+use koeru_runtime::application::MASTER_RATE_HZ;
 use koeru_runtime::library::LibraryDenied;
+use koeru_runtime::recording::{MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS};
 use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError, settings};
 use uuid::Uuid;
 
@@ -20,6 +22,7 @@ use crate::problem::{
 use crate::recording::RecordingFacet;
 use crate::repertoire::RepertoireFacet;
 use crate::scalars::{OperationId, ProjectId, ProjectLease, Revision};
+use crate::shared::{MAX_WINDOW, RecordingMethod, int};
 use crate::voice::{ImageColor, VoiceSummary};
 use crate::{Refusal, Services};
 
@@ -28,6 +31,12 @@ pub(crate) struct ProjectQuery;
 
 #[Object]
 impl ProjectQuery {
+    async fn application(&self, ctx: &Context<'_>) -> Result<ApplicationInfo> {
+        Ok(ApplicationInfo {
+            version: ctx.data::<Services>()?.application.version(),
+        })
+    }
+
     async fn project(&self, ctx: &Context<'_>, lease: ProjectLease) -> Result<ProjectResult> {
         const PHASE: &str = "project.read";
         let reads = ctx.data::<Reads>()?;
@@ -46,6 +55,41 @@ impl ProjectQuery {
             Err(e) => Err(Unexpected::of(&e, Outcome::NotCommitted, PHASE).into()),
         }
     }
+}
+
+struct ApplicationInfo {
+    version: String,
+}
+
+#[Object]
+impl ApplicationInfo {
+    async fn version(&self) -> &str {
+        &self.version
+    }
+
+    async fn master_sample_rate(&self) -> i32 {
+        int(MASTER_RATE_HZ)
+    }
+
+    async fn limits(&self) -> ContractLimits {
+        ContractLimits {
+            max_window: int(MAX_WINDOW),
+            max_waveform_pixels: int(MAX_WAVEFORM_PIXELS),
+            max_spectrogram_cells: int(MAX_SPECTROGRAM_CELLS),
+        }
+    }
+
+    async fn bundled_model_notice(&self, ctx: &Context<'_>) -> Result<String> {
+        let notice = ctx.data::<Services>()?.application.bundled_model_notice();
+        Ok(notice.map_err(|e| unhandled(&e, "application.notice"))?)
+    }
+}
+
+#[derive(SimpleObject, Debug)]
+struct ContractLimits {
+    max_window: i32,
+    max_waveform_pixels: i32,
+    max_spectrogram_cells: i32,
 }
 
 #[derive(Union, Debug)]
@@ -74,6 +118,18 @@ impl Project {
             .read_manifest()
             .map_err(|e| Unexpected::of(&e, Outcome::NotCommitted, "project.read"))?;
         Ok(manifest.display_name)
+    }
+
+    #[graphql(
+        deprecation = "方式は枠ごとに持つ（`DEC-SN979J`）。 `recording.subbanks` の `method` を読む"
+    )]
+    async fn method(&self) -> Result<RecordingMethod> {
+        let manifest = self
+            .runtime
+            .dir()
+            .read_manifest()
+            .map_err(|e| Unexpected::of(&e, Outcome::NotCommitted, "project.read"))?;
+        Ok(manifest.method.into())
     }
 
     async fn notices(&self) -> Vec<ProjectNotice> {

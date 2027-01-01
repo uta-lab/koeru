@@ -22,6 +22,7 @@ mod graphql_audio;
 mod graphql_export;
 mod graphql_host;
 mod graphql_recording;
+mod graphql_songs;
 mod graphql_subbank;
 pub mod latency;
 pub mod packaging;
@@ -56,7 +57,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             commands::list_devices,
-            commands::voice_state,
             commands::progress,
             commands::chosen_device,
             commands::arm_device,
@@ -89,19 +89,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::output_kind,
             commands::check_guide_leak,
             commands::play_pitch,
-            commands::song_status,
-            commands::song_plan,
-            commands::song_file_preview,
-            commands::import_songs,
-            commands::rename_song,
-            commands::all_songs,
-            commands::set_song_transpose,
-            commands::set_song_in_bank,
-            commands::repack_for_selection,
-            commands::song_notes,
-            commands::sing_song,
             commands::pending_work,
-            commands::latency_report,
             commands::waveform_window,
             commands::spectrogram_window,
             commands::preflight,
@@ -118,7 +106,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::validate_otos,
             commands::export_otos,
             commands::stale_takes,
-            commands::model_notice,
             commands::package_settings,
             commands::set_package_settings,
             commands::set_package_icon,

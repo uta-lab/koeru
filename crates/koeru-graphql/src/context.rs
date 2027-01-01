@@ -5,12 +5,14 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use koeru_failure::Failure;
+use koeru_runtime::application::ApplicationHost;
 use koeru_runtime::audio::AudioHost;
 use koeru_runtime::distribution::export::ExportHost;
 use koeru_runtime::host::Receipts;
 use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::recording::RecordingHost;
+use koeru_runtime::repertoire::SongHost;
 use koeru_runtime::subbank::SubbankHost;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
 use uuid::Uuid;
@@ -53,6 +55,10 @@ pub struct Services {
     pub recording: Arc<dyn RecordingHost>,
     /// 書き出し。 素材を読んで組み立てる側が実装する。
     pub exports: Arc<dyn ExportHost>,
+    /// 曲を歌わせる口。 出力と合成を持つ側が実装する。
+    pub songs: Arc<dyn SongHost>,
+    /// アプリの版と同梱物。
+    pub application: Arc<dyn ApplicationHost>,
     /// 確定した意図の控え。 `operationId` を取る意図は、どの領域のものもこれを通る。
     pub receipts: Receipts,
 }

@@ -22,7 +22,9 @@
 //! 渡されたバイト列は、符号化も改行も直さずに project へ残す（`DEC-BGMMZ0`）。 曲の行は
 //! 読み取った結果で、パーサを直したときに取り込み直せるのは原文があるときだけ。
 
-use koeru_core::db::{LedgerError, OperationId, SongImport, SongImportAnswer, SongImportRequest};
+use koeru_core::db::{
+    Ledger, LedgerError, OperationId, SongImport, SongImportAnswer, SongImportRequest,
+};
 use koeru_failure::{Class, Failure};
 use koeru_formats::ust::{self, UstError};
 use koeru_model::inventory::UnitSet;
@@ -248,6 +250,22 @@ pub fn commit(
     plan: &Plan<'_>,
     titles: &[String],
 ) -> Result<Outcome, ImportError> {
+    // 書き手は文の終わりで手放す（`ProjectRuntime::writer`）。
+    let result = commit_on(&mut *runtime.writer(lease)?, operation, plan, titles)?;
+    Ok(result)
+}
+
+/// [`commit`] の、書き手の鍵を呼ぶ側が握っている形。 書く前後の版を、同じ鍵の中で読むときに使う。
+///
+/// # Errors
+///
+/// 台帳へ書けない。
+pub fn commit_on(
+    ledger: &mut Ledger,
+    operation: &OperationId,
+    plan: &Plan<'_>,
+    titles: &[String],
+) -> Result<Outcome, ImportError> {
     if titles.len() != plan.songs.len() {
         return Ok(Outcome::Rejected(Rejection::TitleCount));
     }
@@ -281,8 +299,7 @@ pub fn commit(
         songs: &with_ids,
         imported_at: &imported_at,
     };
-    // 書き手は文の終わりで手放す（`ProjectRuntime::writer`）。
-    let result = runtime.writer(lease)?.commit_song_import(&request)?;
+    let result = ledger.commit_song_import(&request)?;
 
     Ok(match result {
         SongImport::Imported(_) => {

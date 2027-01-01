@@ -39,15 +39,16 @@ use koeru_runtime::ProjectRuntime;
 use koeru_runtime::distribution::{ImageRole, SettingsInput, VersionInput, prepare_image};
 use koeru_runtime::jobs::JobRuntime;
 use koeru_runtime::recording::SpaceEstimate;
+use koeru_runtime::repertoire::PreviewLatency;
 
 pub mod distribution;
 pub mod subbank;
 
 use crate::error::{AppError, Result};
+use crate::latency::Latencies;
 use crate::studio::{Preflight, Progress, Studio, TakeResult};
 
 pub mod guide_tempo;
-pub mod image_color;
 pub mod problem;
 pub mod takes;
 
@@ -104,6 +105,8 @@ pub struct AppState {
     /// 受け取った貸与と突き合わせるための入口。 貸与が合わなければ、実行時が
     /// `runtime.lease_expired` で断る。
     runtime: Arc<Mutex<Option<Arc<ProjectRuntime>>>>,
+    /// 試唱の待ち時間の実測（`REQ-JB00FB`）。これも `studio` の外。
+    latencies: Latencies,
 }
 
 impl AppState {
@@ -112,6 +115,7 @@ impl AppState {
     pub fn new(studio: Studio) -> Self {
         // 組み立てのときに1回だけ写しを取る。 `Studio` が持つものと同じ実体。
         let jobs = studio.jobs();
+        let latencies = studio.latencies();
         Self {
             studio: Mutex::new(studio),
             envelope: Arc::new(Mutex::new(None)),
@@ -119,7 +123,14 @@ impl AppState {
             stream: Arc::new(AtomicU32::new(0)),
             device_watch: Arc::new(Mutex::new(None)),
             runtime: Arc::new(Mutex::new(None)),
+            latencies,
         }
+    }
+
+    /// 試唱の待ち時間の実測。 `studio` のロックを取らない。
+    #[must_use]
+    pub fn preview_latency(&self) -> Vec<PreviewLatency> {
+        self.latencies.report()
     }
 
     /// いま開いているプロジェクトの実行時。 `studio` のロックを取らない。
@@ -281,85 +292,6 @@ pub struct ChosenDeviceView {
     pub armed: bool,
     /// いま収録中か。面を移った先でも「止める」を出すのに要る。
     pub recording: bool,
-}
-
-/// 環1本（`DEC-ZKQGJ0`）。五十音の行ごとの被覆。
-///
-/// 名前を持たない。 環に要るのは順番と数だけで、行の名前は画面に出す
-/// 文字列ではない（`REQ-VCSD03`）。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub struct RingView {
-    pub covered: u32,
-    pub total: u32,
-}
-
-/// 声から作った色（`DEC-V1HS9G`）。
-///
-/// 彩度と明度をここで確定させない。 暗い面と明るい面で幅が違うので
-/// （明るい面のほうが sRGB に収まる彩度が狭い）、返すのは 0〜1 の位置だけに
-/// して、面ごとの幅への写しは CSS が持つ。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub struct VoiceView {
-    /// 色相（度）。
-    pub hue: Finite,
-    /// 彩度の位置（0〜1）。
-    pub chroma: Finite,
-    /// 明度の位置（0〜1）。
-    pub lightness: Finite,
-}
-
-/// 画面へ返す音源のいまの姿。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct VoiceStateView {
-    /// 表示名。一覧では manifest から別に読むので、そこでは空文字。
-    pub display_name: String,
-    /// 作り方。同上。
-    pub method: String,
-    /// 録音リストの行の数。同上。
-    pub rows: u32,
-    /// 収録済み単位。
-    pub covered: u32,
-    /// 必要な単位。
-    pub required: u32,
-    /// いま歌える曲の数（`REQ-TX88WX`）。
-    pub singable_songs: u32,
-    /// バンクに入っている曲の数。
-    pub songs_in_bank: u32,
-    /// 内側から順の環。
-    pub rings: Vec<RingView>,
-    /// 声の色。1つも録れていなければ `None`——空いた席に色を付けない。
-    pub color: Option<VoiceView>,
-    /// 本人が選んだイメージカラー（`DEC-DE1SN0`）。 `None` は選んでいない。
-    /// 選んでいれば `color` に勝つ。 一覧でも、開いていない音源の値が載る。
-    pub image_color: Option<image_color::ImageColor>,
-}
-
-impl From<crate::studio::VoiceState> for VoiceStateView {
-    fn from(v: crate::studio::VoiceState) -> Self {
-        Self {
-            display_name: v.display_name,
-            method: v.method,
-            rows: v.rows,
-            covered: count(v.covered),
-            required: count(v.required),
-            singable_songs: count(v.singable_songs),
-            songs_in_bank: count(v.songs_in_bank),
-            rings: v
-                .rings
-                .iter()
-                .map(|(covered, total)| RingView {
-                    covered: *covered,
-                    total: *total,
-                })
-                .collect(),
-            color: v.color.map(|c| VoiceView {
-                hue: Finite(c.hue),
-                chroma: Finite(c.chroma_t),
-                lightness: Finite(c.lightness_t),
-            }),
-            image_color: v.image_color.map(Into::into),
-        }
-    }
 }
 
 /// 画面へ返す進み具合。
@@ -662,12 +594,6 @@ pub fn list_devices() -> Result<Vec<DeviceView>> {
         .collect())
 }
 
-/// 開いている音源の環と色（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。
-#[tauri::command(async)]
-pub fn voice_state(state: State<'_, AppState>) -> Result<VoiceStateView> {
-    Ok(lock(&state)?.voice_state()?.into())
-}
-
 /// いまの進み具合。
 #[tauri::command(async)]
 pub fn progress(state: State<'_, AppState>) -> Result<ProgressView> {
@@ -862,58 +788,6 @@ pub struct CalibrationView {
     pub settled: bool,
 }
 
-/// 画面へ返す曲の状態（`REQ-WP18MC`, `REQ-TX88WX`, `REQ-0G4YNG`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct SongView {
-    /// バンクの中でこの曲を指す識別子。位置ではなくこれで指す。
-    pub id: String,
-    pub title: String,
-    /// `Complete` / `WithFallback` / `Unavailable`（`REQ-TX88WX`）。
-    pub singability: String,
-    /// 「歌える」に含めてよいか。
-    pub singable: bool,
-    /// 必要単位のうち収録済みの数。
-    pub covered: u32,
-    /// 必要単位の数。
-    pub required: u32,
-    /// あと何項目録れば完全になるか（`REQ-0G4YNG`）。
-    ///
-    /// エイリアス名の一覧は返さない。 出すのはこの数。
-    pub missing_units: u32,
-    /// あと何行録れば完全になるか（`REQ-3C7JZY`, `REQ-WP18MC`）。
-    pub missing_rows: u32,
-    /// その行を録るのに掛かる推定時間（秒、`REQ-859NB4`）。
-    #[specta(type = specta_typescript::Number)]
-    pub seconds: f64,
-    /// 収録音高から近いか（`REQ-111XHB`）。
-    ///
-    /// **偽でも鳴らせる。** 基準の ±7 半音・二乗平均 4 半音に実測の裏付けが
-    /// 無い（`DEC-0578FF`）ので、押せなくするのではなく、どうなるかを先に言う。
-    pub previewable: bool,
-    /// いま指定されているキー（半音、`REQ-111XHB`）。0 なら書かれた調のまま。
-    ///
-    /// **自動では動かない。** 変わるのは本人が `set_song_transpose` を
-    /// 呼んだときだけ（`DEC-0578FF`）。
-    pub transpose: i32,
-    /// 勧めるキー（半音、`REQ-111XHB`）。当てていない。提示するだけ。
-    pub recommended_transpose: i32,
-    /// 足すといまのキーのまま届くようになる収録音高（`REQ-65MQPB`）。
-    ///
-    /// 届いているなら `null`。 英語音名で返す——画面に MIDI 番号を出さない。
-    pub rescuing_tone: Option<String>,
-    /// 総モーラ数。
-    pub total_moras: u32,
-    /// いまのキー（`transpose`）で鳴る最低音と最高音（`Song.range`）。 音符が無ければ `null`。
-    pub range: Option<SongRange>,
-}
-
-/// 曲の音域（`SongRange`）。 両端を含む。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-pub struct SongRange {
-    pub low: subbank::Tone,
-    pub high: subbank::Tone,
-}
-
 /// 画面へ返す書き出し前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。
 #[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct PreflightView {
@@ -948,37 +822,6 @@ impl From<Preflight> for PreflightView {
 #[tauri::command]
 pub fn pending_work(state: State<'_, AppState>) -> Result<u32> {
     Ok(state.pending_count())
-}
-
-/// 試唱の待ち時間の実測（`REQ-JB00FB`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct LatencyView {
-    /// `First` / `Warm` / `Incremental` / `Replay`。
-    pub case: String,
-    /// 測った回数。
-    pub count: u32,
-    /// 中央値（ミリ秒）。
-    pub median_ms: Option<u32>,
-    /// その場面の目標（ミリ秒）。
-    pub budget_ms: u32,
-    /// 収まっているか。回数が少ないうちは `null`。
-    pub meets: Option<bool>,
-}
-
-/// 試唱の待ち時間を返す（`REQ-JB00FB`）。
-#[tauri::command(async)]
-pub fn latency_report(state: State<'_, AppState>) -> Result<Vec<LatencyView>> {
-    Ok(lock(&state)?
-        .latency_report()
-        .into_iter()
-        .map(|r| LatencyView {
-            case: r.case.as_str().to_owned(),
-            count: count(r.count),
-            median_ms: r.median_ms,
-            budget_ms: r.budget_ms,
-            meets: r.meets,
-        })
-        .collect())
 }
 
 /// 見えている範囲の波形（`REQ-BV92MN`）。
@@ -1033,58 +876,6 @@ pub fn spectrogram_window(
         bins: s.bins,
         columns: count(s.columns),
         rows: count(s.rows),
-    })
-}
-
-/// 画面へ返す試唱の結果（`REQ-0QA00K`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct SungSongView {
-    pub title: String,
-    pub phrases: u32,
-    /// 鳴らせないので落としたフレーズの数。
-    ///
-    /// 落とした位置には無音も別音も代替音も挿さない（`REQ-0QA00K` (2)）。
-    pub dropped_phrases: u32,
-    /// 鳴らす長さ（ミリ秒）。
-    #[specta(type = specta_typescript::Number)]
-    pub duration_ms: f64,
-    /// 音の高さの区画が切り替わった位置（`REQ-1MVSM3`）。
-    ///
-    /// 原音設定側の確認対象になる箇所。 単音階では常に空。
-    pub subbank_switches: Vec<SubbankSwitchView>,
-}
-
-/// 区画が切り替わった1箇所（`REQ-1MVSM3`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct SubbankSwitchView {
-    /// 切り替わった音符の位置（0 始まり）。
-    pub note_index: u32,
-    /// 直前まで使っていた音の高さ。英語音名（`REQ-RBX08S`）。
-    pub from: Option<String>,
-    /// ここから使う音の高さ。
-    pub to: Option<String>,
-}
-
-/// 曲を歌わせる（`REQ-Q7K7RG`、`REQ-0QA9JC`、`REQ-XY15X1`、`REQ-A6W13F`, `REQ-0QA00K`）。
-///
-/// 先頭フレーズができた時点で鳴りはじめる。 曲全体の合成を待たない。
-#[tauri::command(async)]
-pub fn sing_song(state: State<'_, AppState>, id: String) -> Result<SungSongView> {
-    let s = lock(&state)?.sing_song(&id)?;
-    Ok(SungSongView {
-        title: s.title,
-        phrases: count(s.phrases),
-        dropped_phrases: count(s.dropped_phrases),
-        duration_ms: s.duration_ms,
-        subbank_switches: s
-            .subbank_switches
-            .into_iter()
-            .map(|w| SubbankSwitchView {
-                note_index: count(w.note_index),
-                from: w.from.map(koeru_core::tone::name),
-                to: w.to.map(koeru_core::tone::name),
-            })
-            .collect(),
     })
 }
 
@@ -1280,280 +1071,12 @@ pub fn stale_takes(state: State<'_, AppState>) -> Result<Vec<String>> {
     lock(&state)?.stale_takes()
 }
 
-/// 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。
-#[tauri::command(async)]
-pub fn model_notice() -> Result<String> {
-    Studio::model_notice()
-}
-
 /// 全チャンネルを混ぜる（`REQ-9FWDSQ`）。
 ///
 /// 全チャンネルに有意な信号があるときだけ選べる。
 #[tauri::command(async)]
 pub fn use_mixed_channels(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.use_mixed_channels()
-}
-
-/// 曲ごとの状態を、手が届く順に返す（`REQ-WP18MC`）。
-#[tauri::command(async)]
-pub fn song_status(state: State<'_, AppState>) -> Result<Vec<SongView>> {
-    Ok(lock(&state)?
-        .song_status()?
-        .into_iter()
-        .map(|s| SongView {
-            id: s.id,
-            title: s.title,
-            singability: s.singability.as_str().to_owned(),
-            singable: s.singability.is_singable(),
-            previewable: s.range_fit.is_previewable(),
-            transpose: s.range_fit.transpose,
-            recommended_transpose: s.recommended_transpose,
-            rescuing_tone: s.rescuing_tone.map(koeru_core::tone::name),
-            covered: count(s.covered),
-            required: count(s.required),
-            missing_units: count(s.missing_units),
-            missing_rows: count(s.missing_rows),
-            seconds: s.seconds,
-            total_moras: count(s.total_moras),
-            range: s.range.map(|(low, high)| SongRange {
-                low: subbank::Tone::of(low),
-                high: subbank::Tone::of(high),
-            }),
-        })
-        .collect())
-}
-
-/// 画面へ返す「あと録る行」1件（`REQ-WP18MC`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct PlanRowView {
-    /// 行の識別子。**画面に出さない**（`REQ-VCSD03`）——録りに行くときに渡すだけ。
-    pub row_id: String,
-    /// 読み上げる文字列。
-    pub text: String,
-    /// この行から取れる音の数。
-    pub units: u32,
-}
-
-/// 画面へ返す「その曲を歌うための計画」（`REQ-3C7JZY`, `REQ-WP18MC`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct SongPlanView {
-    pub rows: Vec<PlanRowView>,
-    /// これで埋まる音の数。
-    pub covers: u32,
-    /// どの行にも無くて埋まらない音の数。0 でなければ、その作り方では歌えない。
-    pub unreachable: u32,
-    /// 読むのに掛かる見積もり（秒、`REQ-859NB4`）。
-    pub seconds: Finite,
-}
-
-/// その曲を歌うために、あと録る行（`REQ-WP18MC`）。
-///
-/// 曲から、その行の収録へ直接入るための口（`DEC-M2SG2E` の横移動）。
-#[tauri::command(async)]
-pub fn song_plan(state: State<'_, AppState>, id: String) -> Result<SongPlanView> {
-    let plan = lock(&state)?.song_plan(&id)?;
-    Ok(SongPlanView {
-        rows: plan
-            .rows
-            .into_iter()
-            .map(|r| PlanRowView {
-                row_id: r.id,
-                text: r.text,
-                units: count(r.units.len()),
-            })
-            .collect(),
-        covers: count(plan.covers),
-        unreachable: count(plan.unreachable.len()),
-        seconds: Finite(plan.seconds),
-    })
-}
-
-/// UST / USTX を取り込む（`REQ-HY9FJS`）。主経路はこれ。
-///
-/// **題は本人が決める。** `titles` は [`song_file_preview`] が返した並びと
-/// 同じ長さで、同じ順。空の題は受け取らない。
-#[tauri::command(async)]
-pub fn import_songs(
-    state: State<'_, AppState>,
-    bytes: Vec<u8>,
-    file_name: String,
-    titles: Vec<String>,
-) -> Result<Vec<ImportedSongView>> {
-    Ok(lock(&state)?
-        .import_songs(&bytes, &file_name, &titles)?
-        .into_iter()
-        .map(|(id, song)| ImportedSongView {
-            id,
-            title: song.title,
-            notes: count(song.notes.len()),
-        })
-        .collect())
-}
-
-/// 取り込んだ曲（`REQ-HY9FJS`）。
-///
-/// 題をそのまま返す。 取り込んだ直後に本人が直せるようにするため、
-/// 一覧を引き直さずに出せる形で返す。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ImportedSongView {
-    pub id: String,
-    pub title: String,
-    /// ノートの数。休符は入らない。
-    pub notes: u32,
-}
-
-/// 取り込む前に中身を見る（`REQ-HY9FJS`）。**台帳へ入れない。**
-///
-/// 題を決めさせるために要る。 ファイル名から採った候補を返し、
-/// 本人が打ち直してから [`import_songs`] が確定させる。
-#[tauri::command(async)]
-pub fn song_file_preview(
-    state: State<'_, AppState>,
-    bytes: Vec<u8>,
-    file_name: String,
-) -> Result<Vec<SongDraftView>> {
-    Ok(lock(&state)?
-        .song_file_preview(&bytes, &file_name)?
-        .into_iter()
-        .map(|song| SongDraftView {
-            notes: count(song.notes.len()),
-            low: song.range().map(|(lo, _)| koeru_core::tone::name(lo)),
-            high: song.range().map(|(_, hi)| koeru_core::tone::name(hi)),
-            title_hint: song.title,
-        })
-        .collect())
-}
-
-/// 取り込む前の1曲（`REQ-HY9FJS`）。まだ台帳に無い。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct SongDraftView {
-    /// ファイル名（と、複数あればトラック名）から採った題の候補。
-    ///
-    /// **空のことがある。** そのときは入力欄も空で出し、本人に打たせる。
-    pub title_hint: String,
-    /// ノートの数。休符は入らない。
-    pub notes: u32,
-    /// いちばん低い音。ノートが無ければ `null`。
-    pub low: Option<String>,
-    /// いちばん高い音。
-    pub high: Option<String>,
-}
-
-/// 曲の題を変える（`REQ-HY9FJS`）。
-#[tauri::command(async)]
-pub fn rename_song(state: State<'_, AppState>, id: String, title: String) -> Result<()> {
-    lock(&state)?.rename_song(&id, &title)
-}
-
-/// 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶ画面が読む。
-#[tauri::command(async)]
-pub fn song_notes(state: State<'_, AppState>, id: String) -> Result<Vec<NoteView>> {
-    Ok(lock(&state)?
-        .song_notes(&id)?
-        .into_iter()
-        .map(|n| NoteView {
-            lyric: n.lyric,
-            tone: koeru_core::tone::name(n.midi),
-            ticks: n.ticks,
-        })
-        .collect())
-}
-
-/// 曲の1ノート（`REQ-HY9FJS` (a)(b)）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct NoteView {
-    /// 歌詞（1モーラぶん）。
-    pub lyric: String,
-    /// 音の高さ。英語音名（`REQ-RBX08S`）。
-    pub tone: String,
-    /// 長さ（ティック）。480 が4分音符。
-    pub ticks: u32,
-}
-
-/// 選んだノート群から録音リストを詰め直す（`REQ-3C7JZY`, `DEC-1PBZ93`）。
-///
-/// 複数の曲から範囲を選べる。 返すのは足した行の数。
-#[tauri::command(async)]
-pub fn repack_for_selection(
-    state: State<'_, AppState>,
-    selections: Vec<SongSelection>,
-) -> Result<u32> {
-    let picked: Vec<(String, Vec<(usize, usize)>)> = selections
-        .into_iter()
-        .map(|s| {
-            (
-                s.song_id,
-                s.ranges
-                    .into_iter()
-                    .map(|r| (r.from as usize, r.to as usize))
-                    .collect(),
-            )
-        })
-        .collect();
-    Ok(count(lock(&state)?.repack_for_selection(&picked)?))
-}
-
-/// 1曲ぶんの選択（`REQ-HY9FJS`）。
-#[derive(Debug, Clone, serde::Deserialize, specta::Type)]
-pub struct SongSelection {
-    pub song_id: String,
-    /// 選んだノートの範囲。空なら曲全体。
-    pub ranges: Vec<NoteRange>,
-}
-
-/// ノートの範囲（`[from, to)`）。
-#[derive(Debug, Clone, Copy, serde::Deserialize, specta::Type)]
-pub struct NoteRange {
-    pub from: u32,
-    pub to: u32,
-}
-
-/// 取り込んだ曲すべて（`REQ-HY9FJS`）。曲バンクを組み替える画面が読む。
-///
-/// 歌える曲の一覧（[`song_status`]）とは別。 あちらはバンクの中だけを見せる。
-#[tauri::command(async)]
-pub fn all_songs(state: State<'_, AppState>) -> Result<Vec<BankSongView>> {
-    Ok(lock(&state)?
-        .all_songs()?
-        .into_iter()
-        .map(|(id, song, in_bank)| BankSongView {
-            id,
-            title: song.title,
-            notes: count(song.notes.len()),
-            in_bank,
-            // 同梱分と持ち込み分を見分ける（`REQ-HY9FJS` (f)）。
-            // 許諾を出す先はここしかない——一覧に出さないと、
-            // 持ち込んだ曲が配布物に入らないことが画面から読めない。
-            license: song.provenance.license,
-        })
-        .collect())
-}
-
-/// 曲バンクの1曲（`REQ-HY9FJS`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct BankSongView {
-    pub id: String,
-    pub title: String,
-    /// ノートの数。休符は入らない。
-    pub notes: u32,
-    /// 曲バンクに入っているか（`REQ-HY9FJS`）。
-    pub in_bank: bool,
-    /// 利用許諾（`REQ-HY9FJS` (f)）。
-    pub license: String,
-}
-
-/// 曲のキーを決める（`REQ-111XHB`, `DEC-0578FF`）。
-///
-/// **自動では動かさない。** 勧めはするが、当てるのは本人の操作だけ。
-#[tauri::command(async)]
-pub fn set_song_transpose(state: State<'_, AppState>, id: String, semitones: i32) -> Result<()> {
-    lock(&state)?.set_song_transpose(&id, semitones)
-}
-
-/// 曲をバンクから外す／戻す（`REQ-HY9FJS`）。曲そのものは消さない。
-#[tauri::command(async)]
-pub fn set_song_in_bank(state: State<'_, AppState>, id: String, in_bank: bool) -> Result<()> {
-    lock(&state)?.set_song_in_bank(&id, in_bank)
 }
 
 /// 次のフレーズへ進むまでの長さ（ミリ秒、`REQ-9CQ937`）。

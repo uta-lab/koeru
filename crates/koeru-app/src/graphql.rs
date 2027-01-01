@@ -26,6 +26,7 @@ use crate::error::{AppError, Result};
 use crate::graphql_audio::Audio;
 use crate::graphql_export::Exports;
 use crate::graphql_recording::Recording;
+use crate::graphql_songs::{Application, Songs};
 use crate::graphql_subbank::Subbanks;
 
 /// 画面が使う operation の一覧。 画面を組むときに graphql-codegen が作る
@@ -87,6 +88,8 @@ pub fn manage<R: Runtime>(
             subbanks: Arc::new(Subbanks(app.clone())),
             recording: Arc::new(Recording(app.clone())),
             exports: Arc::new(Exports::new(app.clone())),
+            songs: Arc::new(Songs(app.clone())),
+            application: Arc::new(Application),
             receipts: Receipts::default(),
         },
         operations,

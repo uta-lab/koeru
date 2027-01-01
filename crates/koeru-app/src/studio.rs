@@ -35,20 +35,20 @@ use koeru_core::leak::LeakCheck;
 use koeru_core::oto::Oto;
 use koeru_core::project::{CoverageState, HandoffState, Library, ProjectDir};
 use koeru_failure::{Class, Failure};
+use koeru_runtime::audio::PlaybackId;
 use koeru_runtime::importing;
 use koeru_runtime::jobs::{JobId, JobRuntime};
 pub use koeru_runtime::library::{LibraryEntry, LibraryMigrationState};
+use koeru_runtime::repertoire::SongRefusal;
 use koeru_runtime::subbank::preset_of;
 use koeru_runtime::time::now_rfc3339;
 pub use koeru_runtime::voice::VoiceState;
-use koeru_runtime::voice::{
-    cell_presets, full_lists_by_cell, song_status_of, subbank_preset, voice_state,
-};
+use koeru_runtime::voice::{song_status_of, subbank_preset, voice_state};
 use koeru_runtime::{ProjectLease, ProjectRuntime, WriterGuard};
 
 use crate::capture_lease::{CaptureLease, TakeGuard};
 use crate::error::{AppError, Result};
-use crate::latency::{Case, Observed};
+use crate::latency::Latencies;
 use crate::playback_lease::PlaybackLease;
 use crate::preview::{PhraseCache, Sink};
 use crate::take_analysis::TakeAnalysisOutput;
@@ -82,11 +82,6 @@ pub const DEFAULT_TONE_MIDI: i32 = 57;
 /// 試唱の前処理をまとめる鍵（`OverflowPolicy::Coalesce`）。 待っている前処理は1つだけ。
 const PRERENDER_KEY: &str = "prerender_songs";
 
-/// これだけ測るまで、レイテンシの目標に収まっているかを言わない（`REQ-JB00FB`）。
-///
-/// 3回では中央値も p95 も意味が無い。
-const LATENCY_MIN_SAMPLES: usize = 10;
-
 /// リングの容量（サンプル）。8秒ぶん。
 ///
 /// 描画やディスクが詰まっても、この長さのあいだは取りこぼさない。
@@ -113,48 +108,15 @@ const CAUSE_THRESHOLD: f64 = 0.5;
 /// （`ReviewQueue::queued`）、成分の主因を出すと並べた理由と食い違う。
 const BRANCH_MISMATCH_CAUSE: &str = "branch.mismatch";
 
-/// 取り込めない曲の理由（`importing::Diagnostic`）を、画面へ出す失敗に写す（`REQ-HY9FJS`）。
-/// 取り込みと下見が同じものを通る。 何を取り込んでよいかは `koeru_runtime::importing` が決める。
-///
-/// 伝えるのは何番目の音符かだけ。 歌詞そのものは載せない——この失敗は
-/// トレースにも残る（`AGENTS.md` #3）。
+/// 取り込めない曲の理由を、画面へ出す失敗に写す（`REQ-HY9FJS`）。 取り込みと下見が同じものを
+/// 通る。 何を取り込んでよいかは `koeru_runtime::importing` が決める。
 fn diagnostic_error(d: importing::Diagnostic) -> AppError {
-    match d.problem {
-        importing::Problem::NoteOutOfRange { note } => AppError::new(
-            "song.note_out_of_range",
-            Class::InvalidInput,
-            format!(
-                "{} 番目のノートの音高が、MIDI の範囲（0〜127）の外にある",
-                note + 1
-            ),
-        ),
-        importing::Problem::UnreadableLyrics => AppError::new(
-            "app.unreadable_lyrics",
-            Class::InvalidInput,
-            "歌詞を読めないノートがある。仮名で書かれた UST / USTX を取り込む",
-        ),
-        importing::Problem::NoteNotOneMora { note } => AppError::new(
-            "song.note_not_one_mora",
-            Class::InvalidInput,
-            format!(
-                "{} 番目のノートに、1音ぶんではない歌詞が入っている。1ノートに1音（「きゃ」「ー」「っ」は1音）で書かれた UST / USTX を取り込む",
-                note + 1
-            ),
-        ),
-    }
+    rejection_error(importing::Rejection::Unimportable(d))
 }
 
 /// 取り込みを断った理由を、画面へ出す失敗に写す。 台帳は変わっていない。
 fn rejection_error(r: importing::Rejection) -> AppError {
-    match r {
-        importing::Rejection::TitleCount => AppError::new(
-            "song.title_count",
-            Class::InvalidInput,
-            "題の数が曲の数と合わない",
-        ),
-        importing::Rejection::EmptyTitle => empty_title(),
-        importing::Rejection::Unimportable(d) => diagnostic_error(d),
-    }
+    AppError::from_failure(SongRefusal::from(r))
 }
 
 /// キューの遷移が通らなかったことを、境界の失敗へ畳む。
@@ -166,14 +128,8 @@ fn review_error(e: ReviewError) -> AppError {
 }
 
 /// 指した曲がバンクに無い。 読んだ一覧が古い。
-///
-/// `app.no_song` と `app.unknown_song` の2つを名乗っていたのを1つにした。
 fn no_song() -> AppError {
-    AppError::new("app.unknown_song", Class::Conflict, "その曲はバンクに無い")
-}
-
-fn empty_title() -> AppError {
-    AppError::new("app.empty_title", Class::InvalidInput, "題が空")
+    AppError::from_failure(SongRefusal::NotInBank)
 }
 
 /// 開いている音源が無い。 画面が開く前に読みに来た、または閉じたあとに届いた。
@@ -633,7 +589,7 @@ pub struct Studio {
     /// 試唱レイテンシの実測（`REQ-JB00FB`）。
     ///
     /// 押してから鳴るまでを場面ごとに溜める。 目標と比べられるようにする。
-    observed: HashMap<Case, Observed>,
+    observed: Latencies,
     /// この回に試唱を押したことがあるか。初回かどうかの判定（`REQ-JB00FB`）。
     ever_previewed: bool,
     /// テスト用。 実機無しで `check_device` の生死判定を差し込む
@@ -656,30 +612,11 @@ struct Materials {
     otos: HashMap<String, koeru_core::oto::Oto>,
 }
 
-/// 試唱の待ち時間の実測（`REQ-JB00FB`）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LatencyRow {
-    /// どの場面か。
-    pub case: Case,
-    /// 測った回数。
-    pub count: usize,
-    /// 中央値（ミリ秒）。
-    /// 中央値（ミリ秒）。
-    ///
-    /// `u32` に落としてある。`Duration::as_millis` は `u128` を返すが、
-    /// 試唱の待ち時間に 49 日の幅は要らない。 そのまま画面へ渡すと、
-    /// JS の数値が正確に持てる範囲を超える型を境界に置くことになる。
-    pub median_ms: Option<u32>,
-    /// その場面の目標（ミリ秒）。
-    /// その場面の目標（ミリ秒）。
-    pub budget_ms: u32,
-    /// 収まっているか。回数が少ないうちは `None`。
-    pub meets: Option<bool>,
-}
-
 /// 歌わせた結果（`REQ-0QA00K`）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct SungSong {
+    /// 止めるときに指す値。
+    pub playback: PlaybackId,
     pub title: String,
     pub phrases: usize,
     /// 鳴らせないので落としたフレーズの数（`REQ-0QA00K` (2)）。

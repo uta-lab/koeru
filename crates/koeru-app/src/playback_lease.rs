@@ -79,7 +79,7 @@ impl Drop for Output {
 #[derive(Debug, Default)]
 pub struct PlaybackLease {
     current: Option<Output>,
-    /// いまの単発の再生。 曲の試唱は持たない（長さが決まっていない）。
+    /// いまの再生。 曲の試唱も持つ。 契約の停止は、この id で相手を指す。
     clip: Option<Clip>,
 }
 
@@ -92,7 +92,7 @@ impl PlaybackLease {
         }
     }
 
-    /// いまの単発の再生。 鳴り終わっていても、次に差し替えるまで残る。
+    /// いまの再生。 鳴り終わっていても、次に差し替えるまで残る。
     #[must_use]
     pub const fn clip(&self) -> Option<Clip> {
         self.clip
@@ -110,18 +110,30 @@ impl PlaybackLease {
     /// 単発の再生に差し替える。 前の出力を止めるのは呼び出し側の役目
     /// （[`Self::stop`]）——ここでは差し替えるだけ。
     pub fn set_clip(&mut self, playback: mac::Playback, duration_ms: f64) {
-        self.clip = Some(Clip {
-            id: PlaybackId::generate(),
-            duration_ms,
-            started: Instant::now(),
-        });
+        self.track(duration_ms);
         self.current = Some(Output::Clip(playback));
     }
 
     /// 曲の試唱に差し替える。 前提は [`Self::set_clip`] と同じ。
-    pub fn set_song(&mut self, stream: mac::Playback, running: Running) {
-        self.clip = None;
+    pub fn set_song(
+        &mut self,
+        stream: mac::Playback,
+        running: Running,
+        duration_ms: f64,
+    ) -> PlaybackId {
+        let id = self.track(duration_ms);
         self.current = Some(Output::Song(DropFirst::new(stream, running)));
+        id
+    }
+
+    fn track(&mut self, duration_ms: f64) -> PlaybackId {
+        let id = PlaybackId::generate();
+        self.clip = Some(Clip {
+            id,
+            duration_ms,
+            started: Instant::now(),
+        });
+        id
     }
 }
 
