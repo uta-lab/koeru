@@ -56,12 +56,8 @@ pub struct LibraryBoot {
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
-            commands::list_devices,
             commands::voice_state,
             commands::progress,
-            commands::chosen_device,
-            commands::arm_device,
-            commands::probe_input,
             commands::start_take,
             commands::start_retake,
             commands::rows_with_takes,

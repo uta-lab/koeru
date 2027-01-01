@@ -257,6 +257,8 @@ pub struct MixRequest {
 /// いまの状態では受けられない、のどれか。
 pub trait AudioHost: Send + Sync + 'static {
     fn environment(&self) -> Result<AudioEnvironment, HostFailure>;
+    /// いま開いている入力。 開いていなければ `None`。 開きも閉じもしない。
+    fn current_input(&self, project: ProjectLease) -> Result<Option<InputLease>, HostFailure>;
     fn arm(
         &self,
         project: ProjectLease,

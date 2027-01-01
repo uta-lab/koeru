@@ -89,7 +89,7 @@ const AUDIO: &str = "query Audio {
   }
 }";
 
-/// 旧コマンドの `list_devices` と `output_kind` と同じものが、ロックを握ったままでも返る。
+/// `Studio::devices` と旧コマンドの `output_kind` と同じものが、ロックを握ったままでも返る。
 #[test]
 fn 音声の環境は_studio_のロックを握ったままでも読める() {
     let root = std::env::temp_dir().join(format!("koeru-graphql-audio-env-{}", std::process::id()));
@@ -273,5 +273,68 @@ fn 開けなかったら_前の見張りの持ち手を手放す() {
     let mut seen = None;
     state.check_device_list(&mut seen).expect("確かめられる");
     assert!(seen.is_none(), "前の見張りの持ち手が残っている");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const RECORDING: &str = "query Recording($lease: ProjectLease!) {
+  project(lease: $lease) {
+    ... on Project { recording { chosenDevice input { id } activeCapture { row } } }
+  }
+}";
+
+/// `Studio::chosen_device` が答える3つは、`recording` の3つの欄で読める。
+///
+/// 開いた入力が引けるところは実機が要るので、`koeru-graphql` の試験が差し替えた host で見る。
+#[test]
+fn 選んだマイクと収録中かは_旧コマンドと同じに読める() {
+    let root =
+        std::env::temp_dir().join(format!("koeru-graphql-audio-input-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut studio = Studio::open(root.join("library")).expect("ライブラリを開ける");
+    let id = studio.create_project("試験").expect("作れる");
+    let (app, window) = support::app(&root, &json!({ "h-recording": RECORDING }));
+    app.manage(AppState::new(studio));
+    let state = app.state::<AppState>();
+    state.open_project(id).expect("開ける");
+    let lease = state
+        .project_runtime()
+        .expect("開いている")
+        .lease()
+        .to_string();
+    let read = || {
+        let response = support::execute(&window, "h-recording", json!({ "lease": lease }))
+            .expect("運び口が応答を返すこと");
+        response["data"]["project"]["recording"].clone()
+    };
+
+    let old = state.test_lock_studio().chosen_device().expect("読める");
+    assert_eq!(old, (None, false, false));
+    assert_eq!(
+        read(),
+        json!({ "chosenDevice": null, "input": null, "activeCapture": null })
+    );
+
+    let row = {
+        let mut held = state.test_lock_studio();
+        // 選択はあるがストリームが無い。 抜けたマイクがこの形になる。 識別子は、下の予定が
+        // 台帳に残す区間のものに合わせる——開くと、同じ識別子の区間が残る。
+        held.test_select_device(&koeru_audio::DeviceId::new("test".to_owned()))
+            .expect("選べる");
+        let row = held
+            .progress()
+            .expect("読める")
+            .next_row
+            .expect("次の行がある")
+            .0;
+        held.test_begin_capture(&row).expect("収録を始められる");
+        let (chosen, armed, recording) = held.chosen_device().expect("読める");
+        assert_eq!(chosen.as_deref(), Some("test"));
+        assert!(!armed && recording);
+        row
+    };
+    let now = read();
+    assert_eq!(now["chosenDevice"], json!("test"), "{now}");
+    assert_eq!(now["input"], json!(null), "{now}");
+    assert_eq!(now["activeCapture"]["row"], json!(row), "{now}");
     let _ = std::fs::remove_dir_all(&root);
 }

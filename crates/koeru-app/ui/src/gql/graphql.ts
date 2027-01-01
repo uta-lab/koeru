@@ -1,5 +1,5 @@
 /* eslint-disable */
-import type { Base64Bytes, DateTime, MethodPresetId, OperationId, ProjectId, ProjectLease, Revision, SubbankId } from '../lib/graphql/scalars';
+import type { Base64Bytes, CaptureId, DateTime, DeviceId, InputLeaseId, MethodPresetId, OperationId, ProjectId, ProjectLease, Revision, SubbankId } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -41,6 +41,13 @@ export type ImageColor =
   | 'SKY'
   | 'TEAL'
   | 'VIOLET';
+
+export type MicProcessing =
+  | 'STANDARD'
+  /** 判定できなかった。 加工が無いことの根拠にしない。 */
+  | 'UNKNOWN'
+  | 'VOICE_ISOLATION'
+  | 'WIDE_SPECTRUM';
 
 export type ProjectNoticeKind =
   | 'RULES_FILE_RESTORED';
@@ -110,6 +117,64 @@ export type VoiceTile_ProjectListingFragment =
   | VoiceTile_ProjectListing_ProjectSummary_Fragment
   | VoiceTile_ProjectListing_UnreadableProject_Fragment
 ;
+
+export type InputDevicesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type InputDevicesQuery = { audio:
+    | { __typename: 'AudioEnvironment', inputDevices: Array<{ id: DeviceId, name: string }> }
+    | { __typename: 'CapabilityUnavailable', message: string }
+    | { __typename: 'DeviceUnavailable', message: string }
+   };
+
+export type CurrentInputQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type CurrentInputQuery = { project:
+    | { __typename: 'Project', recording: { chosenDevice: DeviceId | null, input: { id: InputLeaseId, device: DeviceId } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type CurrentCaptureQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type CurrentCaptureQuery = { project:
+    | { __typename: 'Project', recording: { activeCapture: { id: CaptureId } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type ArmInputMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  device: DeviceId;
+}>;
+
+
+export type ArmInputMutation = { armInput: { outcome:
+      | { __typename: 'CapabilityUnavailable', message: string }
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'InputArmed', input: { id: InputLeaseId, processing: MicProcessing } }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ResourceBusy', message: string }
+      | { __typename: 'StorageProblem', message: string }
+     } };
+
+export type ProbeInputMutationVariables = Exact<{
+  input: InputLeaseId;
+  durationMs: number;
+}>;
+
+
+export type ProbeInputMutation = { probeInput: { outcome:
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'InputLeaseEnded', message: string }
+      | { __typename: 'InputProbed', peak: number }
+     } };
 
 export type LibraryQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -391,6 +456,91 @@ export const ToneCatalogDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:988cf529c806ac32a68013370bd28c489fad26b7cf254f0bbe1a7018df63b063"}) as unknown as TypedDocumentString<ToneCatalogQuery, ToneCatalogQueryVariables>;
+export const InputDevicesDocument = new TypedDocumentString(`
+    query InputDevices {
+  audio {
+    __typename
+    ... on AudioEnvironment {
+      inputDevices {
+        id
+        name
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:4719c60c2c58be7cdee76071000b33daf584afbd4d1bb29943a263fa6b428da9"}) as unknown as TypedDocumentString<InputDevicesQuery, InputDevicesQueryVariables>;
+export const CurrentInputDocument = new TypedDocumentString(`
+    query CurrentInput($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      recording {
+        chosenDevice
+        input {
+          id
+          device
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:8df261494191444480cfa4d7b8f46c63b09e6af59f7afabd2d04fbc3e7b7dba8"}) as unknown as TypedDocumentString<CurrentInputQuery, CurrentInputQueryVariables>;
+export const CurrentCaptureDocument = new TypedDocumentString(`
+    query CurrentCapture($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      recording {
+        activeCapture {
+          id
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:e62fdf046ac9f93d62c99845590be52bcb522511157c9084d83579804ff39eb0"}) as unknown as TypedDocumentString<CurrentCaptureQuery, CurrentCaptureQueryVariables>;
+export const ArmInputDocument = new TypedDocumentString(`
+    mutation ArmInput($lease: ProjectLease!, $operationId: OperationId!, $device: DeviceId!) {
+  armInput(input: {lease: $lease, operationId: $operationId, device: $device}) {
+    outcome {
+      __typename
+      ... on InputArmed {
+        input {
+          id
+          processing
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:0663a3e1d5f099fa9698eae4e0a83186c1b23db9f01e554190f85750a624fa03"}) as unknown as TypedDocumentString<ArmInputMutation, ArmInputMutationVariables>;
+export const ProbeInputDocument = new TypedDocumentString(`
+    mutation ProbeInput($input: InputLeaseId!, $durationMs: Int!) {
+  probeInput(input: {input: $input, durationMs: $durationMs}) {
+    outcome {
+      __typename
+      ... on InputProbed {
+        peak
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:25a5f739227f19c52be0a09da6962a02df7c010b2f93acf3b52635a83d662e7a"}) as unknown as TypedDocumentString<ProbeInputMutation, ProbeInputMutationVariables>;
 export const LibraryDocument = new TypedDocumentString(`
     query Library {
   library {
