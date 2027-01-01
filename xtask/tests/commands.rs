@@ -2495,6 +2495,118 @@ fn check_meta_は_base_で基準を変えられる() {
     assert!(codes.contains(&"meta.decision-overwritten"), "{codes:?}");
 }
 
+/// 試験の登録の契約を弱めると落ちる。 `meta/suites/` が無くても、前の版との比較だけで見つける。
+#[test]
+fn check_meta_は試験の登録の契約が弱くなると落ちる() {
+    const LIB: &str = "meta/verification/probes/PROBE-P00001.toml";
+    const DOC: &str = "meta/verification/probes/PROBE-P00002.toml";
+    const UI: &str = "meta/verification/probes/PROBE-P00003.toml";
+    let probe = |id: &str, runner: &str, package: &str, target: &str| {
+        format!(
+            "schema = 'probe'\nid = '{id}'\ntitle = 'fixture'\nmethod = 'executed-test'\n\
+             targets = ['TR-fix-01']\nrunner = '{runner}'\npackage = '{package}'\n\
+             target = '{target}'\nplatforms = {ALL}\nmin_cases = 2\nmanual = 1\n"
+        )
+    };
+    let lib = probe("PROBE-P00001", "cargo", "fx", "lib");
+    let fx = Fixture::valid("check-meta-weakened");
+    fx.remove("meta/suites/cargo.toml")
+        .write("Cargo.toml", FX_WORKSPACE)
+        .write("fx/Cargo.toml", FX_MANIFEST)
+        .write("fx/src/lib.rs", FX_LIB)
+        .write(
+            "ui/package.json",
+            "{ \"scripts\": { \"test\": \"vitest\" } }\n",
+        )
+        .write(".gitignore", "target/\nCargo.lock\n")
+        .write(
+            "meta/verification/capabilities.toml",
+            "schema = 'evidence-capability'\n\n[[capability]]\nhypothesis_kind = 'k'\n\
+             method = 'executed-test'\nsupport = 'can-support'\nsource = 's'\n",
+        )
+        .write(LIB, &lib)
+        .write(DOC, &probe("PROBE-P00002", "cargo", "fx", "doc"))
+        .write(UI, &probe("PROBE-P00003", "bun", "ui", "test"));
+    fx.git_init();
+    fx.commit("base");
+    fx.git(&["checkout", "-q", "-b", "feature"]);
+    fx.write("docs/note.md", "枝の最初のコミット。\n");
+    fx.commit("feature");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "  基準にある試験の登録 3 件と比べた");
+
+    for (from, to, field, how) in [
+        (
+            "min_cases = 2",
+            "min_cases = 1",
+            "min_cases",
+            "が 2 から 1 に減った",
+        ),
+        ("manual = 1", "manual = 2", "manual", "が 1 から 2 に増えた"),
+        (
+            ALL,
+            "['macos', 'linux']",
+            "platforms",
+            "から windows が消えた",
+        ),
+        // 書かない既定は両方。
+        (
+            "min_cases = 2",
+            "min_cases = 2\nbackends = ['native']",
+            "backends",
+            "から unsupported が消えた",
+        ),
+    ] {
+        let weaker = lib.replace(from, to);
+        let what = format!("PROBE-P00001（fx の lib）の {field} {how}");
+        fx.write(LIB, &weaker);
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 1, "{run:?}");
+        assert_has_line(&run, &format!("  NG {what}"));
+        assert_has_line(&run, "check-meta: 1 件");
+        fx.write(
+            LIB,
+            &format!("{weaker}reduction_reasons = ['{field}: 別の crate へ移した']\n"),
+        );
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 0, "{run:?}");
+        assert_has_line(
+            &run,
+            &format!("  試験の契約を弱めた: {what}。 理由: 別の crate へ移した"),
+        );
+    }
+    fx.write(LIB, &lib);
+
+    // 登録を消す。 doctest と bun の登録は、`check-portfolio` では消えたことが分からない。
+    for (rel, what) in [
+        (LIB, "PROBE-P00001（fx の lib）"),
+        (DOC, "PROBE-P00002（fx の doc）"),
+        (UI, "PROBE-P00003（ui の test）"),
+    ] {
+        let text = fx.read(rel);
+        fx.remove(rel);
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 1, "{run:?}");
+        assert_has_line(
+            &run,
+            &format!(
+                "  NG {what}の登録が無い（消えたか、読めない）。 試験の target は残っている。"
+            ),
+        );
+        fx.write(rel, &text);
+    }
+
+    // 試験ごと無くしたのなら、登録も消してよい。
+    fx.remove(UI).remove("ui/package.json");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+
+    // 比べる版が引けなければ、弱めていなくても通らない。
+    let run = fx.run(&["check-meta", "--base", "no-such-ref"]);
+    assert_eq!(run.code, 1, "{run:?}");
+}
+
 // ## portfolio と design-debt（D07c）
 //
 // 合否ではなく view。 不足があっても終了コードは 0 で、受領証のディレクトリが読めないときだけ落ちる。
@@ -2799,6 +2911,9 @@ depends_on = ['REQ-tgt001']
 notes = ['一つ目の注記', '二つ目の注記']
 ";
 
+/// 要件を引く製品のコード。 `check-coverage` が `implements` に数える。
+const CODE: &str = "crates/fx/src/lib.rs";
+
 const EVIDENCE: &str = r"schema = 'evidence'
 id = 'EVID-tgt061'
 title = '調査'
@@ -2814,6 +2929,24 @@ hypothesis_kind = 'fixture'
 statement = '予測'
 assessment = 'untested'
 ";
+
+/// 走査の範囲に製品のコードが無ければ落ちる。 部品の台帳を消しても、コードの引用は残る。
+#[test]
+fn check_coverage_はコードの引用が1件も無ければ落とす() {
+    let fx = Stage::Split.fixture("coverage-code");
+    let covered = "REQ-tgt001: 形式 1 / コード 1 / Probe 1 — マスターを 44100 Hz で保つ";
+    fx.remove("meta/knowledge/evidence/components.toml");
+    let run = fx.run(&["check-coverage"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, covered);
+
+    // 引用はあるが、製品のコードの置き場所から外れた。
+    fx.write("moved/fx/src/lib.rs", "// `REQ-tgt001` を守る。\n")
+        .remove(CODE);
+    let run = fx.run(&["--format", "json", "check-coverage"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_eq!(error_codes(&json(&run)), ["coverage.no-code-citation"]);
+}
 
 /// 付け直しの PR に置く、旧と新の一覧（[`RENUMBERED`] から作る）。
 fn rename_list() -> String {
@@ -2867,7 +3000,8 @@ impl Stage {
         if self == Self::Split {
             fx.remove("meta/knowledge/requirements/core.toml")
                 .write("meta/knowledge/requirements/REQ-tgt001.toml", SPLIT_1)
-                .write("meta/knowledge/requirements/REQ-tgt002.toml", SPLIT_2);
+                .write("meta/knowledge/requirements/REQ-tgt002.toml", SPLIT_2)
+                .write(CODE, "// `REQ-tgt001` を守る。\n");
         }
         let run = fx.run(&["index-decisions"]);
         assert_eq!(run.code, 0, "{run:?}");
@@ -2914,11 +3048,11 @@ fn 切り替えのどの段でも正しい_meta_は全検査を通る() {
             // 収集ファイルが無くなると、合否の無い一覧になる（`DEC-GR0QPN`）。 予算も1件の要件。
             assert_has_line(
                 &run,
-                "要件 3 件（定量の上限を含む） / 形式にした 1 件 / 部品が実現する 1 件 / Probe が確かめる 1 件",
+                "要件 3 件（定量の上限を含む） / 形式にした 1 件 / コードが引く 1 件 / Probe が確かめる 1 件",
             );
             assert_has_line(
                 &run,
-                "REQ-tgt002: 形式 0 / 部品 0 / Probe 0 — 名前を正規化する",
+                "REQ-tgt002: 形式 0 / コード 0 / Probe 0 — 名前を正規化する",
             );
         } else {
             assert!(!run.stdout.contains("定量の上限を含む"), "{name}: {run:?}");
@@ -4732,6 +4866,7 @@ fn migrated_fixture(name: &str) -> Fixture {
     )
     .write("src/a.rs", "// TR-fix-01 / 02\n// `REQ-fix-001` と DEC-fix-002\n")
     .write("src/a.gen.ts", "// DEC-fix-001\n")
+    .write(CODE, "// TR-fix-01\n")
     .write(
         ".github/ci.yml",
         "run: fslc lint specs/ --project specs/fsl-project.toml\n",
