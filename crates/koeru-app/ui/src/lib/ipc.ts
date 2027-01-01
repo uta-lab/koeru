@@ -20,14 +20,11 @@ export type {
   AppError,
   BankSongView,
   CalibrationView,
-  ChosenDeviceView,
-  DeviceView,
   EnvelopeView,
   GainControlView,
   ImportedSongView,
   LatencyView,
   LeakView,
-  MicModeView,
   NoteView,
   OtoView,
   OutputKindView,
@@ -50,13 +47,7 @@ export type {
   VoiceView,
 } from "~/lib/bindings.gen";
 
-import type {
-  AppError,
-  EnvelopeView,
-  MicModeView,
-  SetGuideTempoInput,
-  SongSelection,
-} from "~/lib/bindings.gen";
+import type { AppError, EnvelopeView, SetGuideTempoInput, SongSelection } from "~/lib/bindings.gen";
 import type { RenameTakeInput } from "~/lib/bindings.gen";
 
 /* テイクの名前と音高の記録。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`）。 */
@@ -118,15 +109,9 @@ const unwrap = async <T>(
 export const api = {
   ...commands,
 
-  listDevices: () => unwrap(commands.listDevices()),
   /** 開いている音源の環と色（`DEC-ZKQGJ0`）。 */
   voiceState: () => unwrap(commands.voiceState()),
   progress: () => unwrap(commands.progress()),
-  /** この音源で選ばれているマイク（`REQ-4GQKKD`）。選択の持ち主は Rust 側。 */
-  chosenDevice: () => unwrap(commands.chosenDevice()),
-  /** OS 側の音声加工の状態（`REQ-6TJV2S`）。`Standard` 以外は録った音が本人の声でなくなる。 */
-  armDevice: (deviceId: string) => unwrap(commands.armDevice(deviceId)),
-  probeInput: (ms: number) => unwrap(commands.probeInput(ms)),
   /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-SN979J`）。 */
   startTake: (subbank: string | null = null) => unwrap(commands.startTake(subbank)),
   /** 行を指定して録り直す（`REQ-TZ67WK`）。既存のテイクは消えない。 */
@@ -277,15 +262,6 @@ export const api = {
  * 打ち間違いが実行時まで残らないようにする。
  */
 export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "overlap";
-
-/** 画面に出す言い方。Rust の識別子をそのまま見せない。 */
-export const micModeLabel = (m: MicModeView): string =>
-  ({
-    Standard: "加工なし",
-    VoiceIsolation: "声を強調する処理",
-    WideSpectrum: "周囲音を広く拾う処理",
-    Unknown: "判定できません",
-  })[m];
 
 /* ガイドのテンポ。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`）。 */
 export type {

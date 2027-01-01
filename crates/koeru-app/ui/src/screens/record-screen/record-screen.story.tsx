@@ -7,6 +7,7 @@ import { NAGI, 棚_三つ } from "~/components/app-shell/fixtures";
 import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { 開ける } from "~/components/project-gate/open.mock";
 import { boardPitch, boardWave } from "~/components/record-timeline/fixture";
+import { 入力 } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
 import type {
   GuideTempo,
@@ -179,8 +180,7 @@ const meta = {
       mode: "CoverageEfficiency",
       row_ids: sb === WHISPER ? ["w1", "w2"] : ["n2", "n3", "w1", "w2"],
     }));
-    mocked(api.listDevices).mockResolvedValue([{ id: "mic-1", name: "内蔵マイク" }]);
-    mocked(api.chosenDevice).mockResolvedValue({ id: "mic-1", armed: true, recording: false });
+    入力({ devices: [{ id: "mic-1", name: "内蔵マイク" }], chosen: "mic-1", open: true });
     mocked(api.guideTempo).mockResolvedValue(tempo);
     mocked(api.autoAdvanceMs).mockResolvedValue(3000);
     mocked(api.streamEnvelope).mockResolvedValue(1);
@@ -271,7 +271,12 @@ export const カウント: Story = {
 /** 録音中に入ってきた。 Rust が録っているので「止める」から始まる。 */
 export const 録音中: Story = {
   beforeEach: () => {
-    mocked(api.chosenDevice).mockResolvedValue({ id: "mic-1", armed: true, recording: true });
+    入力({
+      devices: [{ id: "mic-1", name: "内蔵マイク" }],
+      chosen: "mic-1",
+      open: true,
+      recording: true,
+    });
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
@@ -434,8 +439,7 @@ export const ボード: Story = {
     mocked(api.songStatus).mockResolvedValue(BOARD_SONGS);
     枠を返す(() => [subbank(NORMAL, "Normal", 93, 131)]);
     mocked(api.recordingOrder).mockResolvedValue({ mode: "SongBankFirst", row_ids: ["b3"] });
-    mocked(api.listDevices).mockResolvedValue([{ id: "usb", name: "USB Audio CODEC" }]);
-    mocked(api.chosenDevice).mockResolvedValue({ id: "usb", armed: true, recording: false });
+    入力({ devices: [{ id: "usb", name: "USB Audio CODEC" }], chosen: "usb", open: true });
     mocked(api.waveformWindow).mockImplementation(async ({ pixels }) => boardPoints(pixels));
     mocked(api.takePitch).mockResolvedValue(boardPitch(8));
     mocked(api.songPlan).mockResolvedValue({

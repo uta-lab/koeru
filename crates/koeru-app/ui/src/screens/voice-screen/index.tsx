@@ -25,7 +25,7 @@ import { PackagePanel } from "~/components/package-panel";
 import { ReviewPanel } from "~/components/review-panel";
 import { PendingWork } from "~/components/pending-work";
 import { PresampNotice } from "~/components/presamp-notice";
-import { ProjectGate, ProjectSession } from "~/components/project-gate";
+import { ProjectGate, ProjectSession, useProjectLease } from "~/components/project-gate";
 import { ReleaseList } from "~/components/release-list";
 import { SongDetail } from "~/components/song-detail";
 import { RecordingOrder } from "~/components/recording-order";
@@ -37,12 +37,11 @@ import { ToneProgressList } from "~/components/tone-progress";
 import { VoiceHeader, type VoiceTab } from "~/components/voice-header";
 import { VoicePortrait } from "~/components/voice-portrait";
 import { VoiceSettings } from "~/components/voice-settings";
+import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
+import { ensureInput, inputDevicesQuery, inputQuery } from "~/lib/input-lease";
 import { api, errorMessage, type ProgressView } from "~/lib/ipc";
-import { hasInput, PROBE_MS } from "~/lib/levels";
 import {
   autoAdvanceQuery,
-  chosenDeviceQuery,
-  devicesQuery,
   ledgerKey,
   progressQuery,
   reviewQueueQuery,
@@ -114,17 +113,22 @@ const OpenVoice = ({
   retakeRow: string | undefined;
 }) => {
   const { data: advanceMs } = useSuspenseQuery(autoAdvanceQuery());
-  return <VoiceBody id={id} tab={tab} advanceMs={advanceMs} retakeRow={retakeRow} />;
+  const lease = useProjectLease();
+  return lease === null ? null : (
+    <VoiceBody id={id} lease={lease} tab={tab} advanceMs={advanceMs} retakeRow={retakeRow} />
+  );
 };
 
 /** 開いたあとの音源の面。 */
 const VoiceBody = ({
   id,
+  lease,
   tab,
   advanceMs,
   retakeRow,
 }: {
   id: string;
+  lease: ProjectLease;
   tab: VoiceTab;
   advanceMs: number;
   retakeRow: string | undefined;
@@ -155,8 +159,8 @@ const VoiceBody = ({
       rowsWithTakesQuery(id),
       reviewQueueQuery(id),
       songStatusQuery(id),
-      devicesQuery(),
-      chosenDeviceQuery(id),
+      inputDevicesQuery(),
+      inputQuery(lease),
       recordingOrderQuery(id),
     ],
   });
@@ -186,9 +190,9 @@ const VoiceBody = ({
    * **テイクの面へ入って戻るだけで選択が消え、設定の面へ行き直すことになっていた。**
    * 準備を設定の面へ移した理由（`DEC-M2SG2E`）が、それでは成り立たない。**踏んだ。**
    */
-  const [deviceId, setDeviceId] = useState<string | undefined>(chosen.id ?? undefined);
+  const [deviceId, setDeviceId] = useState<DeviceId | undefined>(chosen.chosenDevice ?? undefined);
   /** ストリームが開いているか。開くのが要る操作は、開くまで押させない。 */
-  const [armed, setArmed] = useState(chosen.armed);
+  const armed = chosen.input !== null;
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   /** 回り込みの確認結果。音高提示を鳴らしてよいかを決める（`REQ-6BHMK8`）。 */
@@ -205,39 +209,11 @@ const VoiceBody = ({
   /**
    * 録る前にマイクを開き直す（`REQ-4GQKKD`）。
    *
-   * 開いているかを Rust に訊く。 画面側で覚えない——覚えると、
-   * 設定の面で開き直したことや、収録中の抜き差し（`REQ-6N8YEM`）で
-   * 閉じたことに追従できない。テイク1本は数秒かかる操作なので、
-   * その手前の1往復は見えない。
+   * 開いているかは Rust に訊き直す。 覚えると、収録中の抜き差し（`REQ-6N8YEM`）で
+   * 閉じたことに追従できない。 読み直した結果は、設定の面の「合わせる」にも写る。
    */
   const ensureArmed = async () => {
-    const now = await api.chosenDevice();
-    // 挿し直しで開いた・抜けて閉じたことを、設定の面の「合わせる」にも写す。
-    setArmed(now.armed);
-    if (now.armed) return;
-    /*
-     * 画面で選んでいるほうを優先する。
-     *
-     * Rust が覚えているのは最後に開けたマイク。 新しいマイクを開こうとして
-     * 失敗すると、画面は新しいほうを出したまま Rust は古いほうを指す——
-     * **そのまま開き直すと、別のマイクで録れてしまう。**
-     */
-    const want = deviceId ?? now.id;
-    if (want === null || want === undefined) {
-      throw new Error("設定でマイクを選ぶと録れます。");
-    }
-    await api.armDevice(want);
-    /*
-     * 開いただけでは録れない。 `Session` は「届いているか未確認」のままで、
-     * `probe_input` が通るまで `start_take` を受け付けない（`OBL-RVQ1MV`）。
-     * **開くだけにしていたので、選択を戻した最初の1本が必ず失敗していた。**
-     * 設定の面の手順（開く → 確かめる）と同じものを、ここでも通す。
-     */
-    const peak = await api.probeInput(PROBE_MS);
-    if (!hasInput(peak)) {
-      throw new Error("マイクから音が届いていません。設定で確かめてください。");
-    }
-    setArmed(true);
+    await ensureInput(queryClient, lease, deviceId, "設定でマイクを選ぶと録れます。");
   };
 
   /**
@@ -582,13 +558,13 @@ const VoiceBody = ({
               <>
                 <Suspense fallback={<CardSkeleton title="録るときの音" />}>
                   <DeviceCard
+                    project={lease}
                     deviceId={deviceId}
                     armed={armed}
                     onDeviceChange={(next) => {
                       setDeviceId(next);
                       setError(null);
                     }}
-                    onArmedChange={setArmed}
                     onStatus={setStatus}
                   />
                 </Suspense>

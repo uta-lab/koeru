@@ -294,26 +294,6 @@ fn poisoned() -> AppError {
     )
 }
 
-/// 画面へ返すデバイス。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct DeviceView {
-    /// 永続識別子（`REQ-4GQKKD`）。同一性の判定はこれで行う。
-    pub id: String,
-    /// 表示名。一覧に出すためだけ。
-    pub name: String,
-}
-
-/// この音源で選ばれているマイク（`REQ-4GQKKD`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ChosenDeviceView {
-    /// 選ばれているマイクの識別子。一度も選んでいなければ `None`。
-    pub id: Option<String>,
-    /// いまストリームが開いているか。開いていなければ、録る前に開き直す。
-    pub armed: bool,
-    /// いま収録中か。面を移った先でも「止める」を出すのに要る。
-    pub recording: bool,
-}
-
 /// 環1本（`DEC-ZKQGJ0`）。五十音の行ごとの被覆。
 ///
 /// 名前を持たない。 環に要るのは順番と数だけで、行の名前は画面に出す
@@ -681,18 +661,6 @@ impl From<TakeResult> for TakeView {
     }
 }
 
-/// 入力デバイスを挙げる。
-#[tauri::command(async)]
-pub fn list_devices() -> Result<Vec<DeviceView>> {
-    Ok(Studio::devices()?
-        .into_iter()
-        .map(|d| DeviceView {
-            id: d.id.as_str().to_owned(),
-            name: d.name.expose().to_owned(),
-        })
-        .collect())
-}
-
 /// 開いている音源の環と色（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。
 #[tauri::command(async)]
 pub fn voice_state(state: State<'_, AppState>) -> Result<VoiceStateView> {
@@ -703,30 +671,6 @@ pub fn voice_state(state: State<'_, AppState>) -> Result<VoiceStateView> {
 #[tauri::command(async)]
 pub fn progress(state: State<'_, AppState>) -> Result<ProgressView> {
     Ok(lock(&state)?.progress()?.into())
-}
-
-/// この音源で選ばれているマイク。
-///
-/// 開いたあとに呼ぶ。 台帳から引くので、音源が開いていないと読めない。
-#[tauri::command(async)]
-pub fn chosen_device(state: State<'_, AppState>) -> Result<ChosenDeviceView> {
-    let (id, armed, recording) = lock(&state)?.chosen_device()?;
-    Ok(ChosenDeviceView {
-        id,
-        armed,
-        recording,
-    })
-}
-
-/// デバイスを選び、ストリームを開く。
-///
-/// 返るのは、OS 側の音声加工が残っているかどうか（`REQ-6TJV2S`）。
-#[tauri::command(async)]
-pub fn arm_device(state: State<'_, AppState>, device_id: String) -> Result<MicModeView> {
-    let mut s = lock(&state)?;
-    let mode = s.arm_device(&koeru_audio::DeviceId::new(device_id));
-    state.follow_stream(&s);
-    Ok(MicModeView::parse(mode?.as_str()))
 }
 
 /// 有限だと分かっている小数。
@@ -768,26 +712,11 @@ impl From<f64> for Finite {
  * ——`Some(-inf)` は JSON で `null` になり、`None` と見分けが付かない。
  */
 
-/// OS 側の音声加工の状態（`REQ-6TJV2S`）。
-///
-/// バックエンドの `MicrophoneMode` を写さず、ここで定義する。
-/// 書いていない OS では変種が減るので、写すと生成する TS が
-/// ビルドした OS で変わってしまう。 画面の型が OS で変わってはいけない。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub enum MicModeView {
-    /// 加工なし。これが望ましい。
-    Standard,
-    /// 音声分離が入っている。
-    VoiceIsolation,
-    /// 広帯域。
-    WideSpectrum,
-    /// 判定できなかった。加工が無いことの根拠にはしない。
-    Unknown,
-}
-
 /// ゲインをどこで触れるか（`REQ-XT9T78`）。
 ///
-/// これもバックエンドから写さない。理由は [`MicModeView`] と同じ。
+/// バックエンドの enum を写さず、ここで定義する。
+/// 書いていない OS では変種が減るので、写すと生成する TS が
+/// ビルドした OS で変わってしまう。 画面の型が OS で変わってはいけない。
 #[derive(Debug, Clone, Copy, Serialize, specta::Type)]
 pub enum GainControlView {
     /// ハードウェア側のボリューム。校正に使える。
@@ -827,17 +756,6 @@ impl OutputKindView {
         match s {
             "headphones" => Self::Headphones,
             "speakers" => Self::Speakers,
-            _ => Self::Unknown,
-        }
-    }
-}
-
-impl MicModeView {
-    fn parse(s: &str) -> Self {
-        match s {
-            "Standard" => Self::Standard,
-            "VoiceIsolation" => Self::VoiceIsolation,
-            "WideSpectrum" => Self::WideSpectrum,
             _ => Self::Unknown,
         }
     }
@@ -1626,17 +1544,6 @@ pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.restore_saved_gain().map(|_| ())
 }
 
-/// 入力が届いているかを確かめる（`REQ-FW99Z9`）。
-///
-/// 権限が無いと macOS は無音を返す。 成否ではなくピークを見る。
-#[tauri::command(async)]
-pub fn probe_input(state: State<'_, AppState>, ms: u32) -> Result<Finite> {
-    let mut s = lock(&state)?;
-    let peak = s.probe_input(u64::from(ms));
-    state.follow_stream(&s);
-    peak.map(Finite::from)
-}
-
 /// いま録るべき行の収録を始める。
 ///
 /// `subbank` を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭
@@ -1877,19 +1784,6 @@ mod tests {
     /// `tests/offline.rs` の `境界のenumがバックエンドの綴りを網羅している` が見る。
     #[test]
     fn 境界のenumが綴りを写す() {
-        assert!(matches!(
-            MicModeView::parse("VoiceIsolation"),
-            MicModeView::VoiceIsolation
-        ));
-        assert!(matches!(
-            MicModeView::parse("Standard"),
-            MicModeView::Standard
-        ));
-        assert!(matches!(
-            MicModeView::parse("なにか別のもの"),
-            MicModeView::Unknown
-        ));
-
         assert!(matches!(
             GainControlView::parse("software"),
             GainControlView::Software

@@ -166,7 +166,7 @@ impl RepoView {
     /// 読むのに使う。
     pub(crate) fn walk(&self, dir: &str) -> Vec<String> {
         match self {
-            RepoView::WorkingTree { root } => walk_working_tree(root, dir),
+            RepoView::WorkingTree { root } => walk_working_tree(root, dir).files,
             RepoView::Revision { root, sha } => walk_revision(root, sha, dir),
             RepoView::InMemory { files, .. } => {
                 // `BTreeMap` は鍵順なので、並びは作業ツリーの走査と同じ辞書順になる。
@@ -181,6 +181,15 @@ impl RepoView {
                     .cloned()
                     .collect()
             }
+        }
+    }
+
+    /// `dir` の下で、中身の一覧を取れなかったディレクトリと、その理由。 [`Self::walk`] は黙って
+    /// 飛ばすので、欠けたまま数えてはいけない側がこれを見る。 作業ツリーにしか無い。
+    pub(crate) fn unreadable_dirs(&self, dir: &str) -> Vec<String> {
+        match self {
+            RepoView::WorkingTree { root } => walk_working_tree(root, dir).unreadable,
+            RepoView::Revision { .. } | RepoView::InMemory { .. } => Vec::new(),
         }
     }
 
@@ -323,7 +332,15 @@ fn parse_batch(out: &[u8], count: usize) -> Option<Vec<Batched>> {
     rest.is_empty().then_some(items)
 }
 
-fn walk_working_tree(root: &Path, dir: &str) -> Vec<String> {
+/// 作業ツリーを辿った結果。 どちらも根からの相対で、昇順。
+#[derive(Default)]
+struct Walked {
+    files: Vec<String>,
+    /// 一覧を取れなかったディレクトリと、その理由。
+    unreadable: Vec<String>,
+}
+
+fn walk_working_tree(root: &Path, dir: &str) -> Walked {
     // 空文字は根そのもの。`root.join("")` でも同じ結果になるが、
     // 空のパス要素を足さない形のほうが読める。
     let start = if dir.is_empty() {
@@ -331,11 +348,26 @@ fn walk_working_tree(root: &Path, dir: &str) -> Vec<String> {
     } else {
         root.join(dir)
     };
-    let mut out = Vec::new();
+    let relative = |p: &Path| {
+        p.strip_prefix(root)
+            .ok()
+            .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+    };
+    let mut out = Walked::default();
     let mut stack = vec![start];
     while let Some(d) = stack.pop() {
-        let Ok(rd) = fs::read_dir(&d) else { continue };
-        for e in rd.filter_map(Result::ok) {
+        let entries = fs::read_dir(&d).and_then(Iterator::collect::<std::io::Result<Vec<_>>>);
+        let entries = match entries {
+            Ok(entries) => entries,
+            // 無いディレクトリは、0 件と同じ。
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => {
+                let shown = relative(&d).unwrap_or_default();
+                out.unreadable.push(format!("{shown}: {e}"));
+                continue;
+            }
+        };
+        for e in entries {
             let p = e.path();
             let name = e.file_name();
             let name = name.to_string_lossy();
@@ -346,12 +378,11 @@ fn walk_working_tree(root: &Path, dir: &str) -> Vec<String> {
                 stack.push(p);
                 continue;
             }
-            if let Ok(rel) = p.strip_prefix(root) {
-                out.push(rel.to_string_lossy().replace('\\', "/"));
-            }
+            out.files.extend(relative(&p));
         }
     }
-    out.sort();
+    out.files.sort();
+    out.unreadable.sort();
     out
 }
 

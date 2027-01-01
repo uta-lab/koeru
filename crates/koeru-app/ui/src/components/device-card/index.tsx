@@ -1,21 +1,30 @@
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
 import { Breath } from "~/components/breath";
 import { Card } from "~/components/card";
 import { LiveWaveform } from "~/components/live-waveform";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/select";
-import { api, errorMessage, micModeLabel } from "~/lib/ipc";
-import { hasInput, PROBE_MS } from "~/lib/levels";
-import { devicesQuery } from "~/lib/queries";
+import type { MicProcessing } from "~/gql/graphql";
+import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
+import { inputDevicesQuery, openInput } from "~/lib/input-lease";
+import { api, errorMessage } from "~/lib/ipc";
+
+/** OS 側の音声処理の言い方。 SDL の値をそのまま見せない。 */
+const PROCESSING_LABEL: Record<MicProcessing, string> = {
+  STANDARD: "加工なし",
+  VOICE_ISOLATION: "声を強調する処理",
+  WIDE_SPECTRUM: "周囲音を広く拾う処理",
+  UNKNOWN: "判定できません",
+};
 
 type DeviceCardProps = {
+  /** 開いている音源の貸与。 */
+  project: ProjectLease;
   /** 選ばれているマイク。未選択なら `undefined`。 */
-  deviceId: string | undefined;
-  onDeviceChange: (id: string) => void;
+  deviceId: DeviceId | undefined;
+  onDeviceChange: (id: DeviceId) => void;
   /** ストリームが開いているか。選ばれているだけでは、まだ音は流れていない。 */
   armed: boolean;
-  /** ストリームが開いた・開けなかった。開くのが要る操作を押せるかは、これで決める。 */
-  onArmedChange: (armed: boolean) => void;
   onStatus: (message: string) => void;
 };
 
@@ -33,42 +42,36 @@ type DeviceCardProps = {
  * 「足りません」だけでは、何を削れば足りるのか分からない。
  */
 export const DeviceCard = ({
+  project,
   deviceId,
   armed,
   onDeviceChange,
-  onArmedChange,
   onStatus,
 }: DeviceCardProps) => {
-  const { data: devices } = useSuspenseQuery(devicesQuery());
+  const queryClient = useQueryClient();
+  const { data: devices } = useSuspenseQuery(inputDevicesQuery());
 
   /**
    * マイクを開く。
    *
-   * `arm_device` → `probe_input`（400ms 待つ）→ `estimate_space` の3手で
-   * 1つの操作。 押してから半秒以上かかるので、その間は選び直させない——
+   * 開く → 確かめる（400ms 待つ）→ `estimate_space` の3手で1つの操作。 押してから半秒以上かかるので、その間は選び直させない——
    * 途中で別のマイクを開くと、どちらの結果が後に着くか決まらない。
    *
    * 結果は `arm.data` が持つ。 別に state を置くと、次のマイクを開いている
    * 最中に前のマイクの結果が出たままになる。
    */
   const arm = useMutation({
-    mutationFn: async (id: string) => {
-      const mode = await api.armDevice(id);
-      const peak = await api.probeInput(PROBE_MS);
+    mutationFn: async (id: DeviceId) => {
+      const { input, processing } = await openInput(queryClient, project, id);
       const space = await api.estimateSpace();
-      return { mode, peak, space };
+      return { processing, alive: input !== null, space };
     },
     onMutate: () => onStatus("入力を確かめています"),
     // 届いているかを一度だけ言う。以後の値は波形とメーターが持つ（`REQ-H6C037`）。
-    onSuccess: ({ peak }) => {
-      onArmedChange(hasInput(peak));
-      onStatus(hasInput(peak) ? "音が届いています" : "音が届いていません");
-    },
-    // 前のマイクのストリームは、開き直す前に閉じている。
-    onError: () => onArmedChange(false),
+    onSuccess: ({ alive }) => onStatus(alive ? "音が届いています" : "音が届いていません"),
   });
 
-  const micMode = arm.data?.mode ?? null;
+  const processing = arm.data?.processing ?? null;
   const space = arm.data?.space ?? null;
 
   return (
@@ -85,8 +88,8 @@ export const DeviceCard = ({
         <Select
           {...(deviceId === undefined ? {} : { value: deviceId })}
           onValueChange={(id) => {
-            onDeviceChange(id);
-            arm.mutate(id);
+            onDeviceChange(id as DeviceId);
+            arm.mutate(id as DeviceId);
           }}
           disabled={arm.isPending}
         >
@@ -119,9 +122,9 @@ export const DeviceCard = ({
 
       <p className="text-xs text-slate-11">録っているあいだ、この設定は変わりません。</p>
 
-      {micMode !== null && micMode !== "Standard" && (
+      {processing !== null && processing !== "STANDARD" && (
         <p className="rounded-lg bg-slate-3 px-3 py-2 text-sm text-slate-12">
-          OS 側の音声処理が入っています（{micModeLabel(micMode)}）。
+          OS 側の音声処理が入っています（{PROCESSING_LABEL[processing]}）。
           システム設定のマイクモードを「標準」にすると、録った音がそのまま残ります。
         </p>
       )}

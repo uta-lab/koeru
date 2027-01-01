@@ -13,6 +13,9 @@
 //! 3. 表の外で足すもの——仮説の欄から読む支持・反証、未解決の問いが塞ぐリリース対象、出どころ、
 //!    宙に浮いた参照
 //!
+//! 要件を引いているコード（[`attach_citing_code`]）は項目にしない。 1件の要件を数十のファイルが
+//! 引くので、必ず読む項目に混ぜると、読むべき判断と要件が埋もれる。
+//!
 //! 予算（[`apply_budget`]）は必須の外の周辺だけを削る。 削ったものは数と内訳を残す
 //! ——予算は、黙って消す権限ではない。
 
@@ -25,7 +28,7 @@ use super::rules::{
 };
 use crate::graph::{GraphIssue, NodeKey, NodeProvenance, SemanticGraph};
 use crate::knowledge::design::{Design, DesignIssue, Hypothesis, Kind, relation as relation_spec};
-use crate::knowledge::{Id, IdForms, id_tokens};
+use crate::knowledge::{CodeCitations, Id, IdForms, id_tokens};
 use crate::repo::{RepoView, RevisionRef};
 
 /// 未解決の問いの状態の語。 legacy の語彙（`check-profile` も同じ値を見る）。
@@ -268,6 +271,8 @@ pub(crate) struct Item {
     pub(crate) superseded_by: Vec<Id>,
     /// 元の議論・実装 event への locator。 項目として数えない。
     pub(crate) provenance: Vec<String>,
+    /// この要件を引いている製品のコード。 項目として数えない。 引用であって、満たしている証明ではない。
+    pub(crate) cited_by: Vec<String>,
 }
 
 /// edge の同一性。
@@ -363,6 +368,8 @@ pub(crate) struct Context {
     /// 項目になった仮説の状態。 支持と反証を同じ面で出すために持つ。
     pub(crate) hypotheses: BTreeMap<Id, HypothesisState>,
     pub(crate) budget: Option<BudgetOutcome>,
+    /// 引用を探したが読めなかったコード。 空でなければ `cited_by` は欠けている。
+    pub(crate) unreadable_code: Vec<String>,
 }
 
 impl Context {
@@ -415,6 +422,7 @@ pub(crate) fn compile(world: &World<'_>, inputs: &[RootInput]) -> Context {
         broken,
         hypotheses: BTreeMap::new(),
         budget: None,
+        unreadable_code: Vec::new(),
     };
     for item in ctx.items.values() {
         if let NodeKey::Object(id) = &item.key
@@ -425,6 +433,26 @@ pub(crate) fn compile(world: &World<'_>, inputs: &[RootInput]) -> Context {
     }
     attach_broken(world, &mut ctx);
     ctx
+}
+
+/// 要件の項目に、それを引いている製品のコードを付ける。
+///
+/// 引用の増減は意味の変化に数えないので、比較元の版には要らない。 コードを全部読むので、
+/// 要件が1件も無い Context でも読まない。
+pub(crate) fn attach_citing_code(world: &World<'_>, ctx: &mut Context) {
+    let mut requirements = ctx
+        .items
+        .values_mut()
+        .filter(|i| i.kind == Kind::Requirement)
+        .peekable();
+    if requirements.peek().is_none() {
+        return;
+    }
+    let code = CodeCitations::scan(world.view, world.forms);
+    for item in requirements {
+        item.cited_by = code.files(&key_text(&item.key)).cloned().collect();
+    }
+    ctx.unreadable_code = code.unreadable;
 }
 
 /// 予算を掛ける。 削るのは必須の外の周辺だけ。 必須だけで超えるなら、削らずに超えたと残す。
@@ -488,6 +516,7 @@ pub(crate) fn apply_budget(full: &Context, limit: usize) -> Context {
             kept: keep.len(),
             omitted,
         }),
+        unreadable_code: full.unreadable_code.clone(),
     }
 }
 
@@ -763,6 +792,7 @@ impl<'w, 'v> Walk<'w, 'v> {
             facts: id.map(|id| facts_of(self.world, id)).unwrap_or_default(),
             superseded_by: self.world.design.successors(&self.world.graph, key),
             provenance: Vec::new(),
+            cited_by: Vec::new(),
         };
         self.items.insert(key.clone(), item);
         true
@@ -912,7 +942,7 @@ fn applies(rule: &Rule, kind: Kind, mode: Mode) -> bool {
     match mode {
         Mode::Full => true,
         // 連なりで入った記録（依って立つ要件）は、連なりの規則と、読むべき artifact だけを辿る。
-        // 縛る要件を形式にした contract や、実現する資源は、判断そのものの文脈に要る。
+        // 縛る要件を形式にした contract は、判断そのものの文脈に要る。
         Mode::Chain(code) => {
             (rule.code == code && rule.next == Next::SameRule) || rule.code == ARTIFACT_CLOSURE
         }

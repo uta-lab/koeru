@@ -23,7 +23,10 @@ use crate::knowledge::Id;
 use crate::knowledge::design::Kind;
 
 /// JSON の形の版。
-pub(crate) const FORMAT_VERSION: u32 = 1;
+pub(crate) const FORMAT_VERSION: u32 = 2;
+
+/// 要約に並べる、要件を引いているコードの数。 残りは件数だけを言い、詳細に全部出す。
+const CITING_SHOWN: usize = 5;
 
 /// 不完全として終わる理由。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,6 +159,14 @@ fn address_json(address: &Address) -> Value {
 fn ids_text(ids: &[Id]) -> String {
     ids.iter()
         .map(|i| format!("`{}`", i.as_str()))
+        .collect::<Vec<_>>()
+        .join("、")
+}
+
+fn paths_text(paths: &[String]) -> String {
+    paths
+        .iter()
+        .map(|p| format!("`{p}`"))
         .collect::<Vec<_>>()
         .join("、")
 }
@@ -518,7 +529,7 @@ fn cards(out: &mut String, view: &View<'_>) {
     if artifacts.is_empty() {
         let _ = writeln!(
             out,
-            "この Context に、形式 contract・実装・入口として結びついているものは無い。"
+            "この Context に、形式 contract・入口として結びついているものは無い。"
         );
     }
     for a in &artifacts {
@@ -528,6 +539,31 @@ fn cards(out: &mut String, view: &View<'_>) {
             item_line(a),
             place(a.origin.as_ref())
         );
+    }
+    let cited: Vec<&Item> = now
+        .items
+        .values()
+        .filter(|i| !i.cited_by.is_empty())
+        .collect();
+    if !cited.is_empty() {
+        let _ = writeln!(
+            out,
+            "\n要件を引いている製品のコード。 引用であって、満たしている証明ではない:\n"
+        );
+        for item in cited {
+            let rest = item.cited_by.len().saturating_sub(CITING_SHOWN);
+            let _ = writeln!(
+                out,
+                "- `{}`: {}{}",
+                key_text(&item.key),
+                paths_text(&item.cited_by[..item.cited_by.len() - rest]),
+                if rest == 0 {
+                    String::new()
+                } else {
+                    format!(" ほか {rest} 件（詳細を参照）")
+                }
+            );
+        }
     }
     let _ = writeln!(out);
 
@@ -567,6 +603,12 @@ fn gaps(out: &mut String, view: &View<'_>) {
     let edges = now.broken.len() - citations;
     if edges > 0 {
         let _ = writeln!(out, "- 解けない参照・欠け: {edges} 件（詳細を参照）");
+    }
+    for what in &now.unreadable_code {
+        let _ = writeln!(
+            out,
+            "- 読めないコード: {what}。 要件を引いているコードの一覧は欠けている"
+        );
     }
     if let Some(b) = &now.budget {
         if b.exceeded() {
@@ -726,11 +768,7 @@ fn details(out: &mut String, view: &View<'_>) {
                 out,
                 "- `{}`: {}",
                 key_text(&item.key),
-                item.provenance
-                    .iter()
-                    .map(|p| format!("`{p}`"))
-                    .collect::<Vec<_>>()
-                    .join("、")
+                paths_text(&item.provenance)
             );
         }
         let _ = writeln!(out);
@@ -775,6 +813,9 @@ fn item_detail(out: &mut String, item: &Item) {
             "  - 後継に置き換えられている: {}",
             ids_text(&item.superseded_by)
         );
+    }
+    if !item.cited_by.is_empty() {
+        let _ = writeln!(out, "  - 引いているコード: {}", paths_text(&item.cited_by));
     }
 }
 
@@ -1009,6 +1050,7 @@ pub(crate) fn json_payload(view: &View<'_>) -> Value {
             "not_found": now.roots.iter().filter(|r| r.state == RootState::NotFound)
                 .map(|r| r.input.text()).collect::<Vec<_>>(),
             "broken": now.broken.iter().map(broken_json).collect::<Vec<_>>(),
+            "unreadable_code": now.unreadable_code,
         },
         "not_machine_derivable": NOT_MACHINE.iter().map(|(n, name, reason)| json!({
             "card": n, "name": name, "reason": reason,
@@ -1083,6 +1125,7 @@ fn item_json(item: &Item) -> Value {
         },
         "superseded_by": item.superseded_by.iter().map(Id::as_str).collect::<Vec<_>>(),
         "provenance": item.provenance,
+        "cited_by": item.cited_by,
     })
 }
 
