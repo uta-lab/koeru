@@ -2974,6 +2974,14 @@ fn check_coverage_は読めないコードを飛ばさずに落とす() {
     let bad = fx.root.join("crates/fx/src/bad.rs");
     fs::write(&bad, b"// `REQ-tgt002` \xff\n").expect("書ける");
     failed("UTF-8 ではないファイル");
+    // 同じ引用を読む `context` は、欠けたと言うだけで落とさない。
+    let run = fx.run(&["context", "--root", "REQ-tgt001"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert!(
+        run.stdout
+            .contains("- 読めないコード: crates/fx/src/bad.rs: "),
+        "{run:?}"
+    );
     fs::remove_file(&bad).expect("消せる");
     assert_eq!(fx.run(&["check-coverage"]).code, 0);
 

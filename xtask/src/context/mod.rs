@@ -32,7 +32,8 @@ use crate::diagnostic::{Diagnostic, Severity, render_json, render_json_with};
 use crate::repo::{self, RepoView};
 use compare::{Changes, compare};
 use compile::{
-    Address, Context, RootInput, RootState, UnmappedReason, World, apply_budget, compile,
+    Address, Context, RootInput, RootState, UnmappedReason, World, apply_budget,
+    attach_citing_code, compile,
 };
 use render::{Incomplete, View};
 
@@ -149,10 +150,11 @@ pub(crate) fn execute(
         _ => None,
     };
 
-    let now = match request.budget {
+    let mut now = match request.budget {
         Some(limit) => apply_budget(&now_full, limit),
         None => now_full,
     };
+    attach_citing_code(&now_world, &mut now);
     let incomplete = incomplete(&now, before_full.as_ref());
 
     let at_address = Address {
@@ -256,6 +258,15 @@ fn diagnostics(now: &Context, incomplete: &[Incomplete]) -> Vec<Diagnostic> {
         note(
             "context.broken-reference",
             format!("解けない参照・欠けが {} 件ある", now.broken.len()),
+        );
+    }
+    if !now.unreadable_code.is_empty() {
+        note(
+            "context.unreadable-code",
+            format!(
+                "読めないコードが {} 件ある。 要件を引いているコードの一覧は欠けている",
+                now.unreadable_code.len()
+            ),
         );
     }
     if let Some(budget) = &now.budget
