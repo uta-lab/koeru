@@ -1,40 +1,43 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, mocked, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 
 import { NewVoice } from ".";
-import { api } from "~/lib/ipc";
+import { 音高の一覧 } from "~/components/tone-picker/catalog.mock";
+import { MethodPresetsDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { MethodPresetId } from "~/lib/graphql/scalars";
 
 const 単独音 = {
-  id: "single",
+  id: "single" as MethodPresetId,
   label: "単独音",
   summary: "1音ずつ、間をあけて読む",
-  rows: 21,
-  units: 102,
-  seconds: 265,
+  rowCount: 21,
+  unitCount: 102,
+  estimatedSeconds: 265,
   passes: 1,
   reach: "ゆっくりした曲が歌えます。",
   reading: "1音ずつ読むので、読み間違えにくい。",
 };
 
 const 連続音 = {
-  id: "sequential",
+  id: "sequential" as MethodPresetId,
   label: "連続音",
   summary: "続けて読む。音のつながりが滑らかになる",
-  rows: 312,
-  units: 1176,
-  seconds: 4140,
+  rowCount: 312,
+  unitCount: 1176,
+  estimatedSeconds: 4140,
   passes: 1,
   reach: "言葉のつながりが自然になります。",
   reading: "続けて読みます。行は短めです。",
 };
 
 const cvvc = {
-  id: "cvvc",
+  id: "cvvc" as MethodPresetId,
   label: "CVVC",
   summary: "短い並びを読む。音のつなぎ目も録る",
-  rows: 180,
-  units: 720,
-  seconds: 2400,
+  rowCount: 180,
+  unitCount: 720,
+  estimatedSeconds: 2400,
   passes: 1,
   reach: "速い曲でも言葉が聞き取れます。",
   reading: "続けて読みます。読みにくい並びが混ざります。",
@@ -45,18 +48,22 @@ const meta = {
   component: NewVoice,
   args: { onCreate: fn(), onClose: fn(), creating: false },
   beforeEach: () => {
-    mocked(api.methodPresets).mockResolvedValue([単独音, cvvc, 連続音]);
+    on(MethodPresetsDocument).respond(() => ({
+      catalog: { methodPresets: [単独音, cvvc, 連続音] },
+    }));
     // 収録音高は作り方とは別に選ぶ（`REQ-QSVF0D`）。
-    mocked(api.toneOptions).mockResolvedValue([
-      { midi: 55, name: "G3" },
-      { midi: 57, name: "A3" },
-      { midi: 62, name: "D4" },
-      { midi: 69, name: "A4" },
-    ]);
-    mocked(api.toneSuggestions).mockResolvedValue([
-      { label: "1本で始める", why: "まず1本録ります。", midi: [57] },
-      { label: "女声の目安", why: "録る量は3倍。", midi: [55, 62, 69] },
-    ]);
+    音高の一覧(
+      [
+        { midi: 55, name: "G3" },
+        { midi: 57, name: "A3" },
+        { midi: 62, name: "D4" },
+        { midi: 69, name: "A4" },
+      ],
+      [
+        { label: "1本で始める", midi: [57] },
+        { label: "女声の目安", midi: [55, 62, 69] },
+      ],
+    );
   },
 } satisfies Meta<typeof NewVoice>;
 
@@ -134,8 +141,10 @@ export const 綴りの表を選んで作る: Story = {
     );
     await expect(await c.findByText("presamp.ini")).toBeVisible();
     await userEvent.click(await c.findByRole("button", { name: "作る" }));
-    const bytes = Array.from(new TextEncoder().encode("[BEGINING_CV]"));
-    await expect(args.onCreate).toHaveBeenCalledWith("ミナ", "single", [57], bytes);
+    await expect(args.onCreate).toHaveBeenCalledWith("ミナ", "single", [57], {
+      name: "presamp.ini",
+      content: btoa("[BEGINING_CV]"),
+    });
   },
 };
 

@@ -47,6 +47,8 @@ use koeru_model::subbank::Cells;
 use crate::error::RuntimeError;
 use crate::lease::ProjectLease;
 use crate::runtime::ProjectRuntime;
+use crate::subbank::preset_of;
+use crate::voice::{VoiceState, rules_of, voice_state};
 
 /// 収録 facet（`meta/specs/application/schema/recording.graphql` の
 /// `RecordingFacet` の下敷き）。
@@ -301,6 +303,21 @@ impl ProjectReadSession {
     /// スナップショットを読めない。
     pub fn take(&self, take_id: i32) -> Result<Option<Take>, RuntimeError> {
         self.with_snapshot(|s| s.take(take_id))
+    }
+
+    /// 音源の姿（`Project.voice`）。 方式と表示名は manifest から、綴りは台帳の写しから。
+    ///
+    /// # Errors
+    ///
+    /// manifest かスナップショットを読めない。 実行時が閉じている。
+    pub fn voice(&self) -> Result<VoiceState, RuntimeError> {
+        let runtime = self.runtime.upgrade().ok_or(RuntimeError::LeaseExpired)?;
+        let manifest = runtime.dir().read_manifest()?;
+        let preset = preset_of(&manifest);
+        let mut guard = self.snapshot.lock().map_err(|_| RuntimeError::Poisoned)?;
+        let snapshot = guard.as_mut().ok_or(RuntimeError::Poisoned)?;
+        let rules = rules_of(snapshot, preset.set)?;
+        voice_state(snapshot, &rules, preset, &manifest.display_name)
     }
 
     /// 収録 facet。 初めて呼んだときだけ `rows_with_takes` を読む。

@@ -4,19 +4,22 @@
 
 use std::sync::Arc;
 
-use async_graphql::{Context, InputObject, Object, Result, SimpleObject, Union};
+use async_graphql::{Context, Enum, InputObject, Interface, Object, Result, SimpleObject, Union};
 use koeru_failure::{Action, Class, Failure, Outcome};
-use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError};
+use koeru_runtime::library::LibraryDenied;
+use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError, settings};
 use uuid::Uuid;
 
 use crate::context::Reads;
 use crate::distribution::DistributionFacet;
+use crate::intent::{Settled, settle, storage, unhandled};
 use crate::problem::{
-    CapabilityUnavailable, Details, ProjectLeaseExpired, RecoveryRequired, ReferenceNotFound,
-    ResourceBusy, StorageProblem, Unexpected,
+    CapabilityUnavailable, Details, MutationReceipt, OperationIdReused, ProjectLeaseExpired,
+    RecoveryRequired, ReferenceNotFound, ResourceBusy, StorageProblem, Unexpected,
 };
 use crate::repertoire::RepertoireFacet;
-use crate::scalars::{ProjectId, ProjectLease, Revision};
+use crate::scalars::{OperationId, ProjectId, ProjectLease, Revision};
+use crate::voice::{ImageColor, VoiceSummary};
 use crate::{Refusal, Services};
 
 #[derive(Debug, Default)]
@@ -31,10 +34,8 @@ impl ProjectQuery {
             .data::<Services>()?
             .project(&lease.0)
             .and_then(|(runtime, lease)| {
-                Ok(Project {
-                    id: ProjectId(runtime.project_id().to_string()),
-                    session: reads.open(&runtime, lease)?,
-                })
+                let session = reads.open(&runtime, lease)?;
+                Ok(Project { runtime, session })
             });
         match opened {
             Ok(project) => Ok(ProjectResult::Project(project)),
@@ -55,14 +56,44 @@ enum ProjectResult {
 /// 1つの版に固定した読み。 面は同じ [`ProjectReadSession`] から、引かれたときに読む。
 #[derive(Debug)]
 struct Project {
-    id: ProjectId,
+    runtime: Arc<ProjectRuntime>,
     session: Arc<ProjectReadSession>,
 }
 
 #[Object]
 impl Project {
-    async fn id(&self) -> &ProjectId {
-        &self.id
+    async fn id(&self) -> ProjectId {
+        ProjectId(self.runtime.project_id().to_string())
+    }
+
+    async fn display_name(&self) -> Result<String> {
+        let manifest = self
+            .runtime
+            .dir()
+            .read_manifest()
+            .map_err(|e| Unexpected::of(&e, Outcome::NotCommitted, "project.read"))?;
+        Ok(manifest.display_name)
+    }
+
+    async fn notices(&self) -> Vec<ProjectNotice> {
+        self.runtime
+            .rules_notice()
+            .map(|kept_as| {
+                ProjectNotice::RulesFileRestored(RulesFileRestored {
+                    kind: ProjectNoticeKind::RulesFileRestored,
+                    kept_as,
+                })
+            })
+            .into_iter()
+            .collect()
+    }
+
+    async fn voice(&self) -> Result<VoiceSummary> {
+        let voice = self
+            .session
+            .voice()
+            .map_err(|e| Unexpected::of(&e, Outcome::NotCommitted, "project.voice"))?;
+        Ok(VoiceSummary::of(&voice))
     }
 
     async fn lease(&self) -> ProjectLease {
@@ -83,6 +114,75 @@ impl Project {
 }
 
 const OPEN_PHASE: &str = "project.open";
+
+#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
+enum ProjectNoticeKind {
+    RulesFileRestored,
+}
+
+/// 本人が下ろすまで残る知らせ。
+#[derive(Interface, Debug)]
+#[graphql(field(name = "kind", ty = "&ProjectNoticeKind"))]
+enum ProjectNotice {
+    RulesFileRestored(RulesFileRestored),
+}
+
+#[derive(SimpleObject, Debug)]
+struct RulesFileRestored {
+    kind: ProjectNoticeKind,
+    kept_as: String,
+}
+
+#[derive(InputObject, Debug)]
+struct DismissProjectNoticeInput {
+    lease: ProjectLease,
+    operation_id: OperationId,
+    kind: ProjectNoticeKind,
+}
+
+#[derive(SimpleObject, Debug)]
+struct DismissProjectNoticePayload {
+    receipt: MutationReceipt,
+    outcome: DismissProjectNoticeOutcome,
+}
+
+#[derive(Union, Debug)]
+enum DismissProjectNoticeOutcome {
+    ProjectNoticeDismissed(ProjectNoticeDismissed),
+    ProjectLeaseExpired(ProjectLeaseExpired),
+    OperationIdReused(OperationIdReused),
+}
+
+#[derive(SimpleObject, Debug)]
+struct ProjectNoticeDismissed {
+    kind: ProjectNoticeKind,
+}
+
+#[derive(InputObject, Debug)]
+struct ChooseImageColorInput {
+    lease: ProjectLease,
+    operation_id: OperationId,
+    color: Option<ImageColor>,
+}
+
+#[derive(SimpleObject, Debug)]
+struct ChooseImageColorPayload {
+    receipt: MutationReceipt,
+    outcome: ChooseImageColorOutcome,
+}
+
+#[derive(Union, Debug)]
+enum ChooseImageColorOutcome {
+    ImageColorChosen(ImageColorChosen),
+    StorageProblem(StorageProblem),
+    ProjectLeaseExpired(ProjectLeaseExpired),
+    OperationIdReused(OperationIdReused),
+}
+
+#[derive(SimpleObject, Debug)]
+struct ImageColorChosen {
+    color: Option<ImageColor>,
+}
 
 #[derive(InputObject, Debug)]
 struct OpenProjectInput {
@@ -122,24 +222,9 @@ impl ProjectOpened {
             .read(self.runtime.lease())
             .map_err(|e| Unexpected::of(&e, Outcome::NotCommitted, OPEN_PHASE))?;
         Ok(Project {
-            id: ProjectId(self.runtime.project_id().to_string()),
+            runtime: Arc::clone(&self.runtime),
             session: Arc::new(session),
         })
-    }
-}
-
-/// 指した project がライブラリに無い。
-#[derive(Debug, thiserror::Error)]
-#[error("その声が見つからない")]
-struct UnknownProject;
-
-impl Failure for UnknownProject {
-    fn code(&self) -> &'static str {
-        "project.unknown"
-    }
-
-    fn class(&self) -> Class {
-        Class::Conflict
     }
 }
 
@@ -193,7 +278,7 @@ fn refused(e: &Refusal) -> std::result::Result<OpenProjectOutcome, Unexpected> {
 fn unknown_project() -> std::result::Result<OpenProjectOutcome, Unexpected> {
     Ok(OpenProjectOutcome::ReferenceNotFound(
         ReferenceNotFound::new(Details::expected(
-            &UnknownProject,
+            &LibraryDenied::UnknownProject,
             Outcome::NotCommitted,
             OPEN_PHASE,
         )?),
@@ -221,4 +306,90 @@ impl ProjectMutation {
         };
         Ok(OpenProjectPayload { outcome })
     }
+
+    async fn dismiss_project_notice(
+        &self,
+        ctx: &Context<'_>,
+        input: DismissProjectNoticeInput,
+    ) -> Result<DismissProjectNoticePayload> {
+        const PHASE: &str = "project.dismiss_notice";
+        let services = ctx.data::<Services>()?;
+        let kind = input.kind;
+        let settled = settle(
+            services,
+            &input.lease.0,
+            input.operation_id,
+            PHASE,
+            DismissRequest(kind),
+            |lease, r| {
+                let runtime = services.opened(&lease)?;
+                match r.0 {
+                    ProjectNoticeKind::RulesFileRestored => {
+                        settings::dismiss_rules_notice(&runtime, &lease)
+                    }
+                }
+            },
+        )?;
+        let (receipt, outcome) = match settled {
+            Settled::Answered((), receipt) => (
+                receipt,
+                DismissProjectNoticeOutcome::ProjectNoticeDismissed(ProjectNoticeDismissed {
+                    kind,
+                }),
+            ),
+            Settled::Reused(p, receipt) => {
+                (receipt, DismissProjectNoticeOutcome::OperationIdReused(p))
+            }
+            Settled::Expired(p, receipt) => {
+                (receipt, DismissProjectNoticeOutcome::ProjectLeaseExpired(p))
+            }
+            // この結果の union には、保存の失敗の枝が無い。
+            Settled::Failed(e, _) => return Err(unhandled(&e, PHASE).into()),
+        };
+        Ok(DismissProjectNoticePayload { receipt, outcome })
+    }
+
+    async fn choose_image_color(
+        &self,
+        ctx: &Context<'_>,
+        input: ChooseImageColorInput,
+    ) -> Result<ChooseImageColorPayload> {
+        const PHASE: &str = "project.choose_image_color";
+        let services = ctx.data::<Services>()?;
+        let settled = settle(
+            services,
+            &input.lease.0,
+            input.operation_id,
+            PHASE,
+            ColorRequest(input.color),
+            |lease, r| {
+                let runtime = services.opened(&lease)?;
+                settings::choose_image_color(&runtime, &lease, r.0.map(Into::into))
+            },
+        )?;
+        let (receipt, outcome) = match settled {
+            Settled::Answered(color, receipt) => (
+                receipt,
+                ChooseImageColorOutcome::ImageColorChosen(ImageColorChosen {
+                    color: color.map(Into::into),
+                }),
+            ),
+            Settled::Reused(p, receipt) => (receipt, ChooseImageColorOutcome::OperationIdReused(p)),
+            Settled::Expired(p, receipt) => {
+                (receipt, ChooseImageColorOutcome::ProjectLeaseExpired(p))
+            }
+            Settled::Failed(e, receipt) => (
+                receipt,
+                ChooseImageColorOutcome::StorageProblem(storage(&e, PHASE)?),
+            ),
+        };
+        Ok(ChooseImageColorPayload { receipt, outcome })
+    }
 }
+
+/// 控えと突き合わせる要求。 種類ごとに別の型にする。
+#[derive(PartialEq)]
+struct DismissRequest(ProjectNoticeKind);
+
+#[derive(PartialEq)]
+struct ColorRequest(Option<ImageColor>);

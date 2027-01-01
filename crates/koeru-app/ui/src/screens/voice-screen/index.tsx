@@ -382,7 +382,7 @@ const VoiceBody = ({
 
       {/* 知らせが無ければ枠ごと消す。 空の枠が余白だけ取ると、面の頭が下がる。 */}
       <div className="px-8 pt-4 empty:hidden">
-        <PresampNotice voiceId={id} />
+        <PresampNotice />
       </div>
 
       {/* 状態の変化を支援技術へ通知する（`REQ-E65GR8`）。 */}

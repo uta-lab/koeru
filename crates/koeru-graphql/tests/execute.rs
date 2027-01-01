@@ -17,6 +17,7 @@ use koeru_graphql::{
 use koeru_runtime::distribution::export::ExportHost;
 use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
+use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::subbank::{
     AddRequest, RemoveRequest, ReorderRequest, ReviseRequest, SubbankAnswer, SubbankHost,
@@ -98,6 +99,76 @@ mutation Open($project: ProjectId!) {
       ... on ProjectOpened { lease project { id lease } }
       ... on Problem { code class commit actions message }
     }
+  }
+}";
+
+const LIBRARY: &str = "
+query Library {
+  library { projects {
+    __typename
+    ... on ProjectSummary { id displayName rowCount subbankCount voice { covered required songsInBank imageColor completion handoff } }
+    ... on UnreadableProject { id displayName code class }
+  } }
+  catalog {
+    methodPresets(toneCount: 1) { id rowCount }
+    toneSuggestions { tones { midi name } }
+    toneOptions { midi }
+  }
+}";
+
+const CREATE: &str = "
+mutation Create($id: OperationId!, $name: String!, $preset: MethodPresetId!, $rules: FileInput) {
+  createProject(input: { operationId: $id, displayName: $name, preset: $preset, tones: [57], rules: $rules }) {
+    receipt { commit replayed revision }
+    outcome {
+      __typename
+      ... on ProjectCreated { project { id displayName } }
+      ... on Problem { code }
+      ... on InvalidRequest { violations { field code } }
+    }
+  }
+}";
+
+const RENAME: &str = "
+mutation Rename($id: OperationId!, $project: ProjectId!, $name: String!) {
+  renameProject(input: { operationId: $id, project: $project, displayName: $name }) {
+    receipt { commit replayed }
+    outcome {
+      __typename
+      ... on ProjectRenamed { project { displayName } }
+      ... on Problem { code }
+    }
+  }
+}";
+
+const RENAME_ONLY: &str = "
+mutation RenameOnly($id: OperationId!, $project: ProjectId!, $name: String!) {
+  renameProject(input: { operationId: $id, project: $project, displayName: $name }) {
+    receipt { commit replayed revision }
+    outcome { __typename }
+  }
+}";
+
+const COLOR: &str = "
+mutation Color($lease: ProjectLease!, $id: OperationId!, $color: ImageColor) {
+  chooseImageColor(input: { lease: $lease, operationId: $id, color: $color }) {
+    receipt { commit replayed revision }
+    outcome { __typename ... on ImageColorChosen { color } ... on Problem { code } }
+  }
+}";
+
+const NOTICE: &str = "
+query Notice($lease: ProjectLease!) {
+  project(lease: $lease) {
+    ... on Project { revision displayName notices { kind ... on RulesFileRestored { keptAs } } voice { imageColor } }
+  }
+}";
+
+const DISMISS: &str = "
+mutation Dismiss($lease: ProjectLease!, $id: OperationId!) {
+  dismissProjectNotice(input: { lease: $lease, operationId: $id, kind: RULES_FILE_RESTORED }) {
+    receipt { commit replayed }
+    outcome { __typename }
   }
 }";
 
@@ -207,6 +278,13 @@ impl Fixture {
             "add": ADD,
             "twice": TWICE,
             "watch": WATCH,
+            "library": LIBRARY,
+            "create": CREATE,
+            "rename": RENAME,
+            "rename_only": RENAME_ONLY,
+            "color": COLOR,
+            "notice": NOTICE,
+            "dismiss": DISMISS,
         });
         operations
             .as_object_mut()
@@ -215,6 +293,7 @@ impl Fixture {
         let executor = Executor::new(
             Services {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
+                library: Arc::new(LibraryStore::at(root.join("library"))),
                 projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
                 lifecycle: Arc::new(Opener {
                     library: root.join("library"),
@@ -694,4 +773,276 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
     assert_eq!(error["extensions"]["code"], "project.snapshot_out_of_order");
     assert_eq!(error["extensions"]["outcome"], "not_committed");
     assert_eq!(error["message"], "想定外の失敗が起きた");
+}
+
+fn data(response: &Value) -> &Value {
+    assert_eq!(response.get("errors"), None, "{response}");
+    &response["data"]
+}
+
+fn create(f: &Fixture, id: &str, name: &str, preset: &str) -> Value {
+    let response = f.run(
+        "create",
+        json!({ "id": id, "name": name, "preset": preset, "rules": null }),
+    );
+    data(&response)["createProject"].clone()
+}
+
+fn rename(f: &Fixture, id: &str, project: &Value, name: &str) -> Value {
+    let response = f.run(
+        "rename",
+        json!({ "id": id, "project": project, "name": name }),
+    );
+    data(&response)["renameProject"].clone()
+}
+
+fn listed(f: &Fixture) -> Vec<Value> {
+    let response = f.run("library", json!({}));
+    data(&response)["library"]["projects"]
+        .as_array()
+        .expect("配列であること")
+        .clone()
+}
+
+#[test]
+fn 作る指示が2回届いても_project_は1つ() {
+    let f = Fixture::new("create");
+    let id = operation_id();
+    let first = create(&f, &id, "A", "single");
+    assert_eq!(first["outcome"]["__typename"], "ProjectCreated", "{first}");
+    assert_eq!(first["receipt"]["replayed"], false);
+
+    let again = create(&f, &id, "A", "single");
+    assert_eq!(again["outcome"], first["outcome"]);
+    assert_eq!(again["receipt"]["replayed"], true);
+
+    let other = create(&f, &id, "B", "single");
+    assert_eq!(other["outcome"]["__typename"], "OperationIdReused");
+    // 識別子は意図の種類をまたいで1つ。
+    let project = &first["outcome"]["project"]["id"];
+    assert_eq!(
+        rename(&f, &id, project, "B")["outcome"]["__typename"],
+        "OperationIdReused"
+    );
+
+    let projects = listed(&f);
+    assert_eq!(projects.len(), 1);
+    assert_eq!(projects[0]["displayName"], "A");
+    assert_eq!(projects[0]["subbankCount"], 1);
+    assert!(projects[0]["rowCount"].as_i64().expect("数であること") > 0);
+    assert_eq!(projects[0]["voice"]["completion"], "INCOMPLETE");
+}
+
+#[test]
+fn 作った受領証の版は_開いた_project_の版と同じ() {
+    let f = Fixture::new("create-revision");
+    let created = create(&f, &operation_id(), "A", "single");
+    let project = created["outcome"]["project"]["id"].clone();
+    f.run("open", json!({ "project": project }));
+    let runtime = f.slot.current().expect("開いていること");
+    let revision = runtime
+        .read(runtime.lease())
+        .expect("読めること")
+        .revision()
+        .to_string();
+    assert_eq!(created["receipt"]["revision"], revision);
+}
+
+#[test]
+fn 途中で止まった作成を送り直しても_2つ目を作らない() {
+    let f = Fixture::new("create-incomplete");
+    let id = operation_id();
+    std::fs::create_dir_all(f.root.join("library").join(&id)).expect("作れること");
+    let again = create(&f, &id, "A", "single");
+    assert_eq!(again["outcome"]["__typename"], "StorageProblem", "{again}");
+    assert_eq!(again["outcome"]["code"], "project.create_incomplete");
+    assert_eq!(again["receipt"]["commit"], "UNKNOWN");
+    assert_eq!(listed(&f).len(), 1);
+}
+
+#[test]
+fn 選んだ綴りの表は_base64_で届く() {
+    let f = Fixture::new("create-rules");
+    let with = |content: &str| {
+        f.run(
+            "create",
+            json!({
+                "id": operation_id(), "name": "A", "preset": "single",
+                "rules": { "name": "presamp.ini", "content": content },
+            }),
+        )
+    };
+    // `[VERSION]\n1.7\n`
+    let created = with("W1ZFUlNJT05dCjEuNwo=");
+    assert_eq!(
+        data(&created)["createProject"]["outcome"]["__typename"],
+        "ProjectCreated"
+    );
+    // UTF-8 でも Shift_JIS でもないバイト列。
+    let unreadable = with("/////w==");
+    let outcome = &data(&unreadable)["createProject"]["outcome"];
+    assert_eq!(outcome["__typename"], "InvalidRequest", "{unreadable}");
+    assert_eq!(outcome["violations"][0]["field"], "rules");
+    assert_eq!(outcome["violations"][0]["code"], "presamp.unreadable");
+    // base64 でない中身は、要求の誤りとして断る。
+    let broken = with("%%%");
+    assert!(broken.get("errors").is_some(), "{broken}");
+    assert_eq!(listed(&f).len(), 1);
+}
+
+#[test]
+fn 受け取れない作り方は_何も作らずに欄を返す() {
+    let f = Fixture::new("invalid-preset");
+    let refused = create(&f, &operation_id(), "A", "nothing");
+    assert_eq!(
+        refused["outcome"]["__typename"], "InvalidRequest",
+        "{refused}"
+    );
+    assert_eq!(refused["outcome"]["violations"][0]["field"], "preset");
+    assert_eq!(refused["receipt"]["commit"], "NOT_COMMITTED");
+    assert!(listed(&f).is_empty());
+}
+
+#[test]
+fn 古い改名の送り直しは_あとの名前を上書きしない() {
+    let f = Fixture::new("rename");
+    let project = create(&f, &operation_id(), "A", "single")["outcome"]["project"]["id"].clone();
+    let rename = |id: &str, name: &str| rename(&f, id, &project, name);
+    let old = operation_id();
+    assert_eq!(rename(&old, "B")["outcome"]["__typename"], "ProjectRenamed");
+    assert_eq!(
+        rename(&operation_id(), "C")["outcome"]["project"]["displayName"],
+        "C"
+    );
+    let replayed = rename(&old, "B");
+    assert_eq!(replayed["receipt"]["replayed"], true);
+    assert_eq!(replayed["outcome"]["project"]["displayName"], "C");
+    assert_eq!(
+        rename(&old, "D")["outcome"]["__typename"],
+        "OperationIdReused"
+    );
+    assert_eq!(
+        rename(&operation_id(), "  ")["outcome"]["__typename"],
+        "InvalidRequest"
+    );
+    assert_eq!(listed(&f)[0]["displayName"], "C");
+}
+
+#[test]
+fn 指した先の無い改名は_参照先なしになる() {
+    let f = Fixture::new("rename-unknown");
+    for project in [json!(operation_id()), json!("識別子ではない")] {
+        let refused = rename(&f, &operation_id(), &project, "B");
+        assert_eq!(
+            refused["outcome"]["__typename"], "ReferenceNotFound",
+            "{refused}"
+        );
+        assert_eq!(refused["outcome"]["code"], "project.unknown");
+        assert_eq!(refused["receipt"]["commit"], "NOT_COMMITTED");
+    }
+}
+
+#[test]
+fn 台帳を読めない音源も_名前と理由を添えて一覧に残る() {
+    let f = Fixture::new("unreadable");
+    let id = create(&f, &operation_id(), "A", "single")["outcome"]["project"]["id"].clone();
+    let dir = f
+        .root
+        .join("library")
+        .join(id.as_str().expect("文字列であること"));
+    std::fs::write(dir.join("project.db"), "壊れた台帳").expect("書けること");
+    let projects = listed(&f);
+    assert_eq!(
+        projects[0]["__typename"], "UnreadableProject",
+        "{projects:?}"
+    );
+    assert_eq!(projects[0]["id"], id);
+    assert_eq!(projects[0]["displayName"], "A");
+    assert_eq!(projects[0]["code"], "project.ledger_unreadable");
+    assert_eq!(projects[0]["class"], "CORRUPT");
+
+    // 名前は manifest にあるので変えられる。 要約を引かなければ、受領証は失わない。
+    let response = f.run(
+        "rename_only",
+        json!({ "id": operation_id(), "project": id, "name": "B" }),
+    );
+    let renamed = &data(&response)["renameProject"];
+    assert_eq!(renamed["outcome"]["__typename"], "ProjectRenamed");
+    assert_eq!(renamed["receipt"]["commit"], "COMMITTED");
+    assert_eq!(renamed["receipt"]["revision"], "unknown");
+    assert_eq!(listed(&f)[0]["displayName"], "B");
+}
+
+#[test]
+fn 選んだ色は_送り直しで上書きされない() {
+    let f = Fixture::new("color");
+    let runtime = f.open_project();
+    let lease = runtime.lease().to_string();
+    let color = |id: &str, color: Value| {
+        let response = f.run("color", json!({ "lease": lease, "id": id, "color": color }));
+        data(&response)["chooseImageColor"].clone()
+    };
+    let chosen = || {
+        let response = f.run("notice", json!({ "lease": lease }));
+        data(&response)["project"]["voice"]["imageColor"].clone()
+    };
+    let old = operation_id();
+    let first = color(&old, json!("TEAL"));
+    assert_eq!(first["outcome"]["color"], "TEAL");
+    assert_eq!(first["receipt"]["commit"], "COMMITTED");
+    color(&operation_id(), json!("PLUM"));
+
+    let replayed = color(&old, json!("TEAL"));
+    assert_eq!(replayed["receipt"]["replayed"], true);
+    assert_eq!(
+        replayed["receipt"]["revision"],
+        first["receipt"]["revision"]
+    );
+    assert_eq!(chosen(), "PLUM");
+    assert_eq!(
+        color(&old, json!("PINK"))["outcome"]["__typename"],
+        "OperationIdReused"
+    );
+
+    assert_eq!(
+        color(&operation_id(), Value::Null)["outcome"]["color"],
+        Value::Null
+    );
+    assert_eq!(chosen(), Value::Null);
+
+    f.open_project();
+    let expired = color(&operation_id(), json!("TEAL"));
+    assert_eq!(expired["outcome"]["__typename"], "ProjectLeaseExpired");
+}
+
+#[test]
+fn 綴りの表を戻した知らせは_下ろすまで残る() {
+    let f = Fixture::new("notice");
+    let runtime = f.open_project();
+    let lease = runtime.lease().to_string();
+    let notices = || {
+        let response = f.run("notice", json!({ "lease": lease }));
+        data(&response)["project"]["notices"].clone()
+    };
+    let prepare = || {
+        koeru_runtime::opening::prepare(&runtime, koeru_core::inventory::UnitSet::Core)
+            .expect("支度できること");
+    };
+    prepare();
+    assert_eq!(notices(), json!([]));
+    std::fs::write(runtime.dir().presamp_path(), "書き換えた").expect("書けること");
+    prepare();
+    let kept = notices();
+    assert_eq!(kept[0]["kind"], "RULES_FILE_RESTORED", "{kept}");
+    assert!(kept[0]["keptAs"].is_string());
+
+    let id = operation_id();
+    for replayed in [false, true] {
+        let response = f.run("dismiss", json!({ "lease": lease, "id": id }));
+        let dismissed = &data(&response)["dismissProjectNotice"];
+        assert_eq!(dismissed["outcome"]["__typename"], "ProjectNoticeDismissed");
+        assert_eq!(dismissed["receipt"]["commit"], "COMMITTED");
+        assert_eq!(dismissed["receipt"]["replayed"], replayed);
+        assert_eq!(notices(), json!([]));
+    }
 }

@@ -73,7 +73,7 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 
 ## 旧コマンドからの移行
 
-tauri-specta の 95 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
+tauri-specta の 86 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
 GraphQL へ移したコマンドは、登録からも表からも消す。
 新しい操作を tauri-specta に足さない（`DEC-NWRM7M`）。 刷新の例外（`DEC-DEH9HF`）は `DEC-R9D5SA` が
 置き換えた。 例外で足したものは表の末尾か下の節に並び、GraphQL へ移すまで残る。
@@ -81,15 +81,7 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | コマンド | 行き先 | 種類 |
 |---|---|---|
 | `list_devices` | `Query.audio` の `inputDevices` | Query |
-| `list_projects` | `Query.library` | Query |
-| `method_presets` | `Query.catalog` の `methodPresets` | Query |
-| `tone_suggestions` | `Query.catalog` の `toneSuggestions` | Query |
-| `tone_options` | `Query.catalog` の `toneOptions` | Query |
-| `create_project` | `Mutation.createProject` | Mutation |
-| `rename_project` | `Mutation.renameProject` | Mutation |
-| `voice_state` | `Project.voice` | Query |
-| `presamp_notice` | `Project.notices` の `RulesFileRestored` | Query |
-| `dismiss_presamp_notice` | `Mutation.dismissProjectNotice` | Mutation |
+| `voice_state` | `Project.voice`。 画面が読む方式と行の数は `Project.voice` に無いので、残る | Query |
 | `progress` | `Project.voice` と `RecordingFacet` の `remaining` / `byTone` / `order` | Query |
 | `chosen_device` | `RecordingFacet` の `chosenDevice` / `input` / `activeCapture` | Query |
 | `arm_device` | `Mutation.armInput` | Mutation |
@@ -161,7 +153,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `take_pitch` | `Take.pitch`（`DEC-DEH9HF` の例外で足した）。 口は `Query.project` の `lease` を取らない。 テイクが無ければ `ledger.unknown_take` の失敗 | Query |
 | `guide_tempo` | `RecordingFacet.guideTempo`。 刷新のあいだの例外で足した（`DEC-DEH9HF`） | Query |
 | `set_guide_tempo` | `Mutation.setGuideTempo`。 刷新のあいだの例外で足した（`DEC-DEH9HF`）。 入力の `lease`・`operationId` は運ばず、それを照合する枝（`ProjectLeaseExpired`・`OperationIdReused`）と `receipt` も返さない | Mutation |
-| `choose_image_color` | `Mutation.chooseImageColor`。 刷新のあいだの例外で足した（`DEC-DEH9HF`）。 入力の `lease`・`operationId` は運ばず、受領証は返さない。 `OperationIdReused` は返らず、開いていないときは `ProjectLeaseExpired` を返す。 現在の値は `Project.voice` の `imageColor` で、`voice_state` と `list_projects` の `state` が運ぶ | Mutation |
 | `reveal_project` | desktop host の API。 渡すものは無く、開いている音源の在り処は host が引く（`reveal_release` と同じ。 `REQ-KW0AR4`）。 SDL には足さない | host |
 
 コマンドの外で消えるもの。 `finish_take` が返していた波形のサムネイルは

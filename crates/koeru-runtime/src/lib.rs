@@ -48,6 +48,7 @@
 //!
 //! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）の facet はまだここに無い。
 
+pub mod catalog;
 pub mod distribution;
 pub mod error;
 pub mod exporting;
@@ -55,13 +56,16 @@ pub mod host;
 pub mod importing;
 pub mod jobs;
 pub mod lease;
+pub mod library;
 pub mod opening;
 pub mod privacy;
 pub mod review;
 pub mod runtime;
 pub mod session;
+pub mod settings;
 pub mod subbank;
 pub mod time;
+pub mod voice;
 
 pub use error::RuntimeError;
 /// 確定を伴う意図の識別子。 台帳に書くものも書かないもの（[`privacy`]）も同じ型で受ける。

@@ -26,6 +26,7 @@ mod distribution;
 mod executor;
 mod inputs;
 mod intent;
+mod library;
 mod operations;
 mod privacy;
 mod problem;
@@ -35,6 +36,7 @@ mod scalars;
 mod shared;
 mod subbank;
 mod target;
+mod voice;
 
 use async_graphql::{EmptySubscription, MergedObject, SDLExportOptions, SchemaBuilder};
 
@@ -47,12 +49,17 @@ pub use async_graphql::Response;
 
 /// 読みの root。 領域ごとの型を束ねる。
 #[derive(MergedObject, Debug, Default)]
-struct Query(project::ProjectQuery, privacy::PrivacyQuery);
+struct Query(
+    project::ProjectQuery,
+    library::LibraryQuery,
+    privacy::PrivacyQuery,
+);
 
 /// 意図の root。
 #[derive(MergedObject, Debug, Default)]
 struct Mutation(
     project::ProjectMutation,
+    library::LibraryMutation,
     privacy::PrivacyMutation,
     subbank::SubbankMutation,
     distribution::DistributionMutation,

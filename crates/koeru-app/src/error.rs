@@ -172,6 +172,8 @@ from_failure!(
     koeru_package::icon::IconError,
     koeru_package::tree::BuildError,
     koeru_runtime::RuntimeError,
+    koeru_runtime::library::LibraryDenied,
+    koeru_runtime::library::LibraryError,
     koeru_runtime::exporting::ExportError,
     koeru_runtime::importing::ImportError,
     koeru_runtime::subbank::SubbankError,

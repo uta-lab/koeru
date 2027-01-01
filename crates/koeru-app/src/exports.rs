@@ -31,6 +31,7 @@ use koeru_runtime::exporting;
 use koeru_runtime::host::{self, Applied, Based, HostFailure};
 use koeru_runtime::subbank::{Violation, preset_of};
 use koeru_runtime::time::now_rfc3339;
+use koeru_runtime::voice::rules_of;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime};
 use uuid::Uuid;
 
@@ -39,7 +40,7 @@ use crate::graphql_export::refused;
 use crate::graphql_host::failure;
 use crate::packaging::{self, Gates, PackageState};
 use crate::review;
-use crate::studio::{non_nfc_names, rules_of};
+use crate::studio::non_nfc_names;
 
 /// 確定を待つ計画。
 #[derive(Debug, Clone)]
@@ -93,7 +94,7 @@ impl Source {
     }
 
     fn rules(&self, ledger: &mut Ledger) -> Result<Rules> {
-        rules_of(ledger, preset_of(&self.manifest).set)
+        Ok(rules_of(ledger, preset_of(&self.manifest).set)?)
     }
 
     /// 組み立てる前の関門。 順は旧いコマンド（`Studio::export_gate`）と同じ。

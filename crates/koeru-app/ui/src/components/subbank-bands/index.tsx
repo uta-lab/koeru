@@ -33,7 +33,7 @@ export type Band = {
 /**
  * 方式と、それを作るプリセットの識別子。 並びはボードの段（単独音・連続音・CVVC）。
  *
- * 識別子は `koeru_model::preset::builtin` の `id`。 `method_presets` からは引かない
+ * 識別子は `koeru_model::preset::builtin` の `id`。 `Catalog.methodPresets` からは引かない
  * ——あちらは所要時間の差が小さいものを畳む（`REQ-2X53XQ`）ので、3つ揃って返るとは限らない。
  */
 const LANE_METHODS: readonly { method: RecordingMethod; preset: string }[] = [

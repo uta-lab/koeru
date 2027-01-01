@@ -1,5 +1,5 @@
 /* eslint-disable */
-import type { DateTime, OperationId, ProjectId, ProjectLease } from '../lib/graphql/scalars';
+import type { Base64Bytes, DateTime, MethodPresetId, OperationId, ProjectId, ProjectLease } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -18,6 +18,69 @@ export type ConsentSubject =
   | 'CRASH_REPORTS'
   | 'USAGE';
 
+/** consumer が選んだファイル。 */
+export type FileInput = {
+  content: Base64Bytes;
+  /** 題の候補を作るための名前。 ディレクトリを含めない。 */
+  name: string;
+};
+
+/**
+ * 本人が選べる11色。 色の値は画面が持つ。 赤系と琥珀系は入れない（`DEC-W0WJQA`）。
+ * 並びは判断記録の表の順。
+ */
+export type ImageColor =
+  | 'BLUE'
+  | 'CYAN'
+  | 'GREEN'
+  | 'INDIGO'
+  | 'LIME'
+  | 'PINK'
+  | 'PLUM'
+  | 'PURPLE'
+  | 'SKY'
+  | 'TEAL'
+  | 'VIOLET';
+
+export type ProjectNoticeKind =
+  | 'RULES_FILE_RESTORED';
+
+/** 作り方。 */
+export type RecordingMethod =
+  | 'CVVC'
+  | 'MULTI_PITCH_SEQUENTIAL'
+  | 'SEQUENTIAL'
+  | 'SINGLE';
+
+export type MethodPresetsQueryVariables = Exact<{
+  toneCount: number;
+}>;
+
+
+export type MethodPresetsQuery = { catalog: { methodPresets: Array<{ id: MethodPresetId, label: string, summary: string, rowCount: number, unitCount: number, estimatedSeconds: number, passes: number, reach: string, reading: string }> } };
+
+export type ProjectNoticesQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type ProjectNoticesQuery = { project:
+    | { __typename: 'Project', notices: Array<{ keptAs: string, kind: ProjectNoticeKind }> }
+    | { __typename: 'ProjectLeaseExpired' }
+   };
+
+export type DismissProjectNoticeMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+}>;
+
+
+export type DismissProjectNoticeMutation = { dismissProjectNotice: { outcome:
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ProjectNoticeDismissed' }
+     } };
+
 export type PrivacyPanel_PrivacySettingsFragment = { usage: ConsentState, crashReports: ConsentState, lastSentAt: DateTime | null } & { ' $fragmentName'?: 'PrivacyPanel_PrivacySettingsFragment' };
 
 export type OpenProjectMutationVariables = Exact<{
@@ -31,6 +94,65 @@ export type OpenProjectMutation = { openProject: { outcome:
       | { __typename: 'RecoveryRequired', message: string }
       | { __typename: 'ReferenceNotFound', message: string }
       | { __typename: 'ResourceBusy', message: string }
+      | { __typename: 'StorageProblem', message: string }
+     } };
+
+export type ToneCatalogQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ToneCatalogQuery = { catalog: { toneOptions: Array<{ midi: number, name: string }>, toneSuggestions: Array<{ label: string, tones: Array<{ midi: number, name: string }> }> } };
+
+type VoiceTile_ProjectListing_ProjectSummary_Fragment = { __typename: 'ProjectSummary', displayName: string, method: RecordingMethod, voice: { covered: number, required: number, singableSongs: number, songsInBank: number, rings: Array<{ covered: number, total: number }>, color: { hue: number, chroma: number, lightness: number } | null } } & { ' $fragmentName'?: 'VoiceTile_ProjectListing_ProjectSummary_Fragment' };
+
+type VoiceTile_ProjectListing_UnreadableProject_Fragment = { __typename: 'UnreadableProject', message: string, unreadableName: string | null } & { ' $fragmentName'?: 'VoiceTile_ProjectListing_UnreadableProject_Fragment' };
+
+export type VoiceTile_ProjectListingFragment =
+  | VoiceTile_ProjectListing_ProjectSummary_Fragment
+  | VoiceTile_ProjectListing_UnreadableProject_Fragment
+;
+
+export type LibraryQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type LibraryQuery = { library: { projects: Array<
+      | (
+        { __typename: 'ProjectSummary', id: ProjectId, displayName: string, voice: { imageColor: ImageColor | null, color: { hue: number, chroma: number, lightness: number } | null } }
+        & { ' $fragmentRefs'?: { 'VoiceTile_ProjectListing_ProjectSummary_Fragment': VoiceTile_ProjectListing_ProjectSummary_Fragment } }
+      )
+      | (
+        { __typename: 'UnreadableProject', id: ProjectId, unreadableName: string | null }
+        & { ' $fragmentRefs'?: { 'VoiceTile_ProjectListing_UnreadableProject_Fragment': VoiceTile_ProjectListing_UnreadableProject_Fragment } }
+      )
+    > } };
+
+export type RenameProjectMutationVariables = Exact<{
+  operationId: OperationId;
+  project: ProjectId;
+  displayName: string;
+}>;
+
+
+export type RenameProjectMutation = { renameProject: { outcome:
+      | { __typename: 'InvalidRequest', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectRenamed' }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'StorageProblem', message: string }
+     } };
+
+export type CreateProjectMutationVariables = Exact<{
+  operationId: OperationId;
+  displayName: string;
+  preset: MethodPresetId;
+  tones: Array<number> | number;
+  rules?: FileInput | null | undefined;
+}>;
+
+
+export type CreateProjectMutation = { createProject: { outcome:
+      | { __typename: 'InvalidRequest', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectCreated', project: { id: ProjectId } }
       | { __typename: 'StorageProblem', message: string }
      } };
 
@@ -49,6 +171,20 @@ export type ChoosePrivacyConsentMutationVariables = Exact<{
 export type ChoosePrivacyConsentMutation = { choosePrivacyConsent: { outcome:
       | { __typename: 'OperationIdReused', message: string }
       | { __typename: 'PrivacyConsentChosen', privacy: { ' $fragmentRefs'?: { 'PrivacyPanel_PrivacySettingsFragment': PrivacyPanel_PrivacySettingsFragment } } }
+      | { __typename: 'StorageProblem', message: string }
+     } };
+
+export type ChooseImageColorMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  color?: ImageColor | null | undefined;
+}>;
+
+
+export type ChooseImageColorMutation = { chooseImageColor: { outcome:
+      | { __typename: 'ImageColorChosen' }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
       | { __typename: 'StorageProblem', message: string }
      } };
 
@@ -77,6 +213,80 @@ export const PrivacyPanel_PrivacySettingsFragmentDoc = new TypedDocumentString(`
   lastSentAt
 }
     `, {"fragmentName":"PrivacyPanel_PrivacySettings"}) as unknown as TypedDocumentString<PrivacyPanel_PrivacySettingsFragment, unknown>;
+export const VoiceTile_ProjectListingFragmentDoc = new TypedDocumentString(`
+    fragment VoiceTile_ProjectListing on ProjectListing {
+  __typename
+  ... on ProjectSummary {
+    displayName
+    method
+    voice {
+      covered
+      required
+      singableSongs
+      songsInBank
+      rings {
+        covered
+        total
+      }
+      color {
+        hue
+        chroma
+        lightness
+      }
+    }
+  }
+  ... on UnreadableProject {
+    unreadableName: displayName
+    message
+  }
+}
+    `, {"fragmentName":"VoiceTile_ProjectListing"}) as unknown as TypedDocumentString<VoiceTile_ProjectListingFragment, unknown>;
+export const MethodPresetsDocument = new TypedDocumentString(`
+    query MethodPresets($toneCount: Int!) {
+  catalog {
+    methodPresets(toneCount: $toneCount) {
+      id
+      label
+      summary
+      rowCount
+      unitCount
+      estimatedSeconds
+      passes
+      reach
+      reading
+    }
+  }
+}
+    `, {"hash":"sha256:46a30c93770092054ab6fc2cb5e056b0f353b9cf080f1cc6c863e70299705e63"}) as unknown as TypedDocumentString<MethodPresetsQuery, MethodPresetsQueryVariables>;
+export const ProjectNoticesDocument = new TypedDocumentString(`
+    query ProjectNotices($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      notices {
+        kind
+        ... on RulesFileRestored {
+          keptAs
+        }
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:0422407a76d42b06c2bdd54a96b15b12672446b1e9e297eef443b320d8ed447f"}) as unknown as TypedDocumentString<ProjectNoticesQuery, ProjectNoticesQueryVariables>;
+export const DismissProjectNoticeDocument = new TypedDocumentString(`
+    mutation DismissProjectNotice($lease: ProjectLease!, $operationId: OperationId!) {
+  dismissProjectNotice(
+    input: {lease: $lease, operationId: $operationId, kind: RULES_FILE_RESTORED}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:7eb798601a7359c9f3a2111fb8e0febc497caffa0864fdb4d4f3720c7d5d28b0"}) as unknown as TypedDocumentString<DismissProjectNoticeMutation, DismissProjectNoticeMutationVariables>;
 export const OpenProjectDocument = new TypedDocumentString(`
     mutation OpenProject($project: ProjectId!) {
   openProject(input: {project: $project}) {
@@ -92,6 +302,107 @@ export const OpenProjectDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:80582ed73fc561f37f3d47e7c665bfdce3a002857f8caab569f9f7836fa95a3c"}) as unknown as TypedDocumentString<OpenProjectMutation, OpenProjectMutationVariables>;
+export const ToneCatalogDocument = new TypedDocumentString(`
+    query ToneCatalog {
+  catalog {
+    toneOptions {
+      midi
+      name
+    }
+    toneSuggestions {
+      label
+      tones {
+        midi
+        name
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:988cf529c806ac32a68013370bd28c489fad26b7cf254f0bbe1a7018df63b063"}) as unknown as TypedDocumentString<ToneCatalogQuery, ToneCatalogQueryVariables>;
+export const LibraryDocument = new TypedDocumentString(`
+    query Library {
+  library {
+    projects {
+      ...VoiceTile_ProjectListing
+      __typename
+      ... on ProjectSummary {
+        id
+        displayName
+        voice {
+          color {
+            hue
+            chroma
+            lightness
+          }
+          imageColor
+        }
+      }
+      ... on UnreadableProject {
+        id
+        unreadableName: displayName
+      }
+    }
+  }
+}
+    fragment VoiceTile_ProjectListing on ProjectListing {
+  __typename
+  ... on ProjectSummary {
+    displayName
+    method
+    voice {
+      covered
+      required
+      singableSongs
+      songsInBank
+      rings {
+        covered
+        total
+      }
+      color {
+        hue
+        chroma
+        lightness
+      }
+    }
+  }
+  ... on UnreadableProject {
+    unreadableName: displayName
+    message
+  }
+}`, {"hash":"sha256:0acad0f935da82bfeedea7c636f40342e36941934e3acf1be8606f07ef9ff221"}) as unknown as TypedDocumentString<LibraryQuery, LibraryQueryVariables>;
+export const RenameProjectDocument = new TypedDocumentString(`
+    mutation RenameProject($operationId: OperationId!, $project: ProjectId!, $displayName: String!) {
+  renameProject(
+    input: {operationId: $operationId, project: $project, displayName: $displayName}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:05a09603e6ef1564e4ca6511774d8ca94a0f449b73e2b5af4292dcaa458a59e4"}) as unknown as TypedDocumentString<RenameProjectMutation, RenameProjectMutationVariables>;
+export const CreateProjectDocument = new TypedDocumentString(`
+    mutation CreateProject($operationId: OperationId!, $displayName: String!, $preset: MethodPresetId!, $tones: [Int!]!, $rules: FileInput) {
+  createProject(
+    input: {operationId: $operationId, displayName: $displayName, preset: $preset, tones: $tones, rules: $rules}
+  ) {
+    outcome {
+      __typename
+      ... on ProjectCreated {
+        project {
+          id
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:b76ae5485e7cdfc14ae2b9116118b6a0951f34fda29f28e9cce3f87e0bef091d"}) as unknown as TypedDocumentString<CreateProjectMutation, CreateProjectMutationVariables>;
 export const PrivacyDocument = new TypedDocumentString(`
     query Privacy {
   privacy {
@@ -126,3 +437,17 @@ export const ChoosePrivacyConsentDocument = new TypedDocumentString(`
   crashReports
   lastSentAt
 }`, {"hash":"sha256:c77419b175abbb0d4bd5b08a5f18ab97e24695128affa48609cedcb4567055a8"}) as unknown as TypedDocumentString<ChoosePrivacyConsentMutation, ChoosePrivacyConsentMutationVariables>;
+export const ChooseImageColorDocument = new TypedDocumentString(`
+    mutation ChooseImageColor($lease: ProjectLease!, $operationId: OperationId!, $color: ImageColor) {
+  chooseImageColor(
+    input: {lease: $lease, operationId: $operationId, color: $color}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:9ddddc7853f3aeef9c82140e305ee549a290fbf75b4f39f398dd9c2767485d48"}) as unknown as TypedDocumentString<ChooseImageColorMutation, ChooseImageColorMutationVariables>;
