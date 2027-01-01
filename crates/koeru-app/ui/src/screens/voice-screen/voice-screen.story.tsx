@@ -3,8 +3,9 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
-import { ChooseRecordingOrderDocument } from "~/gql/graphql";
+import { ArmInputDocument, ChooseRecordingOrderDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
+import { 入力 } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
 import type { SongView, VoiceStateView } from "~/lib/ipc";
 import {
@@ -154,9 +155,8 @@ const 台帳 = () => {
   mocked(api.staleTakes).mockResolvedValue([]);
   mocked(api.modelNotice).mockResolvedValue("# 同梱しているモデルと辞書\n");
 
-  mocked(api.listDevices).mockResolvedValue([{ id: "builtin", name: "MacBook Pro のマイク" }]);
   // まだ一度も選んでいない音源（`REQ-4GQKKD`）。「録る」は押せない姿で出る。
-  mocked(api.chosenDevice).mockResolvedValue({ id: null, armed: false, recording: false });
+  入力();
   mocked(api.pendingWork).mockResolvedValue(0);
   mocked(api.streamEnvelope).mockResolvedValue(1);
   mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
@@ -254,11 +254,7 @@ export const 収録中に開き直した: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
   beforeEach: () => {
     台帳();
-    mocked(api.chosenDevice).mockResolvedValue({
-      id: "builtin",
-      armed: true,
-      recording: true,
-    });
+    入力({ chosen: "builtin", open: true, recording: true });
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("止める"));
@@ -267,21 +263,24 @@ export const 収録中に開き直した: Story = {
   },
 };
 
+let rust: ReturnType<typeof 入力> | undefined;
+
 /** 面を開いたあとに、Rust の側でマイクが開いた・閉じた。 */
-const マイクが変わった = (armed: { before: boolean; after: boolean }, peak: number) => () => {
+const マイクが変わる面 = (open: boolean, peak: number) => () => {
   台帳();
-  mocked(api.chosenDevice)
-    .mockReset()
-    .mockResolvedValueOnce({ id: "builtin", armed: armed.before, recording: false })
-    .mockResolvedValue({ id: "builtin", armed: armed.after, recording: false });
-  mocked(api.armDevice).mockResolvedValue("Standard");
-  mocked(api.probeInput).mockResolvedValue(peak);
+  rust = 入力({ chosen: "builtin", open, peak });
   mocked(api.startTake).mockReset().mockResolvedValue("s004");
 };
 
-const 録ってから設定を開く = async (canvasElement: HTMLElement, recorded: () => void) => {
+const 録ってから設定を開く = async (
+  canvasElement: HTMLElement,
+  changed: () => void,
+  recorded: () => void,
+) => {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByRole("button", { name: "録る" }));
+  const record = await canvas.findByRole("button", { name: "録る" });
+  changed();
+  await userEvent.click(record);
   await waitFor(recorded);
   await userEvent.click(await canvas.findByRole("button", { name: "設定" }));
   return canvas.findByRole("button", { name: "合わせる" });
@@ -290,24 +289,31 @@ const 録ってから設定を開く = async (canvasElement: HTMLElement, record
 /** 挿し直したマイクは Rust が開き直す。 録れるなら、レベルも合わせられる。 */
 export const 挿し直しで開いた: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${REOPENED_ID}&tab=sound`),
-  beforeEach: マイクが変わった({ before: false, after: true }, 0.1),
+  beforeEach: マイクが変わる面(false, 0.1),
   play: async ({ canvasElement }) => {
-    const calibrate = await 録ってから設定を開く(canvasElement, () =>
-      expect(api.startTake).toHaveBeenCalled(),
+    const calibrate = await 録ってから設定を開く(
+      canvasElement,
+      () => rust?.開き直す("builtin"),
+      () => expect(api.startTake).toHaveBeenCalled(),
     );
     await expect(calibrate).toBeEnabled();
+    // 開いていたので、画面からは開き直さない。
+    await expect(on(ArmInputDocument).sent()).toHaveLength(0);
   },
 };
 
 /** 抜けたマイクを開き直しても音が届かなければ、レベルは合わせられない。 */
 export const 抜けたあと音が届かない: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${SILENT_ID}&tab=sound`),
-  beforeEach: マイクが変わった({ before: true, after: false }, 0),
+  beforeEach: マイクが変わる面(true, 0),
   play: async ({ canvasElement }) => {
-    const calibrate = await 録ってから設定を開く(canvasElement, () =>
-      expect(canvasElement.textContent).toContain("音が届いていません"),
+    const calibrate = await 録ってから設定を開く(
+      canvasElement,
+      () => rust?.閉じる(),
+      () => expect(canvasElement.textContent).toContain("音が届いていません"),
     );
     await expect(calibrate).toBeDisabled();
+    await expect(api.startTake).not.toHaveBeenCalled();
   },
 };
 

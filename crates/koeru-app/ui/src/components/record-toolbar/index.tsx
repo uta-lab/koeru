@@ -4,7 +4,6 @@ import { Icon, type IconName } from "~/components/icon";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/select";
 import { type FragmentType, getFragmentData, graphql } from "~/gql";
 import type { RecordingOrderMode } from "~/gql/graphql";
-import type { DeviceView } from "~/lib/ipc";
 import { RECORDING_ORDERS, recordingOrderLabel } from "~/lib/labels";
 
 export const RecordToolbarTempoFragment = graphql(`
@@ -25,7 +24,7 @@ type RecordToolbarProps = {
   tempo: FragmentType<typeof RecordToolbarTempoFragment>;
   /** テンポを変えたとき。 範囲と刻みの中の値だけが来る（`DEC-0XVAY6`）。 */
   onTempoChange: (bpm: number) => void;
-  devices: readonly DeviceView[];
+  devices: readonly { id: string; name: string }[];
   /** 選んでいるマイク。 まだ選んでいなければ `undefined`。 */
   deviceId: string | undefined;
   onDeviceChange: (deviceId: string) => void;

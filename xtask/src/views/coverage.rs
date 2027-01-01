@@ -6,7 +6,7 @@
 //!
 //! - `formalizes` — どの FSL の contract が、要件の一部を形式にしているか。 一部であって
 //!   完全な表現ではない（`partial`）
-//! - `implements` — 製品のどのファイルが要件を引いているか（[`code`]、`DEC-GR0QPN`）。
+//! - `implements` — 製品のどのファイルが要件を引いているか（[`CodeCitations`]、`DEC-GR0QPN`）。
 //!   部品の台帳の採用行は、台帳があるあいだも数えない。 両方を数えると、台帳を消したときに
 //!   軸が痩せたのか、走査がずれたのかを見分けられない
 //! - `targets` — どの Probe が要件を確かめるためのものか。 実行したことは意味しない
@@ -15,11 +15,9 @@
 //! 関係の規則は D00 の語彙（`knowledge::design`）が持つ。 `formalizes` と `targets` は graph の
 //! edge を読む。 覆っていない要件の合否は持たない。
 
-mod code;
-
 use crate::graph::{NodeKey, SemanticGraph};
 use crate::knowledge::design::{Design, Kind, relation};
-use crate::knowledge::{Id, IdForms};
+use crate::knowledge::{CodeCitations, Id, IdForms};
 use crate::repo::RepoView;
 
 /// 1本の関係から見た被覆。
@@ -75,6 +73,8 @@ pub(crate) struct CoverageSummary {
 pub(crate) struct Coverage {
     /// 要件の ID 順。
     pub(crate) requirements: Vec<RequirementCoverage>,
+    /// 読めなかったコード。 空でなければ `implements` は欠けている。
+    pub(crate) unreadable: Vec<String>,
 }
 
 impl Coverage {
@@ -82,7 +82,7 @@ impl Coverage {
     /// node すべて（技術要件と、定量の要件である上限）。
     pub(crate) fn build(view: &RepoView, design: &Design, graph: &SemanticGraph) -> Self {
         let forms = IdForms::of(design.objects().map(|o| o.id().as_str()));
-        let code = code::citing_files(view, forms);
+        let code = CodeCitations::scan(view, forms);
         let mut requirements: Vec<RequirementCoverage> = graph
             .nodes()
             .filter(|n| Kind::of(n) == Some(Kind::Requirement))
@@ -100,9 +100,7 @@ impl Coverage {
                         relation: "implements",
                         partial: false,
                         by: code
-                            .get(id.as_str())
-                            .into_iter()
-                            .flatten()
+                            .files(id.as_str())
                             .map(|rel| NodeKey::Locator {
                                 kind: Kind::Source.name(),
                                 value: rel.clone(),
@@ -114,7 +112,23 @@ impl Coverage {
             })
             .collect();
         requirements.sort_by(|a, b| a.requirement.cmp(&b.requirement));
-        Self { requirements }
+        Self {
+            requirements,
+            unreadable: code.unreadable,
+        }
+    }
+
+    /// 拡張子が `extensions` のどれかのファイルが、要件を1件でも引いているか。
+    pub(crate) fn is_cited_from(&self, extensions: &[&str]) -> bool {
+        self.requirements
+            .iter()
+            .flat_map(|r| &r.implements.by)
+            .any(|key| match key {
+                NodeKey::Locator { value, .. } => value
+                    .rsplit_once('.')
+                    .is_some_and(|(_, ext)| extensions.contains(&ext)),
+                NodeKey::Object(_) => false,
+            })
     }
 
     pub(crate) fn summary(&self) -> CoverageSummary {

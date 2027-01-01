@@ -245,7 +245,7 @@ pub(crate) const RULES: &[Rule] = &[
         DEC,
         REQUIRED,
     ),
-    // artifact closure。 読むべき形式 contract・実装・入口。 満足の証明ではない。
+    // artifact closure。 読むべき形式 contract・入口。 満足の証明ではない。
     rule(
         ARTIFACT_CLOSURE,
         "要件の一部を形式にしている contract",
@@ -253,15 +253,6 @@ pub(crate) const RULES: &[Rule] = &[
         "formalizes",
         Dir::In,
         CONTRACT,
-        REQUIRED,
-    ),
-    rule(
-        ARTIFACT_CLOSURE,
-        "要件を実現する資源",
-        REQ,
-        "implements",
-        Dir::In,
-        ANY,
         REQUIRED,
     ),
     rule(
@@ -443,7 +434,7 @@ pub(crate) const NOT_TRAVERSED: &[(&str, &str)] = &[
     ),
     (
         "implements",
-        "要件を実現する資源は、要件から読む向き（`RULES` の artifact closure）だけ辿る",
+        "要件を実現する資源は、記録の edge ではなくコードの引用から読む。 `compile` が要件の項目に付ける",
     ),
     (
         "context_for",

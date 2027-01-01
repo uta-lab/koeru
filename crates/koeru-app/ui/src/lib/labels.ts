@@ -1,9 +1,7 @@
 /*
  * Rust の識別子を、画面に出す日本語へ直す。
  *
- * `~/lib/ipc` にも同じ役目のものがある（`micModeLabel`）。 あちらは
- * 境界の層に属するもので、ここは画面の語彙。 分けているのは、
- * ここが `docs/reports/ux/direction.md` の言葉の規律に従うため——
+ * ここは画面の語彙。 `docs/reports/ux/direction.md` の言葉の規律に従う——
  * 内部表現の名前を出さない、評価しない、単位を省かない。
  */
 import type { RecordingOrderMode } from "~/gql/graphql";

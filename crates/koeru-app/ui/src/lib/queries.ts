@@ -174,33 +174,5 @@ export const modelNoticeQuery = () =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** デバイスは台帳ではない。抜き差しで変わるが、画面の操作では変わらない。 */
-export const devicesQuery = () =>
-  queryOptions({ queryKey: ["devices"], queryFn: () => api.listDevices() });
-
-/**
- * この音源で選ばれているマイク（`REQ-4GQKKD`）。
- *
- * 台帳の鍵の下に置かない。 テイクが確定しても選択は変わらないので、
- * 確定ごとに取り直す理由が無い。
- *
- * 音源ごとの鍵にする。 台帳から引く値なので、別の音源へ移ったら別の答えになる。
- */
-export const chosenDeviceQuery = (id: string) =>
-  queryOptions({
-    queryKey: ["chosen-device", id],
-    queryFn: () => api.chosenDevice(),
-    /*
-     * 画面が出るたびに取り直す。
-     *
-     * **溜めた値を渡さない。** 画面側は初期値としてしか読まない
-     * （`useState` に入れる）ので、古い値を返されるとそのまま固定される
-     * ——テイクの面から戻ったときに「開いていない」ままになり、
-     * 校正と回り込みの確認が押せなくなる。
-     */
-    staleTime: 0,
-    gcTime: 0,
-  });
-
 /** 台帳から読むものを全部取り直させる。テイクを確定させたら呼ぶ。 */
 export const ledgerKey = [LEDGER] as const;

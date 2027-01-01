@@ -109,7 +109,7 @@ fn failed(studio: &mut Studio, e: AppError) -> HostFailure {
     failure(e).at(studio.ledger_revision().ok().map(|r| r.to_string()))
 }
 
-/// 開いたばかりの入力。
+/// 開いている入力の今の姿。
 fn opened(
     studio: &mut Studio,
     device: &koeru_audio::DeviceId,
@@ -175,6 +175,16 @@ impl<R: Runtime> AudioHost for Audio<R> {
         Ok(AudioEnvironment {
             input_devices,
             output_route,
+        })
+    }
+
+    fn current_input(&self, project: ProjectLease) -> Result<Option<InputLease>, HostFailure> {
+        self.in_project(project, |studio| {
+            studio
+                .open_device()
+                .map(|device| opened(studio, &device, mac::active_microphone_mode()))
+                .transpose()
+                .map_err(failure)
         })
     }
 

@@ -16,6 +16,7 @@ import {
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { Revision } from "~/lib/graphql/scalars";
+import { 入力 } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
 import type { SongView, TakeView } from "~/lib/ipc";
 import {
@@ -153,8 +154,7 @@ const meta = {
     音高を答える(pitch);
     mocked(api.songStatus).mockResolvedValue(songs);
     枠を返す(() => [subbank(NORMAL, "Normal", 1, 3), subbank(WHISPER, "Whisper", 0, 2)]);
-    mocked(api.listDevices).mockResolvedValue([{ id: "mic-1", name: "内蔵マイク" }]);
-    mocked(api.chosenDevice).mockResolvedValue({ id: "mic-1", armed: true, recording: false });
+    入力({ devices: [{ id: "mic-1", name: "内蔵マイク" }], chosen: "mic-1", open: true });
     mocked(api.streamEnvelope).mockResolvedValue(1);
     mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
     mocked(api.startTake).mockResolvedValue("n2");
@@ -219,7 +219,12 @@ export const ボタンだけで録る: Story = {
  */
 export const 確定を待つ: Story = {
   beforeEach: () => {
-    mocked(api.chosenDevice).mockResolvedValue({ id: "mic-1", armed: true, recording: true });
+    入力({
+      devices: [{ id: "mic-1", name: "内蔵マイク" }],
+      chosen: "mic-1",
+      open: true,
+      recording: true,
+    });
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
@@ -257,7 +262,12 @@ export const カウント: Story = {
 /** 録音中に入ってきた。 Rust が録っているので「止める」から始まる。 */
 export const 録音中: Story = {
   beforeEach: () => {
-    mocked(api.chosenDevice).mockResolvedValue({ id: "mic-1", armed: true, recording: true });
+    入力({
+      devices: [{ id: "mic-1", name: "内蔵マイク" }],
+      chosen: "mic-1",
+      open: true,
+      recording: true,
+    });
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
@@ -498,8 +508,7 @@ export const ボード: Story = {
     音高を答える(boardPitch(8));
     mocked(api.songStatus).mockResolvedValue(BOARD_SONGS);
     枠を返す(() => [subbank(NORMAL, "Normal", 93, 131)]);
-    mocked(api.listDevices).mockResolvedValue([{ id: "usb", name: "USB Audio CODEC" }]);
-    mocked(api.chosenDevice).mockResolvedValue({ id: "usb", armed: true, recording: false });
+    入力({ devices: [{ id: "usb", name: "USB Audio CODEC" }], chosen: "usb", open: true });
     mocked(api.songPlan).mockResolvedValue({
       rows: ["b3", "b4", "b5", "b6"].map((row_id) => ({ row_id, text: "", units: 1 })),
       covers: 4,
