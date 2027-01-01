@@ -24,6 +24,7 @@ import type {
   OperationId,
   ProjectId,
   ProjectLease,
+  Revision,
   SubbankId,
 } from "~/lib/graphql/scalars";
 import { api, errorMessage, type RowTakesView } from "~/lib/ipc";
@@ -176,6 +177,10 @@ const ReviseSubbank = graphql(`
         ... on Problem {
           message
         }
+        ... on RevisionConflict {
+          code
+          actual
+        }
       }
     }
   }
@@ -203,6 +208,10 @@ const RemoveSubbank = graphql(`
         ... on Problem {
           message
         }
+        ... on RevisionConflict {
+          code
+          actual
+        }
       }
     }
   }
@@ -217,6 +226,26 @@ const RemoveSubbank = graphql(`
  */
 const currentRevision = async (lease: ProjectLease) =>
   readSubbanks(await execute(SubbanksDocument, { lease })).revision;
+
+type Intent = { operationId: OperationId; baseRevision: Revision };
+
+/**
+ * 版が古いと断られたら、返ってきた版と新しい `operationId` で1回だけ送り直す。
+ *
+ * 版の読みは書き込みのロックを待たないので、テイクの確定中に押すと、待つあいだに版が進む。
+ * `subbank.takes_changed` は送り直さない。 本人に示したテイク数と違う。
+ */
+const onCurrentRevision = async <
+  T extends { outcome: { __typename: string; code?: string; actual?: Revision } },
+>(
+  intent: Intent,
+  send: (intent: Intent) => Promise<T>,
+) => {
+  const first = await send(intent);
+  const { code, actual } = first.outcome;
+  if (code !== "project.revision_conflict" || actual === undefined) return first;
+  return send({ operationId: newOperationId(), baseRevision: actual });
+};
 
 /** 枠の名乗り（声色と音階。 「Normal A3」）。 歌えない曲の「どの枠の」に使う。 */
 const whereLabel = (s: Subbank) =>
@@ -366,14 +395,18 @@ const VoicebankBody = ({ id }: { id: string }) => {
       operationId: OperationId;
       subbank: BandSubbank;
     }) => {
-      const { removeSubbank } = await execute(RemoveSubbank, {
-        lease: opened(),
-        operationId,
-        baseRevision: await currentRevision(opened()),
-        subbank: subbank.id as SubbankId,
-        acknowledgedTakes: subbank.takes,
-      });
-      return removeSubbank;
+      return onCurrentRevision(
+        { operationId, baseRevision: await currentRevision(opened()) },
+        async (intent) => {
+          const { removeSubbank } = await execute(RemoveSubbank, {
+            ...intent,
+            lease: opened(),
+            subbank: subbank.id as SubbankId,
+            acknowledgedTakes: subbank.takes,
+          });
+          return removeSubbank;
+        },
+      );
     },
     onMutate: () => setSubbankNotice(null),
     onError: failSubbank,
@@ -389,18 +422,23 @@ const VoicebankBody = ({ id }: { id: string }) => {
       let baseRevision = await currentRevision(opened());
       for (const change of changes) {
         const clear = change.voiceColor === null;
-        const { reviseSubbank } = await execute(ReviseSubbank, {
-          lease: opened(),
-          operationId: newOperationId(),
-          baseRevision,
-          subbank: change.subbank as SubbankId,
-          voiceColor: change.voiceColor ?? null,
-          clearVoiceColor: clear ? true : null,
-          preset: (change.preset ?? null) as MethodPresetId | null,
-        });
-        const { outcome } = reviseSubbank;
+        const revised = await onCurrentRevision(
+          { operationId: newOperationId(), baseRevision },
+          async (intent) => {
+            const { reviseSubbank } = await execute(ReviseSubbank, {
+              ...intent,
+              lease: opened(),
+              subbank: change.subbank as SubbankId,
+              voiceColor: change.voiceColor ?? null,
+              clearVoiceColor: clear ? true : null,
+              preset: (change.preset ?? null) as MethodPresetId | null,
+            });
+            return reviseSubbank;
+          },
+        );
+        const { outcome } = revised;
         if (outcome.__typename !== "SubbankRevised") return { outcome };
-        baseRevision = reviseSubbank.receipt.revision;
+        baseRevision = revised.receipt.revision;
       }
       return { outcome: { __typename: "SubbankRevised" } };
     },

@@ -416,7 +416,7 @@ export type ReviseSubbankMutation = { reviseSubbank: { receipt: { revision: Revi
       | { __typename: 'OperationIdReused', message: string }
       | { __typename: 'ProjectLeaseExpired', message: string }
       | { __typename: 'ReferenceNotFound', message: string }
-      | { __typename: 'RevisionConflict', message: string }
+      | { __typename: 'RevisionConflict', message: string, code: string, actual: Revision }
       | { __typename: 'StorageProblem', message: string }
       | { __typename: 'SubbankConflict', message: string }
       | { __typename: 'SubbankRevised' }
@@ -437,7 +437,7 @@ export type RemoveSubbankMutation = { removeSubbank: { outcome:
       | { __typename: 'ProjectLeaseExpired', message: string }
       | { __typename: 'ReferenceNotFound', message: string }
       | { __typename: 'ResourceBusy', message: string }
-      | { __typename: 'RevisionConflict', message: string }
+      | { __typename: 'RevisionConflict', message: string, code: string, actual: Revision }
       | { __typename: 'StorageProblem', message: string }
       | { __typename: 'SubbankRemoved' }
      } };
@@ -1002,10 +1002,14 @@ export const ReviseSubbankDocument = new TypedDocumentString(`
       ... on Problem {
         message
       }
+      ... on RevisionConflict {
+        code
+        actual
+      }
     }
   }
 }
-    `, {"hash":"sha256:a9bd81b8d63fa099e6bf30eda8708e9d5d54b1c2ac4a6fb3de38a37a67da6da7"}) as unknown as TypedDocumentString<ReviseSubbankMutation, ReviseSubbankMutationVariables>;
+    `, {"hash":"sha256:6f7efdd6c6d956509a5b077ce52d1401fdeb6e3c26ba69b10d2ab5f3030ca20e"}) as unknown as TypedDocumentString<ReviseSubbankMutation, ReviseSubbankMutationVariables>;
 export const RemoveSubbankDocument = new TypedDocumentString(`
     mutation RemoveSubbank($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $subbank: SubbankId!, $acknowledgedTakes: Int!) {
   removeSubbank(
@@ -1016,7 +1020,11 @@ export const RemoveSubbankDocument = new TypedDocumentString(`
       ... on Problem {
         message
       }
+      ... on RevisionConflict {
+        code
+        actual
+      }
     }
   }
 }
-    `, {"hash":"sha256:b13bf314eaecddf2acd9b8a05593a5bbd59bd3be8fe6fb8819f83b075d7f6e22"}) as unknown as TypedDocumentString<RemoveSubbankMutation, RemoveSubbankMutationVariables>;
+    `, {"hash":"sha256:fb962d28a6b863d247d06759030a7fe553507c6e6c1fba3a954e35c683c37a48"}) as unknown as TypedDocumentString<RemoveSubbankMutation, RemoveSubbankMutationVariables>;
