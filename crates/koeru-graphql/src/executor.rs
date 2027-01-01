@@ -1,8 +1,9 @@
-//! 一覧にある operation を1つ実行する。
+//! 一覧にある operation を1つ実行するか、購読する。
 
 use std::fmt;
 use std::time::Instant;
 
+use async_graphql::futures_util::stream::{self, BoxStream, StreamExt as _};
 use async_graphql::{ErrorExtensionValues, Request, Response, ServerError};
 use koeru_failure::{Class, Failure, Outcome};
 use serde::Deserialize;
@@ -17,7 +18,7 @@ const PHASE: &str = "graphql.execute";
 
 /// 運び口が受け取る要求。 領域の操作が増えても形は変わらない。
 ///
-/// 購読を足すときも、同じ hash と変数で引く（`DEC-RM0QCP`）。
+/// 購読も、同じ hash と変数で引く（`DEC-RM0QCP`）。
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExecuteRequest {
@@ -34,6 +35,8 @@ enum RequestError {
     UnknownOperation,
     #[error("購読はこの口では実行できない")]
     Subscription,
+    #[error("購読でない operation は購読できない")]
+    NotSubscription,
     #[error("変数が契約の形に合わない")]
     Invalid,
 }
@@ -43,6 +46,7 @@ impl Failure for RequestError {
         match self {
             Self::UnknownOperation => "graphql.unknown_operation",
             Self::Subscription => "graphql.subscription_not_executable",
+            Self::NotSubscription => "graphql.not_a_subscription",
             Self::Invalid => "graphql.invalid_request",
         }
     }
@@ -121,6 +125,39 @@ impl Executor {
             "operation を実行した"
         );
         response
+    }
+
+    /// 購読する。 断る理由も、1件目の応答の `errors[]` で返す。
+    ///
+    /// 流れを落とすと観測をやめる。 作業は止まらない（`DEC-RM0QCP`）。 次の応答は引かれた
+    /// ときに作るので、呼ぶ側が引かなければ溜まらない。
+    pub fn subscribe(&self, request: ExecuteRequest) -> BoxStream<'static, Response> {
+        let refused = |e: &RequestError| stream::iter([refuse(e)]).boxed();
+        let Some(operation) = self.operations.find(&request.operation) else {
+            return refused(&RequestError::UnknownOperation);
+        };
+        if operation.kind != Kind::Subscription {
+            return refused(&RequestError::NotSubscription);
+        }
+        let Some(variables) = operation.variables(request.variables, &self.inputs) else {
+            return refused(&RequestError::Invalid);
+        };
+        let mut inner = Request::new("").variables(variables);
+        inner.set_parsed_query(operation.document.clone());
+        tracing::debug!(
+            operation = operation.name.as_str(),
+            kind = operation.kind.as_str(),
+            "operation を購読した"
+        );
+        self.schema
+            .execute_stream(inner)
+            .map(|mut response| {
+                for error in &mut response.errors {
+                    settle(error, Kind::Subscription);
+                }
+                response
+            })
+            .boxed()
     }
 }
 

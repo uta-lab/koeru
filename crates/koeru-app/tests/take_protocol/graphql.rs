@@ -37,20 +37,33 @@ fn operations() -> Value {
             "... on TakeAdopted { row { adoptedTake } }"),
         "tempo": mutation("SetGuideTempo", "setGuideTempo", receipt,
             "... on GuideTempoSet { tempo { bpm } }"),
+        "envelope": "subscription Envelope($input: InputLeaseId!) {
+            inputEnvelope(input: $input) {
+              __typename
+              ... on InputEnvelopeFrame { position steps { low high } dropped }
+              ... on Problem { code }
+            }
+          }",
+        "playback": "subscription Playback($playback: PlaybackId!) {
+            playbackEvents(playback: $playback) {
+              __typename
+              ... on PlaybackEnded { reason }
+            }
+          }",
     })
 }
 
-struct Desk {
+pub(super) struct Desk {
     root: PathBuf,
-    app: App<MockRuntime>,
-    window: WebviewWindow<MockRuntime>,
+    pub(super) app: App<MockRuntime>,
+    pub(super) window: WebviewWindow<MockRuntime>,
     mic: Mic,
     lease: String,
-    input: InputLeaseId,
+    pub(super) input: InputLeaseId,
     row: String,
 }
 
-fn desk(tag: &str) -> Desk {
+pub(super) fn desk(tag: &str) -> Desk {
     let root =
         std::env::temp_dir().join(format!("koeru-take-graphql-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -76,6 +89,7 @@ fn desk(tag: &str) -> Desk {
         std::thread::sleep(Duration::from_millis(1));
     }
     let input = studio.test_input_id().expect("開いていること");
+    state.follow_stream(&studio);
     drop(studio);
     Desk {
         root,
@@ -89,7 +103,7 @@ fn desk(tag: &str) -> Desk {
 }
 
 impl Desk {
-    fn send(&self, operation: &str, mut input: Value) -> Value {
+    pub(super) fn send(&self, operation: &str, mut input: Value) -> Value {
         input["lease"] = json!(self.lease);
         if operation != "start" && input.get("operationId").is_none() {
             input["operationId"] = json!(OperationId::generate().as_str());
@@ -100,7 +114,7 @@ impl Desk {
         response["data"]["r"].clone()
     }
 
-    fn start(&self) -> String {
+    pub(super) fn start(&self) -> String {
         let started = self.send(
             "start",
             json!({ "input": self.input.to_string(), "row": self.row }),

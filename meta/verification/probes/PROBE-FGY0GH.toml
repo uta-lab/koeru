@@ -1,6 +1,6 @@
 schema = 'probe'
 id = 'PROBE-FGY0GH'
-title = 'GraphQL の運び口が、IPC から契約の実行まで届く。 一覧に無い operation は実行しない'
+title = 'GraphQL の運び口が、IPC から契約の実行まで届く。 一覧に無い operation は実行も購読もしない'
 targets = ['HYP-PHPA43']
 limitations = '''
 契約の実行の中身は `PROBE-9RH5GH` が見る。 Windows では走らない。
@@ -11,4 +11,4 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'graphql_transport'
 platforms = ['macos', 'linux']
-min_cases = 3
+min_cases = 4

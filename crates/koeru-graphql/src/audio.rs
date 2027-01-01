@@ -2,7 +2,10 @@
 //!
 //! 予期できる失敗は、分類から union の型を選ぶ。 union に無い分類は `errors[]` に出る。
 
-use async_graphql::{Context, Enum, InputObject, Object, Result, SimpleObject, Union};
+use async_graphql::futures_util::stream::{self, Stream, StreamExt as _};
+use async_graphql::{
+    Context, Enum, InputObject, Object, Result, SimpleObject, Subscription, Union,
+};
 use koeru_failure::{Class, Outcome};
 use koeru_runtime::audio as port;
 use koeru_runtime::host::HostFailure;
@@ -14,7 +17,10 @@ use crate::problem::{
     InputLeaseEnded, MutationReceipt, OperationIdReused, ProjectLeaseExpired, ReferenceNotFound,
     ResourceBusy, Stated, StorageProblem, Unexpected,
 };
-use crate::scalars::{DeviceId, InputLeaseId, OperationId, PlaybackId, ProjectLease, TakeId};
+use crate::scalars::{
+    DeviceId, InputLeaseId, OperationId, PlaybackId, ProjectLease, SampleCount, TakeId,
+};
+use crate::shared::EnvelopeStep;
 
 /// 予期できる失敗の種類。 union の型に対応する。
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -899,5 +905,121 @@ impl AudioMutation {
                 StopPlaybackOutcome::PlaybackAlreadyEnded(PlaybackAlreadyEnded { playback })
             },
         })
+    }
+}
+
+// ## 観測
+
+#[derive(SimpleObject)]
+struct InputEnvelopeFrame {
+    position: SampleCount,
+    steps: Vec<EnvelopeStep>,
+    clipped_runs: i32,
+    preroll_ms: f64,
+    dropped: i32,
+}
+
+impl From<port::InputFrame> for InputEnvelopeFrame {
+    fn from(f: port::InputFrame) -> Self {
+        Self {
+            position: SampleCount(f.position),
+            steps: f
+                .steps
+                .into_iter()
+                .map(|(low, high)| EnvelopeStep {
+                    low: f64::from(low),
+                    high: f64::from(high),
+                })
+                .collect(),
+            clipped_runs: i32::try_from(f.clipped_runs).unwrap_or(i32::MAX),
+            preroll_ms: f64::from(u32::try_from(f.preroll_ms).unwrap_or(u32::MAX)),
+            dropped: i32::try_from(f.dropped).unwrap_or(i32::MAX),
+        }
+    }
+}
+
+#[derive(Union)]
+enum InputEnvelopeEvent {
+    InputEnvelopeFrame(InputEnvelopeFrame),
+    InputLeaseEnded(InputLeaseEnded),
+}
+
+#[derive(SimpleObject)]
+struct PlaybackProgress {
+    position_ms: f64,
+}
+
+#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
+enum PlaybackEndReason {
+    Completed,
+    Stopped,
+    /// 契約にはあるが、まだ返さない。 出力の側が、デバイスを失ったことを知らせてこない。
+    DeviceLost,
+}
+
+#[derive(SimpleObject)]
+struct PlaybackEnded {
+    reason: PlaybackEndReason,
+}
+
+#[derive(Union)]
+enum PlaybackEvent {
+    PlaybackProgress(PlaybackProgress),
+    PlaybackEnded(PlaybackEnded),
+}
+
+impl From<port::PlaybackSeen> for PlaybackEvent {
+    fn from(seen: port::PlaybackSeen) -> Self {
+        match seen {
+            port::PlaybackSeen::Progress { position_ms } => {
+                Self::PlaybackProgress(PlaybackProgress { position_ms })
+            }
+            port::PlaybackSeen::Ended(end) => Self::PlaybackEnded(PlaybackEnded {
+                reason: match end {
+                    port::PlaybackEnd::Completed => PlaybackEndReason::Completed,
+                    port::PlaybackEnd::Stopped => PlaybackEndReason::Stopped,
+                },
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct AudioSubscription;
+
+#[Subscription]
+impl AudioSubscription {
+    /// 貸与が終わったら、それを1件流して閉じる。 読めない識別子は、終わった貸与と同じ。
+    async fn input_envelope(
+        &self,
+        ctx: &Context<'_>,
+        input: InputLeaseId,
+    ) -> Result<impl Stream<Item = Result<InputEnvelopeEvent>> + use<>> {
+        const PHASE: &str = "audio.envelope";
+        let audio = &ctx.data::<Services>()?.audio;
+        let frames = match input.0.parse() {
+            Ok(id) => audio.input_envelope(id).map_err(|e| unhandled(&e, PHASE))?,
+            Err(_) => stream::empty().boxed(),
+        };
+        let end = stream::once(async { Ok(InputEnvelopeEvent::InputLeaseEnded(ended(PHASE)?)) });
+        Ok(frames
+            .map(|frame| Ok(InputEnvelopeEvent::InputEnvelopeFrame(frame.into())))
+            .chain(end))
+    }
+
+    /// 読めない識別子は、止まった再生と同じ。
+    async fn playback_events(
+        &self,
+        ctx: &Context<'_>,
+        playback: PlaybackId,
+    ) -> Result<impl Stream<Item = PlaybackEvent> + use<>> {
+        let audio = &ctx.data::<Services>()?.audio;
+        let seen = match playback.0.parse() {
+            Ok(id) => audio
+                .playback_events(id)
+                .map_err(|e| unhandled(&e, "audio.playback"))?,
+            Err(_) => stream::iter([port::PlaybackSeen::Ended(port::PlaybackEnd::Stopped)]).boxed(),
+        };
+        Ok(seen.map(PlaybackEvent::from))
     }
 }

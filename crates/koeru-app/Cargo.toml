@@ -37,6 +37,10 @@ koeru-model = { path = "../koeru-model" }
 koeru-package = { path = "../koeru-package" }
 koeru-runtime = { path = "../koeru-runtime" }
 koeru-synth = { path = "../koeru-synth" }
+# 観測の流れ（`DEC-RM0QCP`）。 tokio は最新の値だけを渡す `watch` と、再生の経過を刻む時計だけ。
+# どちらも Tauri が既に引いている。 rust-lang org（MIT OR Apache-2.0）と tokio-rs org（MIT）。
+futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
+tokio = { version = "1.55.1", default-features = false, features = ["sync", "time"] }
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.13.1", features = [] }

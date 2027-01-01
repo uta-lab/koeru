@@ -29,19 +29,25 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
+use futures_util::StreamExt as _;
+use futures_util::stream;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use tauri::ipc::Channel;
+use tokio::sync::watch;
 
 use koeru_audio::backend::current as mac;
 use koeru_failure::Class;
 use koeru_runtime::ProjectRuntime;
+use koeru_runtime::audio::{InputFrame, InputLeaseId, PlaybackId, PlaybackSeen, Watch};
 use koeru_runtime::jobs::JobRuntime;
 use koeru_runtime::recording::SpaceEstimate;
 
 pub mod subbank;
 
 use crate::error::{AppError, Result};
+use crate::playback_lease::PlaybackLog;
+use crate::pump::Published;
 use crate::studio::{Progress, Studio, TakeResult};
 
 pub mod guide_tempo;
@@ -90,6 +96,11 @@ pub struct AppState {
     /// 数秒握ることがあるので、変化が無い間はロックを取らずに読みたい。
     /// [`AppState::follow_stream`] が揃える。
     device_watch: Arc<Mutex<Option<mac::DeviceListChangedHandle>>>,
+    /// 開いている入力と、その包絡の知らせ（`DEC-RM0QCP`）。これも `studio` の外。
+    /// [`AppState::follow_stream`] が揃える。
+    input: Mutex<Option<(InputLeaseId, watch::Receiver<Published>)>>,
+    /// 最近の再生（`DEC-RM0QCP`）。これも `studio` の外。 出力枠の寿命で1つなので入れ替えない。
+    playback: PlaybackLog,
     /// 開いているプロジェクトの実行時（`DEC-PN82FW`）。これも `studio` の外。
     ///
     /// T09 の GraphQL resolver は、ここから `ProjectRuntime` を取って `read` /
@@ -110,12 +121,15 @@ impl AppState {
     pub fn new(studio: Studio) -> Self {
         // 組み立てのときに1回だけ写しを取る。 `Studio` が持つものと同じ実体。
         let jobs = studio.jobs();
+        let playback = studio.playback_log();
         Self {
             studio: Mutex::new(studio),
             envelope: Arc::new(Mutex::new(None)),
             jobs,
             stream: Arc::new(AtomicU32::new(0)),
             device_watch: Arc::new(Mutex::new(None)),
+            input: Mutex::new(None),
+            playback,
             runtime: Arc::new(Mutex::new(None)),
         }
     }
@@ -183,6 +197,25 @@ impl AppState {
         if let Ok(mut g) = self.device_watch.lock() {
             *g = studio.device_watch_handle();
         }
+        if let Ok(mut g) = self.input.lock() {
+            *g = studio.input_feed();
+        }
+    }
+
+    /// 入力の包絡を観測する。 `studio` のロックを取らない。
+    ///
+    /// いま開いている入力と違えば、もう終わった流れを返す。
+    pub(crate) fn watch_input(&self, input: InputLeaseId) -> Watch<InputFrame> {
+        let held = self.input.lock().ok().and_then(|g| g.clone());
+        match held {
+            Some((id, published)) if id == input => crate::pump::frames(published),
+            _ => stream::empty().boxed(),
+        }
+    }
+
+    /// 再生の経過を観測する。 `studio` のロックを取らない。
+    pub(crate) fn watch_playback(&self, playback: PlaybackId) -> Watch<PlaybackSeen> {
+        self.playback.events(playback)
     }
 
     /// 見張りの1周。 前に確かめてからデバイス一覧が動いていれば、選択中のデバイスを
