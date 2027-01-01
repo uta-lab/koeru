@@ -180,6 +180,14 @@ pub struct InputFrame {
     pub dropped: u64,
 }
 
+/// 入力の経過。
+#[derive(Debug, Clone)]
+pub enum InputSeen {
+    Frame(InputFrame),
+    /// 録っている途中で書けなくなり、録音がそこで終わった。 入力は開いたままで、流れも続く。
+    WriteFailed(HostFailure),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlaybackEnd {
     Completed,
@@ -299,7 +307,8 @@ pub trait AudioHost: Send + Sync + 'static {
     /// 入力の包絡。 最初の1枚はいまの状態で、貸与が終わると流れも終わる。
     ///
     /// 収録の状態のロックを取らない。 詰まった受け手には、古いものを捨てて最新だけを渡す。
-    fn input_envelope(&self, input: InputLeaseId) -> Result<Watch<InputFrame>, HostFailure>;
+    /// 書き込みの失敗は捨てない。 録音を止めるか次を始めるまで、あとから見ても届く。
+    fn input_envelope(&self, input: InputLeaseId) -> Result<Watch<InputSeen>, HostFailure>;
     /// 再生の経過。 終わりを1件流して閉じる。 覚えていない再生は、止まったものとして答える。
     ///
     /// 収録の状態のロックを取らない。 位置は引かれたときに読むので、詰まっても溜まらない。
