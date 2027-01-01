@@ -207,7 +207,6 @@ impl ProjectRuntime {
     /// 版の変化。 `after` が無ければ、最初の1件は今の版。 落とさず、貸与が閉じると閉じる。
     ///
     /// 書き手の鍵を取らない。 やめても、何も止まらない（`DEC-RM0QCP`）。
-    #[must_use]
     pub fn watch(&self, lease: &ProjectLease, after: Option<&str>) -> Watch<Seen<Revision>> {
         if self.check_lease(lease).is_err() {
             return Seen::LeaseClosed.only();

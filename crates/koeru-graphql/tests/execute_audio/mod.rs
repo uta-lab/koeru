@@ -4,7 +4,7 @@
 //! デバイスに触る側は `koeru-app` が持つ。 ここが見るのは、host の答えが契約の形に写ること。
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use async_graphql::futures_util::StreamExt as _;
 use async_graphql::futures_util::stream;
@@ -401,7 +401,7 @@ impl Fixture {
         koeru_core::db::Ledger::open(dir.db_path()).expect("台帳を作れること");
         let runtime = ProjectRuntime::open(dir).expect("開けること");
         let lease = runtime.lease().to_string();
-        let slot = Arc::new(Slot(Mutex::new(Some(runtime))));
+        let slot = Arc::new(Slot(Mutex::new(Some(runtime)), OnceLock::new()));
         let host = Arc::new(Fake::default());
         let operations = json!({
             "environment": ENVIRONMENT,

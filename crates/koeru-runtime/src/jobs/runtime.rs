@@ -505,7 +505,6 @@ impl JobRuntime {
     /// 進み具合だけの変化は流さない。 状態が変わったときの値を運ぶ。
     ///
     /// やめても仕事は止まらない。 止めるのは [`Self::cancel`]。
-    #[must_use]
     pub fn watch_job(
         &self,
         lease: &ProjectLease,
@@ -518,7 +517,6 @@ impl JobRuntime {
     /// 貸与の、待ちと走っているものの数。 最初の1件は今の数。 貸与が閉じると終わる。
     ///
     /// 途中の数は捨て、引かれたときの最新だけを渡す。
-    #[must_use]
     pub fn watch_queue(&self, lease: &ProjectLease) -> Watch<JobCounts> {
         let Some(mut counts) = self.shared.lock().watch_queue(lease) else {
             return stream::empty().boxed();

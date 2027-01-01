@@ -34,7 +34,7 @@ use koeru_core::guide::GuideTempo;
 use koeru_core::leak::LeakCheck;
 use koeru_core::oto::Oto;
 use koeru_core::project::{CoverageState, HandoffState, Library, ProjectDir};
-use koeru_failure::{Class, Failure};
+use koeru_failure::{Class, Failure, Outcome};
 use koeru_runtime::importing;
 use koeru_runtime::jobs::{JobId, JobRuntime};
 pub use koeru_runtime::library::{LibraryEntry, LibraryMigrationState};
@@ -486,6 +486,8 @@ struct Unfinished {
     /// `failure` は空。 取り出して [`Self::failure`] に入れてある。
     derived: Box<DerivedTake>,
     failure: AppError,
+    /// 派生物が確定したか。 `failure` の確定の状態は、落ちた工程1つのもの。
+    outcome: Outcome,
 }
 
 // 画面へ返す値（波形・計測）は利用者のデータなので、`Debug` には code だけを出す。
@@ -512,6 +514,10 @@ impl Failure for Unfinished {
 
     fn class(&self) -> Class {
         self.failure.class.into()
+    }
+
+    fn outcome(&self) -> Outcome {
+        self.outcome
     }
 }
 
@@ -1702,9 +1708,12 @@ mod derived_take_tests {
                 failure.clone(),
             )),
             failure,
+            outcome: Outcome::Unknown,
         };
         assert_eq!(Failure::code(&unfinished), "ledger.unknown_take");
         assert_eq!(Failure::class(&unfinished), Class::Conflict);
+        // 分類の既定（確定していない）に戻さない。
+        assert_eq!(Failure::outcome(&unfinished), Outcome::Unknown);
         let shown = format!("{unfinished:?}");
         assert!(shown.contains("ledger.unknown_take"), "{shown}");
         assert!(!shown.contains("0.9"), "{shown}");

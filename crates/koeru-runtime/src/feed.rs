@@ -327,10 +327,7 @@ mod tests {
         drain(&mut w);
         f.lose();
         assert_eq!(drain(&mut w), (vec![gap(&f, 2)], false));
-        assert_eq!(
-            drain(&mut f.follow(None, NEVER)),
-            (vec![gap(&f, 2)], false)
-        );
+        assert_eq!(drain(&mut f.follow(None, NEVER)), (vec![gap(&f, 2)], false));
     }
 
     #[test]

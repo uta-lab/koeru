@@ -16,8 +16,8 @@ use koeru_model::retake::{self, Anchor, Onsets, Pins};
 use koeru_runtime::distribution::export::SettingsFile;
 use koeru_runtime::host::{Applied, HostFailure};
 use koeru_runtime::jobs::{
-    self, CoalesceKey, ComputeError, JobError, JobFailure, JobKind, JobSpec, OverflowPolicy,
-    Priority, PublishError,
+    self, CoalesceKey, ComputeError, JobError, JobFailure, JobKind, JobSpec, JobTarget,
+    OverflowPolicy, Priority, PublishError,
 };
 
 use super::{
@@ -464,6 +464,7 @@ impl Studio {
                 })
             },
         )
+        .target(JobTarget::Take(take_id))
         .overflow(OverflowPolicy::Coalesce(CoalesceKey::new(format!(
             "re_estimate:{take_id}"
         ))))
