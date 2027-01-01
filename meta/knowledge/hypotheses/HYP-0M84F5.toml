@@ -1,0 +1,16 @@
+schema = 'design-hypothesis'
+id = 'HYP-0M84F5'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、録音リストの生成は、連続音の1行8モーラで 200 ms 以内、3音階ぶんでも 500 ms 以内に終わる。
+'''
+scope = '''
+プロジェクトを作るときに、プリセットからリスト全体を作る処理。 拡張セットで測る。
+
+200 ms と 500 ms のどちらも、理由の記録が無い。 音高はリストの中身を変えない（`REQ-QSVF0D`）ので、
+3音階で時間が増えるとすれば、台帳へ書く行が増えるぶんになる。
+確かめるには、生成と、台帳へ書くまでを分けて測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

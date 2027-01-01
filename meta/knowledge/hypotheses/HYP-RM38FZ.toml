@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-RM38FZ'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+合成済みのフレーズをディスクに置いても、1プロジェクトの使用量は 1GB 以内に収まる。
+'''
+scope = '''
+`REQ-S2YZD7` のディスクキャッシュ。 まだ作っていない。 今はメモリに、決まった数のフレーズだけを置いている。
+
+1GB という線の理由の記録は無い。 確かめるには、ディスクキャッシュを作ったあと、
+曲を何曲も試唱したプロジェクトの大きさを見る。 越えるなら、古いものから捨てる線として 1GB を使えるかを決める。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

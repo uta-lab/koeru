@@ -56,6 +56,8 @@ includes_requirements = [
   'REQ-8TT4TC',
   'REQ-3BS0RX',
   'REQ-8MA9TQ',
+  'REQ-R0YDRD',
+  'REQ-8RDEX4',
 ]
 includes_fsl = [
   'ACC-B22TVW',

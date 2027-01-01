@@ -1,0 +1,18 @@
+schema = 'design-hypothesis'
+id = 'HYP-72QJT8'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、1曲に要る音の洗い出しは 5 ms 以内に終わる。
+曲バンクに 20 曲あるとき、全曲の残り行数の数え直しは 100 ms 以内に終わる。
+'''
+scope = '''
+1曲は 45〜200 モーラ。 数え直しは、テイクを1つ保存するたびに走る。
+20 曲は、本人が持ち込んだ曲の数。 同梱の曲だけでは、この数にならない。
+持ち込んだ曲は 200 モーラより長いことがあり、そのときの線は置いていない。
+
+5 ms と 100 ms のどちらも、理由の記録が無い。 確かめるには、20 曲を入れたプロジェクトで、
+テイクを保存してから数字が変わるまでを測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

@@ -1,0 +1,19 @@
+schema = 'design-hypothesis'
+id = 'HYP-VYPK41'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、10 秒の素材のスペクトログラムの最初の計算は 150 ms 以内に終わる。
+'''
+scope = '''
+`REQ-GG2KV1` の既定の窓長とホップ長で、10 秒ぶんをはじめて見せるとき。 描き直しの時間は
+`REQ-R0YDRD` が持つ。
+
+今あるのは、見えている範囲だけを画面の列の数で計算する形で、窓長もホップ長も既定と違う。
+この形で測った値は、ここの答えにならない。
+
+150 ms という線の理由の記録は無い。 計算していない項目へ移ったときの 200 ms（`REQ-JMFA7X`）の中に
+収まる長さではある。 確かめるには、既定の窓長とホップ長で計算するようになってから測る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []
