@@ -96,7 +96,7 @@ fn compare(
             after = now.iter().find(|d| d.id == before.id);
         }
         let Some(after) = after else { continue };
-        let reasons = added_reasons(probe(old, &before.id), probe(new, &after.id));
+        let reasons = added_reasons(old, [&before.id, &after.id], probe(new, &after.id));
         for (field, how) in after.weakened_from(before) {
             let what = format!(
                 "{}（{} の {}）の {field} {how}",
@@ -125,9 +125,19 @@ fn probe<'e>(entries: &'e [Entry], id: &str) -> Option<&'e Entry> {
 }
 
 /// この変更で足した理由を、弱めた欄の名前で引く。 理由が空のものは入れない。
-fn added_reasons(old: Option<&Entry>, new: Option<&Entry>) -> BTreeMap<String, String> {
+///
+/// `known_in` は、前の版で理由を引く Probe。 登録が別の Probe へ移ると、移った先が前から
+/// 持っていた理由も、この変更のものではない。
+fn added_reasons(
+    old: &[Entry],
+    known_in: [&str; 2],
+    new: Option<&Entry>,
+) -> BTreeMap<String, String> {
     let read = |e: Option<&Entry>| e.map_or_else(Vec::new, |e| list_of(&e.table, REASONS));
-    let known: BTreeSet<String> = read(old).into_iter().collect();
+    let known: BTreeSet<String> = known_in
+        .into_iter()
+        .flat_map(|id| read(probe(old, id)))
+        .collect();
     read(new)
         .into_iter()
         .filter(|entry| !known.contains(entry))
@@ -210,6 +220,27 @@ mod tests {
             errors(&[(ID, &first)], &[(ID, &explained)], Ok(true)),
             Vec::new()
         );
+    }
+
+    /// 試験の登録が、前から理由を持つ別の Probe へ移った。
+    #[test]
+    fn 移った先が前から持つ理由でも次の引き下げを通さない() {
+        const OTHER: &str = "PROBE-P00002";
+        let reason = "reduction_reasons = ['min_cases: 移した']\n";
+        // 移った先がもともと指していた試験は、契約が弱まらない数にする。
+        let other = format!("{}{reason}", CONTRACT.replace("'lib'", "'extra'"))
+            .replace("min_cases = 3", "min_cases = 2");
+        let taken = format!(
+            "{}{reason}",
+            CONTRACT.replace("min_cases = 3", "min_cases = 2")
+        );
+        let old = [(ID, CONTRACT), (OTHER, other.as_str())];
+        let found = errors(&old, &[(OTHER, &taken)], Ok(false));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].1.contains("min_cases が 3 から 2 に減った"));
+
+        let explained = taken.replace("移した'", "移した', 'min_cases: もう1件移した'");
+        assert_eq!(errors(&old, &[(OTHER, &explained)], Ok(false)), Vec::new());
     }
 
     #[test]

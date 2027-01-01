@@ -59,6 +59,12 @@ const CONTRACT_FIELDS: [&str; 7] = [
     "manual",
 ];
 
+/// 書いていない OS の席（`unsupported`）を持たず、`native` だけを名乗るか。 そういう登録は
+/// native でしか走らないので、`requires_native` はこれと一致する。
+pub(super) fn is_native_only(backends: &[String]) -> bool {
+    backends.iter().any(|b| b == "native") && !backends.iter().any(|b| b == "unsupported")
+}
+
 impl ProbeDefinition {
     /// schema `probe` の記録を読む。 実行の契約を書いていない Probe（人の観察の手順など）は、
     /// 走らせる runner が無いので `None`。
@@ -101,21 +107,18 @@ impl ProbeDefinition {
                 .ok_or_else(|| format!("{id}: `{k}` が文字列の一覧ではない")),
         };
         let backends = strings("backends")?;
-        // 書いていない OS の席（`unsupported`）を持たず `native` だけを名乗る登録は、
-        // native でしか走らない。 `backends` を書かない登録は両方で数えるので該当しない。
-        let requires_native =
-            backends.iter().any(|b| b == "native") && !backends.iter().any(|b| b == "unsupported");
+        let backends = if backends.is_empty() {
+            vec!["native".into(), "unsupported".into()]
+        } else {
+            backends
+        };
         Ok(Self {
             runner: need("runner")?,
             package: need("package")?,
             target: need("target")?,
             platforms: strings("platforms")?,
-            backends: if backends.is_empty() {
-                vec!["native".into(), "unsupported".into()]
-            } else {
-                backends
-            },
-            requires_native,
+            requires_native: is_native_only(&backends),
+            backends,
             min_cases: int("min_cases")
                 .and_then(|n| u64::try_from(n).ok())
                 .ok_or_else(|| format!("{id}: `min_cases` が無い、または負"))?,

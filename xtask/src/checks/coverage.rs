@@ -32,17 +32,28 @@ pub(crate) fn check_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
 /// 要件ごとに、形式にした contract、引いているコード、確かめる Probe を並べる。
 ///
 /// どれにも覆われない要件があっても落とさない。 覆われていることも、満たしていることの証明ではない。
-/// 落とすのは、コードの引用が1件も無いときだけ。 走査がずれても、一覧は空のまま緑になる。
+/// 落とすのは、コードの走査が欠けたときだけ。 欠けても、数が減るだけで一覧は緑のまま出る。
 fn list_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
     let view = RepoView::working_tree(ctx.root);
     let design = Design::from_entries(ctx.root, ctx.entries, &fsl_sites(ctx.root));
     let coverage = Coverage::build(&view, &design, &design.graph());
     let s = coverage.summary();
-    if s.implemented == 0 {
+    for what in &coverage.unreadable {
         rep.error_code(
-            "coverage.no-code-citation",
-            "要件を引いている製品のコードが1件も無い。 走査の範囲を確かめる",
+            "coverage.unreadable-code",
+            format!("コードを読めない: {what}"),
         );
+    }
+    // 置き場所も読み方も言語で違うので、片方だけが丸ごと落ちうる。
+    for (language, extensions) in [("Rust", &["rs"][..]), ("TypeScript", &["ts", "tsx"])] {
+        if !coverage.is_cited_from(extensions) {
+            rep.error_code(
+                "coverage.no-code-citation",
+                format!(
+                    "要件を引いている製品の {language} のコードが1件も無い。 走査の範囲を確かめる"
+                ),
+            );
+        }
     }
     rep.note_code(
         "coverage.summary",

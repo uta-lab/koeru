@@ -13,6 +13,8 @@
 //! - 範囲の変更: 仮説の `scope` が変わった
 //! - 問いの開閉
 //! - 解けない対応: UNMAPPED の変化、宙に浮いた edge
+//!
+//! 要件を引いているコードの増減は数えない。 引用は、要件の意味を変えない。
 
 use std::collections::{BTreeMap, BTreeSet};
 

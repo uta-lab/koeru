@@ -902,6 +902,50 @@ fn 仮説を_root_にすると_支持と反証と前提にする判断が出る(
     assert!(rules_of(dependent).contains("hypothesis-dependents"));
 }
 
+// ## 要件を引いているコード
+
+#[test]
+fn 要件を引いているコードは項目を増やさずに付く() {
+    let bare = upper(legacy());
+    let (req, dec) = (up("TR-fix-01"), up("DEC-fix-002"));
+    let cite = format!("// `{req}` を守る。\n");
+    let mut at = bare.clone();
+    for name in ["a", "b", "c", "d", "e", "f"] {
+        at = put(at, &format!("crates/x/src/{name}.rs"), &cite);
+    }
+    at = put(at, "crates/x/tests/it.rs", &cite);
+    let want: Vec<String> = ["a", "b", "c", "d", "e", "f"]
+        .iter()
+        .map(|n| format!("crates/x/src/{n}.rs"))
+        .collect();
+
+    // 要件から読んでも、判断から `depends_on` で入っても付く。
+    for root in [req.as_str(), dec.as_str()] {
+        let without_code = json(&run(&request(&[root]), &bare, None));
+        let v = json(&run(&request(&[root]), &at, None));
+        assert_eq!(item(&v, &req)["cited_by"], serde_json::json!(want));
+        assert_eq!(ids(&v, "items"), ids(&without_code, "items"), "{root}");
+        assert_eq!(item(&without_code, &req)["cited_by"], serde_json::json!([]));
+    }
+
+    // 要約は数を絞り、詳細は全部出す。
+    let mut md = request(&[&req]);
+    md.format = Format::Markdown;
+    let text = run(&md, &at, None).text;
+    assert!(
+        text.contains("`crates/x/src/e.rs` ほか 1 件（詳細を参照）"),
+        "{text}"
+    );
+    assert!(text.contains("  - 引いているコード: `crates/x/src/a.rs`"));
+    assert!(text.contains("`crates/x/src/f.rs`"));
+
+    // 引用が増えても、要件の意味は変わらない。
+    let v = json(&compared(&[&req], &at, &bare));
+    for class in ["added", "changed", "edge-added"] {
+        assert!(changes(&v, class).is_empty(), "{class}");
+    }
+}
+
 // ## 予算
 
 #[test]
@@ -1081,7 +1125,7 @@ fn json_は封筒に_context_を足した形で_版と取得理由と出どこ�
     assert_eq!(v["command"], "context");
     assert_eq!(v["ok"], true);
     assert!(v["diagnostics"].is_array());
-    assert_eq!(ctx(&v)["version"], 1);
+    assert_eq!(ctx(&v)["version"], 2);
     assert_eq!(ctx(&v)["at"]["kind"], "revision");
     assert_eq!(ctx(&v)["at"]["rev"], "HEAD");
     assert!(ctx(&v)["from"].is_null());
