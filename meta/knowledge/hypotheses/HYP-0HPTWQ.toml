@@ -1,0 +1,15 @@
+schema = 'design-hypothesis'
+id = 'HYP-0HPTWQ'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、音源がそろったかの判定のやり直しは 200 ms 以内に終わる。
+'''
+scope = '''
+代表プロジェクト（`workload:continuous-8mora-3pitch`）で、テイクを1つ採用したあと。
+
+200 ms という線の理由の記録は無い。 確かめるには、代表プロジェクトの規模で測る。
+判定は書き出しの前にも走るので、そちらの時間も一緒に見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

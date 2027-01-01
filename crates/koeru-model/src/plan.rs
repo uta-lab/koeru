@@ -260,7 +260,7 @@ mod tests {
         }
     }
 
-    /// 被覆の計算が目標の中に収まる（TGT-RCL-004: 50ms 以内）。
+    /// 被覆の計算が、置いた線の中に収まる（`HYP-KCD32Q`）。
     #[test]
     fn 被覆の計算が速い() {
         let list = generate_single(UnitSet::Core, 5).expect("生成できる");
@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(plan.covers, missing.len());
         assert!(
             elapsed < std::time::Duration::from_millis(50),
-            "TGT-RCL-004 の 50ms 以内: {elapsed:?}"
+            "50 ms 以内に収まらない: {elapsed:?}"
         );
     }
 }
