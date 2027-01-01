@@ -1651,7 +1651,7 @@ pub fn gain_drift(state: State<'_, AppState>) -> Result<Option<(Finite, Finite)>
 /// 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。
 #[tauri::command(async)]
 pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
-    lock(&state)?.restore_saved_gain()
+    lock(&state)?.restore_saved_gain().map(|_| ())
 }
 
 /// 入力が届いているかを確かめる（`REQ-FW99Z9`）。

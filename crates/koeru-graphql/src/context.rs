@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use koeru_failure::Failure;
+use koeru_runtime::audio::AudioHost;
 use koeru_runtime::distribution::export::ExportHost;
 use koeru_runtime::host::Receipts;
 use koeru_runtime::library::LibraryStore;
@@ -43,6 +44,8 @@ pub struct Services {
     pub library: Arc<LibraryStore>,
     pub projects: Arc<dyn OpenProjects>,
     pub lifecycle: Arc<dyn ProjectLifecycle>,
+    /// 音声の入出力。 収録の状態を持つ側が実装する。
+    pub audio: Arc<dyn AudioHost>,
     /// 枠の意図。 収録の状態を持つ側が実装する。
     pub subbanks: Arc<dyn SubbankHost>,
     /// 書き出し。 素材を読んで組み立てる側が実装する。

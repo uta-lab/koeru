@@ -43,11 +43,14 @@
 //! 書き出しのファイル入出力（T08e-3）は [`exporting`]。 仮の名前に書いて読み戻し、最終名へ移す。
 //! 台帳に記録するまでは確定せず、途中で落ちたら書き出す前に戻る。
 //!
+//! 音声の入出力は [`audio`] が口と値を持ち、デバイスに触る処理は実装の側にある。
+//!
 //! 配布に出す値と配布物は [`distribution`]。 書き出せるかと書き出しの計画は WAV を読み、アライナの
 //! 規約も要るので、口（[`distribution::export::ExportHost`]）だけをここに置く。
 //!
 //! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）の facet はまだここに無い。
 
+pub mod audio;
 pub mod catalog;
 pub mod distribution;
 pub mod error;

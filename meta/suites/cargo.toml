@@ -374,7 +374,7 @@ runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 27
+min_cases = 54
 contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-350GRR', 'REQ-J4D5M9']
 
 # ## koeru-app
@@ -594,13 +594,13 @@ contracts = ['DEC-NWRM7M']
 
 [[suite]]
 id = 'SUITE-APP-021'
-title = 'Studio のロックを握ったままでも、曲の一覧を IPC から読める'
+title = 'Studio のロックを握ったままでも曲の一覧と音声の環境を IPC から読め、音声の操作の断りが旧コマンドと同じになり、操作のあとロックの外の持ち手が揃う'
 runner = 'cargo'
 package = 'koeru-app'
 target = 'graphql_lock'
 platforms = ['macos']
 backends = ['native']
-min_cases = 1
+min_cases = 5
 contracts = ['DEC-NWRM7M', 'DEC-J1GMM7']
 
 # ## fsl-testgen-rust、koeru-conformance

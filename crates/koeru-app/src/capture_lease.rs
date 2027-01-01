@@ -12,6 +12,7 @@
 
 use koeru_audio::backend::current as mac;
 use koeru_audio::stats::{CaptureStats, GapKind};
+use koeru_runtime::audio::InputLeaseId;
 
 use crate::pump::{Pump, native_frames_to_master};
 
@@ -68,6 +69,8 @@ impl<A, B> Drop for DropFirst<A, B> {
 #[derive(Debug)]
 pub struct CaptureLease {
     resources: DropFirst<Pump, mac::Capture>,
+    /// 開き直すと別の値になる。 consumer が持つ貸与と突き合わせる。
+    id: InputLeaseId,
 }
 
 impl CaptureLease {
@@ -78,7 +81,13 @@ impl CaptureLease {
     pub fn new(capture: mac::Capture, pump: Pump) -> Self {
         Self {
             resources: DropFirst::new(pump, capture),
+            id: InputLeaseId::generate(),
         }
+    }
+
+    #[must_use]
+    pub const fn id(&self) -> InputLeaseId {
+        self.id
     }
 
     #[must_use]

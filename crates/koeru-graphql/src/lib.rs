@@ -21,6 +21,7 @@
 //! 読めなかったとき、その失敗の確定の状態は `unknown` になる（[`Executor`]）。 同じ
 //! `operationId` の送り直しで受領証を読み直せる。
 
+mod audio;
 mod context;
 mod distribution;
 mod executor;
@@ -53,6 +54,7 @@ struct Query(
     project::ProjectQuery,
     library::LibraryQuery,
     privacy::PrivacyQuery,
+    audio::AudioQuery,
 );
 
 /// 意図の root。
@@ -61,6 +63,7 @@ struct Mutation(
     project::ProjectMutation,
     library::LibraryMutation,
     privacy::PrivacyMutation,
+    audio::AudioMutation,
     subbank::SubbankMutation,
     distribution::DistributionMutation,
 );

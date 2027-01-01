@@ -21,10 +21,36 @@
 //! ——「曲を止めると、積んである合成の前処理も捨てる」という規則は
 //! `Studio::stop_preview` 側にコメントで残す。
 
+use std::time::Instant;
+
 use koeru_audio::backend::current as mac;
+use koeru_runtime::audio::PlaybackId;
 
 use crate::capture_lease::DropFirst;
 use crate::preview::Running;
+
+/// 標本数とレートから、鳴る長さ（ミリ秒）を出す。
+pub(crate) fn clip_ms(samples: usize, rate_hz: u32) -> f64 {
+    f64::from(u32::try_from(samples).unwrap_or(u32::MAX)) * 1000.0 / f64::from(rate_hz.max(1))
+}
+
+/// 単発の再生1回ぶん。
+///
+/// 鳴り終わりは鳴らし始めてからの時刻で数える。 出力の callback が読んだ位置ではないので、
+/// 出力の遅れのぶん先に終わったと言う。
+#[derive(Debug, Clone, Copy)]
+pub struct Clip {
+    pub id: PlaybackId,
+    pub duration_ms: f64,
+    started: Instant,
+}
+
+impl Clip {
+    #[must_use]
+    pub fn is_playing(&self) -> bool {
+        self.started.elapsed().as_secs_f64() * 1000.0 < self.duration_ms
+    }
+}
 
 /// いま鳴っている出力。1つだけ持てる。
 #[derive(Debug)]
@@ -53,12 +79,23 @@ impl Drop for Output {
 #[derive(Debug, Default)]
 pub struct PlaybackLease {
     current: Option<Output>,
+    /// いまの単発の再生。 曲の試唱は持たない（長さが決まっていない）。
+    clip: Option<Clip>,
 }
 
 impl PlaybackLease {
     #[must_use]
     pub const fn new() -> Self {
-        Self { current: None }
+        Self {
+            current: None,
+            clip: None,
+        }
+    }
+
+    /// いまの単発の再生。 鳴り終わっていても、次に差し替えるまで残る。
+    #[must_use]
+    pub const fn clip(&self) -> Option<Clip> {
+        self.clip
     }
 
     /// いまの出力を止める。 曲を歌わせていれば、その合成も止まる。
@@ -66,17 +103,24 @@ impl PlaybackLease {
     /// 次の出力を作る前に呼ぶ（`mac::play` は失敗しうるので、成否に関わらず
     /// 前の出力を止めておきたい呼び出し側のために、差し替えとは別の手にしてある）。
     pub fn stop(&mut self) {
+        self.clip = None;
         self.current = None;
     }
 
     /// 単発の再生に差し替える。 前の出力を止めるのは呼び出し側の役目
     /// （[`Self::stop`]）——ここでは差し替えるだけ。
-    pub fn set_clip(&mut self, playback: mac::Playback) {
+    pub fn set_clip(&mut self, playback: mac::Playback, duration_ms: f64) {
+        self.clip = Some(Clip {
+            id: PlaybackId::generate(),
+            duration_ms,
+            started: Instant::now(),
+        });
         self.current = Some(Output::Clip(playback));
     }
 
     /// 曲の試唱に差し替える。 前提は [`Self::set_clip`] と同じ。
     pub fn set_song(&mut self, stream: mac::Playback, running: Running) {
+        self.clip = None;
         self.current = Some(Output::Song(DropFirst::new(stream, running)));
     }
 }

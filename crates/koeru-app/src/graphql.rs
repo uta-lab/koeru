@@ -23,6 +23,7 @@ use uuid::Uuid;
 
 use crate::commands::AppState;
 use crate::error::{AppError, Result};
+use crate::graphql_audio::Audio;
 use crate::graphql_export::Exports;
 use crate::graphql_subbank::Subbanks;
 
@@ -80,6 +81,7 @@ pub fn manage<R: Runtime>(
             privacy,
             library,
             projects: Arc::new(OpenProject(app.clone())),
+            audio: Arc::new(Audio(app.clone())),
             lifecycle: Arc::new(Lifecycle(app.clone())),
             subbanks: Arc::new(Subbanks(app.clone())),
             exports: Arc::new(Exports::new(app.clone())),

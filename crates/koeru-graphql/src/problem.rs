@@ -10,7 +10,7 @@ use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
 
 use crate::distribution::ExportReadiness;
-use crate::scalars::{DistributionId, OperationId, ProjectId, Revision, SubbankId};
+use crate::scalars::{DeviceId, DistributionId, OperationId, ProjectId, Revision, SubbankId};
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CallerAction {
@@ -209,6 +209,9 @@ problem_types! {
     UnreadableProject { id: ProjectId, display_name: Option<String> }
     DistributionConflict { existing: DistributionId }
     ExportBlocked { readiness: ExportReadiness }
+    InputLeaseEnded {}
+    DeviceUnavailable { device: Option<DeviceId> }
+    EngineFailed {}
 }
 
 /// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
@@ -237,6 +240,9 @@ pub(crate) enum Problem {
     UnreadableProject(UnreadableProject),
     DistributionConflict(DistributionConflict),
     ExportBlocked(ExportBlocked),
+    InputLeaseEnded(InputLeaseEnded),
+    DeviceUnavailable(DeviceUnavailable),
+    EngineFailed(EngineFailed),
 }
 
 /// 断りや入力の誤りの失敗の形。 runtime は値で返すので、code と文はここで付ける。

@@ -18,6 +18,7 @@ pub mod error;
 mod exports;
 pub mod external;
 pub mod graphql;
+mod graphql_audio;
 mod graphql_export;
 mod graphql_host;
 mod graphql_subbank;

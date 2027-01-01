@@ -2,6 +2,8 @@
 //!
 //! 運び口（Tauri の IPC）を通した確認は `koeru-app` の `tests/graphql_transport.rs`。
 
+#[path = "execute_audio/mod.rs"]
+mod audio;
 /// 配布の面と意図。
 #[path = "execute/distribution.rs"]
 mod distribution;
@@ -295,6 +297,7 @@ impl Fixture {
                 privacy: Arc::new(PrivacyStore::at(root.join("privacy.json"))),
                 library: Arc::new(LibraryStore::at(root.join("library"))),
                 projects: Arc::clone(&slot) as Arc<dyn OpenProjects>,
+                audio: Arc::new(audio::Fake::default()),
                 lifecycle: Arc::new(Opener {
                     library: root.join("library"),
                     slot: Arc::clone(&slot),

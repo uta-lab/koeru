@@ -52,7 +52,7 @@ pub(crate) fn unread<T>(services: &Services, lease: ProjectLease, value: T) -> A
 }
 
 /// 貸与が切れた失敗か。 開いていないことも、生きている貸与が無いことに当たる。
-fn expired(e: &HostFailure) -> bool {
+pub(crate) fn expired(e: &HostFailure) -> bool {
     matches!(e.code, "runtime.lease_expired" | "app.no_project")
 }
 

@@ -52,6 +52,9 @@ string_scalar!(
     RowId,
     TakeId,
     TargetId,
+    DeviceId,
+    InputLeaseId,
+    PlaybackId,
 );
 
 /// バイト数。 JSON の数で運ぶ。

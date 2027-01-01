@@ -55,6 +55,7 @@ use crate::preview::{PhraseCache, Sink};
 use crate::take_analysis::TakeAnalysisOutput;
 
 mod analysis;
+mod audio;
 mod devices;
 mod distribution;
 mod export;
