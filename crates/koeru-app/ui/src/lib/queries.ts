@@ -18,8 +18,8 @@ import { api } from "~/lib/ipc";
  *
  * # 台帳を読むものは、必ず音源の識別子を鍵に持つ
  *
- * Rust 側は「いま開いている音源」を1つだけ持っていて、`progress()` も
- * `rows_with_takes()` も引数を取らない。だから鍵に識別子を混ぜないと、
+ * Rust 側は「いま開いている音源」を1つだけ持っていて、`voice_state()` も
+ * `song_status()` も引数を取らない。だから鍵に識別子を混ぜないと、
  * **どの音源の台帳を読んだのかがキャッシュから消える。**
  *
  * 取り直しは無効化でだけ起こる設定なので（`~/lib/query-client`）、
@@ -29,15 +29,6 @@ import { api } from "~/lib/ipc";
 
 /** 台帳から読むもの。テイクが確定したらまとめて無効になる。 */
 const LEDGER = "ledger" as const;
-
-/**
- * いまの進み具合。
- *
- * 開いたあとでなければ読めない（開く前に呼ぶと `app.no_project`）。
- * 呼ぶ側は `ProjectGate` の中に置くこと。
- */
-export const progressQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "progress"], queryFn: () => api.progress() });
 
 /**
  * 開いている音源の環と色（`DEC-ZKQGJ0`、`DEC-V1HS9G`）。
@@ -81,59 +72,11 @@ export const songPlanQuery = (id: string, songId: string) =>
     queryFn: () => api.songPlan(songId),
   });
 
-export const rowsWithTakesQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "rows"], queryFn: () => api.rowsWithTakes() });
-
 /** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶ画面が読む。 */
 export const songNotesQuery = (id: string, songId: string) =>
   queryOptions({
     queryKey: [LEDGER, id, "song-notes", songId],
     queryFn: () => api.songNotes(songId),
-  });
-
-/**
- * いまの録る順（`REQ-H7KYYF`）。台帳が変われば並びも変わる。
- *
- * 枠を指すと、その枠の行だけ（`DEC-SN979J`）。 先頭が、その枠で次に録る行。
- * 枠ごとに別の答えなので鍵に混ぜる。
- */
-export const recordingOrderQuery = (id: string, subbank: string | null = null) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "order", subbank],
-    queryFn: () => api.recordingOrder(subbank),
-  });
-
-/**
- * ガイドのテンポ（`REQ-XED0WY`、`DEC-0XVAY6`）。
- *
- * 台帳の鍵の下に置かない。 テイクを確定しても変わらず、変わるのは本人が
- * 変えたときだけで、そのときは返ってきた値をそのまま入れる。
- */
-export const guideTempoQuery = (id: string) =>
-  queryOptions({ queryKey: ["guide-tempo", id], queryFn: () => api.guideTempo() });
-
-/**
- * 確定したテイクの F0（`Take.pitch`）。 解析がまだなら `null`。
- *
- * 録っている途中には引かない（`DEC-RM0QCP`）。 テイクの識別子は台帳の中で
- * 一意なので、[`otosQuery`] と同じ形にする。
- */
-export const takePitchQuery = (id: string, takeId: number) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "pitch", takeId],
-    queryFn: () => api.takePitch(takeId),
-  });
-
-/**
- * 確定したテイクの波形を `bars` 本に畳んだ min/max（収録画面の波形の欄）。
- *
- * 本数は画面の尺から決まり、描く幅の実測は要らない。 テイクの音は確定したら
- * 変わらないので、[`takePitchQuery`] と同じ形で持つ。
- */
-export const takeBarsQuery = (id: string, takeId: number, durationMs: number, bars: number) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "bars", takeId, durationMs, bars],
-    queryFn: () => api.waveformWindow({ takeId, fromMs: 0, toMs: durationMs, pixels: bars }),
   });
 
 /**
@@ -267,14 +210,6 @@ export const chosenDeviceQuery = (id: string) =>
      */
     staleTime: 0,
     gcTime: 0,
-  });
-
-/** 設定値。起動中は変わらない。 */
-export const autoAdvanceQuery = () =>
-  queryOptions({
-    queryKey: ["auto-advance"],
-    queryFn: () => api.autoAdvanceMs(),
-    staleTime: Number.POSITIVE_INFINITY,
   });
 
 /** 台帳から読むものを全部取り直させる。テイクを確定させたら呼ぶ。 */

@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, type ProgressView, type TakeView } from "~/lib/ipc";
+import type { ProjectLease, SubbankId } from "~/lib/graphql/scalars";
+import { api, type TakeView } from "~/lib/ipc";
+import { type RecordingProgress, readProgress } from "~/lib/recording";
 
 /** テイクが1つ確定したときに呼び側へ渡すもの。 */
 type Settled = {
   take: TakeView;
   /** 確定を反映したあとの進み具合。呼び側が読み直さずに済むよう、ここで取る。 */
-  progress: ProgressView;
+  progress: RecordingProgress;
 };
 
 type RecorderOptions = {
+  /** 開いている音源。 進み具合を読むのに要る。 */
+  lease: ProjectLease;
   /**
    * 連続収録の1フレーズの長さ（`REQ-9CQ937`）。
    *
@@ -56,7 +60,7 @@ type RecorderOptions = {
    *
    * 次に録る行は Rust が決める。 ここは枠を渡すだけで、行を選ばない。
    */
-  subbank?: string | null;
+  subbank?: SubbankId | null;
   /**
    * 録りはじめる前に数える助走（ミリ秒、`REQ-XED0WY`）と、1拍の長さ。
    *
@@ -96,6 +100,7 @@ type RecorderOptions = {
  * このファイルは0個、他は1関数につき1個出る。
  */
 export const useRecorder = ({
+  lease,
   advanceMs,
   onSettled,
   onStatus,
@@ -260,14 +265,14 @@ export const useRecorder = ({
               ? "録れました。音高を選ぶと歌います"
               : "録れましたが、発声を見つけられませんでした",
       );
-      onSettled({ take: t, progress: await api.progress() });
+      onSettled({ take: t, progress: await readProgress(lease, subbank) });
       return t;
     } finally {
       // 失敗しても必ず下ろす。下ろさないと、止めるボタンが戻らない。
       setSettling(false);
       settlingRef.current = false;
     }
-  }, [onSettled, onStatus]);
+  }, [lease, onSettled, onStatus, subbank]);
 
   /**
    * 単発の収録（`REQ-F5HF3B`）。本人が止めるまで録る。
@@ -344,14 +349,14 @@ export const useRecorder = ({
   /**
    * まだ録る行が残っているか。
    *
-   * 枠を指しているときは、その枠の録る順で見る。 版全体の `next_row_id` で
+   * 枠を指しているときは、その枠の録る順で見る。 版全体の次の行で
    * 見ると、枠を録り終えても別の枠の行が残っている限り回り続け、
    * そのたびに `start_take` が `app.nothing_to_record` で断る。
    */
-  const hasNextRow = useCallback(async () => {
-    if (subbank === null) return (await api.progress()).next_row_id !== null;
-    return (await api.recordingOrder(subbank)).row_ids.length > 0;
-  }, [subbank]);
+  const hasNextRow = useCallback(
+    async () => (await readProgress(lease, subbank)).next !== null,
+    [lease, subbank],
+  );
 
   /**
    * 連続収録（`REQ-9CQ937`）。

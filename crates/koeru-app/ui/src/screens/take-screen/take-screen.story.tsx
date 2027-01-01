@@ -1,10 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, waitFor } from "storybook/test";
+import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { TakeScreen } from ".";
-import { 開ける } from "~/components/project-gate/open.mock";
+import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
+import { AdoptTakeDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { Revision, TakeId } from "~/lib/graphql/scalars";
 import { api } from "~/lib/ipc";
-import type { OtoView, RowTakesView } from "~/lib/ipc";
+import type { OtoView } from "~/lib/ipc";
+import { テイク, 五つの山, 波形を答える, 行, 行を答える } from "~/lib/recording.mock";
 import { withRouter } from "~/lib/story-router";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -18,92 +22,24 @@ const otos: OtoView[] = ["か", "き", "く", "け", "こ"].map((alias, i) => ({
   overlap_ms: 48,
 }));
 
-const rows: RowTakesView[] = [
-  {
-    row_id: "s001",
-    subbank: "1",
-    text: "あ い う え お",
-    state: "recorded",
-    units: 5,
-    takes: [
-      {
-        take_id: 9,
-        generation: 1,
-        peak: 0.6,
-        duration_ms: 2900,
-        invalid: false,
-        recorded_at: "2026-09-21T18:24:00Z",
-        label: null,
-      },
-    ],
-    adopted: 9,
-    moras: 5,
-    risk_hard: 0,
-    targets: [],
-  },
-  {
-    row_id: "s002",
-    subbank: "1",
-    text: "か き く け こ",
-    state: "recorded",
-    units: 5,
-    takes: [
-      {
-        take_id: 10,
-        generation: 1,
-        peak: 0.68,
-        duration_ms: 3020,
-        invalid: false,
-        recorded_at: "2026-09-21T18:24:00Z",
-        label: null,
-      },
-      {
-        take_id: 11,
-        generation: 2,
-        peak: 0.71,
-        duration_ms: 3100,
-        invalid: false,
-        recorded_at: "2026-09-21T18:24:00Z",
-        label: null,
-      },
-      {
-        take_id: 12,
-        generation: 3,
-        peak: 0.65,
-        duration_ms: 2940,
-        invalid: false,
-        recorded_at: "2026-09-21T18:24:00Z",
-        label: null,
-      },
-    ],
-    adopted: 11,
-    moras: 5,
-    risk_hard: 0,
-    targets: [],
-  },
-  {
-    row_id: "s003",
-    subbank: "1",
-    text: "さ し す せ そ",
-    state: "unrecorded",
-    units: 5,
-    takes: [],
-    adopted: null,
-    moras: 5,
-    risk_hard: 0,
-    targets: [],
-  },
-];
+const ADOPTED = "11" as TakeId;
 
-const points = Array.from({ length: 600 }, (_, i) => {
-  const t = i / 600;
-  const env = Math.exp(-(((t % 0.2) - 0.1) ** 2) / 0.002);
-  return [-env * 0.8, env] as [number, number];
-});
+const rows = [
+  行("s001", "あ い う え お", { takes: [テイク(9, 1, { durationMs: 2900 })] }),
+  行("s002", "か き く け こ", {
+    takes: [
+      テイク(10, 1, { durationMs: 3020 }),
+      テイク(11, 2),
+      テイク(12, 3, { durationMs: 2940 }),
+    ],
+    adopted: ADOPTED,
+  }),
+  行("s003", "さ し す せ そ"),
+];
 
 const 台帳 = () => {
   開ける();
-  mocked(api.rowsWithTakes).mockResolvedValue(rows);
+  行を答える(rows);
   // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
   mocked(api.reviewSummary).mockResolvedValue({
     mode: "individual",
@@ -123,7 +59,8 @@ const 台帳 = () => {
   mocked(api.reviewQueue).mockResolvedValue([]);
 
   mocked(api.otosOfTake).mockResolvedValue(otos);
-  mocked(api.waveformWindow).mockResolvedValue(points);
+  // 大きさは波形から測る。 いちばん大きいところを 71% にする。
+  波形を答える(() => 五つの山.map(([low, high]) => [low * 0.71, high * 0.71]));
 };
 
 const meta = {
@@ -143,6 +80,35 @@ export const 三回録った行: Story = {
     await waitFor(() => expect(canvasElement.textContent).toContain("録った回"));
     // 行 ID を面に出さない（`Q-GF7EWF`、`REQ-VCSD03`）。
     await expect(canvasElement.textContent).not.toContain("s002");
+  },
+};
+
+/**
+ * 採用を切り替える（`REQ-XZ0PTZ`）。 送る版は、画面を開いたときのものではなく
+ * 押したあとに読んだもの。 マイクを開くだけでも版は進む。
+ */
+export const 採用を切り替える: Story = {
+  render: () => withRouter(<TakeScreen />, `/take?id=${ID}&row=s002`),
+  beforeEach: () => {
+    台帳();
+    on(AdoptTakeDocument).respond(() => ({
+      adoptTake: {
+        outcome: { __typename: "RevisionConflict", message: "ほかの変更が先に入りました。" },
+      },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [adopt] = await canvas.findAllByRole("button", { name: /使う/ });
+    行を答える(rows, "7" as Revision);
+    await userEvent.click(adopt as HTMLElement);
+    // 断られた理由を出す。
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "ほかの変更が先に入りました。",
+    );
+    await expect(on(AdoptTakeDocument).sent()).toMatchObject([
+      { lease: leaseOf(ID), row: "s002", baseRevision: "7" },
+    ]);
   },
 };
 

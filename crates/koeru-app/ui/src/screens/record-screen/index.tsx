@@ -4,27 +4,40 @@ import { Suspense, useState } from "react";
 
 import { ShellToolbarEnd, useSidebarCollapsedWhile } from "~/components/app-shell";
 import { Breath } from "~/components/breath";
+import { useProjectLease } from "~/components/project-gate";
 import { RecordSidebar } from "~/components/record-sidebar";
 import { rowItem, songItem } from "~/components/record-sidebar/from-views";
 import { RecordStage, type StagePhase } from "~/components/record-stage";
 import { RecordToolbar } from "~/components/record-toolbar";
 import { TakeSwitch, takeName } from "~/components/take-switch";
-import { api, errorMessage, type ProgressView, type RenameTakeInput } from "~/lib/ipc";
+import type {
+  ChooseRecordingOrderMutationVariables,
+  RenameTakeMutationVariables,
+  SetGuideTempoMutationVariables,
+} from "~/gql/graphql";
+import { newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectLease, RowId, SubbankId, TakeId } from "~/lib/graphql/scalars";
+import { api, errorMessage } from "~/lib/ipc";
 import { hasInput, PROBE_MS } from "~/lib/levels";
 import {
-  autoAdvanceQuery,
   chosenDeviceQuery,
   devicesQuery,
-  guideTempoQuery,
   ledgerKey,
-  progressQuery,
-  recordingOrderQuery,
-  rowsWithTakesQuery,
   songPlanQuery,
   songStatusQuery,
   subbanksQuery,
-  takePitchQuery,
 } from "~/lib/queries";
+import {
+  adoptTake,
+  chooseRecordingOrder,
+  guideQuery,
+  pitchQuery,
+  progressQuery,
+  type RecordingProgress,
+  renameTake,
+  rowsQuery,
+  setGuideTempo,
+} from "~/lib/recording";
 import { useRecorder } from "~/lib/use-recorder";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
@@ -40,7 +53,14 @@ import { useScreenFocus } from "~/lib/use-screen-focus";
 export const RecordScreen = () => {
   const heading = useScreenFocus();
   const { id, subbank, row } = useSearch({ strict: false });
+  const lease = useProjectLease();
 
+  const reading = (
+    <p role="status" className="m-auto flex items-center gap-2 text-sm text-2">
+      <Breath size="sm" />
+      読んでいます
+    </p>
+  );
   return (
     <main className="flex h-full min-h-0">
       <h1 ref={heading} tabIndex={-1} className="sr-only">
@@ -48,17 +68,18 @@ export const RecordScreen = () => {
       </h1>
       {id === undefined ? (
         <p className="m-auto text-sm text-2">音源を選ぶと録れます。</p>
+      ) : lease === null ? (
+        reading
       ) : (
-        <Suspense
-          fallback={
-            <p role="status" className="m-auto flex items-center gap-2 text-sm text-2">
-              <Breath size="sm" />
-              読んでいます
-            </p>
-          }
-        >
+        <Suspense fallback={reading}>
           {/* 音源を替えたら、選んでいた行やマイクを持ち越さない。 */}
-          <RecordBody key={id} id={id} subbank={subbank ?? null} initialRow={row ?? null} />
+          <RecordBody
+            key={id}
+            id={id}
+            lease={lease}
+            subbank={(subbank ?? null) as SubbankId | null}
+            initialRow={row ?? null}
+          />
         </Suspense>
       )}
     </main>
@@ -67,13 +88,14 @@ export const RecordScreen = () => {
 
 type RecordBodyProps = {
   id: string;
+  lease: ProjectLease;
   /** 録る枠。 `null` なら全部の枠を通した録る順。 */
-  subbank: string | null;
+  subbank: SubbankId | null;
   /** 開いた直後に中央へ置く行。 原音設定の「録り直す」から来るときに要る。 */
   initialRow: string | null;
 };
 
-const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
+const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
   const queryClient = useQueryClient();
 
   /*
@@ -81,25 +103,25 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
    */
   const [
     { data: progress },
-    { data: allRows },
+    {
+      data: { items: allRows },
+    },
     { data: songs },
     { data: subbanks },
-    { data: order },
     { data: devices },
     { data: chosen },
-    { data: tempo },
-    { data: advanceMs },
+    {
+      data: { guideTempo: tempo, autoAdvanceMs: advanceMs },
+    },
   ] = useSuspenseQueries({
     queries: [
-      progressQuery(id),
-      rowsWithTakesQuery(id),
+      progressQuery(lease, subbank),
+      rowsQuery(lease),
       songStatusQuery(id),
       subbanksQuery(id),
-      recordingOrderQuery(id, subbank),
       devicesQuery(),
       chosenDeviceQuery(id),
-      guideTempoQuery(id),
-      autoAdvanceQuery(),
+      guideQuery(lease),
     ],
   });
 
@@ -147,12 +169,13 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
    * 確定したら、進み具合を書いてから台帳を無効化する。 無効化だけだと、
    * 取り直しが返るまで数が一拍遅れて動く。
    */
-  const onSettled = ({ progress: p }: { progress: ProgressView }) => {
-    queryClient.setQueryData(progressQuery(id).queryKey, p);
+  const onSettled = ({ progress: p }: { progress: RecordingProgress }) => {
+    queryClient.setQueryData(progressQuery(lease, subbank).queryKey, p);
     void queryClient.invalidateQueries({ queryKey: ledgerKey });
   };
 
   const recorder = useRecorder({
+    lease,
     advanceMs,
     onSettled,
     onStatus: setStatus,
@@ -189,16 +212,17 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
 
   /*
    * 次に録る行は Rust が決める。 枠を指していれば、その枠の録る順の先頭。
-   * 指していなければ `progress` の行。 ここで2つ目の規則を書かない。
+   * 指していなければ、版全体の録る順の先頭。 ここで2つ目の規則を書かない。
    */
-  const nextRowId = subbank === null ? progress.next_row_id : (order.row_ids[0] ?? null);
+  const nextRowId = progress.next?.id ?? null;
   const center =
-    rows.find((r) => r.row_id === chosenRow) ?? rows.find((r) => r.row_id === nextRowId) ?? null;
-  const adopted = center?.takes.find((t) => t.take_id === center.adopted) ?? null;
+    rows.find((r) => r.id === chosenRow) ?? rows.find((r) => r.id === nextRowId) ?? null;
+  const takes = center?.takes.items ?? [];
+  const adopted = takes.find((t) => t.id === center?.adoptedTake) ?? null;
   const tone = subbanks.find((s) => s.id === center?.subbank)?.tone.midi ?? null;
 
   const pitch = useQuery({
-    ...takePitchQuery(id, adopted?.take_id ?? -1),
+    ...pitchQuery(lease, adopted?.id ?? ("" as TakeId)),
     enabled: adopted !== null,
   });
 
@@ -206,43 +230,41 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
 
   /** 採用を切り替える（`REQ-TZ67WK`）。 前のテイクへいつでも戻せる。 */
   const adopt = useMutation({
-    mutationFn: ({ rowId, takeId }: { rowId: string; takeId: number }) =>
-      api.adoptTake(rowId, takeId),
+    mutationFn: (variables: { operationId: OperationId; row: RowId; take: TakeId }) =>
+      adoptTake(queryClient, { lease, ...variables }),
     onMutate: () => setError(null),
     onError: fail,
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 
   const rename = useMutation({
-    mutationFn: (input: RenameTakeInput) => api.renameTake(input),
+    mutationFn: (variables: RenameTakeMutationVariables) => renameTake(variables),
     onMutate: () => setError(null),
     onError: fail,
-    onSuccess: ({ outcome }) => {
-      if (outcome.__typename === "TakeRenamed") void invalidate();
-      else setError(outcome.message);
-    },
+    onSettled: () => void invalidate(),
   });
 
   /** 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。 */
   const switchOrder = useMutation({
-    mutationFn: (mode: string) => api.setRecordingOrder(mode),
+    mutationFn: (variables: ChooseRecordingOrderMutationVariables) =>
+      chooseRecordingOrder(variables),
     onMutate: () => setError(null),
     onError: fail,
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 
   /** テンポを変える（`DEC-0XVAY6`）。 返ってきた値をそのまま入れる。 */
   const changeTempo = useMutation({
-    mutationFn: (bpm: number) => api.setGuideTempo({ bpm }),
+    mutationFn: (variables: SetGuideTempoMutationVariables) => setGuideTempo(variables),
     onMutate: () => setError(null),
     onError: fail,
-    onSuccess: ({ outcome }) => {
-      if (outcome.__typename === "GuideTempoSet") {
-        queryClient.setQueryData(guideTempoQuery(id).queryKey, outcome.tempo);
-      } else {
-        setError(outcome.message);
-      }
+    onSuccess: (guideTempo) => {
+      queryClient.setQueryData(
+        guideQuery(lease).queryKey,
+        (guide) => guide && { ...guide, guideTempo },
+      );
     },
+    onSettled: () => void invalidate(),
   });
 
   /** マイクを替える。 開いて、届いているかを確かめるところまで（`REQ-4GQKKD`）。 */
@@ -260,7 +282,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
   });
 
   const play = useMutation({
-    mutationFn: (takeId: number) => api.playTake(takeId),
+    mutationFn: (take: TakeId) => api.playTake(Number(take)),
     onMutate: () => setError(null),
     onError: fail,
   });
@@ -278,8 +300,8 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
    */
   const record = () => {
     if (center === null) return;
-    if (center.row_id === nextRowId) recorder.start();
-    else recorder.retake(center.row_id);
+    if (center.id === nextRowId) recorder.start();
+    else recorder.retake(center.id);
   };
 
   const box = subbank === null ? undefined : subbanks.find((s) => s.id === subbank);
@@ -293,10 +315,12 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
       <ShellToolbarEnd>
         <RecordToolbar
           coverage={coverage}
-          mode={order.mode}
-          onModeChange={(mode) => switchOrder.mutate(mode)}
+          mode={progress.mode}
+          onModeChange={(mode) =>
+            switchOrder.mutate({ lease, operationId: newOperationId(), mode })
+          }
           tempo={tempo}
-          onTempoChange={(bpm) => changeTempo.mutate(bpm)}
+          onTempoChange={(bpm) => changeTempo.mutate({ lease, operationId: newOperationId(), bpm })}
           devices={devices}
           deviceId={deviceId}
           onDeviceChange={(next) => switchDevice.mutate(next)}
@@ -313,7 +337,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
       <RecordSidebar
         songs={songs.map(songItem)}
         rows={rows.map(rowItem)}
-        selectedRowId={center?.row_id ?? null}
+        selectedRowId={center?.id ?? null}
         onSelectRow={setChosenRow}
         selectedSongId={songId}
         songRowIds={songRowIds}
@@ -322,9 +346,9 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
       />
 
       <RecordStage
-        voiceId={id}
-        rowText={center?.text ?? null}
-        aliases={center?.targets.map((t) => t.rendered_alias) ?? []}
+        lease={lease}
+        rowText={center?.prompt ?? null}
+        aliases={center?.targets.map((t) => t.renderedAlias) ?? []}
         phase={phase}
         count={recorder.count}
         beatMs={tempo.beatMs}
@@ -332,9 +356,9 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
           adopted === null
             ? null
             : {
-                id: adopted.take_id,
-                durationMs: adopted.duration_ms,
-                name: takeName({ generation: adopted.generation, label: adopted.label }),
+                id: adopted.id,
+                durationMs: adopted.durationMs,
+                name: takeName({ generation: adopted.generation, label: adopted.label ?? null }),
               }
         }
         pitch={adopted === null ? undefined : pitch.data}
@@ -343,17 +367,21 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
         takes={
           center !== null && (
             <TakeSwitch
-              takes={center.takes.map((t) => ({
-                id: t.take_id,
+              takes={takes.map((t) => ({
+                id: t.id,
                 generation: t.generation,
-                label: t.label,
-                invalid: t.invalid,
+                label: t.label ?? null,
+                invalid: t.validity === "INVALIDATED_BY_DROPOUT",
               }))}
-              adopted={center.adopted}
+              adopted={center.adoptedTake ?? null}
               disabled={busy || adopt.isPending || rename.isPending}
               cannotRecord={deviceId === undefined}
-              onAdopt={(takeId) => adopt.mutate({ rowId: center.row_id, takeId })}
-              onRename={(take, label) => rename.mutate({ take, label })}
+              onAdopt={(take) =>
+                adopt.mutate({ operationId: newOperationId(), row: center.id, take })
+              }
+              onRename={(take, label) =>
+                rename.mutate({ lease, operationId: newOperationId(), take, label })
+              }
               onNew={record}
             />
           )
@@ -369,7 +397,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
         onStop={recorder.stop}
         onCancel={recorder.cancel}
         onPlay={() => {
-          if (adopted !== null) play.mutate(adopted.take_id);
+          if (adopted !== null) play.mutate(adopted.id);
         }}
       />
     </>

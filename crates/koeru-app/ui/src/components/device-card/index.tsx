@@ -4,11 +4,14 @@ import { Breath } from "~/components/breath";
 import { Card } from "~/components/card";
 import { LiveWaveform } from "~/components/live-waveform";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/select";
+import type { ProjectLease } from "~/lib/graphql/scalars";
 import { api, errorMessage, micModeLabel } from "~/lib/ipc";
 import { hasInput, PROBE_MS } from "~/lib/levels";
 import { devicesQuery } from "~/lib/queries";
+import { readSpace } from "~/lib/recording";
 
 type DeviceCardProps = {
+  lease: ProjectLease;
   /** 選ばれているマイク。未選択なら `undefined`。 */
   deviceId: string | undefined;
   onDeviceChange: (id: string) => void;
@@ -33,6 +36,7 @@ type DeviceCardProps = {
  * 「足りません」だけでは、何を削れば足りるのか分からない。
  */
 export const DeviceCard = ({
+  lease,
   deviceId,
   armed,
   onDeviceChange,
@@ -44,7 +48,7 @@ export const DeviceCard = ({
   /**
    * マイクを開く。
    *
-   * `arm_device` → `probe_input`（400ms 待つ）→ `estimate_space` の3手で
+   * 開く → 確かめる（400ms 待つ）→ 残量を読む、の3手で
    * 1つの操作。 押してから半秒以上かかるので、その間は選び直させない——
    * 途中で別のマイクを開くと、どちらの結果が後に着くか決まらない。
    *
@@ -55,7 +59,7 @@ export const DeviceCard = ({
     mutationFn: async (id: string) => {
       const mode = await api.armDevice(id);
       const peak = await api.probeInput(PROBE_MS);
-      const space = await api.estimateSpace();
+      const space = await readSpace(lease);
       return { mode, peak, space };
     },
     onMutate: () => onStatus("入力を確かめています"),
@@ -128,7 +132,7 @@ export const DeviceCard = ({
 
       {space !== null && !space.sufficient && (
         <p role="alert" className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-11">
-          保存先の残りでは、あと {space.remaining_rows} 行のうち {space.rows_that_fit}{" "}
+          保存先の残りでは、あと {space.remainingRows} 行のうち {space.rowsThatFit}{" "}
           行までしか録れません。
         </p>
       )}

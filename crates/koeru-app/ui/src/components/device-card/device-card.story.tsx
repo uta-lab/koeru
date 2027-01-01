@@ -2,12 +2,15 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { DeviceCard } from ".";
+import { leaseOf } from "~/components/project-gate/open.mock";
 import { api } from "~/lib/ipc";
+import { 空きを答える } from "~/lib/recording.mock";
 
 const meta = {
   title: "領域/DeviceCard",
   component: DeviceCard,
   args: {
+    lease: leaseOf("v1"),
     deviceId: undefined,
     armed: false,
     onDeviceChange: fn(),
@@ -48,13 +51,7 @@ export const 音が届かない: Story = {
   beforeEach: () => {
     mocked(api.armDevice).mockResolvedValue("Standard");
     mocked(api.probeInput).mockResolvedValue(0);
-    mocked(api.estimateSpace).mockResolvedValue({
-      remaining_rows: 10,
-      rows_that_fit: 10,
-      sufficient: true,
-      required_bytes: 1,
-      available_bytes: 2,
-    });
+    空きを答える({ remainingRows: 10, rowsThatFit: 10, sufficient: true });
   },
   play: async ({ canvasElement, args }) => {
     const trigger = await within(canvasElement).findByRole("combobox", { name: "マイク" });
@@ -65,6 +62,28 @@ export const 音が届かない: Story = {
     await waitFor(() => expect(args.onStatus).toHaveBeenLastCalledWith("音が届いていません"));
     await expect(args.onArmedChange).toHaveBeenLastCalledWith(false);
     // 開いたままだと、Radix が残りを `aria-hidden` にした状態で axe に当たる。
+    await waitFor(() => expect(within(document.body).queryByRole("listbox")).toBeNull());
+  },
+};
+
+/** 保存先に残り全部は入らない。 あと何行録れるかを言う（`REQ-GF2NTS`）。 */
+export const 空きが足りない: Story = {
+  args: { deviceId: "builtin", armed: true },
+  beforeEach: () => {
+    mocked(api.armDevice).mockResolvedValue("Standard");
+    mocked(api.probeInput).mockResolvedValue(0.1);
+    空きを答える({ remainingRows: 72, rowsThatFit: 31, sufficient: false });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const trigger = await c.findByRole("combobox", { name: "マイク" });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    const option = await within(document.body).findByRole("option", { name: "USB オーディオ" });
+    await userEvent.click(option);
+    await expect(await c.findByRole("alert")).toHaveTextContent(
+      "保存先の残りでは、あと 72 行のうち 31 行までしか録れません。",
+    );
     await waitFor(() => expect(within(document.body).queryByRole("listbox")).toBeNull());
   },
 };

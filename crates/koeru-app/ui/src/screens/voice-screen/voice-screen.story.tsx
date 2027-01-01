@@ -2,9 +2,19 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
-import { 開ける } from "~/components/project-gate/open.mock";
+import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
+import { ChooseRecordingOrderDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
 import { api } from "~/lib/ipc";
-import type { RowTakesView, SongView, VoiceStateView } from "~/lib/ipc";
+import type { SongView, VoiceStateView } from "~/lib/ipc";
+import {
+  ガイドを答える,
+  テイク,
+  行,
+  行を答える,
+  進み具合を答える,
+  順を答える,
+} from "~/lib/recording.mock";
 import { withRouter } from "~/lib/story-router";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -42,26 +52,8 @@ const voice: VoiceStateView = {
   color: { hue: 318, chroma: 0.6, lightness: 0.45 },
 };
 
-const row = (id: string, text: string, takes: number): RowTakesView => ({
-  row_id: id,
-  subbank: "1",
-  text,
-  state: takes > 0 ? "recorded" : "unrecorded",
-  units: text.split(" ").length,
-  moras: text.split(" ").length,
-  risk_hard: 0,
-  targets: [],
-  takes: Array.from({ length: takes }, (_, i) => ({
-    take_id: i + 1,
-    generation: i + 1,
-    peak: 0.71,
-    duration_ms: 3100,
-    invalid: false,
-    recorded_at: "2026-09-21T18:24:00Z",
-    label: null,
-  })),
-  adopted: takes > 0 ? takes : null,
-});
+const row = (id: string, prompt: string, takes: number) =>
+  行(id, prompt, { takes: Array.from({ length: takes }, (_, i) => テイク(i + 1, i + 1)) });
 
 const rows = [
   row("s001", "あ い う え お", 2),
@@ -111,32 +103,25 @@ const songs: SongView[] = [
 /** 面が変わっても中央が動かないことを見るので、4つとも出す。 */
 const 台帳 = () => {
   開ける();
-  mocked(api.progress).mockResolvedValue({
-    next_row_id: "s004",
-    next_row_text: "さ し す せ そ",
+  // 録る順は曲バンク優先から始まる（`REQ-H7KYYF`）。
+  進み具合を答える(() => ({
     covered: 30,
     required: 102,
-    coverage: "InProgress",
-    handoff: "NotExported",
-    singable_songs: 2,
-    songs_in_bank: 4,
-    by_tone: [],
-    remaining_seconds: 600,
-    remaining_rows: 72,
-  });
+    mode: "SONG_BANK_FIRST",
+    next: { id: "s004", prompt: "さ し す せ そ" },
+    remaining: { seconds: 600, rows: 72 },
+    subbanks: [],
+  }));
   mocked(api.voiceState).mockResolvedValue(voice);
-  mocked(api.rowsWithTakes).mockResolvedValue(rows);
+  行を答える(rows);
+  順を答える(rows.map((r) => r.id));
+  ガイドを答える();
   // 歌いたいところを選ぶ（`REQ-HY9FJS`）。
   mocked(api.songNotes).mockResolvedValue([
     { lyric: "さ", tone: "A4", ticks: 480 },
     { lyric: "く", tone: "A4", ticks: 480 },
     { lyric: "ら", tone: "B4", ticks: 960 },
   ]);
-  // 録る順（`REQ-H7KYYF`）。曲バンク優先から始まる。
-  mocked(api.recordingOrder).mockResolvedValue({
-    mode: "SongBankFirst",
-    row_ids: rows.map((r) => r.row_id),
-  });
   mocked(api.songStatus).mockResolvedValue(songs);
   // 曲バンクを組み替える一覧（`REQ-HY9FJS`）。外した曲も並ぶ。
   mocked(api.allSongs).mockResolvedValue([
@@ -172,7 +157,6 @@ const 台帳 = () => {
   mocked(api.listDevices).mockResolvedValue([{ id: "builtin", name: "MacBook Pro のマイク" }]);
   // まだ一度も選んでいない音源（`REQ-4GQKKD`）。「録る」は押せない姿で出る。
   mocked(api.chosenDevice).mockResolvedValue({ id: null, armed: false, recording: false });
-  mocked(api.autoAdvanceMs).mockResolvedValue(3000);
   mocked(api.pendingWork).mockResolvedValue(0);
   mocked(api.streamEnvelope).mockResolvedValue(1);
   mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
@@ -196,6 +180,27 @@ export const 音: Story = {
     await expect(canvasElement.textContent).toContain("曲が歌える");
     // 準備は設定の面にある。収録の面に残すのは1行だけ（`DEC-M2SG2E`）。
     await expect(canvasElement.textContent).not.toContain("入力レベル");
+  },
+};
+
+/** 録る順を変えられなかった理由を出す。 */
+export const 録る順を変えられない: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    on(ChooseRecordingOrderDocument).respond(() => ({
+      chooseRecordingOrder: {
+        outcome: { __typename: "ProjectLeaseExpired", message: "音源を開き直してください。" },
+      },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: /に変える$/ }));
+    await expect(await canvas.findByText("音源を開き直してください。")).toBeVisible();
+    await expect(on(ChooseRecordingOrderDocument).sent()).toMatchObject([
+      { lease: leaseOf(ID), mode: "COVERAGE_EFFICIENCY" },
+    ]);
   },
 };
 

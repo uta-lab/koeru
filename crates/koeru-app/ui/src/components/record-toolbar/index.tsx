@@ -2,16 +2,27 @@ import { type CSSProperties, useId } from "react";
 
 import { Icon, type IconName } from "~/components/icon";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/select";
-import type { DeviceView, GuideTempo } from "~/lib/ipc";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+import type { RecordingOrderMode } from "~/gql/graphql";
+import type { DeviceView } from "~/lib/ipc";
 import { RECORDING_ORDERS, recordingOrderLabel } from "~/lib/labels";
+
+export const RecordToolbarTempoFragment = graphql(`
+  fragment RecordToolbar_GuideTempo on GuideTempo {
+    bpm
+    minBpm
+    maxBpm
+    stepBpm
+  }
+`);
 
 type RecordToolbarProps = {
   /** 録った数と、録る数。 枠を選んでいれば枠の行、選んでいなければ版全体の単位。 */
   coverage: { done: number; total: number };
   /** いまの録る順（`REQ-H7KYYF`）。 */
-  mode: string;
-  onModeChange: (mode: string) => void;
-  tempo: GuideTempo;
+  mode: RecordingOrderMode;
+  onModeChange: (mode: RecordingOrderMode) => void;
+  tempo: FragmentType<typeof RecordToolbarTempoFragment>;
   /** テンポを変えたとき。 範囲と刻みの中の値だけが来る（`DEC-0XVAY6`）。 */
   onTempoChange: (bpm: number) => void;
   devices: readonly DeviceView[];
@@ -49,7 +60,7 @@ export const RecordToolbar = ({
   coverage,
   mode,
   onModeChange,
-  tempo,
+  tempo: masked,
   onTempoChange,
   devices,
   deviceId,
@@ -57,6 +68,7 @@ export const RecordToolbar = ({
   locked,
   pending = false,
 }: RecordToolbarProps) => {
+  const tempo = getFragmentData(RecordToolbarTempoFragment, masked);
   const orderId = useId();
   const tempoId = useId();
   const percent = coverage.total === 0 ? 0 : Math.round((coverage.done / coverage.total) * 100);
@@ -84,7 +96,11 @@ export const RecordToolbar = ({
       <div className="flex items-center gap-4">
         <span className="flex items-center gap-2">
           <span id={orderId}>収録順</span>
-          <Select value={mode} onValueChange={onModeChange} disabled={still}>
+          <Select
+            value={mode}
+            onValueChange={(next) => onModeChange(next as RecordingOrderMode)}
+            disabled={still}
+          >
             <SelectTrigger size="sm" aria-labelledby={orderId}>
               <SelectValue />
             </SelectTrigger>

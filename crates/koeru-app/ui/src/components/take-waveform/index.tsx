@@ -2,13 +2,20 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { Breath } from "~/components/breath";
 import { CLIP_THRESHOLD } from "~/lib/levels";
-import { type OtoView, api, errorMessage } from "~/lib/ipc";
+import type { ProjectLease, TakeId } from "~/lib/graphql/scalars";
+import { type OtoView, errorMessage } from "~/lib/ipc";
+import { readWave } from "~/lib/recording";
 
 type TakeWaveformProps = {
-  takeId: number;
+  lease: ProjectLease;
+  takeId: TakeId;
   durationMs: number;
-  /** 絶対値の最大。[`CLIP_THRESHOLD`] 以上なら割れたものとして扱う。 */
-  peak: number;
+  /**
+   * 絶対値の最大。[`CLIP_THRESHOLD`] 以上なら割れたものとして扱う。
+   *
+   * 渡さなければ、描く波形から測る。 全長を畳んだ min/max なので、同じ値になる。
+   */
+  peak?: number | undefined;
   /** この回から取れた音。波形の下に帯として並ぶ。 */
   otos: readonly OtoView[];
   /** いま見ている音。帯の1つを濃くする。 */
@@ -58,6 +65,7 @@ export const usableSpan = (o: OtoView, fileMs: number): [number, number] => {
  * 割れているときだけ red——あれは状態であって装飾ではない。
  */
 export const TakeWaveform = ({
+  lease,
   takeId,
   durationMs,
   peak,
@@ -83,9 +91,13 @@ export const TakeWaveform = ({
    * 前の絵のままなので、何も出さないと「変わっていない」と読める。
    */
   const [drawing, setDrawing] = useState(false);
+  /** 波形から測った絶対値の最大。 `peak` を受け取っていれば使わない。 */
+  const [measured, setMeasured] = useState<number | null>(null);
 
   /*
-   * 描くのは effect の中だけ。
+   * 描くのは effect の中だけ。 読みを問い合わせに載せない——幅を canvas の実測から
+   * 決めるので、鍵を描画前に作れない。
+   *
    *
    * 関数を切り出して依存に載せない。 `useCallback` を外すと毎描画で
    * 別物になり、`react/exhaustive-deps` が「毎回走る」と正しく指摘する。
@@ -108,9 +120,6 @@ export const TakeWaveform = ({
     }
 
     const styles = getComputedStyle(document.documentElement);
-    const wave = styles
-      .getPropertyValue(peak >= CLIP_THRESHOLD ? "--koeru-rec" : "--koeru-text-2")
-      .trim();
     const band = styles.getPropertyValue("--koeru-surface-3").trim();
     const edge = styles.getPropertyValue("--koeru-line-strong").trim();
     /** ミリ秒を画素へ。 */
@@ -119,11 +128,14 @@ export const TakeWaveform = ({
     seq.current += 1;
     const mine = seq.current;
     setDrawing(true);
-    api
-      .waveformWindow({ takeId, fromMs: 0, toMs: durationMs, pixels: w })
+    readWave({ lease, take: takeId, durationMs, pixels: w })
       .then((points) => {
         // 自分より新しい要求が出ていたら描かない。
         if (mine !== seq.current) return;
+        const top = points.reduce((most, [lo, hi]) => Math.max(most, -lo, hi), 0);
+        setMeasured(top);
+        const clipped = (peak ?? top) >= CLIP_THRESHOLD;
+        const wave = styles.getPropertyValue(clipped ? "--koeru-rec" : "--koeru-text-2").trim();
         ctx.clearRect(0, 0, w, h);
 
         // ── 1. 切り出して使う区間を下地に敷く（`REQ-N1HMCP`）──
@@ -164,14 +176,15 @@ export const TakeWaveform = ({
       // 番号を進めて、走っている要求の結果を捨てる。
       seq.current += 1;
     };
-  }, [takeId, durationMs, peak, otos]);
+  }, [lease, takeId, durationMs, peak, otos]);
 
   const seconds = (durationMs / 1000).toFixed(2);
-  const level = Math.round(peak * 100);
-  const label =
-    peak >= CLIP_THRESHOLD
-      ? `録れた音の形。長さ ${seconds} 秒、いちばん大きいところ ${level}%。音が割れている`
-      : `録れた音の形。長さ ${seconds} 秒、いちばん大きいところ ${level}%`;
+  const loudest = peak ?? measured;
+  const label = [
+    `録れた音の形。長さ ${seconds} 秒`,
+    loudest === null ? "" : `、いちばん大きいところ ${Math.round(loudest * 100)}%`,
+    loudest !== null && loudest >= CLIP_THRESHOLD ? "。音が割れている" : "",
+  ].join("");
 
   return (
     <div className="flex flex-col gap-2">

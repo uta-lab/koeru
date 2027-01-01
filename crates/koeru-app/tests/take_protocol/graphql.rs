@@ -9,8 +9,11 @@ use std::time::{Duration, Instant};
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
 use koeru_app_lib::pump::PREROLL_MS;
+use koeru_app_lib::studio::AddSubbank;
 use koeru_audio::DeviceId;
 use koeru_core::db::Ledger;
+use koeru_core::order::Mode;
+use koeru_model::id::SubbankId;
 use koeru_runtime::OperationId;
 use koeru_runtime::audio::InputLeaseId;
 use serde_json::{Value, json};
@@ -37,8 +40,36 @@ fn operations() -> Value {
             "... on TakeAdopted { row { adoptedTake } }"),
         "tempo": mutation("SetGuideTempo", "setGuideTempo", receipt,
             "... on GuideTempoSet { tempo { bpm } }"),
+        "order": mutation("ChooseRecordingOrder", "chooseRecordingOrder", receipt,
+            "... on RecordingOrderChosen { order { mode } }"),
+        "rename": mutation("RenameTake", "renameTake", receipt,
+            "... on TakeRenamed { take { id label } }"),
+        "reads": READS,
+        "wave": "query W($input: WaveformWindowInput!) { r: waveformWindow(input: $input) {
+            __typename ... on WaveformWindow { columns { low high } }
+            ... on Problem { code message } } }",
     })
 }
+
+/// 録音の画面が読むもの全部。
+const READS: &str = "query R($lease: ProjectLease!, $subbank: SubbankId, $take: TakeId!) {
+  r: project(lease: $lease) { ... on Project {
+    voice { covered required }
+    recording {
+      order { mode upcoming(window: { offset: 0, limit: 1000 }, subbank: $subbank) {
+        items { id prompt } } }
+      rows(window: { offset: 0, limit: 1000 }) { total items {
+        id subbank prompt state unitCount moraCount hardMoraCount adoptedTake
+        targets { renderedAlias }
+        takes(window: { offset: 0, limit: 1000 }) { items {
+          id row generation recordedAt durationMs validity label } } } }
+      remaining { seconds rows }
+      subbanks { id tone { midi } progress { recordedRows rows } }
+      space { remainingRows sufficient requiredBytes }
+      autoAdvanceMs
+      guideTempo { bpm beatMs }
+      take(id: $take) { pitch { hop hz } }
+    } } } }";
 
 struct Desk {
     root: PathBuf,
@@ -226,4 +257,271 @@ fn テンポを変えると収録セッションを始め直し_録っている�
         "{refused}"
     );
     assert_eq!(session(), after);
+}
+
+/// 倍音のある音。 無音だと音高の記録が無声だけになり、比べたことにならない。
+fn hum(moras: usize) -> Vec<f32> {
+    let rate = f64::from(koeru_audio::wav::MASTER_RATE_HZ);
+    let frames = (rate * (0.4 * moras as f64 + 0.8)) as usize;
+    (0..frames)
+        .map(|i| {
+            let phase = std::f64::consts::TAU * 220.0 * i as f64 / rate;
+            (1..=6)
+                .map(|h| (phase * f64::from(h)).sin() / f64::from(h) * 0.2)
+                .sum::<f64>() as f32
+        })
+        .collect()
+}
+
+/// `Studio` が返すものを、[`READS`] の応答と同じ形に並べる。
+fn reads_of(studio: &mut Studio, subbank: Option<SubbankId>, take: i32) -> Value {
+    let progress = studio.progress().expect("読めること");
+    let (mode, upcoming) = studio.recording_order_in(subbank).expect("読めること");
+    let rows = studio.rows_with_takes().expect("読めること");
+    let prompt = |id: &String| &rows.iter().find(|r| &r.row_id == id).expect("ある行").text;
+    let space = studio.estimate_space().expect("読めること");
+    let tempo = studio.guide_tempo().expect("読めること");
+    let pitch = studio.take_pitch(take).expect("読めること").map(|p| {
+        let hz = p.f0.into_iter().map(|v| (v > 0.0).then_some(v));
+        json!({ "hop": p.hop, "hz": hz.collect::<Vec<_>>() })
+    });
+    let items = rows.iter().map(|r| {
+        let reading = koeru_core::pace::reading(&r.text);
+        let takes = r.takes.iter().map(|t| {
+            json!({
+                "id": t.id.to_string(), "row": t.row_id, "generation": t.generation,
+                "recordedAt": t.recorded_at, "label": t.label,
+                "durationMs":
+                    t.frames as f64 * 1000.0 / f64::from(koeru_audio::wav::MASTER_RATE_HZ),
+                "validity": if t.invalid { "INVALIDATED_BY_DROPOUT" } else { "VALID" },
+            })
+        });
+        let targets = r.aliases.iter().map(|a| json!({ "renderedAlias": a }));
+        json!({
+            "id": r.row_id, "subbank": r.subbank.to_string(), "prompt": r.text,
+            "state": r.state.as_str().to_uppercase(), "unitCount": r.units,
+            "moraCount": reading.moras, "hardMoraCount": reading.hard,
+            "adoptedTake": r.adopted.map(|t| t.to_string()),
+            "targets": targets.collect::<Vec<_>>(),
+            "takes": { "items": takes.collect::<Vec<_>>() },
+        })
+    });
+    json!({
+        "voice": { "covered": progress.covered, "required": progress.required },
+        "recording": {
+            "order": {
+                "mode": match mode {
+                    Mode::SongBankFirst => "SONG_BANK_FIRST",
+                    Mode::CoverageEfficiency => "COVERAGE_EFFICIENCY",
+                },
+                "upcoming": { "items": upcoming.iter()
+                    .map(|id| json!({ "id": id, "prompt": prompt(id) })).collect::<Vec<_>>() },
+            },
+            "rows": { "total": rows.len(), "items": items.collect::<Vec<_>>() },
+            "remaining": {
+                "seconds": progress.remaining_seconds as u32, "rows": progress.remaining_rows,
+            },
+            "space": {
+                "remainingRows": space.remaining_rows, "sufficient": space.is_sufficient(),
+                "requiredBytes": space.required_bytes,
+            },
+            "autoAdvanceMs": koeru_core::guide::AUTO_ADVANCE_MS,
+            "guideTempo": { "bpm": tempo.bpm(), "beatMs": tempo.beat_ms() },
+            "take": { "pitch": pitch },
+        },
+    })
+}
+
+/// 小数を 1e-9 で丸める。 試験が応答の JSON を読むときに、末尾の1桁が動くことがある。
+fn rounded(v: Value) -> Value {
+    match v {
+        Value::Array(items) => items.into_iter().map(rounded).collect(),
+        Value::Object(fields) => fields.into_iter().map(|(k, v)| (k, rounded(v))).collect(),
+        Value::Number(n) if n.is_f64() => {
+            json!((n.as_f64().expect("小数") * 1e9).round() / 1e9)
+        }
+        v => v,
+    }
+}
+
+#[test]
+fn 録音の画面が読むものは_旧いコマンドが返していたものと同じ() {
+    let d = desk("reads");
+    d.take();
+    d.mic.source.drop_out();
+    d.take();
+    let (sung, second) = {
+        let state = d.app.state::<AppState>();
+        let mut studio = state.test_lock_studio();
+        let ust = "[#VERSION]\nUST Version1.2\n[#SETTING]\nTempo=150.00\n[#0000]\nLength=480\n\
+                   Lyric=な\nNoteNum=62\n[#0001]\nLength=480\nLyric=に\nNoteNum=64\n[#TRACKEND]\n";
+        studio
+            .import_songs(ust.as_bytes(), "試験.ust", &["試験".to_owned()])
+            .expect("取り込めること");
+        let second = studio
+            .add_subbank(&AddSubbank {
+                voice_color: Some("別の声色"),
+                preset: "cvvc",
+                tone: 67,
+                after: None,
+            })
+            .expect("書けること")
+            .expect("足せること")
+            .id;
+        let row = studio.rows_with_takes().expect("読めること")[2]
+            .row_id
+            .clone();
+        let sung = studio.test_derive_take(&row, hum).expect("確定できること");
+        (sung, second)
+    };
+    let same = |subbank: Option<SubbankId>| {
+        let mut new = support::execute(
+            &d.window,
+            "reads",
+            json!({
+                "lease": d.lease, "subbank": subbank.map(|s| s.to_string()),
+                "take": sung.take_id.to_string(),
+            }),
+        )
+        .expect("応答が返ること");
+        assert_eq!(new.get("errors"), None, "{new}");
+        let mut new = new["data"]["r"].take();
+        // 音高ごとの消化率は、枠ごとの数を音高で足したもの。
+        let subbanks = new["recording"]
+            .as_object_mut()
+            .expect("読めること")
+            .remove("subbanks")
+            .expect("読めること");
+        let mut by_tone = std::collections::BTreeMap::new();
+        for s in subbanks.as_array().expect("並び") {
+            let count = |v: &Value| v.as_u64().expect("数") as usize;
+            let sum = by_tone
+                .entry(s["tone"]["midi"].as_i64().expect("数") as i32)
+                .or_insert((0, 0));
+            sum.0 += count(&s["progress"]["recordedRows"]);
+            sum.1 += count(&s["progress"]["rows"]);
+        }
+        let state = d.app.state::<AppState>();
+        let mut studio = state.test_lock_studio();
+        let old = studio.progress().expect("読めること");
+        let by_tone: Vec<_> = by_tone.into_iter().map(|(t, (a, b))| (t, a, b)).collect();
+        assert_eq!(by_tone, old.by_tone);
+        // 次の行は、録る順の先頭。
+        if subbank.is_none() {
+            let next = &new["recording"]["order"]["upcoming"]["items"][0];
+            let (id, text) = old.next_row.expect("残っていること");
+            assert_eq!(next, &json!({ "id": id, "prompt": text }));
+        }
+        let new = rounded(new);
+        assert_eq!(new, rounded(reads_of(&mut studio, subbank, sung.take_id)));
+        new
+    };
+    let first = same(None);
+    let hz = first["recording"]["take"]["pitch"]["hz"]
+        .as_array()
+        .expect("並び")
+        .clone();
+    assert!(hz.iter().any(Value::is_number), "有声の所があること");
+    same(Some(second));
+    d.send("order", json!({ "mode": "COVERAGE_EFFICIENCY" }));
+    let switched = same(None);
+    assert_ne!(switched["recording"]["order"], first["recording"]["order"]);
+    same(Some(second));
+}
+
+#[test]
+fn 波形は旧いコマンドが返していたものと同じ() {
+    let d = desk("wave");
+    let take = d.take();
+    let read = |take: &str| {
+        let input = json!({
+            "lease": d.lease, "take": take, "fromMs": 0.0, "toMs": 400.0, "pixels": 64,
+        });
+        let r = support::execute(&d.window, "wave", json!({ "input": input })).expect("返ること");
+        r["data"]["r"].clone()
+    };
+    let new = read(&take);
+    let state = d.app.state::<AppState>();
+    let old = state
+        .test_lock_studio()
+        .waveform_window(take.parse().expect("番号"), 0.0, 400.0, 64)
+        .expect("読めること");
+    let old: Vec<_> = old
+        .into_iter()
+        .map(|(low, high)| json!({ "low": f64::from(low), "high": f64::from(high) }))
+        .collect();
+    assert_eq!(new["columns"], json!(old));
+
+    // 画面は大きさを全長の列から測る。 台帳のピークと食い違わない。
+    let row = d.row.clone();
+    let stored = d.ledger(|l| l.takes_of(&row).expect("読めること").remove(0));
+    let whole = stored.frames as f64 * 1000.0 / f64::from(koeru_audio::wav::MASTER_RATE_HZ);
+    let loudest = state
+        .test_lock_studio()
+        .waveform_window(stored.id, 0.0, whole, 64)
+        .expect("読めること")
+        .into_iter()
+        .fold(0.0_f32, |top, (low, high)| top.max(-low).max(high));
+    assert_eq!(Some(loudest), stored.peak);
+    assert!(loudest > 0.0, "音があること");
+
+    let missing = state
+        .test_lock_studio()
+        .waveform_window(9999, 0.0, 400.0, 64)
+        .expect_err("無いテイク");
+    assert_eq!(read("9999")["message"], json!(missing.message));
+}
+
+#[test]
+fn 名前と順とテンポと採用は_旧いコマンドと同じ結果になる() {
+    let d = desk("writes");
+    let take = d.take();
+    let id: i32 = take.parse().expect("番号");
+    let state = d.app.state::<AppState>();
+    let label = || {
+        let row = d.row.clone();
+        d.ledger(|l| l.takes_of(&row).expect("読めること")[0].label.clone())
+    };
+    for name in [Some("  明るめ "), Some("  "), None] {
+        d.send("rename", json!({ "take": take, "label": "前の名前" }));
+        let new = d.send("rename", json!({ "take": take, "label": name }));
+        let written = label();
+        assert_eq!(new["outcome"]["take"]["label"], json!(written), "{new}");
+        d.send("rename", json!({ "take": take, "label": "前の名前" }));
+        state
+            .test_lock_studio()
+            .rename_take(id, name)
+            .expect("書けること");
+        assert_eq!(written, label());
+    }
+    let missing = d.send("rename", json!({ "take": "9999", "label": "無い" }));
+    assert_eq!(missing["outcome"]["__typename"], "ReferenceNotFound");
+
+    for (name, mode) in [
+        ("COVERAGE_EFFICIENCY", Mode::CoverageEfficiency),
+        ("SONG_BANK_FIRST", Mode::SongBankFirst),
+    ] {
+        d.send("order", json!({ "mode": name }));
+        let (now, _) = state
+            .test_lock_studio()
+            .recording_order()
+            .expect("読めること");
+        assert_eq!(now, mode);
+    }
+
+    d.send("tempo", json!({ "bpm": 90 }));
+    let now = state.test_lock_studio().guide_tempo().expect("読めること");
+    assert_eq!(now.bpm(), 90);
+    let outside = d.send("tempo", json!({ "bpm": 91 }));
+    assert_eq!(outside["outcome"]["__typename"], "InvalidRequest");
+
+    let refused = d.send(
+        "adopt",
+        json!({ "baseRevision": d.revision(), "row": d.row, "take": "9999" }),
+    );
+    let old = state
+        .test_lock_studio()
+        .adopt_take(&d.row, 9999)
+        .expect_err("無いテイク");
+    assert_eq!(refused["outcome"]["code"], old.code, "{refused}");
 }
