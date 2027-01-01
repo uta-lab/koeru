@@ -1,0 +1,18 @@
+schema = 'probe'
+id = 'PROBE-JPM9MB'
+title = '仕込んだ音源名・置き場所・歌詞・曲名・綴りが、記録と失敗の応答に出ない'
+targets = ['REQ-J62SV0']
+limitations = '''
+いまある出口（`tracing` の記録、GraphQL の失敗の応答、旧コマンドの失敗）だけ。
+送る層と診断の控えはまだ無く、利用計測のイベントの語彙が列挙型であることは見ない。
+録音と試唱は走らせない。 panic の文は `tracing` を通らないので見ない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'privacy_outlets'
+platforms = ['macos']
+backends = ['native']
+min_cases = 1
