@@ -11,8 +11,10 @@ use base64::engine::general_purpose::STANDARD;
 use koeru_failure::{Class, Outcome};
 use koeru_model::alias::Method;
 use koeru_runtime::distribution::export;
+use koeru_runtime::feed::Cursor;
 
 use crate::problem::{Stated, Unexpected};
+use crate::scalars::EventCursor;
 
 /// 音高（`REQ-RBX08S`）。 画面に出すのは `name` で、MIDI 番号は出さない。
 #[derive(SimpleObject, Debug, Clone)]
@@ -118,6 +120,26 @@ pub(crate) fn whole_seconds(seconds: f64) -> i32 {
 pub(crate) struct EnvelopeStep {
     pub(crate) low: f64,
     pub(crate) high: f64,
+}
+
+/// 観測の続きが欠けた。 流れは `resume_after` の続きへ進む。
+#[derive(SimpleObject, Debug)]
+pub(crate) struct EventGap {
+    resume_after: EventCursor,
+}
+
+impl From<Cursor> for EventGap {
+    fn from(c: Cursor) -> Self {
+        Self {
+            resume_after: c.into(),
+        }
+    }
+}
+
+impl From<Cursor> for EventCursor {
+    fn from(c: Cursor) -> Self {
+        Self(c.to_string())
+    }
 }
 
 /// 一覧の窓の上限（`ContractLimits.maxWindow`）。

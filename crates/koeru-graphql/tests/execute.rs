@@ -7,11 +7,13 @@ mod audio;
 /// 配布の面と意図。
 #[path = "execute/distribution.rs"]
 mod distribution;
+#[path = "execute/observe.rs"]
+mod observe;
 #[path = "execute_recording/mod.rs"]
 mod recording;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use koeru_core::project::{Library, Manifest, Method, ProjectError};
 use koeru_graphql::{
@@ -21,6 +23,7 @@ use koeru_graphql::{
 use koeru_runtime::distribution::export::ExportHost;
 use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
+use koeru_runtime::jobs::{JobConfig, JobRuntime};
 use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::recording::{RecordingHost, SubbankSummary};
@@ -179,11 +182,21 @@ mutation Dismiss($lease: ProjectLease!, $id: OperationId!) {
 
 /// 開いている project の枠。 試験が入れ替える。
 #[derive(Default)]
-struct Slot(Mutex<Option<Arc<ProjectRuntime>>>);
+struct Slot(
+    Mutex<Option<Arc<ProjectRuntime>>>,
+    OnceLock<Arc<JobRuntime>>,
+);
 
 impl OpenProjects for Slot {
     fn current(&self) -> Option<Arc<ProjectRuntime>> {
         self.0.lock().expect("毒されていないこと").clone()
+    }
+
+    fn jobs(&self) -> Option<Arc<JobRuntime>> {
+        let jobs = self
+            .1
+            .get_or_init(|| JobRuntime::start(JobConfig::default()));
+        Some(Arc::clone(jobs))
     }
 }
 
@@ -292,6 +305,10 @@ fn executor(
         .as_object_mut()
         .expect("オブジェクトであること")
         .append(&mut distribution::operations());
+    operations
+        .as_object_mut()
+        .expect("オブジェクトであること")
+        .append(&mut observe::operations());
     for (name, document) in recording::operations() {
         operations[name] = json!(document);
     }

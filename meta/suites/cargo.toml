@@ -297,13 +297,13 @@ contracts = ['DEC-F4THVT']
 
 [[suite]]
 id = 'SUITE-RUNTIME-001'
-title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力、同意の保存と受領証）'
+title = 'koeru-runtime の unit 試験（貸与、失敗の分類、確認キューの組み直し、書き出しのファイル入出力、同意の保存と受領証、続きから読める変化の流れ）'
 runner = 'cargo'
 package = 'koeru-runtime'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 84
-contracts = ['DEC-J1GMM7', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-DVG4ZR', 'REQ-ZPR57G', 'REQ-3QBQDJ']
+min_cases = 92
+contracts = ['DEC-J1GMM7', 'DEC-NWRM7M', 'DEC-F4THVT', 'DEC-RM0QCP', 'REQ-DVG4ZR', 'REQ-ZPR57G', 'REQ-3QBQDJ']
 
 [[suite]]
 id = 'SUITE-RUNTIME-002'
@@ -327,13 +327,13 @@ contracts = ['DEC-PN82FW']
 
 [[suite]]
 id = 'SUITE-RUNTIME-004'
-title = 'JobRuntime を偽の長い計算で確かめる（優先度・lane・試行・取消・上限・期限・公開の線形化点）'
+title = 'JobRuntime を偽の長い計算で確かめる（優先度・lane・試行・取消・上限・期限・公開の線形化点・観測）'
 runner = 'cargo'
 package = 'koeru-runtime'
 target = 'jobs'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 47
-contracts = ['DEC-BB77KC', 'DEC-9A08DR', 'DEC-PN82FW']
+min_cases = 52
+contracts = ['DEC-BB77KC', 'DEC-9A08DR', 'DEC-PN82FW', 'DEC-RM0QCP']
 
 [[suite]]
 id = 'SUITE-RUNTIME-005'
@@ -379,12 +379,12 @@ contracts = ['DEC-NWRM7M', 'DEC-TNRJ1G', 'DEC-4X2A9Q']
 
 [[suite]]
 id = 'SUITE-GQL-003'
-title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation、録音の読みと意図、音声の購読）'
+title = '契約の実行を、本物のファイルと SQLite で確かめる（受領証、予期できる失敗、版の固定、一覧に無い operation、録音の読みと意図、音声と変更と仕事の購読）'
 runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 74
+min_cases = 79
 contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'DEC-RM0QCP', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-350GRR', 'REQ-J4D5M9', 'REQ-H7KYYF', 'REQ-XZ0PTZ']
 
 # ## koeru-app
@@ -567,7 +567,7 @@ package = 'koeru-app'
 target = 'analysis_jobs'
 platforms = ['macos']
 backends = ['native']
-min_cases = 8
+min_cases = 9
 contracts = ['DEC-BB77KC', 'DEC-PN82FW', 'DEC-F4THVT', 'REQ-JB00FB']
 
 [[suite]]
@@ -621,7 +621,7 @@ package = 'koeru-app'
 target = 'take_protocol'
 platforms = ['macos']
 backends = ['native']
-min_cases = 26
+min_cases = 29
 contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'DEC-NWRM7M', 'DEC-RM0QCP', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
 
 # ## fsl-testgen-rust、koeru-conformance

@@ -31,6 +31,15 @@ impl JobKind {
     }
 }
 
+/// 仕事の対象（`BackgroundJob` の `take` と `song`）。 `JobRuntime` は解釈しない。
+///
+/// **トレースには載せない。**
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum JobTarget {
+    Take(i32),
+    Song(String),
+}
+
 /// 仕事の優先度（`REQ-2BNB31`）。
 ///
 /// 録音直後の前処理 > 試唱の要求 > 全件再推定 > チャート事前計算。
@@ -228,6 +237,8 @@ pub struct JobSnapshot {
     pub priority: Priority,
     pub attempt: Attempt,
     pub lease: ProjectLease,
+    /// 1つのテイクや曲に向けたものでなければ `None`。
+    pub target: Option<JobTarget>,
     pub status: JobStatus,
 }
 

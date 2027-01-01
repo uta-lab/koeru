@@ -197,6 +197,11 @@ pub trait Failure: std::error::Error {
     fn action(&self) -> Action {
         self.class().action()
     }
+
+    /// 確定したかどうか。 書いたかを知っている型は上書きする。
+    fn outcome(&self) -> Outcome {
+        self.class().outcome()
+    }
 }
 
 /// OS の入出力の失敗を分類する。

@@ -25,7 +25,7 @@ use koeru_failure::{Class, Failure};
 use koeru_runtime::ProjectLease;
 use koeru_runtime::jobs::{
     BasedOn, CancelProbe, CoalesceKey, Completed, ComputeError, JobError, JobId, JobKind,
-    JobRuntime, JobSpec, OverflowPolicy, Priority, Receipt,
+    JobRuntime, JobSpec, JobTarget, OverflowPolicy, Priority, Receipt,
 };
 use koeru_synth::phrase::{NoteSpec, Phrase, Samples, render_phrase};
 use koeru_synth::resampler::RenderError;
@@ -416,12 +416,12 @@ pub(crate) fn publish_nothing<T: Send + 'static>(
 ///
 /// 先頭フレーズを合成できないとき、仕事を積めないとき。
 #[tracing::instrument(
-    skip(jobs, lease, phrases, samples, cache, sink),
+    skip(jobs, lease, song, phrases, samples, cache, sink),
     fields(count = phrases.len())
 )]
 pub fn start(
     jobs: &Arc<JobRuntime>,
-    lease: ProjectLease,
+    (lease, song): (ProjectLease, &str),
     phrases: Vec<(Phrase, f64)>,
     samples: Arc<dyn Samples + Send + Sync>,
     cache: Arc<Mutex<PhraseCache>>,
@@ -460,6 +460,7 @@ pub fn start(
         Priority::PreviewRequest,
         move |probe| job.run(probe),
     )
+    .target(JobTarget::Song(song.to_owned()))
     .input_bytes(bytes)
     // 待ちにいる古い試唱は、新しい試唱に置き換わる。 走っている古い試唱は、
     // 呼び出し側が先に取り消す（`Running::cancel`）。
@@ -708,7 +709,7 @@ mod tests {
     ) -> Result<Running, StartError> {
         start(
             jobs,
-            lease(),
+            (lease(), "song"),
             phrases,
             samples,
             Arc::clone(cache),
@@ -785,7 +786,7 @@ mod tests {
 
         let refused = start(
             &jobs,
-            lease(),
+            (lease(), "song"),
             phrases(2),
             Arc::new(Missing),
             Arc::clone(&cache),
