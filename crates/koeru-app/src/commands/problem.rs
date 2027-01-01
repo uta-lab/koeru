@@ -9,8 +9,6 @@
 
 use serde::Serialize;
 
-use koeru_failure::Class;
-
 use crate::error::{AppError, FailureAction, FailureClass, FailureOutcome};
 
 /// 予期できる失敗の共通の形（`Problem`）。 欄だけを持つ枝はこれを運ぶ。
@@ -36,9 +34,6 @@ impl Problem {
         }
     }
 
-    pub(crate) fn new(code: &'static str, class: Class, message: &'static str) -> Self {
-        Self::of(&AppError::new(code, class, message))
-    }
 }
 
 /// 入力が不正（`InvalidRequest`）。

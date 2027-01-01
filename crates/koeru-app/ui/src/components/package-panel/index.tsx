@@ -1,15 +1,13 @@
 import { DowngradeNotice } from "~/components/downgrade-notice";
-import { useSuspenseQueries } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
+import { packageReadinessQuery, useOpenedLease } from "~/lib/distribution";
 import type { RowTakesView } from "~/lib/ipc";
 import { detailLabel, findingLabel, placeLabel } from "~/lib/labels";
-import { packageStateQuery, preflightQuery } from "~/lib/queries";
 
 type PackagePanelProps = {
-  /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
-  voiceId: string;
   rows: readonly RowTakesView[];
   /** その行の録った回へ入る（`REQ-96JNRE` の横移動）。 */
   onOpenRow: (rowId: string) => void;
@@ -31,20 +29,20 @@ type PackagePanelProps = {
  * 配ることを必須にしない（`REQ-CWYFK3`）。 「公開」「配布」「作者」「規約」を
  * 通常モードの必須ステップとして出さない。非公開のまま完成できる。
  */
-export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) => {
-  /*
-   * まとめて並行に取る。
-   *
-   * `useSuspenseQuery` を並べない。 同じ部品に並べると**直列**になる
-   * （`EVID-M9YWQK` で実測）。どちらも台帳と WAV を読むので、
-   * 直列にすると待ちが倍になる。
-   */
-  const [{ data: preflight }, { data: state }] = useSuspenseQueries({
-    queries: [preflightQuery(voiceId), packageStateQuery(voiceId)],
-  });
+export const PackagePanel = ({ rows, onOpenRow }: PackagePanelProps) => {
+  const lease = useOpenedLease();
+  const { data: readiness } = useSuspenseQuery(packageReadinessQuery(lease));
+  const { materials } = readiness;
 
   const textOf = (rowId: string) => rows.find((r) => r.row_id === rowId)?.text ?? "この行";
-  const missing = state.missing_aliases.length;
+  /*
+   * 足りない対象は枠と音高ごとに並ぶので、呼び名で重ねを除く。 必要な音の表が無い方式が
+   * 混じるときは、足りない数を言えない。
+   */
+  const missingAliases = readiness.requiredTableKnown
+    ? [...new Set(readiness.missingTargets.map((t) => t.renderedAlias))].toSorted()
+    : [];
+  const missing = missingAliases.length;
   /*
    * 関門ごとに1件として数える。
    *
@@ -53,12 +51,12 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
    */
   const blockers = [
     missing > 0,
-    !state.required_table_known,
-    !state.otos_ready,
-    preflight.non_nfc_names.length > 0,
+    !readiness.requiredTableKnown,
+    !readiness.settingsReviewed,
+    materials.nonNfcNames.length > 0,
   ].filter(Boolean).length;
-  const stopping = state.findings.length + state.unencodable.length + blockers;
-  const total = stopping + preflight.clipped_takes.length;
+  const stopping = readiness.findings.length + readiness.unencodable.length + blockers;
+  const total = stopping + materials.clippedTakes.length;
 
   return (
     <Card title="書き出す前に見ること">
@@ -87,14 +85,14 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
                   ——100 件を超えると、面がそれだけになる。
                 */}
                 <span className="max-h-40 select-text overflow-y-auto font-mono text-xs text-slate-11">
-                  {state.missing_aliases.join("、")}
+                  {missingAliases.join("、")}
                 </span>
               </span>
             </li>
           )}
 
           {/* 必要な音の表を持っていない作り方（`REQ-MGBR8R`）。CVVC がこれ。 */}
-          {!state.required_table_known && (
+          {!readiness.requiredTableKnown && (
             <li className="flex gap-3">
               <Stop />
               <span className="text-sm text-slate-12">
@@ -104,7 +102,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
           )}
 
           {/* 原音設定の確認が残っている（`INV-4Q5G7H`）。 */}
-          {!state.otos_ready && (
+          {!readiness.settingsReviewed && (
             <li className="flex gap-3">
               <Stop />
               <span className="text-sm text-slate-12">
@@ -114,67 +112,69 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
           )}
 
           {/* 書けない文字（`REQ-1CK36H`）。勝手に置き換えないので、本人が直す。 */}
-          {state.unencodable.map((u) => (
-            <li key={`${u.place}-${u.target ?? ""}`} className="flex gap-3">
+          {readiness.unencodable.map((u) => (
+            <li key={`${u.place}-${u.label ?? ""}`} className="flex gap-3">
               <Stop />
               <span className="flex min-w-0 flex-col gap-2">
                 <span className="select-text text-sm text-slate-12">
-                  {`${placeLabel(u.place)}${u.target === null ? "" : `「${u.target}」`}に、この形では書けない字があります。`}
+                  {`${placeLabel(u.place)}${(u.label ?? null) === null ? "" : `「${u.label}」`}に、この形では書けない字があります。`}
                 </span>
                 <span className="select-text font-mono text-sm text-slate-12">
                   {u.chars.join(" ")}
                 </span>
-                {u.suggestion !== null && (
+                {(u.suggestion ?? null) !== null && (
                   <span className="select-text text-xs text-slate-11">
                     たとえば「{u.suggestion}」にすると書けます。
                   </span>
                 )}
-                {u.row_id !== null && (
-                  <Open label={textOf(u.row_id)} onClick={() => onOpenRow(u.row_id ?? "")} />
+                {(u.row ?? null) !== null && (
+                  <Open label={textOf(u.row ?? "")} onClick={() => onOpenRow(u.row ?? "")} />
                 )}
               </span>
             </li>
           ))}
 
           {/* 検証で止まるもの（`REQ-PE3VX3`）。 */}
-          {state.findings.map((f, i) => (
-            <li key={`${f.file}-${f.alias ?? ""}-${f.kind}-${i}`} className="flex gap-3">
+          {readiness.findings.map((f, i) => (
+            <li key={`${f.file}-${f.alias ?? ""}-${f.code}-${i}`} className="flex gap-3">
               <Stop />
               <span className="flex min-w-0 flex-col gap-2">
                 <span className="select-text text-sm text-slate-12">
-                  {findingLabel(f.kind)}
-                  {f.alias === null ? "" : `（呼び名「${f.alias}」）`}
+                  {findingLabel(f.code)}
+                  {(f.alias ?? null) === null ? "" : `（呼び名「${f.alias}」）`}
                 </span>
                 {/* どの値がどうおかしいのかまで出す（`REQ-96JNRE`）。 */}
-                {f.detail !== null && (
-                  <span className="select-text text-xs text-slate-11">{detailLabel(f.detail)}</span>
+                {(f.detail ?? null) !== null && (
+                  <span className="select-text text-xs text-slate-11">
+                    {detailLabel(f.detail ?? null)}
+                  </span>
                 )}
-                {f.row_id !== null && (
-                  <Open label={textOf(f.row_id)} onClick={() => onOpenRow(f.row_id ?? "")} />
+                {(f.row ?? null) !== null && (
+                  <Open label={textOf(f.row ?? "")} onClick={() => onOpenRow(f.row ?? "")} />
                 )}
               </span>
             </li>
           ))}
 
           {/* 止めないもの（`REQ-PE3VX3` の関門、`REQ-XBTGR5`）。 */}
-          {preflight.clipped_takes.map(([rowId, times]) => (
-            <li key={rowId} className="flex gap-3">
+          {materials.clippedTakes.map(({ row, clippedRuns }) => (
+            <li key={row} className="flex gap-3">
               <Warn />
               <span className="flex min-w-0 flex-col gap-2">
                 <span className="select-text text-sm text-slate-12">
-                  「{textOf(rowId)}」で音が {times} 回いちばん上まで届いています。
+                  「{textOf(row)}」で音が {clippedRuns} 回いちばん上まで届いています。
                 </span>
-                <Open label={textOf(rowId)} onClick={() => onOpenRow(rowId)} />
+                <Open label={textOf(row)} onClick={() => onOpenRow(row)} />
               </span>
             </li>
           ))}
 
-          {preflight.non_nfc_names.length > 0 && (
+          {materials.nonNfcNames.length > 0 && (
             <li className="flex gap-3">
               <Stop />
               <span className="text-sm text-slate-12">
                 受け取った人の環境で見つからなくなる名前が{" "}
-                <span className="font-mono tabular-nums">{preflight.non_nfc_names.length}</span>{" "}
+                <span className="font-mono tabular-nums">{materials.nonNfcNames.length}</span>{" "}
                 件あります。この状態では書き出せません。
               </span>
             </li>
@@ -182,15 +182,8 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
         </ul>
       )}
 
-      {preflight.renamed_to_nfc > 0 && (
-        <p className="text-xs text-slate-11">
-          <span className="font-mono tabular-nums">{preflight.renamed_to_nfc}</span>{" "}
-          件の名前は、受け取る側で読める形に直してあります。
-        </p>
-      )}
-
       {/* 下位方式へ降りられるなら、容量と由来を書き出し前に出す（`REQ-Z29XFW`）。 */}
-      <DowngradeNotice downgrades={state.downgrades} />
+      <DowngradeNotice downgrades={readiness.downgrades} />
     </Card>
   );
 };

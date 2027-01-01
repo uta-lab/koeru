@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "~/components/button";
-import { api, errorMessage } from "~/lib/ipc";
-import { ledgerKey, packageImageQuery } from "~/lib/queries";
+import type { ImageRole } from "~/gql/graphql";
+import { imageUrl, packageImageQuery, putPackageImage, useOpenedLease } from "~/lib/distribution";
+import { errorMessage } from "~/lib/ipc";
+import { ledgerKey } from "~/lib/queries";
 
 /** 受け付ける大きさの上限（バイト）。 */
 const MAX_BYTES = 8 * 1024 * 1024;
 
 type PackageImageProps = {
-  voiceId: string;
   /** どちらの絵か。 */
-  slot: "icon" | "portrait";
+  slot: ImageRole;
   label: string;
   hint: string;
 };
@@ -27,10 +28,11 @@ type PackageImageProps = {
  *
  * 枠を持たない。 置く側の領域が枠になる（`docs/reports/ux/direction.md`）。
  */
-export const PackageImage = ({ voiceId, slot, label, hint }: PackageImageProps) => {
+export const PackageImage = ({ slot, label, hint }: PackageImageProps) => {
   const inputId = useId();
+  const lease = useOpenedLease();
   const queryClient = useQueryClient();
-  const { data: bytes } = useQuery(packageImageQuery(voiceId, slot));
+  const { data: content = null } = useQuery(packageImageQuery(lease, slot));
 
   /*
    * 見せるための URL を作る。
@@ -39,39 +41,28 @@ export const PackageImage = ({ voiceId, slot, label, hint }: PackageImageProps) 
    * 置く（`react-conventions` の例外）。剥がさないと、選び直すたびに
    * 前の絵が参照されたまま残る。
    */
-  const url = useMemo(
-    () => (bytes === null || bytes === undefined ? null : blobUrl(bytes)),
-    [bytes],
-  );
+  const [tooLarge, setTooLarge] = useState(false);
+  const url = useMemo(() => (content === null ? null : imageUrl(content)), [content]);
   useEffect(() => {
     if (url === null) return;
     return () => URL.revokeObjectURL(url);
   }, [url]);
 
   const put = useMutation({
-    mutationFn: async (next: number[] | null) => {
-      if (slot === "icon") {
-        await api.setPackageIcon(next);
-        return;
-      }
-      await api.setPackagePortrait(next);
-    },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
+    mutationFn: (next: File | null) => putPackageImage(lease, slot, next),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
-  const pick = useMutation({
-    mutationFn: async (file: File) => {
-      if (file.size > MAX_BYTES) {
-        throw new Error("画像が大きすぎます。8 MB までにしてください。");
-      }
-      return Array.from(new Uint8Array(await file.arrayBuffer()));
-    },
-    onSuccess: (next) => put.mutate(next),
-  });
+  const pick = (file: File) => {
+    // 大きすぎる絵は送らない。 前に断られた言い方は消す。
+    put.reset();
+    setTooLarge(file.size > MAX_BYTES);
+    if (file.size <= MAX_BYTES) put.mutate(file);
+  };
 
-  const chosen = bytes !== null && bytes !== undefined;
-  const busy = pick.isPending || put.isPending;
-  const failure = pick.error ?? put.error;
+  const chosen = content !== null;
+  const busy = put.isPending;
+  const failure = tooLarge ? new Error("画像が大きすぎます。8 MB までにしてください。") : put.error;
 
   return (
     <div className="flex flex-col gap-2">
@@ -104,7 +95,7 @@ export const PackageImage = ({ voiceId, slot, label, hint }: PackageImageProps) 
             const file = e.target.files?.[0];
             // 同じ絵を選び直せるようにする。値を残すと、2回目の change が飛ばない。
             e.target.value = "";
-            if (file !== undefined) pick.mutate(file);
+            if (file !== undefined) pick(file);
           }}
           className="min-w-0 flex-1 select-text text-sm text-slate-12 file:mr-3 file:h-9 file:rounded-lg file:border file:border-slate-7 file:bg-slate-3 file:px-3 file:text-sm file:text-slate-12"
         />
@@ -118,7 +109,10 @@ export const PackageImage = ({ voiceId, slot, label, hint }: PackageImageProps) 
           size="sm"
           className="self-start"
           disabled={busy}
-          onClick={() => put.mutate(null)}
+          onClick={() => {
+            setTooLarge(false);
+            put.mutate(null);
+          }}
         >
           外す
         </Button>
@@ -132,6 +126,3 @@ export const PackageImage = ({ voiceId, slot, label, hint }: PackageImageProps) 
     </div>
   );
 };
-
-/** バイト列を、画面に出せる URL にする。 */
-const blobUrl = (bytes: number[]) => URL.createObjectURL(new Blob([new Uint8Array(bytes)]));

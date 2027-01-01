@@ -1,10 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { packageContentsQuery } from "~/lib/queries";
-
-type PackageContentsProps = {
-  voiceId: string;
-};
+import { packageContentsQuery, useOpenedLease } from "~/lib/distribution";
 
 /** 音源ルート直下に出るもの。ここから外は素材のフォルダ。 */
 const ROOT_FILES = 8;
@@ -24,23 +20,21 @@ const ROOT_FILES = 8;
  *
  * 枠を持たない。 置く側の領域が枠になる（`docs/reports/ux/direction.md`）。
  */
-export const PackageContents = ({ voiceId }: PackageContentsProps) => {
-  const { data: files, isPending, isError } = useQuery(packageContentsQuery(voiceId));
+export const PackageContents = () => {
+  const lease = useOpenedLease();
+  const { data: files, isPending, isError } = useQuery(packageContentsQuery(lease));
 
   if (isPending) {
     return <p className="text-xs text-slate-11">読んでいます</p>;
   }
-  if (isError || files === undefined) {
+  // 組み立てられないときは空で返る。 組み立てられた配布物は説明書を必ず持つので、空にならない。
+  if (isError || files === undefined || files.length === 0) {
     return (
       <p className="text-sm text-slate-11">
         いまは中身を出せません。上に出ていることを直すと出ます。
       </p>
     );
   }
-  if (files.length === 0) {
-    return <p className="text-sm text-slate-11">まだ入るものがありません。</p>;
-  }
-
   const head = files.slice(0, ROOT_FILES);
   const rest = files.length - head.length;
   const total = files.reduce((sum, f) => sum + f.bytes, 0);
@@ -49,8 +43,8 @@ export const PackageContents = ({ voiceId }: PackageContentsProps) => {
     <>
       <ul className="flex flex-col gap-1">
         {head.map((f) => (
-          <li key={f.path} className="flex items-baseline justify-between gap-3 text-xs">
-            <span className="min-w-0 truncate font-mono text-slate-12">{f.path}</span>
+          <li key={f.name} className="flex items-baseline justify-between gap-3 text-xs">
+            <span className="min-w-0 truncate font-mono text-slate-12">{f.name}</span>
             <span className="shrink-0 font-mono text-slate-11 tabular-nums">
               {readableSize(f.bytes)}
             </span>

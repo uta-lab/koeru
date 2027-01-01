@@ -1,14 +1,19 @@
-//! 配布の操作を、旧いコマンドと GraphQL の両方から当てて、同じ結果になることを見る
+//! 配布の操作を、`Studio` の手と GraphQL の両方から当てて、同じ結果になることを見る
 //! （`DEC-XA52CJ`、`DEC-NWRM7M`）。
 //!
-//! 同じ手順で録った音源を2つ置き、片方にはコマンドを、もう片方には画面と同じ IPC で
-//! operation を当てる。
+//! 同じ手順で録った音源を2つ置き、片方には `Studio` の手を、もう片方には画面と同じ IPC で
+//! operation を当てる。 断るときの code と文はここに固定する。 画面はそれをそのまま出す。
 
 use std::path::PathBuf;
 
 use koeru_app_lib::Studio;
-use koeru_app_lib::commands::distribution as legacy;
-use koeru_app_lib::commands::{self, AppState};
+use koeru_app_lib::commands::AppState;
+use koeru_app_lib::error::AppError;
+use koeru_app_lib::studio::{DistributionDenied, PackagedSubbankChange, ReviseDistribution};
+use koeru_core::text::TextEncoding;
+use koeru_failure::Class;
+use koeru_model::id::{DistributionId, SubbankId};
+use koeru_runtime::distribution::DistributionRefusal;
 use serde_json::{Value, json};
 use tauri::test::MockRuntime;
 use tauri::{App, Manager as _, WebviewWindow};
@@ -144,12 +149,12 @@ impl Side {
         response["data"]["r"]["outcome"].clone()
     }
 
-    fn state(&self) -> tauri::State<'_, AppState> {
-        self.app.state()
+    fn distributions(&self) -> Value {
+        self.facet()["distribution"]["distributions"].clone()
     }
 }
 
-/// 失敗の分類・確定の状態・次の手は、GraphQL では enum の名前（大文字）で運ぶ。 旧いコマンドの
+/// 失敗の分類・確定の状態・次の手は、GraphQL では enum の名前（大文字）で運ぶ。 `AppError` の
 /// 綴りへ揃える。 書き出した時刻は、2つの音源で違うので落とす。
 fn comparable(mut v: Value) -> Value {
     fn walk(v: &mut Value) {
@@ -177,63 +182,171 @@ fn comparable(mut v: Value) -> Value {
     v
 }
 
-fn json_of(v: impl serde::Serialize) -> Value {
-    serde_json::to_value(v).expect("直列化できる")
+/// 断るときに GraphQL が答える枝。
+fn problem(branch: &str, code: &'static str, class: Class, message: &'static str) -> Value {
+    let e = serde_json::to_value(AppError::new(code, class, message)).expect("直列化できる");
+    json!({
+        "__typename": branch, "code": e["code"], "class": e["class"], "commit": e["outcome"],
+        "actions": [e["action"]], "message": e["message"],
+    })
 }
 
-/// 旧いコマンドの一覧と、GraphQL の一覧が同じか。
-fn assert_same_distributions(old: &Side, new: &Side, after: &str) {
-    let want = json_of(legacy::distributions(old.state()).expect("読める"));
-    let got = new.facet()["distribution"]["distributions"].clone();
-    assert_eq!(comparable(got), comparable(want), "{after}");
+fn invalid(field: &str, code: &str) -> Value {
+    let mut v = problem(
+        "InvalidRequest",
+        "distribution.invalid_input",
+        Class::InvalidInput,
+        "入力が正しくない",
+    );
+    v["violations"] = json!([{ "field": field, "code": code }]);
+    v
+}
+
+fn unknown_distribution() -> Value {
+    problem(
+        "ReferenceNotFound",
+        "distribution.unknown",
+        Class::Conflict,
+        "その配布物はもう無い",
+    )
+}
+
+/// `Studio` が断った理由に対して、GraphQL が答える枝。
+fn refusal(denied: DistributionDenied) -> Value {
+    let rejected = |code, message| problem("ActionRejected", code, Class::Rejected, message);
+    match denied {
+        DistributionDenied::Invalid(v) => invalid(v.field, v.code),
+        DistributionDenied::Refused(r) => match r {
+            DistributionRefusal::UnknownDistribution => unknown_distribution(),
+            DistributionRefusal::UnknownSubbank => {
+                invalid("subbanks", "distribution.unknown_subbank")
+            }
+            DistributionRefusal::Conflict { existing } => {
+                let mut v = problem(
+                    "DistributionConflict",
+                    "distribution.archive_name_taken",
+                    Class::Conflict,
+                    "そのフォルダ名は別の配布物が使っている",
+                );
+                v["existing"] = json!(existing.to_string());
+                v
+            }
+            DistributionRefusal::LastOne => {
+                rejected("distribution.last_one", "最後の1つの配布物は消せない")
+            }
+            DistributionRefusal::VersionTaken => rejected(
+                "distribution.version_taken",
+                "その番号は、この配布物でもう書き出している",
+            ),
+        },
+    }
+}
+
+fn distribution_id(s: &str) -> DistributionId {
+    DistributionId::new(s.parse().expect("番号"))
+}
+
+/// `reviseDistribution` の入力を、`Studio` の手へ渡す。
+fn revise_with_studio(s: &mut Studio, input: &Value) -> Result<String, DistributionDenied> {
+    let text = |key: &str| input[key].as_str();
+    let flag = |key: &str| input[key].as_bool().unwrap_or(false);
+    let midi = |v: &Value| i32::try_from(v.as_i64().expect("整数")).expect("MIDI");
+    let members: Option<Vec<_>> = input["subbanks"].as_array().map(|all| {
+        all.iter()
+            .map(|m| PackagedSubbankChange {
+                subbank: SubbankId::new(
+                    m["subbank"].as_str().expect("枠").parse().expect("番号"),
+                ),
+                range: m
+                    .get("toneRange")
+                    .map(|r| (midi(&r["low"]), midi(&r["high"]))),
+            })
+            .collect()
+    });
+    let change = ReviseDistribution {
+        name: text("name"),
+        archive_name: text("archiveName"),
+        subbanks: members.as_deref(),
+        terms: text("terms"),
+        clear_terms: flag("clearTerms"),
+        draft_version: text("draftVersion"),
+        clear_draft_version: flag("clearDraftVersion"),
+    };
+    s.revise_distribution(
+        distribution_id(text("distribution").expect("配布物")),
+        &change,
+    )
+    .expect("台帳を書ける")
+    .map(|d| d.id.to_string())
 }
 
 #[test]
-fn 配布物の操作は旧いコマンドと同じ結果になる() {
+fn 配布物の操作は_studio_の手と同じ結果になる() {
     let (old, new) = (Side::new(1), Side::new(1));
-    let step = |operation: &str, input: Value, answer: Value| -> String {
+    // `done` は `Studio` の手の答え。 できたら配布物の識別子を持つ。
+    let step = |operation: &str,
+                input: Value,
+                branch: &str,
+                done: Result<String, DistributionDenied>|
+     -> String {
         let got = new.send(operation, input.clone());
+        let want = match done {
+            Ok(id) if operation == "remove" => json!({ "__typename": branch, "distribution": id }),
+            Ok(id) => {
+                let listed = old.distributions();
+                let listed = listed.as_array().expect("配列であること");
+                let d = listed.iter().find(|d| d["id"] == json!(id)).expect("ある");
+                json!({ "__typename": branch, "distribution": d })
+            }
+            Err(denied) => refusal(denied),
+        };
+        assert_eq!(comparable(got), comparable(want.clone()), "{operation} {input}");
         assert_eq!(
-            comparable(got),
-            comparable(answer["outcome"].clone()),
+            comparable(new.distributions()),
+            comparable(old.distributions()),
             "{operation} {input}"
         );
-        assert_same_distributions(&old, &new, operation);
-        answer["outcome"]["__typename"]
-            .as_str()
-            .expect("枝の名前")
-            .to_owned()
+        want["__typename"].as_str().expect("枝の名前").to_owned()
     };
     let duplicate = |source: &str| {
-        let input = json!({ "source": source });
-        let typed = serde_json::from_value(input.clone()).expect("読める");
-        let answer = legacy::duplicate_distribution(old.state(), typed).expect("答えが返る");
-        step("duplicate", input, json_of(answer))
+        let done = old
+            .studio(|s| s.duplicate_distribution(distribution_id(source)))
+            .expect("台帳を書ける")
+            .map(|d| d.id.to_string());
+        step(
+            "duplicate",
+            json!({ "source": source }),
+            "DistributionAdded",
+            done,
+        )
     };
     let revise = |input: Value| {
-        let typed = serde_json::from_value(input.clone()).expect("読める");
-        let answer = legacy::revise_distribution(old.state(), typed).expect("答えが返る");
-        step("revise", input, json_of(answer))
+        let done = old.studio(|s| revise_with_studio(s, &input));
+        step("revise", input, "DistributionRevised", done)
     };
     let remove = |id: &str| {
-        let input = json!({ "distribution": id });
-        let typed = serde_json::from_value(input.clone()).expect("読める");
-        let answer = legacy::remove_distribution(old.state(), typed).expect("答えが返る");
-        step("remove", input, json_of(answer))
+        let done = old
+            .studio(|s| s.remove_distribution(distribution_id(id)))
+            .expect("台帳を書ける")
+            .map(|()| id.to_owned());
+        step(
+            "remove",
+            json!({ "distribution": id }),
+            "DistributionRemoved",
+            done,
+        )
     };
     let ids = || -> Vec<String> {
-        legacy::distributions(old.state())
-            .expect("読める")
-            .into_iter()
-            .map(|d| d.id)
+        old.distributions()
+            .as_array()
+            .expect("配列であること")
+            .iter()
+            .map(|d| d["id"].as_str().expect("識別子").to_owned())
             .collect()
     };
 
     let first = ids()[0].clone();
-    let subbank = legacy::distributions(old.state()).expect("読める")[0].subbanks[0]
-        .subbank
-        .id
-        .clone();
+    let subbank = old.distributions()[0]["subbanks"][0]["subbank"]["id"].clone();
     assert_eq!(duplicate(&first), "DistributionAdded");
     assert_eq!(duplicate("999"), "ReferenceNotFound");
     let copy = ids()[1].clone();
@@ -264,71 +377,75 @@ fn 配布物の操作は旧いコマンドと同じ結果になる() {
             json!({ "distribution": copy, "subbanks": [{ "subbank": "999" }] }),
             "InvalidRequest",
         ),
-        (
-            json!({ "distribution": "読めない", "name": "x" }),
-            "ReferenceNotFound",
-        ),
     ] {
         assert_eq!(revise(input.clone()), branch, "{input}");
     }
+    // 読めない識別子は `Studio` まで届かない。 この版に無い配布物として答え、何も変えない。
+    let before = new.distributions();
+    let got = new.send("revise", json!({ "distribution": "読めない", "name": "x" }));
+    assert_eq!(comparable(got), unknown_distribution());
+    assert_eq!(new.distributions(), before);
+
     assert_eq!(remove(&copy), "DistributionRemoved");
     assert_eq!(remove(&copy), "ReferenceNotFound");
     assert_eq!(remove(&first), "ActionRejected");
 }
 
 #[test]
-fn 書き出しは旧いコマンドと同じ中身と記録を残す() {
+fn 書き出しは_studio_の手と同じ中身と記録を残す() {
     let (old, new) = (Side::new(usize::MAX), Side::new(usize::MAX));
 
-    let mut view = commands::package_settings(old.state()).expect("読める");
-    "koeru".clone_into(&mut view.distribution_name);
-    view.author = Some("声の人".to_owned());
-    view.terms = Some("改変可".to_owned());
-    view.version = Some("1.2".to_owned());
+    let view = old.studio(|s| {
+        let mut d = s.package_settings().expect("読める");
+        "koeru".clone_into(&mut d.distribution_name);
+        d.author = Some("声の人".to_owned());
+        d.terms = Some("改変可".to_owned());
+        d.version = Some("1.2".to_owned());
+        s.set_package_settings(&d).expect("保存できる");
+        d
+    });
     let settings = json!({
         "distributionName": "koeru", "profile": "BOTH", "author": "声の人", "terms": "改変可",
         "version": "1.2", "portraitOpacity": view.portrait_opacity,
     });
-    commands::set_package_settings(old.state(), view).expect("保存できる");
     let saved = new.send("save", json!({ "settings": settings }));
     assert_eq!(saved["__typename"], "DistributionSettingsSaved", "{saved}");
 
-    let want = commands::package_state(old.state()).expect("読める");
+    let want = old.studio(|s| s.package_state().expect("読める"));
     let facet = new.facet()["distribution"].clone();
     let got = &facet["readiness"];
     assert_eq!(got["mayExport"], json!(true), "{got}");
-    assert_eq!(got["mayExport"], json!(want.may_export));
+    assert_eq!(got["mayExport"], json!(want.may_export()));
     assert_eq!(got["fileCount"], json!(want.file_count));
     assert_eq!(got["aliasCount"], json!(want.alias_count));
     assert_eq!(got["settingsReviewed"], json!(want.otos_ready));
     assert_eq!(got["missingTargets"], json!([]));
-    let contents: Vec<_> = commands::package_contents(old.state())
-        .expect("読める")
+    let contents: Vec<_> = old
+        .studio(|s| s.package_contents().expect("読める"))
         .into_iter()
-        .map(|f| json!({ "name": f.path, "bytes": f.bytes }))
+        .map(|(name, bytes)| json!({ "name": name, "bytes": bytes }))
         .collect();
     assert_eq!(facet["contents"], json!(contents));
 
     // 2回書き出し、版の数え方も揃うことを見る。
     for _ in 0..2 {
-        let answer = legacy::export_distribution(
-            old.state(),
-            legacy::ExportDistributionInput {
-                distribution: None,
-                version: None,
-                method: None,
-            },
-        )
-        .expect("書き出せる");
+        old.studio(|s| s.export_distribution(None, None, None))
+            .expect("書き出せる")
+            .expect("断られない");
         let prepared = new.send("prepare", json!({}));
         let done = new.send("commit", json!({ "plan": prepared["plan"]["id"] }));
         assert_eq!(done["__typename"], "ReleasePublished", "{done}");
+        // 記録は新しい順に並ぶ。
         assert_eq!(
-            comparable(done),
-            comparable(json_of(answer)["outcome"].clone())
+            comparable(done["release"].clone()),
+            comparable(old.distributions()[0]["releases"][0].clone())
         );
     }
-    assert_same_distributions(&old, &new, "書き出したあと");
+    assert_eq!(
+        comparable(new.distributions()),
+        comparable(old.distributions()),
+        "書き出したあと"
+    );
 
     // 記録は原音設定と規約の指紋も持つ。 時刻のほかが同じなら、同じ中身を包んでいる。
     let records = |side: &Side| {
@@ -349,24 +466,18 @@ fn 書き出しは旧いコマンドと同じ中身と記録を残す() {
 }
 
 #[test]
-fn 録りきっていない音源は_旧いコマンドと同じ理由で書き出せない() {
+fn 録りきっていない音源は_studio_の手と同じ理由で書き出せない() {
     let (old, new) = (Side::new(1), Side::new(1));
-    let refused = legacy::export_distribution(
-        old.state(),
-        legacy::ExportDistributionInput {
-            distribution: None,
-            version: None,
-            method: None,
-        },
-    )
-    .expect_err("断る");
+    let refused = old
+        .studio(|s| s.export_distribution(None, None, None))
+        .expect_err("断る");
     let blocked = new.send("prepare", json!({}));
     assert_eq!(blocked["__typename"], "ExportBlocked");
     assert_eq!(blocked["code"], refused.code);
     assert_eq!(blocked["message"], refused.to_string());
     assert_eq!(blocked["readiness"]["mayExport"], json!(false));
 
-    let want = commands::package_state(old.state()).expect("読める");
+    let want = old.studio(|s| s.package_state().expect("読める"));
     let facet = new.facet()["distribution"].clone();
     let missing: std::collections::BTreeSet<_> = facet["readiness"]["missingTargets"]
         .as_array()
@@ -378,13 +489,14 @@ fn 録りきっていない音源は_旧いコマンドと同じ理由で書き�
 }
 
 #[test]
-fn 原音設定のファイルは旧いコマンドと同じ中身で_1回だけ出る() {
+fn 原音設定のファイルは_studio_の手と同じ中身で_1回だけ出る() {
     let (old, new) = (Side::new(1), Side::new(1));
-    let path = commands::export_otos(old.state(), "cp932".to_owned()).expect("書き出せる");
+    let export = || old.studio(|s| s.export_otos(TextEncoding::Cp932));
+    let path = export().expect("書き出せる");
     let done = new.send("settings_file", json!({ "encoding": "CP932" }));
     assert_eq!(done["__typename"], "SettingsFileExported", "{done}");
     let name = done["fileName"].as_str().expect("名前");
-    assert!(path.ends_with(name), "{path}");
+    assert!(path.ends_with(name), "{}", path.display());
 
     let bytes = |side: &Side| {
         let audio = side.studio(|s| s.project_dir().expect("開いている").audio_dir());
@@ -395,8 +507,9 @@ fn 原音設定のファイルは旧いコマンドと同じ中身で_1回だけ
     let lines = written.split(|b| *b == b'\n').filter(|l| !l.is_empty());
     assert_eq!(done["entryCount"], json!(lines.count()));
 
-    let refused = commands::export_otos(old.state(), "cp932".to_owned()).expect_err("断る");
+    let refused = export().expect_err("断る");
     let again = new.send("settings_file", json!({ "encoding": "CP932" }));
     assert_eq!(again["__typename"], "ActionRejected");
     assert_eq!(again["code"], refused.code);
+    assert_eq!(again["message"], refused.to_string());
 }

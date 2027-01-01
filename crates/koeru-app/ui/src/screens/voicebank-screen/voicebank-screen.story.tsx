@@ -6,6 +6,7 @@ import { AppShell } from "~/components/app-shell";
 import { NAGI, NEW_VOICE_2, 棚_三つ } from "~/components/app-shell/fixtures";
 import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
+import { 配布の面 } from "~/lib/distribution.mock";
 import {
   ChooseImageColorDocument,
   type RecordingMethod,
@@ -156,7 +157,7 @@ const 台帳 = (
   枠を返す(() => over.subbanks ?? SUBBANKS);
   mocked(api.rowsWithTakes).mockResolvedValue(ROWS);
   mocked(api.songStatus).mockResolvedValue(over.songs ?? SONGS);
-  mocked(api.packagePortrait).mockResolvedValue(null);
+  配布の面();
   mocked(api.songPlan).mockResolvedValue({
     rows: [
       { row_id: "n-a3-2", text: "か き く け こ", units: 5 },

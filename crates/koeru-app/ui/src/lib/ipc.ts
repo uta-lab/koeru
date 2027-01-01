@@ -23,8 +23,6 @@ export type {
   ChosenDeviceView,
   DeviceView,
   EnvelopeView,
-  ExportedView,
-  FindingView,
   GainControlView,
   ImportedSongView,
   LatencyView,
@@ -33,16 +31,10 @@ export type {
   NoteView,
   OtoView,
   OutputKindView,
-  PackageFileView,
-  PackageSettingsView,
-  PackageStateView,
   PlanRowView,
-  PreflightView,
   ProgressView,
   ReviewItemView,
   ReviewSummaryView,
-  RecordingMethod,
-  ReleaseView,
   RingView,
   RowTakesView,
   SongDraftView,
@@ -54,51 +46,18 @@ export type {
   SungSongView,
   TakeSummaryView,
   TakeView,
-  UnencodableView,
   VoiceStateView,
   VoiceView,
 } from "~/lib/bindings.gen";
 
 import type {
   AppError,
-  DuplicateDistributionInput,
   EnvelopeView,
-  ExportDistributionInput,
   MicModeView,
-  PackageSettingsView,
-  RemoveDistributionInput,
-  ReviseDistributionInput,
   SetGuideTempoInput,
   SongSelection,
 } from "~/lib/bindings.gen";
 import type { RenameTakeInput } from "~/lib/bindings.gen";
-
-/* 配布物と版。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-XA52CJ`）。 */
-export type {
-  Distribution,
-  DistributionAdded,
-  DistributionConflict,
-  DistributionRemoved,
-  DistributionRevised,
-  DuplicateDistributionInput,
-  DuplicateDistributionOutcome,
-  DuplicateDistributionPayload,
-  ExportDistributionInput,
-  ExportDistributionOutcome,
-  ExportDistributionPayload,
-  PackagedSubbank,
-  PackagedSubbankInput,
-  Release,
-  ReleasePublished,
-  ReleaseValidation,
-  RemoveDistributionInput,
-  RemoveDistributionOutcome,
-  RemoveDistributionPayload,
-  ReviseDistributionInput,
-  ReviseDistributionOutcome,
-  ReviseDistributionPayload,
-  UncoveredRange,
-} from "~/lib/bindings.gen";
 
 /* テイクの名前と音高の記録。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`）。 */
 export type {
@@ -212,7 +171,6 @@ export const api = {
   singSong: (id: string) => unwrap(commands.singSong(id)),
   pendingWork: () => unwrap(commands.pendingWork()),
   latencyReport: () => unwrap(commands.latencyReport()),
-  preflight: () => unwrap(commands.preflight()),
   /** 確認の進み具合（`REQ-585TAP`）。 */
   reviewSummary: () => unwrap(commands.reviewSummary()),
   /** 採用テイクのエントリ全部を、確認待ちが先の順に（`REQ-2MGP75`）。 */
@@ -225,55 +183,12 @@ export const api = {
   rerecordEntry: (key: string) => unwrap(commands.rerecordEntry(key)),
   /** 書き出し前の検証（`REQ-JM8TNV`）。直せるものを直す。 */
   validateOtos: () => unwrap(commands.validateOtos()),
-  /**
-   * `oto.ini` を書き出す（`REQ-6H4HS6`）。確認が残っている間は通らない。
-   *
-   * 文字コードを選べる。 既定の CP932 は UTAU 本体互換、UTF-8 は
-   * OpenUtau など対応している受け手向け。
-   */
-  exportOtos: (encoding: OtoEncoding) => unwrap(commands.exportOtos(encoding)),
   /** モデルが変わって古くなった推定（`REQ-75FAYQ`）。 */
   staleTakes: () => unwrap(commands.staleTakes()),
   /** 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。 */
   modelNotice: () => unwrap(commands.modelNotice()),
-  /** 配布に出す値（`PROFILE-M4`）。画像は別の口で取る。 */
-  packageSettings: () => unwrap(commands.packageSettings()),
-  setPackageSettings: (input: PackageSettingsView) => unwrap(commands.setPackageSettings(input)),
-  /** 音源アイコンの元画像（`REQ-350GRR`）。`null` で外す。 */
-  setPackageIcon: (bytes: number[] | null) => unwrap(commands.setPackageIcon(bytes)),
-  setPackagePortrait: (bytes: number[] | null) => unwrap(commands.setPackagePortrait(bytes)),
-  packageIcon: () => unwrap(commands.packageIcon()),
-  packagePortrait: () => unwrap(commands.packagePortrait()),
-  /** いま書き出せるか（`REQ-PE3VX3`）。 */
-  packageState: () => unwrap(commands.packageState()),
-  /** 配り物に入るもの（`REQ-JM685Q` の同梱物）。 */
-  packageContents: () => unwrap(commands.packageContents()),
-  /** 書き出す（`OBL-7ZW7JC`）。ZIP と UAR の2つが出る（`DEC-7VG621`）。 */
-  exportPackage: () => unwrap(commands.exportPackage()),
-  /**
-   * 下位方式へ書き出す（`REQ-Z29XFW`, `REQ-T5MVAR`）。
-   *
-   * 独立した音源ルート・独立した ZIP。 同じ ZIP には入らない。
-   */
-  exportDowngrade: (method: string) => unwrap(commands.exportDowngrade(method)),
-  /** 書き出しの履歴（`REQ-DVG4ZR`）。新しい順。 */
-  releases: () => unwrap(commands.releases()),
   /** 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
-  revealRelease: (seq: number) => unwrap(commands.revealRelease(seq)),
-  /** 名前を付けて残す配布物を、足した順に（`REQ-J4D5M9`）。 少なくとも1つ。 版は `releases` と `draftVersion`。 */
-  distributions: () => unwrap(commands.distributions()),
-  /** 配布物を写して足す（`REQ-J4D5M9`）。 */
-  duplicateDistribution: (input: DuplicateDistributionInput) =>
-    unwrap(commands.duplicateDistribution(input)),
-  /** 名前・入れる枠・担当音域・規約・下書きの番号を直す。 渡したものだけ変わる。 */
-  reviseDistribution: (input: ReviseDistributionInput) =>
-    unwrap(commands.reviseDistribution(input)),
-  /** 配布物を消す。 書き出しの記録と ZIP は残る。 最後の1つは結果の枝で断られる。 */
-  removeDistribution: (input: RemoveDistributionInput) =>
-    unwrap(commands.removeDistribution(input)),
-  /** 配布物と版を選んで書き出す。 書き出し済みの番号なら、同じ番号で記録が1件増える（`REQ-X1F7AX`）。 */
-  exportDistribution: (input: ExportDistributionInput) =>
-    unwrap(commands.exportDistribution(input)),
+  revealRelease: (release: string) => unwrap(commands.revealRelease(release)),
   useMixedChannels: () => unwrap(commands.useMixedChannels()),
   /** 取り込む前に中身を見る（`REQ-HY9FJS`）。台帳へ入れない。 */
   songFilePreview: (bytes: number[], fileName: string) =>
@@ -362,13 +277,6 @@ export const api = {
  * 打ち間違いが実行時まで残らないようにする。
  */
 export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "overlap";
-
-/**
- * `oto.ini` の文字コード（`REQ-6H4HS6`）。
- *
- * 綴りは Rust 側の `TextEncoding::as_str` に合わせる。
- */
-export type OtoEncoding = "cp932" | "utf8";
 
 /** 画面に出す言い方。Rust の識別子をそのまま見せない。 */
 export const micModeLabel = (m: MicModeView): string =>

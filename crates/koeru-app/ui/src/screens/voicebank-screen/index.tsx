@@ -27,10 +27,10 @@ import type {
   SubbankId,
 } from "~/lib/graphql/scalars";
 import { api, errorMessage, type RowTakesView } from "~/lib/ipc";
+import { imageUrl, packageImageQuery, putPackageImage } from "~/lib/distribution";
 import { renameProject } from "~/lib/library";
 import {
   ledgerKey,
-  packageImageQuery,
   progressQuery,
   rowsWithTakesQuery,
   songPlanQuery,
@@ -257,13 +257,11 @@ const VoicebankBody = ({ id }: { id: string }) => {
   /*
    * 立ち絵は無くても画面が成り立つので `useQuery`。 待つあいだは「立ち絵を置く」のまま。
    */
-  const portraitBytes = useQuery(packageImageQuery(id, "portrait")).data ?? null;
+  const portraitContent =
+    useQuery({ ...packageImageQuery(lease, "PORTRAIT"), enabled: lease !== null }).data ?? null;
   const portrait = useMemo(
-    () =>
-      portraitBytes === null
-        ? null
-        : URL.createObjectURL(new Blob([new Uint8Array(portraitBytes)])),
-    [portraitBytes],
+    () => (portraitContent === null ? null : imageUrl(portraitContent)),
+    [portraitContent],
   );
   useEffect(() => {
     if (portrait === null) return;
@@ -277,6 +275,12 @@ const VoicebankBody = ({ id }: { id: string }) => {
     },
     [],
   );
+
+  /** 貸与。 `ProjectGate` の中なので、開いていないことは起きない。 */
+  const opened = (): ProjectLease => {
+    if (lease === null) throw new Error("音源が開かれていません");
+    return lease;
+  };
 
   const rename = useMutation({
     mutationFn: (variables: RenameProjectMutationVariables) => renameProject(variables),
@@ -306,15 +310,14 @@ const VoicebankBody = ({ id }: { id: string }) => {
 
   const putPortrait = useMutation({
     mutationFn: async (file: File | null) => {
-      if (file === null) return api.setPackagePortrait(null);
-      if (file.size > MAX_PORTRAIT_BYTES) {
+      if (file !== null && file.size > MAX_PORTRAIT_BYTES) {
         throw new Error("画像が大きすぎます。8 MB までにしてください。");
       }
-      return api.setPackagePortrait(Array.from(new Uint8Array(await file.arrayBuffer())));
+      await putPackageImage(opened(), "PORTRAIT", file);
     },
     onMutate: () => setNotice(null),
     onError: fail,
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 
   const reveal = useMutation({
@@ -333,12 +336,6 @@ const VoicebankBody = ({ id }: { id: string }) => {
   const settleSubbank = ({ outcome }: { outcome: { __typename: string; message?: string } }) => {
     if (SUBBANK_DONE.has(outcome.__typename)) return;
     setSubbankNotice(outcome.message ?? "枠を変えられませんでした。");
-  };
-
-  /** 貸与。 `ProjectGate` の中なので、開いていないことは起きない。 */
-  const opened = (): ProjectLease => {
-    if (lease === null) throw new Error("音源が開かれていません");
-    return lease;
   };
 
   const add = useMutation({

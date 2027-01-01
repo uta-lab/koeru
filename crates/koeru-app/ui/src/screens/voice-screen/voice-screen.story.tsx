@@ -3,6 +3,7 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
 import { 開ける } from "~/components/project-gate/open.mock";
+import { 配布の面 } from "~/lib/distribution.mock";
 import { api } from "~/lib/ipc";
 import type { RowTakesView, SongView, VoiceStateView } from "~/lib/ipc";
 import { withRouter } from "~/lib/story-router";
@@ -219,12 +220,7 @@ export const 配り物: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=package`),
   beforeEach: () => {
     台帳();
-    mocked(api.preflight).mockResolvedValue({
-      renamed_to_nfc: 0,
-      non_nfc_names: [],
-      clipped_takes: [],
-      may_export: true,
-    });
+    配布の面();
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("書き出す前に見ること"));
