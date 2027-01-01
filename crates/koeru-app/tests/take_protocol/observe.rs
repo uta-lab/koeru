@@ -84,24 +84,32 @@ fn 録っている途中で見るのをやめても_遅れても_テイクは有
     stuck.unsubscribe();
 }
 
+/// 保存先が埋まったことにする・戻す。
+fn fill(d: &Desk, full: bool) {
+    let state = d.app.state::<AppState>();
+    state.test_lock_studio().test_fill_disk(full);
+}
+
+/// 波形でないものが届くまで読む。
+fn problem(watching: &mut Watching) -> Value {
+    (0..100)
+        .map(|_| event(&watching.next()).clone())
+        .find(|e| e["__typename"] != "InputEnvelopeFrame")
+        .expect("失敗が届くこと")
+}
+
 /// 空き容量が尽きたことを、歌い終えてから知ると録り直しになる。
 #[test]
 fn 録っている途中で書けなくなると_止める前に画面へ届き_止めても同じ失敗が返る() {
     let d = desk("observe-full");
-    let fill = |full| {
-        let state = d.app.state::<AppState>();
-        state.test_lock_studio().test_fill_disk(full);
-    };
     let capture = d.start();
     let mut watching = envelope(&d, &d.input.to_string()).expect("始められること");
     watching.next();
-    fill(true);
-    let problem = (0..100)
-        .map(|_| watching.next())
-        .find(|m| event(m)["__typename"] != "InputEnvelopeFrame")
-        .expect("失敗が届くこと");
-    let want = json!({ "__typename": "StorageProblem", "code": "wav.io_failed" });
-    assert_eq!(*event(&problem), want);
+    fill(&d, true);
+    let want = json!({
+        "__typename": "StorageProblem", "code": "wav.io_failed", "commit": "NOT_COMMITTED",
+    });
+    assert_eq!(problem(&mut watching), want);
     assert_eq!(
         event(&watching.next())["__typename"],
         "InputEnvelopeFrame",
@@ -110,9 +118,37 @@ fn 録っている途中で書けなくなると_止める前に画面へ届き_
 
     let done = d.send("finish", json!({ "capture": capture }));
     assert_eq!(done["outcome"], want, "{done}");
-    fill(false);
+    fill(&d, false);
     let next = d.send("finish", json!({ "capture": d.start() }));
     assert_eq!(next["outcome"]["take"]["validity"], "VALID", "{next}");
+}
+
+/// 書けなくなった知らせには、どの録音のものかが載らない。 録音ごとに購読を付け直し、
+/// そのときの `capture` で止める画面なら、次の録音を巻き添えにしない。
+#[test]
+fn 次の録音で付け直した購読に前の失敗は届かず_前の_capture_では次を止められない() {
+    let d = desk("observe-next");
+    let input = d.input.to_string();
+    let failed = d.start();
+    let mut before = envelope(&d, &input).expect("始められること");
+    fill(&d, true);
+    assert_eq!(problem(&mut before)["code"], "wav.io_failed");
+    d.send("finish", json!({ "capture": failed }));
+    fill(&d, false);
+
+    let next = d.start();
+    let mut after = envelope(&d, &input).expect("始められること");
+    for _ in 0..3 {
+        assert_eq!(
+            event(&after.next())["__typename"],
+            "InputEnvelopeFrame",
+            "前の録音の失敗"
+        );
+    }
+    let stale = d.send("finish", json!({ "capture": failed }));
+    assert_ne!(stale["outcome"]["__typename"], "TakeCommitted", "{stale}");
+    let done = d.send("finish", json!({ "capture": next }));
+    assert_eq!(done["outcome"]["take"]["validity"], "VALID", "{done}");
 }
 
 #[test]

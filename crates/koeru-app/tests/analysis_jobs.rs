@@ -30,7 +30,7 @@ use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
 use koeru_app_lib::studio::TakeResult;
 use koeru_audio::wav::MASTER_RATE_HZ;
-use koeru_failure::Outcome;
+use koeru_failure::{Failure, Outcome};
 use koeru_runtime::jobs::{
     CancelOutcome, JobError, JobId, JobKind, JobRuntime, JobSpec, JobStatus, Priority,
 };
@@ -144,6 +144,18 @@ fn derive_in_thread(mut studio: Studio, row: String) -> JoinHandle<Derived> {
     })
 }
 
+/// 台帳への `on` の書き込みを断らせる。
+fn refuse(studio: &Studio, on: &str) {
+    let runtime = studio.runtime().expect("開いている");
+    let db = runtime.dir().root().join("project.db");
+    let mut conn = SqliteConnection::establish(&db.to_string_lossy()).expect("開けること");
+    diesel::sql_query(format!(
+        "CREATE TRIGGER refuse {on} BEGIN SELECT RAISE(ABORT, 'x'); END"
+    ))
+    .execute(&mut conn)
+    .expect("実行できること");
+}
+
 fn join(handle: JoinHandle<Derived>) -> Derived {
     handle.join().expect("確定が panic しない")
 }
@@ -192,18 +204,7 @@ fn 確定の解析は_jobruntime_を通り応答の形は変わらない() {
 fn 置く途中で落ちた解析は_確定したか分からないと残す() {
     let (studio, root, row) = opened("half");
     let (jobs, lease) = (studio.jobs(), lease_of(&studio));
-    let db = studio
-        .runtime()
-        .expect("開いている")
-        .dir()
-        .root()
-        .join("project.db");
-    let mut conn = SqliteConnection::establish(&db.to_string_lossy()).expect("開けること");
-    diesel::sql_query(
-        "CREATE TRIGGER refuse BEFORE INSERT ON oto_values BEGIN SELECT RAISE(ABORT, 'x'); END",
-    )
-    .execute(&mut conn)
-    .expect("実行できること");
+    refuse(&studio, "BEFORE INSERT ON oto_values");
 
     let release = block_foreground(&jobs, lease);
     let handle = derive_in_thread(studio, row);
@@ -223,6 +224,30 @@ fn 置く途中で落ちた解析は_確定したか分からないと残す() {
             .any(|r| r.takes.iter().any(|t| t.id == result.take_id))
     );
 
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 値を置いたあとの印だけが書けなかった。 「確定していない」と言うと、画面は古い値を
+/// 今の値として見せ続ける。
+#[test]
+fn 値を置いたあとに落ちた再推定は_確定したか分からないと残す() {
+    let (mut studio, root, row) = opened("reestimate-half");
+    let take = studio.test_derive_take(&row, voice).expect("確定できる");
+    assert!(take.oto.is_some());
+    let (jobs, lease) = (studio.jobs(), lease_of(&studio));
+    refuse(&studio, "BEFORE UPDATE OF branch_mismatch ON oto_values");
+
+    let release = block(&jobs, lease, Priority::Reestimate);
+    let handle = std::thread::spawn(move || studio.re_estimate_take(take.take_id));
+    let job = queued_analysis(&jobs, &lease);
+    let _ = release.send(());
+    let failed = handle.join().expect("panic しない").expect_err("落ちる");
+
+    assert_eq!(Failure::outcome(&failed), Outcome::Unknown);
+    let JobStatus::Failed { failure, .. } = jobs.job(job).expect("表にある").status else {
+        panic!("失敗になること");
+    };
+    assert_eq!(failure.outcome, Outcome::Unknown);
     let _ = std::fs::remove_dir_all(&root);
 }
 
