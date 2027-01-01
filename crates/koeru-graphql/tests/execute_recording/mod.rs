@@ -119,7 +119,7 @@ pub(super) fn operations() -> Vec<(&'static str, String)> {
             ),
         ),
         (
-            "rename",
+            "rename_take",
             mutation(
                 "RenameTake",
                 "renameTake",
@@ -459,7 +459,7 @@ fn 行の対象は_取れる音の数だけあり_作成時の規則で描いた
     let prompt = line["prompt"].as_str().expect("文字列");
     for (kana, target) in prompt.split_whitespace().zip(targets) {
         assert_eq!(target["renderedAlias"], kana);
-        assert_eq!(target["id"], format!("60/cv/{kana}"));
+        assert_eq!(target["id"], format!("60:cv:{kana}"));
         assert_eq!(
             target["shape"],
             json!({
@@ -791,7 +791,7 @@ fn テイクの名前は空白を除いて付き_空で消える() {
     let take = b.take(&b.rows[0]);
     let rename = |take: &str, label: Value| {
         b.send(
-            "rename",
+            "rename_take",
             json!({ "operationId": operation_id(), "take": take, "label": label }),
         )
     };
@@ -816,7 +816,7 @@ fn 録っているあいだも_台帳だけの意図は通る() {
     b.start(&b.rows[1]);
     let runs = *b.f.recording.runs.lock().expect("毒されていないこと");
     let renamed = b.send(
-        "rename",
+        "rename_take",
         json!({ "operationId": operation_id(), "take": take, "label": "名" }),
     );
     assert_eq!(typename(&renamed), "TakeRenamed");
@@ -861,7 +861,7 @@ fn 意図の種類をまたいで使い回した識別子は_当てずに断る(
     let op = operation_id();
     let first = b.send("tempo", json!({ "operationId": op, "bpm": 90 }));
     let reused = b.send(
-        "rename",
+        "rename_take",
         json!({ "operationId": op, "take": take, "label": "名" }),
     );
     assert_eq!(typename(&reused), "OperationIdReused");

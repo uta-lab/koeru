@@ -560,20 +560,7 @@ mod tests {
                 .install_reclist_for_tones(&list, &rules, preset.method, Some(preset.id), &[60])
                 .expect("書ける");
             std::fs::create_dir_all(dir.audio_dir()).expect("作れる");
-            let session = ledger
-                .start_session(&SessionSnapshot {
-                    started_at: now_rfc3339(),
-                    device_id: "test".to_owned(),
-                    sample_rate_hz: 44_100,
-                    channels: 1,
-                    effects_state: "clean".to_owned(),
-                    route: "test".to_owned(),
-                    source_channel: 0,
-                    master_rate_hz: 44_100,
-                    resampler: "test".to_owned(),
-                    upstream_conversion: "unknown".to_owned(),
-                })
-                .expect("始められる");
+            let session = start_session(&mut ledger);
             let all = ledger.rows_with_takes().expect("引ける");
             for row in all.iter().take(rows) {
                 let units = ledger
@@ -650,6 +637,23 @@ mod tests {
                 .min()
                 .expect("録った素材がある")
         }
+    }
+
+    fn start_session(ledger: &mut Ledger) -> i32 {
+        ledger
+            .start_session(&SessionSnapshot {
+                started_at: now_rfc3339(),
+                device_id: "test".to_owned(),
+                sample_rate_hz: 44_100,
+                channels: 1,
+                effects_state: "clean".to_owned(),
+                route: "test".to_owned(),
+                source_channel: 0,
+                master_rate_hz: 44_100,
+                resampler: "test".to_owned(),
+                upstream_conversion: "unknown".to_owned(),
+            })
+            .expect("始められる")
     }
 
     /// 1行を録り、原音設定を自動で確定したことにする。
@@ -796,11 +800,12 @@ mod tests {
         let earlier = bank.planned(&PrepareRequest::default());
         let capture = CaptureId::generate();
         bank.write(|ledger| {
+            let session_id = start_session(ledger);
             let row = ledger.rows_with_takes().expect("引ける").swap_remove(0);
             ledger.declare_capture(&NewIntent {
                 capture: &capture,
                 row_id: &row.row_id,
-                session_id: row.takes[0].session_id,
+                session_id,
                 rel_path: "audio/now_2.wav",
                 declared_at: &now_rfc3339(),
             })
