@@ -32,7 +32,8 @@ pub(crate) fn check_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
 /// 要件ごとに、形式にした contract、引いているコード、確かめる Probe を並べる。
 ///
 /// どれにも覆われない要件があっても落とさない。 覆われていることも、満たしていることの証明ではない。
-/// 落とすのは、コードの走査が欠けたときだけ。 欠けても、数が減るだけで一覧は緑のまま出る。
+/// 落とすのは、コードの走査が欠けたときと、3つの軸のどれかが丸ごと 0 件のときだけ。 どちらも、
+/// 数が減るだけで一覧は緑のまま出る。
 fn list_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
     let view = RepoView::working_tree(ctx.root);
     let design = Design::from_entries(ctx.root, ctx.entries, &fsl_sites(ctx.root));
@@ -53,6 +54,18 @@ fn list_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
                     "要件を引いている製品の {language} のコードが1件も無い。 走査の範囲を確かめる"
                 ),
             );
+        }
+    }
+    for (covered, code, what) in [
+        (
+            s.formalized,
+            "coverage.no-formalization",
+            "要件を形式にした FSL の contract",
+        ),
+        (s.targeted, "coverage.no-probe", "要件を確かめる Probe"),
+    ] {
+        if covered == 0 {
+            rep.error_code(code, format!("{what} が1件も無い。 置き場所を確かめる"));
         }
     }
     rep.note_code(

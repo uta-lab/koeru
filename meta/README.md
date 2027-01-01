@@ -144,9 +144,9 @@ doctest は試験 binary にならないので、crate ごとに `target = 'doc'
 - `manual` — `#[ignore]` にしてある手動のハーネスの数。 これより多く無視すると落ちる。 黙って外した試験を見つける
 - `platforms` / `backends` — 件数を求める環境。 `unsupported` は書いていない OS の席で、Linux・Windows が当たる。 `--cfg koeru_force_unsupported_backend` で組んだ macOS も当たるが、受領証は求めない（`DEC-FBV5BE`）。 手元で走らせて届けば判定する
 
-**契約は、理由を書かずに弱められない。** 登録を下げれば、試験が減っても `test-receipt` は緑のまま通るので、`check-meta` が `verification/probes/` の登録を前の版と比べる。 落とすのは、`min_cases` が減った、`manual` が増えた、`platforms` か `backends` から消えたものがある、試験の target が残っているのに登録が消えた、のどれか。
+**契約は、理由を書かずに弱められない。** 登録を下げれば、試験が減っても `test-receipt` は緑のまま通るので、`check-meta` が `verification/probes/` の登録を前の版と比べる。 落とすのは、`min_cases` が減った、`manual` が増えた、`platforms` か `backends` から消えたものがある、`requires_native` が false になった、試験の target が残っているのに登録が消えた、のどれか。
 
-本当に減らすか移すときは、同じ変更で、その Probe の `reduction_reasons`（文字列の配列）に `'欄の名前: 理由'` を1件足す。 効くのは書いた欄だけで、前の変更で書いた理由は次の引き下げには効かない。 試験が1件も無くなっても target（crate の doctest など）が残るなら、登録は消さずに `min_cases` を 0 にして理由を書く。
+本当に減らすか移すときは、同じ変更で、その Probe の `reduction_reasons`（文字列の配列）に `'欄の名前: 理由'` を1件足す。 効くのは書いた欄だけで、前の版のどれかの Probe にある文は、写しても効かない。 試験が1件も無くなっても target（crate の doctest など）が残るなら、登録は消さずに `min_cases` を 0 にして理由を書く。
 
 ```toml
 min_cases = 12
