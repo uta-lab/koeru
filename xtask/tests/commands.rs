@@ -2913,6 +2913,7 @@ notes = ['一つ目の注記', '二つ目の注記']
 
 /// 要件を引く製品のコード。 `check-coverage` が `implements` に数える。
 const CODE: &str = "crates/fx/src/lib.rs";
+const UI_CODE: &str = "crates/fx/ui/src/app.tsx";
 
 const EVIDENCE: &str = r"schema = 'evidence'
 id = 'EVID-tgt061'
@@ -2934,18 +2935,63 @@ assessment = 'untested'
 #[test]
 fn check_coverage_はコードの引用が1件も無ければ落とす() {
     let fx = Stage::Split.fixture("coverage-code");
-    let covered = "REQ-tgt001: 形式 1 / コード 1 / Probe 1 — マスターを 44100 Hz で保つ";
+    let covered = "REQ-tgt001: 形式 1 / コード 2 / Probe 1 — マスターを 44100 Hz で保つ";
     fx.remove("meta/knowledge/evidence/components.toml");
     let run = fx.run(&["check-coverage"]);
     assert_eq!(run.code, 0, "{run:?}");
     assert_has_line(&run, covered);
 
-    // 引用はあるが、製品のコードの置き場所から外れた。
-    fx.write("moved/fx/src/lib.rs", "// `REQ-tgt001` を守る。\n")
-        .remove(CODE);
-    let run = fx.run(&["--format", "json", "check-coverage"]);
-    assert_eq!(run.code, 1, "{run:?}");
-    assert_eq!(error_codes(&json(&run)), ["coverage.no-code-citation"]);
+    // 引用はあるが、製品のコードの置き場所から外れた。 片方の言語だけでも落ちる。
+    for (code, moved) in [
+        (CODE, "moved/fx/src/lib.rs"),
+        (UI_CODE, "moved/fx/ui/src/app.tsx"),
+    ] {
+        fx.write(moved, "// `REQ-tgt001` を守る。\n").remove(code);
+        let run = fx.run(&["--format", "json", "check-coverage"]);
+        assert_eq!(run.code, 1, "{code}: {run:?}");
+        assert_eq!(
+            error_codes(&json(&run)),
+            ["coverage.no-code-citation"],
+            "{code}"
+        );
+        fx.write(code, "// `REQ-tgt001` を守る。\n");
+    }
+}
+
+/// 読めなかった分だけ数が減っても、ほかの引用が残っていれば一覧は出る。
+#[test]
+fn check_coverage_は読めないコードを飛ばさずに落とす() {
+    let fx = Stage::Split.fixture("coverage-unreadable");
+    let failed = |what: &str| {
+        let run = fx.run(&["--format", "json", "check-coverage"]);
+        assert_eq!(run.code, 1, "{what}: {run:?}");
+        assert_eq!(
+            error_codes(&json(&run)),
+            ["coverage.unreadable-code"],
+            "{what}"
+        );
+    };
+    let bad = fx.root.join("crates/fx/src/bad.rs");
+    fs::write(&bad, b"// `REQ-tgt002` \xff\n").expect("書ける");
+    failed("UTF-8 ではないファイル");
+    fs::remove_file(&bad).expect("消せる");
+    assert_eq!(fx.run(&["check-coverage"]).code, 0);
+
+    // ディレクトリごと読めないと、ファイルの一覧にも出ない。
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fx.write("crates/fx/src/closed/a.rs", "// `REQ-tgt002`\n");
+        let closed = fx.root.join("crates/fx/src/closed");
+        let set = |mode| {
+            fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).expect("変えられる");
+        };
+        set(0o000);
+        let run = fx.run(&["--format", "json", "check-coverage"]);
+        set(0o755);
+        assert_eq!(run.code, 1, "{run:?}");
+        assert_eq!(error_codes(&json(&run)), ["coverage.unreadable-code"]);
+    }
 }
 
 /// 付け直しの PR に置く、旧と新の一覧（[`RENUMBERED`] から作る）。
@@ -3001,7 +3047,8 @@ impl Stage {
             fx.remove("meta/knowledge/requirements/core.toml")
                 .write("meta/knowledge/requirements/REQ-tgt001.toml", SPLIT_1)
                 .write("meta/knowledge/requirements/REQ-tgt002.toml", SPLIT_2)
-                .write(CODE, "// `REQ-tgt001` を守る。\n");
+                .write(CODE, "// `REQ-tgt001` を守る。\n")
+                .write(UI_CODE, "// `REQ-tgt001` を守る。\n");
         }
         let run = fx.run(&["index-decisions"]);
         assert_eq!(run.code, 0, "{run:?}");
@@ -4867,6 +4914,7 @@ fn migrated_fixture(name: &str) -> Fixture {
     .write("src/a.rs", "// TR-fix-01 / 02\n// `REQ-fix-001` と DEC-fix-002\n")
     .write("src/a.gen.ts", "// DEC-fix-001\n")
     .write(CODE, "// TR-fix-01\n")
+    .write(UI_CODE, "// TR-fix-01\n")
     .write(
         ".github/ci.yml",
         "run: fslc lint specs/ --project specs/fsl-project.toml\n",

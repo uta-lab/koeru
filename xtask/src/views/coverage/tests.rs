@@ -195,8 +195,12 @@ fn 製品のコードの引用だけが_implements_に数えられる() {
             "{/* 描き方\n   `TR-fix-06` */}\n",
         ),
         // ここから下は数えない。
+        ("crates/x/build.rs", "// TR-fix-05\n"),
         ("crates/x/tests/it.rs", "// TR-fix-05\n"),
-        ("crates/x/src/b/tests.rs", "// TR-fix-05\n"),
+        // 試験だけの module は、宣言の側からしか分からない。
+        ("crates/x/src/lib.rs", "#[cfg(test)]\nmod guard;\nmod a;\n"),
+        ("crates/x/src/guard.rs", "// TR-fix-05\n"),
+        ("crates/x/src/guard/inner.rs", "// TR-fix-05\n"),
         ("crates/x/ui/src/card.story.tsx", "// TR-fix-05\n"),
         ("crates/x/README.md", "`TR-fix-05`\n"),
         ("xtask/src/a.rs", "// TR-fix-05\n"),
