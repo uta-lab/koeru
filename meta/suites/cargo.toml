@@ -352,7 +352,7 @@ runner = 'cargo'
 package = 'koeru-runtime'
 target = 'recording'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 14
+min_cases = 16
 contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-NWRM7M', 'DEC-F4THVT', 'REQ-GDEXJ3', 'REQ-H70YXC', 'REQ-H7KYYF', 'REQ-BV92MN']
 
 # ## koeru-graphql
@@ -384,7 +384,7 @@ runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 79
+min_cases = 80
 contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'DEC-RM0QCP', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-350GRR', 'REQ-J4D5M9', 'REQ-H7KYYF', 'REQ-XZ0PTZ']
 
 # ## koeru-app
@@ -578,7 +578,7 @@ package = 'koeru-app'
 target = 'subbanks'
 platforms = ['macos']
 backends = ['native']
-min_cases = 9
+min_cases = 10
 contracts = ['DEC-SN979J', 'DEC-NWRM7M', 'REQ-TWR4K4', 'REQ-H6WX9Q', 'REQ-8HS7D5', 'REQ-9TS7B7', 'REQ-RJ3JMN', 'REQ-H7KYYF']
 
 [[suite]]
