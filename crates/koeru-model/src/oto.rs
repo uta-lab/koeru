@@ -84,8 +84,7 @@ impl Oto {
     /// 5値それぞれが指す位置を、ファイル先頭からの標本の番号で。 並びは
     /// [`Slot::ALL`](crate::review::Slot::ALL) と同じ。
     ///
-    /// 契約が運ぶ形（`DEC-VGD9QK` の「5値はテイク先頭からの標本位置で運ぶ」）。
-    /// 重ねの長さは負になりうるので、位置も負になりうる。
+    /// 契約が運ぶ形（`DEC-VGD9QK`）。重ねの長さは負になりうるので、位置も負になりうる。
     #[must_use]
     pub fn positions(&self, file_frames: u64, rate_hz: u32) -> [i64; 5] {
         let file_len_ms = file_frames as f64 * 1000.0 / f64::from(rate_hz);
