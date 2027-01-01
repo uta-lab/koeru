@@ -15,8 +15,8 @@ use koeru_model::leak::LeakCheck;
 use koeru_runtime::audio::{
     ArmRequest, AudioEnvironment, AudioHost, CalibrateRequest, Calibrated, ChannelSource,
     GainControl, InputAnswer, InputDevice, InputFrame, InputLease, InputLeaseEnded, InputLeaseId,
-    MicProcessing, MixRequest, OutputRoute, PlaybackEnd, PlaybackId, PlaybackSeen, Probe, Started,
-    Watch,
+    InputSeen, MicProcessing, MixRequest, OutputRoute, PlaybackEnd, PlaybackId, PlaybackSeen,
+    Probe, Started, Watch,
 };
 use koeru_runtime::host::{Applied, HostFailure, Receipts};
 use koeru_runtime::library::LibraryStore;
@@ -145,6 +145,7 @@ subscription Envelope($input: InputLeaseId!) {
   inputEnvelope(input: $input) {
     __typename
     ... on InputEnvelopeFrame { position steps { low high } clippedRuns prerollMs dropped }
+    ... on StorageProblem { class commit }
     ... on Problem { code }
   }
 }";
@@ -359,23 +360,24 @@ impl AudioHost for Fake {
         self.answer(stopped)
     }
 
-    fn input_envelope(&self, _: InputLeaseId) -> Result<Watch<InputFrame>, HostFailure> {
-        let frames = self.on_input(vec![
-            InputFrame {
+    fn input_envelope(&self, _: InputLeaseId) -> Result<Watch<InputSeen>, HostFailure> {
+        let seen = self.on_input(vec![
+            InputSeen::Frame(InputFrame {
                 // 32 bit に収まらない位置。
                 position: 5_000_000_000,
                 steps: vec![(-0.5, 0.25)],
                 clipped_runs: 2,
                 preroll_ms: 1500,
                 dropped: 0,
-            },
-            InputFrame {
+            }),
+            InputSeen::WriteFailed(host_failure("wav.io_failed", Class::Storage)),
+            InputSeen::Frame(InputFrame {
                 position: 5_000_002_205,
                 dropped: 3,
                 ..InputFrame::default()
-            },
+            }),
         ])?;
-        Ok(stream::iter(frames.unwrap_or_default()).boxed())
+        Ok(stream::iter(seen.unwrap_or_default()).boxed())
     }
 
     fn playback_events(&self, playback: PlaybackId) -> Result<Watch<PlaybackSeen>, HostFailure> {
@@ -816,6 +818,11 @@ fn 包絡は契約の形で流れ_貸与の終わりを1件流して閉じる() 
                 "__typename": "InputEnvelopeFrame", "position": 5_000_000_000_u64,
                 "steps": [{ "low": -0.5, "high": 0.25 }],
                 "clippedRuns": 2, "prerollMs": 1500.0, "dropped": 0,
+            } } }),
+            // 録っている途中の書き込みの失敗。 入力は開いたままなので、流れは続く。
+            json!({ "data": { "inputEnvelope": {
+                "__typename": "StorageProblem", "code": "wav.io_failed",
+                "class": "STORAGE", "commit": "NOT_COMMITTED",
             } } }),
             json!({ "data": { "inputEnvelope": {
                 "__typename": "InputEnvelopeFrame", "position": 5_000_002_205_u64,

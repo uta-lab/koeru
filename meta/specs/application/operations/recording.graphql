@@ -416,6 +416,9 @@ subscription WatchInputEnvelope($input: InputLeaseId!) {
       prerollMs
       dropped
     }
+    ... on StorageProblem {
+      ...ProblemNotice_Problem
+    }
     ... on InputLeaseEnded {
       ...ProblemNotice_Problem
     }
