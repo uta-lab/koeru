@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 
 import { ShellToolbarEnd, useSidebarCollapsedWhile } from "~/components/app-shell";
 import { Breath } from "~/components/breath";
+import { useProjectLease } from "~/components/project-gate";
 import { RecordSidebar } from "~/components/record-sidebar";
 import { rowItem, songItem } from "~/components/record-sidebar/from-views";
 import { RecordStage, type StagePhase } from "~/components/record-stage";
@@ -22,9 +23,9 @@ import {
   rowsWithTakesQuery,
   songPlanQuery,
   songStatusQuery,
-  subbanksQuery,
   takePitchQuery,
 } from "~/lib/queries";
+import { subbanksQuery } from "~/lib/subbanks";
 import { useRecorder } from "~/lib/use-recorder";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
@@ -75,6 +76,7 @@ type RecordBodyProps = {
 
 const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
   const queryClient = useQueryClient();
+  const lease = useProjectLease();
 
   /*
    * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
@@ -94,7 +96,7 @@ const RecordBody = ({ id, subbank, initialRow }: RecordBodyProps) => {
       progressQuery(id),
       rowsWithTakesQuery(id),
       songStatusQuery(id),
-      subbanksQuery(id),
+      subbanksQuery(lease),
       recordingOrderQuery(id, subbank),
       devicesQuery(),
       chosenDeviceQuery(id),

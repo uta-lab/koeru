@@ -6,8 +6,8 @@
 //! 断る理由は値で返す（`DEC-F4THVT`）。 [`AppError`](crate::error::AppError) になるのは台帳や
 //! ファイルを扱えないときだけ。
 //!
-//! `host_` で始まるものが GraphQL の入口で、版と確定の状態まで返す。 旧いコマンドの入口は、
-//! 版を比べずに同じものを呼ぶ。
+//! `host_` で始まるものが GraphQL の入口で、版と確定の状態まで返す。 ほかは版を比べずに
+//! 同じものを呼ぶ入口で、試験と適合性の検査が使う。
 
 use koeru_core::db::subbank::SubbankRefusal;
 use koeru_failure::Outcome;
