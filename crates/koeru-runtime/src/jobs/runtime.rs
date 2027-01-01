@@ -492,6 +492,19 @@ impl JobRuntime {
         self.shared.lock().active(lease)
     }
 
+    /// 貸与の、待ちと走っているものの数。 [`Self::watch_queue`] が流すものと同じ。
+    #[must_use]
+    pub fn counts_of(&self, lease: &ProjectLease) -> JobCounts {
+        self.shared.lock().counts_of(lease)
+    }
+
+    /// そのテイクを対象にした解析のうち、いちばん後に積んだもの。 終わった仕事は、
+    /// 保持の期間を過ぎるまで返る。
+    #[must_use]
+    pub fn latest_analysis(&self, lease: &ProjectLease, take: i32) -> Option<JobSnapshot> {
+        self.shared.lock().latest_analysis(lease, take)
+    }
+
     /// lane ごとの内訳。
     #[must_use]
     pub fn lanes(&self) -> Vec<LaneStats> {

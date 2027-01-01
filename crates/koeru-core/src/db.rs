@@ -3243,6 +3243,55 @@ impl Ledger {
             })
     }
 
+    /// 1テイクの原音設定を、固定の印と確信度まで添えて。 綴りの順。
+    ///
+    /// 採用していないテイクのぶんも返す。 採用中だけを読むのは [`Self::adopted_otos`]。
+    pub fn take_otos(&mut self, take_id: i32) -> Result<Vec<TakeOto>> {
+        oto_values::table
+            .filter(oto_values::take_id.eq(take_id))
+            .order(oto_values::alias.asc())
+            .select((
+                (
+                    oto_values::alias,
+                    oto_values::offset_ms,
+                    oto_values::consonant_ms,
+                    oto_values::cutoff_ms,
+                    oto_values::preutterance_ms,
+                    oto_values::overlap_ms,
+                ),
+                (
+                    oto_values::pinned_offset,
+                    oto_values::pinned_consonant,
+                    oto_values::pinned_cutoff,
+                    oto_values::pinned_preutterance,
+                    oto_values::pinned_overlap,
+                ),
+                oto_values::confidence,
+            ))
+            .load::<(
+                (String, f64, f64, f64, f64, f64),
+                (i32, i32, i32, i32, i32),
+                f64,
+            )>(&mut self.conn)
+            .map_err(db("take_otos"))
+            .map(|v| {
+                v.into_iter()
+                    .map(|(o, p, confidence)| TakeOto {
+                        alias: o.0,
+                        oto: koeru_oto::Oto {
+                            offset_ms: o.1,
+                            consonant_ms: o.2,
+                            cutoff_ms: o.3,
+                            preutterance_ms: o.4,
+                            overlap_ms: o.5,
+                        },
+                        pinned: [p.0, p.1, p.2, p.3, p.4].map(|v| v != 0),
+                        confidence,
+                    })
+                    .collect()
+            })
+    }
+
     /// 行のモーラ列を、読み上げる順で（`REQ-63528B`）。
     ///
     /// 並びは `rows.text` が持つ。 `row_units` は集合で入っている
@@ -4320,6 +4369,16 @@ pub struct ConfidenceParts {
     pub prior: f64,
     /// (4) 音響異常度の裏返し。
     pub acoustic: f64,
+}
+
+/// 1テイクの原音設定の1件（[`Ledger::take_otos`]）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct TakeOto {
+    pub alias: String,
+    pub oto: koeru_oto::Oto,
+    /// 値ごとの固定（`REQ-SPXC84`）。並びは `Slot::ALL` と同じ。
+    pub pinned: [bool; 5],
+    pub confidence: f64,
 }
 
 /// 確認の状態まで含んだ oto の1件（`REQ-2MGP75`）。

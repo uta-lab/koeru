@@ -9,6 +9,7 @@
 //! 返すが書かない。 書くのは [`settle_mode`] で、テイクを確定したあとのように、条件が
 //! 変わりうる書き込みのあとに呼ぶ。
 
+mod entries;
 mod host;
 mod read;
 mod space;
@@ -31,6 +32,7 @@ use koeru_model::subbank::{ToneRange, VoiceColor, default_ranges};
 use crate::error::RuntimeError;
 use crate::voice::song_status_of;
 
+pub use entries::{TakeEntry, TakeEstimate};
 pub use host::{
     AdoptRequest, FinishAnswer, RecordingHost, StartRequest, choose_order, rename_take,
     unknown_capture, unknown_take,

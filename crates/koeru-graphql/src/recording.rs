@@ -1,5 +1,6 @@
 //! 収録（`recording.graphql`）の読み。 意図は [`intents`]、枠は [`crate::subbank`]。
 
+mod analysis;
 mod intents;
 
 use std::sync::Arc;
@@ -21,6 +22,8 @@ use crate::audio::InputLease;
 use crate::context::Reads;
 use crate::intent::{invalid, unhandled};
 use crate::problem::{Details, InvalidRequest, ProjectLeaseExpired, ReferenceNotFound, Unexpected};
+use crate::recording::analysis::AnalysisState;
+use crate::review::SettingEntry;
 use crate::scalars::{
     ByteCount, CaptureId, DateTime, DeviceId, ProjectLease, RowId, SampleCount, SubbankId, TakeId,
 };
@@ -420,6 +423,23 @@ impl Take {
         } else {
             TakeValidity::Valid
         }
+    }
+
+    /// 派生物の状態。 テイクの確定とは別に進む。
+    async fn analysis(&self, ctx: &Context<'_>) -> Result<AnalysisState> {
+        analysis::state(ctx.data::<Services>()?, &self.session, self.take.id)
+    }
+
+    /// このテイクから作ったエントリ（`REQ-N1HMCP`）。
+    async fn entries(&self) -> Result<Vec<SettingEntry>> {
+        let entries = self
+            .session
+            .take_entries(self.take.id)
+            .map_err(|e| unreadable(&e))?;
+        Ok(entries
+            .iter()
+            .map(|e| SettingEntry::of(self.take.id, &self.take.row_id, e))
+            .collect())
     }
 
     async fn label(&self) -> Option<&str> {

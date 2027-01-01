@@ -81,6 +81,24 @@ impl Oto {
         self.offset_ms + self.usable_ms(file_len_ms)
     }
 
+    /// 5値それぞれが指す位置を、ファイル先頭からの標本の番号で。 並びは
+    /// [`Slot::ALL`](crate::review::Slot::ALL) と同じ。
+    ///
+    /// 契約が運ぶ形（`DEC-VGD9QK` の「5値はテイク先頭からの標本位置で運ぶ」）。
+    /// 重ねの長さは負になりうるので、位置も負になりうる。
+    #[must_use]
+    pub fn positions(&self, file_frames: u64, rate_hz: u32) -> [i64; 5] {
+        let file_len_ms = file_frames as f64 * 1000.0 / f64::from(rate_hz);
+        [
+            self.offset_ms,
+            self.offset_ms + self.consonant_ms,
+            self.cutoff_position_ms(file_len_ms),
+            self.offset_ms + self.preutterance_ms,
+            self.offset_ms + self.overlap_ms,
+        ]
+        .map(|ms| (ms * f64::from(rate_hz) / 1000.0).round() as i64)
+    }
+
     /// 制約を満たしているか（`REQ-0SYJPZ` の11条件のうち、値そのものに関わるもの）。
     ///
     /// オーバーラップだけが負を許される。
@@ -212,6 +230,26 @@ mod tests {
             overlap_ms: 23.0,
         };
         assert_eq!(o.usable_ms(1000.0), 520.0, "負値はオフセットからの相対");
+    }
+
+    /// 相対の値を、ファイル先頭からの位置へ直す。 右ブランクは負値ならオフセットから数える。
+    #[test]
+    fn 五値を標本の位置にできる() {
+        let o = Oto {
+            offset_ms: 100.0,
+            consonant_ms: 60.0,
+            cutoff_ms: -300.0,
+            preutterance_ms: 40.0,
+            overlap_ms: -110.0,
+        };
+        // 1秒の素材。 100 / 160 / 400 / 140 / -10 ms。
+        assert_eq!(o.positions(44_100, 44_100), [4410, 7056, 17640, 6174, -441]);
+        // 正値の右ブランクはファイル末尾から数える。
+        let o = Oto {
+            cutoff_ms: 200.0,
+            ..o
+        };
+        assert_eq!(o.positions(44_100, 44_100)[2], 35_280);
     }
 
     #[test]
