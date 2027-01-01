@@ -21,10 +21,13 @@
 //! 読めなかったとき、その失敗の確定の状態は `unknown` になる（[`Executor`]）。 同じ
 //! `operationId` の送り直しで受領証を読み直せる。
 
+mod audio;
 mod context;
+mod distribution;
 mod executor;
 mod inputs;
 mod intent;
+mod library;
 mod operations;
 mod privacy;
 mod problem;
@@ -34,6 +37,8 @@ mod repertoire;
 mod scalars;
 mod shared;
 mod subbank;
+mod target;
+mod voice;
 
 use async_graphql::{EmptySubscription, MergedObject, SDLExportOptions, SchemaBuilder};
 
@@ -48,7 +53,9 @@ pub use async_graphql::Response;
 #[derive(MergedObject, Debug, Default)]
 struct Query(
     project::ProjectQuery,
+    library::LibraryQuery,
     privacy::PrivacyQuery,
+    audio::AudioQuery,
     recording::RecordingQuery,
 );
 
@@ -56,9 +63,12 @@ struct Query(
 #[derive(MergedObject, Debug, Default)]
 struct Mutation(
     project::ProjectMutation,
+    library::LibraryMutation,
     privacy::PrivacyMutation,
+    audio::AudioMutation,
     subbank::SubbankMutation,
     recording::RecordingMutation,
+    distribution::DistributionMutation,
 );
 
 type Schema = async_graphql::Schema<Query, Mutation, EmptySubscription>;

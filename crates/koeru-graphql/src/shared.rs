@@ -10,6 +10,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use koeru_failure::{Class, Outcome};
 use koeru_model::alias::Method;
+use koeru_runtime::distribution::export;
 
 use crate::problem::{Stated, Unexpected};
 
@@ -48,6 +49,28 @@ impl From<Method> for RecordingMethod {
     }
 }
 
+impl From<export::Method> for RecordingMethod {
+    fn from(m: export::Method) -> Self {
+        match m {
+            export::Method::Single => Self::Single,
+            export::Method::Sequential => Self::Sequential,
+            export::Method::Cvvc => Self::Cvvc,
+            export::Method::MultiPitchSequential => Self::MultiPitchSequential,
+        }
+    }
+}
+
+impl From<RecordingMethod> for export::Method {
+    fn from(m: RecordingMethod) -> Self {
+        match m {
+            RecordingMethod::Single => Self::Single,
+            RecordingMethod::Sequential => Self::Sequential,
+            RecordingMethod::Cvvc => Self::Cvvc,
+            RecordingMethod::MultiPitchSequential => Self::MultiPitchSequential,
+        }
+    }
+}
+
 /// ファイルの中身。 base64 で運ぶ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Base64Bytes(pub(crate) Vec<u8>);
@@ -71,6 +94,13 @@ impl ScalarType for Base64Bytes {
     fn to_value(&self) -> Value {
         Value::String(STANDARD.encode(&self.0))
     }
+}
+
+/// consumer が選んだファイル。
+#[derive(InputObject, Debug)]
+pub(crate) struct FileInput {
+    pub(crate) name: String,
+    pub(crate) content: Base64Bytes,
 }
 
 /// GraphQL の `Int` は 32 bit。 超える数は頭打ちにする。

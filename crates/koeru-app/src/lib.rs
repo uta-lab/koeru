@@ -15,8 +15,11 @@ pub mod align;
 pub mod capture_lease;
 pub mod commands;
 pub mod error;
+mod exports;
 pub mod external;
 pub mod graphql;
+mod graphql_audio;
+mod graphql_export;
 mod graphql_host;
 mod graphql_recording;
 mod graphql_subbank;
@@ -53,15 +56,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             commands::list_devices,
-            commands::list_projects,
-            commands::method_presets,
-            commands::tone_suggestions,
-            commands::tone_options,
-            commands::create_project,
-            commands::rename_project,
             commands::voice_state,
-            commands::presamp_notice,
-            commands::dismiss_presamp_notice,
             commands::progress,
             commands::chosen_device,
             commands::arm_device,
@@ -146,7 +141,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::takes::take_pitch,
             commands::guide_tempo::guide_tempo,
             commands::guide_tempo::set_guide_tempo,
-            commands::image_color::choose_image_color,
         ])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。
@@ -237,6 +231,7 @@ pub fn run() {
                 graphql::manage(
                     app.handle(),
                     privacy,
+                    std::sync::Arc::new(koeru_runtime::library::LibraryStore::at(&root)),
                     graphql::operations().expect("operation の一覧を読めること"),
                 );
 

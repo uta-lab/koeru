@@ -42,6 +42,9 @@ pub struct ProjectRuntime {
     closed: AtomicBool,
     self_weak: Weak<ProjectRuntime>,
     pub(crate) recording: crate::recording::Held,
+    /// 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
+    /// 本人が下ろすまで持つ。
+    rules_notice: Mutex<Option<String>>,
 }
 
 impl std::fmt::Debug for ProjectRuntime {
@@ -93,6 +96,7 @@ impl ProjectRuntime {
             closed: AtomicBool::new(false),
             self_weak: weak.clone(),
             recording: crate::recording::Held::default(),
+            rules_notice: Mutex::new(None),
         }))
     }
 
@@ -118,6 +122,33 @@ impl ProjectRuntime {
     #[must_use]
     pub fn open_report(&self) -> Arc<capture::Report> {
         Arc::clone(&self.open_report)
+    }
+
+    /// 書き換えられた `presamp.ini` を残したファイル名。 戻していないか、本人が下ろして
+    /// いれば `None`。
+    #[must_use]
+    pub fn rules_notice(&self) -> Option<String> {
+        self.rules_notice
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// 本人が読んだので、知らせを下ろす（`DEC-99N2X1`）。 下ろすものがあったかを返す。
+    pub fn dismiss_rules_notice(&self) -> bool {
+        self.rules_notice
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+            .is_some()
+    }
+
+    /// 知らせを置く（開いたときの支度）。
+    pub(crate) fn set_rules_notice(&self, kept: Option<String>) {
+        *self
+            .rules_notice
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = kept;
     }
 
     /// 渡された貸与がこの実行時のもので、かつ閉じていないことを見る。
@@ -148,6 +179,8 @@ impl ProjectRuntime {
     pub fn writer(&self, lease: &ProjectLease) -> Result<WriterGuard<'_>, RuntimeError> {
         self.check_lease(lease)?;
         let guard = self.writer.lock().map_err(|_| RuntimeError::Poisoned)?;
+        // 鍵を待つあいだに閉じられていたら、閉じた貸与で書かない。
+        self.check_lease(lease)?;
         Ok(WriterGuard(guard))
     }
 

@@ -9,11 +9,9 @@ use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
 use koeru_model::guide::GuideTempo;
 use koeru_model::id::SubbankId;
-use koeru_model::subbank::Cells;
 
 use super::intent::CaptureIntent;
-use super::subbank::SubbankRecord;
-use super::{Ledger, LedgerRead, LedgerSnapshot, Result, RowState, db, guide, intent, subbank};
+use super::{Ledger, LedgerRead, LedgerSnapshot, Result, RowState, db, guide, intent};
 use crate::inventory::{UnitSet, units};
 use crate::order::Mode;
 use crate::reclist::Row as ReclistRow;
@@ -77,20 +75,6 @@ pub trait RecordingRead: LedgerRead {
     /// 台帳を読めない。
     fn guide_tempo(&mut self) -> Result<GuideTempo>;
 
-    /// サブバンクの枠を並びの順で。
-    ///
-    /// # Errors
-    ///
-    /// 台帳を読めない、方式の表記を知らない。
-    fn subbanks(&mut self) -> Result<Vec<SubbankRecord>>;
-
-    /// 素材を探すときに見る枠の並び。
-    ///
-    /// # Errors
-    ///
-    /// 台帳を読めない、方式の表記を知らない。
-    fn cells(&mut self) -> Result<Cells>;
-
     /// 閉じていない予定。 録音中のもの、孤児、書きかけ。
     ///
     /// # Errors
@@ -147,16 +131,6 @@ macro_rules! recording_read {
             fn guide_tempo(&mut self) -> Result<GuideTempo> {
                 let $ledger = self;
                 guide::current_tempo($conn).map_err(db("guide_tempo"))
-            }
-
-            fn subbanks(&mut self) -> Result<Vec<SubbankRecord>> {
-                let $ledger = self;
-                subbank::load($conn)
-            }
-
-            fn cells(&mut self) -> Result<Cells> {
-                let $ledger = self;
-                subbank::cells($conn)
             }
 
             fn open_intents(&mut self) -> Result<Vec<CaptureIntent>> {

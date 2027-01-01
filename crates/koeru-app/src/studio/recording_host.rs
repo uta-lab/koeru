@@ -4,7 +4,7 @@
 use koeru_core::db::{CaptureId, CaptureIntent, LedgerError, OperationId};
 use koeru_core::guide::GuideTempo;
 use koeru_failure::Outcome;
-use koeru_runtime::InputLeaseEnded;
+use koeru_runtime::audio::InputLeaseEnded;
 use koeru_runtime::host::{self, Applied, Based, HostFailure};
 use koeru_runtime::recording::{FinishAnswer, StartRequest, unknown_capture};
 use koeru_runtime::subbank::unknown_subbank;
@@ -12,7 +12,6 @@ use koeru_runtime::time::now_rfc3339;
 
 use super::export::new_export_generation;
 use super::{Finish, Studio, guide_tempo_while_recording};
-use crate::capture_lease::CaptureLease;
 use crate::error::AppError;
 use crate::graphql_host::failure;
 
@@ -23,7 +22,7 @@ impl Studio {
         request: &StartRequest,
     ) -> Result<CaptureIntent, HostFailure> {
         // 選び直したあとに届いた古い要求で、別のマイクから録らない。
-        if self.lease.as_ref().map(CaptureLease::id) != Some(request.input) {
+        if self.input_id() != Some(request.input) {
             return Err(HostFailure::of(InputLeaseEnded, Outcome::NotCommitted));
         }
         match (&request.row, request.subbank) {

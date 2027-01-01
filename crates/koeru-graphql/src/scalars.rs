@@ -47,11 +47,15 @@ string_scalar!(
     MethodPresetId,
     SubbankId,
     CaptureId,
-    DeviceId,
-    InputLeaseId,
+    DistributionId,
+    ReleaseId,
+    ExportPlanId,
     RowId,
     TakeId,
     TargetId,
+    DeviceId,
+    InputLeaseId,
+    PlaybackId,
 );
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

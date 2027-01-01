@@ -4,6 +4,10 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 import { VoicebankScreen } from ".";
 import { AppShell } from "~/components/app-shell";
 import { NAGI, NEW_VOICE_2, 棚_三つ } from "~/components/app-shell/fixtures";
+import { ProjectSession } from "~/components/project-gate";
+import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
+import { ChooseImageColorDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
 import { api } from "~/lib/ipc";
 import type {
   ProgressView,
@@ -149,6 +153,7 @@ const SONGS: SongView[] = [
 const 台帳 = (
   over: { voice?: Partial<VoiceStateView>; subbanks?: Subbank[]; songs?: SongView[] } = {},
 ) => {
+  開ける();
   mocked(api.voiceState).mockResolvedValue({ ...voice, ...over.voice });
   mocked(api.progress).mockResolvedValue(progress);
   mocked(api.subbanks).mockResolvedValue(over.subbanks ?? SUBBANKS);
@@ -179,15 +184,17 @@ const inShell = (
   subbanks: readonly Subbank[] = SUBBANKS,
 ) =>
   withRouter(
-    <AppShell
-      voices={棚_三つ.map((v) => (v.id === selectedId ? { ...v, imageColor } : v))}
-      voicesFailed={false}
-      selectedId={selectedId}
-      subbanks={subbanks.map((s) => ({ ...s, tone: s.tone.name }))}
-      subbanksFailed={false}
-    >
-      <VoicebankScreen />
-    </AppShell>,
+    <ProjectSession id={selectedId}>
+      <AppShell
+        voices={棚_三つ.map((v) => (v.id === selectedId ? { ...v, imageColor } : v))}
+        voicesFailed={false}
+        selectedId={selectedId}
+        subbanks={subbanks.map((s) => ({ ...s, tone: s.tone.name }))}
+        subbanksFailed={false}
+      >
+        <VoicebankScreen />
+      </AppShell>
+    </ProjectSession>,
     `/voicebank?id=${selectedId}`,
   );
 
@@ -240,14 +247,18 @@ export const イメージカラーを選んでいる: Story = {
 export const 色を選ぶ: Story = {
   beforeEach: () => {
     台帳();
-    mocked(api.chooseImageColor).mockResolvedValue({
-      outcome: { __typename: "ImageColorChosen", color: "TEAL" },
-    });
+    on(ChooseImageColorDocument).respond(() => ({
+      chooseImageColor: { outcome: { __typename: "ImageColorChosen" } },
+    }));
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "ティール" }));
-    await expect(api.chooseImageColor).toHaveBeenCalledWith({ color: "TEAL" });
+    await waitFor(() =>
+      expect(on(ChooseImageColorDocument).sent()).toMatchObject([
+        { lease: leaseOf(NAGI), color: "TEAL" },
+      ]),
+    );
   },
 };
 

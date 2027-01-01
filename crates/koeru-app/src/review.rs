@@ -20,10 +20,14 @@
 
 use std::collections::HashMap;
 
-use koeru_align::review::{Entry, ReviewQueue, Slot};
-use koeru_core::db::{Ledger, ReviewStateRow};
+use koeru_align::review::{Entry, ReviewError, ReviewQueue, Slot};
+use koeru_align::validate;
+use koeru_audio::wav::MASTER_RATE_HZ;
+use koeru_core::db::{Ledger, OtoEntry, ReviewStateRow};
+use koeru_core::oto::Oto;
+use koeru_failure::Class;
 
-use crate::error::Result;
+use crate::error::{AppError, Result};
 
 pub use koeru_runtime::review::EntryKey;
 
@@ -58,6 +62,139 @@ pub fn save_mode(ledger: &mut Ledger, q: &ReviewQueue, over_budget: bool) -> Res
         over_budget,
         exported: q.is_exported(),
     })?;
+    Ok(())
+}
+
+/// 書き出し前の検証（`REQ-JM8TNV`）で見た1件。 台帳はまだ変えていない。
+pub(crate) struct OtoCheck {
+    pub(crate) entry: OtoEntry,
+    /// 直したあとの5値。 直すところが無ければ、元のまま。
+    pub(crate) repaired: Oto,
+    /// 直しきれず、書き出しを止めるか。
+    pub(crate) unrepairable: bool,
+}
+
+/// 採用テイクの5値を検証し、どう直すかを出す（`REQ-JM8TNV`）。 台帳は読むだけ。
+///
+/// # Errors
+///
+/// 台帳を読めない。
+pub(crate) fn check_otos(ledger: &mut Ledger) -> Result<Vec<OtoCheck>> {
+    let entries = ledger.adopted_otos()?;
+    // 重複は WAV ごとに見る（`REQ-JM8TNV` (6)）。
+    //
+    // **全テイクのエイリアスを平らにして渡していた。** 別の WAV が同じ
+    // エイリアスを持つのは重複ではないのに、両方を修復不能として止めていた。
+    let mut by_take: HashMap<i32, Vec<&str>> = HashMap::new();
+    for e in &entries {
+        by_take.entry(e.take_id).or_default().push(&e.alias);
+    }
+    let duplicated: HashMap<i32, Vec<String>> = by_take
+        .into_iter()
+        .map(|(take, aliases)| {
+            let found = validate::find_duplicate_aliases(&aliases);
+            (take, found.into_iter().map(str::to_owned).collect())
+        })
+        .collect();
+
+    Ok(entries
+        .into_iter()
+        .map(|entry| {
+            // 長さは台帳が一緒に返す。1件ずつ引き直さない。
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "収録の長さは 2^53 フレームに届かない"
+            )]
+            let len_ms = entry.frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
+            let twice = duplicated
+                .get(&entry.take_id)
+                .is_some_and(|v| v.contains(&entry.alias));
+            let r = validate::repair(&entry.oto, len_ms, twice);
+
+            // 固定した値は直さない（`REQ-SPXC84`, `INV-7GK2P2`）。
+            //
+            // **修復結果をそのまま書き戻していた。** 固定の印は残るので、
+            // 画面は機械が動かした値を「手で決めました」と出していた。
+            // 人が決めた値は人のもので、自動修復もそこには手を出せない。
+            let mut repaired = entry.oto;
+            let mut touches_pinned = false;
+            for (i, slot) in Slot::ALL.into_iter().enumerate() {
+                if entry.pinned[i] {
+                    // 直したい値と違うなら、固定があるせいで直せていない。
+                    touches_pinned |=
+                        (slot.get(&r.oto) - slot.get(&entry.oto)).abs() > f64::EPSILON;
+                } else {
+                    slot.set(&mut repaired, slot.get(&r.oto));
+                }
+            }
+            OtoCheck {
+                entry,
+                repaired,
+                // 固定を避けたせいで違反が残るものも止める。 直せていないのに
+                // 通すと、`REQ-JM8TNV` が塞いだはずの形のまま書き出される。
+                unrepairable: !r.may_export() || touches_pinned,
+            }
+        })
+        .collect())
+}
+
+/// 原音設定の確認が済んでいるか（`INV-4Q5G7H`）。 台帳は読むだけ。
+///
+/// # Errors
+///
+/// 切り出しの取れていない行がある、同じ名前の音が2つの回にある、確認が残っている、
+/// 台帳を読めない。
+pub(crate) fn require_reviewed(ledger: &mut Ledger, queue: &ReviewQueue) -> Result<()> {
+    // 切り出しが1つも取れなかった行は、キューにも現れない（`INV-4Q5G7H`）。
+    //
+    // **発声が見つからなかったテイクも採用される。** そのテイクは
+    // `oto_values` に1行も書かないので、キューが空でも書き出しから
+    // 黙って落ちる。キューの関門はエントリしか見られないので、
+    // ここで別に見る。
+    let missing = ledger.adopted_rows_without_oto()?;
+    if !missing.is_empty() {
+        return Err(AppError::new(
+            "review.missing_oto",
+            Class::Rejected,
+            format!("切り出しの取れていない行が {} 件ある", missing.len()),
+        ));
+    }
+    // エイリアスが WAV をまたいで重なると、キューが片方を落とす。
+    // 落ちたほうは確認もされず `oto.ini` にも出ない。
+    let conflicting = ledger.adopted_conflicting_aliases()?;
+    if !conflicting.is_empty() {
+        return Err(AppError::new(
+            "review.conflicting_alias",
+            Class::Rejected,
+            format!("別の回と同じ名前の音が {} 件ある", conflicting.len()),
+        ));
+    }
+    if !queue.all_confirmed() {
+        return Err(AppError::from_failure(ReviewError::ReviewPending));
+    }
+    Ok(())
+}
+
+/// 書き出し前の検証で直すところが残っていないか（`REQ-JM8TNV`）。 台帳は読むだけ。
+///
+/// 旧い書き出しは、その場で直してから包んでいた。 計画は project を変えないので、直しが
+/// 要るなら先に検証（`validateEntries`）を通してもらう。
+///
+/// # Errors
+///
+/// 直すところが残っている、台帳を読めない。
+pub(crate) fn require_repaired(ledger: &mut Ledger) -> Result<()> {
+    let left = check_otos(ledger)?
+        .iter()
+        .filter(|c| c.unrepairable || c.repaired != c.entry.oto)
+        .count();
+    if left > 0 {
+        return Err(AppError::new(
+            "review.unvalidated",
+            Class::Rejected,
+            format!("書き出し前の検証で直すところが {left} 件残っている"),
+        ));
+    }
     Ok(())
 }
 

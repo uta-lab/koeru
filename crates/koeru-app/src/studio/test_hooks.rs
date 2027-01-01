@@ -261,7 +261,7 @@ impl Studio {
 
     /// テスト用。 開いている入力への貸与。
     #[cfg(any(test, feature = "test-hooks"))]
-    pub fn test_input_id(&self) -> Option<koeru_runtime::InputLeaseId> {
+    pub fn test_input_id(&self) -> Option<koeru_runtime::audio::InputLeaseId> {
         self.lease.as_ref().map(CaptureLease::id)
     }
 

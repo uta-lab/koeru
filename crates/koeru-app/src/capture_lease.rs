@@ -12,7 +12,7 @@
 
 use koeru_audio::backend::current as mac;
 use koeru_audio::stats::{CaptureStats, GapKind, Gaps};
-use koeru_runtime::InputLeaseId;
+use koeru_runtime::audio::InputLeaseId;
 
 use crate::pump::{Pump, native_frames_to_master};
 

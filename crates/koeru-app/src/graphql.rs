@@ -15,6 +15,7 @@ use koeru_graphql::{
 };
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::host::Receipts;
+use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -22,6 +23,8 @@ use uuid::Uuid;
 
 use crate::commands::AppState;
 use crate::error::{AppError, Result};
+use crate::graphql_audio::Audio;
+use crate::graphql_export::Exports;
 use crate::graphql_recording::Recording;
 use crate::graphql_subbank::Subbanks;
 
@@ -68,14 +71,22 @@ impl<R: Runtime> OpenProjects for OpenProject<R> {
 }
 
 /// 契約の実行を、アプリの状態に載せる。
-pub fn manage<R: Runtime>(app: &AppHandle<R>, privacy: Arc<PrivacyStore>, operations: Operations) {
+pub fn manage<R: Runtime>(
+    app: &AppHandle<R>,
+    privacy: Arc<PrivacyStore>,
+    library: Arc<LibraryStore>,
+    operations: Operations,
+) {
     app.manage(Arc::new(Executor::new(
         Services {
             privacy,
+            library,
             projects: Arc::new(OpenProject(app.clone())),
+            audio: Arc::new(Audio(app.clone())),
             lifecycle: Arc::new(Lifecycle(app.clone())),
             subbanks: Arc::new(Subbanks(app.clone())),
             recording: Arc::new(Recording(app.clone())),
+            exports: Arc::new(Exports::new(app.clone())),
             receipts: Receipts::default(),
         },
         operations,

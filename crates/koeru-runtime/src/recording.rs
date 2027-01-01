@@ -1,4 +1,4 @@
-//! 収録の面の計算。 方式プリセット、録る順、枠の一覧、残り。
+//! 収録の面の計算。 録る順、枠の一覧、残り。
 //!
 //! 台帳は [`RecordingRead`] 越しに読むので、書き手からもスナップショットからも同じ答えになる。
 //!
@@ -19,19 +19,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use koeru_core::db::subbank::SubbankRecord;
-use koeru_core::db::{Ledger, LedgerError, LedgerRead, RecordingRead};
-use koeru_core::inventory::UnitSet;
+use koeru_core::db::{Ledger, LedgerError, RecordingRead};
 use koeru_core::order::{self as presentation, Mode};
 use koeru_core::pace;
-use koeru_core::presamp::{self, Rules};
+use koeru_core::presamp::Rules;
 use koeru_core::preset::{self, MethodPreset};
-use koeru_core::project::{Manifest, Method};
 use koeru_core::reclist::Row;
-use koeru_core::song::{self, SongStatus};
 use koeru_model::id::SubbankId;
-use koeru_model::subbank::{Cells, ToneRange, VoiceColor, default_ranges};
+use koeru_model::subbank::{ToneRange, VoiceColor, default_ranges};
 
 use crate::error::RuntimeError;
+use crate::voice::song_status_of;
 
 pub use host::{
     AdoptRequest, FinishAnswer, RecordingHost, StartRequest, choose_order, rename_take,
@@ -52,60 +50,6 @@ pub(crate) struct Held {
 
 type Result<T> = std::result::Result<T, RuntimeError>;
 
-/// manifest から方式プリセットを引く（`REQ-QSVF0D`）。
-///
-/// manifest が持つのは識別子だけ。 古いプロジェクトは識別子を持たないので、
-/// 方式から引く（`Manifest::preset_id` は後から足した）。
-#[must_use]
-pub fn preset_of(manifest: &Manifest) -> MethodPreset {
-    let multi = matches!(manifest.method, Method::MultiPitchSequential);
-    manifest
-        .preset_id
-        .as_deref()
-        .and_then(preset::by_id)
-        .unwrap_or_else(|| {
-            preset::builtin()
-                .into_iter()
-                .find(|p| manifest_method(p, multi) == manifest.method)
-                .unwrap_or_else(|| {
-                    preset::by_id("single")
-                        .unwrap_or_else(|| unreachable!("同梱プリセットに single がある"))
-                })
-        })
-}
-
-/// manifest に書く方式（`REQ-QSVF0D`）。
-///
-/// 多音階かどうかで別の名前になる。 `project::Method` は方式と音階数を
-/// 1つの列挙で持っているので、ここで畳む。
-#[must_use]
-pub const fn manifest_method(p: &MethodPreset, multi_pitch: bool) -> Method {
-    use koeru_core::alias::Method as Recording;
-    match (p.method, multi_pitch) {
-        (Recording::Single, _) => Method::Single,
-        (Recording::Cvvc, _) => Method::Cvvc,
-        (Recording::Sequential, false) => Method::Sequential,
-        (Recording::Sequential, true) => Method::MultiPitchSequential,
-    }
-}
-
-/// プロジェクトのエイリアス規則（`REQ-7JKQW6`, `DEC-34S7W5`, `DEC-99N2X1`）。
-///
-/// 台帳の写しから組む。 写しを持たない古いプロジェクトは同梱の既定。
-///
-/// **音源フォルダの `presamp.ini` を読まない。** あれは本人が中身を見るための控えで、
-/// あとから書き換えられうる。台帳の綴りは作ったときの表で書かれている。
-///
-/// # Errors
-///
-/// 台帳を読めない。
-pub fn rules_of<L: LedgerRead>(ledger: &mut L, set: UnitSet) -> Result<Rules> {
-    Ok(ledger.presamp_snapshot()?.map_or_else(
-        || Rules::builtin(set),
-        |t| presamp::parse(&t).or_builtin(set),
-    ))
-}
-
 /// 録る順と残りの計算が要る、プロジェクトの作り方。
 #[derive(Debug, Clone)]
 pub struct Setup {
@@ -113,95 +57,9 @@ pub struct Setup {
     pub rules: Rules,
 }
 
-/// 曲ごとの状態（`REQ-WP18MC`, `REQ-TX88WX`, `REQ-0G4YNG`）。
-///
-/// # Errors
-///
-/// 台帳を読めない、録音リストを作れない。
-pub fn song_status_of<L: RecordingRead>(
-    ledger: &mut L,
-    rules: &Rules,
-    preset: MethodPreset,
-) -> Result<Vec<SongStatus>> {
-    // 綴りで突き合わせる（`REQ-63528B`）。 **仮名で引いていた**ので、
-    // 連続音や CVVC では必要集合と交わらず、曲が永久に「歌えない」ままだった。
-    //
-    // 枠ごとに渡す（`REQ-M5YW6F`, `DEC-SN979J`, `DEC-9VVVG0`）。 試唱と同じく、ノートごとに
-    // そのノートが使える枠だけで、その枠の方式で解く。
-    let cells = ledger.cells()?;
-    let covered = ledger.covered_aliases_by_cell()?;
-    let songs = ledger.songs_in_bank()?;
-    // あと何行かは、フルリストの部分集合として数える（`REQ-3C7JZY`）。
-    // 詰め直さないので、ここで渡すのは枠がいま使っている録音リストそのもの。
-    let full_lists = full_lists_by_cell(ledger, rules, &cells, preset)?;
-    Ok(song::status_of(
-        &songs,
-        rules,
-        &cells,
-        cells.default_color(),
-        &covered,
-        preset.set,
-        &full_lists,
-    ))
-}
-
-/// 枠ごとの方式プリセット（`REQ-QSVF0D`, `DEC-SN979J`）。
-///
-/// 枠が作られたときのプリセットを引く。 持たない枠（移行前の古い project から作った枠）は
-/// project のプリセットへ倒す。 ただし枠の方式と合わないときは、その方式の同梱プリセットを
-/// 使う——**方式の違う録音リストで、あと何行かを数えない。**
-///
-/// # Errors
-///
-/// 台帳を読めない。
-pub fn cell_presets<L: RecordingRead>(
-    ledger: &mut L,
-    project: MethodPreset,
-) -> Result<BTreeMap<SubbankId, MethodPreset>> {
-    Ok(ledger
-        .subbanks()?
-        .into_iter()
-        .map(|s| {
-            let preset = preset_id_of(&s)
-                .filter(|p| p.method == s.method)
-                .or_else(|| Some(project).filter(|p| p.method == s.method))
-                .or_else(|| preset::builtin().into_iter().find(|p| p.method == s.method))
-                .unwrap_or(project);
-            (s.id, preset)
-        })
-        .collect())
-}
-
 /// 枠が作られたときのプリセット。 持たない枠は `None`。
 fn preset_id_of(s: &SubbankRecord) -> Option<MethodPreset> {
     s.preset_id.as_deref().and_then(preset::by_id)
-}
-
-/// 枠ごとの録音リスト（その枠の方式プリセットが作るもの、`REQ-3C7JZY`）。
-///
-/// # Errors
-///
-/// 台帳を読めない、録音リストを作れない。
-pub fn full_lists_by_cell<L: RecordingRead>(
-    ledger: &mut L,
-    rules: &Rules,
-    cells: &Cells,
-    project: MethodPreset,
-) -> Result<BTreeMap<SubbankId, Vec<Row>>> {
-    let presets = cell_presets(ledger, project)?;
-    // 同じプリセットの枠が並ぶ（声色違いなど）。 リストの生成は枠の数だけ繰り返さない。
-    let mut made: BTreeMap<&'static str, Vec<Row>> = BTreeMap::new();
-    let mut out = BTreeMap::new();
-    for cell in cells.as_slice() {
-        let preset = presets.get(&cell.id).copied().unwrap_or(project);
-        if !made.contains_key(preset.id) {
-            made.insert(preset.id, preset.reclist(rules)?);
-        }
-        if let Some(list) = made.get(preset.id) {
-            out.insert(cell.id, list.clone());
-        }
-    }
-    Ok(out)
 }
 
 /// いまの録る順と、その並び（`REQ-H7KYYF`）。

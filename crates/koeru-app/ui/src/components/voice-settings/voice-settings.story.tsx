@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceSettings } from ".";
+import { RenameProjectDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
 
 const meta = {
   title: "領域/VoiceSettings",
@@ -37,3 +39,44 @@ export const 名前を変える前: Story = {
 };
 
 export const 作り方が読めない: Story = { args: { method: null } };
+
+const 名前を打って変える = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const field = canvas.getByLabelText("名前");
+  await userEvent.clear(field);
+  await userEvent.type(field, "みなも");
+  await userEvent.click(canvas.getByRole("button", { name: "名前を変える" }));
+};
+
+export const 名前を変えた: Story = {
+  beforeEach: () => {
+    on(RenameProjectDocument).respond(() => ({
+      renameProject: { outcome: { __typename: "ProjectRenamed" } },
+    }));
+  },
+  play: async ({ args, canvasElement }) => {
+    await 名前を打って変える(canvasElement);
+    await waitFor(() => expect(args.onRenamed).toHaveBeenCalledWith("みなも"));
+    await expect(on(RenameProjectDocument).sent()).toMatchObject([
+      { project: args.id, displayName: "みなも" },
+    ]);
+  },
+};
+
+/** 変えられなかった理由をその場に出す。 名前は前のまま。 */
+export const 名前を変えられなかった: Story = {
+  beforeEach: () => {
+    on(RenameProjectDocument).respond(() => ({
+      renameProject: {
+        outcome: { __typename: "ReferenceNotFound", message: "その声が見つからない" },
+      },
+    }));
+  },
+  play: async ({ args, canvasElement }) => {
+    await 名前を打って変える(canvasElement);
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
+      "その声が見つからない",
+    );
+    await expect(args.onRenamed).not.toHaveBeenCalled();
+  },
+};

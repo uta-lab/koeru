@@ -6,10 +6,44 @@ import { AppMark } from "~/components/app-mark";
 import { Breath } from "~/components/breath";
 import { NewVoice } from "~/components/new-voice";
 import { VoiceTile } from "~/components/voice-tile";
+import { graphql } from "~/gql";
+import type { CreateProjectMutationVariables } from "~/gql/graphql";
+import { execute, newOperationId } from "~/lib/graphql/client";
 import { errorMessage } from "~/lib/ipc";
-import { api } from "~/lib/ipc";
-import { projectsQuery } from "~/lib/queries";
+import { libraryQuery } from "~/lib/library";
 import { useScreenFocus } from "~/lib/use-screen-focus";
+
+const CreateProject = graphql(`
+  mutation CreateProject(
+    $operationId: OperationId!
+    $displayName: String!
+    $preset: MethodPresetId!
+    $tones: [Int!]!
+    $rules: FileInput
+  ) {
+    createProject(
+      input: {
+        operationId: $operationId
+        displayName: $displayName
+        preset: $preset
+        tones: $tones
+        rules: $rules
+      }
+    ) {
+      outcome {
+        __typename
+        ... on ProjectCreated {
+          project {
+            id
+          }
+        }
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
 
 /**
  * 声の並び（`DEC-M2SG2E`）。
@@ -76,18 +110,19 @@ export const LibraryScreen = () => {
  * 刷新した画面が旧い画面を置き換えたら、この画面ごと消える。
  */
 const DraftEntrance = () => {
-  const { data: projects } = useSuspenseQuery(projectsQuery());
+  const { data } = useSuspenseQuery(libraryQuery());
   return (
     <nav aria-label="作りかけの画面">
       <ul className="flex flex-col gap-2">
-        {projects.map((p) => (
+        {data.library.projects.map((p) => (
           <li key={p.id}>
             <Link
               to="/voicebank"
               search={{ id: p.id }}
               className="text-sm text-slate-12 underline underline-offset-4"
             >
-              {p.display_name}を新しい画面で開く
+              {p.__typename === "ProjectSummary" ? p.displayName : p.unreadableName}
+              を新しい画面で開く
             </Link>
           </li>
         ))}
@@ -111,7 +146,9 @@ const Gallery = ({
 }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: projects } = useSuspenseQuery(projectsQuery());
+  const { data } = useSuspenseQuery(libraryQuery());
+
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: libraryQuery().queryKey });
 
   /**
    * 作って、その場で開く。
@@ -120,17 +157,19 @@ const Gallery = ({
    * 一覧が出ていない——見えないものの更新のために足止めしない。
    */
   const create = useMutation({
-    mutationFn: (v: {
-      displayName: string;
-      presetId: string;
-      tones: number[];
-      presamp: number[] | null;
-    }) => api.createProject(v),
+    mutationFn: async (variables: CreateProjectMutationVariables) => {
+      const { createProject } = await execute(CreateProject, variables);
+      const { outcome } = createProject;
+      if (outcome.__typename !== "ProjectCreated") throw new Error(outcome.message);
+      return outcome.project.id;
+    },
     onSuccess: async (id) => {
       onCreating(false);
-      void queryClient.invalidateQueries(projectsQuery());
+      refresh();
       await navigate({ to: "/voice", search: { id, tab: "sound" } });
     },
+    // 返事が失敗でも、作りかけか、作り終えた声が残っていることがある。
+    onError: refresh,
   });
 
   if (creating) {
@@ -146,9 +185,15 @@ const Gallery = ({
         >
           <NewVoice
             creating={create.isPending}
-            onCreate={(displayName, presetId, tones, presamp) =>
-              create.mutate({ displayName, presetId, tones, presamp })
-            }
+            onCreate={(displayName, preset, tones, rules) => {
+              create.mutate({
+                operationId: newOperationId(),
+                displayName,
+                preset,
+                tones,
+                rules,
+              });
+            }}
             onClose={() => onCreating(false)}
           />
         </Suspense>
@@ -192,7 +237,7 @@ const Gallery = ({
           新しく作る
         </button>
       </li>
-      {projects.map((p) => (
+      {data.library.projects.map((p) => (
         <li key={p.id}>
           <VoiceTile
             project={p}

@@ -16,9 +16,10 @@ use koeru_core::inventory::UnitSet;
 use koeru_core::reclist::generate_single;
 use koeru_failure::{Class, Failure, Outcome};
 use koeru_formats::wav::{MASTER_RATE_HZ, write_master_header};
+use koeru_runtime::audio::{InputLeaseEnded, InputLeaseId};
 use koeru_runtime::host::{self, Applied, Based, HostFailure};
 use koeru_runtime::recording::{AdoptRequest, FinishAnswer, RecordingHost, StartRequest};
-use koeru_runtime::{InputLeaseEnded, InputLeaseId, ProjectLease, ProjectRuntime};
+use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
 use super::{Fixture, Slot, operation_id};

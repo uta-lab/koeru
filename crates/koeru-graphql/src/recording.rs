@@ -10,10 +10,9 @@ use koeru_model::guide::{AUTO_ADVANCE_MS, DEFAULT_LEAD_IN_MS, GuideTempo as Temp
 use koeru_model::id::SubbankId as CellId;
 use koeru_model::order::Mode;
 use koeru_model::pace::{Reading, reading};
-use koeru_model::target::{self, Target};
 use koeru_runtime::recording::{
-    self as stored, MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, RowTarget,
-    SpaceEstimate as Estimate, duration_ms,
+    self as stored, MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, SpaceEstimate as Estimate,
+    duration_ms,
 };
 use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError};
 
@@ -23,10 +22,10 @@ use crate::intent::invalid;
 use crate::problem::{Details, InvalidRequest, ProjectLeaseExpired, ReferenceNotFound, Unexpected};
 use crate::scalars::{
     ByteCount, CaptureId, DateTime, DeviceId, ProjectLease, RowId, SampleCount, SubbankId, TakeId,
-    TargetId,
 };
 use crate::shared::{Base64Bytes, EnvelopeStep, Tone, WindowInput, int, whole_seconds};
 use crate::subbank::{Subbank, all, subbank_id};
+use crate::target::RecordingTarget;
 
 pub(crate) use intents::RecordingMutation;
 
@@ -324,7 +323,10 @@ impl RecordingRow {
         let targets = self
             .read(|r| self.session.row_targets(r))?
             .map_err(|e| unreadable(&e))?;
-        Ok(targets.into_iter().map(RecordingTarget::of).collect())
+        Ok(targets
+            .iter()
+            .map(|t| RecordingTarget::of(t.key, &t.alias))
+            .collect())
     }
 
     async fn takes(&self, window: WindowInput) -> Result<TakePage> {
@@ -344,80 +346,6 @@ impl RecordingRow {
     async fn adopted_take(&self) -> Result<Option<TakeId>> {
         self.read(|r| r.adopted.map(|id| TakeId(id.to_string())))
     }
-}
-
-#[derive(SimpleObject, Debug)]
-struct RecordingTarget {
-    id: TargetId,
-    tone: Tone,
-    shape: TargetShape,
-    rendered_alias: String,
-}
-
-impl RecordingTarget {
-    fn of(t: RowTarget) -> Self {
-        Self {
-            id: TargetId(t.key.to_string()),
-            tone: Tone::of(t.key.tone),
-            shape: TargetShape::of(t.key.target),
-            rendered_alias: t.alias,
-        }
-    }
-}
-
-#[derive(Union, Debug)]
-enum TargetShape {
-    Cv(CvTarget),
-    Transition(TransitionTarget),
-    Ending(EndingTarget),
-}
-
-impl TargetShape {
-    fn of(t: Target) -> Self {
-        match t {
-            Target::Cv { kana, context } => {
-                let (position, preceding_vowel) = match context {
-                    target::Context::Isolated => (CvPosition::Isolated, None),
-                    target::Context::Head => (CvPosition::PhraseHead, None),
-                    target::Context::After(vowel) => (CvPosition::AfterVowel, Some(vowel)),
-                };
-                Self::Cv(CvTarget {
-                    kana,
-                    position,
-                    preceding_vowel,
-                })
-            }
-            Target::Vc { vowel, consonant } => {
-                Self::Transition(TransitionTarget { vowel, consonant })
-            }
-            Target::Ending { vowel } => Self::Ending(EndingTarget { vowel }),
-        }
-    }
-}
-
-#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
-enum CvPosition {
-    Isolated,
-    PhraseHead,
-    AfterVowel,
-}
-
-#[derive(SimpleObject, Debug)]
-struct CvTarget {
-    kana: &'static str,
-    position: CvPosition,
-    preceding_vowel: Option<&'static str>,
-}
-
-#[derive(SimpleObject, Debug)]
-struct TransitionTarget {
-    vowel: &'static str,
-    consonant: &'static str,
-}
-
-#[derive(SimpleObject, Debug)]
-struct EndingTarget {
-    vowel: &'static str,
 }
 
 #[derive(SimpleObject, Debug)]

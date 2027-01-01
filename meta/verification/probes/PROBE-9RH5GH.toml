@@ -5,6 +5,8 @@ targets = [
   'REQ-3QBQDJ',
   'REQ-5FHFXS',
   'REQ-HY9FJS',
+  'REQ-350GRR',
+  'REQ-J4D5M9',
   'HYP-PHPA43',
   'HYP-MN0EP7',
   'HYP-KCAA5W',
@@ -14,6 +16,8 @@ targets = [
 limitations = '''
 `REQ-3QBQDJ` と `REQ-5FHFXS` のうち、既定がオフで、2つの同意を別々に選べることだけ。
 送る経路と、送る内容の提示は見ない。 `REQ-HY9FJS` のうち、バンクの外の曲も一覧に出ることだけ。
+`REQ-350GRR` のうち、選んだ画像を保存し、使えない画像を断り、外せることだけ。 配布物の中の形は見ない。
+`REQ-J4D5M9` のうち、配布物を写し、直し、消せることだけ。 書き出しは `PROBE-DW3EP6` が見る。
 '''
 method = 'executed-test'
 
@@ -21,4 +25,4 @@ runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 33
+min_cases = 71

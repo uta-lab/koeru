@@ -10,11 +10,12 @@ use async_graphql::{Context, InputObject, Object, Result, SimpleObject, Union};
 use koeru_failure::{Class, Outcome};
 use koeru_model::guide::GuideTempo as Tempo;
 use koeru_model::order::Mode;
+use koeru_runtime::ProjectReadSession;
+use koeru_runtime::audio::InputLeaseEnded as Ended;
 use koeru_runtime::host::{Based, HostFailure};
 use koeru_runtime::recording::{
     self as stored, AdoptRequest, FinishAnswer, StartRequest, choose_order, rename_take,
 };
-use koeru_runtime::{InputLeaseEnded as Ended, ProjectReadSession};
 
 use super::{Capture, GuideTempo, RecordingOrder, RecordingOrderMode, RecordingRow, Take, take_id};
 use crate::Services;
@@ -91,7 +92,8 @@ fn start(
     input: &StartTakeInput,
 ) -> std::result::Result<stored::CaptureIntent, HostFailure> {
     let (_, lease) = services.project(&input.lease.0)?;
-    let ended = |e: Ended| HostFailure::of(e, Outcome::NotCommitted);
+    // 形の読めない貸与も、もう生きていない貸与と同じに扱う。
+    let ended = |_| HostFailure::of(Ended, Outcome::NotCommitted);
     let request = StartRequest {
         input: input.input.0.parse().map_err(ended)?,
         row: input.row.as_ref().map(|r| r.0.clone()),

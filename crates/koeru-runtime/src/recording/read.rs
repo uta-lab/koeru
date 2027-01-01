@@ -12,12 +12,11 @@ use koeru_formats::wav::MASTER_RATE_HZ;
 use koeru_model::id::{SubbankId, TakeId};
 use koeru_model::target::{self, TargetKey};
 
-use super::{
-    Order, Remaining, Result, Setup, SubbankSummary, once, order, preset_of, remaining, rules_of,
-    subbanks,
-};
+use super::{Order, Remaining, Result, Setup, SubbankSummary, once, order, remaining, subbanks};
 use crate::error::RuntimeError;
 use crate::session::ProjectReadSession;
+use crate::subbank::preset_of;
+use crate::voice::rules_of;
 
 /// 行を読むと録れる対象と、その綴り。
 #[derive(Debug, Clone, PartialEq, Eq)]

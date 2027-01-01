@@ -5,7 +5,7 @@
 use async_graphql::{Context, Enum, InputObject, Object, Result, SimpleObject, Union};
 use koeru_failure::Outcome;
 use koeru_model::consent;
-use koeru_runtime::host::{Answer, Applied, Scope};
+use koeru_runtime::host::{Answer, Applied, Scope, UNKNOWN_REVISION};
 use koeru_runtime::privacy::{self as store, Choice, ConsentReceipt, PrivacyError};
 
 use crate::Services;
@@ -15,9 +15,6 @@ use crate::problem::{
     Unexpected,
 };
 use crate::scalars::{DateTime, OperationId, Revision};
-
-/// 失敗したときに、同意の版が分からない（ファイルを読めなかった）。
-const UNKNOWN_REVISION: &str = "unknown";
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 enum ConsentState {

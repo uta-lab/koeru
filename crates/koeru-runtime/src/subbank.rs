@@ -17,14 +17,14 @@ use koeru_core::db::subbank::{NewSubbank, PresetChange, SubbankRevision};
 use koeru_core::db::{Ledger, LedgerError};
 use koeru_core::presamp::Rules;
 use koeru_core::preset::{MethodPreset, PresetError};
-use koeru_core::project::{ProjectDir, ProjectError};
+use koeru_core::project::{Manifest, Method, ProjectDir, ProjectError};
 use koeru_failure::{Class, Failure};
 use koeru_model::id::SubbankId;
 use koeru_model::subbank::{ToneRange, ToneRangeError, VoiceColor};
 
 use crate::host::{Applied, Based, HostFailure};
 use crate::lease::ProjectLease;
-use crate::recording::{SubbankSummary, preset_of, subbanks};
+use crate::recording::{SubbankSummary, subbanks};
 
 /// 入力のどこが通らなかったか（SDL の `InputViolation`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,6 +170,43 @@ pub const fn range_violation(e: ToneRangeError) -> Violation {
     Violation {
         field: "range",
         code,
+    }
+}
+
+/// manifest の方式プリセット（`REQ-QSVF0D`）。
+///
+/// 開いている音源に紐づけない。 ライブラリの一覧は、開いていない音源の manifest からも引く。
+///
+/// id を持たない古いプロジェクトは、`method` から引く。
+#[must_use]
+pub fn preset_of(manifest: &Manifest) -> MethodPreset {
+    let multi = matches!(manifest.method, Method::MultiPitchSequential);
+    manifest
+        .preset_id
+        .as_deref()
+        .and_then(koeru_core::preset::by_id)
+        .unwrap_or_else(|| {
+            koeru_core::preset::builtin()
+                .into_iter()
+                .find(|p| manifest_method(p, multi) == manifest.method)
+                .unwrap_or_else(|| {
+                    koeru_core::preset::by_id("single")
+                        .unwrap_or_else(|| unreachable!("同梱プリセットに single がある"))
+                })
+        })
+}
+
+/// manifest に書く方式（`REQ-QSVF0D`）。
+///
+/// 多音階かどうかで別の名前になる。 `project::Method` は方式と音階数を
+/// 1つの列挙で持っているので、ここで畳む。
+#[must_use]
+pub fn manifest_method(p: &MethodPreset, multi_pitch: bool) -> Method {
+    match (p.method, multi_pitch) {
+        (koeru_core::alias::Method::Single, _) => Method::Single,
+        (koeru_core::alias::Method::Cvvc, _) => Method::Cvvc,
+        (koeru_core::alias::Method::Sequential, false) => Method::Sequential,
+        (koeru_core::alias::Method::Sequential, true) => Method::MultiPitchSequential,
     }
 }
 

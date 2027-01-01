@@ -3,7 +3,7 @@
 //! 貸与を確かめ、控えを通し、受領証を組む。 答えを union の枝へ写すのは領域の側。
 
 use koeru_failure::{Class, Outcome};
-use koeru_runtime::host::{Answer, Applied, HostFailure, Scope};
+use koeru_runtime::host::{Answer, Applied, HostFailure, Scope, UNKNOWN_REVISION};
 use koeru_runtime::{ProjectLease, RuntimeError};
 
 use crate::Services;
@@ -12,9 +12,6 @@ use crate::problem::{
     ProjectLeaseExpired, ReusedOperation, RevisionConflict, StorageProblem, Unexpected,
 };
 use crate::scalars::{OperationId, Revision};
-
-/// 版が分からない（貸与が切れていて台帳を読めない）。
-const UNKNOWN_REVISION: &str = "unknown";
 
 /// 控えを通した意図の行き先。
 pub(crate) enum Settled<T> {
@@ -61,7 +58,7 @@ fn revision(services: &Services, lease: ProjectLease) -> Option<String> {
 }
 
 /// 貸与が切れた失敗か。 開いていないことも、生きている貸与が無いことに当たる。
-fn expired(e: &HostFailure) -> bool {
+pub(crate) fn expired(e: &HostFailure) -> bool {
     matches!(e.code, "runtime.lease_expired" | "app.no_project")
 }
 

@@ -1,13 +1,42 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "~/components/button";
-import { api, errorMessage } from "~/lib/ipc";
-import { presampNoticeQuery } from "~/lib/queries";
+import { useProjectLease } from "~/components/project-gate";
+import { graphql } from "~/gql";
+import { execute, graphqlQuery, newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectLease } from "~/lib/graphql/scalars";
+import { errorMessage } from "~/lib/ipc";
 
-type PresampNoticeProps = {
-  /** 開いている声。 開いたあとでなければ読めない。 */
-  voiceId: string;
-};
+const ProjectNotices = graphql(`
+  query ProjectNotices($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        notices {
+          kind
+          ... on RulesFileRestored {
+            keptAs
+          }
+        }
+      }
+    }
+  }
+`);
+
+const DismissProjectNotice = graphql(`
+  mutation DismissProjectNotice($lease: ProjectLease!, $operationId: OperationId!) {
+    dismissProjectNotice(
+      input: { lease: $lease, operationId: $operationId, kind: RULES_FILE_RESTORED }
+    ) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
 
 /**
  * 書き換えられていた綴りの表を戻したことの知らせ（`DEC-99N2X1`）。
@@ -21,15 +50,26 @@ type PresampNoticeProps = {
  *
  * 中断させない。 知らせが読めなくても、声の面は成り立つ。
  */
-export const PresampNotice = ({ voiceId }: PresampNoticeProps) => {
-  const queryClient = useQueryClient();
-  const { data: kept } = useQuery(presampNoticeQuery(voiceId));
-  const dismiss = useMutation({
-    mutationFn: () => api.dismissPresampNotice(),
-    onSuccess: () => void queryClient.invalidateQueries(presampNoticeQuery(voiceId)),
-  });
+export const PresampNotice = () => {
+  const lease = useProjectLease();
+  return lease === null ? null : <Notice lease={lease} />;
+};
 
-  if (kept === undefined || kept === null) return null;
+const Notice = ({ lease }: { lease: ProjectLease }) => {
+  const queryClient = useQueryClient();
+  const read = graphqlQuery(ProjectNotices, { lease });
+  const { data } = useQuery(read);
+  const dismiss = useMutation({
+    mutationFn: async (operationId: OperationId) => {
+      const { dismissProjectNotice } = await execute(DismissProjectNotice, { lease, operationId });
+      const { outcome } = dismissProjectNotice;
+      if (outcome.__typename !== "ProjectNoticeDismissed") throw new Error(outcome.message);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: read.queryKey }),
+  });
+  const kept = data?.project.__typename === "Project" ? data.project.notices[0]?.keptAs : undefined;
+
+  if (kept === undefined) return null;
 
   return (
     <div
@@ -48,7 +88,7 @@ export const PresampNotice = ({ voiceId }: PresampNoticeProps) => {
         variant="secondary"
         size="sm"
         className="self-start"
-        onClick={() => dismiss.mutate()}
+        onClick={() => dismiss.mutate(newOperationId())}
         disabled={dismiss.isPending}
       >
         分かった

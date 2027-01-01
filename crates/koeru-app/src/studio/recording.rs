@@ -60,7 +60,8 @@ impl Studio {
         // 先に止める。 単一の出力枠を取り合う（`DEC-7E2BE7`）ので、
         // 曲の試唱が鳴っていればここで止まる。
         self.output.stop();
-        self.output.set_clip(mac::play(pcm, rate)?);
+        let ms = crate::playback_lease::clip_ms(pcm.len(), rate);
+        self.output.set_clip(mac::play(pcm, rate)?, ms);
         Ok(())
     }
 
@@ -162,7 +163,8 @@ impl Studio {
         let spec = koeru_core::guide::GuideSpec::tone_reference();
         let pcm = koeru_core::guide::render(&spec, midi, MASTER_RATE_HZ);
         self.output.stop();
-        self.output.set_clip(mac::play(pcm, MASTER_RATE_HZ)?);
+        let ms = crate::playback_lease::clip_ms(pcm.len(), MASTER_RATE_HZ);
+        self.output.set_clip(mac::play(pcm, MASTER_RATE_HZ)?, ms);
         Ok(())
     }
 

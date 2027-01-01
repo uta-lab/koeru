@@ -479,10 +479,10 @@ fn 読みは自動の移行を済ませた順を返すが_台帳に書かない(
     assert_eq!(read.mode, Mode::CoverageEfficiency);
     assert_eq!(stored(), before, "読みは書かないこと");
 
-    let preset = recording::preset_of(&rt.dir().read_manifest().expect("読める"));
+    let preset = koeru_runtime::subbank::preset_of(&rt.dir().read_manifest().expect("読める"));
     let settled = {
         let mut w = rt.writer(rt.lease()).expect("書ける");
-        let rules = recording::rules_of(&mut *w, preset.set).expect("読める");
+        let rules = koeru_runtime::voice::rules_of(&mut *w, preset.set).expect("読める");
         recording::settle_order(&mut w, &Setup { preset, rules }).expect("並べられる")
     };
     assert_eq!(*read, settled, "読みと書き手の側で同じ順になること");

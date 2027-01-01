@@ -3,8 +3,12 @@ import { useId, useState } from "react";
 
 import { Button } from "~/components/button";
 import { Field } from "~/components/field";
-import { api, errorMessage } from "~/lib/ipc";
+import type { RenameProjectMutationVariables } from "~/gql/graphql";
+import { newOperationId } from "~/lib/graphql/client";
+import type { ProjectId } from "~/lib/graphql/scalars";
+import { errorMessage } from "~/lib/ipc";
 import { methodLabel } from "~/lib/labels";
+import { renameProject } from "~/lib/library";
 import { ledgerKey } from "~/lib/queries";
 
 type VoiceSettingsProps = {
@@ -38,22 +42,26 @@ export const VoiceSettings = ({ id, name, method, rows, onRenamed }: VoiceSettin
   const [draft, setDraft] = useState(name);
 
   const rename = useMutation({
-    mutationFn: (next: string) => api.renameProject(id, next),
-    onSuccess: (_, next) => {
-      onRenamed(next);
-      /*
-        台帳の鍵ごと無効化する。 一覧だけ無効化していたので、
-        `voice_state` が持つ表示名は溜まったまま残っていた——
-        **音源を開き直すと、画面の名前だけ古いほうへ戻る**
-        （`VoiceBody` は初期値としてそれを読む）。名前は manifest にあり、
-        `voice_state` も一覧も同じところから読む。
-      */
-      void queryClient.invalidateQueries({ queryKey: ledgerKey });
-    },
+    mutationFn: (variables: RenameProjectMutationVariables) => renameProject(variables),
+    onSuccess: (_, { displayName }) => onRenamed(displayName),
+    /*
+      台帳の鍵ごと無効化する。 一覧だけ無効化していたので、
+      `voice_state` が持つ表示名は溜まったまま残っていた——
+      **音源を開き直すと、画面の名前だけ古いほうへ戻る**
+      （`VoiceBody` は初期値としてそれを読む）。名前は manifest にあり、
+      `voice_state` も一覧も同じところから読む。
+    */
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
   const trimmed = draft.trim();
   const changed = trimmed !== "" && trimmed !== name;
+  const submit = () =>
+    rename.mutate({
+      operationId: newOperationId(),
+      project: id as ProjectId,
+      displayName: trimmed,
+    });
 
   return (
     <>
@@ -66,13 +74,13 @@ export const VoiceSettings = ({ id, name, method, rows, onRenamed }: VoiceSettin
         onKeyDown={(e) => {
           // 変換確定の Enter で送信しない。 IME の変換中も `keydown` は
           // `Enter` で飛ぶので、見ないと変換途中の名前で保存してしまう。
-          if (e.key === "Enter" && !e.nativeEvent.isComposing && changed) rename.mutate(trimmed);
+          if (e.key === "Enter" && !e.nativeEvent.isComposing && changed) submit();
         }}
       />
       <Button
         variant="secondary"
         size="sm"
-        onClick={() => rename.mutate(trimmed)}
+        onClick={submit}
         disabled={!changed || rename.isPending}
       >
         {rename.isPending ? "変えています" : "名前を変える"}

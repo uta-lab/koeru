@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use koeru_app_lib::graphql;
 use koeru_graphql::Operations;
+use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody};
@@ -17,9 +18,18 @@ use tauri::test::{
 use tauri::webview::InvokeRequest;
 use tauri::{App, WebviewWindow, WebviewWindowBuilder};
 
-/// `operations` は hash と文書の組。 同意は `dir` に置く。
+/// `operations` は hash と文書の組。 同意は `dir` に置き、ライブラリは `dir/library`。
 pub(crate) fn app(
     dir: &Path,
+    operations: &Value,
+) -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
+    app_with_library(dir, &dir.join("library"), operations)
+}
+
+/// ライブラリの場所を指して組み立てる。 `Studio` を別に持つ試験が、同じ場所を指す。
+pub(crate) fn app_with_library(
+    dir: &Path,
+    library: &Path,
     operations: &Value,
 ) -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
     let app = mock_builder()
@@ -29,6 +39,7 @@ pub(crate) fn app(
     graphql::manage(
         app.handle(),
         Arc::new(PrivacyStore::at(dir.join("privacy.json"))),
+        Arc::new(LibraryStore::at(library)),
         Operations::from_persisted(&operations.to_string()).expect("一覧を読めること"),
     );
     let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
