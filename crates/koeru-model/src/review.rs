@@ -283,6 +283,10 @@ pub enum ReviewError {
     /// 固定されていない値の固定を解こうとした（`OBL-1KF4J4`）。
     #[error("固定されていない")]
     NotPinned,
+
+    /// 固定した値を、外で直した値で置き換えようとした（`DEC-HG48ZN`）。
+    #[error("固定した値がある")]
+    Pinned,
 }
 
 impl koeru_failure::Failure for ReviewError {
@@ -295,7 +299,8 @@ impl koeru_failure::Failure for ReviewError {
             | Self::NotIndividualMode
             | Self::BudgetNotExceeded
             | Self::ReviewPending
-            | Self::NotPinned => koeru_failure::Class::Rejected,
+            | Self::NotPinned
+            | Self::Pinned => koeru_failure::Class::Rejected,
         }
     }
 
@@ -308,6 +313,7 @@ impl koeru_failure::Failure for ReviewError {
             Self::BudgetNotExceeded => "review.budget_not_exceeded",
             Self::ReviewPending => "review.review_pending",
             Self::NotPinned => "review.not_pinned",
+            Self::Pinned => "review.pinned",
         }
     }
 }
@@ -525,11 +531,17 @@ impl ReviewQueue {
 
     /// 外部ツールで変わった値を、固定として取り込む（`OBL-53EWQ2`, `REQ-SPXC84`）。
     ///
+    /// すでに固定した値は残す（`DEC-HG48ZN`）。 外の値を使うには、先に
+    /// [`Self::revert_to_auto`] で固定を解く。
+    ///
     /// # Errors
     ///
-    /// エントリが無い、書き出し済み。
+    /// エントリが無い、書き出し済み、もう固定されている（[`ReviewError::Pinned`]）。
     pub fn import_external_edit(&mut self, id: &str, slot: Slot, value: f64) -> Result<()> {
         let e = self.editable(id)?;
+        if e.is_pinned(slot) {
+            return Err(ReviewError::Pinned);
+        }
         slot.set(&mut e.oto, value);
         e.pinned[Entry::index(slot)] = true;
         Ok(())
@@ -825,6 +837,29 @@ mod tests {
 
         q.re_estimate("e000", oto(9.0), Confidence::full()).unwrap();
         assert_eq!(q.get("e000").unwrap().oto.cutoff_ms, -700.0);
+    }
+
+    /// 固定した値は、外で直した値に勝つ（`DEC-HG48ZN`）。 固定は値ごとなので、隣の値は取り込む。
+    #[test]
+    fn 固定した値は_外部の編集で変わらない() {
+        let mut q = queue(1);
+        q.estimate_confident("e000", Confidence::full()).unwrap();
+        q.human_edit("e000", Slot::Offset, 42.0).unwrap();
+
+        assert_eq!(
+            q.import_external_edit("e000", Slot::Offset, 7.0),
+            Err(ReviewError::Pinned)
+        );
+        assert_eq!(q.get("e000").unwrap().oto.offset_ms, 42.0);
+        q.import_external_edit("e000", Slot::Cutoff, -700.0)
+            .unwrap();
+
+        // 固定を解けば、外の値も入る。
+        q.revert_to_auto("e000", Slot::Offset).unwrap();
+        q.import_external_edit("e000", Slot::Offset, 7.0).unwrap();
+        let e = q.get("e000").unwrap();
+        assert_eq!((e.oto.offset_ms, e.oto.cutoff_ms), (7.0, -700.0));
+        assert!(e.is_pinned(Slot::Offset));
     }
 
     /// 録り直しても固定した値は残る（`OBL-Y26XVS`, `OBL-8XMT2S`）。
