@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-V4DV5E'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+想定する端末で、録音1件を確定してから、試唱に要る前処理が終わるまでは 5 秒以内に収まる。
+'''
+scope = '''
+`REQ-2BNB31` が挙げる、WAV の保存から該当フレーズのプリレンダまで。 録音を続けながら裏で走るとき。
+守る約束ではなく、測って見る値として置いている。
+
+外れると、録る速さに前処理が追いつかず、列が伸び続ける。 試唱を押したときの待ちも伸びる。
+
+[Unknown] 実測は無い。 確かめるには、続けて録りながら、1件ごとの完了までの時間と、列の長さを記録する。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []
