@@ -15,5 +15,6 @@ scope = '合成済みフレーズの作り直しは含めない。 それは次�
 workloads = ['workload:continuous-8mora-3pitch']
 established_by = ['DEC-5G2CEN']
 notes = [
+  '[Unknown] 10 分という値の理由は記録に無い。 `DEC-E6HE5K` は、この 10 分を枠として、WAV の読み込みに使う時間を割り出している',
   'MFA の2パスでの実測は無い',
 ]

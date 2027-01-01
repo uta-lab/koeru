@@ -1,6 +1,6 @@
 //! `check-meta` の一部: 前の版と比べて、意味が黙って書き換わっていないか。
 //!
-//! 落とすのは3つ。
+//! 落とすのは4つ。
 //!
 //! - 採用済みの判断の `selected` が、同じ ID のまま書き換わった（`DEC-FDA2XB`）。 意味を変えるなら
 //!   新しい判断を作って `supersedes` で繋ぐ。 意味を変えない修正なら、同じ変更の中で
@@ -9,8 +9,9 @@
 //!   付け直しの PR だけは、改名の一覧（`knowledge::Renames`）に載せたものを許す
 //! - ID を付け直す前の版で、記録が消えた（`DEC-2Y18YQ`。 [`super::transition`]）。 付け直したあとは、
 //!   引用も直すなら消してよく、消えた ID は知らせるだけにする
+//! - 試験の登録の契約が、理由を書かずに弱くなった（[`crate::probe::check_reductions`]）
 //!
-//! 切り替えの PR だけは、上の3つの代わりに、記録が1件も消えず中身も同じことを見る
+//! 切り替えの PR だけは、初めの3つの代わりに、記録が1件も消えず中身も同じことを見る
 //! （[`super::transition`]）。
 //!
 //! 古い側は [`crate::repo::resolve_baseline`] が決める基準、新しい側は作業ツリー。 基準が取れない
@@ -27,6 +28,7 @@ use super::transition::{Version, check_transition};
 use crate::diagnostic::{Location, Report};
 use crate::knowledge::design::{Design, DesignIssue};
 use crate::knowledge::{Id, Renames, fsl_sites_view};
+use crate::probe::check_reductions;
 use crate::repo::{Baseline, RENAMES_PATH, RepoView, resolve_baseline};
 
 /// 引数から `--base <rev>` / `--base=<rev>` を取り出す。
@@ -121,6 +123,7 @@ fn compare(root: &Path, base: &str, rep: &mut Report) {
         }
     };
     let (before, after) = (Version::load(&old_view), Version::load(&new_view));
+    check_reductions(root, before.entries(), after.entries(), rep);
     let design =
         |v: &Version<'_>, view| Design::from_entries(root, v.entries(), &fsl_sites_view(view));
     let old = design(&before, &old_view);
