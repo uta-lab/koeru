@@ -73,6 +73,17 @@ pub const EXCLUSIONS: &[Exclusion] = &[
                 && c.state()["receipt"]["kind"] == "some"
         },
     },
+    Exclusion {
+        id: "UNGUARDED_RECOVER_WHILE_RECORDING",
+        cause: DRIFT,
+        reason: "録っている間に孤児を採る・捨てるのを、台帳は断らない。 \
+                 Studio には孤児を採る口も捨てる口もまだ無い",
+        covers: |c| {
+            matches!(c.target.action.as_str(), "adopt_orphan" | "dismiss_orphan")
+                && recording(c)
+                && count(c, "orphans") > 0
+        },
+    },
 ];
 
 pub const PROCEDURES: &[Procedure] = &[
@@ -93,19 +104,23 @@ pub const PROCEDURES: &[Procedure] = &[
     },
     // 予定を書いてから書きかけを開くまでの間。 `Studio` は続けて行うので、この間に手は届かない。
     Procedure {
-        id: "RECOVER_AFTER_DECLARE",
+        id: "READOPT_AFTER_DECLARE",
         cause: Cause::OutsideLayer,
         reason: "台帳は、書きかけを開いたかを見ない。 予定を書いたところから録っていると数え、\
-                 孤児を採る・捨てる、採用の切り替え、書き出しを断る",
+                 採用の切り替えと書き出しを断る",
         connect: |work| Box::new(ProjectStorage::new(work)),
         setup: &[
             ("declare_capture", &[("i", 0)]),
             ("start_take", &[("i", 0)]),
             ("finalize_file", &[]),
-            ("crash_leaving_orphan", &[]),
+            ("commit_take", &[]),
+            ("declare_capture", &[("i", 0)]),
+            ("start_take", &[("i", 0)]),
+            ("finalize_file", &[]),
+            ("commit_take", &[]),
             ("declare_capture", &[("i", 1)]),
         ],
-        last: ("adopt_orphan", &[("i", 0)]),
+        last: ("readopt_earlier_take", &[("i", 0)]),
         accepted_by: Side::Spec,
     },
     Procedure {

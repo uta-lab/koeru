@@ -9,6 +9,9 @@
 use fsl_testgen_rust::drive::{Case, Cause, Exclusion};
 use serde_json::Value;
 
+/// 仕様と実装のずれを直す Issue。
+const DRIFT: Cause = Cause::Drift { issue: 618 };
+
 /// `fslc drive` の計画のうち、仕様は拒むが、つないだ層は受理する場面。
 pub const EXCLUSIONS: &[Exclusion] = &[
     Exclusion {
@@ -50,6 +53,20 @@ pub const EXCLUSIONS: &[Exclusion] = &[
         reason: "別の枠を録っている間に枠を消さないのは Studio::remove_subbank が見る。 \
                  台帳が断るのは、消す枠そのものを録っているときだけ",
         covers: |c| removable(c) && !idle(c) && !records_target(c),
+    },
+    Exclusion {
+        id: "UNGUARDED_RECOVER_WHILE_RECORDING",
+        cause: DRIFT,
+        reason: "録っている間に復旧候補を採る・捨てるのを、台帳は断らない。 project-storage は、\
+                 予定を書いてから書きかけを開くまでの間は受け入れるので、台帳だけでは両方に合わない。 \
+                 Studio には復旧候補を採る口も捨てる口もまだ無い",
+        covers: |c| {
+            matches!(
+                c.target.action.as_str(),
+                "recover_take" | "discard_recoverable"
+            ) && !idle(c)
+                && count(c, "recoverable") > 0
+        },
     },
 ];
 

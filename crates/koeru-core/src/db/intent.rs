@@ -500,8 +500,7 @@ impl Ledger {
     /// # Errors
     ///
     /// 予定が無い（[`LedgerError::UnknownCapture`]）、書きかけしか持たない
-    /// （[`LedgerError::CaptureNotFinalized`]）、別の1回を録っている途中に復旧候補を採ろうと
-    /// した（[`LedgerError::Recording`]）。
+    /// （[`LedgerError::CaptureNotFinalized`]）。
     #[tracing::instrument(skip(self, r), fields(frames = r.frames))]
     pub fn commit_capture(&mut self, r: &CommitRequest<'_>) -> Result<Commit> {
         self.conn
@@ -512,10 +511,6 @@ impl Ledger {
                 };
                 if intent.state == IntentState::Partial {
                     return Err(Tx::Ledger(LedgerError::CaptureNotFinalized));
-                }
-                // 復旧候補を採るのは、録り終えてから（FSL の `recover_take`）。
-                if intent.state != IntentState::Open && is_recording(c)? {
-                    return Err(Tx::Ledger(LedgerError::Recording));
                 }
                 let take_id = insert_take_row(
                     c,
@@ -574,37 +569,24 @@ impl Ledger {
     /// # Errors
     ///
     /// 予定が無い（[`LedgerError::UnknownCapture`]）、もう閉じている
-    /// （[`LedgerError::CaptureNotOpen`]）、別の1回を録っている途中に残ったものを捨てようと
-    /// した（[`LedgerError::Recording`]）。
+    /// （[`LedgerError::CaptureNotOpen`]）。
     pub fn discard_capture(&mut self, capture: &CaptureId, at: &str) -> Result<()> {
-        let recording = self.recording_capture()?;
-        if recording.is_some_and(|open| open != *capture) {
-            return Err(LedgerError::Recording);
-        }
         self.close_open(capture, &OPEN_STATES, IntentState::Discarded, Some(at))
     }
 
-    /// いま録音に使っている予定。
-    fn recording_capture(&mut self) -> Result<Option<CaptureId>> {
-        capture_intents::table
-            .filter(capture_intents::state.eq(IntentState::Open.as_str()))
-            .select(capture_intents::capture_id)
-            .first::<String>(&mut self.conn)
-            .optional()
-            .map(|id| id.map(CaptureId::stored))
-            .map_err(db("recording_capture"))
-    }
-
     /// 録っている途中なら断る。
+    ///
+    /// 復旧候補を採る・捨てる口は、これを先に呼ぶ。 予定を閉じる手（[`Self::commit_capture`]、
+    /// [`Self::discard_capture`]）は、別の1回を録っているかを見ない。
     ///
     /// # Errors
     ///
     /// 録っている途中（[`LedgerError::Recording`]）、台帳を読めない。
     pub fn require_idle(&mut self) -> Result<()> {
-        match self.recording_capture()? {
-            Some(_) => Err(LedgerError::Recording),
-            None => Ok(()),
+        if is_recording(&mut self.conn).map_err(db("require_idle"))? {
+            return Err(LedgerError::Recording);
         }
+        Ok(())
     }
 
     /// 落ちたときに録音に使っていた予定へ印を付ける（`crate::capture`）。
@@ -783,7 +765,7 @@ mod tests {
     }
 
     #[test]
-    fn 録っている途中は_採用を戻さず_復旧候補を採りも捨てもしない() {
+    fn 録っている途中は_採用を戻さない() {
         let (mut l, rows, sid) = ledger();
         let mut take = |path: &str| {
             let capture = declare(&mut l, &rows[0], sid, path);
@@ -794,37 +776,18 @@ mod tests {
         };
         let earlier = take("audio/a_1.wav");
         take("audio/a_2.wav");
-        let orphan = declare(&mut l, &rows[1], sid, "audio/b_1.wav");
-        l.mark_leftover(&orphan, Leftover::Orphaned, "t")
-            .expect("印を付けられる");
 
         let now = declare(&mut l, &rows[0], sid, "audio/a_3.wav");
-        let recover = |l: &mut Ledger| {
-            l.commit_capture(&CommitRequest {
-                operation: &OperationId::generate(),
-                capture: &orphan,
-                frames: 44_100,
-                recorded_at: "t",
-                valid: true,
-            })
-        };
         assert!(matches!(
             l.adopt_take(&rows[0], earlier),
             Err(LedgerError::Recording)
         ));
-        assert!(matches!(recover(&mut l), Err(LedgerError::Recording)));
-        assert!(matches!(
-            l.discard_capture(&orphan, "t"),
-            Err(LedgerError::Recording)
-        ));
         assert!(matches!(l.require_idle(), Err(LedgerError::Recording)));
-        assert_eq!(l.open_intents().expect("読める").len(), 2);
 
-        // 録っている1回そのものは捨てられる。 捨てれば、どれも通る。
+        // 録っている1回を捨てれば、どちらも通る。
         l.discard_capture(&now, "t").expect("捨てられる");
         l.require_idle().expect("録っていない");
         l.adopt_take(&rows[0], earlier).expect("戻せる");
-        assert!(matches!(recover(&mut l), Ok(Commit::Committed(_))));
     }
 
     #[test]
@@ -1013,9 +976,8 @@ mod tests {
         let capture = declare(&mut l, &rows[0], sid, "audio/a_1.wav");
         l.mark_leftover(&capture, Leftover::Orphaned, "2026-09-26T00:00:03Z")
             .expect("印を付けられる");
-        // 印を付けたら、次の録音の予定を書ける（`active = none`）。 採るのは、それを終えてから。
-        let next = declare(&mut l, &rows[1], sid, "audio/b_1.wav");
-        commit(&mut l, &OperationId::generate(), &next);
+        // 印を付けたら、次の録音の予定を書ける（`active = none`）。
+        declare(&mut l, &rows[1], sid, "audio/b_1.wav");
 
         let got = commit(&mut l, &OperationId::generate(), &capture);
         assert!(matches!(got, Commit::Committed(_)), "{got:?}");
