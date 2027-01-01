@@ -1,18 +1,20 @@
 //! 原音設定の確認と編集。確認キュー、5値の固定と推定し直し、検証、`oto.ini`。
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use koeru_align::review::{EntryState, ReviewError, ReviewMode, ReviewQueue, Slot};
-use koeru_align::{ini, ledger, reach, validate};
+use koeru_align::{ini, ledger, reach};
 use koeru_audio::wav::{self, MASTER_RATE_HZ};
 use koeru_core::db::koeru_oto;
 use koeru_core::oto::Oto;
 use koeru_core::project::Method;
 use koeru_core::text::TextEncoding;
-use koeru_failure::{Class, Failure};
+use koeru_failure::{Class, Failure, Outcome};
 use koeru_model::retake::{self, Anchor, Onsets, Pins};
+use koeru_runtime::distribution::export::SettingsFile;
+use koeru_runtime::host::{Applied, HostFailure};
 use koeru_runtime::jobs::{
     self, CoalesceKey, ComputeError, JobError, JobFailure, JobKind, JobSpec, OverflowPolicy,
     Priority, PublishError,
@@ -23,8 +25,13 @@ use super::{
     unknown_slot, unknown_take,
 };
 use crate::error::{AppError, Result};
+use crate::graphql_export::refused;
+use crate::graphql_host::failure;
 use crate::review::slot_of;
 use crate::take_analysis::{self, Populations, ReEstimateInput, Stop, consistency_reading};
+
+/// 書き出す原音設定のファイルの名前。
+const OTO_INI: &str = "oto.ini";
 
 impl Studio {
     /// 確認キューを台帳から組み直す。
@@ -596,65 +603,20 @@ impl Studio {
     /// プロジェクトを開いていない、台帳を読めない。
     #[tracing::instrument(skip(self))]
     pub fn validate_otos(&mut self) -> Result<(usize, Vec<String>)> {
-        let entries = self.writer()?.adopted_otos()?;
-        // 重複は WAV ごとに見る（`REQ-JM8TNV` (6)）。
-        //
-        // **全テイクのエイリアスを平らにして渡していた。** 別の WAV が同じ
-        // エイリアスを持つのは重複ではないのに、両方を修復不能として止めていた。
-        let mut dup: HashMap<i32, Vec<String>> = HashMap::new();
-        for take_id in entries.iter().map(|e| e.take_id).collect::<BTreeSet<_>>() {
-            let aliases: Vec<&str> = entries
-                .iter()
-                .filter(|e| e.take_id == take_id)
-                .map(|e| e.alias.as_str())
-                .collect();
-            dup.insert(
-                take_id,
-                validate::find_duplicate_aliases(&aliases)
-                    .into_iter()
-                    .map(str::to_owned)
-                    .collect(),
-            );
-        }
-
         let mut fixed = 0;
         let mut blocked = Vec::new();
         // キューの鍵は（音高, 綴り）（`crate::review::load`）。 止めるときは同じ鍵で引く。
         let tones = self.writer()?.row_tones()?;
         let mut blocked_keys = Vec::new();
-        for e in &entries {
-            // 長さは台帳が一緒に返す。1件ずつ引き直さない。
-            #[allow(
-                clippy::cast_precision_loss,
-                reason = "収録の長さは 2^53 フレームに届かない"
-            )]
-            let len_ms = e.frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
-            let duplicated = dup.get(&e.take_id).is_some_and(|v| v.contains(&e.alias));
-            let r = validate::repair(&e.oto, len_ms, duplicated);
-
-            // 固定した値は直さない（`REQ-SPXC84`, `INV-7GK2P2`）。
-            //
-            // **修復結果をそのまま書き戻していた。** 固定の印は残るので、
-            // 画面は機械が動かした値を「手で決めました」と出していた。
-            // 人が決めた値は人のもので、自動修復もそこには手を出せない。
-            let mut next = e.oto;
-            let mut touches_pinned = false;
-            for (i, slot) in Slot::ALL.into_iter().enumerate() {
-                if e.pinned[i] {
-                    // 直したい値と違うなら、固定があるせいで直せていない。
-                    touches_pinned |= (slot.get(&r.oto) - slot.get(&e.oto)).abs() > f64::EPSILON;
-                } else {
-                    slot.set(&mut next, slot.get(&r.oto));
-                }
-            }
-
-            if next != e.oto {
+        let checks = crate::review::check_otos(&mut *self.writer()?)?;
+        for c in &checks {
+            let e = &c.entry;
+            if c.repaired != e.oto {
                 fixed += 1;
-                self.writer()?.set_oto_value(e.take_id, &e.alias, &next)?;
+                self.writer()?
+                    .set_oto_value(e.take_id, &e.alias, &c.repaired)?;
             }
-            // 固定を避けたせいで違反が残るものも止める。 直せていないのに
-            // 通すと、`REQ-JM8TNV` が塞いだはずの形のまま書き出される。
-            if !r.may_export() || touches_pinned {
+            if c.unrepairable {
                 blocked.push(e.alias.clone());
                 let tone = tones.get(&e.row_id).copied().unwrap_or_default();
                 blocked_keys.push(crate::review::EntryKey::new(tone, e.alias.as_str()).handle());
@@ -693,34 +655,8 @@ impl Studio {
     #[tracing::instrument(skip(self))]
     pub(super) fn ensure_otos_ready(&mut self) -> Result<()> {
         self.validate_otos()?;
-        // 切り出しが1つも取れなかった行は、キューにも現れない（`INV-4Q5G7H`）。
-        //
-        // **発声が見つからなかったテイクも採用される。** そのテイクは
-        // `oto_values` に1行も書かないので、キューが空でも書き出しから
-        // 黙って落ちる。キューの関門はエントリしか見られないので、
-        // ここで別に見る。
-        let missing = self.writer()?.adopted_rows_without_oto()?;
-        if !missing.is_empty() {
-            return Err(AppError::new(
-                "review.missing_oto",
-                Class::Rejected,
-                format!("切り出しの取れていない行が {} 件ある", missing.len()),
-            ));
-        }
-        // エイリアスが WAV をまたいで重なると、キューが片方を落とす。
-        // 落ちたほうは確認もされず `oto.ini` にも出ない。
-        let conflicting = self.writer()?.adopted_conflicting_aliases()?;
-        if !conflicting.is_empty() {
-            return Err(AppError::new(
-                "review.conflicting_alias",
-                Class::Rejected,
-                format!("別の回と同じ名前の音が {} 件ある", conflicting.len()),
-            ));
-        }
-        if !self.opened()?.review.all_confirmed() {
-            return Err(review_error(ReviewError::ReviewPending));
-        }
-        Ok(())
+        let open = self.opened()?;
+        crate::review::require_reviewed(&mut *open.writer()?, &open.review)
     }
 
     /// `oto.ini` を書き出す（`REQ-6H4HS6`, `OBL-0XZ1G3`）。
@@ -740,6 +676,46 @@ impl Studio {
     /// 選んだ文字コードで書けない文字がある。
     #[tracing::instrument(skip(self, encoding))]
     pub fn export_otos(&mut self, encoding: TextEncoding) -> Result<PathBuf> {
+        Ok(self.write_otos(encoding)?.0)
+    }
+
+    /// `oto.ini` を書き出す（SDL の `exportSettingsFile`）。 在り処は渡さない（`REQ-KW0AR4`）。
+    ///
+    /// 途中で5値の直しと確認キューの読み直しが台帳を何度も取るので、書き手の鍵を通しで
+    /// 握れない（[`koeru_runtime::host::write`] を使えない）。 断ったときも、検証が5値を直して
+    /// いれば台帳は進んでいる。 そのときも確定したと答える。
+    pub(crate) fn host_export_settings_file(
+        &mut self,
+        encoding: TextEncoding,
+    ) -> std::result::Result<Applied<std::result::Result<SettingsFile, HostFailure>>, HostFailure>
+    {
+        let before = self.ledger_revision().map_err(failure)?.to_string();
+        let written = self.write_otos(encoding);
+        let revision = self.ledger_revision().map(|r| r.to_string());
+        let value = match written {
+            Ok((_, entry_count)) => Ok(SettingsFile {
+                file_name: OTO_INI.to_owned(),
+                entry_count,
+            }),
+            Err(e) if refused(e.class()) => Err(failure(e)),
+            Err(e) => return Err(failure(e).at(revision.ok())),
+        };
+        let revision = revision.map_err(|e| {
+            failure(e.with_outcome(if value.is_ok() {
+                Outcome::Committed
+            } else {
+                Outcome::Unknown
+            }))
+        })?;
+        Ok(Applied {
+            committed: value.is_ok() || revision != before,
+            value,
+            revision,
+        })
+    }
+
+    /// 返るのは、書いた先と、書いたエントリの数。
+    fn write_otos(&mut self, encoding: TextEncoding) -> Result<(PathBuf, usize)> {
         // 「もう出した」を先に言う。 共通の関門（[`Self::ensure_otos_ready`]）は
         // ここを見ない——配布パッケージの側は、`oto.ini` を一度出したことで
         // 止まってはいけない。順序を変えると、断る理由の言い方が入れ替わる。
@@ -797,7 +773,7 @@ impl Studio {
         // 作業ファイルにはしない（`REQ-KRMEA8`）。 正本は台帳で、これは派生物。
         // 読み戻して真とすることはない。外部フォルダへ一式を出す経路は
         // `koeru_core::handoff`（`PROFILE-M4`）。
-        let path = self.opened()?.dir().audio_dir().join("oto.ini");
+        let path = self.opened()?.dir().audio_dir().join(OTO_INI);
         std::fs::write(&path, bytes)?;
 
         // ここまで来て初めて確定させる。関門はもう一度キューが見る。
@@ -807,7 +783,7 @@ impl Studio {
         let open = self.opened_mut()?;
         crate::review::save_mode(&mut *open.writer()?, &next, over)?;
         open.review = next;
-        Ok(path)
+        Ok((path, entries.len()))
     }
 
     /// いまのモデルで作られたと確かめられない推定（`REQ-75FAYQ`）。

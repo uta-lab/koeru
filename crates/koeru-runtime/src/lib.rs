@@ -43,9 +43,12 @@
 //! 書き出しのファイル入出力（T08e-3）は [`exporting`]。 仮の名前に書いて読み戻し、最終名へ移す。
 //! 台帳に記録するまでは確定せず、途中で落ちたら書き出す前に戻る。
 //!
-//! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）と `distribution`（WAV 走査が要る。T08 / T09）の facet は
-//! まだここに無い。 `session` モジュールに理由を書いてある。
+//! 配布に出す値と配布物は [`distribution`]。 書き出せるかと書き出しの計画は WAV を読み、アライナの
+//! 規約も要るので、口（[`distribution::export::ExportHost`]）だけをここに置く。
+//!
+//! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）の facet はまだここに無い。
 
+pub mod distribution;
 pub mod error;
 pub mod exporting;
 pub mod host;

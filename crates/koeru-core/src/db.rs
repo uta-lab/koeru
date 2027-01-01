@@ -3951,6 +3951,21 @@ impl LedgerSnapshot {
             .conn
     }
 
+    /// 固定した版のまま、[`Ledger`] の読みを使う。 書き手と読み手が同じ規則を通すための口。
+    ///
+    /// 接続は `query_only` なので、書く口は失敗する。 内側でトランザクションを始める口も、
+    /// 開いている読み取りトランザクションと重なって失敗する。
+    pub fn with_ledger<T>(&mut self, read: impl FnOnce(&mut Ledger) -> T) -> T {
+        let Some(reader) = self.reader.take() else {
+            unreachable!("スナップショットは close するまで生きている")
+        };
+        // `read` が panic すると読み手は戻らず、接続ごと捨てる。
+        let mut ledger = Ledger { conn: reader.conn };
+        let out = read(&mut ledger);
+        self.reader = Some(LedgerReader { conn: ledger.conn });
+        out
+    }
+
     /// 全部の行と、それぞれのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。 [`Ledger::rows_with_takes`] と同じ版。
     pub fn rows_with_takes(&mut self) -> Result<Vec<RowTakes>> {
         rows_with_takes(self.conn())

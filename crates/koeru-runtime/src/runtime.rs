@@ -146,6 +146,8 @@ impl ProjectRuntime {
     pub fn writer(&self, lease: &ProjectLease) -> Result<WriterGuard<'_>, RuntimeError> {
         self.check_lease(lease)?;
         let guard = self.writer.lock().map_err(|_| RuntimeError::Poisoned)?;
+        // 鍵を待つあいだに閉じられていたら、閉じた貸与で書かない。
+        self.check_lease(lease)?;
         Ok(WriterGuard(guard))
     }
 

@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 use crate::commands::AppState;
 use crate::error::{AppError, Result};
+use crate::graphql_export::Exports;
 use crate::graphql_subbank::Subbanks;
 
 /// 画面が使う operation の一覧。 画面を組むときに graphql-codegen が作る
@@ -74,6 +75,7 @@ pub fn manage<R: Runtime>(app: &AppHandle<R>, privacy: Arc<PrivacyStore>, operat
             projects: Arc::new(OpenProject(app.clone())),
             lifecycle: Arc::new(Lifecycle(app.clone())),
             subbanks: Arc::new(Subbanks(app.clone())),
+            exports: Arc::new(Exports::new(app.clone())),
             receipts: Receipts::default(),
         },
         operations,

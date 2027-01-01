@@ -46,7 +46,18 @@ string_scalar!(
     SongId,
     MethodPresetId,
     SubbankId,
+    DistributionId,
+    ReleaseId,
+    ExportPlanId,
+    RowId,
+    TakeId,
+    TargetId,
 );
+
+/// バイト数。 JSON の数で運ぶ。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ByteCount(pub(crate) u64);
+scalar!(ByteCount, "ByteCount");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct DateTime(pub(crate) String);

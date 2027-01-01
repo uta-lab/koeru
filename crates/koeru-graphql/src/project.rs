@@ -10,6 +10,7 @@ use koeru_runtime::{ProjectReadSession, ProjectRuntime, RuntimeError};
 use uuid::Uuid;
 
 use crate::context::Reads;
+use crate::distribution::DistributionFacet;
 use crate::problem::{
     CapabilityUnavailable, Details, ProjectLeaseExpired, RecoveryRequired, ReferenceNotFound,
     ResourceBusy, StorageProblem, Unexpected,
@@ -74,6 +75,10 @@ impl Project {
 
     async fn repertoire(&self) -> RepertoireFacet {
         RepertoireFacet(Arc::clone(&self.session))
+    }
+
+    async fn distribution(&self) -> DistributionFacet {
+        DistributionFacet::of(Arc::clone(&self.session))
     }
 }
 

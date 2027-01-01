@@ -8,4 +8,4 @@ runner = 'cargo'
 package = 'koeru-graphql'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 7
+min_cases = 8
