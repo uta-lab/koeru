@@ -50,6 +50,12 @@ fn operations() -> Value {
               ... on PlaybackEnded { reason }
             }
           }",
+        "changes": "subscription Changes($lease: ProjectLease!) {
+            projectEvents(lease: $lease) { __typename ... on ProjectChanged { revision } }
+          }",
+        "queue": "subscription Queue($lease: ProjectLease!) {
+            jobQueue(lease: $lease) { __typename ... on JobQueueCounts { pending running } }
+          }",
     })
 }
 
@@ -58,7 +64,7 @@ pub(super) struct Desk {
     pub(super) app: App<MockRuntime>,
     pub(super) window: WebviewWindow<MockRuntime>,
     mic: Mic,
-    lease: String,
+    pub(super) lease: String,
     pub(super) input: InputLeaseId,
     row: String,
 }
@@ -130,13 +136,13 @@ impl Desk {
         take.as_str().expect("確定すること").to_owned()
     }
 
-    fn ledger<T>(&self, run: impl FnOnce(&mut Ledger) -> T) -> T {
+    pub(super) fn ledger<T>(&self, run: impl FnOnce(&mut Ledger) -> T) -> T {
         let state = self.app.state::<AppState>();
         let runtime = state.project_runtime().expect("開いていること");
         run(&mut runtime.writer(runtime.lease()).expect("書き手を取れること"))
     }
 
-    fn revision(&self) -> String {
+    pub(super) fn revision(&self) -> String {
         self.ledger(|l| l.revision().expect("読めること").to_string())
     }
 }

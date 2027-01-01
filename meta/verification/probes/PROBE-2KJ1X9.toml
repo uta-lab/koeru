@@ -13,4 +13,4 @@ package = 'koeru-app'
 target = 'analysis_jobs'
 platforms = ['macos']
 backends = ['native']
-min_cases = 8
+min_cases = 9

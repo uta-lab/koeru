@@ -21,7 +21,7 @@ use koeru_failure::{Class, Outcome};
 
 use super::error::{Cancelled, ComputeError, JobError};
 use super::ids::{Attempt, JobId, Receipt};
-use super::model::{BasedOn, JobKind, OverflowPolicy, Priority};
+use super::model::{BasedOn, JobKind, JobTarget, OverflowPolicy, Priority};
 use crate::lease::ProjectLease;
 
 /// 計算の closure が受け取る取消の合図。 **試行ごと**に別の値で、古い試行の
@@ -111,6 +111,7 @@ pub struct JobSpec<T> {
     pub(crate) overflow: OverflowPolicy,
     pub(crate) deadline: Option<Duration>,
     pub(crate) retry_of: Option<JobId>,
+    pub(crate) target: Option<JobTarget>,
     pub(crate) compute: Compute<T>,
 }
 
@@ -147,8 +148,16 @@ impl<T> JobSpec<T> {
             overflow: OverflowPolicy::Reject,
             deadline: None,
             retry_of: None,
+            target: None,
             compute: Box::new(compute),
         }
+    }
+
+    /// 何に向けた仕事か。 観測する側に見せるだけで、回し方は変わらない。
+    #[must_use]
+    pub fn target(mut self, target: JobTarget) -> Self {
+        self.target = Some(target);
+        self
     }
 
     /// 計算が実際に読む入力の印。 公開のときに今の値と突き合わせる。

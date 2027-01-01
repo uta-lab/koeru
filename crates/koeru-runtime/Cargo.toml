@@ -26,6 +26,8 @@ futures-util = { version = "0.3.34", default-features = false, features = ["allo
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+# 変わったことを観測の側へ知らせる `watch` だけ。 tokio-rs org、MIT。
+tokio = { version = "1.55.1", default-features = false, features = ["sync"] }
 tracing.workspace = true
 uuid.workspace = true
 

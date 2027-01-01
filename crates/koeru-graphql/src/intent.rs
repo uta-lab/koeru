@@ -57,6 +57,16 @@ fn revision(services: &Services, lease: ProjectLease) -> Option<String> {
     Some(runtime.read(&lease).ok()?.revision().to_string())
 }
 
+/// 見ているあいだに貸与が終わった答え。 見ているだけなので、何も書いていない。
+///
+/// # Errors
+///
+/// 断りの形を組めない。
+pub(crate) fn lease_expired(phase: &'static str) -> Result<ProjectLeaseExpired, Unexpected> {
+    let details = Details::expected(&RuntimeError::LeaseExpired, Outcome::NotCommitted, phase)?;
+    Ok(ProjectLeaseExpired::new(details))
+}
+
 /// 貸与が切れた失敗か。 開いていないことも、生きている貸与が無いことに当たる。
 pub(crate) fn expired(e: &HostFailure) -> bool {
     matches!(e.code, "runtime.lease_expired" | "app.no_project")
