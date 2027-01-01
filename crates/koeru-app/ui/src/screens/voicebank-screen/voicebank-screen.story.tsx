@@ -10,6 +10,7 @@ import { 配布の面 } from "~/lib/distribution.mock";
 import {
   ChooseImageColorDocument,
   type RecordingMethod,
+  RemoveSubbankDocument,
   ReviseSubbankDocument,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
@@ -346,6 +347,104 @@ export const 改名が途中で断られる: Story = {
     await expect(on(ReviseSubbankDocument).sent()).toMatchObject([
       { subbank: "sb-normal-a3", baseRevision: "1", voiceColor: "Soft" },
       { subbank: "sb-normal-g4", baseRevision: "2", voiceColor: "Soft" },
+    ]);
+  },
+};
+
+/** ⋮ から Normal A3 を消す。 ROWS ではテイクが 2 つある。 */
+const 消す = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const body = within(canvasElement.ownerDocument.body);
+  const bands = within(await canvas.findByRole("region", { name: /サブバンク/ }));
+  await userEvent.click(bands.getByRole("button", { name: "Normal CVVC の操作" }));
+  await userEvent.click(bands.getByRole("button", { name: "Normal A3 CVVC を消す" }));
+  const dialog = await body.findByRole("dialog", { name: "Normal A3 CVVC を消しますか？" });
+  await expect(dialog).toHaveTextContent("録ったテイク 2 個も一緒に消えます。");
+  await userEvent.click(within(dialog).getByRole("button", { name: "消す" }));
+  return bands;
+};
+
+const 消えた = { removeSubbank: { outcome: { __typename: "SubbankRemoved" as const } } };
+
+const 断り = (code: string, message: string) => ({
+  __typename: "RevisionConflict" as const,
+  code,
+  message,
+  actual: "2" as Revision,
+});
+
+const 版が古い = 断り("project.revision_conflict", "読んだあとに中身が変わった。読み直してほしい");
+
+export const 消すときは出したテイク数を送る: Story = {
+  beforeEach: () => {
+    台帳();
+    on(RemoveSubbankDocument).respond(() => 消えた);
+  },
+  play: async ({ canvasElement }) => {
+    await 消す(canvasElement);
+    await waitFor(() =>
+      expect(on(RemoveSubbankDocument).sent()).toMatchObject([
+        { subbank: "sb-normal-a3", baseRevision: "1", acknowledgedTakes: 2 },
+      ]),
+    );
+  },
+};
+
+/** テイクの確定を待つあいだに版が進んだ。 返ってきた版で送り直し、理由は出さない。 */
+export const 版が進んでいたら送り直して消す: Story = {
+  beforeEach: () => {
+    台帳();
+    let sent = 0;
+    on(RemoveSubbankDocument).respond(() => {
+      sent += 1;
+      return sent === 1 ? { removeSubbank: { outcome: 版が古い } } : 消えた;
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const bands = await 消す(canvasElement);
+    await waitFor(() => expect(on(RemoveSubbankDocument).sent()).toHaveLength(2));
+    const [first, second] = on(RemoveSubbankDocument).sent();
+    await expect(second).toMatchObject({ baseRevision: "2", acknowledgedTakes: 2 });
+    await expect(second?.operationId).not.toBe(first?.operationId);
+    await expect(bands.queryByRole("alert")).toBeNull();
+  },
+};
+
+/** 示した数と違うテイクは消さない。 送り直さず、理由を出す。 */
+export const テイク数が変わったら送り直さない: Story = {
+  beforeEach: () => {
+    台帳();
+    on(RemoveSubbankDocument).respond(() => ({
+      removeSubbank: {
+        outcome: 断り("subbank.takes_changed", "消えるテイクの数が変わった。読み直してほしい"),
+      },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const bands = await 消す(canvasElement);
+    await expect(await bands.findByRole("alert")).toHaveTextContent("消えるテイクの数が変わった。");
+    await expect(on(RemoveSubbankDocument).sent()).toHaveLength(1);
+  },
+};
+
+/** 送り直しは1回だけ。 2回目も断られたら理由を出す。 */
+export const 付け替えを送り直しても断られる: Story = {
+  beforeEach: () => {
+    台帳();
+    on(ReviseSubbankDocument).respond(() => ({
+      reviseSubbank: { receipt: { revision: "2" as Revision }, outcome: 版が古い },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const bands = within(await canvas.findByRole("region", { name: /サブバンク/ }));
+    const field = bands.getByDisplayValue("Normal");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Soft{Enter}");
+    await expect(await bands.findByRole("alert")).toHaveTextContent("読んだあとに中身が変わった。");
+    await expect(on(ReviseSubbankDocument).sent()).toMatchObject([
+      { subbank: "sb-normal-a3", baseRevision: "1" },
+      { subbank: "sb-normal-a3", baseRevision: "2" },
     ]);
   },
 };
