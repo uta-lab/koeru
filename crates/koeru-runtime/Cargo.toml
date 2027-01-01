@@ -20,6 +20,8 @@ koeru-failure = { path = "../koeru-failure" }
 koeru-formats = { path = "../koeru-formats" }
 koeru-model = { path = "../koeru-model" }
 koeru-package = { path = "../koeru-package" }
+# 観測の流れの型（`DEC-RM0QCP`）。 rust-lang org、MIT OR Apache-2.0。
+futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
 # アプリの設定（同意）をファイルへ書く。 `privacy` だけが使う。
 serde.workspace = true
 serde_json.workspace = true
