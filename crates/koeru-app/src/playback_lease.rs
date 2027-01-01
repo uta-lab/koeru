@@ -250,7 +250,7 @@ mod tests {
         let all = seen(lease.log().events(id));
         let (last, progress) = all.split_last().expect("終わりがある");
         assert_eq!(*last, PlaybackSeen::Ended(PlaybackEnd::Completed));
-        assert!(progress.len() >= 2, "{all:?}");
+        // 何件届くかは言わない。 混んだ機械では、待つあいだに鳴り終わる。
         let positions: Vec<f64> = progress
             .iter()
             .map(|p| match p {
@@ -273,10 +273,12 @@ mod tests {
         let id = lease.clip().expect("鳴らしている").id;
         let log = lease.log();
 
-        let mut watching = log.events(id);
-        let first = tauri::async_runtime::block_on(watching.next());
-        assert!(matches!(first, Some(PlaybackSeen::Progress { .. })));
-        drop(watching);
+        // 進みは繰り返し届く。 読み終えると購読は落ちる。
+        let progress = seen(log.events(id).take(2).boxed());
+        assert!(
+            matches!(progress[..], [PlaybackSeen::Progress { position_ms: a }, PlaybackSeen::Progress { position_ms: b }] if a < b),
+            "{progress:?}"
+        );
         assert!(lease.clip().is_some_and(|c| c.is_playing()));
 
         let waiting = std::thread::spawn(move || seen(log.events(id)));
