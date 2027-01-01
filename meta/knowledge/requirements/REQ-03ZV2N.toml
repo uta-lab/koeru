@@ -1,0 +1,18 @@
+schema = 'requirement'
+id = 'REQ-03ZV2N'
+title = 'モデルの読み込みから最初の推定までを 200 ms 以内にする'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-2B8XSG',
+]
+statement = 'アライナのモデルを読み始めてから、最初の推定ができるようになるまでを 200 ms 以内にする'
+kind = 'quantitative'
+metric = 'aligner_model_load_latency'
+operator = '<='
+limit = 200
+unit = 'ms'
+scope = 'ファイルから読む最初の1回。 OS のキャッシュに載ったあとの読み直しではない'
+established_by = ['DEC-5G2CEN']
+notes = [
+  '[Risk] 約 96MiB を読むので、アライナの3つの時間の線のうち一番割れやすい。 割れたら、収録画面に入る前に読み終える形へ変える。 今は起動時に1度だけ読んでいる',
+]

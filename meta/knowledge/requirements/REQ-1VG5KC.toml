@@ -1,0 +1,19 @@
+schema = 'requirement'
+id = 'REQ-1VG5KC'
+title = '代表プロジェクトの全件再推定を 10 分以内に終える'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-D55Z2F',
+]
+statement = '多音階の連続音で、すべてのテイクの原音設定を引き直す処理を、裏で 10 分以内に終える。 途中で止めて、続きから再開できる'
+kind = 'quantitative'
+metric = 'full_reestimation_duration'
+operator = '<='
+limit = 600
+unit = 's'
+scope = '合成済みフレーズの作り直しは含めない。 それは次に試唱したときに行う（`REQ-5KJJ6R`）'
+workloads = ['workload:continuous-8mora-3pitch']
+established_by = ['DEC-5G2CEN']
+notes = [
+  'MFA の2パスでの実測は無い',
+]

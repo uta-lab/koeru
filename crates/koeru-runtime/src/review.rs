@@ -37,7 +37,7 @@ use koeru_model::review::{Entry, EntryState, ReviewMode, ReviewQueue};
 
 /// 1件を確認するのにかかると見込む時間（`REQ-585TAP`）。
 ///
-/// **実測していない**（`TGT-ALN-007` の note）。`DEC-KQJG7M` が上限を合計5分と
+/// **実測していない。** `DEC-KQJG7M` が上限を合計5分と
 /// 決めているので、この値が「個別確認で何件まで見るか」を決めてしまう。
 ///
 /// 直す場所はここ1箇所。 [`ReviewQueue`] が見積もりを外から受け取る形にしてあるのは、

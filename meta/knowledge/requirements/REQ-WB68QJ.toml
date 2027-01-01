@@ -1,0 +1,12 @@
+schema = 'requirement'
+id = 'REQ-WB68QJ'
+title = 'テイクをディスクへ確定する間、連続収録の次の行を待たせない'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-SBRJ8T',
+]
+statement = '連続収録で、録り終えたテイクをディスクへ確定する処理（fsync を含む）が、次の行の収録の開始を待たせない'
+scope = '連続収録。 1行ずつ手で進めるときは含めない'
+notes = [
+  '**今は満たしていない。** テイクの確定が終わるまで、次の行へ進まない',
+]

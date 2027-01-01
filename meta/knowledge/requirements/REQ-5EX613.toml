@@ -1,0 +1,17 @@
+schema = 'requirement'
+id = 'REQ-5EX613'
+title = '録音を止めてから 300 ms 以内に WAV を確定する'
+confidence = 'Assumption'
+depends_on = [
+  'REQ-SBRJ8T',
+]
+statement = '録音を止めてから、マスターの WAV がディスクに確定するまでを 300 ms 以内にする'
+kind = 'quantitative'
+metric = 'wav_finalize_latency'
+operator = '<='
+limit = 300
+unit = 'ms'
+scope = '1テイク。 確定の手順は `REQ-SBRJ8T` が持つ'
+notes = [
+  '初回の試唱（`REQ-FE43WT`）の配分にある、WAV の確定と同じ値。 片方だけを変えない',
+]
