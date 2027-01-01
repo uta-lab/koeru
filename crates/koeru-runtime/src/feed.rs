@@ -46,7 +46,7 @@ pub enum Seen<T> {
         cursor: Cursor,
         value: T,
     },
-    /// 続きが欠けた。 この流れは `resume_after` の続きへ進む。
+    /// 続きが欠けた。 この流れは `resume_after` の続き（いちばん新しい1件から）へ進む。
     Gap {
         resume_after: Cursor,
     },
@@ -202,8 +202,11 @@ impl<T: Clone> Shared<T> {
         // 持っているのは `(gone, latest]`。
         let gone = kept.latest - kept.events.len() as u64;
         let Some(read) = read.filter(|read| *read >= gone) else {
-            let resume_after = self.cursor(kept.latest);
-            return Next::Seen(Seen::Gap { resume_after }, Some(kept.latest));
+            // いちばん新しい1件は、持っていれば欠けのあとに渡す。 それが終わりの状態なら、
+            // 飛ばすと二度と届かない。
+            let from = gone.max(kept.latest.saturating_sub(1));
+            let resume_after = self.cursor(from);
+            return Next::Seen(Seen::Gap { resume_after }, Some(from));
         };
         let unread = usize::try_from(read - gone).unwrap_or(usize::MAX);
         if let Some(value) = kept.events.get(unread) {
@@ -236,13 +239,15 @@ mod tests {
     /// いま届くものを全部読む。 まだ続くなら `false`。
     fn drain(watch: &mut Watch<Seen<u32>>) -> (Vec<Seen<u32>>, bool) {
         let mut all = Vec::new();
-        loop {
+        // 進まなくなった流れは同じものを返し続ける。 溜めきる前に落とす。
+        while all.len() < 100 {
             match watch.next().now_or_never() {
                 Some(Some(seen)) => all.push(seen),
                 Some(None) => return (all, true),
                 None => return (all, false),
             }
         }
+        panic!("流れが尽きない: {:?}", &all[..8]);
     }
 
     fn event(feed: &Feed<u32>, number: u64, value: u32) -> Seen<u32> {
@@ -300,7 +305,7 @@ mod tests {
             f.push(v);
         }
         assert_eq!(f.0.kept().events.len(), 2, "持つ数は増えない");
-        assert_eq!(drain(&mut w), (vec![gap(&f, 5)], false));
+        assert_eq!(drain(&mut w), (vec![gap(&f, 4), event(&f, 5, 5)], false));
         f.push(6);
         assert_eq!(drain(&mut w), (vec![event(&f, 6, 6)], false));
     }
@@ -313,11 +318,28 @@ mod tests {
         let ahead = f.0.cursor(5).to_string();
         for after in [old, ahead, other, "読めない".to_owned()] {
             let mut w = f.follow(Some(&after), NEVER);
-            assert_eq!(drain(&mut w), (vec![gap(&f, 4)], false), "{after}");
+            let want = vec![gap(&f, 3), event(&f, 4, 4)];
+            assert_eq!(drain(&mut w), (want, false), "{after}");
         }
         // まだ持っている位置は欠けにしない。
         let held = f.0.cursor(2).to_string();
         assert_eq!(drain(&mut f.follow(Some(&held), NEVER)).0.len(), 2);
+    }
+
+    /// 受け手は欠けたところで取り直し、`resume_after` から見直すことがある。
+    #[test]
+    fn 欠けたあとで見直しても_終わりの1件が届いて閉じる() {
+        let is_last: fn(&u32) -> bool = |v| *v == 9;
+        let f = feed(2, [1, 2, 3, 9]);
+        let old = f.0.cursor(1).to_string();
+        let mut w = f.follow(Some(&old), is_last);
+        let Some(Some(Seen::Gap { resume_after })) = w.next().now_or_never() else {
+            panic!("欠けが届くこと");
+        };
+        let mut again = f.follow(Some(&resume_after.to_string()), is_last);
+        for w in [&mut w, &mut again] {
+            assert_eq!(drain(w), (vec![event(&f, 4, 9)], true));
+        }
     }
 
     #[test]

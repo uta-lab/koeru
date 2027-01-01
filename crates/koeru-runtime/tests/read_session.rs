@@ -10,11 +10,13 @@ use std::sync::Arc;
 
 use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
+use futures_util::{FutureExt as _, StreamExt as _};
 
 use koeru_core::db::{FinalizedTake, SessionSnapshot, koeru_oto};
 use koeru_core::inventory::UnitSet;
 use koeru_core::project::{Library, Manifest, Method, ProjectDir};
 use koeru_core::reclist::generate_single;
+use koeru_runtime::feed::Seen;
 use koeru_runtime::{ProjectRuntime, RuntimeError};
 
 fn tmp(tag: &str) -> PathBuf {
@@ -288,6 +290,26 @@ fn 閉じたあとは失効し二度目の_close_も失効する() {
 }
 
 /// 別の実行時（別の project）の貸与は、この実行時からは失効として扱う。
+/// 何を書いたか分からないまま黙ると、見ている側は古い中身を今の中身だと思い続ける。
+#[test]
+fn 書き手を握ったまま_panic_すると_見ている側に欠けが届く() {
+    let rt = open_runtime(new_project("writer-panic"));
+    let mut watch = rt.watch(rt.lease(), None);
+    let first = watch.next().now_or_never();
+    assert!(matches!(first, Some(Some(Seen::Event { .. }))), "{first:?}");
+
+    let writing = Arc::clone(&rt);
+    std::thread::spawn(move || {
+        let _w = writing.writer(writing.lease()).expect("書ける");
+        panic!("わざと落とす");
+    })
+    .join()
+    .expect_err("落ちる");
+
+    let lost = watch.next().now_or_never();
+    assert!(matches!(lost, Some(Some(Seen::Gap { .. }))), "{lost:?}");
+}
+
 #[test]
 fn 別の実行時の貸与は失効として扱う() {
     let dir_a = new_project("wrong-lease-a");
