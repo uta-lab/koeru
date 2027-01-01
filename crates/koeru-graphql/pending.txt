@@ -33,7 +33,6 @@ Project.review
 Project.tones
 Query.application
 Query.songFileDrafts
-RecordingFacet.input
 RepertoireFacet.bank
 RepertoireFacet.previewLatency
 RepertoireFacet.song

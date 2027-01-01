@@ -112,7 +112,7 @@ cargo xtask touched          # main との差分が引いている ID を、本�
 ```bash
 cargo xtask check-meta       # 必須項目と、参照先 ID の実在
 cargo xtask check-budgets    # 配分の合計が上限を超えていないか
-cargo xtask check-coverage   # 要件ごとに、形式・部品・試験のどれが覆うかを並べる。 覆われない要件があっても落とさない
+cargo xtask check-coverage   # 要件ごとに、形式・コードの引用・試験のどれが覆うかを並べる。 覆われない要件があっても落とさない
 cargo xtask check-profile ID # 未決の論点がリリースを塞いでいないか
 cargo xtask check-portfolio  # 試験の target がどれも suite に登録されているか
 cargo xtask test-receipt     # 試験を走らせ、件数を suite と突き合わせて受領証を書く
