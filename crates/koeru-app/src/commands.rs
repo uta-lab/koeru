@@ -1894,4 +1894,3 @@ pub fn reveal_release(state: State<'_, AppState>, release: String) -> Result<()>
 pub fn reveal_project(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.reveal_project()
 }
-

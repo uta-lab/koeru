@@ -254,9 +254,7 @@ fn revise_with_studio(s: &mut Studio, input: &Value) -> Result<String, Distribut
     let members: Option<Vec<_>> = input["subbanks"].as_array().map(|all| {
         all.iter()
             .map(|m| PackagedSubbankChange {
-                subbank: SubbankId::new(
-                    m["subbank"].as_str().expect("枠").parse().expect("番号"),
-                ),
+                subbank: SubbankId::new(m["subbank"].as_str().expect("枠").parse().expect("番号")),
                 range: m
                     .get("toneRange")
                     .map(|r| (midi(&r["low"]), midi(&r["high"]))),
@@ -300,7 +298,11 @@ fn 配布物の操作は_studio_の手と同じ結果になる() {
             }
             Err(denied) => refusal(denied),
         };
-        assert_eq!(comparable(got), comparable(want.clone()), "{operation} {input}");
+        assert_eq!(
+            comparable(got),
+            comparable(want.clone()),
+            "{operation} {input}"
+        );
         assert_eq!(
             comparable(new.distributions()),
             comparable(old.distributions()),

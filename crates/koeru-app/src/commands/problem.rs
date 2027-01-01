@@ -33,7 +33,6 @@ impl Problem {
             message: e.message.clone(),
         }
     }
-
 }
 
 /// 入力が不正（`InvalidRequest`）。
