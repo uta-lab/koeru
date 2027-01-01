@@ -29,6 +29,7 @@ pub struct HostFailure {
     pub revision: Option<String>,
     /// 元の失敗。 文はこれのものをそのまま出し、ここでは作らない（`DEC-F4THVT`）。
     source: Arc<dyn std::error::Error + Send + Sync>,
+    recorded: bool,
 }
 
 impl HostFailure {
@@ -44,6 +45,7 @@ impl HostFailure {
             action: e.action(),
             outcome,
             revision: None,
+            recorded: e.recorded(),
             source: Arc::new(e),
         }
     }
@@ -84,6 +86,10 @@ impl Failure for HostFailure {
 
     fn outcome(&self) -> Outcome {
         self.outcome
+    }
+
+    fn recorded(&self) -> bool {
+        self.recorded
     }
 }
 

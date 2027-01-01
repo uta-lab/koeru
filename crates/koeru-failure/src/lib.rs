@@ -202,6 +202,12 @@ pub trait Failure: std::error::Error {
     fn outcome(&self) -> Outcome {
         self.class().outcome()
     }
+
+    /// 起きたところで、もう記録してあるか。 結果を待つ側へあとから渡す失敗だけが上書きする。
+    /// 渡された側がもう一度記録すると、1つの失敗が2つに見える。
+    fn recorded(&self) -> bool {
+        false
+    }
 }
 
 /// OS の入出力の失敗を分類する。
@@ -236,9 +242,11 @@ pub fn record(code: &'static str, class: Class, outcome: Outcome, phase: &'stati
 }
 
 /// [`Failure`] を記録する。 呼び出し側が失敗を畳まずにその場で結果を決める
-/// （縮退して続ける、仕事をやめる）ときに使う。
+/// （縮退して続ける、仕事をやめる）ときに使う。 もう記録してある失敗には何もしない。
 pub fn record_failure<E: Failure + ?Sized>(e: &E, outcome: Outcome, phase: &'static str) {
-    record(e.code(), e.class(), outcome, phase);
+    if !e.recorded() {
+        record(e.code(), e.class(), outcome, phase);
+    }
 }
 
 #[cfg(test)]

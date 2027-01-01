@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use koeru_failure::Class;
 use koeru_graphql::{
-    ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
-    Response, Services,
+    ExecuteRequest, ExecutionPanicked, Executor, OpenProjects, Operations, OperationsError,
+    ProjectLifecycle, Refusal, Response, Services,
 };
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::host::Receipts;
@@ -116,13 +116,7 @@ async fn graphql_execute(
         tauri::async_runtime::block_on(executor.execute(request))
     })
     .await
-    .map_err(|_| {
-        AppError::new(
-            "graphql.execution_panicked",
-            Class::Internal,
-            "操作の途中で内部の誤りが起きた",
-        )
-    })
+    .map_err(|_| AppError::from_failure(ExecutionPanicked))
 }
 
 /// 運び口のコマンドを先に見て、残りを `legacy` へ渡す。

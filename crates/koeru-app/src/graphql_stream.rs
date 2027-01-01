@@ -77,11 +77,73 @@ impl Subscriptions {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn forget(&self, webview: &str) {
+    /// 流れを送り始め、番号を返す。 終わると、どう終わっても表から消える。
+    fn start(
+        self: &Arc<Self>,
+        webview: &str,
+        events: impl FnOnce() -> BoxStream<'static, Response>,
+        on_event: Channel<StreamMessage>,
+    ) -> Result<u32> {
+        // 登録し終わるまで握る。 すぐ終わる流れが、登録より先に自分を消さないように。
         let mut table = self.table();
-        table
+        if table.running.len() >= MAX_RUNNING {
+            return Err(AppError::new(
+                "graphql.too_many_subscriptions",
+                Class::Busy,
+                "続いている購読が多すぎる",
+            ));
+        }
+        let id = table.next;
+        table.next = id.wrapping_add(1);
+        let (received, acked) = watch::channel(0);
+        let events = events();
+        let registry = Arc::clone(self);
+        let task = tauri::async_runtime::spawn(async move {
+            // 走り始めてから作る。 外で作ると、始められずに捨てられた task が、ここで
+            // 握っている鍵を待って固まる。
+            let _leave = Leave { registry, id };
+            deliver(events, &on_event, acked).await;
+        });
+        let webview = webview.to_owned();
+        table.running.insert(
+            id,
+            Running {
+                webview,
+                received,
+                task,
+            },
+        );
+        Ok(id)
+    }
+
+    /// 購読を1つやめる。 もう無ければ何もしない。
+    fn stop(&self, id: u32) {
+        // 鍵を放してから落とす。
+        let running = self.table().running.remove(&id);
+        drop(running);
+    }
+
+    fn forget(&self, webview: &str) {
+        // 鍵を放してから落とす。
+        let gone: Vec<_> = self
+            .table()
             .running
-            .retain(|_, running| running.webview != webview);
+            .extract_if(|_, running| running.webview == webview)
+            .collect();
+        drop(gone);
+    }
+}
+
+/// 送り終えた購読を表から消す。 panic で抜けても残さない。 残ると [`MAX_RUNNING`] を
+/// 食い続ける。
+struct Leave {
+    registry: Arc<Subscriptions>,
+    id: u32,
+}
+
+impl Drop for Leave {
+    fn drop(&mut self) {
+        self.registry.stop(self.id);
     }
 }
 
@@ -97,33 +159,7 @@ pub(crate) fn graphql_subscribe<R: Runtime>(
     request: ExecuteRequest,
     on_event: Channel<StreamMessage>,
 ) -> Result<u32> {
-    // 登録し終わるまで握る。 すぐ終わる流れが、登録より先に自分を消さないように。
-    let mut table = subscriptions.table();
-    if table.running.len() >= MAX_RUNNING {
-        return Err(AppError::new(
-            "graphql.too_many_subscriptions",
-            Class::Busy,
-            "続いている購読が多すぎる",
-        ));
-    }
-    let id = table.next;
-    table.next = id.wrapping_add(1);
-    let (received, acked) = watch::channel(0);
-    let events = executor.subscribe(request);
-    let registry = Arc::clone(&subscriptions);
-    let task = tauri::async_runtime::spawn(async move {
-        deliver(events, &on_event, acked).await;
-        registry.table().running.remove(&id);
-    });
-    table.running.insert(
-        id,
-        Running {
-            webview: webview.label().to_owned(),
-            received,
-            task,
-        },
-    );
-    Ok(id)
+    subscriptions.start(webview.label(), || executor.subscribe(request), on_event)
 }
 
 /// 流れが終わるか、画面が居なくなるまで送る。
@@ -167,8 +203,7 @@ pub(crate) fn graphql_ack(subscriptions: State<'_, Arc<Subscriptions>>, id: u32,
 /// 観測をやめる。 作業は止まらない。 もう終わっていれば何もしない。
 #[tauri::command]
 pub(crate) fn graphql_unsubscribe(subscriptions: State<'_, Arc<Subscriptions>>, id: u32) {
-    let running = subscriptions.table().running.remove(&id);
-    drop(running);
+    subscriptions.stop(id);
 }
 
 /// `webview` が始めた購読を全部やめる。 画面を読み直すと、前の画面は外せないまま消える。
@@ -254,6 +289,25 @@ mod tests {
         let (running, got) = run("main", stream::iter([Response::default()]).boxed());
         wait_for("閉じない", || running.received.is_closed());
         assert_eq!(got.load(Ordering::Acquire), 2);
+    }
+
+    /// 残っても誰も気づかず、上限に届いてから急に断られる。
+    #[test]
+    fn 終わった購読は_panic_で抜けても表に残らず_続けて始められる() {
+        let subscriptions = Arc::new(Subscriptions::default());
+        for n in 0..=MAX_RUNNING {
+            let events = move || {
+                stream::iter([Response::default()])
+                    .inspect(move |_| assert!(n % 2 == 0, "わざと落とす"))
+                    .boxed()
+            };
+            subscriptions
+                .start("main", events, page().0)
+                .expect("始められること");
+        }
+        wait_for("表に残っている", || {
+            subscriptions.table().running.is_empty()
+        });
     }
 
     #[test]
