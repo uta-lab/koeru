@@ -494,25 +494,14 @@ mod tests {
 
     #[test]
     fn 失敗の_debug_は元の失敗の中身を出さない() {
-        /// 読めなかった入力を抱える失敗。 `toml_edit` の構文の誤りがこの形。
-        #[derive(Debug, thiserror::Error)]
-        #[error("読めない")]
-        struct Holds(#[allow(dead_code, reason = "`Debug` だけが読む")] &'static str);
-        impl Failure for Holds {
-            fn code(&self) -> &'static str {
-                "test.holds"
-            }
-            fn class(&self) -> Class {
-                Class::Corrupt
-            }
-        }
-
-        let shown = format!(
-            "{:?}",
-            HostFailure::of(Holds("秘密"), Outcome::NotCommitted)
+        let io = koeru_core::project::ProjectError::Io(std::io::Error::other("秘密"));
+        assert!(
+            format!("{io:?}").contains("秘密"),
+            "元の失敗が抱えていること"
         );
+        let shown = format!("{:?}", HostFailure::of(io, Outcome::NotCommitted));
         assert!(!shown.contains("秘密"), "{shown}");
-        assert!(shown.contains("test.holds"), "{shown}");
+        assert!(shown.contains("project.io"), "{shown}");
     }
 
     fn replayed(answer: &Answer<u32>) -> bool {
