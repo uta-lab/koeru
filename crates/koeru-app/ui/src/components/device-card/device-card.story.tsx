@@ -8,6 +8,7 @@ import { on } from "~/lib/graphql/bridge.mock";
 import type { DeviceId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
+import { 空きを答える } from "~/lib/recording.mock";
 
 const マイク二つ = (options: Parameters<typeof 入力>[0] = {}) =>
   入力({
@@ -41,13 +42,7 @@ const meta = {
   decorators: [(Story) => <div className="w-96">{Story()}</div>],
   beforeEach: () => {
     マイク二つ();
-    mocked(api.estimateSpace).mockResolvedValue({
-      remaining_rows: 10,
-      rows_that_fit: 10,
-      sufficient: true,
-      required_bytes: 1,
-      available_bytes: 2,
-    });
+    空きを答える({ remainingRows: 10, rowsThatFit: 10, sufficient: true });
     mocked(api.streamEnvelope).mockResolvedValue(1);
     mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
   },
@@ -114,6 +109,20 @@ export const 収録中は選び直せない: Story = {
     await USBを選ぶ(canvasElement);
     await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
       "収録中はマイクを変えられない",
+    );
+  },
+};
+
+/** 保存先に残り全部は入らない。 あと何行録れるかを言う（`REQ-GF2NTS`）。 */
+export const 空きが足りない: Story = {
+  args: { deviceId: "builtin" as DeviceId, armed: true },
+  beforeEach: () => {
+    空きを答える({ remainingRows: 72, rowsThatFit: 31, sufficient: false });
+  },
+  play: async ({ canvasElement }) => {
+    await USBを選ぶ(canvasElement);
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
+      "保存先の残りでは、あと 72 行のうち 31 行までしか録れません。",
     );
   },
 };

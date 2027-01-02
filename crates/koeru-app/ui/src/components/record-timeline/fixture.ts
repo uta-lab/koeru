@@ -1,4 +1,7 @@
-import type { PitchTrack } from "~/lib/ipc";
+import { makeFragmentData } from "~/gql";
+import type { SampleCount } from "~/lib/graphql/scalars";
+
+import { RecordTimelinePitchFragment } from ".";
 
 /*
  * S04 のボードと同じ値の場面。 部品と画面の story が使い、ボードと重ねて撮って差を見る。
@@ -36,22 +39,23 @@ const SETTLE_Y = [102.6, 97.2, 104.4, 99.0, 101.1, 100.2, 101.4, 100.5];
  * ボードの F0 の線を作る値。 拍の 50〜450 ms で声が出て、下からしゃくり上げて落ち着き、
  * 200 ms から揺れる。 収録音階は A3（220 Hz）、欄の上下が ±1 半音。
  */
-export const boardPitch = (moras: number, beatMs = 500): PitchTrack => {
+export const boardPitch = (moras: number, beatMs = 500) => {
   const hop = 256;
   const frameMs = (hop * 1000) / 44_100;
   const frames = Math.floor((moras * beatMs) / frameMs);
-  return {
-    hop,
-    hz: Array.from({ length: frames }, (_, i) => {
-      const t = i * frameMs;
-      const m = Math.floor(t / beatMs);
-      const local = t - m * beatMs;
-      const settle = SETTLE_Y[m % SETTLE_Y.length] ?? 100;
-      if (local < 50 || local >= 450) return null;
-      const glide = (140 - settle) * Math.exp(-(local - 50) / 25);
-      const wobble = local > 200 ? 3.5 * Math.sin((2 * Math.PI * (local - 200)) / 125) : 0;
-      const y = settle + glide + wobble;
-      return 220 * 2 ** ((90 - y) / 90 / 12);
-    }),
-  };
+  const hz = Array.from({ length: frames }, (_, i) => {
+    const t = i * frameMs;
+    const m = Math.floor(t / beatMs);
+    const local = t - m * beatMs;
+    const settle = SETTLE_Y[m % SETTLE_Y.length] ?? 100;
+    if (local < 50 || local >= 450) return null;
+    const glide = (140 - settle) * Math.exp(-(local - 50) / 25);
+    const wobble = local > 200 ? 3.5 * Math.sin((2 * Math.PI * (local - 200)) / 125) : 0;
+    const y = settle + glide + wobble;
+    return 220 * 2 ** ((90 - y) / 90 / 12);
+  });
+  return makeFragmentData(
+    { __typename: "PitchTrack", hop: hop as SampleCount, hz },
+    RecordTimelinePitchFragment,
+  );
 };

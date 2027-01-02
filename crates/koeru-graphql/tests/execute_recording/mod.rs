@@ -857,6 +857,20 @@ fn ガイドのテンポは_範囲の外を断り_録っている途中は変え
 }
 
 #[test]
+fn テンポを書けなければ_保存の枝で返し_元のまま() {
+    let b = bench("rec-tempo-storage");
+    let tempo = || b.read(&b.rows[0])["guideTempo"]["bpm"].clone();
+    let before = tempo();
+    for class in [Class::Storage, Class::TransientIo] {
+        b.refuse("試験", class, Outcome::NotCommitted);
+        let failed = b.send("tempo", json!({ "operationId": operation_id(), "bpm": 90 }));
+        assert_eq!(typename(&failed), "StorageProblem", "{failed}");
+        assert_eq!(failed["outcome"]["commit"], "NOT_COMMITTED");
+        assert_eq!(tempo(), before);
+    }
+}
+
+#[test]
 fn 意図の種類をまたいで使い回した識別子は_当てずに断る() {
     let b = bench("rec-reused");
     let take = b.take(&b.rows[0]);
