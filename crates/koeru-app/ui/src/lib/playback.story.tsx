@@ -104,6 +104,30 @@ export const 名指ししたものが鳴っていなければ丸ごと止める:
   },
 };
 
+/** 断られた操作は前の音を止めない。 止めるときに名指すのは、まだ鳴っている前のもの。 */
+export const 次が断られても前に鳴らしたものを止める: Story = {
+  render: () => <Holder />,
+  beforeEach: () => {
+    let plays = 0;
+    on(PlayTakeDocument).respond(() => {
+      plays += 1;
+      return plays === 1
+        ? started("p1")
+        : {
+            playTake: { outcome: { __typename: "ReferenceNotFound", message: "そのテイクが無い" } },
+          };
+    });
+    stopped("PlaybackStopped");
+  },
+  play: async ({ canvasElement }) => {
+    await press(canvasElement, "鳴らす");
+    await press(canvasElement, "鳴らす");
+    await press(canvasElement, "止める");
+    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p1" }]));
+    await expect(api.stopPreview).not.toHaveBeenCalled();
+  },
+};
+
 let 鳴り出す = () => {};
 
 /** 最初の operation の答えを、`鳴り出す` まで返さない。 */
