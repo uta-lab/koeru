@@ -50,6 +50,7 @@
 //!
 //! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）の facet はまだここに無い。
 
+pub mod application;
 pub mod audio;
 pub mod catalog;
 pub mod distribution;
@@ -65,6 +66,7 @@ pub mod library;
 pub mod opening;
 pub mod privacy;
 pub mod recording;
+pub mod repertoire;
 pub mod review;
 pub mod runtime;
 pub mod session;

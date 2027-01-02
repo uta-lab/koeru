@@ -24,6 +24,7 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
     Services,
 };
+use koeru_runtime::application::ApplicationHost;
 use koeru_runtime::distribution::export::ExportHost;
 use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
@@ -31,6 +32,7 @@ use koeru_runtime::jobs::{JobConfig, JobRuntime};
 use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::recording::{RecordingHost, SubbankSummary};
+use koeru_runtime::repertoire::{PreviewLatency, Singing, SongHost};
 use koeru_runtime::subbank::{
     AddRequest, RemoveRequest, ReorderRequest, ReviseRequest, SubbankAnswer, SubbankHost,
     SubbankRemoval, ToneRangeRequest,
@@ -260,6 +262,33 @@ impl SubbankHost for NoSubbanks {
     }
 }
 
+/// 歌わせるのは出力を持つ側で走る。 ここの試験は呼ばない（`koeru-app` の
+/// `tests/graphql_songs.rs` が見る）。
+struct NoSongs;
+
+impl SongHost for NoSongs {
+    fn sing(&self, _: ProjectLease, _: &str) -> Result<Singing, HostFailure> {
+        unreachable!("この試験は歌わせない")
+    }
+
+    fn preview_latency(&self) -> Vec<PreviewLatency> {
+        unreachable!("この試験は待ち時間を読まない")
+    }
+}
+
+/// アプリの版と同梱物の代わり。 ここの試験は呼ばない。
+struct NoApplication;
+
+impl ApplicationHost for NoApplication {
+    fn version(&self) -> String {
+        unreachable!("この試験は版を読まない")
+    }
+
+    fn bundled_model_notice(&self) -> Result<String, HostFailure> {
+        unreachable!("この試験は同梱物を読まない")
+    }
+}
+
 /// 開く口の代わり。 `refuse` に入れた理由が先にあれば、開かずにそれを返す。
 struct Opener {
     library: PathBuf,
@@ -349,6 +378,8 @@ fn executor(
             recording: Arc::clone(recording) as Arc<dyn RecordingHost>,
             exports: Arc::clone(exports) as Arc<dyn ExportHost>,
             reviews: Arc::new(review::Fake(Arc::clone(slot))),
+            songs: Arc::new(NoSongs),
+            application: Arc::new(NoApplication),
             receipts: Receipts::default(),
         },
         Operations::from_persisted(&operations.to_string()).expect("読めること"),

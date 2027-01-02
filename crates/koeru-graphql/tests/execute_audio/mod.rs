@@ -24,7 +24,7 @@ use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
-use super::{NoSubbanks, Opener, Slot, distribution, recording, review};
+use super::{NoApplication, NoSongs, NoSubbanks, Opener, Slot, distribution, recording, review};
 
 const ENVIRONMENT: &str = "
 query Environment {
@@ -456,6 +456,8 @@ impl Fixture {
                 reviews: Arc::new(review::Fake(Arc::clone(&slot))),
                 recording: Arc::new(recording::Fake::new(slot)),
                 exports: Arc::new(distribution::Scripted::default()),
+                songs: Arc::new(NoSongs),
+                application: Arc::new(NoApplication),
                 receipts: Receipts::default(),
             },
             Operations::from_persisted(&operations.to_string()).expect("読めること"),

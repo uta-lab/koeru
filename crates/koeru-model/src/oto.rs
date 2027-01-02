@@ -407,22 +407,23 @@ mod tests {
     /// 足し引きの端数で、置いた場所どおりの値が違反にならない。
     #[test]
     fn 端数を違反に数えない() {
-        let len_ms = 1234.5;
         let at = |sample: i64| sample as f64 * 1000.0 / 44_100.0;
-        let mut o = Oto {
-            offset_ms: 80.123,
+        // 末尾の右ブランク。 この3つの組では、位置から作り直すと末尾を1ビット越える。
+        let len_ms = at(22_371);
+        let o = Oto {
+            offset_ms: 47.089_588_346_003_75,
             consonant_ms: 100.456,
             cutoff_ms: -520.789,
             preutterance_ms: 70.012,
             overlap_ms: 23.345,
         }
         .moved(Slot::Cutoff, len_ms, len_ms)
-        .moved(Slot::Preutterance, at(9_001), len_ms);
-        for sample in (1..9_000).step_by(37) {
-            o = o.moved(Slot::Offset, at(sample), len_ms);
-            assert!(o.usable_ms(len_ms) <= len_ms - o.offset_ms, "{sample}");
-        }
-        o = o.moved(Slot::Offset, at(9_001), len_ms);
+        .moved(Slot::Offset, at(5_555), len_ms);
+        assert!(o.usable_ms(len_ms) <= len_ms - o.offset_ms);
+        // 左ブランクを重ねた先行発声。
+        let o =
+            o.moved(Slot::Preutterance, at(9_001), len_ms)
+                .moved(Slot::Offset, at(9_001), len_ms);
         assert_eq!(o.preutterance_ms, 0.0);
     }
 

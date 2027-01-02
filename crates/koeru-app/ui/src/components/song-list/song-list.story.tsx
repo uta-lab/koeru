@@ -2,38 +2,33 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 
 import { SongList } from ".";
-import type { SongView } from "~/lib/ipc";
+import { makeFragmentData } from "~/gql";
+import { SongList_SongFragmentDoc } from "~/gql/graphql";
+import type { SongId } from "~/lib/graphql/scalars";
 
 const song = (
   id: string,
   title: string,
-  singability: string,
   singable: boolean,
   missingUnits: number,
   missingRows: number,
-): SongView => ({
-  id,
-  title,
-  singability,
-  singable,
-  covered: 24 - missingUnits,
-  required: 24,
-  missing_units: missingUnits,
-  missing_rows: missingRows,
-  seconds: 18.4,
-  total_moras: 24,
-  previewable: true,
-  transpose: 0,
-  recommended_transpose: 0,
-  rescuing_tone: null,
-  range: null,
-});
+) =>
+  makeFragmentData(
+    {
+      id: id as SongId,
+      title,
+      singable,
+      coverage: { missingUnits, missingRows },
+      key: { nearRecordedTones: true },
+    },
+    SongList_SongFragmentDoc,
+  );
 
 const songs = [
-  song("s1", "かえるの合唱", "Complete", true, 0, 0),
-  song("s2", "さくらさくら", "Unavailable", false, 12, 3),
-  song("s3", "ふるさと", "Unavailable", false, 33, 8),
-  song("s4", "よあけ", "WithFallback", true, 6, 2),
+  song("s1", "かえるの合唱", true, 0, 0),
+  song("s2", "さくらさくら", false, 12, 3),
+  song("s3", "ふるさと", false, 33, 8),
+  song("s4", "よあけ", true, 6, 2),
 ];
 
 const meta = {
