@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-BYM9WZ'
+title = '音源の複製が、書き込みの途中・出来かけ・変わった中身を「取れた」と言わず、元と先を上書きしない'
+targets = ['HYP-6P3K1Q']
+limitations = '''
+電源断そのものは起こさない。 落ちたあとの形（受領証の無い複製、残った `.part`）を作って見る。
+新しい版のアプリで開けるかは見ない。 `library_backup` の `rehearse` を手で走らせる。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'library_backup'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 9

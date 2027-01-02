@@ -1,0 +1,19 @@
+schema = 'design-hypothesis'
+id = 'HYP-6P3K1Q'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+「取れた」と言った音源の複製は、ある一時点の音源一式とバイトで同じで、戻すと台帳の全部のコミットが
+読める。 取るときも戻すときも、元と、先に既にあるものを変えない。
+'''
+scope = '''
+T16（`docs/reports/architecture/03-task-dag.md`）で、版を切り替える前に取る複製。
+手順は `docs/reports/cutover-backup.md`。 `-wal` に残るコミットと、写しているあいだの書き込み、
+落ちて残った出来かけ、取ったあとに変わった複製を含む。
+
+外れると、切り替えに失敗したとき、欠けた複製しか残っていないことに、戻してから気づく。
+
+電源断のあとに残る物は含めない。 fsync の順序は確かめていない。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []
