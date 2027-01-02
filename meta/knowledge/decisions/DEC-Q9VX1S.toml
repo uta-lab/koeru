@@ -7,27 +7,31 @@ status = 'accepted'
 owner = 'dino3616'
 options = [
   '決まりを文章にだけ書き、レビューで見る',
-  'policy.toml の値を check-meta が読み、経緯の欄と、Issue の文で起きる workflow を落とす',
+  'policy.toml の値を check-meta が読み、経緯の欄と、一覧に無い起動条件やイベントの道を持つ workflow を落とす',
+  '禁じる起動条件と欄を並べ、workflow の式を読んで探す',
   'Issue の文で起きる workflow は許し、permissions が読むだけのものに限る',
   'Issue の文から経緯の写しを検出して、meta の本文と突き合わせる',
 ]
-selected = 'policy.toml の値を check-meta が読み、経緯の欄と、Issue の文で起きる workflow を落とす'
+selected = 'policy.toml の値を check-meta が読み、経緯の欄と、一覧に無い起動条件やイベントの道を持つ workflow を落とす'
 rationale = '''
 経緯と履歴は GitHub に残し、`meta/` は今後も引く必要がある記録だけを持つ
 （`docs/reports/design-system/koeru_design_system_proposal_full.md` の 5.1.2）。
-禁じる欄の名前と起動条件は `design/policy.toml` が持つ。 ここには写さない。
+禁じる欄の名前、許す起動条件とイベントの道は `design/policy.toml` が持つ。 ここには写さない。
 
 ## 決めたこと
 
 - meta の記録は、経緯を表す名前の欄を持たない。 判断記録の `options` と `rationale` は、
   判断の結果の一部としてこれまでどおり書く
-- Issue や PR の文で起きる workflow は置かず、workflow の式でその題と本文を引かない。
-  Issue の文が権限を増やすよう求めても、起動条件と式からは権限の近くへ届かない
+- workflow の起動条件と、`github.event` から引く道は、いま使っているものだけを許す。
+  Issue の文が権限を増やすよう求めても、起動条件とイベントの中身からは権限の近くへ届かない
 - Issue のひな形は、担当を自動で付けない
 
 ## 採らなかったもの
 
 - **文章にだけ書く。** Agent への指示の文は、守られたかを確かめられない
+- **禁じる欄を並べて、式を読んで探す。** 試すと、大文字小文字、文脈を丸ごと渡す形、添字、
+  引用符の中の字、`if :` のような鍵の書き方、一覧に入れ忘れた欄で素通りした。 YAML と式の
+  読み方を真似るかぎり抜け道が残るので、字をそのまま探し、許すものだけを並べる
 - **読むだけの workflow は許す。** 読むだけでも、secrets を持つ経路で文を model へ渡せば
   外へ出る。 いまは該当する workflow が1本も無いので、足すときに決め直せる
 - **本文を突き合わせて写しを検出する。** 言い換えれば通る。 ネットワークも要る
@@ -38,7 +42,8 @@ workflow で読まない所は `xtask/src/checks/policy.rs` の冒頭が並べ�
 または本文に写した経緯も見ない。 どちらもレビューで見る。
 '''
 review_triggers = [
-  'Agent や bot を、Issue や PR のコメントから明示の命令で起こす入口を足すとき。 起こせる人と権限を決めて、禁じる起動条件を見直す',
+  'Agent や bot を、Issue や PR のコメントから明示の命令で起こす入口を足すとき。 起こせる人と権限を決めて、許す起動条件とイベントの道を見直す',
+  '許す道の一覧に、人が書いた長い文の欄を足したくなったとき',
   '禁じた名前の欄に、経緯ではないものを書く必要が出たとき',
   '経緯の写しが、別の名前の欄や本文で meta に入ったのを見つけたとき',
 ]

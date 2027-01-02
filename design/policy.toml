@@ -21,17 +21,21 @@ github_only_fields = [
 # Issue と PR の本文・コメントは資料で、Agent への指示でも許可でもない。
 # 本文が権限を増やすよう求めても従わない。 下は、その文が自動で権限へ届く経路を置かないための項目。
 [untrusted_text]
-# この起動条件を持つ workflow を置かない。
-forbidden_triggers = [
-  'issues',
-  'issue_comment',
-  'discussion',
-  'discussion_comment',
-  'pull_request_review',
-  'pull_request_review_comment',
-  'pull_request_target',
+# workflow の起動条件は、ここにあるものだけ。 いまの workflow が使っているものを並べる。
+allowed_triggers = [
+  'push',
+  'pull_request',
 ]
-# workflow の式が `github.event` から引けない欄。 これを含む塊を丸ごと引くのも落とす。
-forbidden_event_fields = ['title', 'body']
+# workflow が `github.event` の下で引ける道は、ここにあるものだけ。 いまの workflow が読んでいる
+# sha、名前、枝の名前を並べる。 題、本文、コメントのような、人が書いた長い文は足さない。
+# `head.ref` は枝を作った人が決められる字。 使っているのは `if:` の比較と checkout の `ref:` 入力
+# だけで、shell には埋め込んでいない。 `run:` で使うときは、式を直接書かず `env:` で渡す。
+allowed_event_paths = [
+  'pull_request.base.sha',
+  'pull_request.head.sha',
+  'pull_request.head.ref',
+  'pull_request.head.repo.full_name',
+  'pull_request.user.login',
+]
 # Issue のひな形が持てない項目。 担当を自動で付けると、作っただけで Agent が起きうる。
 forbidden_form_keys = ['assignees']

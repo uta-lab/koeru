@@ -1,20 +1,21 @@
 //! `design/policy.toml` を読み、`check-meta` の一部として当てる（`DEC-Q9VX1S`）。
 //!
-//! 何を禁じるかの値は `policy.toml` が持ち、ここは当て方だけを持つ。
+//! 何を通すかの値は `policy.toml` が持ち、ここは当て方だけを持つ。
 //!
 //! - meta の記録が、GitHub に残す経緯の欄を持たない
-//! - workflow が、Issue と PR の文から起きず、その文を式で引かない
+//! - workflow の起動条件と、`github.event` から引く道は、一覧にあるものだけ
 //! - Issue のひな形が、担当を自動で付けない
 //!
-//! 式として読むのは `${{ … }}` の中と `if:` の値。 GitHub の式は大文字小文字を区別しないので、
-//! ここも区別しない。 `github` を添字で引く式は、何を引くか確かめられないので落とす。
+//! workflow は YAML も式も解釈せず、注釈と文字列を区別せずに字を探す。 大文字小文字は区別しない。
+//! `github` を丸ごと渡す形、添字や `*` で引く形、`GITHUB_EVENT_PATH` も落とす。
 //!
 //! 見ないもの。 workflow を足す PR のレビューで見る。
 //!
-//! - `run:` の中で `gh` や `GITHUB_EVENT_PATH` から読んだ文、`github.event_path`
-//! - ほかの step や job の出力を通した文
-//! - 流れの形（`{if: …}`）に `${{ }}` を付けずに書いた条件と、YAML の別名で写した条件
-//! - `.github/actions/` の composite action の中
+//! - YAML のエスケープなどで字を隠したもの
+//! - 外の action と再利用 workflow、`.github/actions/` の中。 action が自分で読むイベント
+//!   （`actions/github-script` の `context.payload` など）
+//! - `run:` の中で `gh` が引いた文、`.github/scripts` の外の script
+//! - 許した値の使い方。 枝の名前（`head.ref`、`github.head_ref`）は人が決められる字
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -27,14 +28,15 @@ const POLICY: &str = "design/policy.toml";
 /// このひな形があるのに決まりが無ければ落とす。 決まりを消しただけで、検査が黙って外れない。
 const SIGNAL_FORM: &str = ".github/ISSUE_TEMPLATE/design-signal.yml";
 const WORKFLOWS: &str = ".github/workflows";
+const SCRIPTS: &str = ".github/scripts";
 const FORMS: &str = ".github/ISSUE_TEMPLATE";
-/// `github.event` の下で、題や本文を持つ塊。
-const PAYLOADS_WITH_TEXT: &[&str] = &["issue", "comment", "pull_request", "review", "discussion"];
+/// イベントの中身（題と本文を含む）を書いたファイルの場所。
+const EVENT_FILE: &str = "github_event_path";
 
 struct Policy {
     github_only_fields: Vec<String>,
-    forbidden_triggers: Vec<String>,
-    forbidden_event_fields: Vec<String>,
+    allowed_triggers: Vec<String>,
+    allowed_event_paths: Vec<String>,
     forbidden_form_keys: Vec<String>,
 }
 
@@ -85,32 +87,27 @@ pub(super) fn check_policy(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
-    let workflows = each_file(
-        &view,
-        WORKFLOWS,
-        &[".yml", ".yaml"],
-        rep,
-        |rel, text, rep| {
-            check_workflow(ctx.root, rel, text, &policy, rep);
-        },
-    );
-    let forms = each_file(
-        &view,
-        FORMS,
-        &[".yml", ".yaml", ".md"],
-        rep,
-        |rel, text, rep| {
-            for key in &policy.forbidden_form_keys {
-                if has_top_level_key(text, key) {
-                    rep.error_at(
-                        "policy.form-key",
-                        Some(Location::new(ctx.root.join(rel), None)),
-                        format!("{rel}: Issue のひな形に `{key}` を置かない（{POLICY}）"),
-                    );
-                }
+    let yaml = [".yml", ".yaml"];
+    let workflows = each_file(&view, WORKFLOWS, &yaml, rep, |rel, text, rep| {
+        check_triggers(ctx.root, rel, text, &policy, rep);
+        check_references(ctx.root, rel, text, &policy, rep);
+    });
+    let scripts = [".sh", ".ps1", ".py", ".js", ".mjs", ".ts"];
+    each_file(&view, SCRIPTS, &scripts, rep, |rel, text, rep| {
+        check_references(ctx.root, rel, text, &policy, rep);
+    });
+    let form_suffixes = [".yml", ".yaml", ".md"];
+    let forms = each_file(&view, FORMS, &form_suffixes, rep, |rel, text, rep| {
+        for key in &policy.forbidden_form_keys {
+            if has_top_level_key(text, key) {
+                rep.error_at(
+                    "policy.form-key",
+                    Some(Location::new(ctx.root.join(rel), None)),
+                    format!("{rel}: Issue のひな形に `{key}` を置かない（{POLICY}）"),
+                );
             }
-        },
-    );
+        }
+    });
     rep.note_code(
         "policy.checked",
         format!(
@@ -164,26 +161,14 @@ fn parse(text: &str) -> Result<Policy, Vec<String>> {
     }
     let mut process = section(&mut table, "process", &mut problems);
     let mut untrusted = section(&mut table, "untrusted_text", &mut problems);
+    let mut read = |table: &mut toml::Table, section: &str, key: &str| {
+        list(table, section, key, &mut problems)
+    };
     let policy = Policy {
-        github_only_fields: list(&mut process, "process", "github_only_fields", &mut problems),
-        forbidden_triggers: list(
-            &mut untrusted,
-            "untrusted_text",
-            "forbidden_triggers",
-            &mut problems,
-        ),
-        forbidden_event_fields: list(
-            &mut untrusted,
-            "untrusted_text",
-            "forbidden_event_fields",
-            &mut problems,
-        ),
-        forbidden_form_keys: list(
-            &mut untrusted,
-            "untrusted_text",
-            "forbidden_form_keys",
-            &mut problems,
-        ),
+        github_only_fields: read(&mut process, "process", "github_only_fields"),
+        allowed_triggers: read(&mut untrusted, "untrusted_text", "allowed_triggers"),
+        allowed_event_paths: read(&mut untrusted, "untrusted_text", "allowed_event_paths"),
+        forbidden_form_keys: read(&mut untrusted, "untrusted_text", "forbidden_form_keys"),
     };
     // 読まない項目は、書いた人が効いていると思い込む。
     let unknown = table
@@ -252,217 +237,123 @@ fn fields_in_value(value: &toml::Value, path: &str, names: &[String], out: &mut 
     }
 }
 
-fn check_workflow(root: &Path, rel: &str, text: &str, policy: &Policy, rep: &mut Report) {
+fn check_triggers(root: &Path, rel: &str, text: &str, policy: &Policy, rep: &mut Report) {
     let at = || Some(Location::new(root.join(rel), None));
-    let code: Vec<&str> = text.lines().map(without_comment).collect();
-    match trigger_words(&code) {
-        // 読めない書き方を、起動条件が無いものとして通さない。
-        None => rep.error_at(
-            "policy.workflow-without-on",
-            at(),
-            format!("{rel}: `on:` が読めないので、起動条件を確かめられない"),
-        ),
-        Some(words) => {
-            for t in &policy.forbidden_triggers {
-                if words.contains(&t.as_str()) {
-                    rep.error_at(
-                        "policy.workflow-trigger",
-                        at(),
-                        format!(
-                            "{rel}: `{t}` で起きる workflow は置かない。 Issue や PR の文が権限へ届く（{POLICY}）"
-                        ),
-                    );
-                }
-            }
-        }
-    }
-    // 同じ式は `${{` と `if:` の両方から読むことがある。
-    let mut found = BTreeSet::new();
-    // コメントは外さずに読む。 `run: |` の中の `#` の行でも、`${{ }}` は展開される。
-    for (i, open) in text.match_indices("${{") {
-        bad_reads(
-            &tokens(&text[i + open.len()..], true),
-            &policy.forbidden_event_fields,
-            &mut found,
-        );
-    }
-    for value in if_values(text) {
-        bad_reads(
-            &tokens(&value, false),
-            &policy.forbidden_event_fields,
-            &mut found,
-        );
-    }
-    for (reference, indexed) in found {
-        let why = if indexed {
-            "添字で引いていて、何を引くか確かめられない。 `.` で書く"
-        } else {
-            "Issue や PR の文を引くので使わない"
-        };
+    let Some(names) = triggers(text) else {
         rep.error_at(
-            "policy.workflow-event-text",
+            "policy.workflow-on",
             at(),
-            format!("{rel}: `{reference}` は{why}（{POLICY}）"),
+            format!("{rel}: 起動条件は、`on:` だけの行の下に、字下げした `名前:` を並べて書く"),
+        );
+        return;
+    };
+    for name in names {
+        if !policy.allowed_triggers.iter().any(|t| t == name) {
+            rep.error_at(
+                "policy.workflow-trigger",
+                at(),
+                format!("{rel}: 起動条件 `{name}` は許していない（{POLICY} の allowed_triggers）"),
+            );
+        }
+    }
+}
+
+/// `on:` の下に、1段字下げして並ぶ名前。 この形で書いていなければ `None`。
+fn triggers(text: &str) -> Option<Vec<&str>> {
+    let mut lines = text.lines().skip_while(|line| {
+        line.strip_prefix("on:").is_none_or(|rest| {
+            let value = rest.trim_start();
+            !(value.is_empty() || value.starts_with('#'))
+        })
+    });
+    lines.next()?;
+    let mut indent = None;
+    let mut names = Vec::new();
+    for line in lines {
+        let body = line.trim_start();
+        if body.is_empty() || body.starts_with('#') {
+            continue;
+        }
+        let depth = line.len() - body.len();
+        if depth == 0 {
+            // 字下げせずに並べた列は、下に何も無いと読まずに断る。
+            if body.starts_with('-') {
+                return None;
+            }
+            break;
+        }
+        let child = *indent.get_or_insert(depth);
+        if depth < child {
+            return None;
+        }
+        if depth == child {
+            names.push(body.split_once(':')?.0.trim_end());
+        }
+    }
+    (!names.is_empty()).then_some(names)
+}
+
+fn check_references(root: &Path, rel: &str, text: &str, policy: &Policy, rep: &mut Report) {
+    for (line, reference) in refused_references(text, &policy.allowed_event_paths) {
+        rep.error_at(
+            "policy.workflow-event",
+            Some(Location::new(root.join(rel), Some(line))),
+            format!(
+                "{rel}:{line}: `{reference}` の引き方は許していない（{POLICY} の allowed_event_paths）"
+            ),
         );
     }
 }
 
-/// YAML の `#` 以降を落とす。 引用符の中の `#` も落とすが、起動条件の名前には現れない。
-fn without_comment(line: &str) -> &str {
-    let mut before = ' ';
-    for (i, c) in line.char_indices() {
-        if c == '#' && before.is_whitespace() {
-            return &line[..i];
-        }
-        before = c;
-    }
-    line
-}
-
-/// `on:` の行と、その下に続く行の語。 `on:` が無ければ `None`。
-///
-/// 文字列の並び、配列、入れ子の表のどれで書いても、起動条件の名前は1語になる。
-fn trigger_words<'a>(code: &[&'a str]) -> Option<Vec<&'a str>> {
-    let (start, first) = code.iter().enumerate().find_map(|(i, line)| {
-        ["on:", "'on':", "\"on\":"]
-            .iter()
-            .find_map(|head| line.strip_prefix(head))
-            .map(|rest| (i, rest))
-    })?;
-    // 字下げの無い次の鍵で終わる。 字下げせずに書く並びと、閉じ括弧は続きに数える。
-    let rest = code[start + 1..]
-        .iter()
-        .copied()
-        .take_while(|line| line.trim().is_empty() || line.starts_with([' ', '\t', '-', ']', '}']));
-    Some(
-        std::iter::once(first)
-            .chain(rest)
-            .flat_map(|line| line.split(|c: char| c.is_whitespace() || "[]{},:'\"".contains(c)))
-            .filter(|word| !word.is_empty())
-            .collect(),
-    )
-}
-
-/// `if:` の値。 `${{ }}` を付けなくても式になる。 値は、鍵より深く字下げした行まで続く。
-fn if_values(text: &str) -> Vec<String> {
-    let lines: Vec<&str> = text.lines().collect();
-    let mut out = Vec::new();
-    for (i, line) in lines.iter().enumerate() {
-        let key = line.trim_start().trim_start_matches(['-', ' ']);
-        let Some(rest) = key.strip_prefix("if:") else {
-            continue;
-        };
-        let column = line.len() - key.len();
-        let rest = rest.trim_start();
-        // YAML の引用符を外す。 残すと、式の全体が1つの文字列に読める。
-        let mut value = if let Some(quoted) = rest.strip_prefix('\'') {
-            quoted.replace("''", "'")
-        } else {
-            rest.strip_prefix('"').unwrap_or(rest).to_owned()
-        };
-        for next in &lines[i + 1..] {
-            let body = next.trim_start();
-            if !body.is_empty() && next.len() - body.len() <= column {
-                break;
-            }
-            value.push('\n');
-            value.push_str(next);
-        }
-        out.push(value);
-    }
-    out
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Token<'a> {
-    Word(&'a str),
-    /// 式の文字列。 中の語は引いていないので、中身は持たない。
-    Text,
-    Mark(char),
-}
-
-/// 式を語と記号に分ける。 `until_close` なら `}}` で終える。
-fn tokens(source: &str, until_close: bool) -> Vec<Token<'_>> {
-    let is_word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
-    let mut out = Vec::new();
-    let mut chars = source.char_indices().peekable();
-    let mut before = ' ';
-    while let Some((i, c)) = chars.next() {
-        if c == '\'' {
-            // `''` は引用符1つ。 2つの文字列として読んでも、終わる所は同じ。
-            chars.by_ref().find(|&(_, c)| c == '\'');
-            out.push(Token::Text);
-        } else if c == '#' && before.is_whitespace() {
-            chars.by_ref().find(|&(_, c)| c == '\n');
-        } else if is_word(c) {
-            let mut end = i + c.len_utf8();
-            while let Some(&(j, next)) = chars.peek()
-                && is_word(next)
-            {
-                end = j + next.len_utf8();
-                chars.next();
-            }
-            out.push(Token::Word(&source[i..end]));
-        } else if until_close && source[i..].starts_with("}}") {
-            break;
-        } else if !c.is_whitespace() {
-            out.push(Token::Mark(c));
-        }
-        before = c;
-    }
-    out
-}
-
-/// 式が `github` から引くもののうち、通せないものを足す。 2つ目の値は、添字で引いたか。
-fn bad_reads(tokens: &[Token<'_>], fields: &[String], out: &mut BTreeSet<(String, bool)>) {
-    for (i, token) in tokens.iter().enumerate() {
-        let Token::Word(head) = token else { continue };
-        // `.` の後ろの `github` は、ほかの値の下の名前。
-        if !head.eq_ignore_ascii_case("github") || (i > 0 && tokens[i - 1] == Token::Mark('.')) {
+/// 通せない引き方と、その行。
+fn refused_references(text: &str, allowed: &[String]) -> BTreeSet<(usize, String)> {
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    // ASCII だけを畳むので、`text` と同じ位置で切れる。
+    let lower = text.to_ascii_lowercase();
+    let line_of = |at: usize| lower[..at].matches('\n').count() + 1;
+    let mut out: BTreeSet<(usize, String)> = lower
+        .match_indices(EVENT_FILE)
+        .map(|(at, found)| (line_of(at), text[at..at + found.len()].to_owned()))
+        .collect();
+    for (at, head) in lower.match_indices("github") {
+        let mut rest = &lower[at + head.len()..];
+        // 長い名前の一部（`github_token`、`my-github`）は、文脈ではない。
+        if lower[..at].ends_with(is_name) || rest.starts_with(is_name) {
             continue;
         }
         let mut path = Vec::new();
-        let mut rest = &tokens[i + 1..];
-        while let [Token::Mark('.'), next, tail @ ..] = rest {
-            match next {
-                Token::Word(word) => path.push(*word),
-                Token::Mark('*') => path.push("*"),
-                _ => break,
+        let opened = loop {
+            let after = rest.trim_start();
+            let Some(dotted) = after.strip_prefix('.') else {
+                // 添字と、丸ごと渡す形。 後ろが語や `/` なら、文かパス。
+                break after.starts_with('[')
+                    || (path.is_empty()
+                        && after.starts_with([')', '}', ',', '|', '&', '=', '!', '<', '>']));
+            };
+            let dotted = dotted.trim_start();
+            let end = dotted.find(|c| !is_name(c)).unwrap_or(dotted.len());
+            if end == 0 {
+                // `.*` と `.[` は塊を引く。 ほかは文の句点。
+                break dotted.starts_with(['*', '[']);
             }
-            rest = tail;
-        }
-        let indexed = rest.first() == Some(&Token::Mark('['));
-        if indexed || reaches_text(&path, fields) {
-            let mut shown = (*head).to_owned();
-            for part in &path {
-                shown.push('.');
-                shown.push_str(part);
-            }
-            if indexed {
-                shown.push_str("[…]");
-            }
-            out.insert((shown, indexed));
+            path.push(&dotted[..end]);
+            rest = &dotted[end..];
+        };
+        let refused = opened
+            || match path.split_first() {
+                Some((&"event", under)) => {
+                    let under = under.join(".");
+                    !allowed.iter().any(|a| a.eq_ignore_ascii_case(&under))
+                }
+                Some((&first, _)) => first == "event_path",
+                None => false,
+            };
+        if refused {
+            let end = lower.len() - rest.len();
+            out.insert((line_of(at), text[at..end].to_owned()));
         }
     }
-}
-
-/// `github` の下の道が、題や本文に届くか。 塊を丸ごと引けば、中の文も渡る。
-fn reaches_text(path: &[&str], fields: &[String]) -> bool {
-    let one_of = |word: &str, names: &[&str]| names.iter().any(|n| word.eq_ignore_ascii_case(n));
-    match path {
-        [] | ["*", ..] => true,
-        [event, under @ ..] if event.eq_ignore_ascii_case("event") => match under {
-            [] => true,
-            [only] if one_of(only, PAYLOADS_WITH_TEXT) => true,
-            _ => {
-                under.last() == Some(&"*")
-                    || under
-                        .iter()
-                        .any(|word| fields.iter().any(|f| word.eq_ignore_ascii_case(f)))
-            }
-        },
-        _ => false,
-    }
+    out
 }
 
 fn has_top_level_key(text: &str, key: &str) -> bool {
@@ -481,7 +372,7 @@ mod tests {
     use crate::diagnostic::Severity;
     use crate::knowledge::{self, Entry, KnowledgeSnapshot};
 
-    /// 一時ディレクトリに、実物の決まりと、渡されたファイルを置く。
+    /// 一時ディレクトリに、渡されたファイルを置く。
     fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
         let root = std::env::temp_dir().join(format!("xtask-policy-{}-{name}", std::process::id()));
         if root.exists() {
@@ -499,6 +390,10 @@ mod tests {
     const REAL: &str = include_str!("../../../design/policy.toml");
 
     const QUIET_WORKFLOW: &str = "on:\n  pull_request:\njobs: {}\n";
+
+    fn real_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+    }
 
     fn run(root: &Path, entries: &[Entry]) -> Report {
         let snapshot = KnowledgeSnapshot::default();
@@ -531,15 +426,70 @@ mod tests {
         found
     }
 
+    /// 起動条件に問題の無い workflow に `tail` を足して、落ちた code を返す。
+    fn errors_of_workflow(name: &str, tail: &str) -> Vec<&'static str> {
+        let text = format!("{QUIET_WORKFLOW}{tail}");
+        errors_of(name, &[(".github/workflows/a.yml", &text)])
+    }
+
+    /// どの書き方も、足すと落ちる。
+    fn refuses(group: &str, tails: &[&str]) {
+        for (i, tail) in tails.iter().enumerate() {
+            let found = errors_of_workflow(&format!("{group}-{i}"), tail);
+            assert!(!found.is_empty(), "{tail}");
+            assert!(
+                found.iter().all(|code| *code == "policy.workflow-event"),
+                "{tail}: {found:?}"
+            );
+        }
+    }
+
     #[test]
     fn このリポジトリは決まりを持ち_違反が無い() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let root = real_root();
         let entries = knowledge::load(&root, &mut Report::default());
         assert!(!entries.is_empty());
         assert!(root.join(SIGNAL_FORM).exists());
         let rep = run(&root, &entries);
         assert_eq!(errors(&rep), Vec::<&str>::new(), "{:?}", rep.diagnostics());
         assert!(rep.diagnostics().iter().any(|d| d.code == "policy.checked"));
+    }
+
+    /// 一覧は、いまの workflow が読んでいるものだけ。 どれを外しても、本物の workflow が落ちる。
+    #[test]
+    fn 許す一覧に要らない行は無い() {
+        let policy = parse(REAL).expect("本物の決まりは読める");
+        let workflows: Vec<(String, String)> = RepoView::working_tree(&real_root())
+            .walk(WORKFLOWS)
+            .into_iter()
+            .map(|rel| {
+                let text = fs::read_to_string(real_root().join(&rel)).expect("読める");
+                (rel, text)
+            })
+            .collect();
+        assert!(!workflows.is_empty());
+        let lists = [
+            ("policy.workflow-trigger", &policy.allowed_triggers),
+            ("policy.workflow-event", &policy.allowed_event_paths),
+        ];
+        for (code, entries) in lists {
+            for entry in entries {
+                let line = format!("  '{entry}',\n");
+                let without = if REAL.contains(&line) {
+                    REAL.replacen(&line, "", 1)
+                } else {
+                    REAL.replacen(&format!("'{entry}', "), "", 1)
+                };
+                assert_ne!(without, REAL, "{entry} を外せない");
+                let mut files = vec![(POLICY, without.as_str())];
+                files.extend(workflows.iter().map(|(r, t)| (r.as_str(), t.as_str())));
+                let root = repo("narrowed", &files);
+                let found = errors(&run(&root, &[]));
+                assert!(!found.is_empty(), "{entry} は使われていない");
+                assert!(found.iter().all(|c| *c == code), "{entry}: {found:?}");
+                fs::remove_dir_all(&root).expect("片付けられる");
+            }
+        }
     }
 
     #[test]
@@ -575,60 +525,73 @@ mod tests {
     }
 
     #[test]
-    fn issue_の文で起きる_workflow_はどの書き方でも落ちる() {
-        for (name, text) in [
-            ("scalar", "on: issues\n"),
-            ("array", "on: [push, issue_comment]\n"),
+    fn 一覧に無い起動条件は落ちる() {
+        for (name, on) in [
             (
-                "map",
+                "issues",
                 "on:\n  push:\n\n  # 説明\n  issues:\n    types: [opened]\n",
             ),
-            ("sequence", "on:\n- push\n- pull_request_target\n"),
-            ("flow", "\"on\": {discussion: {}}\n"),
+            ("comment", "on:\n  issue_comment:\n"),
+            ("target", "on:\n  pull_request_target:\n"),
+            ("quoted", "on:\n  \"issues\":\n"),
+            ("merge", "on:\n  push:\n  <<: *more\n"),
         ] {
-            let found = errors_of(name, &[(".github/workflows/a.yml", text)]);
+            let found = errors_of(name, &[(".github/workflows/a.yml", on)]);
             assert_eq!(found, ["policy.workflow-trigger"], "{name}");
         }
     }
 
     #[test]
-    fn 起動条件でない場所の語は数えない() {
-        let text = "on:\n  pull_request: # issues で起こさない\njobs:\n  issues:\n    if: github.event_name == 'x' && github.event.pull_request.base.sha\n";
-        let found = errors_of("quiet", &[(".github/workflows/a.yml", text)]);
-        assert_eq!(found, Vec::<&str>::new());
-    }
-
-    #[test]
-    fn on_が読めない_workflow_は通さない() {
-        let found = errors_of("no-on", &[(".github/workflows/a.yaml", "jobs: {}\n")]);
-        assert_eq!(found, ["policy.workflow-without-on"]);
-    }
-
-    /// 起動条件に問題の無い workflow に `tail` を足して、落ちた code を返す。
-    fn errors_of_workflow(name: &str, tail: &str) -> Vec<&'static str> {
-        let text = format!("{QUIET_WORKFLOW}{tail}");
-        errors_of(name, &[(".github/workflows/a.yml", &text)])
-    }
-
-    /// 式を `env` に置くと落ちる。
-    fn refuses(group: &str, expressions: &[&str]) {
-        for (i, expr) in expressions.iter().enumerate() {
-            let tail = format!("env:\n  X: ${{{{ {expr} }}}}\n");
-            let found = errors_of_workflow(&format!("{group}-{i}"), &tail);
-            assert_eq!(found, ["policy.workflow-event-text"], "{expr}");
+    fn 読める形でない起動条件は通さない() {
+        for (name, on) in [
+            ("missing", "jobs: {}\n"),
+            ("scalar", "on: issues\n"),
+            ("array", "on: [push]\n"),
+            ("key", "\"on\":\n  push:\n"),
+            ("empty", "on:\njobs: {}\n"),
+            ("flat-list", "on:\n- issues\n"),
+            ("list", "on:\n  - issues\n"),
+        ] {
+            let found = errors_of(name, &[(".github/workflows/a.yaml", on)]);
+            assert_eq!(found, ["policy.workflow-on"], "{name}");
         }
     }
 
     #[test]
-    fn workflow_は題と本文を式で引けない() {
+    fn 一覧に無い道は引けない() {
         refuses(
-            "text",
+            "path",
             &[
-                "github.event.issue.body",
-                "github.event.pull_request.title",
-                "github . event . issue . body",
-                "github.event.*.body",
-                "format('{{0}} #{0}', github.event.issue.body)",
+                "env:\n  X: ${{ github.event.issue.body }}\n",
+                "env:\n  X: ${{ github.event.workflow_run.display_title }}\n",
+                "env:\n  X: ${{ github.event.head_commit.message }}\n",
+                "env:\n  X: ${{ toJSON(github.event.changes) }}\n",
+                "env:\n  X: ${{ github.event.pull_request.head.repo.description }}\n",
+                "env:\n  X: ${{ github . event\n    . issue . body }}\n",
+            ],
+        );
+    }
+
+    #[test]
+    fn 引用符や鍵の書き方では隠せない() {
+        refuses(
+            "hidden",
+            &[
+                "if: contains(format(''' #'), github.event.issue.body)\n",
+                "env:\n  X: ${{ format('}} #{0}', github.event.issue.body) }}\n",
+                "'if': github.event.issue.body\n",
+                "if : github.event.issue.body\n",
+            ],
+        );
+    }
+
+    #[test]
+    fn 注釈の中でも落ちる() {
+        refuses(
+            "comment",
+            &[
+                "# ${{ github.event.issue.body }}\n",
+                "run: |\n  # github.event.issue.title\n",
             ],
         );
     }
@@ -638,81 +601,77 @@ mod tests {
         refuses(
             "case",
             &[
-                "GitHub.Event.issue.body",
-                "GITHUB.EVENT.ISSUE.BODY",
-                "github.event.Comment.Body",
-                "toJson(GitHub.Event)",
+                "env:\n  X: ${{ GitHub.Event.issue.body }}\n",
+                "env:\n  X: ${{ GITHUB.EVENT.ISSUE.BODY }}\n",
+                "env:\n  X: ${{ toJson(GitHub) }}\n",
             ],
         );
     }
 
     #[test]
-    fn 題や本文を含む塊は丸ごと渡せない() {
+    fn 丸ごと渡せない() {
         refuses(
             "whole",
             &[
-                "toJSON(github)",
-                "toJSON( github.* )",
-                "toJSON(github.event)",
-                "toJSON(github.event.*)",
-                "toJSON(github.event.comment)",
-                "toJSON(github.event.pull_request.*)",
+                "env:\n  X: ${{ toJSON(github) }}\n",
+                "env:\n  X: ${{ toJSON( github.* ) }}\n",
+                "env:\n  X: ${{ toJSON(github.event) }}\n",
+                "env:\n  X: ${{ toJSON(github.event.pull_request) }}\n",
+                "env:\n  X: ${{ github.event.pull_request.labels.*.name }}\n",
+                "env:\n  X: ${{ github }}\n",
+                "env:\n  X: ${{ github || 'x' }}\n",
+                "env:\n  X: ${{ format('{0}', github, 1) }}\n",
             ],
         );
     }
 
     #[test]
-    fn 添字で引く式は通さない() {
+    fn 添字で引けない() {
         refuses(
             "index",
             &[
-                "github['event']",
-                "github.event['issue']['body']",
-                "github.event.issue['body']",
-                "GitHub [ 'Event' ].issue.number",
-                "github.event[matrix.key]",
+                "env:\n  X: ${{ github['event'] }}\n",
+                "env:\n  X: ${{ github.event['issue']['body'] }}\n",
+                "env:\n  X: ${{ GitHub [ 'Event' ].issue.number }}\n",
+                "env:\n  X: ${{ github.event.pull_request.head.sha['x'] }}\n",
             ],
         );
     }
 
     #[test]
-    fn if_の値は式として読む() {
-        for (name, step) in [
-            ("bare", "if: contains(github.event.issue.body, '/go')\n"),
-            (
-                "quoted",
-                "if: 'contains(github.event.issue.body, ''/go'')'\n",
-            ),
-            ("double", "if: \"GitHub.event.issue.title\"\n"),
-            (
-                "block",
-                "if: >\n          runner.os == 'Linux' && # it's fine\n          github.event.issue.body\n",
-            ),
-        ] {
-            let tail = format!("jobs:\n  a:\n    steps:\n      - {step}        run: 'true'\n");
-            let found = errors_of_workflow(name, &tail);
-            assert_eq!(found, ["policy.workflow-event-text"], "{name}");
-        }
+    fn イベントのファイルは読めない() {
+        refuses(
+            "file",
+            &[
+                "run: jq .issue.body \"$GITHUB_EVENT_PATH\"\n",
+                "env:\n  X: ${{ github.event_path }}\n",
+            ],
+        );
+        let found = errors_of(
+            "script",
+            &[(".github/scripts/a.sh", "cat \"$GITHUB_EVENT_PATH\"\n")],
+        );
+        assert_eq!(found, ["policy.workflow-event"]);
     }
 
     #[test]
-    fn 題や本文に届かない書き方は通る() {
+    fn 式でない字と許した道は通る() {
         let tail = "\
+# GitHub のランナーに入っている。 github.com と .github/ は式ではない。
 jobs:
   a:
-    if: >
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login == 'renovate[bot]'
     steps:
       - uses: actions/github-script@v7
-        if: github.ref == 'refs/heads/main'
-        run: echo github.event.issue.body ${{ github.event_name }} ${{ 'github.event.issue.body' }}
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          git config user.name \"github-actions[bot]\"
+          curl https://github.com/x/y .github/scripts/a.sh \"$GITHUB_TOKEN\"
       - env:
-          A: ${{ github.event.pull_request.base.sha }}
-          B: ${{ github.event.pull_request.labels.*.name }}
-          C: ${{ steps.github.outputs.event }}
+          A: ${{ GitHub.Event.Pull_Request.Base.SHA }}
+          B: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          C: ${{ github.head_ref }}
 ";
-        assert_eq!(errors_of_workflow("reach", tail), Vec::<&str>::new());
+        assert_eq!(errors_of_workflow("quiet", tail), Vec::<&str>::new());
     }
 
     #[test]
