@@ -49,7 +49,7 @@ pub mod subbank;
 use crate::error::{AppError, Result};
 use crate::playback_lease::PlaybackLog;
 use crate::pump::Published;
-use crate::studio::{Preflight, Studio, TakeResult};
+use crate::studio::{Preflight, Studio};
 
 pub mod image_color;
 pub mod problem;
@@ -421,71 +421,6 @@ pub struct OtoView {
     pub preutterance_ms: f64,
     #[specta(type = specta_typescript::Number)]
     pub overlap_ms: f64,
-}
-
-/// 画面へ返すテイク。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct TakeView {
-    /// 台帳の ID。
-    pub take_id: i32,
-    pub row_id: String,
-    #[specta(type = specta_typescript::Number)]
-    pub duration_ms: f64,
-    /// 絶対値の最大。`koeru_core::analysis::CLIP_THRESHOLD` 以上ならクリップ。
-    #[specta(type = specta_typescript::Number)]
-    pub peak: f32,
-    /// 波形サムネイル（0〜255）。
-    pub thumbnail: Vec<u8>,
-    /// 原音設定が導けたか。
-    pub has_oto: bool,
-    /// 境界の確信度。
-    pub confidence: Option<f64>,
-    /// 取りこぼしの回数（`REQ-H70YXC`）。
-    pub discontinuities: u32,
-    /// 取りこぼしたので自動的に無効にした。 同じフレーズがもう一度出てくる。
-    pub invalidated: bool,
-    /// 押した瞬間より前から何ミリ秒ぶん遡れたか（`REQ-GDEXJ3`）。
-    #[specta(type = specta_typescript::Number)]
-    pub preroll_ms: f64,
-    /// サンプルピーク（dBFS）。無音は `null`。
-    pub peak_dbfs: Option<f64>,
-    /// 発声の前に確保できた無音（ミリ秒、`REQ-KME3K6`）。
-    #[specta(type = specta_typescript::Number)]
-    pub leading_margin_ms: f64,
-    /// 発声の後に確保できた無音（ミリ秒、`REQ-KME3K6`）。
-    #[specta(type = specta_typescript::Number)]
-    pub trailing_margin_ms: f64,
-    /// 前後 300ms の無音マージンを確保できたか（`REQ-KME3K6`）。
-    /// 足りなくてもテイクは有効。 事実を伝えるだけ。
-    pub has_required_margins: bool,
-    /// 確定のあとで落ちた工程（[`TakeResult::followup`]）。 テイクは保存済み。
-    pub followup: Option<AppError>,
-}
-
-impl From<TakeResult> for TakeView {
-    fn from(t: TakeResult) -> Self {
-        Self {
-            take_id: t.take_id,
-            row_id: t.row_id,
-            duration_ms: t.duration_ms,
-            peak: t.peak,
-            thumbnail: t.thumbnail,
-            has_oto: t.oto.is_some(),
-            confidence: t.confidence,
-            discontinuities: count(t.discontinuities),
-            invalidated: t.invalidated,
-            preroll_ms: t.preroll_ms,
-            peak_dbfs: t
-                .metrics
-                .peak_dbfs
-                .is_finite()
-                .then_some(t.metrics.peak_dbfs),
-            leading_margin_ms: t.metrics.leading_margin_ms,
-            trailing_margin_ms: t.metrics.trailing_margin_ms,
-            has_required_margins: t.metrics.has_required_margins(),
-            followup: t.followup,
-        }
-    }
 }
 
 /// 開いている音源の環と色（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。
@@ -1398,12 +1333,6 @@ pub fn stop_envelope_stream(state: State<'_, AppState>, generation: u32) {
 #[tauri::command(async)]
 pub fn play_take(state: State<'_, AppState>, take_id: i32) -> Result<Finite> {
     lock(&state)?.play_take(take_id).map(Finite::from)
-}
-
-/// 収録を止めて、テイクを確定させる。
-#[tauri::command(async)]
-pub fn finish_take(state: State<'_, AppState>) -> Result<TakeView> {
-    Ok(lock(&state)?.finish_take()?.into())
 }
 
 /// 収録済みのテイクを、指定した音高で鳴らす。

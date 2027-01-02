@@ -45,7 +45,6 @@ export type {
   SongPlanView,
   SongView,
   SungSongView,
-  TakeView,
   UnencodableView,
   VoiceStateView,
   VoiceView,
@@ -141,7 +140,6 @@ export const api = {
 
   /** 開いている音源の環と色（`DEC-ZKQGJ0`）。 */
   voiceState: () => unwrap(commands.voiceState()),
-  finishTake: () => unwrap(commands.finishTake()),
   stopPreview: () => unwrap(commands.stopPreview()),
   /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
   otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),

@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use koeru_app_lib::Studio;
-use koeru_app_lib::commands::{AppState, TakeView};
+use koeru_app_lib::commands::AppState;
 use koeru_app_lib::pump::PREROLL_MS;
 use koeru_app_lib::studio::{AddSubbank, Finish, TakeResult};
 use koeru_audio::DeviceId;
@@ -489,25 +489,24 @@ fn report_of(d: &Desk, take: i32) -> Value {
     response["data"]["r"]["recording"]["take"].clone()
 }
 
-/// 旧いコマンドが返していた形を、`report` の応答と同じ形に並べる。
-fn report_from(result: TakeResult) -> Value {
-    let clipped = result.metrics.full_scale_runs;
-    let old = TakeView::from(result);
+/// 確定が測った値を、`report` の応答と同じ形に並べる。 無音なら `peak_dbfs` は null になる。
+fn report_from(old: &TakeResult) -> Value {
+    let m = &old.metrics;
     json!({
         "validity": if old.invalidated { "INVALIDATED_BY_DROPOUT" } else { "VALID" },
         "durationMs": old.duration_ms,
         "capture": {
             "prerollMs": old.preroll_ms, "discontinuities": old.discontinuities,
-            "peakDbfs": old.peak_dbfs, "clippedRuns": clipped,
-            "leadingMarginMs": old.leading_margin_ms,
-            "trailingMarginMs": old.trailing_margin_ms,
-            "hasRequiredMargins": old.has_required_margins,
+            "peakDbfs": m.peak_dbfs, "clippedRuns": m.full_scale_runs,
+            "leadingMarginMs": m.leading_margin_ms,
+            "trailingMarginMs": m.trailing_margin_ms,
+            "hasRequiredMargins": m.has_required_margins(),
         },
     })
 }
 
 #[test]
-fn 録ったときの記録は_旧いコマンドが返していたものと同じ() {
+fn 録ったときの記録は_確定が測った値と同じ() {
     let d = desk("report");
     let state = d.app.state::<AppState>();
     let finish = || {
@@ -524,7 +523,7 @@ fn 録ったときの記録は_旧いコマンドが返していたものと同�
     };
     let compared = |result: TakeResult| {
         let new = report_of(&d, result.take_id);
-        assert_eq!(rounded(new), rounded(report_from(result)));
+        assert_eq!(rounded(new), rounded(report_from(&result)));
     };
     let analyzed = finish();
     assert!(analyzed.preroll_ms > 0.0, "遡れていること");

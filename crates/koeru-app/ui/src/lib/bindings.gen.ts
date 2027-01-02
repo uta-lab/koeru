@@ -35,8 +35,6 @@ export const commands = {
 	 * 後者が先に着くことがある。そのときに数を進めると、生きているほうが止まる。
 	 */
 	stopEnvelopeStream: (generation: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_envelope_stream", { generation }, options),
-	/** 収録を止めて、テイクを確定させる。 */
-	finishTake: (options?: InvokeOptions) => typedError<TakeView, AppError>(__TAURI_INVOKE("finish_take", undefined, options)),
 	/** 収録済みのテイクを、指定した音高で鳴らす。 */
 	preview: (takeId: number, midi: number, lengthMs: Finite, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preview", { takeId, midi, lengthMs }, options)),
 	/** プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。 */
@@ -1127,41 +1125,6 @@ export type SungSongView = {
 	 *  原音設定側の確認対象になる箇所。 単音階では常に空。
 	 */
 	subbank_switches: SubbankSwitchView[],
-};
-
-/**  画面へ返すテイク。 */
-export type TakeView = {
-	/**  台帳の ID。 */
-	take_id: number,
-	row_id: string,
-	duration_ms: number,
-	/**  絶対値の最大。`koeru_core::analysis::CLIP_THRESHOLD` 以上ならクリップ。 */
-	peak: number,
-	/**  波形サムネイル（0〜255）。 */
-	thumbnail: number[],
-	/**  原音設定が導けたか。 */
-	has_oto: boolean,
-	/**  境界の確信度。 */
-	confidence: number | null,
-	/**  取りこぼしの回数（`REQ-H70YXC`）。 */
-	discontinuities: number,
-	/**  取りこぼしたので自動的に無効にした。 同じフレーズがもう一度出てくる。 */
-	invalidated: boolean,
-	/**  押した瞬間より前から何ミリ秒ぶん遡れたか（`REQ-GDEXJ3`）。 */
-	preroll_ms: number,
-	/**  サンプルピーク（dBFS）。無音は `null`。 */
-	peak_dbfs: number | null,
-	/**  発声の前に確保できた無音（ミリ秒、`REQ-KME3K6`）。 */
-	leading_margin_ms: number,
-	/**  発声の後に確保できた無音（ミリ秒、`REQ-KME3K6`）。 */
-	trailing_margin_ms: number,
-	/**
-	 *  前後 300ms の無音マージンを確保できたか（`REQ-KME3K6`）。
-	 *  足りなくてもテイクは有効。 事実を伝えるだけ。
-	 */
-	has_required_margins: boolean,
-	/**  確定のあとで落ちた工程（[`TakeResult::followup`]）。 テイクは保存済み。 */
-	followup: AppError | null,
 };
 
 /**  音高（`Tone`）。 画面に出すのは `name` で、MIDI 番号は出さない（`REQ-RBX08S`）。 */

@@ -1,5 +1,5 @@
 /* eslint-disable */
-import type { Base64Bytes, CaptureId, DateTime, DeviceId, InputLeaseId, MethodPresetId, OperationId, ProjectId, ProjectLease, Revision, RowId, SampleCount, SubbankId, TakeId } from '../lib/graphql/scalars';
+import type { Base64Bytes, CaptureId, DateTime, DeviceId, EntryId, InputLeaseId, MethodPresetId, OperationId, ProjectId, ProjectLease, Revision, RowId, SampleCount, SubbankId, TakeId } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -345,6 +345,28 @@ export type StartTakeMutation = { startTake: { outcome:
       | { __typename: 'ResourceBusy', commit: CommitState, message: string }
       | { __typename: 'StorageProblem', commit: CommitState, message: string }
       | { __typename: 'TakeStarted', capture: { id: CaptureId } }
+     } };
+
+export type FinishTakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  capture: CaptureId;
+}>;
+
+
+export type FinishTakeMutation = { finishTake: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'RecoveryRequired', message: string }
+      | { __typename: 'StorageProblem', message: string }
+      | { __typename: 'TakeCommitted', take: { id: TakeId, row: RowId, durationMs: number, validity: TakeValidity, capture: { discontinuities: number, peakDbfs: number | null, leadingMarginMs: number, trailingMarginMs: number }, analysis:
+            | { __typename: 'AnalysisFailed', message: string }
+            | { __typename: 'AnalysisPending' }
+            | { __typename: 'AnalysisReady' }
+            | { __typename: 'AnalysisUnavailable' }
+          , entries: Array<{ id: EntryId }> } }
      } };
 
 export type AdoptTakeMutationVariables = Exact<{
@@ -1066,6 +1088,41 @@ export const StartTakeDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:6196facf33f676025c49f500c8aa9059af7ca72980d03080a11acd22f3a77307"}) as unknown as TypedDocumentString<StartTakeMutation, StartTakeMutationVariables>;
+export const FinishTakeDocument = new TypedDocumentString(`
+    mutation FinishTake($lease: ProjectLease!, $operationId: OperationId!, $capture: CaptureId!) {
+  finishTake(input: {lease: $lease, operationId: $operationId, capture: $capture}) {
+    outcome {
+      __typename
+      ... on TakeCommitted {
+        take {
+          id
+          row
+          durationMs
+          validity
+          capture {
+            discontinuities
+            peakDbfs
+            leadingMarginMs
+            trailingMarginMs
+          }
+          analysis {
+            __typename
+            ... on AnalysisFailed {
+              message
+            }
+          }
+          entries {
+            id
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:071363348136dd53d6e945bd362fe6adab06307e37093da996cccb1b88846af2"}) as unknown as TypedDocumentString<FinishTakeMutation, FinishTakeMutationVariables>;
 export const AdoptTakeDocument = new TypedDocumentString(`
     mutation AdoptTake($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $row: RowId!, $take: TakeId!) {
   adoptTake(

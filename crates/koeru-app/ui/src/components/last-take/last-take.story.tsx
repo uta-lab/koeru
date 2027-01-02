@@ -4,8 +4,8 @@ import { expect, fn, mocked } from "storybook/test";
 import { LastTake } from ".";
 import { leaseOf } from "~/components/project-gate/open.mock";
 import { api } from "~/lib/ipc";
-import type { OtoView, TakeView } from "~/lib/ipc";
-import { 波形を答える } from "~/lib/recording.mock";
+import type { OtoView } from "~/lib/ipc";
+import { 波形を答える, 録れたテイク } from "~/lib/recording.mock";
 
 /** 1行から5音取れた（`REQ-QX54CN`）。 */
 const otos: OtoView[] = ["た", "ち", "つ", "て", "と"].map((alias, i) => ({
@@ -17,36 +17,13 @@ const otos: OtoView[] = ["た", "ち", "つ", "て", "と"].map((alias, i) => ({
   overlap_ms: 48,
 }));
 
-const thumbnail = Array.from({ length: 512 }, (_, i) => {
-  const t = i / 512;
-  return Math.round(255 * Math.exp(-((t - 0.45) ** 2) / 0.02));
-});
-
-const take: TakeView = {
-  take_id: 12,
-  row_id: "s006",
-  duration_ms: 3100,
-  peak: 0.71,
-  thumbnail,
-  has_oto: true,
-  confidence: 0.82,
-  discontinuities: 0,
-  invalidated: false,
-  preroll_ms: 500,
-  peak_dbfs: -3.0,
-  leading_margin_ms: 420,
-  trailing_margin_ms: 380,
-  has_required_margins: true,
-  followup: null,
-};
-
 const meta = {
   title: "領域/LastTake",
   component: LastTake,
   args: {
     lease: leaseOf("11111111-1111-4111-8111-111111111111"),
     voiceId: "11111111-1111-4111-8111-111111111111",
-    take,
+    take: 録れたテイク(),
     rowText: "た ち つ て と",
     units: 5,
     busy: false,
@@ -75,11 +52,15 @@ export const 録れた: Story = {
       await expect(text).not.toContain(word);
     }
     await expect(text).toContain("秒");
+    // ピーク -3 dBFS を割合で、前後の余白を秒で出す。
+    await expect(text).toContain("71%");
+    await expect(text).toContain("0.42 秒");
+    await expect(text).toContain("0.38 秒");
   },
 };
 
 export const 声を見つけられなかった: Story = {
-  args: { take: { ...take, has_oto: false, confidence: null } },
+  args: { take: 録れたテイク({ entries: [] }) },
   beforeEach: () => {
     // 切り出しが1つも取れていないので、帯は出ない。
     mocked(api.otosOfTake).mockResolvedValue([]);
@@ -88,9 +69,17 @@ export const 声を見つけられなかった: Story = {
 };
 
 export const とぎれた: Story = {
-  args: { take: { ...take, invalidated: true, discontinuities: 3, has_oto: false } },
+  args: {
+    take: 録れたテイク({
+      validity: "INVALIDATED_BY_DROPOUT",
+      capture: { discontinuities: 3, peakDbfs: -3, leadingMarginMs: 420, trailingMarginMs: 380 },
+      entries: [],
+    }),
+  },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector("[role='alert']")).not.toBeNull();
+    await expect(canvasElement.querySelector("[role='alert']")).toHaveTextContent(
+      "音が 3 回とぎれました。",
+    );
   },
 };
 

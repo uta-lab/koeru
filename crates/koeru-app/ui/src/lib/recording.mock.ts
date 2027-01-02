@@ -2,6 +2,7 @@
  * story 用の、収録の読みの答え。
  */
 import {
+  type FinishTakeMutation,
   RecordingGuideDocument,
   type RecordingGuideQuery,
   RecordingProgressDocument,
@@ -20,8 +21,8 @@ import {
   type UpcomingRowsQuery,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
-import type { Revision, RowId, SubbankId, TakeId } from "~/lib/graphql/scalars";
-import type { RecordingProgress } from "~/lib/recording";
+import type { EntryId, Revision, RowId, SubbankId, TakeId } from "~/lib/graphql/scalars";
+import type { FinishedTake, RecordingProgress } from "~/lib/recording";
 
 /*
  * fragment の型は、中身を見せたまま組み立てられない。 組み立てた後で答えの型に当てる。
@@ -48,6 +49,22 @@ export const テイク = (
 });
 
 type Take = ReturnType<typeof テイク>;
+
+/** 録り終えて確定したテイク。 */
+export const 録れたテイク = (over: Partial<FinishedTake> = {}): FinishedTake => ({
+  id: "21" as TakeId,
+  row: "n2" as RowId,
+  durationMs: 3100,
+  validity: "VALID",
+  capture: { discontinuities: 0, peakDbfs: -3, leadingMarginMs: 420, trailingMarginMs: 380 },
+  analysis: { __typename: "AnalysisReady" },
+  entries: [{ id: "21/0" as EntryId }],
+  ...over,
+});
+
+export const 録れた = (over?: Partial<FinishedTake>): FinishTakeMutation => ({
+  finishTake: { outcome: { __typename: "TakeCommitted", take: 録れたテイク(over) } },
+});
 
 /** 行。 採用は、渡さなければ最後のテイク。 */
 export const 行 = (

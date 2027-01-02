@@ -2,13 +2,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
-import { api, type TakeView } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
-import { type RecordingProgress, readProgress, startTake, type TakeTarget } from "~/lib/recording";
+import {
+  type FinishedTake,
+  finishTake,
+  isInvalidated,
+  type RecordingProgress,
+  readProgress,
+  startTake,
+  type TakeTarget,
+} from "~/lib/recording";
 
 /** テイクが1つ確定したときに呼び側へ渡すもの。 */
 type Settled = {
-  take: TakeView;
+  take: FinishedTake;
   /** 確定を反映したあとの進み具合。呼び側が読み直さずに済むよう、ここで取る。 */
   progress: RecordingProgress;
 };
@@ -114,7 +121,7 @@ export const useRecorder = ({
   beatMs,
 }: RecorderOptions) => {
   const queryClient = useQueryClient();
-  const [take, setTake] = useState<TakeView | null>(null);
+  const [take, setTake] = useState<FinishedTake | null>(null);
   /** 助走の残りの拍。 数えていなければ `null`。 */
   const [count, setCount] = useState<number | null>(null);
   const [recording, setRecording] = useState(initiallyRecording);
@@ -122,7 +129,7 @@ export const useRecorder = ({
   /**
    * テイクを確定させている最中か。
    *
-   * `finish_take` は解析とアライメントを含むので数秒かかる。 押してから
+   * `finishTake` は解析とアライメントを含むので数秒かかる。 押してから
    * 何も変わらないと、壊れたと思われる（`REQ-JB00FB` と同じ理由）。
    * `recording` を下ろしてから結果が返るまでの間を、これで埋める。
    */
@@ -223,7 +230,7 @@ export const useRecorder = ({
       // ままになる。ここで弾く。開けなかったときは `null` を返す——
       // 番号を返すと、呼び出し側が「自分が開いたテイク」と取り違えて確定させにいく。
       //
-      // 確定の途中も弾く（`REQ-F5HF3B`）。 `finish_take` は解析とアライメントを
+      // 確定の途中も弾く（`REQ-F5HF3B`）。 `finishTake` は解析とアライメントを
       // 含むので数秒かかり、そのあいだ `arming` は下りている。**押せる的を
       // 出さないだけでは足りない**——`続けて録る` は `settling` を見ていなかった。
       if (arming.current || settlingRef.current) return null;
@@ -254,16 +261,16 @@ export const useRecorder = ({
     settlingRef.current = true;
     onStatus("録った音を確かめています");
     try {
-      const t = await api.finishTake();
+      const t = await finishTake(lease);
       setTake(t);
       // 確定のあとで落ちた工程があっても、テイクは保存されている（`DEC-F4THVT`）。
       // 録り直しを促さない。
       onStatus(
-        t.invalidated
+        isInvalidated(t)
           ? "取りこぼしがあったので、もう一度録ります"
-          : t.followup
-            ? `録れました。保存はできています。${t.followup.message}`
-            : t.has_oto
+          : t.analysis.__typename === "AnalysisFailed"
+            ? `録れました。保存はできています。${t.analysis.message}`
+            : t.entries.length > 0
               ? "録れました。音高を選ぶと歌います"
               : "録れましたが、発声を見つけられませんでした",
       );
@@ -304,7 +311,7 @@ export const useRecorder = ({
       onRetry();
       (async () => {
         if (!(await countIn())) return;
-        // 旧コマンドの `TakeView` と URL から来る行は、ただの文字列で届く。
+        // URL から来る行は、ただの文字列で届く。
         if ((await beginTake({ row: rowId as RowId })) !== null) {
           onStatus("録り直しています。終わったら「止める」");
         }

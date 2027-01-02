@@ -7,6 +7,7 @@ import { graphql } from "~/gql";
 import type {
   AdoptTakeMutationVariables,
   ChooseRecordingOrderMutationVariables,
+  FinishTakeMutation,
   RenameTakeMutationVariables,
   SetGuideTempoMutationVariables,
   StartTakeMutation,
@@ -407,6 +408,12 @@ const StartTakeDocument = graphql(`
   }
 `);
 
+/** 投げられた失敗のあとで、確定していることがあるか。 運び口の失敗は確定の状態を持たない。 */
+const mayHaveCommitted = (failure: unknown) =>
+  !(failure instanceof GraphqlFailure) ||
+  failure.outcome === "committed" ||
+  failure.outcome === "unknown";
+
 /** 録るもの。 行を指すか、枠の録る順の先頭。 枠が `null` なら全部の枠の録る順の先頭。 */
 export type TakeTarget = { row: RowId } | { subbank: SubbankId | null };
 
@@ -436,9 +443,7 @@ export const startTake = async (
   try {
     outcome = (await execute(StartTakeDocument, { lease, input, ...target })).startTake.outcome;
   } catch (failure) {
-    // 運び口の失敗は確定の状態を持たない。 始まったか分からないほうに入れる。
-    const state = failure instanceof GraphqlFailure ? failure.outcome : "unknown";
-    if (state === "not_started" || state === "not_committed") throw failure;
+    if (!mayHaveCommitted(failure)) throw failure;
     return startedDespite(failure);
   }
 
@@ -450,6 +455,73 @@ export const startTake = async (
     return startedDespite(failure);
   }
   throw failure;
+};
+
+const FinishTakeDocument = graphql(`
+  mutation FinishTake($lease: ProjectLease!, $operationId: OperationId!, $capture: CaptureId!) {
+    finishTake(input: { lease: $lease, operationId: $operationId, capture: $capture }) {
+      outcome {
+        __typename
+        ... on TakeCommitted {
+          take {
+            id
+            row
+            durationMs
+            validity
+            capture {
+              discontinuities
+              peakDbfs
+              leadingMarginMs
+              trailingMarginMs
+            }
+            analysis {
+              __typename
+              ... on AnalysisFailed {
+                message
+              }
+            }
+            entries {
+              id
+            }
+          }
+        }
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+/** 録り終えて確定したテイク。 */
+export type FinishedTake = Extract<
+  FinishTakeMutation["finishTake"]["outcome"],
+  { __typename: "TakeCommitted" }
+>["take"];
+
+/** 取りこぼしで無効になったか（`REQ-H70YXC`）。 同じ行がもう一度出てくる。 */
+export const isInvalidated = (take: FinishedTake) => take.validity !== "VALID";
+
+/**
+ * いま録っている1回を止めて、確定する。 確定できなかった理由は投げる。
+ *
+ * 止めるものは、止めるときに読む。 録り始めた画面とは別の画面からも止められ、録っている
+ * 途中でマイクが外れて捨てられていれば、確定する前に分かる。
+ *
+ * 確定したかが分からない失敗なら、同じ識別子で1回だけ送り直す。 Rust は受領証で答える
+ * ので、テイクは増えない。
+ */
+export const finishTake = async (lease: ProjectLease): Promise<FinishedTake> => {
+  const capture = await readCapture(lease);
+  if (capture === null) throw new Error("収録していない");
+  const variables = { lease, operationId: newOperationId(), capture };
+  const send = () => execute(FinishTakeDocument, variables);
+  const { finishTake: answer } = await send().catch((failure: unknown) => {
+    if (!mayHaveCommitted(failure)) throw failure;
+    return send();
+  });
+  if (answer.outcome.__typename !== "TakeCommitted") throw new Error(answer.outcome.message);
+  return answer.outcome.take;
 };
 
 const AdoptTakeDocument = graphql(`
