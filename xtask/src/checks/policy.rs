@@ -579,6 +579,7 @@ mod tests {
             &[
                 "if: contains(format(''' #'), github.event.issue.body)\n",
                 "env:\n  X: ${{ format('}} #{0}', github.event.issue.body) }}\n",
+                "env:\n  X: '${{ format('' #'', github.event.issue.body) }}'\n",
                 "'if': github.event.issue.body\n",
                 "if : github.event.issue.body\n",
             ],
