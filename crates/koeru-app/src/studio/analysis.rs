@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use koeru_audio::wav::MASTER_RATE_HZ;
-use koeru_core::analysis::TakeAnalysis;
+use koeru_core::analysis::{TakeAnalysis, TakeMetrics};
 use koeru_core::fingerprint::Digest;
 use koeru_core::frq;
 use koeru_failure::Outcome;
@@ -18,8 +18,8 @@ use koeru_synth::f0;
 use super::{DerivedTake, Studio, TakePitch, Unfinished, unknown_take};
 use crate::error::{AppError, Result};
 use crate::take_analysis::{
-    self, ANALYSIS_DEADLINE, RowReads, Setup, Step, TakeAnalysisInput, TakeAnalysisOutput,
-    TakeFacts,
+    self, ANALYSIS_DEADLINE, Measured, RowReads, Setup, Step, TakeAnalysisInput,
+    TakeAnalysisOutput, TakeFacts,
 };
 
 impl Studio {
@@ -41,7 +41,23 @@ impl Studio {
         }
     }
 
-    /// テイクの派生物を作る。 入力を集め、`JobRuntime` で計算し、受理して置く。
+    /// 録ったときの事実（計測値・欠落・遡れた長さ）を、解析を待たずに台帳へ置く。
+    ///
+    /// **解析が取り消されるか落ちると、どこにも残らなかった。** 計測を置くのは解析の途中の
+    /// 工程（[`Step::Measured`]）だけだった。 前後の無音は境界が要るので、ここでは 0。
+    /// 揃えられれば、解析が測り直した値で置き換える。
+    ///
+    /// 落ちても録音は確定しているので、失敗は返さず記録だけ残す。 画面へ返すのは
+    /// 解析の側の失敗で、ここの失敗では置き換えない。
+    fn record_take_facts(&mut self, take_id: i32, samples: &[f32], facts: &TakeFacts) {
+        let metrics = TakeMetrics::measure(samples, MASTER_RATE_HZ, None, None);
+        if let Err(e) = self.put_measured(take_id, &facts.measured(metrics)) {
+            e.with_outcome(Outcome::Committed).record("capture.facts");
+        }
+    }
+
+    /// テイクの派生物を作る。 確定のときの事実を置いてから、入力を集め、`JobRuntime` で計算し、
+    /// 受理して置く。
     ///
     /// 失敗を返さない（テイクは確定している）。 落ちた工程の失敗は [`DerivedTake::failure`]
     /// に入れ、画面へ返す値（波形の要約・計測）は、手元の標本から作れるぶんを必ず返す。
@@ -52,6 +68,7 @@ impl Studio {
         finished: crate::pump::Finished,
         facts: TakeFacts,
     ) -> DerivedTake {
+        self.record_take_facts(take_id, &finished.samples, &facts);
         let discontinuities = facts.counts.discontinuities;
         let input = self.collect_take_analysis(take_id, row_id, finished, facts);
         let mut derived = self.analyze_through_jobs(input);
@@ -344,15 +361,7 @@ impl Studio {
                         .record("take.align");
                 }
                 Step::Measured(m) => {
-                    let m = *m;
-                    self.writer()?.put_metrics(
-                        take_id,
-                        &m.metrics,
-                        m.counts,
-                        m.preroll_frames,
-                        m.guide_offset,
-                    )?;
-                    self.writer()?.put_take_gaps(take_id, &m.gaps)?;
+                    self.put_measured(take_id, &m)?;
                     out.metrics = m.metrics;
                 }
                 Step::Boundaries(saved) => {
@@ -380,6 +389,17 @@ impl Studio {
             }
         }
         Ok(())
+    }
+
+    fn put_measured(&mut self, take_id: i32, m: &Measured) -> Result<()> {
+        self.writer()?.put_metrics(
+            take_id,
+            &m.metrics,
+            m.counts,
+            m.preroll_frames,
+            m.guide_offset,
+        )?;
+        Ok(self.writer()?.put_take_gaps(take_id, &m.gaps)?)
     }
 
     /// テイクの WAV の指紋の印（`DEC-TTHX27`）。 開いていなければ空（読んだ標本が無いので、

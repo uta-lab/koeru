@@ -45,5 +45,4 @@ Song.range
 Song.singability
 Song.singable
 Take.analysis
-Take.capture
 Take.entries

@@ -30,6 +30,7 @@ use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
 use koeru_app_lib::studio::TakeResult;
 use koeru_audio::wav::MASTER_RATE_HZ;
+use koeru_core::analysis::TakeMetrics;
 use koeru_failure::Outcome;
 use koeru_runtime::jobs::{
     CancelOutcome, JobError, JobId, JobKind, JobRuntime, JobSpec, JobStatus, Priority,
@@ -148,6 +149,26 @@ fn join(handle: JoinHandle<Derived>) -> Derived {
     handle.join().expect("確定が panic しない")
 }
 
+/// `table` へ足すのを断らせる。
+fn refuse_insert(studio: &Studio, table: &str) {
+    let runtime = studio.runtime().expect("開いている");
+    let db = runtime.dir().root().join("project.db");
+    let mut conn = SqliteConnection::establish(&db.to_string_lossy()).expect("開けること");
+    diesel::sql_query(format!(
+        "CREATE TRIGGER refuse BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'x'); END"
+    ))
+    .execute(&mut conn)
+    .expect("実行できること");
+}
+
+/// 台帳に置いてある計測値。
+fn stored_metrics(studio: &Studio, take_id: i32) -> Option<TakeMetrics> {
+    let runtime = studio.runtime().expect("開いている");
+    let mut ledger = runtime.writer(runtime.lease()).expect("書き手を取れる");
+    let stored = ledger.metrics_of(take_id).expect("引ける");
+    stored.map(|s| s.metrics)
+}
+
 /// 解析は `JobRuntime` を通る。 待ちに並んで見え、終われば `Succeeded`（受領証はテイクの ID）。
 /// 応答の中身は以前と同じ形（oto・確信度・計測）で、失敗は載らない。
 #[test]
@@ -165,9 +186,14 @@ fn 確定の解析は_jobruntime_を通り応答の形は変わらない() {
         "解析が1件待っている（待ち数に出る）"
     );
     let _ = release.send(());
-    let (_studio, result) = join(handle);
+    let (studio, result) = join(handle);
 
     assert!(result.followup.is_none(), "{:?}", result.followup);
+    assert_eq!(
+        stored_metrics(&studio, result.take_id),
+        Some(result.metrics),
+        "確定の直後に置いた値は、測り直した値に置き換わる"
+    );
     assert!(result.oto.is_some(), "oto が付く");
     let confidence = result.confidence.expect("確信度が付く");
     assert!((0.0..=1.0).contains(&confidence), "{confidence}");
@@ -192,18 +218,7 @@ fn 確定の解析は_jobruntime_を通り応答の形は変わらない() {
 fn 置く途中で落ちた解析は_確定したか分からないと残す() {
     let (studio, root, row) = opened("half");
     let (jobs, lease) = (studio.jobs(), lease_of(&studio));
-    let db = studio
-        .runtime()
-        .expect("開いている")
-        .dir()
-        .root()
-        .join("project.db");
-    let mut conn = SqliteConnection::establish(&db.to_string_lossy()).expect("開けること");
-    diesel::sql_query(
-        "CREATE TRIGGER refuse BEFORE INSERT ON oto_values BEGIN SELECT RAISE(ABORT, 'x'); END",
-    )
-    .execute(&mut conn)
-    .expect("実行できること");
+    refuse_insert(&studio, "oto_values");
 
     let release = block_foreground(&jobs, lease);
     let handle = derive_in_thread(studio, row);
@@ -303,10 +318,37 @@ fn 解析を取り消してもテイクは残り_followup_に_jobs_が載る() {
     assert!(result.oto.is_none() && result.confidence.is_none());
     assert!(result.peak > 0.0, "画面へ返す値は手元の標本から作る");
     assert!(!result.thumbnail.is_empty());
+    assert_eq!(
+        stored_metrics(&studio, result.take_id),
+        Some(result.metrics),
+        "返した計測値は、解析が無くても台帳にある"
+    );
     // テイクは台帳に残っている。
     studio
         .waveform_window(result.take_id, 0.0, 100.0, 8)
         .expect("確定したテイクを引ける");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 確定の直後の計測を置けなくても、画面へ返す失敗は解析のもの。
+#[test]
+fn 確定の直後の計測を置けなくても_返す失敗は解析のもので_テイクは残る() {
+    let (studio, root, row) = opened("facts");
+    refuse_insert(&studio, "take_metrics");
+    let (jobs, lease) = (studio.jobs(), lease_of(&studio));
+    let release = block_foreground(&jobs, lease);
+
+    let handle = derive_in_thread(studio, row);
+    let job = queued_analysis(&jobs, &lease);
+    assert_eq!(jobs.cancel(job), CancelOutcome::Cancelled);
+    let _ = release.send(());
+    let (studio, result) = join(handle);
+
+    let followup = result.followup.expect("取り消しが載る");
+    assert_eq!(followup.code, "jobs.cancelled");
+    assert!(result.metrics.peak_dbfs.is_finite(), "測った値は返す");
+    assert_eq!(stored_metrics(&studio, result.take_id), None);
 
     let _ = std::fs::remove_dir_all(&root);
 }
