@@ -2,7 +2,7 @@
 //
 // 仕様の公開面。 `fsl_testgen_rust::wire` に渡す。
 // 仕様: KoeruProjectStorage（project-storage.fsl）
-// 出典の digest: sha256:994fff2a9d16cd87e2eeaedb9b0a6f85a25699bd7581007a0baf062b54644a3f
+// 出典の digest: sha256:4dcab905551040d51320f1474fe42f4ac96f3b17cea782ce05ad619b13da2d71
 
 #[rustfmt::skip]
 pub(crate) const SPEC: ::fsl_testgen_rust::Spec = ::fsl_testgen_rust::Spec {
@@ -37,7 +37,6 @@ pub(crate) const SPEC: ::fsl_testgen_rust::Spec = ::fsl_testgen_rust::Spec {
         ::fsl_testgen_rust::Action { name: "retry_commit", params: &[] },
         ::fsl_testgen_rust::Action { name: "readopt_earlier_take", params: &["i"] },
         ::fsl_testgen_rust::Action { name: "export_zip", params: &[] },
-        ::fsl_testgen_rust::Action { name: "record_more_after_complete", params: &["i"] },
         ::fsl_testgen_rust::Action { name: "crash_losing_part", params: &[] },
         ::fsl_testgen_rust::Action { name: "crash_after_declare", params: &[] },
         ::fsl_testgen_rust::Action { name: "crash_leaving_orphan", params: &[] },
