@@ -3,8 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use koeru_model::id::SubbankId;
-
 use super::count;
 use crate::error::{FailureAction, FailureClass, FailureOutcome};
 use crate::studio::SubbankSummary;
@@ -133,11 +131,6 @@ pub struct OperationIdReused {
     pub operation_id: String,
 }
 
-/// 指した枠の識別子を読む。 読めない識別子は、この版に無いものとして扱う。
-pub(crate) fn subbank_id(s: &str) -> Option<SubbankId> {
-    s.parse().ok().map(SubbankId::new)
-}
-
 /// 省くと既定（floor 割り当て）へ戻す（`ToneRangeInput`）。
 #[derive(Debug, Clone, Copy, Deserialize, specta::Type)]
 pub struct ToneRangeInput {
@@ -149,6 +142,8 @@ pub struct ToneRangeInput {
 
 #[cfg(test)]
 mod tests {
+    use koeru_model::id::SubbankId;
+
     use super::*;
 
     fn summary(id: i32, color: Option<&str>, tone: i32) -> SubbankSummary {
@@ -187,11 +182,5 @@ mod tests {
                 "hasTakes": true,
             })
         );
-    }
-
-    #[test]
-    fn 読めない識別子はこの版に無い枠として扱う() {
-        assert_eq!(subbank_id("12"), Some(SubbankId::new(12)));
-        assert_eq!(subbank_id("s12"), None);
     }
 }

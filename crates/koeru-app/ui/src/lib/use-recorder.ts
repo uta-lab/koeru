@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ProjectLease, SubbankId } from "~/lib/graphql/scalars";
+import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
 import { api, type TakeView } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
-import { type RecordingProgress, readProgress } from "~/lib/recording";
+import { type RecordingProgress, readProgress, startTake, type TakeTarget } from "~/lib/recording";
 
 /** テイクが1つ確定したときに呼び側へ渡すもの。 */
 type Settled = {
@@ -38,16 +38,15 @@ type RecorderOptions = {
    */
   onRetry: () => void;
   /**
-   * 録る前にマイクを開き直す（`REQ-4GQKKD`）。
+   * 録る前にマイクを開き直し、その貸与を返す（`REQ-4GQKKD`）。
    *
    * 選択の持ち主は Rust 側（`chosen_device`）だが、**起動し直したあとは
    * 選ばれているだけでストリームが開いていない。** 開くのを設定の面まで
    * 引っ張らないために、最初のテイクの手前で開く。
    *
-   * 開いてから始める。 開くのを待たずに `start_take` を呼ぶと、
-   * ストリームの無い状態への収録要求になる。
+   * 録るたびに呼ぶ。 貸与を持ち続けると、挿し直しで切れたものを送って断られる。
    */
-  ensureArmed: () => Promise<void>;
+  ensureInput: () => Promise<InputLeaseId>;
   /**
    * マウントした時点で Rust が収録中か（`chosen_device`）。
    *
@@ -66,7 +65,7 @@ type RecorderOptions = {
   /**
    * 録りはじめる前に数える助走（ミリ秒、`REQ-XED0WY`）と、1拍の長さ。
    *
-   * どちらかを省くと数えずに録りはじめる。 数えるのは `start_take` の**前**。
+   * どちらかを省くと数えずに録りはじめる。 数えるのは `startTake` の**前**。
    * Rust にテイクを捨てる口が無いので、録りはじめてから数えると、カウント中に
    * 取りやめたものも確定させるしかなくなる。 押した瞬間より前はプリロールが
    * 遡って拾う（`REQ-GDEXJ3`）ので、数えているあいだの音は落ちない。
@@ -108,7 +107,7 @@ export const useRecorder = ({
   onStatus,
   onError,
   onRetry,
-  ensureArmed,
+  ensureInput,
   initiallyRecording,
   subbank = null,
   leadInMs,
@@ -219,8 +218,8 @@ export const useRecorder = ({
    * 自分の番号でなくなったら確定させない——二重に確定させない（`REQ-F5HF3B`）。
    */
   const beginTake = useCallback(
-    async (starter: () => Promise<string>) => {
-      // `await starter()` の間は `recording` がまだ false なので、ボタンが押せる
+    async (target: TakeTarget) => {
+      // `await startTake(…)` の間は `recording` がまだ false なので、ボタンが押せる
       // ままになる。ここで弾く。開けなかったときは `null` を返す——
       // 番号を返すと、呼び出し側が「自分が開いたテイク」と取り違えて確定させにいく。
       //
@@ -231,11 +230,11 @@ export const useRecorder = ({
       arming.current = true;
       try {
         // 選ばれているマイクを開き直す（`REQ-4GQKKD`）。開いていれば何もしない。
-        await ensureArmed();
+        const input = await ensureInput();
         // 直前のテイクを消さない。 録音の途中でも自分の声を聴けることが中核なので、
         // 次を録り始めた瞬間に前のものが画面から消える形にしない。
         // 確定したら `settle` が差し替える。
-        await starter();
+        await startTake(queryClient, { lease, input, ...target });
         takeSeq.current += 1;
         setRecording(true);
         onStatus("収録中。終わったら「止める」");
@@ -245,7 +244,7 @@ export const useRecorder = ({
         arming.current = false;
       }
     },
-    [onStatus, ensureArmed],
+    [lease, onStatus, ensureInput, queryClient],
   );
 
   /** テイクを確定させて、呼び側へ渡す。 */
@@ -290,7 +289,7 @@ export const useRecorder = ({
     if (busy()) return;
     onRetry();
     (async () => {
-      if (await countIn()) await beginTake(() => api.startTake(subbank));
+      if (await countIn()) await beginTake({ subbank });
     })().catch(onError);
   }, [beginTake, busy, countIn, onError, onRetry, subbank]);
 
@@ -305,7 +304,8 @@ export const useRecorder = ({
       onRetry();
       (async () => {
         if (!(await countIn())) return;
-        if ((await beginTake(() => api.startRetake(rowId))) !== null) {
+        // 旧コマンドの `TakeView` と URL から来る行は、ただの文字列で届く。
+        if ((await beginTake({ row: rowId as RowId })) !== null) {
           onStatus("録り直しています。終わったら「止める」");
         }
       })().catch(onError);
@@ -340,7 +340,7 @@ export const useRecorder = ({
 
   const recordOnce = useCallback(
     async (holdMs: number) => {
-      const mine = await beginTake(() => api.startTake(subbank));
+      const mine = await beginTake({ subbank });
       // 開けなかった（既に開こうとしていた）なら、確定させにいかない。
       if (mine === null) return null;
       await sleepWhileRunning(holdMs);
@@ -356,7 +356,7 @@ export const useRecorder = ({
    *
    * 枠を指しているときは、その枠の録る順で見る。 版全体の次の行で
    * 見ると、枠を録り終えても別の枠の行が残っている限り回り続け、
-   * そのたびに `start_take` が `app.nothing_to_record` で断る。
+   * そのたびに `startTake` が `app.nothing_to_record` で断る。
    */
   const hasNextRow = useCallback(
     async () => (await readProgress(lease, subbank)).next !== null,

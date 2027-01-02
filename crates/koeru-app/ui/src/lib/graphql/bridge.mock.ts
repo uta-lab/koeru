@@ -33,16 +33,20 @@ export const send = fn(pending).mockName("graphql.send");
  */
 export const on = <TResult, TVariables>(document: TypedDocumentString<TResult, TVariables>) => {
   const operation = operationHash(document);
-  const answer = (make: (variables: TVariables) => ExecuteResponse) => {
+  const answer = (make: (variables: TVariables) => ExecuteResponse | Promise<ExecuteResponse>) => {
     const others = send.getMockImplementation() ?? pending;
     send.mockImplementation(async (request) =>
       request.operation === operation ? make(request.variables as TVariables) : others(request),
     );
   };
   return {
-    /** 答える。 予期できる失敗も、結果の union の枝としてここで返す。 */
-    respond: (data: (variables: TVariables) => TResult) =>
-      answer((variables) => ({ data: data(variables) })),
+    /**
+     * 答える。 予期できる失敗も、結果の union の枝としてここで返す。
+     *
+     * 約束を返せば、解けるまで答えない。 投げれば、運び口で失敗したことになる。
+     */
+    respond: (data: (variables: TVariables) => TResult | Promise<TResult>) =>
+      answer(async (variables) => ({ data: await data(variables) })),
     /** 想定外の失敗を返す。 読めた欄があるなら `data` に渡す。 */
     fail: (error: ResponseError, data: unknown = null) => answer(() => ({ data, errors: [error] })),
     /** 送った変数を、送った順に。 送っていなければ空。 */

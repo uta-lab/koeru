@@ -17,7 +17,7 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { graphql } from "~/gql";
 import { execute, newOperationId } from "~/lib/graphql/client";
-import type { DeviceId, InputLeaseId, ProjectLease } from "~/lib/graphql/scalars";
+import type { CaptureId, DeviceId, InputLeaseId, ProjectLease } from "~/lib/graphql/scalars";
 import { hasInput, PROBE_MS } from "~/lib/levels";
 import { ledgerKey } from "~/lib/queries";
 
@@ -122,21 +122,27 @@ export const inputDevicesQuery = () =>
     },
   });
 
+/** いま録っている1回。 録っていなければ `null`。 */
+export const readCapture = async (lease: ProjectLease): Promise<CaptureId | null> => {
+  const { project } = await execute(CurrentCapture, { lease });
+  if (project.__typename !== "Project") throw new Error(project.message);
+  return project.recording.activeCapture?.id ?? null;
+};
+
 const readInput = async (lease: ProjectLease) => {
   // 入力を先に引き、収録中かは別の operation で引く。 テイクの確定中は入力の欄がそこで
   // 待つので、収録中かは確定したあとの版から読める。 1つにまとめると、待つ前の版で
   // 「録っている」と答える。
   const { project: opened } = await execute(CurrentInput, { lease });
   if (opened.__typename !== "Project") throw new Error(opened.message);
-  const { project: captured } = await execute(CurrentCapture, { lease });
-  if (captured.__typename !== "Project") throw new Error(captured.message);
+  const capture = await readCapture(lease);
   return {
     /** この音源で使うと選んだマイク（`REQ-4GQKKD`）。 一度も選んでいなければ `null`。 */
     chosenDevice: opened.recording.chosenDevice ?? null,
     /** 開いている入力。 開いていなければ `null`。 */
     input: opened.recording.input ?? null,
     /** 収録中か。 面を移った先でも「止める」を出すのに要る。 */
-    recording: captured.recording.activeCapture != null,
+    recording: capture !== null,
   };
 };
 
