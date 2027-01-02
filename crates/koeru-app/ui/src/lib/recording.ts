@@ -26,7 +26,6 @@ import type {
   TakeId,
 } from "~/lib/graphql/scalars";
 import { dropInput, readCapture } from "~/lib/input-lease";
-import { errorMessage } from "~/lib/ipc";
 
 /** 開いている音源。 貸与が切れていれば、その理由を投げる。 */
 const opened = <T extends { __typename: string }>(project: T) => {
@@ -534,6 +533,9 @@ export const isInvalidated = (take: FinishedTake) => take.validity !== "VALID";
 /**
  * 確定したテイクの派生物。 読めなくても投げず、落ちた工程として返す。
  *
+ * 読めなかった理由の文はそのまま出さない。 「もう一度試してください」が「保存はできて
+ * います」に続き、録り直しを勧めているように読める。
+ *
  * 確定の答えと一緒に読まない。 読めない欄が1つあると答えが丸ごと失敗になり、保存できた
  * のに録れなかったと出る。
  */
@@ -550,16 +552,24 @@ const readDerivation = async (
       followup: analysis.__typename === "AnalysisFailed" ? analysis.message : null,
       voiced: entries.length > 0,
     };
-  } catch (failure) {
-    return { followup: errorMessage(failure), voiced: null };
+  } catch {
+    return { followup: "ただ、音を整えた結果を読み込めませんでした。", voiced: null };
   }
 };
+
+/** 保存できたテイクを読み返せない。 起きたことだけを言い、録り直しを勧めない。 */
+const savedButUnread = () =>
+  new Error("録れました。保存はできています。ただ、録れたものを読み込めませんでした。");
+
+/** テイクを確定したあとの失敗か。 結果の中の `take` は、確定した枝だけが持つ。 */
+const isAfterCommit = (failure: unknown) =>
+  failure instanceof GraphqlFailure && failure.path[2] === "take";
 
 /**
  * 録っている1回を止めて、確定する。 確定できなかった理由は投げる。
  *
  * 確定したかが分からない失敗なら、同じ識別子で1回だけ送り直す。 Rust は受領証で答える
- * ので、テイクは増えない。
+ * ので、テイクは増えない。 それでも読めず、確定したことだけが分かるなら、そう言う。
  */
 export const finishTake = async (
   lease: ProjectLease,
@@ -573,8 +583,14 @@ export const finishTake = async (
   });
   const settled =
     first !== null && (first.__typename === "TakeCommitted" || !isUnsettled(first.commit));
-  const outcome = settled ? first : await send();
-  if (outcome.__typename !== "TakeCommitted") throw new Error(outcome.message);
+  const outcome = settled
+    ? first
+    : await send().catch((failure: unknown) => {
+        throw isAfterCommit(failure) ? savedButUnread() : failure;
+      });
+  if (outcome.__typename !== "TakeCommitted") {
+    throw outcome.commit === "COMMITTED" ? savedButUnread() : new Error(outcome.message);
+  }
   return { ...outcome.take, ...(await readDerivation(lease, outcome.take.id)) };
 };
 

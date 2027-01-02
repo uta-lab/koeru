@@ -21,6 +21,20 @@ type Settled = {
   progress: RecordingProgress;
 };
 
+/**
+ * テイクを確定したあとの進み具合。
+ *
+ * 読めなかった理由の文は出さない。 保存できたあとに「もう一度試してください」と出ると、
+ * 録り直しを勧めているように読める。
+ */
+const readNext = async (lease: ProjectLease, subbank: SubbankId | null) => {
+  try {
+    return await readProgress(lease, subbank);
+  } catch {
+    throw new Error("次に録る行を読み込めませんでした。");
+  }
+};
+
 type RecorderOptions = {
   /** 開いている音源。 進み具合を読むのに要る。 */
   lease: ProjectLease;
@@ -292,7 +306,7 @@ export const useRecorder = ({
               ? "録れました。音高を選ぶと歌います"
               : "録れましたが、発声を見つけられませんでした",
       );
-      onSettled({ take: t, progress: await readProgress(lease, subbank) });
+      onSettled({ take: t, progress: await readNext(lease, subbank) });
       return t;
     } finally {
       // 失敗しても必ず下ろす。下ろさないと、止めるボタンが戻らない。
