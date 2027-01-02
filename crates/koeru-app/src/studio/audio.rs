@@ -46,7 +46,7 @@ impl Studio {
         self.leak
     }
 
-    /// いまの単発の再生。
+    /// いまの再生。
     pub(crate) fn clip(&self) -> Option<Clip> {
         self.output.clip()
     }

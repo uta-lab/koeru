@@ -80,7 +80,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 
 | コマンド | 行き先 | 種類 |
 |---|---|---|
-| `voice_state` | `Project.voice`。 画面が読む方式と行の数は `Project.voice` に無いので、残る | Query |
 | `otos_of_take` | `Take.entries` | Query |
 | `play_take` | `Mutation.playTake` と `Subscription.playbackEvents` | Mutation |
 | `finish_take` | `Mutation.finishTake`。 解析の進みは `Take.analysis` と `Subscription.jobEvents` | Mutation |
@@ -91,18 +90,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `output_kind` | `Query.audio` の `outputRoute` | Query |
 | `check_guide_leak` | `Mutation.checkGuideLeak`。 最後の結果は `InputLease.lastGuideLeakCheck` | Mutation |
 | `play_pitch` | `Mutation.playGuidePitch` | Mutation |
-| `song_status` | `RepertoireFacet.bank` | Query |
-| `song_plan` | `Song.plan` | Query |
-| `song_file_preview` | `Query.songFileDrafts` | Query |
-| `import_songs` | `Mutation.importSongs` | Mutation |
-| `rename_song` | `Mutation.renameSong` | Mutation |
-| `all_songs` | `RepertoireFacet.songs` | Query |
-| `set_song_transpose` | `Mutation.transposeSong` | Mutation |
-| `set_song_in_bank` | `Mutation.addSongToBank` / `Mutation.removeSongFromBank` | Mutation |
-| `repack_for_selection` | `Mutation.repackRecordingList`。 範囲は配列の位置ではなく `NoteId` で指す | Mutation |
-| `song_notes` | `Song.notes` | Query |
-| `sing_song` | `Mutation.singSong` と `Subscription.playbackEvents` | Mutation |
-| `latency_report` | `RepertoireFacet.previewLatency` | Query |
 | `preflight` | `ExportReadiness.materials` と `Mutation.prepareExport`。 名前を NFC へ直す副作用は計画の側へ移す（T08） | Query |
 | `use_mixed_channels` | `Mutation.mixInputChannels` | Mutation |
 | `stop_preview` | `Mutation.stopPlayback` | Mutation |
@@ -117,7 +104,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `validate_otos` | `Mutation.validateEntries` | Mutation |
 | `export_otos` | `Mutation.exportSettingsFile`。 パスを返さない | Mutation |
 | `stale_takes` | `ReviewFacet.outdatedRows` | Query |
-| `model_notice` | `ApplicationInfo.bundledModelNotice` | Query |
 | `package_settings` | `DistributionFacet.settings` | Query |
 | `set_package_settings` | `Mutation.saveDistributionSettings` | Mutation |
 | `set_package_icon` | `Mutation.replaceDistributionImage` / `removeDistributionImage`（`ICON`） | Mutation |

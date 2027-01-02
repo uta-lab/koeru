@@ -46,10 +46,10 @@ export const VoiceSettings = ({ id, name, method, rows, onRenamed }: VoiceSettin
     onSuccess: (_, { displayName }) => onRenamed(displayName),
     /*
       台帳の鍵ごと無効化する。 一覧だけ無効化していたので、
-      `voice_state` が持つ表示名は溜まったまま残っていた——
+      音源の面が読む表示名は溜まったまま残っていた——
       **音源を開き直すと、画面の名前だけ古いほうへ戻る**
       （`VoiceBody` は初期値としてそれを読む）。名前は manifest にあり、
-      `voice_state` も一覧も同じところから読む。
+      面も一覧も同じところから読む。
     */
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
