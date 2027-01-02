@@ -143,7 +143,7 @@ struct Leave {
 
 impl Drop for Leave {
     fn drop(&mut self) {
-        let _ = (&self.registry, self.id);
+        self.registry.stop(self.id);
     }
 }
 
