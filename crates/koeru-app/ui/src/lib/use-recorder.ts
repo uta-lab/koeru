@@ -359,8 +359,9 @@ export const useRecorder = ({
       let left = true;
       try {
         left = (await readCapture(lease)) !== null;
-      } catch {
-        // 読めなければ、上と同じに扱う。
+      } catch (unread) {
+        // 上と同じ。 読めないだけなら、録音は続いていることがある。
+        left = !(unread instanceof ProjectClosed);
       }
       throw failed(cause, left);
     }

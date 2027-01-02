@@ -601,6 +601,9 @@ export const finishTake = async (
   });
   const settled =
     first !== null && (first.__typename === "TakeCommitted" || !isUnsettled(first.commit));
+  if (first !== null && first.__typename !== "TakeCommitted" && first.commit === "COMMITTED") {
+    saved = true;
+  }
   const outcome = settled
     ? first
     : await send().catch((failure: unknown) => {
