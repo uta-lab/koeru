@@ -2,7 +2,7 @@
 //!
 //! 載せるのは固定の語彙か数値だけ。 **入力の印（`BasedOn`）・まとめる鍵・音源名・
 //! パス・歌詞は載せない**（`AGENTS.md` の禁止事項3）。 載せてよいフィールド名は
-//! `crates/koeru-app/tests/offline.rs` の `TRACE_FIELDS_ALLOWED` が持つ。
+//! `crates/koeru-app/src/diagnostics/fields.rs` が持つ。
 //!
 //! 記録は表のロックの外で出す（[`Outbox`]）。 記録の先（端末・ファイル）が遅くても、
 //! 待ち数を読む側や公開の線形化点が止まらない。

@@ -172,7 +172,8 @@ impl Session {
     pub fn select_device(&mut self, id: DeviceId) -> Result<()> {
         self.alive()?;
         self.expect_device(Device::NotSelected)?;
-        tracing::debug!(device = ?id, "デバイスを選択");
+        // 端末内のログに残す。 どのマイクで録ったかは、音の相談でいちばん先に要る。
+        tracing::info!(device = ?id, "デバイスを選択");
         self.device = Device::Selected;
         self.device_id = Some(id);
         self.settled()

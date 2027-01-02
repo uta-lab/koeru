@@ -16,6 +16,8 @@
 
 use std::path::Path;
 
+use koeru_app_lib::diagnostics::fields;
+
 /// 引いてはいけない crate。
 const NETWORK_CRATES: [&str; 9] = [
     "reqwest",
@@ -294,163 +296,6 @@ fn walk(dir: &Path, f: &mut impl FnMut(&Path, &str)) {
     }
 }
 
-/// トレースに載せてよいフィールド名（`REQ-J62SV0`、`REQ-3QBQDJ`、`REQ-VJPVP3`、`REQ-DEEM8M`、`DEC-SX20K7`）。
-///
-/// 数・寸法・列挙・ID だけ。自由文を入れない。
-/// 音源名・ファイルパス・歌詞・プロジェクト名が入ると、
-/// 「非公開のまま完成できる」という製品の前提が崩れる。
-const TRACE_FIELDS_ALLOWED: &[&str] = &[
-    // 失敗の記録（`DEC-F4THVT`）。 どれも `koeru-failure` の固定の語彙で、
-    // `phase` も工程を指す固定の名前。画面から来た値を入れない。
-    "code",
-    "class",
-    "outcome",
-    "phase",
-    // 背後の仕事の状態遷移（`koeru-runtime` の `jobs`、`DEC-BB77KC`）。
-    // どれも固定の語彙か数値で、利用者の内容を載せない。 `job_id` は実行ごとに振る
-    // ランダムな UUID で、素材にも本人にも結びつかない。 `lane` / `priority` /
-    // `admission` / 遷移の `outcome` は固定の語、`queue_wait_ms` と `inflight_bytes`
-    // は数。 入力の印（`BasedOn`）とまとめる鍵は載せない。
-    "job_id",
-    "priority",
-    "lane",
-    "queue_wait_ms",
-    "inflight_bytes",
-    "admission",
-    // 検査が複数行の event と省略形を読めるようになって見つかったもの。
-    // どれも件数・寸法・真偽・レート・OSStatus・固定の語彙で、本人のものではない。
-    "attempt",
-    "budget_ms",
-    "bytes",
-    // 試唱の待ち時間の区分（`latency::Case`）。固定の列挙。
-    "case",
-    "ch",
-    "converting",
-    "correlation",
-    "device_rate_hz",
-    "elapsed_ms",
-    "entries",
-    "got",
-    "held",
-    "held_ms",
-    "lag_ms",
-    "leaking",
-    "master_rate_hz",
-    "max_frames",
-    "may_mix",
-    "next_gain",
-    "presamp",
-    "rate",
-    // リサンプラの識別子（`koeru_audio::resample::IDENTIFIER`）。定数。
-    "resampler",
-    "rms",
-    "singable",
-    "songs",
-    "source_channel",
-    "status",
-    "subbanks",
-    // 別の音源から移ったか（`Studio::open_project`）。 真偽だけ。
-    "switching",
-    "want",
-    "want_ms",
-    "added_at",
-    // ここから下は、値そのものが本人のものではないもの。
-    // 数・レート・固定の語彙で、識別にも復元にも使えない。
-    "base_name",
-    "ceil_hz",
-    "cfg",
-    "discontinuities",
-    // 欠落の集計（`REQ-H70YXC`）。 件数だけで、位置や音源名は載せない。
-    "dropped",
-    "render_errors",
-    "frame_period_ms",
-    "from_ms",
-    "gates",
-    "guide_offset_frames",
-    "method",
-    // 録る順のモード（`REQ-H7KYYF`）。SongBankFirst か CoverageEfficiency の2語。
-    "mode",
-    "preroll_frames",
-    // 方式プリセットの ID（`REQ-QSVF0D`）。同梱の固定語彙で、本人のものではない。
-    "preset_id",
-    // 書き出し方（`REQ-P17Y7Y`）。classic / openutau / both の3語しかない。
-    "profile",
-    "sample_rate_hz",
-    "to_ms",
-    // 自動移調の量（`REQ-111XHB`）。-12 のような半音の数。
-    "semitones",
-    // 収録音高の本数（`REQ-RBX08S`）。1 か 3 のような数で、音高そのものではない。
-    "tones",
-    // 録り直しで固定した左ブランクを当て直した件数と、当て直せずに絶対位置のまま
-    // 写した件数（`DEC-RQXXA9`）。数だけ。
-    "shifted",
-    "absolute",
-    "bundled",
-    "columns",
-    "count",
-    "device",
-    // OS のデバイス識別子。`session.rs` が既に意図して記録している。
-    // 弱い指紋にはなるので、`DEC-SX20K7` の review_trigger
-    //（「ホワイトリストに載せたいフィールドが識別子として機能しうると判明したとき」）
-    // に当たったら見直す。
-    "device_id",
-    "dim",
-    // 特徴の次元数。40 のような数。モデルの形であって本人のものではない。
-    "dither",
-    "effects",
-    // OS 側の効果の列挙結果（`REQ-BS19BB`）。固定の種別が並ぶだけ。
-    "enc",
-    // 書き出しの拡張子。固定の語彙。
-    "ext",
-    "files",
-    "floor_hz",
-    // 探索の下限（Hz）。話者音域から決まる数で、声そのものではない。
-    "found",
-    // 見つかった件数。数だけ。
-    "frames",
-    // ライブラリを置いたファイルシステムの種類（`storage::FsKind::as_str`、
-    // `DEC-2Q60RX`）。固定の語彙で、置き場所そのものではない。
-    "fs_kind",
-    "id",
-    "in_bank",
-    "index",
-    "kind",
-    // スナップショットの契機。`realign` / `bulk_alias` などの固定語彙で、利用者の文字列ではない。
-    "label",
-    "len",
-    "len_ms",
-    "length_ms",
-    "measured_at",
-    "midi",
-    "ms",
-    "notes",
-    // GraphQL の operation の名前（`koeru-graphql`）。 アプリに埋め込んだ一覧の固定の語で、
-    // 変数も文書も載せない。
-    "operation",
-    "out_len",
-    "per_row",
-    "pixels",
-    "rate_hz",
-    "reason",
-    // 打ち切りや失敗の理由。`as_str` / `kind()` が返す固定語に限る。
-    // project の版（`DEC-N1VRYK`）。 単調に増える整数で、等しいかだけを比べる。
-    // 音源名にも識別子にもならない。
-    "revision",
-    "ring_capacity",
-    "row",
-    // 同梱の録音リストの行を指す。利用者の創作物ではないので載せてよい
-    // （`db.rs` の `fields(row = %t.row_id)` が既にそう扱っている）。
-    "row_id",
-    "rows",
-    "seconds",
-    "seq",
-    "set",
-    "take_id",
-    "takes",
-    "tone",
-    "value",
-];
-
 /// `#[tracing::instrument]` が記録するフィールド名が、許可リストに収まっている。
 ///
 /// `#[instrument]` は `skip()` に入れなかった引数を全部記録する。
@@ -463,7 +308,7 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
 fn トレースのフィールドが許可リストに収まっている() {
     let root = repo_root();
     let mut leaked = Vec::new();
-    let (mut files, mut events, mut spans) = (0_usize, 0_usize, 0_usize);
+    let (mut files, mut events, mut spans, mut messages) = (0_usize, 0_usize, 0_usize, 0_usize);
 
     // 全クレートを見る。 **足し忘れると、その crate だけ素通りする。**
     // `koeru-package` を足したとき、`verify` が配布名と `install.txt` の
@@ -484,8 +329,17 @@ fn トレースのフィールドが許可リストに収まっている() {
             // 実際に `device = ?id` がデバイス識別子を載せていた。
             for (line_no, name) in event_fields(text) {
                 events += 1;
-                if !TRACE_FIELDS_ALLOWED.contains(&name.as_str()) {
+                if !fields::allowed(&name) {
                     leaked.push(format!("{}:{line_no}: イベントの `{name}`", path.display()));
+                }
+            }
+            for (line_no, message) in event_messages(text) {
+                messages += 1;
+                if !fixed(&message) {
+                    leaked.push(format!(
+                        "{}:{line_no}: 文が固定の字でない: {message}",
+                        path.display()
+                    ));
                 }
             }
 
@@ -506,6 +360,8 @@ fn トレースのフィールドが許可リストに収まっている() {
                 let mut in_sig = false;
                 for probe in lines.iter().skip(i + 1).take(24) {
                     if !in_sig && !probe.contains("fn ") {
+                        // 改行を残す。 詰めると、行末のコメントが次の行まで消す。
+                        attr.push('\n');
                         attr.push_str(probe.trim());
                         continue;
                     }
@@ -548,7 +404,7 @@ fn トレースのフィールドが許可リストに収まっている() {
                         .iter()
                         .filter_map(|f| field_name(f.trim()))
                     {
-                        if !TRACE_FIELDS_ALLOWED.contains(&name.as_str()) {
+                        if !fields::allowed(&name) {
                             leaked.push(format!(
                                 "{}:{} の instrument の fields に `{name}`",
                                 path.display(),
@@ -620,7 +476,7 @@ fn トレースのフィールドが許可リストに収まっている() {
                     if skipped.iter().any(|s| s == name) {
                         continue;
                     }
-                    if TRACE_FIELDS_ALLOWED.contains(&name) {
+                    if fields::allowed(name) {
                         continue;
                     }
                     leaked.push(format!(
@@ -641,13 +497,25 @@ fn トレースのフィールドが許可リストに収まっている() {
     );
     // 0件で通らないようにする。 走査の先を打ち間違えても、件数で気づく（`DEC-60V7MK`）。
     assert!(
-        files > 80 && events > 40 && spans > 100,
-        "走査したものが少なすぎる（ファイル {files} / event のフィールド {events} / instrument {spans}）"
+        files > 80 && events > 40 && spans > 100 && messages > 40,
+        "走査したものが少なすぎる（ファイル {files} / event のフィールド {events} / 文 {messages} / instrument {spans}）"
     );
     println!(
         "ファイル {files} 個の event のフィールド {events} 件と instrument {spans} 個が、許可リスト {} 語に収まっている",
-        TRACE_FIELDS_ALLOWED.len()
+        fields::ALLOWED.len() + fields::LOCAL_ONLY.len()
     );
+}
+
+/// 入力デバイスの識別子と、歌詞の指紋になりうる行の ID は、端末の外へ出してよい名前に
+/// 入らない（`DEC-BNKG6C`）。
+#[test]
+fn 手がかりになる識別子は端末の中だけ() {
+    for name in ["device", "device_id", "row", "row_id"] {
+        assert!(fields::LOCAL_ONLY.contains(&name), "{name}");
+    }
+    for name in fields::LOCAL_ONLY {
+        assert!(!fields::ALLOWED.contains(name), "{name}");
+    }
 }
 
 /// 走査する crate。 `crates/` の下で `Cargo.toml` を持つディレクトリ全部。
@@ -691,11 +559,60 @@ fn トレースの読み方が改行と省略形を拾う() {
     let src = "tracing::info!(\n    device_rate_hz,\n    reason = e.code(),\n    %path,\n    \"始める {}\", x\n);\n// tracing::warn!(commented = 1)\n";
     let names: Vec<String> = event_fields(src).into_iter().map(|(_, n)| n).collect();
     assert_eq!(names, ["device_rate_hz", "reason", "path"]);
+    assert_eq!(event_messages(src), [(1, "\"始める {}\"".to_owned())]);
     assert_eq!(field_name("a == b"), None);
     assert_eq!(
         top_level_args("skip(self), fields(n = f(a, b)), err)"),
         ["skip(self)", " fields(n = f(a, b))", " err"]
     );
+}
+
+#[test]
+fn 文への差し込みは_書き方を変えても見つかる() {
+    for src in [
+        r##"info!("{x}")"##,
+        r##"tracing::event!(Level::INFO, "{}", x)"##,
+        r##"tracing::event!(target: "t", tracing::Level::INFO, rows = 1, "{x}")"##,
+        r###"info!(r"{x}")"###,
+        r###"info!(rows = 1, r#"ある "{x}""#)"###,
+        r##"info!["{x}"]"##,
+        r##"info!{"{x}"}"##,
+        r##"info ! ("{x}")"##,
+        r##"let u = "https://example.com"; info!("{x}")"##,
+        r##"let q = '"'; info!("{x}")"##,
+        r##"info!(concat!("a", "{x}"))"##,
+        r##"info!({ rows = 1 }, "{x}")"##,
+        r##"info!(/* 注 */ "{x}")"##,
+        r##"info!("my path" = x, "文")"##,
+        r##"info!(r#type = x, "文")"##,
+        r##"info_span!("work", { NAME } = x)"##,
+    ] {
+        let found = event_messages(src);
+        assert!(found.iter().any(|(_, m)| !fixed(m)), "{src}: {found:?}");
+    }
+    for src in [
+        r##"info!(rows = 1, "{{固定}}")"##,
+        r###"info!(r#"ある "字""#)"###,
+        r##"info!(a = '\'', b = "x = {}", "文")"##,
+        r##"tracing::info_span!(target: "t", "work", rows = 1)"##,
+        r##"// info!("{x}")"##,
+        r##"let s = "info!(\"{x}\")";"##,
+        r##"print_info!("{x}")"##,
+    ] {
+        let found = event_messages(src);
+        assert!(found.iter().all(|(_, m)| fixed(m)), "{src}: {found:?}");
+    }
+    for src in [
+        r##"event!(Level::INFO, path = x, "文")"##,
+        r##"info!["path" = x]"##,
+        r##"info!({ path = x }, "文")"##,
+        "info!(\n    // 注\n    path = x,\n)",
+        r##"span!(Level::INFO, "work", path = x)"##,
+        r##"info_span!("work", ?path)"##,
+    ] {
+        let names: Vec<String> = event_fields(src).into_iter().map(|(_, n)| n).collect();
+        assert_eq!(names, ["path"], "{src}");
+    }
 }
 
 #[test]
@@ -857,58 +774,192 @@ fn 境界のenumがバックエンドの綴りを網羅している() {
 ///
 /// **マクロの1行目しか読んでいなかった。** 引数を改行して並べた event と、
 /// 省略形のフィールドは、どちらも素通りしていた。 括弧の深さと文字列を見て
-/// 引数を切り、最初の文字列（文言）より前だけをフィールドとして読む。
+/// 引数を切り、文より前だけをフィールドとして読む。
 fn event_fields(text: &str) -> Vec<(usize, String)> {
-    const MACROS: [&str; 5] = ["info!(", "warn!(", "error!(", "debug!(", "trace!("];
+    recorded(text)
+        .into_iter()
+        .filter_map(|(line_no, piece)| match piece {
+            Piece::Field(name) => Some((line_no, name)),
+            Piece::Message(_) => None,
+        })
+        .collect()
+}
+
+/// イベントの文と span の名前。 許可リストを通らずに記録へ載るので、固定の字だけにする。
+fn event_messages(text: &str) -> Vec<(usize, String)> {
+    recorded(text)
+        .into_iter()
+        .filter_map(|(line_no, piece)| match piece {
+            Piece::Message(message) => Some((line_no, message)),
+            Piece::Field(_) => None,
+        })
+        .collect()
+}
+
+/// 1つの文字列だけで、差し込みが無い。 `concat!(…)` のように、字になる前の式も断る。
+fn fixed(message: &str) -> bool {
+    message.ends_with(['"', '#'])
+        && opaque(message) == Some((message.len(), false))
+        && !message.replace("{{", "").contains('{')
+}
+
+/// マクロの引数のうち、記録に載るもの。
+enum Piece {
+    Field(String),
+    /// 文。 欄として読めないものも、見落とさないようにここへ入れる。
+    Message(String),
+}
+
+/// イベントと span のマクロに書かれたものと、書かれた行。
+fn recorded(text: &str) -> Vec<(usize, Piece)> {
     let mut out = Vec::new();
-    for (start, _) in text.match_indices('!') {
-        let Some(m) = MACROS.iter().find(|m| {
-            start + 2 >= m.len() && text.get(start + 2 - m.len()..start + 2) == Some(**m)
-        }) else {
-            continue;
-        };
-        let begin = start + 2 - m.len();
-        let line_no = text[..begin].matches('\n').count() + 1;
-        let line = text[..begin].rsplit('\n').next().unwrap_or("");
-        // コメントの中の例は対象外。
-        if line.contains("//") {
-            continue;
+    for (line_no, name, args) in macro_calls(text) {
+        let mut args = args.iter().map(|a| a.trim()).filter(|a| {
+            !["target:", "parent:", "name:"]
+                .iter()
+                .any(|k| a.starts_with(k))
+        });
+        // この2つは、段を引数で受け取る。
+        if ["event", "span"].contains(&name) {
+            args.next();
         }
-        for arg in top_level_args(&text[start + 2..]) {
-            let arg = arg.trim();
-            // 文言より後ろは書式の引数。フィールドではない。
-            if arg.starts_with('"') {
-                break;
+        let span = name.ends_with("span");
+        if span {
+            out.extend(args.next().map(|a| (line_no, Piece::Message(a.to_owned()))));
+        }
+        for arg in args {
+            // `info!({ a = 1 }, "文")` の形。
+            if let Some(inner) = arg.strip_prefix('{').filter(|_| arg.ends_with('}')) {
+                out.extend(top_level_args(inner).iter().map(|f| {
+                    let f = f.trim();
+                    let piece =
+                        field_name(f).map_or_else(|| Piece::Message(f.to_owned()), Piece::Field);
+                    (line_no, piece)
+                }));
+                continue;
             }
             if let Some(name) = field_name(arg) {
-                out.push((line_no, name));
+                out.push((line_no, Piece::Field(name)));
+                continue;
+            }
+            out.push((line_no, Piece::Message(arg.to_owned())));
+            // 文より後ろは書式の引数。 フィールドではない。
+            if !span {
+                break;
             }
         }
     }
     out
 }
 
-/// 開き括弧の直後から、対応する閉じ括弧までを、深さ 0 の `,` で切る。
+/// 記録のマクロの呼び出し。 書かれた行、マクロの名前、引数。
+///
+/// 括弧の形は3つとも読む。 コメントと文字列の中は読まない。
+fn macro_calls(text: &str) -> Vec<(usize, &str, Vec<String>)> {
+    const MACROS: [&str; 12] = [
+        "event",
+        "info",
+        "warn",
+        "error",
+        "debug",
+        "trace",
+        "span",
+        "info_span",
+        "warn_span",
+        "error_span",
+        "debug_span",
+        "trace_span",
+    ];
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(ch) = text[at..].chars().next() {
+        let rest = &text[at..];
+        if let Some((end, _)) = opaque(rest) {
+            at += end;
+            continue;
+        }
+        let word = rest
+            .find(|c: char| !c.is_alphanumeric() && c != '_')
+            .map_or(rest, |end| &rest[..end]);
+        if word.is_empty() {
+            at += ch.len_utf8();
+            continue;
+        }
+        let args = rest[word.len()..]
+            .trim_start()
+            .strip_prefix('!')
+            .and_then(|r| r.trim_start().strip_prefix(['(', '[', '{']));
+        if let Some(args) = args.filter(|_| MACROS.contains(&word)) {
+            let line_no = text[..at].matches('\n').count() + 1;
+            out.push((line_no, word, top_level_args(args)));
+        }
+        at += word.len();
+    }
+    out
+}
+
+/// 先頭がコメント、文字列、文字なら、その長さと、コメントかどうか。
+fn opaque(rest: &str) -> Option<(usize, bool)> {
+    let until = |from: usize, close: &str| {
+        rest[from..]
+            .find(close)
+            .map_or(rest.len(), |i| from + i + close.len())
+    };
+    if rest.starts_with("//") {
+        return Some((rest.find('\n').unwrap_or(rest.len()), true));
+    }
+    if rest.starts_with("/*") {
+        return Some((until(2, "*/"), true));
+    }
+    let bare = rest.strip_prefix(['b', 'c']).unwrap_or(rest);
+    if let Some(raw) = bare.strip_prefix('r') {
+        let quoted = raw.trim_start_matches('#');
+        if quoted.starts_with('"') {
+            let hashes = "#".repeat(raw.len() - quoted.len());
+            let body = rest.len() - quoted.len() + 1;
+            return Some((until(body, &format!("\"{hashes}")), false));
+        }
+    }
+    if let Some(body) = rest.strip_prefix('"') {
+        let mut escaped = false;
+        let end = body.find(|c| {
+            let closes = c == '"' && !escaped;
+            escaped = c == '\\' && !escaped;
+            closes
+        });
+        return Some((end.map_or(rest.len(), |i| i + 2), false));
+    }
+    // 生存期間の `'a` は文字ではない。
+    let mut chars = rest.strip_prefix('\'')?.char_indices();
+    match chars.next()? {
+        (_, '\\') => {
+            chars.next();
+            let (i, _) = chars.find(|(_, c)| *c == '\'')?;
+            Some((i + 2, false))
+        }
+        _ => matches!(chars.next()?, (_, '\'')).then(|| {
+            let (i, _) = rest[1..].char_indices().nth(1).unwrap_or_default();
+            (i + 2, false)
+        }),
+    }
+}
+
+/// 開き括弧の直後から、対応する閉じ括弧までを、深さ 0 の `,` で切る。 コメントは落とす。
 fn top_level_args(rest: &str) -> Vec<String> {
     let mut parts = Vec::new();
     let mut cur = String::new();
     let mut depth = 0_i32;
-    let mut chars = rest.chars();
-    while let Some(ch) = chars.next() {
-        match ch {
-            '"' => {
-                cur.push(ch);
-                while let Some(c) = chars.next() {
-                    cur.push(c);
-                    if c == '\\' {
-                        if let Some(esc) = chars.next() {
-                            cur.push(esc);
-                        }
-                    } else if c == '"' {
-                        break;
-                    }
-                }
+    let mut at = 0;
+    while let Some(ch) = rest[at..].chars().next() {
+        if let Some((len, comment)) = opaque(&rest[at..]) {
+            if !comment {
+                cur.push_str(&rest[at..at + len]);
             }
+            at += len;
+            continue;
+        }
+        at += ch.len_utf8();
+        match ch {
             '(' | '[' | '{' => {
                 depth += 1;
                 cur.push(ch);
@@ -928,21 +979,22 @@ fn top_level_args(rest: &str) -> Vec<String> {
     parts
 }
 
-/// `name = 値` / `%name` / `?name` / `name` のフィールド名。 `target:` などの指定は除く。
+/// `name = 値` / `"name" = 値` / `%name` / `?name` / `name` のフィールド名。
 fn field_name(arg: &str) -> Option<String> {
-    if ["target:", "parent:", "name:"]
-        .iter()
-        .any(|k| arg.starts_with(k))
-    {
-        return None;
-    }
     let lhs = match arg.split_once('=') {
         // `==` や `>=` は比較。フィールドではない。
         Some((l, r)) if !r.starts_with('=') && !l.ends_with(['!', '<', '>']) => l,
         Some(_) => return None,
         None => arg,
     };
-    let name = lhs.trim().trim_start_matches(['%', '?']).trim();
+    let lhs = lhs.trim();
+    let quoted = lhs.strip_prefix('"').and_then(|l| l.strip_suffix('"'));
+    let name = match quoted {
+        // `=` の無い文字列は文。
+        Some(_) if !arg.contains('=') => return None,
+        Some(name) => name,
+        None => lhs.trim_start_matches(['%', '?']).trim(),
+    };
     (!name.is_empty()
         && name
             .chars()
