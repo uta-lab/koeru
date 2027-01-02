@@ -14,7 +14,7 @@ export const storyGlobs = (question: string | undefined): string[] => {
   if (question === undefined || question === "") return stable;
 
   if (!/^Q-[0-9A-HJKMNP-TV-Z]{6}$/.test(question)) {
-    throw new Error(`KOERU_WORKBENCH は問いの ID（`Q-` で始まる）: ${question}`);
+    throw new Error(`KOERU_WORKBENCH は問いの ID（Q- で始まる）: ${question}`);
   }
   // 打ち間違えると、安定だけが立って、試作が無いように見える。
   // 試作の場所を `new URL` に書かない。 境界の検査が、依存先として読んで落とす。
