@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-WCK2AX'
+title = 'koeru-failure が tracing だけを引く'
+targets = ['HYP-BQQ6HD']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-failure'
+target = 'purity'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 1
