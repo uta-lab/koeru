@@ -201,7 +201,7 @@ fn dispatch_other(root: &Path, entries: &[Entry], args: &[String], rep: Report) 
         Some("next-id") => match args.get(1) {
             Some(prefix) => commands::next_id(entries, prefix, rep),
             None => {
-                eprintln!("使い方: cargo xtask next-id <接頭辞>   例: SUITE-ALIGN");
+                eprintln!("使い方: cargo xtask next-id <接頭辞>");
                 ExitCode::FAILURE
             }
         },

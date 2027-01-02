@@ -83,6 +83,16 @@ pub struct TakeGapCounts {
     pub overflowed: usize,
 }
 
+/// 台帳に置いてあるテイクの計測値（[`Ledger::metrics_of`]）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StoredMetrics {
+    pub metrics: TakeMetrics,
+    /// [`TakeGapCounts::discontinuities`] のぶん。
+    pub discontinuities: usize,
+    /// 押した瞬間より前から遡れたフレーム数（`REQ-GDEXJ3`）。
+    pub preroll_frames: usize,
+}
+
 /// 欠落の種類（`take_gaps.kind` の表記）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GapRecordKind {
@@ -3026,9 +3036,9 @@ impl Ledger {
             .collect()
     }
 
-    /// テイクの計測値を引く。
+    /// テイクの計測値を引く。 置いていなければ `None`。
     #[tracing::instrument(skip(self), fields(take_id))]
-    pub fn metrics_of(&mut self, take_id: i32) -> Result<Option<TakeMetrics>> {
+    pub fn metrics_of(&mut self, take_id: i32) -> Result<Option<StoredMetrics>> {
         let row = take_metrics::table
             .filter(take_metrics::take_id.eq(take_id))
             .select((
@@ -3039,24 +3049,32 @@ impl Ledger {
                 take_metrics::noise_floor_rms,
                 take_metrics::leading_margin_ms,
                 take_metrics::trailing_margin_ms,
+                take_metrics::discontinuities,
+                take_metrics::preroll_frames,
             ))
-            .first::<(f64, f64, i32, f64, f64, f64, f64)>(&mut self.conn)
+            .first::<(f64, f64, i32, f64, f64, f64, f64, i32, i32)>(&mut self.conn)
             .optional()
             .map_err(db("metrics_of"))?;
 
         Ok(row.map(
-            |(peak_dbfs, rms, runs, dc_offset, noise_floor_rms, lead, trail)| TakeMetrics {
-                peak_dbfs: if peak_dbfs <= SILENT_PEAK_DBFS {
-                    f64::NEG_INFINITY
-                } else {
-                    peak_dbfs
-                },
-                rms,
-                full_scale_runs: u32::try_from(runs).unwrap_or(0),
-                dc_offset,
-                noise_floor_rms,
-                leading_margin_ms: lead,
-                trailing_margin_ms: trail,
+            |(peak_dbfs, rms, runs, dc_offset, noise_floor_rms, lead, trail, jumps, preroll)| {
+                StoredMetrics {
+                    metrics: TakeMetrics {
+                        peak_dbfs: if peak_dbfs <= SILENT_PEAK_DBFS {
+                            f64::NEG_INFINITY
+                        } else {
+                            peak_dbfs
+                        },
+                        rms,
+                        full_scale_runs: u32::try_from(runs).unwrap_or(0),
+                        dc_offset,
+                        noise_floor_rms,
+                        leading_margin_ms: lead,
+                        trailing_margin_ms: trail,
+                    },
+                    discontinuities: usize::try_from(jumps).unwrap_or(0),
+                    preroll_frames: usize::try_from(preroll).unwrap_or(0),
+                }
             },
         ))
     }
@@ -5546,6 +5564,37 @@ mod tests {
             .execute(&mut l.conn)
             .expect("入る");
         assert_eq!(l.releases().expect("引ける").len(), 1);
+    }
+
+    /// 確定の直後と解析のあとの2回置くので、後から置いたほうが残る。 無音のピークは
+    /// `-inf` のまま往復する。
+    #[test]
+    fn 計測値は数と遡れた長さごと読み戻せ_置き直すと入れ替わる() {
+        let (mut l, sid, list) = ready();
+        let t = l
+            .commit_take(&take(&list[0].id, sid, 1))
+            .expect("確定できる");
+        assert_eq!(l.metrics_of(t).expect("引ける"), None);
+
+        let silent = TakeMetrics::measure(&[0.0; 441], 44_100, None, None);
+        let aligned = TakeMetrics::measure(&[0.5; 44_100], 44_100, Some(310.0), Some(650.0));
+        for (metrics, discontinuities, preroll_frames) in [(silent, 2, 22_050), (aligned, 3, 4410)]
+        {
+            let gaps = TakeGapCounts {
+                discontinuities,
+                ..TakeGapCounts::default()
+            };
+            l.put_metrics(t, &metrics, gaps, preroll_frames, None)
+                .expect("書き込める");
+            assert_eq!(
+                l.metrics_of(t).expect("引ける"),
+                Some(StoredMetrics {
+                    metrics,
+                    discontinuities,
+                    preroll_frames,
+                })
+            );
+        }
     }
 }
 

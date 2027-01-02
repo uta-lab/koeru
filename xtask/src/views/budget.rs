@@ -4,38 +4,33 @@
 //! （提案書 5.1.5、実装計画 9.1）。 手書きの正本にしないので、ここにあるのは値を持ち回る型と、
 //! それを配分から作る [`BudgetView::build`] だけで、書き戻す口は無い。
 //!
-//! 数え方は、今の `check-budgets` が合否を持っているあいだ、それと同じ。 違うと D08 の
-//! 切り替えで「予算の合計が変わった」ことになるので、`#[cfg(test)]` が実在の meta と fixture の
-//! 両方で突き合わせる。
+//! 数え方は、合否を持つ `check-budgets` と同じ。 `#[cfg(test)]` が実在の meta と fixture の両方で
+//! 突き合わせる。
 //!
-//! - 合計に入れるのは `step` の行だけ（`kind` が無い行も `step`）。 小計の行と参考の行は
-//!   二重計上になるので入れない
+//! - 配分の行は全部、合計に入る
 //! - `mode` の無い行は、どのモードにも乗る共通分。 `mode` を持つ行はそのモードでだけ数える
 //! - 上限と比べるのは、モードごとの合計（共通分 + そのモード）の最大値。 モードが1つも
 //!   無ければ共通分
 //! - `measured` が真でない行は、観測ではなく枠。 [`Step::observed_value`] は枠を返さない
 //!
-//! 予算は、旧い `budget` と、配分を持つ定量の要件（`requirement`）の両方から読む。 数え方は同じ。
-//! 小計は、要件の配分が持つ `group` ごとに計算する（`DEC-GR0QPN` の写し方の13）。
+//! 予算は、配分を持つ定量の要件（`requirement`）。 小計は、配分が持つ `group` ごとに計算する
+//! （`DEC-GR0QPN` の写し方の13）。
 //!
-//! 規模（[`WorkloadView`]）から導く値は、入力と演算で書いてあれば計算し直す（[`derivation`]）。
-//! SCALE の式は文章で、計算できないので、値の由来（観測・式の結果・未設定）を分けるまで。
-//! 目標値（TGT）は、意味で分類されるまで数量として読まない（`DEC-FDA2XB`）。
+//! 規模（[`WorkloadView`]）から導く値は、入力と演算から計算し直す（[`derivation`]）。
 //!
 //! [`derivation`]: super::derivation
 
 use std::collections::BTreeMap;
 
-use super::derivation::{DerivationError, evaluate};
+use super::derivation::{DerivationError, Evaluated, evaluate};
 use crate::graph::{NodeKey, SemanticGraph};
 use crate::knowledge::Id;
 use crate::knowledge::design::{Design, Workload};
 
-/// 上限や規模を導いた要件への関係。 `source_requirements` は D00 の仮の名前で、legacy が消えると
-/// 無くなる。
-const SOURCES: &[&str] = &["source_requirements", "derived_from"];
-/// 上限が前提にする workload への関係。 `derives_from` は legacy の側。
-const PREMISES: &[&str] = &["derives_from", "runs_with"];
+/// 規模の数の出どころの要件への関係。
+const SOURCES: &str = "derived_from";
+/// 上限が前提にする規模への関係。
+const PREMISES: &str = "runs_with";
 
 /// 上限を表す `operator`。
 const UPPER_BOUND: &str = "<=";
@@ -46,9 +41,6 @@ pub(crate) enum BudgetIssue {
     /// `limit` が整数でない（無い、または文字列・小数）。 この予算は数えられず、
     /// [`BudgetView::budgets`] に載らない。
     LimitNotInteger { id: Id },
-    /// 配分の `kind` が `step` / `subtotal` / `reference` のどれでもない。 合計には入れず、
-    /// [`SkippedRows::unknown`] に数える。
-    UnknownRowKind { id: Id, kind: String },
     /// 要件の `operator` が `<=` でない（書かれていないものも）。 山が上限を超えていないかを
     /// 見るので、ほかの比べ方の要件には当てられない。
     NotUpperBound { id: Id },
@@ -64,10 +56,10 @@ pub(crate) enum BudgetIssue {
     },
 }
 
-/// 合計に入る配分の1行（`step`）。
+/// 配分の1行。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Step {
-    /// legacy では `name` と `item` の両方の綴りがある。
+    /// 行の名前（`name`）。
     pub(crate) label: Option<String>,
     /// 数値が無い（または整数でない）行は、合計に 0 として入り、
     /// [`Budget::steps_without_value`] に数える。
@@ -93,17 +85,6 @@ impl Step {
     }
 }
 
-/// 合計に入れなかった行の数。
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct SkippedRows {
-    /// 小計の行。 値は文章（`stated`）で、足し直せる形ではない。
-    pub(crate) subtotal: usize,
-    /// 参考の行。 実測の引用などで、配分ではない。
-    pub(crate) reference: usize,
-    /// `kind` が知らない値の行。 [`BudgetIssue::UnknownRowKind`] も出る。
-    pub(crate) unknown: usize,
-}
-
 /// 1つのモードの小計。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ModeTotal {
@@ -118,7 +99,7 @@ pub(crate) struct ModeTotal {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Peak {
     /// 山になったモード。 モードが無ければ `None`。 同点が複数あるときは、名前順で最後の
-    /// モード（今の `check-budgets` と同じ）。 全部は [`Tally::modes_at_peak`]。
+    /// モード（`check-budgets` と同じ）。 全部は [`Tally::modes_at_peak`]。
     pub(crate) mode: Option<String>,
     pub(crate) total: i64,
 }
@@ -179,7 +160,7 @@ impl Tally {
                 total: common.saturating_add(own),
             })
             .collect();
-        // `max_by_key` は同点なら最後を返す。 今の `check-budgets` の山の選び方と同じ。
+        // `max_by_key` は同点なら最後を返す。 `check-budgets` の山の選び方と同じ。
         let peak = modes.iter().max_by_key(|m| m.total).map_or(
             Peak {
                 mode: None,
@@ -213,15 +194,12 @@ pub(crate) struct Budget {
     pub(crate) id: Id,
     pub(crate) title: Option<String>,
     pub(crate) unit: String,
-    /// 上限が成り立つ条件。 legacy では文章で、workload の locator ではない。
+    /// 上限が成り立つ条件の文章。
     pub(crate) scope: Option<String>,
     pub(crate) limit: i64,
-    /// 上限を導いた要件。
-    pub(crate) sources: Vec<Id>,
-    /// 上限が前提にするもの。 workload に解けるかは [`BudgetView::workload`] が言う。
-    pub(crate) derives_from: Vec<Id>,
+    /// 上限が前提にする規模。 記録として在るかは [`BudgetView::workload`] が言う。
+    pub(crate) workloads: Vec<Id>,
     pub(crate) steps: Vec<Step>,
-    pub(crate) skipped: SkippedRows,
     pub(crate) tally: Tally,
     pub(crate) groups: Vec<GroupTotal>,
 }
@@ -280,11 +258,9 @@ pub(crate) enum ValueBasis {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DerivedValue {
     pub(crate) name: Option<String>,
-    /// 入力から計算した値。 legacy の行は計算できないので、書いてあるとおりの値。
+    /// 入力から計算した値。
     pub(crate) value: Option<f64>,
     pub(crate) unit: Option<String>,
-    /// legacy の行の、文章の式。
-    pub(crate) formula: Option<String>,
     pub(crate) basis: ValueBasis,
 }
 
@@ -293,10 +269,8 @@ pub(crate) struct DerivedValue {
 pub(crate) struct WorkloadView {
     pub(crate) id: Id,
     pub(crate) title: Option<String>,
-    /// workload の定義。 legacy だけが持つ。
-    pub(crate) definition: Option<String>,
     pub(crate) scope: Option<String>,
-    /// 定義の元になった要件。
+    /// 数の出どころの要件。
     pub(crate) sources: Vec<Id>,
     pub(crate) derived: Vec<DerivedValue>,
 }
@@ -322,43 +296,32 @@ impl BudgetView {
                         .push(BudgetIssue::LimitNotInteger { id: id.clone() });
                     continue;
                 };
-                if !quantity.is_legacy() && quantity.operator() != Some(UPPER_BOUND) {
+                if quantity.operator() != Some(UPPER_BOUND) {
                     view.issues
                         .push(BudgetIssue::NotUpperBound { id: id.clone() });
                 }
                 let mut steps = Vec::new();
-                let mut skipped = SkippedRows::default();
                 for row in quantity.allocations() {
-                    if !quantity.is_legacy() && row.has_unreadable_value() {
+                    let label = row.name().map(str::to_owned);
+                    if row.has_unreadable_value() {
                         view.issues.push(BudgetIssue::StepValueNotInteger {
                             id: id.clone(),
-                            label: row.label().map(str::to_owned),
+                            label: label.clone(),
                         });
                     }
-                    if !quantity.is_legacy() && row.value().is_some_and(i64::is_negative) {
+                    if row.value().is_some_and(i64::is_negative) {
                         view.issues.push(BudgetIssue::NegativeStepValue {
                             id: id.clone(),
-                            label: row.label().map(str::to_owned),
+                            label: label.clone(),
                         });
                     }
-                    match row.kind().unwrap_or("step") {
-                        "step" => steps.push(Step {
-                            label: row.label().map(str::to_owned),
-                            value: row.value(),
-                            mode: row.mode().map(str::to_owned),
-                            group: row.group().map(str::to_owned),
-                            measured: row.measured() == Some(true),
-                        }),
-                        "subtotal" => skipped.subtotal += 1,
-                        "reference" => skipped.reference += 1,
-                        other => {
-                            skipped.unknown += 1;
-                            view.issues.push(BudgetIssue::UnknownRowKind {
-                                id: id.clone(),
-                                kind: other.to_owned(),
-                            });
-                        }
-                    }
+                    steps.push(Step {
+                        label,
+                        value: row.value(),
+                        mode: row.mode().map(str::to_owned),
+                        group: row.group().map(str::to_owned),
+                        measured: row.measured() == Some(true),
+                    });
                 }
                 let tally = Tally::of(&steps);
                 let groups = group_totals(&steps);
@@ -368,10 +331,8 @@ impl BudgetView {
                     unit: quantity.unit().unwrap_or_default().to_owned(),
                     scope: quantity.scope().map(str::to_owned),
                     limit,
-                    sources: related(graph, id, SOURCES),
-                    derives_from: related(graph, id, PREMISES),
+                    workloads: related(graph, id, PREMISES),
                     steps,
-                    skipped,
                     tally,
                     groups,
                 });
@@ -380,7 +341,6 @@ impl BudgetView {
                 view.workloads.push(WorkloadView {
                     id: id.clone(),
                     title: workload.title().map(str::to_owned),
-                    definition: workload.basis().map(str::to_owned),
                     scope: workload.scope().map(str::to_owned),
                     sources: related(graph, id, SOURCES),
                     derived,
@@ -395,27 +355,21 @@ impl BudgetView {
     /// 規模から導く値。 計算できない行や、書かれた値と合わない行は、問題に足す。
     fn derived_values(&mut self, id: &Id, workload: &Workload<'_>) -> Vec<DerivedValue> {
         let rows = workload.calculations();
-        let values: Vec<Option<f64>> = if workload.is_legacy() {
-            rows.iter().map(|row| row.value()).collect()
-        } else {
-            let evaluated = evaluate(&rows);
-            for (row, out) in rows.iter().zip(&evaluated) {
-                self.issues
-                    .extend(out.errors.iter().map(|error| BudgetIssue::Derivation {
-                        id: id.clone(),
-                        row: row.name().map(str::to_owned),
-                        error: error.clone(),
-                    }));
-            }
-            evaluated.into_iter().map(|out| out.value).collect()
-        };
+        let evaluated = evaluate(&rows);
+        for (row, out) in rows.iter().zip(&evaluated) {
+            self.issues
+                .extend(out.errors.iter().map(|error| BudgetIssue::Derivation {
+                    id: id.clone(),
+                    row: row.name().map(str::to_owned),
+                    error: error.clone(),
+                }));
+        }
         rows.iter()
-            .zip(values)
-            .map(|(row, value)| DerivedValue {
+            .zip(evaluated)
+            .map(|(row, Evaluated { value, .. })| DerivedValue {
                 name: row.name().map(str::to_owned),
                 value,
                 unit: row.unit().map(str::to_owned),
-                formula: row.formula().map(str::to_owned),
                 basis: match (value, row.measured() == Some(true)) {
                     (None, _) => ValueBasis::Pending,
                     (Some(_), true) => ValueBasis::Observed,
@@ -456,13 +410,13 @@ impl BudgetView {
     }
 }
 
-/// `from` から `relations` のどれかで出る edge の行き先。 ID の順で、重複しない。
+/// `from` から `relation` で出る edge の行き先。 ID の順で、重複しない。
 /// 行き先が記録として在るかは見ない（宙に浮いた edge は `Design::audit` が出す）。
-fn related(graph: &SemanticGraph, from: &Id, relations: &[&str]) -> Vec<Id> {
+fn related(graph: &SemanticGraph, from: &Id, relation: &str) -> Vec<Id> {
     let mut out: Vec<Id> = graph
         .outgoing(&NodeKey::Object(from.clone()))
         .iter()
-        .filter(|r| relations.contains(&r.name))
+        .filter(|r| r.name == relation)
         .filter_map(|r| match &r.to {
             NodeKey::Object(id) => Some(id.clone()),
             NodeKey::Locator { .. } => None,
@@ -473,8 +427,7 @@ fn related(graph: &SemanticGraph, from: &Id, relations: &[&str]) -> Vec<Id> {
     out
 }
 
-/// fixture の ID は `fix` を領域にする（`check-references` が拾わない綴り）。 実在する meta を
-/// 読ませる試験が、最後に1本ある。
+/// fixture の ID は、例示のために空けてあるものを使う。 実在する meta を読ませる試験が、最後にある。
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -490,10 +443,10 @@ mod tests {
         raw.parse().expect("ID の形")
     }
 
-    /// 1つの予算の meta。 `rows` は `[[allocations]]` の中身。
+    /// 配分を持つ定量の要件の meta。 `rows` は `[[allocations]]` の中身。
     fn budget_toml(id: &str, limit: &str, rows: &[&str]) -> String {
         let mut s = format!(
-            "schema = 'budget'\nid = '{id}'\ntitle = '予算'\nlimit = {limit}\nunit = 'MB'\nscope = '条件'\n"
+            "schema = 'requirement'\nid = '{id}'\ntitle = '予算'\nstatement = '上限'\nkind = 'quantitative'\noperator = '<='\nlimit = {limit}\nunit = 'MB'\nscope = '条件'\nworkloads = ['workload:fix']\n"
         );
         for row in rows {
             s.push_str("\n[[allocations]]\n");
@@ -503,11 +456,41 @@ mod tests {
         s
     }
 
+    const WORKLOAD_PATH: &str = "meta/verification/workloads/fix.toml";
+
+    const WORKLOAD: &str = "schema = 'workload'
+id = 'workload:fix'
+title = '規模'
+scope = '範囲'
+derived_from = ['TR-fix-01']
+
+[[derived]]
+name = '総行数'
+unit = '行'
+op = 'product'
+inputs = [
+  { name = '1音階の行数', value = 312, unit = '行/音階' },
+  { name = '音階の数', value = 3, unit = '音階' },
+]
+value = 936
+measured = false
+
+[[derived]]
+name = '収録にかかる時間'
+unit = '秒'
+op = 'product'
+inputs = [{ ref = '総行数' }, { name = '1行の秒数', unit = '秒/行' }]
+measured = false
+";
+
+    /// 予算と、それが前提にする規模を持つ版。
     fn files_of(budgets: &[(&str, String)]) -> BTreeMap<String, String> {
-        budgets
+        let mut files: BTreeMap<String, String> = budgets
             .iter()
-            .map(|(id, body)| (format!("meta/budgets/{id}.toml"), body.clone()))
-            .collect()
+            .map(|(id, body)| (format!("meta/requirements/{id}.toml"), body.clone()))
+            .collect();
+        files.insert(WORKLOAD_PATH.to_owned(), WORKLOAD.to_owned());
+        files
     }
 
     fn in_memory(files: &BTreeMap<String, String>) -> RepoView {
@@ -518,43 +501,27 @@ mod tests {
         BudgetView::from_design(&Design::load(&in_memory(files)))
     }
 
-    /// 1つだけ置いた予算を数える。 読み込みの問題は無いことも確かめる。
+    /// 1つだけ置いた予算を数える。 `check-budgets` と同じ数になることと、問題が無いことも確かめる。
     fn one(limit: &str, rows: &[&str]) -> Budget {
-        let files = files_of(&[("BUDGET-fix-001", budget_toml("BUDGET-fix-001", limit, rows))]);
-        let design = Design::load(&in_memory(&files));
-        assert_eq!(design.issues(), &[]);
-        let view = BudgetView::from_design(&design);
+        let files = files_of(&[(ID, budget_toml(ID, limit, rows))]);
+        let view = assert_agrees(&in_memory(&files));
         assert_eq!(view.issues(), &[]);
-        view.budget(&id("BUDGET-fix-001"))
-            .expect("予算が載る")
-            .clone()
+        view.budget(&id(ID)).expect("予算が載る").clone()
     }
 
-    const COMMON_MEASURED: &str = "name = '共通'\nkind = 'step'\nvalue = 100\nmeasured = true";
-    const COMMON_NO_VALUE: &str = "name = '値なし'\nkind = 'step'\nmeasured = false";
-    const REC_400: &str =
-        "name = '収録 a'\nkind = 'step'\nmode = '収録中'\nvalue = 400\nmeasured = false";
-    const REC_100: &str = "item = '収録 b'\nmode = '収録中'\nvalue = 100";
-    const EDIT_300: &str =
-        "name = '編集'\nkind = 'step'\nmode = '編集中'\nvalue = 300\nmeasured = false";
-    const SUBTOTAL: &str = "name = '小計'\nkind = 'subtotal'\nstated = '1.0s'";
-    const REFERENCE: &str = "name = '参考'\nkind = 'reference'\nstated = '実測'";
-
+    const ID: &str = "REQ-X00001";
+    const COMMON_MEASURED: &str = "name = '共通'\nvalue = 100\nmeasured = true";
+    const COMMON_NO_VALUE: &str = "name = '値なし'\nmeasured = false";
+    const REC_400: &str = "name = '収録 a'\nmode = '収録中'\nvalue = 400\nmeasured = false";
+    const REC_100: &str = "name = '収録 b'\nmode = '収録中'\nvalue = 100";
+    const EDIT_300: &str = "name = '編集'\nmode = '編集中'\nvalue = 300\nmeasured = false";
     // ## 数え方
 
     #[test]
     fn 共通分とモード別の小計と山と余白を配分から数える() {
         let b = one(
             "1000",
-            &[
-                COMMON_MEASURED,
-                COMMON_NO_VALUE,
-                REC_400,
-                REC_100,
-                EDIT_300,
-                SUBTOTAL,
-                REFERENCE,
-            ],
+            &[COMMON_MEASURED, COMMON_NO_VALUE, REC_400, REC_100, EDIT_300],
         );
         assert_eq!(b.limit, 1000);
         assert_eq!(b.unit, "MB");
@@ -581,27 +548,25 @@ mod tests {
         assert!(!b.is_over_limit());
     }
 
+    /// 合計から外す印は無い。 知らない欄は `check-meta` が落とすが、ここでも黙って外さない。
     #[test]
-    fn 小計と参考の行は合計に入れず数だけ持つ() {
-        let b = one("1000", &[COMMON_MEASURED, SUBTOTAL, SUBTOTAL, REFERENCE]);
-        assert_eq!(b.steps.len(), 1);
-        assert_eq!(b.tally.common, 100);
-        assert_eq!(
-            b.skipped,
-            SkippedRows {
-                subtotal: 2,
-                reference: 1,
-                unknown: 0,
-            }
+    fn どの行も合計に入り_種類を書いて外すことはできない() {
+        let b = one(
+            "1000",
+            &[
+                REC_100,
+                COMMON_MEASURED,
+                "name = '小計'\nkind = 'subtotal'\nvalue = 7",
+                "name = '謎'\nkind = 'mystery'\nvalue = 8",
+            ],
         );
-    }
-
-    #[test]
-    fn kind_を書かない行は_step_で_name_も_item_も_label_になる() {
-        let b = one("1000", &[REC_100, COMMON_MEASURED]);
-        assert_eq!(b.steps.len(), 2);
-        assert_eq!(b.steps[0].label.as_deref(), Some("収録 b"));
-        assert_eq!(b.steps[1].label.as_deref(), Some("共通"));
+        let labels: Vec<Option<&str>> = b.steps.iter().map(|s| s.label.as_deref()).collect();
+        assert_eq!(
+            labels,
+            [Some("収録 b"), Some("共通"), Some("小計"), Some("謎")]
+        );
+        assert_eq!(b.tally.common, 115);
+        assert_eq!(b.peak().total, 215);
     }
 
     #[test]
@@ -644,11 +609,9 @@ mod tests {
     // ## 境界
 
     #[test]
-    fn 合計に入る配分が0件なら山は0で余白は上限そのまま() {
-        // 読み込みは配分の表を1件以上要求する。 合計に入る行が無いのは、小計だけの予算。
-        let b = one("1000", &[SUBTOTAL]);
-        assert!(b.steps.is_empty());
-        assert_eq!(b.skipped.subtotal, 1);
+    fn 数値のある配分が0件なら山は0で余白は上限そのまま() {
+        let b = one("1000", &[COMMON_NO_VALUE]);
+        assert_eq!(b.steps.len(), 1);
         assert_eq!(b.tally.common, 0);
         assert_eq!(b.peak().total, 0);
         assert_eq!(b.peak().mode, None);
@@ -707,93 +670,49 @@ mod tests {
     #[test]
     fn 整数でない上限の予算は数えず_問題として出る() {
         let files = files_of(&[
-            (
-                "BUDGET-fix-001",
-                budget_toml("BUDGET-fix-001", "'千'", &[REC_400]),
-            ),
-            (
-                "BUDGET-fix-002",
-                budget_toml("BUDGET-fix-002", "10.5", &[REC_400]),
-            ),
-            (
-                "BUDGET-fix-003",
-                budget_toml("BUDGET-fix-003", "1000", &[REC_400]),
-            ),
+            ("REQ-X00001", budget_toml("REQ-X00001", "'千'", &[REC_400])),
+            ("REQ-X00002", budget_toml("REQ-X00002", "10.5", &[REC_400])),
+            ("REQ-X00003", budget_toml("REQ-X00003", "1000", &[REC_400])),
         ]);
         let view = view_of(&files);
         assert_eq!(
             view.issues(),
             &[
                 BudgetIssue::LimitNotInteger {
-                    id: id("BUDGET-fix-001")
+                    id: id("REQ-X00001")
                 },
                 BudgetIssue::LimitNotInteger {
-                    id: id("BUDGET-fix-002")
+                    id: id("REQ-X00002")
                 },
             ]
         );
         let ids: Vec<&str> = view.budgets().iter().map(|b| b.id.as_str()).collect();
-        assert_eq!(ids, vec!["BUDGET-fix-003"]);
-    }
-
-    #[test]
-    fn 知らない_kind_の行は合計に入れず問題として出る() {
-        let files = files_of(&[(
-            "BUDGET-fix-001",
-            budget_toml(
-                "BUDGET-fix-001",
-                "1000",
-                &[REC_400, "name = '謎'\nkind = 'mystery'\nvalue = 999"],
-            ),
-        )]);
-        let view = view_of(&files);
-        assert_eq!(
-            view.issues(),
-            &[BudgetIssue::UnknownRowKind {
-                id: id("BUDGET-fix-001"),
-                kind: "mystery".to_owned(),
-            }]
-        );
-        let b = &view.budgets()[0];
-        assert_eq!(b.peak().total, 400);
-        assert_eq!(b.skipped.unknown, 1);
+        assert_eq!(ids, vec!["REQ-X00003"]);
     }
 
     #[test]
     fn 予算は_id_の順に並ぶ() {
         let files = files_of(&[
-            (
-                "BUDGET-fix-002",
-                budget_toml("BUDGET-fix-002", "10", &[REC_400]),
-            ),
-            (
-                "BUDGET-fix-001",
-                budget_toml("BUDGET-fix-001", "10", &[REC_400]),
-            ),
+            ("REQ-X00002", budget_toml("REQ-X00002", "10", &[REC_400])),
+            ("REQ-X00001", budget_toml("REQ-X00001", "10", &[REC_400])),
         ]);
         let ids: Vec<String> = view_of(&files)
             .budgets()
             .iter()
             .map(|b| b.id.to_string())
             .collect();
-        assert_eq!(ids, vec!["BUDGET-fix-001", "BUDGET-fix-002"]);
+        assert_eq!(ids, vec!["REQ-X00001", "REQ-X00002"]);
     }
 
     #[test]
     fn 超過している予算だけが_over_limit_に出る() {
         let files = files_of(&[
-            (
-                "BUDGET-fix-001",
-                budget_toml("BUDGET-fix-001", "399", &[REC_400]),
-            ),
-            (
-                "BUDGET-fix-002",
-                budget_toml("BUDGET-fix-002", "400", &[REC_400]),
-            ),
+            ("REQ-X00001", budget_toml("REQ-X00001", "399", &[REC_400])),
+            ("REQ-X00002", budget_toml("REQ-X00002", "400", &[REC_400])),
         ]);
         let view = view_of(&files);
         let over: Vec<&str> = view.over_limit().map(|b| b.id.as_str()).collect();
-        assert_eq!(over, vec!["BUDGET-fix-001"]);
+        assert_eq!(over, vec!["REQ-X00001"]);
     }
 
     // ## 枠は観測ではない
@@ -830,198 +749,63 @@ mod tests {
 
     // ## 関係と workload
 
-    const SCALE: &str = "schema = 'scale-reference'
-id = 'SCALE-fix-001'
-title = '代表'
-basis = '定義'
-scope = '範囲'
-rationale = '選んだ理由'
-source_requirements = ['TR-fix-01']
+    #[test]
+    fn 予算は前提の規模を_graph_の関係から持つ() {
+        let body = budget_toml(ID, "1000", &[REC_400])
+            .replace("['workload:fix']", "['workload:gone', 'workload:fix']");
+        let view = view_of(&files_of(&[(ID, body)]));
+        let b = view.budget(&id(ID)).expect("予算が載る");
+        assert_eq!(b.workloads, vec![id("workload:fix"), id("workload:gone")]);
+        // 解けるのは記録がある規模だけ。 宙に浮いた edge は `Design::audit` が出す。
+        assert!(view.workload(&id("workload:fix")).is_some());
+        assert!(view.workload(&id("workload:gone")).is_none());
+    }
 
+    #[test]
+    fn 規模は数の出どころを持ち_導いた値は由来で分かれる() {
+        let workload = WORKLOAD.replace(
+            "value = 936\nmeasured = false",
+            "value = 936\nmeasured = true",
+        ) + "
 [[derived]]
-name = '総行数'
-value = 444
+name = '倍の行数'
 unit = '行'
-formula = '148 × 3'
-measured = true
-
-[[derived]]
-name = '読み上げ時間'
-value = 5328
-unit = '秒'
-formula = '444 × 12.0'
-measured = false
-
-[[derived]]
-name = '容量'
-unit = 'GB'
-formula = '式'
+op = 'sum'
+inputs = [{ ref = '総行数' }, { ref = '総行数' }]
 measured = false
 
 [[derived]]
 name = '値の無い観測'
-formula = '式'
-measured = true
-";
-
-    fn with_scale() -> BTreeMap<String, String> {
-        let mut budget = budget_toml("BUDGET-fix-001", "1000", &[REC_400]);
-        budget.insert_str(
-            budget.find("title").unwrap_or(0),
-            "derives_from = ['SCALE-fix-001', 'SCALE-fix-404']\nsource_requirements = ['TR-fix-02', 'TR-fix-01']\n",
-        );
-        let mut f = files_of(&[("BUDGET-fix-001", budget)]);
-        f.insert(
-            "meta/budgets/SCALE-fix-001.toml".to_owned(),
-            SCALE.to_owned(),
-        );
-        f
-    }
-
-    #[test]
-    fn 予算は導出元と上限を導いた要件を_graph_の関係から持つ() {
-        let view = view_of(&with_scale());
-        let b = view.budget(&id("BUDGET-fix-001")).expect("予算が載る");
-        assert_eq!(
-            b.derives_from,
-            vec![id("SCALE-fix-001"), id("SCALE-fix-404")]
-        );
-        assert_eq!(b.sources, vec![id("TR-fix-01"), id("TR-fix-02")]);
-        // 解けるのは記録がある導出元だけ。 宙に浮いた edge は `Design::audit` が出す。
-        assert!(view.workload(&id("SCALE-fix-001")).is_some());
-        assert!(view.workload(&id("SCALE-fix-404")).is_none());
-    }
-
-    #[test]
-    fn workload_の導出値は由来で分かれ_式は再計算されない() {
-        let view = view_of(&with_scale());
-        let w = view
-            .workload(&id("SCALE-fix-001"))
-            .expect("workload が載る");
-        assert_eq!(w.definition.as_deref(), Some("定義"));
-        assert_eq!(w.sources, vec![id("TR-fix-01")]);
-        let basis: Vec<(Option<&str>, ValueBasis)> = w
-            .derived
-            .iter()
-            .map(|d| (d.name.as_deref(), d.basis))
-            .collect();
-        assert_eq!(
-            basis,
-            vec![
-                (Some("総行数"), ValueBasis::Observed),
-                (Some("読み上げ時間"), ValueBasis::Computed),
-                (Some("容量"), ValueBasis::Pending),
-                (Some("値の無い観測"), ValueBasis::Pending),
-            ]
-        );
-        // 式の文章は読んだままで、値も書いてあるとおり（5328 は式から出し直していない）。
-        assert_eq!(w.derived[1].value, Some(5328.0));
-        assert_eq!(w.derived[1].formula.as_deref(), Some("444 × 12.0"));
-    }
-
-    // ## 配分を持つ要件
-
-    /// 1つの定量の要件の meta。 `rows` は `[[allocations]]` の中身。
-    fn requirement_toml(id: &str, limit: &str, rows: &[&str]) -> String {
-        let mut s = format!(
-            "schema = 'requirement'\nid = '{id}'\ntitle = '予算'\nstatement = '上限'\nkind = 'quantitative'\noperator = '<='\nlimit = {limit}\nunit = 'MB'\nscope = '条件'\nworkloads = ['workload:fix']\n"
-        );
-        for row in rows {
-            s.push_str("\n[[allocations]]\n");
-            s.push_str(row);
-            s.push('\n');
-        }
-        s
-    }
-
-    const WORKLOAD: &str = "schema = 'workload'
-id = 'workload:fix'
-title = '規模'
-scope = '範囲'
-derived_from = ['TR-fix-01']
-
-[[derived]]
-name = '総行数'
-unit = '行'
-op = 'product'
-inputs = [
-  { name = '1音階の行数', value = 312, unit = '行/音階' },
-  { name = '音階の数', value = 3, unit = '音階' },
-]
-value = 936
-measured = false
-
-[[derived]]
-name = '収録にかかる時間'
 unit = '秒'
 op = 'product'
 inputs = [{ ref = '総行数' }, { name = '1行の秒数', unit = '秒/行' }]
-measured = false
+measured = true
 ";
-
-    fn requirement_files(id: &str, body: String) -> BTreeMap<String, String> {
-        BTreeMap::from([
-            (format!("meta/requirements/{id}.toml"), body),
-            (
-                "meta/verification/workloads/fix.toml".to_owned(),
-                WORKLOAD.to_owned(),
-            ),
-        ])
-    }
-
-    fn one_requirement(limit: &str, rows: &[&str]) -> Budget {
-        let raw = "REQ-X00001";
-        let files = requirement_files(raw, requirement_toml(raw, limit, rows));
-        let view = assert_agrees(&in_memory(&files));
-        assert_eq!(view.issues(), &[]);
-        view.budget(&id(raw)).expect("予算が載る").clone()
-    }
-
-    #[test]
-    fn 同じ配分は_旧い予算でも要件でも同じ合計になる() {
-        let rows = [COMMON_MEASURED, COMMON_NO_VALUE, REC_400, REC_100, EDIT_300];
-        let old = one("1000", &rows);
-        // 要件の配分は、`kind` を持たず、行の名前を `name` で書く。
-        let respelled: Vec<String> = rows
-            .iter()
-            .map(|r| {
-                r.replace("kind = 'step'\n", "")
-                    .replace("item = ", "name = ")
-            })
-            .collect();
-        let respelled: Vec<&str> = respelled.iter().map(String::as_str).collect();
-        let new = one_requirement("1000", &respelled);
-        assert_eq!(new.limit, old.limit);
-        assert_eq!(new.unit, old.unit);
-        assert_eq!(new.steps, old.steps);
-        assert_eq!(new.tally, old.tally);
-        assert_eq!(new.margin(), old.margin());
-        assert_eq!(new.peak().total, 600);
-    }
-
-    #[test]
-    fn 要件は前提の規模を_規模は数の出どころを_関係から持つ() {
-        let raw = "REQ-X00001";
-        let files = requirement_files(raw, requirement_toml(raw, "1000", &[REC_400]));
+        let mut files = files_of(&[(ID, budget_toml(ID, "1000", &[REC_400]))]);
+        files.insert(WORKLOAD_PATH.to_owned(), workload);
         let view = view_of(&files);
-        let b = view.budget(&id(raw)).expect("予算が載る");
-        assert_eq!(b.derives_from, vec![id("workload:fix")]);
+        assert_eq!(view.issues(), &[]);
         let w = view.workload(&id("workload:fix")).expect("規模が載る");
         assert_eq!(w.sources, vec![id("TR-fix-01")]);
-        let derived: Vec<(Option<f64>, ValueBasis)> =
-            w.derived.iter().map(|d| (d.value, d.basis)).collect();
+        let derived: Vec<(Option<&str>, Option<f64>, ValueBasis)> = w
+            .derived
+            .iter()
+            .map(|d| (d.name.as_deref(), d.value, d.basis))
+            .collect();
         assert_eq!(
             derived,
             vec![
-                (Some(936.0), ValueBasis::Computed),
-                (None, ValueBasis::Pending)
+                (Some("総行数"), Some(936.0), ValueBasis::Observed),
+                (Some("収録にかかる時間"), None, ValueBasis::Pending),
+                (Some("倍の行数"), Some(1872.0), ValueBasis::Computed),
+                (Some("値の無い観測"), None, ValueBasis::Pending),
             ]
         );
     }
 
     #[test]
     fn 小計は_group_ごとに数え_group_の無い行は合計にだけ入る() {
-        let b = one_requirement(
+        let b = one(
             "1000",
             &[
                 "name = 'a'\ngroup = '後'\nvalue = 10",
@@ -1042,7 +826,7 @@ measured = false
     /// `group` の中でも、同時に成り立たないモード同士は足さない。
     #[test]
     fn 小計もモード同士を足さない() {
-        let b = one_requirement(
+        let b = one(
             "1000",
             &[
                 "name = 'a'\ngroup = '前'\nvalue = 10",
@@ -1061,8 +845,7 @@ measured = false
 
     #[test]
     fn 配分の無い定量の要件は予算に数えない() {
-        let raw = "REQ-X00001";
-        let files = requirement_files(raw, requirement_toml(raw, "1000", &[]));
+        let files = files_of(&[(ID, budget_toml(ID, "1000", &[]))]);
         let view = view_of(&files);
         assert_eq!(view.budgets(), &[]);
         assert_eq!(view.issues(), &[]);
@@ -1070,9 +853,8 @@ measured = false
 
     #[test]
     fn 要件の比べ方と配分の値の誤りは問題として出る() {
-        let raw = "REQ-X00001";
-        let body = requirement_toml(
-            raw,
+        let body = budget_toml(
+            ID,
             "1000",
             &[
                 "name = 'a'\nvalue = '百'",
@@ -1081,17 +863,17 @@ measured = false
             ],
         )
         .replace("'<='", "'>='");
-        let view = view_of(&requirement_files(raw, body));
+        let view = view_of(&files_of(&[(ID, body)]));
         assert_eq!(
             view.issues(),
             &[
-                BudgetIssue::NotUpperBound { id: id(raw) },
+                BudgetIssue::NotUpperBound { id: id(ID) },
                 BudgetIssue::StepValueNotInteger {
-                    id: id(raw),
+                    id: id(ID),
                     label: Some("a".to_owned()),
                 },
                 BudgetIssue::NegativeStepValue {
-                    id: id(raw),
+                    id: id(ID),
                     label: Some("b".to_owned()),
                 },
             ]
@@ -1100,10 +882,9 @@ measured = false
 
     #[test]
     fn 導出の値が計算と食い違うと_規模の問題として出る() {
-        let raw = "REQ-X00001";
-        let mut files = requirement_files(raw, requirement_toml(raw, "1000", &[REC_400]));
+        let mut files = files_of(&[(ID, budget_toml(ID, "1000", &[REC_400]))]);
         files.insert(
-            "meta/verification/workloads/fix.toml".to_owned(),
+            WORKLOAD_PATH.to_owned(),
             WORKLOAD.replace("value = 936", "value = 444"),
         );
         assert_eq!(
@@ -1119,11 +900,11 @@ measured = false
         );
     }
 
-    // ## 今の `check-budgets` との一致
+    // ## `check-budgets` との一致
 
-    /// 今の `check-budgets` を、同じ記録に走らせる。 層は `views` の下に `checks` が無いが、
+    /// `check-budgets` を、同じ記録に走らせる。 層は `views` の下に `checks` が無いが、
     /// ここは「同じ数が出る」ことの oracle として引くだけで、production は引かない。
-    fn run_legacy(entries: &[crate::knowledge::Entry]) -> Report {
+    fn run_check(entries: &[crate::knowledge::Entry]) -> Report {
         let (snapshot, dups) = KnowledgeSnapshot::from_entries(entries);
         assert!(dups.is_empty());
         let ctx = CheckContext {
@@ -1142,7 +923,7 @@ measured = false
     }
 
     /// `check-budgets` が予算ごとに出す行を、view の値から同じ書式で組む。
-    fn legacy_lines(b: &Budget) -> (String, Vec<String>) {
+    fn report_lines(b: &Budget) -> (String, Vec<String>) {
         let unit = &b.unit;
         let peak_mode = b.peak().mode.as_deref().unwrap_or("—");
         let peak = format!(
@@ -1178,14 +959,14 @@ measured = false
             "meta がそもそも読めない: {:?}",
             rep.diagnostics()
         );
-        let legacy = run_legacy(&entries);
+        let checked = run_check(&entries);
 
         let mut peaks: BTreeMap<String, String> = BTreeMap::new();
         let mut modes: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut over: Vec<String> = Vec::new();
         let mut not_integer = 0usize;
         let mut current = String::new();
-        for d in legacy.diagnostics() {
+        for d in checked.diagnostics() {
             match d.code {
                 "budgets.peak" => {
                     let (id, _) = d.message.split_once(": ").expect("ID で始まる");
@@ -1224,7 +1005,7 @@ measured = false
             "数えた予算の集合が違う"
         );
         for b in budgets.budgets() {
-            let (peak, mode_lines) = legacy_lines(b);
+            let (peak, mode_lines) = report_lines(b);
             assert_eq!(Some(&peak), peaks.get(b.id.as_str()), "{} の山", b.id);
             assert_eq!(
                 mode_lines,
@@ -1241,57 +1022,37 @@ measured = false
     }
 
     #[test]
-    fn fixture_の予算は今の_check_budgets_と同じ数を出す() {
+    fn fixture_の予算は_check_budgets_と同じ数を出す() {
         let files = files_of(&[
             (
-                "BUDGET-fix-001",
+                "REQ-X00001",
                 budget_toml(
-                    "BUDGET-fix-001",
+                    "REQ-X00001",
                     "1000",
-                    &[
-                        COMMON_MEASURED,
-                        COMMON_NO_VALUE,
-                        REC_400,
-                        REC_100,
-                        EDIT_300,
-                        SUBTOTAL,
-                        REFERENCE,
-                    ],
+                    &[COMMON_MEASURED, COMMON_NO_VALUE, REC_400, REC_100, EDIT_300],
                 ),
             ),
-            // 上限ちょうど、超過、配分なし、モードなし、同点。
+            // 上限ちょうど、超過、数値なし、モードなし、同点。
+            ("REQ-X00002", budget_toml("REQ-X00002", "400", &[REC_400])),
+            ("REQ-X00003", budget_toml("REQ-X00003", "399", &[REC_400])),
             (
-                "BUDGET-fix-002",
-                budget_toml("BUDGET-fix-002", "400", &[REC_400]),
+                "REQ-X00004",
+                budget_toml("REQ-X00004", "10", &[COMMON_NO_VALUE]),
             ),
             (
-                "BUDGET-fix-003",
-                budget_toml("BUDGET-fix-003", "399", &[REC_400]),
+                "REQ-X00005",
+                budget_toml("REQ-X00005", "1000", &[COMMON_MEASURED]),
             ),
             (
-                "BUDGET-fix-004",
-                budget_toml("BUDGET-fix-004", "10", &[SUBTOTAL]),
-            ),
-            (
-                "BUDGET-fix-005",
-                budget_toml("BUDGET-fix-005", "1000", &[COMMON_MEASURED]),
-            ),
-            (
-                "BUDGET-fix-006",
+                "REQ-X00006",
                 budget_toml(
-                    "BUDGET-fix-006",
+                    "REQ-X00006",
                     "1000",
                     &[REC_400, "name = '編集'\nmode = '編集中'\nvalue = 400"],
                 ),
             ),
-            (
-                "BUDGET-fix-007",
-                budget_toml("BUDGET-fix-007", "0", &[REC_400]),
-            ),
-            (
-                "BUDGET-fix-008",
-                budget_toml("BUDGET-fix-008", "'千'", &[REC_400]),
-            ),
+            ("REQ-X00007", budget_toml("REQ-X00007", "0", &[REC_400])),
+            ("REQ-X00008", budget_toml("REQ-X00008", "'千'", &[REC_400])),
         ]);
         let budgets = assert_agrees(&in_memory(&files));
         // 一致の試験が空振りしていない。
@@ -1302,7 +1063,7 @@ measured = false
     /// 実在する meta を読ませる。 `REQ-KZEH30` の山（モード別の最大）が、
     /// `check-budgets` と同じになる（実装計画 8.1「BUDGET memory peak」）。
     #[test]
-    fn 実在する_meta_の予算は今の_check_budgets_と同じ数を出す() {
+    fn 実在する_meta_の予算は_check_budgets_と同じ数を出す() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("リポジトリの根");
@@ -1319,7 +1080,7 @@ measured = false
             .count();
         assert_eq!(
             budgets.budgets().len(),
-            snapshot.by_schema("budget").count() + with_allocations,
+            with_allocations,
             "予算を取りこぼしていない"
         );
 
@@ -1328,7 +1089,7 @@ measured = false
         let memory = budgets.budget(&id("REQ-KZEH30")).expect("メモリの予算");
         assert!(memory.peak().mode.is_some(), "モード別の山を持つ");
         let scale = id("workload:continuous-8mora-3pitch");
-        assert!(memory.derives_from.contains(&scale));
+        assert!(memory.workloads.contains(&scale));
         let workload = budgets.workload(&scale).expect("代表 workload");
         let has = |basis| workload.derived.iter().any(|d| d.basis == basis);
         assert!(has(ValueBasis::Computed));
@@ -1408,7 +1169,7 @@ measured = false
             assert_eq!(shares, steps, "{raw}");
             assert_eq!((budget.peak().total, found), (peak, modes), "{raw}");
             assert_eq!(subtotals, groups, "{raw}");
-            assert_eq!(budget.derives_from, vec![id(workload)], "{raw}");
+            assert_eq!(budget.workloads, vec![id(workload)], "{raw}");
         }
         for (raw, expected) in [
             (
@@ -1444,7 +1205,7 @@ measured = false
     /// 実在する meta の上限を山ちょうど・山の 1 下へ書き換えても、今の検査と同じ判定になる。
     /// 山は view から引くので、meta の配分が変わっても試験は古くならない。
     #[test]
-    fn 上限を山に合わせた実在する_meta_でも今の_check_budgets_と同じ超過を出す() {
+    fn 上限を山に合わせた実在する_meta_でも_check_budgets_と同じ超過を出す() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("リポジトリの根");
