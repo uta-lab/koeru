@@ -32,11 +32,3 @@ review_triggers = [
   '代替の実装コストが見積もりを大きく超えたとき',
   'BFA のライセンスが or-later と確認できたとき',
 ]
-affects_components = [
-  'CMP-011',
-  'CMP-025',
-  'CMP-026',
-  'CMP-058',
-  'CMP-082',
-  'CMP-090',
-]

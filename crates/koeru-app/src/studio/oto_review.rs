@@ -4,26 +4,27 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use koeru_align::review::{EntryState, ReviewError, ReviewMode, ReviewQueue, Slot};
-use koeru_align::{ini, ledger, reach};
+use koeru_align::review::{EntryState, ReviewError, ReviewMode, Slot};
+use koeru_align::{ini, ledger};
 use koeru_audio::wav::{self, MASTER_RATE_HZ};
-use koeru_core::db::koeru_oto;
+use koeru_core::db::{Ledger, koeru_oto};
 use koeru_core::oto::Oto;
-use koeru_core::project::Method;
 use koeru_core::text::TextEncoding;
 use koeru_failure::{Class, Failure, Outcome};
+use koeru_model::oto::Violation;
 use koeru_model::retake::{self, Anchor, Onsets, Pins};
 use koeru_runtime::distribution::export::SettingsFile;
-use koeru_runtime::host::{Applied, HostFailure};
+use koeru_runtime::host::{self, Applied, Based, HostFailure};
 use koeru_runtime::jobs::{
     self, CoalesceKey, ComputeError, JobError, JobKind, JobSpec, JobTarget, OverflowPolicy,
     Priority, PublishError,
 };
-
-use super::{
-    BRANCH_MISMATCH_CAUSE, CAUSE_THRESHOLD, ReviewItem, ReviewSummary, Studio, review_error,
-    unknown_slot, unknown_take,
+use koeru_runtime::review::{
+    self as runtime_review, EntryChange, EntryTarget, Hosted, Judged, ReviewCause, ReviewOpError,
+    Validated,
 };
+
+use super::{ReviewItem, ReviewSummary, Studio, review_error, unknown_slot, unknown_take};
 use crate::error::{AppError, Result};
 use crate::graphql_export::refused;
 use crate::graphql_host::failure;
@@ -32,6 +33,23 @@ use crate::take_analysis::{self, Populations, ReEstimateInput, Stop, consistency
 
 /// 書き出す原音設定のファイルの名前。
 const OTO_INI: &str = "oto.ini";
+
+/// 推定し直した5値と、固定した値の混ぜ方。 左ブランクが人の値か、いま固定を解いた値のときだけ
+/// 結果が違う。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mix {
+    /// 相対の数のまま混ぜる（`ReviewQueue::re_estimate`）。 旧いコマンドはこちら。
+    Values,
+    /// 位置を保って混ぜる（`ReviewQueue::re_estimate_in_place`）。
+    Positions,
+}
+
+fn op_error(e: ReviewOpError) -> AppError {
+    match e {
+        ReviewOpError::Refused(e) => review_error(e),
+        ReviewOpError::Ledger(e) => e.into(),
+    }
+}
 
 impl Studio {
     /// 確認キューを台帳から組み直す。
@@ -231,48 +249,25 @@ impl Studio {
         let method = self.opened()?.dir().read_manifest()?.method;
         let missing = self.writer()?.adopted_rows_without_oto()?.len();
         let conflicting = self.writer()?.adopted_conflicting_aliases()?.len();
-        let q = &self.opened()?.review;
-        let reach = reach::of(match method {
-            Method::Single => koeru_core::alias::Method::Single,
-            Method::Cvvc => koeru_core::alias::Method::Cvvc,
-            // 多音階連続音は、到達水準の上では連続音と同じ扱い
-            // （`REQ-V30392` が音階数で分けていない）。
-            Method::Sequential | Method::MultiPitchSequential => {
-                koeru_core::alias::Method::Sequential
-            }
-        });
+        let s = runtime_review::summarize(&self.opened()?.review, method, missing, conflicting);
         Ok(ReviewSummary {
-            mode: q.mode().as_str().to_owned(),
-            pending: q.pending_count(),
-            blocked: q
-                .all()
-                .filter(|(_, e)| e.state == EntryState::Blocked)
-                .count(),
-            estimated_seconds: q.estimated_review_time().as_secs(),
-            budget_seconds: koeru_align::review::REVIEW_BUDGET.as_secs(),
-            exceeds_budget: q.exceeds_budget(),
-            missing,
-            conflicting,
-            unestimated: q
-                .all()
-                .filter(|(_, e)| e.state == EntryState::NotEstimated)
-                .count(),
-            may_export: missing == 0 && conflicting == 0 && q.may_export().is_ok(),
-            // 飛ばせる経路を必ず出す方式か（`REQ-V30392`）。
-            allows_skipping: reach.allows_skipping_review(),
-            reach: reach.kind().to_owned(),
-            exported: q.is_exported(),
+            mode: s.mode.as_str().to_owned(),
+            pending: s.pending,
+            blocked: s.blocked,
+            estimated_seconds: s.estimated_seconds,
+            budget_seconds: s.budget_seconds,
+            exceeds_budget: s.exceeds_budget,
+            missing: s.missing,
+            conflicting: s.conflicting,
+            unestimated: s.unestimated,
+            may_export: s.may_export,
+            allows_skipping: s.allows_skipping,
+            reach: s.reach.to_owned(),
+            exported: s.exported,
         })
     }
 
-    /// 採用テイクのエントリ全部を、手が届く順に（`REQ-2MGP75`）。
-    ///
-    /// 確認待ちだけを返さない。 **固定は確認が済んだあとも残り、あとの世代へ
-    /// 引き継がれる**（`OBL-Y26XVS`）ので、確定したエントリを落とすと
-    /// 「どの値を人が決めたか」と「自動に戻す」が画面から消える。
-    ///
-    /// 並びは確認待ちが先で、その中は確信度の低い順（`REQ-2MGP75`、`REQ-75FAYQ`）。
-    /// 済んだものは後ろにエイリアス順で続く。
+    /// 採用テイクのエントリ全部を、手が届く順に（[`runtime_review::ordered_keys`]）。
     ///
     /// # Errors
     ///
@@ -304,26 +299,16 @@ impl Studio {
                 .map_or_else(|| key.to_owned(), |k| k.alias().to_owned()),
             key: key.to_owned(),
             oto: e.oto,
-            // 主因は成分の内訳から出る（`REQ-2MGP75` (3)）。
-            // 成分を持たない（この版より前に録った）ものは出せない。
-            cause: if e.branch_mismatch {
-                Some(BRANCH_MISMATCH_CAUSE.to_owned())
-            } else {
-                e.confidence
-                    .and_then(|c| c.cause(CAUSE_THRESHOLD))
-                    .map(|c| c.kind().to_owned())
-            },
+            cause: ReviewCause::of(e).map(|c| c.kind().to_owned()),
             confidence: e.confidence.map_or(0.0, |c| c.score()),
             state: e.state.as_str().to_owned(),
             pinned: e.pins(),
         };
 
-        let queued: Vec<ReviewItem> = q.queued().into_iter().map(|(a, e)| item(a, e)).collect();
-        let done = q
-            .all()
-            .filter(|(_, e)| !matches!(e.state, EntryState::InQueue | EntryState::Blocked))
-            .map(|(a, e)| item(a, e));
-        Ok(queued.into_iter().chain(done).collect())
+        Ok(runtime_review::ordered_keys(q)
+            .into_iter()
+            .filter_map(|key| Some(item(key, q.get(key)?)))
+            .collect())
     }
 
     /// 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。
@@ -334,7 +319,7 @@ impl Studio {
     // 読みはトレースに載せない（AGENTS.md #3）。鍵は綴りを含む。
     #[tracing::instrument(skip(self, key))]
     pub fn confirm_entry(&mut self, key: &str) -> Result<()> {
-        self.with_entry(key, |q, id| q.confirm(id))
+        self.change_entry(key, EntryChange::Confirm)
     }
 
     /// まとめて確認する（`OBL-2D74VR`）。
@@ -344,10 +329,7 @@ impl Studio {
     /// プロジェクトを開いていない、まとめて確認モードでない。
     #[tracing::instrument(skip(self))]
     pub fn confirm_all_entries(&mut self) -> Result<usize> {
-        let mut next = self.opened()?.review.clone();
-        let n = next.confirm_all().map_err(review_error)?;
-        self.save_all_entries(next)?;
-        Ok(n)
+        self.review_op(runtime_review::confirm_pending)
     }
 
     /// 個別確認をやめる（`OBL-2D74VR`, `INV-PA4P17`）。
@@ -361,10 +343,10 @@ impl Studio {
     // 検査する前にスパンへ載るので通さない。
     #[tracing::instrument(skip(self, to))]
     pub fn switch_review_mode(&mut self, to: &str) -> Result<()> {
-        let mut next = self.opened()?.review.clone();
-        match to {
-            "batch" => next.switch_to_batch().map_err(review_error)?,
-            "suggest_rerecord" => next.switch_to_rerecord().map_err(review_error)?,
+        self.opened()?;
+        let to = match to {
+            "batch" => ReviewMode::Batch,
+            "suggest_rerecord" => ReviewMode::SuggestRerecord,
             _ => {
                 return Err(AppError::new(
                     "review.unknown_mode",
@@ -372,11 +354,8 @@ impl Studio {
                     "知らない確認の進め方",
                 ));
             }
-        }
-        let open = self.opened_mut()?;
-        crate::review::save_mode(&mut *open.writer()?, &next, true)?;
-        open.review = next;
-        Ok(())
+        };
+        self.review_op(|ledger| runtime_review::switch_mode(ledger, to))
     }
 
     /// 5値のどれかを人が直す。その値だけを固定する（`OBL-53EWQ2`, `REQ-SPXC84`）。
@@ -386,8 +365,12 @@ impl Studio {
     /// プロジェクトを開いていない、知らない値の名前、まだ推定していない。
     #[tracing::instrument(skip(self, key, slot))]
     pub fn edit_oto_value(&mut self, key: &str, slot: &str, value: f64) -> Result<()> {
-        let s = slot_of(slot).ok_or_else(unknown_slot)?;
-        self.with_entry(key, |q, id| q.human_edit(id, s, value))
+        let slot = slot_of(slot).ok_or_else(unknown_slot)?;
+        let change = EntryChange::SetValue {
+            slot,
+            value_ms: value,
+        };
+        self.change_entry(key, change)
     }
 
     /// 固定を解いて自動へ戻す（`OBL-1KF4J4`）。
@@ -397,31 +380,35 @@ impl Studio {
     /// プロジェクトを開いていない、知らない値の名前、固定されていない。
     #[tracing::instrument(skip(self, key, slot))]
     pub fn revert_oto_value(&mut self, key: &str, slot: &str) -> Result<()> {
-        let s = slot_of(slot).ok_or_else(unknown_slot)?;
-        self.with_entry(key, |q, id| q.revert_to_auto(id, s))?;
-        // 固定を解いたら自動の値へ戻す（`ACC-12H7J2`）。
-        //
-        // **解くだけでは戻らない。** `revert_to_auto` は印を外すだけなので、
-        // 人が入れた数はそのまま残り、そのまま書き出される
-        // ——「自動に戻す」を押したのに自動の値にならない。
-        //
-        // 失敗しても解いた事実は残す。 再推定できない理由（WAV が読めない、
-        // アライメントが通らない）は解くことと関係がなく、
-        // 巻き戻すと押した操作が黙って消える。
-        if let Some(take_id) = self.opened()?.review_takes.get(key).copied()
-            && let Err(e) = self.re_estimate_take(take_id)
-        {
-            // 固定を解いたことは確定している。 記録するのは再推定の失敗だけ。
-            e.with_outcome(koeru_failure::Outcome::Committed)
-                .record("review.revert.re_estimate");
+        let slot = slot_of(slot).ok_or_else(unknown_slot)?;
+        self.change_entry(key, EntryChange::Revert { slot })?;
+        if let Some(take_id) = self.opened()?.review_takes.get(key).copied() {
+            self.back_to_estimate(take_id, Mix::Values);
         }
         Ok(())
+    }
+
+    /// 固定を解いたあと、自動の値へ戻す（`ACC-12H7J2`）。
+    ///
+    /// **解くだけでは戻らない。** `revert_to_auto` は印を外すだけなので、
+    /// 人が入れた数はそのまま残り、そのまま書き出される
+    /// ——「自動に戻す」を押したのに自動の値にならない。
+    ///
+    /// 失敗しても解いた事実は残す。 再推定できない理由（WAV が読めない、
+    /// アライメントが通らない）は解くことと関係がなく、
+    /// 巻き戻すと押した操作が黙って消える。
+    fn back_to_estimate(&mut self, take_id: i32, mix: Mix) {
+        if let Err(e) = self.re_estimate_mixing(take_id, mix) {
+            // 固定を解いたことは確定している。 記録するのは再推定の失敗だけ。
+            e.with_outcome(Outcome::Committed)
+                .record("review.revert.re_estimate");
+        }
     }
 
     /// そのテイクの oto を作り直す（`OBL-Y26XVS`, `REQ-75FAYQ`）。
     ///
     /// 固定されていない値だけを書き換える（`INV-7GK2P2`）。固定はキューが守る
-    /// （[`ReviewQueue::re_estimate`]）ので、ここは新しい推定を渡すだけ。
+    /// （`ReviewQueue::re_estimate`）ので、ここは新しい推定を渡すだけ。
     ///
     /// 入力を集める → 計算する → キューと台帳へ受理する、の3段。 同じスレッドで続けて走らせる。
     ///
@@ -431,6 +418,10 @@ impl Studio {
     /// 発声を見つけられない。
     #[tracing::instrument(skip(self))]
     pub fn re_estimate_take(&mut self, take_id: i32) -> Result<()> {
+        self.re_estimate_mixing(take_id, Mix::Values)
+    }
+
+    fn re_estimate_mixing(&mut self, take_id: i32, mix: Mix) -> Result<()> {
         let input = self.collect_re_estimate(take_id)?;
         let lease = self.opened()?.lease;
         let (row_id, rel_path) = (input.row_id.clone(), input.rel_path.clone());
@@ -485,7 +476,7 @@ impl Studio {
         let receipt = jobs::Receipt::new(u64::try_from(take_id).unwrap_or_default());
         // `admit` の中から `JobRuntime` の API を呼ばない（公開中の取消は公開の終わりを待つ）。
         match runtime.publish(completed, &current, |done| {
-            self.admit_re_estimate_job(done, receipt)
+            self.admit_re_estimate_job(done, receipt, mix)
         }) {
             Ok(_) => Ok(()),
             Err(PublishError::Refused(reason)) => {
@@ -501,9 +492,10 @@ impl Studio {
         &mut self,
         done: jobs::Completed<take_analysis::ReEstimation>,
         receipt: jobs::Receipt,
+        mix: Mix,
     ) -> Result<((), jobs::Receipt)> {
         self.opened()?.runtime.writer(done.lease()).map(drop)?;
-        self.admit_re_estimate(done.into_value())?;
+        self.admit_re_estimate(done.into_value(), mix)?;
         Ok(((), receipt))
     }
 
@@ -537,21 +529,30 @@ impl Studio {
     }
 
     /// 推定し直した結果を、キューと台帳へ受理する。
-    fn admit_re_estimate(&mut self, estimation: take_analysis::ReEstimation) -> Result<()> {
+    fn admit_re_estimate(
+        &mut self,
+        estimation: take_analysis::ReEstimation,
+        mix: Mix,
+    ) -> Result<()> {
         let take_analysis::ReEstimation {
             take_id,
             tone,
             entries,
             mismatches,
         } = estimation;
+        let frames = self.writer()?.take(take_id)?.map_or(0, |t| t.frames);
+        let file_len_ms = runtime_review::ms_of(frames);
         let mut next = self.opened()?.review.clone();
         let mut rows = Vec::new();
         for e in &entries {
             // キューの鍵は（音高, 綴り）（`REQ-7PAXA8`）。
             let key = crate::review::EntryKey::new(tone, e.alias.as_str()).handle();
             // 固定されていない値だけが動く（`INV-7GK2P2`）。
-            next.re_estimate(&key, e.oto, e.confidence)
-                .map_err(review_error)?;
+            match mix {
+                Mix::Values => next.re_estimate(&key, e.oto, e.confidence),
+                Mix::Positions => next.re_estimate_in_place(&key, e.oto, e.confidence, file_len_ms),
+            }
+            .map_err(review_error)?;
             let Some(entry) = next.get(&key) else {
                 continue;
             };
@@ -597,7 +598,7 @@ impl Studio {
     /// プロジェクトを開いていない、確認待ちでない。
     #[tracing::instrument(skip(self, key))]
     pub fn rerecord_entry(&mut self, key: &str) -> Result<()> {
-        self.with_entry(key, |q, id| q.rerecord(id))
+        self.change_entry(key, EntryChange::Rerecord)
     }
 
     /// 書き出し前の検証（`REQ-JM8TNV`）。
@@ -610,46 +611,9 @@ impl Studio {
     /// プロジェクトを開いていない、台帳を読めない。
     #[tracing::instrument(skip(self))]
     pub fn validate_otos(&mut self) -> Result<(usize, Vec<String>)> {
-        let mut fixed = 0;
-        let mut blocked = Vec::new();
-        // キューの鍵は（音高, 綴り）（`crate::review::load`）。 止めるときは同じ鍵で引く。
-        let tones = self.writer()?.row_tones()?;
-        let mut blocked_keys = Vec::new();
-        let checks = crate::review::check_otos(&mut *self.writer()?)?;
-        for c in &checks {
-            let e = &c.entry;
-            if c.repaired != e.oto {
-                fixed += 1;
-                self.writer()?
-                    .set_oto_value(e.take_id, &e.alias, &c.repaired)?;
-            }
-            if c.unrepairable {
-                blocked.push(e.alias.clone());
-                let tone = tones.get(&e.row_id).copied().unwrap_or_default();
-                blocked_keys.push(crate::review::EntryKey::new(tone, e.alias.as_str()).handle());
-            }
-        }
-        self.refresh_review()?;
-
-        // 止めるのはキューの遷移として行う（`OBL-5YMBRK`）。
-        //
-        // 移れるのは自動確定していたものだけ。 まだ確認待ちのものは
-        // そのままでも書き出しを塞いでいる（`INV-4Q5G7H`）ので、
-        // `WrongState` は失敗として扱わない——**それ以外は握り潰さない。**
-        // 台帳が書けなかったのを「遷移できなかった」と同じ顔で通すと、
-        // 直せない違反が黙って消える。
-        //
-        // **素の綴りで引いていた。** 鍵が合わず `review.no_such_entry` になり、
-        // それを失敗として返すので、直せない違反が1件でもあると検証そのものが
-        // 落ちていた——止めるべきエントリはキューに現れない。
-        for key in &blocked_keys {
-            match self.with_entry(key, |q, id| q.validation_unrepairable(id)) {
-                Ok(()) => {}
-                Err(e) if e.code == ReviewError::WrongState.code() => {}
-                Err(e) => return Err(e),
-            }
-        }
-        Ok((fixed, blocked))
+        let done = self.review_op(runtime_review::validate_entries)?;
+        let blocked = done.blocked.into_iter().map(|(_, alias)| alias).collect();
+        Ok((done.fixed, blocked))
     }
 
     /// 原音設定を外へ出してよい状態か（`INV-4Q5G7H`）。
@@ -793,35 +757,17 @@ impl Studio {
         Ok((path, entries.len()))
     }
 
-    /// いまのモデルで作られたと確かめられない推定（`REQ-75FAYQ`）。
-    ///
-    /// 自動で作り直さない。 返るのは行 ID で、再推定するかは本人が選ぶ。
-    ///
-    /// **指紋が無いものも入れる。** この版より前に録ったエントリは指紋を持たない。
-    /// 無いことを「今のモデルで作られた」と読むと、**まさに指紋が暴くはずだった
-    /// モデル版の食い違いを、指紋の不在が隠す。**
-    ///
-    /// アライナが変わったものと、指紋が無いものを分けない。 本人が決めるのは
-    /// どちらでも「録り直すか」で、同じ1つの決定になる。
+    /// いまのモデルで作られたと確かめられない推定を持つ行（[`runtime_review::outdated_rows`]）。
     ///
     /// # Errors
     ///
     /// プロジェクトを開いていない、台帳を読めない。
     pub fn stale_takes(&mut self) -> Result<Vec<String>> {
         let now = self.aligner.identity().to_owned();
-        let entries = self.writer()?.adopted_otos()?;
-        let mut out = Vec::new();
-        for e in entries {
-            let f = self.writer()?.fingerprint_of(e.take_id)?;
-            // 入力が変わったものは本人が動かしたものなので、ここには出さない
-            // （`Change::Input` は黙って作り直してよい）。見るのはアライナだけ。
-            let unsure = f.is_none_or(|f| f.aligner != now);
-            if unsure && !out.contains(&e.row_id) {
-                out.push(e.row_id);
-            }
-        }
-        out.sort_unstable();
-        Ok(out)
+        Ok(runtime_review::outdated_rows(
+            &mut *self.writer()?,
+            Some(&now),
+        )?)
     }
 
     /// 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。
@@ -837,69 +783,116 @@ impl Studio {
         Ok(ledger::notice(&models))
     }
 
-    /// キューの1件を動かして、結果を台帳へ書く。
-    ///
-    /// **複製の上で遷移させ、書けてから本物へ移す。** 正本は台帳なので
-    /// （`REQ-KRMEA8`）、先に手元のキューを進めると、書き込みが落ちたときに
-    /// 画面だけが先へ行く——開き直すまで、確認したはずのものが戻ってくる。
-    fn with_entry(
-        &mut self,
-        key: &str,
-        f: impl FnOnce(&mut ReviewQueue, &str) -> std::result::Result<(), ReviewError>,
-    ) -> Result<()> {
-        let mut next = self.opened()?.review.clone();
-        f(&mut next, key).map_err(review_error)?;
-
-        // 確認キューの失敗と同じ code を名乗る。
-        let Some(take_id) = self.opened()?.review_takes.get(key).copied() else {
-            return Err(AppError::from_failure(ReviewError::NoSuchEntry)
-                .saying("そのエントリを持つテイクが無い"));
-        };
-        let Some(entry) = next.get(key).cloned() else {
-            return Err(review_error(ReviewError::NoSuchEntry));
-        };
-        // 台帳は（テイク, 綴り）で持つ。 鍵から綴りを取り出して渡す
-        // ——音高はテイクの行が持っているので、二重には書かない。
-        //
-        // 読めない鍵は「無いエントリ」ではない。 古い一覧ではなく、渡し方の誤り。
-        let Some(parsed) = crate::review::EntryKey::parse(key) else {
-            return Err(AppError::new(
-                "review.malformed_key",
-                Class::InvalidInput,
-                "鍵の形が違う",
-            ));
-        };
-        let open = self.opened_mut()?;
-        crate::review::save_entry(&mut *open.writer()?, take_id, parsed.alias(), &entry)?;
-        open.review = next;
+    /// 鍵の指すエントリを動かす。 どのテイクを指すかは見ない（旧いコマンドは鍵しか持たない）。
+    fn change_entry(&mut self, key: &str, change: EntryChange) -> Result<()> {
+        self.review_op(|ledger| runtime_review::change_entry(ledger, key, None, change))?;
         Ok(())
     }
 
-    /// キュー全体を台帳へ書く。まとめて確認したあとに使う。
+    /// 確認の操作を台帳に当てて、キューの写しを揃える。
     ///
-    /// 全件を1つのトランザクションで書く。 1件ずつ流すと、途中で落ちたときに
-    /// 「半分だけ確認済み」の台帳が残る。
-    fn save_all_entries(&mut self, next: ReviewQueue) -> Result<()> {
-        let rows: Vec<koeru_core::db::ReviewEntryRow> = {
-            let open = self.opened()?;
-            next.all()
-                .filter_map(|(key, e)| {
-                    Some(koeru_core::db::ReviewEntryRow {
-                        take_id: open.review_takes.get(key).copied()?,
-                        alias: crate::review::EntryKey::parse(key)?.alias().to_owned(),
-                        oto: e.oto,
-                        state: e.state.as_str().to_owned(),
-                        pinned: e.pins(),
-                    })
-                })
-                .collect()
+    /// 写しを先に進めない。 正本は台帳なので（`REQ-KRMEA8`）、書き込みが落ちたときに
+    /// 画面だけが先へ行く——開き直すまで、確認したはずのものが戻ってくる。
+    fn review_op<T>(
+        &mut self,
+        op: impl FnOnce(&mut Ledger) -> std::result::Result<T, ReviewOpError>,
+    ) -> Result<T> {
+        let done = op(&mut *self.writer()?);
+        // 落ちたときも読み直す。 検証は、途中まで直してから落ちることがある。
+        let refreshed = self.refresh_review();
+        let value = done.map_err(op_error)?;
+        refreshed.map_err(|e| e.with_outcome(Outcome::Committed))?;
+        Ok(value)
+    }
+
+    /// エントリ1件を動かす（SDL の `confirmEntry`、`requestRetake`、`moveBoundary`、
+    /// `revertBoundary`）。
+    ///
+    /// 固定を解いたあとの推定し直しは台帳を何度も取るので、書き手の鍵を通しで握れない。
+    /// 版は推定し直したあとのものを返す。
+    pub(crate) fn host_change_entry(
+        &mut self,
+        base: &str,
+        target: &EntryTarget,
+        change: EntryChange,
+    ) -> Judged<Vec<Violation>> {
+        let done = self.judge(base, |ledger| {
+            let handle = target.key.handle();
+            runtime_review::change_entry(ledger, &handle, Some(target.take_id), change)
+        })?;
+        if !matches!(
+            (&done.value, change),
+            (Based::Ran(Ok(_)), EntryChange::Revert { .. })
+        ) {
+            return Ok(done);
+        }
+        self.back_to_estimate(target.take_id, Mix::Positions);
+        let revision = self
+            .ledger_revision()
+            .map_err(|e| failure(e.with_outcome(Outcome::Committed)))?;
+        Ok(Applied {
+            revision: revision.to_string(),
+            ..done
+        })
+    }
+
+    /// 確認待ちをまとめて確定する（SDL の `confirmPendingEntries`）。
+    pub(crate) fn host_confirm_pending(&mut self, base: &str) -> Judged<usize> {
+        self.judge(base, runtime_review::confirm_pending)
+    }
+
+    /// 個別確認をやめる（SDL の `switchReviewMode`）。
+    pub(crate) fn host_switch_review_mode(
+        &mut self,
+        to: ReviewMode,
+    ) -> Hosted<std::result::Result<(), ReviewError>> {
+        let done = {
+            let open = self.opened().map_err(failure)?;
+            let mut ledger = open.writer().map_err(failure)?;
+            host::write(&mut ledger, |l| {
+                runtime_review::denied(runtime_review::switch_mode(l, to))
+            })
         };
-        let over = next.mode() != ReviewMode::Individual;
-        let open = self.opened_mut()?;
-        open.writer()?.put_review_entries(&rows)?;
-        crate::review::save_mode(&mut *open.writer()?, &next, over)?;
-        open.review = next;
-        Ok(())
+        self.refreshed(done)
+    }
+
+    /// 書き出し前の検証（SDL の `validateEntries`）。
+    pub(crate) fn host_validate_entries(&mut self) -> Hosted<Validated> {
+        let done = {
+            let open = self.opened().map_err(failure)?;
+            let mut ledger = open.writer().map_err(failure)?;
+            host::commit(&mut ledger, runtime_review::validate_entries)
+        };
+        self.refreshed(done)
+    }
+
+    fn judge<T>(
+        &mut self,
+        base: &str,
+        op: impl FnOnce(&mut Ledger) -> std::result::Result<T, ReviewOpError>,
+    ) -> Judged<T> {
+        let done = {
+            let open = self.opened().map_err(failure)?;
+            let mut ledger = open.writer().map_err(failure)?;
+            host::write_based(&mut ledger, Some(base), |l| runtime_review::denied(op(l)))
+        };
+        self.refreshed(done)
+    }
+
+    /// 台帳へ当てたあと、キューの写しを読み直す。 落ちたときも読み直す理由は
+    /// [`Self::review_op`] と同じ。
+    fn refreshed<T>(&mut self, done: Hosted<T>) -> Hosted<T> {
+        let refreshed = self.refresh_review();
+        let done = done?;
+        refreshed.map_err(|e| {
+            let outcome = if done.committed {
+                Outcome::Committed
+            } else {
+                Outcome::NotCommitted
+            };
+            failure(e.with_outcome(outcome)).at(Some(done.revision.clone()))
+        })?;
+        Ok(done)
     }
 
     /// そのテイクの WAV のファイル名。`oto.ini` の左辺に出る。

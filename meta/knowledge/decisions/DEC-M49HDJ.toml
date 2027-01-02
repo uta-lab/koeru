@@ -73,7 +73,3 @@ affects_evidence = [
   'EVID-Q7BSV7',
   'EVID-KW9AYT',
 ]
-affects_components = [
-  'CMP-003',
-  'CMP-004',
-]

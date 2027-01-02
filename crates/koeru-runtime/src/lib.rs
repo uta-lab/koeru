@@ -54,6 +54,7 @@ pub mod application;
 pub mod audio;
 pub mod catalog;
 pub mod distribution;
+pub mod editing;
 pub mod error;
 pub mod exporting;
 pub mod feed;

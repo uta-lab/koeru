@@ -496,7 +496,7 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         "背後の仕事が終わること"
     );
     let text = log.text();
-    // 見ている側へ届く貸与切れは、閉じれば必ず来る正常な終わりなので、記録しない。
+    // 購読が返す貸与切れは記録しない。 無い貸与で始めたときも同じ口で返る。
     let recorded = codes.iter().map(String::as_str);
     let recorded = recorded.filter(|code| *code != "runtime.lease_expired");
     for want in recorded.chain([

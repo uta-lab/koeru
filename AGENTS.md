@@ -23,14 +23,14 @@ M2 と M4 を実装中。 録音 → テイク確定 → 試唱 → 配布パッ
 技術的なことは `docs/` には無い。 ID の住所は次のとおり。
 
 - `REQ-*` → [meta/knowledge/requirements/](meta/knowledge/requirements/) ／ `DEC-*` → [meta/knowledge/decisions/](meta/knowledge/decisions/) ／ `Q-*` → [meta/knowledge/questions/](meta/knowledge/questions/)
-- `PROFILE-M1`〜`M7` → [meta/profiles/](meta/profiles/)（要件はちょうど1つに属する） ／ `BUDGET-*` → [meta/budgets/](meta/budgets/) ／ `EVID-*` → [meta/knowledge/evidence/](meta/knowledge/evidence/)
-- `SUITE-*` → [meta/suites/](meta/suites/)（試験 binary はちょうど1つに属する。試験ファイルを足したらここにも足す）
+- `PROFILE-M1`〜`M7` → [meta/profiles/](meta/profiles/)（要件はちょうど1つに属する） ／ `HYP-*` → [meta/knowledge/hypotheses/](meta/knowledge/hypotheses/) ／ `EVID-*` → [meta/knowledge/evidence/](meta/knowledge/evidence/)
+- `PROBE-*` → [meta/verification/probes/](meta/verification/probes/)（試験 binary はちょうど1つに属する。試験ファイルを足したらここにも足す）
 
 読み方と規律は [meta/README.md](meta/README.md) と [meta/specs/README.md](meta/specs/README.md)。
 
 **meta にファイルを足すときは、先頭で `schema` を宣言する。** 名乗らないファイルは検査で落ちる。ディレクトリの中身から形を推測すると、打ち間違えたファイルが黙って0件を貢献する。
 
-**ID は `cargo xtask new-id <接頭辞>` で取る。** 番号で数える種類（`SUITE-*`、`CMP-*` など）だけは `next-id`。自分で決めない。既にある ID へ上書きすると、そこにあった判断が消え、それを引用していた記録だけが別のことを指す。形も参照先も壊れないので、検査は素通りする。**踏んだ**（`meta/README.md`）。
+**ID は `cargo xtask new-id <接頭辞>` で取る。** 自分で決めない。既にある ID へ上書きすると、そこにあった判断が消え、それを引用していた記録だけが別のことを指す。形も参照先も壊れないので、検査は素通りする。**踏んだ**（`meta/README.md`）。
 
 ## Skills
 
@@ -99,7 +99,7 @@ nix develop --command cargo test --workspace --all-features
 ```
 
 **緑は「実行した」ではない。** CI が見るのは `cargo xtask test-receipt` で、試験 binary を
-1本ずつ走らせて件数を `meta/suites/` の登録と突き合わせる（`DEC-60V7MK`）。 0 件で通った、
+1本ずつ走らせて件数を `meta/verification/probes/` の登録と突き合わせる（`DEC-60V7MK`）。 0 件で通った、
 前提を欠いて `return` した、黙って `#[ignore]` した、を落とす。 マイクや実音声が要る
 ハーネスは `#[ignore]` で、`-- --ignored` を付けて手元で走らせる。
 
