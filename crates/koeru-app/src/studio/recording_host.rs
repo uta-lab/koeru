@@ -25,10 +25,14 @@ impl Studio {
         if self.input_id() != Some(request.input) {
             return Err(HostFailure::of(InputLeaseEnded, Outcome::NotCommitted));
         }
+        // ここまでの失敗では録っていない。 台帳やファイルの失敗は、放っておくと「確定したか
+        // 分からない」と名乗る。 画面はそれを見て `activeCapture` を読み、閉じ損ねた予定が
+        // 残っていると、録っていないのに録音中と出す。
+        let not_started = |e: AppError| failure(e.with_outcome(Outcome::NotCommitted));
         match (&request.row, request.subbank) {
             (Some(row), _) => self.start_take_for(row),
             (None, Some(id)) => {
-                let cells = self.subbanks().map_err(failure)?;
+                let cells = self.subbanks().map_err(not_started)?;
                 if !cells.iter().any(|s| s.id == id) {
                     return Err(unknown_subbank());
                 }
@@ -36,7 +40,7 @@ impl Studio {
             }
             (None, None) => self.start_take(),
         }
-        .map_err(failure)?;
+        .map_err(not_started)?;
         // 始まっている。 ここから落ちても、録っていることは `activeCapture` から分かる。
         let committed = |e: AppError| failure(e.with_outcome(Outcome::Committed));
         let capture = self
