@@ -28,7 +28,8 @@ import type {
   SubbankId,
 } from "~/lib/graphql/scalars";
 import { imageUrl, packageImageQuery, putPackageImage } from "~/lib/distribution";
-import { api, errorMessage } from "~/lib/ipc";
+import { host } from "~/lib/host";
+import { errorMessage } from "~/lib/ipc";
 import { renameProject } from "~/lib/library";
 import { stopPlayback } from "~/lib/playback";
 import { ledgerKey } from "~/lib/queries";
@@ -402,7 +403,7 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
   });
 
   const reveal = useMutation({
-    mutationFn: () => api.revealProject(),
+    mutationFn: () => host.revealProject(),
     onMutate: () => setNotice(null),
     onError: fail,
   });

@@ -720,6 +720,82 @@ fn 画面のクリップ閾値がrustと一致する() {
     );
 }
 
+/// 画面が手で書いた desktop host の呼び方が、Rust の定義と同じ（`DEC-R9D5SA`）。
+///
+/// 型の生成を通らないので、名前がずれても型検査は落ちない。 `invoke` は呼ぶまで失敗しない。
+#[test]
+fn 画面のhostの呼び方がrustのコマンドと一致する() {
+    let read = |path: &str| {
+        std::fs::read_to_string(repo_root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+    };
+    let rust = host_commands(&read("crates/koeru-app/src/host_shell.rs"));
+    let screen = host_calls(&read("crates/koeru-app/ui/src/lib/host.ts"));
+    assert!(rust.len() >= 2, "コマンドを読めていない: {rust:?}");
+    assert_eq!(
+        screen, rust,
+        "左が host.ts、右が host_shell.rs。 名前か引数が片方だけ変わっている"
+    );
+}
+
+/// `#[tauri::command]` の関数の名前と、画面が渡す引数の名前。
+fn host_commands(src: &str) -> Vec<(String, Vec<String>)> {
+    let mut found: Vec<_> = src
+        .split("#[tauri::command")
+        .skip(1)
+        .map(|rest| {
+            let (_, rest) = rest.split_once("fn ").expect("属性の下に関数があること");
+            let (name, args) = rest.split_once('(').expect("引数の並びがあること");
+            let mut args: Vec<String> = top_level_args(args)
+                .iter()
+                .filter_map(|a| a.split_once(':'))
+                // Tauri が差し込むもので、画面は渡さない。
+                .filter(|(_, ty)| !ty.trim().starts_with("State<"))
+                .map(|(name, _)| camel(name.trim()))
+                .collect();
+            args.sort();
+            (name.to_owned(), args)
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// `invoke<…>("名前", { 引数 })` の名前と引数。
+fn host_calls(src: &str) -> Vec<(String, Vec<String>)> {
+    let mut found: Vec<_> = src
+        .split("invoke<")
+        .skip(1)
+        .map(|rest| {
+            let (_, rest) = rest.split_once('(').expect("呼び出しであること");
+            let call = top_level_args(rest);
+            let name = call.first().expect("コマンドの名前があること");
+            let mut args: Vec<String> = call
+                .get(1)
+                .map(|o| top_level_args(o.trim().trim_start_matches('{')))
+                .unwrap_or_default()
+                .iter()
+                .map(|a| a.split(':').next().unwrap_or_default().trim().to_owned())
+                .collect();
+            args.sort();
+            (name.trim().trim_matches('"').to_owned(), args)
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// Tauri は引数を camelCase で受け取る。
+fn camel(name: &str) -> String {
+    let mut words = name.split('_');
+    let first = words.next().unwrap_or_default().to_owned();
+    words.fold(first, |mut out, w| {
+        let mut chars = w.chars();
+        out.extend(chars.next().map(|c| c.to_ascii_uppercase()));
+        out.push_str(chars.as_str());
+        out
+    })
+}
+
 /// 境界の enum が、バックエンドの文字列を取りこぼしていない。
 ///
 /// `graphql_audio.rs` の写しは、知らない文字列を
