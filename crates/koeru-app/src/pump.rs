@@ -1134,12 +1134,14 @@ mod tests {
         pump.start_take(dir.join("slow_1.wav"), pump.position())
             .expect("始められる");
         wait_until(&pump, first.position + 100_000);
+        // 止める前に見る。 確定はファイルの同期が終わるまで排出を止めるので、遅いディスクだと、
+        // 受け手と関係なくテイクのあとの音が溢れる。 止めるまでのぶんは、下の値の飛びに出る。
+        assert_eq!(feeder.meter.dropped(), 0);
         let finished = pump.finish_take().expect("確定できる");
         assert!(
             finished.samples.windows(2).all(|w| w[1] - w[0] == 1.0),
             "途中が欠けている"
         );
-        assert_eq!(feeder.meter.dropped(), 0);
 
         // 50ms（2205 フレーム）ごとに1枚。 塊が大きいと、1枚が複数の区切りをまたぐ。
         let caught_up = next(&mut slow);

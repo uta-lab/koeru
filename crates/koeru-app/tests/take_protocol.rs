@@ -57,7 +57,7 @@ impl Mic {
             let (feeding, source) = (Arc::clone(&feeding), source.clone());
             move || {
                 // 実時間とほぼ同じ速さ。 本物のマイクと同じく、入らなかったぶんは取りこぼしとして
-                // 数える。 排出が止まれば、テイクが無効になって表に出る。
+                // 数える。 リングに収まらないほど排出が遅れれば、テイクが無効になって表に出る。
                 let chunk = [0.1_f32; 512];
                 while feeding.load(Ordering::Acquire) {
                     if tx.push_or_drop(&chunk) < chunk.len() {
