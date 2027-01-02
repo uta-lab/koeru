@@ -1,0 +1,12 @@
+schema = 'probe'
+id = 'PROBE-FM8QE5'
+title = 'reentry が、比べられない場合と、消えた・置き換えられた root を別々の状態で出す（使い捨ての git リポジトリ）'
+targets = []
+untargeted_reason = '保存した基準点から戻るコマンドの振る舞いだけを見る。 それを言う要件も仮説も、まだ無い。 人が戻れたかは見ない。'
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'xtask'
+target = 'reentry'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 24
