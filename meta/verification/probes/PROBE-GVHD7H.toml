@@ -4,6 +4,7 @@ title = 'xtask の unit 試験（差分の走査、受領証の読み方、canon
 targets = ['HYP-K242E6', 'HYP-RHEV6D']
 limitations = '''
 ほかの単体試験も同じ登録に乗っている。
+`min_cases` は Windows の件数。 ファイルの権限と改行を含む名前を使う3件は、Unix でだけ組む。
 '''
 method = 'executed-test'
 
@@ -11,4 +12,4 @@ runner = 'cargo'
 package = 'xtask'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 363
+min_cases = 470

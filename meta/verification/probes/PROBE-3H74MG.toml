@@ -1,6 +1,6 @@
 schema = 'probe'
 id = 'PROBE-3H74MG'
-title = '試唱の全経路がオフラインで動く、トレースの欄が許可リストに収まる'
+title = '試唱の全経路がオフラインで動く、トレースの欄が許可リストに収まる、画面が手で写した値と host の呼び方が Rust と一致する'
 targets = ['REQ-Q7K7RG', 'REQ-2EM14Y', 'REQ-3WGS3C', 'REQ-J62SV0']
 limitations = '''
 `REQ-2EM14Y` のうち、外へ出る経路がコードに無いことと、同梱物だけで動くことだけ。

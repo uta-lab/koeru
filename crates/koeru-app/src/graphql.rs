@@ -133,7 +133,7 @@ async fn graphql_execute(
 /// 運び口のコマンドを先に見て、残りを `legacy` へ渡す。
 ///
 /// `legacy` は tauri-specta の登録。 画面を移し終えたら引数ごと消える（`DEC-NWRM7M`）。
-pub fn invoke_handler<R: Runtime>(
+pub(crate) fn invoke_handler<R: Runtime>(
     legacy: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     // マクロの閉包は、受け取る型を書かないと推論できない。

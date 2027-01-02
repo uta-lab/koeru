@@ -41,7 +41,7 @@ pub(crate) fn app_with_library(
     operations: &Value,
 ) -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
     let app = mock_builder()
-        .invoke_handler(graphql::invoke_handler(|_| false))
+        .invoke_handler(koeru_app_lib::invoke_handler(|_| false))
         .channel_interceptor(|webview, channel, _, body| {
             let inbox = webview.state::<Inbox>();
             let Some(to) = inbox
