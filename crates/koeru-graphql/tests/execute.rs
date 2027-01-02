@@ -568,10 +568,13 @@ fn 読めない同意は_errors_に_code_つきで出る() {
     let error = &response["errors"][0];
     assert_eq!(error["extensions"]["code"], "privacy.unreadable");
     assert_eq!(error["extensions"]["outcome"], "not_committed");
-    assert_eq!(
-        error["message"],
+    // フォルダをファイルとして開いたときの断り方は OS で違う。 Windows は権限の失敗として返す。
+    let message = if cfg!(windows) {
+        "保存先に読み書きできません。空き容量と、フォルダの権限を確かめてください。"
+    } else {
         "ファイルを読み書きできませんでした。もう一度試してください。"
-    );
+    };
+    assert_eq!(error["message"], message);
 }
 
 #[test]
