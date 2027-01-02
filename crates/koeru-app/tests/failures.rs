@@ -130,6 +130,7 @@ fn placeholders(fmt: &str) -> Vec<String> {
 /// `#[error(fmt = …)]` の関数が、固定の文から選ぶだけか。 呼び先の `fmt_*` もたどる。
 ///
 /// 名前だけで引き、同じ名前の関数は全部見る。 見つからなければ、見ていないので断る。
+/// 見るのは、よくある組み立て方が本体に無いことまで。 `fmt_` で始まらない呼び先は追わない。
 fn picks_fixed_text(sources: &[&str], path: &str) -> Result<(), String> {
     let mut names = vec![path.rsplit("::").next().unwrap_or(path).to_owned()];
     let mut at = 0;
@@ -161,7 +162,7 @@ fn picks_fixed_text(sources: &[&str], path: &str) -> Result<(), String> {
                 "to_string(",
             ]
             .into_iter()
-            .chain([".fmt(", "::fmt("])
+            .chain([".fmt(", "::fmt(", ".message("])
             .find(|m| body.contains(m));
             if let Some(m) = builds {
                 return Err(format!("`{name}` が `{m}` で文を組み立てている"));
@@ -245,7 +246,10 @@ fn 失敗の文言に値を差し込まない() {
                 continue;
             }
             seen += 1;
-            if let Some(path_to) = args.trim().strip_prefix("fmt = ") {
+            if let Some((key, path_to)) = args.split_once('=')
+                && key.trim() == "fmt"
+            {
+                let path_to = path_to.trim();
                 // 中の失敗の文をそのまま出す。 その型の文も、ここで見ている。
                 let inner = path_to == "fmt::Display::fmt"
                     && text[at..].lines().nth(1).is_some_and(|l| {
@@ -369,6 +373,7 @@ fn f() { AppError::new("app.x", Class::Rejected, format!("{} 件", 3)); }
     for built in [
         "fn fmt_a(e: &E, f: &mut F) -> R { write!(f, \"{e}\") }",
         "fn fmt_a(e: &E, f: &mut F) -> R { fmt::Display::fmt(e, f) }",
+        "fn fmt_a(e: &E, f: &mut F) -> R { f.write_str(e.message()) }",
         "fn fmt_a(e: &E, f: &mut F) -> R { fmt_b(e, f) }
             fn fmt_b(e: &E, f: &mut F) -> R { f.write_str(&format!(\"{e}\")) }",
         "fn fmt_other() {}",

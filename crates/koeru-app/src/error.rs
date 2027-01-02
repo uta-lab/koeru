@@ -153,10 +153,16 @@ impl AppError {
                 "ただ、音を整える途中で、ファイルを読み書きできませんでした。"
             }
             FailureClass::Storage => {
-                "ただ、音を整える途中で、保存先に書けませんでした。空き容量と、フォルダの権限を確かめてください。"
+                "ただ、音を整える途中で、保存先に読み書きできませんでした。空き容量と、フォルダの権限を確かめてください。"
             }
-            FailureClass::Corrupt => "ただ、音を整える途中で、保存された内容を読めませんでした。",
+            FailureClass::Corrupt => {
+                "ただ、音を整える途中で、この音源のファイルが壊れているか、足りないと分かりました。"
+            }
             FailureClass::Internal => "ただ、音を整える途中で、想定していない失敗が起きました。",
+            // 理由を言えない入出力の失敗は、ほかの分類でもこの文を持つ。
+            _ if self.message == koeru_failure::UNEXPECTED_MESSAGE => {
+                "ただ、音を整える途中で、想定していない失敗が起きました。"
+            }
             _ => return self.with_outcome(Outcome::Committed),
         };
         self.saying(message).with_outcome(Outcome::Committed)
@@ -421,21 +427,44 @@ mod tests {
 
     /// 画面は「録れました。保存はできています。」に続けて出す。
     #[test]
-    fn 確定したあとの失敗は_やり直しも_保存の失敗も言わない() {
-        for class in [
-            Class::TransientIo,
-            Class::Storage,
-            Class::Corrupt,
-            Class::Internal,
+    fn 確定したあとの失敗は_録り直しを勧めない文になる() {
+        for (class, before, after) in [
+            (
+                Class::TransientIo,
+                koeru_failure::TRANSIENT_IO_MESSAGE,
+                "ただ、音を整える途中で、ファイルを読み書きできませんでした。",
+            ),
+            (
+                Class::Storage,
+                koeru_failure::STORAGE_MESSAGE,
+                "ただ、音を整える途中で、保存先に読み書きできませんでした。空き容量と、フォルダの権限を確かめてください。",
+            ),
+            (
+                Class::Corrupt,
+                koeru_failure::CORRUPT_MESSAGE,
+                "ただ、音を整える途中で、この音源のファイルが壊れているか、足りないと分かりました。",
+            ),
+            (
+                Class::Internal,
+                "仕事の計算が異常終了した",
+                "ただ、音を整える途中で、想定していない失敗が起きました。",
+            ),
+            (
+                Class::Unsupported,
+                koeru_failure::UNEXPECTED_MESSAGE,
+                "ただ、音を整える途中で、想定していない失敗が起きました。",
+            ),
+            // 持ち主が起きたことを言えている失敗は、その文のまま。
+            (
+                Class::EngineFailed,
+                "発声を見つけられなかった",
+                "発声を見つけられなかった",
+            ),
         ] {
-            let e = AppError::new("app.x", class, koeru_failure::TRANSIENT_IO_MESSAGE).after_take();
-            assert!(e.message.starts_with("ただ、音を整える途中で、"), "{e}");
-            assert!(!e.message.contains("もう一度"), "{e}");
+            let e = AppError::new("app.x", class, before).after_take();
+            assert_eq!(e.message, after);
             assert_eq!(e.outcome, Outcome::Committed.into());
         }
-        // 持ち主が起きたことを言えている失敗は、その文のまま。
-        let kept = AppError::new("app.x", Class::EngineFailed, "発声を見つけられなかった");
-        assert_eq!(kept.after_take().message, "発声を見つけられなかった");
     }
 
     #[test]
