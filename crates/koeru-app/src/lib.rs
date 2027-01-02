@@ -59,22 +59,11 @@ pub struct LibraryBoot {
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
-            commands::otos_of_take,
             commands::stream_envelope,
             commands::stop_envelope_stream,
             commands::preroll_ms,
             commands::pending_work,
             commands::stop_preview,
-            commands::review_summary,
-            commands::review_queue,
-            commands::confirm_entry,
-            commands::confirm_all_entries,
-            commands::switch_review_mode,
-            commands::edit_oto_value,
-            commands::revert_oto_value,
-            commands::rerecord_entry,
-            commands::validate_otos,
-            commands::stale_takes,
         ])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。

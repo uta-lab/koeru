@@ -22,8 +22,8 @@ import type {
 } from "~/gql/graphql";
 import { execute, graphqlQuery, newOperationId } from "~/lib/graphql/client";
 import type { ProjectLease } from "~/lib/graphql/scalars";
-import { api } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
+import { validateEntries } from "~/lib/review";
 
 /** 貸与。 配り物の部品は `ProjectGate` の中にあるので、開いていないことは起きない。 */
 export const useOpenedLease = (): ProjectLease => {
@@ -202,21 +202,21 @@ export const packageSettingsQuery = (lease: ProjectLease) =>
 /**
  * いま書き出せるか（`REQ-PE3VX3`）。
  *
- * 読む前に旧い検証を通す。 SDL の `mayExport` は直すところが残った5値を書き出せないと
- * 答えるが、直す口が GraphQL にまだ無い。 通さないと、押せば直って出せるものが押せなくなる。
+ * 読む前に検証を通す。 SDL の `mayExport` は直すところが残った5値を書き出せないと答える。
+ * 通さないと、押せば直って出せるものが押せなくなる。
  */
 export const packageReadinessQuery = (lease: ProjectLease) =>
   queryOptions({
     ...graphqlQuery(ReadinessDocument, { lease }),
     queryFn: async ({ client, queryKey }) => {
-      const [fixed, blocked] = await api.validateOtos();
+      const { repaired, blocked } = await validateEntries(lease);
       try {
         return await execute(ReadinessDocument, { lease });
       } finally {
         // 検証は台帳を書く。 先に読んだ確認の件数などを取り直す。 自分は外す——直せない値は
         // 読むたびに返るので、含めると読み直しが止まらない。 読み終えてから頼むのは、
         // 最初の読みが飛んでいる間の無効化は、その古い答えで消えるため。
-        if (fixed > 0 || blocked.length > 0) {
+        if (repaired > 0 || blocked.length > 0) {
           const own = hashKey(queryKey);
           void client.invalidateQueries({
             queryKey: ledgerKey,
@@ -386,11 +386,11 @@ const PLAN_ATTEMPTS = 3;
  * 書き出す（`OBL-7ZW7JC`）。 `method` が `null` なら音源の方式で、そうでなければ下位方式で
  * （`REQ-Z29XFW`）。
  *
- * 先に旧い検証を通す。 計画は何も直さないので、直すところが残っていると断られる。
+ * 先に検証を通す。 計画は何も直さないので、直すところが残っていると断られる。
  * 台帳が進んで確定できなかったときは、何も出ていないので計画から作り直す。
  */
 const exportRelease = async (lease: ProjectLease, method: RecordingMethod | null) => {
-  await api.validateOtos();
+  await validateEntries(lease);
   for (let attempt = 1; ; attempt++) {
     const prepared = (await execute(PrepareExport, { lease, method })).prepareExport.outcome;
     if (prepared.__typename !== "ExportPrepared") throw new Error(prepared.message);

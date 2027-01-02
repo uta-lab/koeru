@@ -4,13 +4,11 @@ import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { TakeWaveform } from "~/components/take-waveform";
 import type { ProjectLease } from "~/lib/graphql/scalars";
-import { otosQuery } from "~/lib/queries";
 import { type FinishedTake, isInvalidated } from "~/lib/recording";
+import { cutsQuery } from "~/lib/review";
 
 type LastTakeProps = {
   lease: ProjectLease;
-  /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
-  voiceId: string;
   take: FinishedTake;
   /** その行の読み上げ文字列。行 ID は出さない（`REQ-VCSD03`）。 */
   rowText: string;
@@ -40,7 +38,6 @@ type LastTakeProps = {
  */
 export const LastTake = ({
   lease,
-  voiceId,
   take,
   rowText,
   units,
@@ -55,7 +52,7 @@ export const LastTake = ({
    * `useSuspenseQuery` にしない。 波形に重ねる目盛りで、取れなくても
    * 波形は読める。中断させると、これを待つあいだ波形が消える。
    */
-  const { data: otos = [] } = useQuery(otosQuery(voiceId, Number(take.id)));
+  const { data: { cuts } = { cuts: [] } } = useQuery(cutsQuery(lease, take.id));
 
   const { peakDbfs, leadingMarginMs, trailingMarginMs, discontinuities } = take.capture;
   const peak = peakDbfs == null ? 0 : 10 ** (peakDbfs / 20);
@@ -72,7 +69,7 @@ export const LastTake = ({
         takeId={take.id}
         durationMs={take.durationMs}
         peak={peak}
-        otos={otos}
+        cuts={cuts}
         selected={null}
         height="sm"
       />

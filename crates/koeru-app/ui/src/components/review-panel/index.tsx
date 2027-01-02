@@ -9,9 +9,15 @@ import type { TextEncoding } from "~/gql/graphql";
 import { useOpenedLease } from "~/lib/distribution";
 import { execute, newOperationId } from "~/lib/graphql/client";
 import type { OperationId } from "~/lib/graphql/scalars";
-import { api, errorMessage } from "~/lib/ipc";
+import { errorMessage } from "~/lib/ipc";
 import { reviewModeLabel } from "~/lib/labels";
-import { ledgerKey, reviewSummaryQuery } from "~/lib/queries";
+import { ledgerKey } from "~/lib/queries";
+import {
+  confirmPendingEntries,
+  type LeavingMode,
+  reviewSummaryQuery,
+  switchReviewMode,
+} from "~/lib/review";
 
 const ExportSettingsFile = graphql(`
   mutation ExportSettingsFile(
@@ -29,11 +35,6 @@ const ExportSettingsFile = graphql(`
     }
   }
 `);
-
-type ReviewPanelProps = {
-  /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
-  voiceId: string;
-};
 
 /** 秒を「何分何秒」へ。上限も見積もりも分の単位で語られる（`DEC-KQJG7M`）。 */
 const duration = (seconds: number): string => {
@@ -56,8 +57,9 @@ const duration = (seconds: number): string => {
  * 品質の良し悪しを言わない（`REQ-0G4YNG`、`DEC-9RGPBB`）。 確認待ちが
  * 多いことを失敗として描かない——「まだ見ていないものがこれだけある」と書く。
  */
-export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
-  const { data: summary } = useSuspenseQuery(reviewSummaryQuery(voiceId));
+export const ReviewPanel = () => {
+  const lease = useOpenedLease();
+  const { data: summary } = useSuspenseQuery(reviewSummaryQuery(lease));
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [exported, setExported] = useState(false);
@@ -66,7 +68,6 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
     固定にすると、CP932 で表せない名前が1つあるだけで書き出す手段が無くなる。
   */
   const [encoding, setEncoding] = useState<TextEncoding>("CP932");
-  const lease = useOpenedLease();
 
   /*
     書き出してよいかは Rust に訊く。 件数から組み立て直さない——関門の条件は
@@ -84,22 +85,25 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
     // 「録り直しを待っている音があります」と出しながら上で
     // 「済んでいない音はありません」と言うことになる。
     summary.unestimated === 0;
+  // 済んでいないものが無いのに関門が閉じているのは、もう書き出したときだけ。
+  const alreadyExported = done && !summary.mayExport;
 
   const after = () => queryClient.invalidateQueries({ queryKey: ledgerKey });
   const fail = (e: unknown) => setError(errorMessage(e));
 
   const switchMode = useMutation({
-    mutationFn: (mode: "batch" | "suggest_rerecord") => api.switchReviewMode(mode),
+    mutationFn: (variables: { operationId: OperationId; mode: LeavingMode }) =>
+      switchReviewMode({ lease, ...variables }),
     onMutate: () => setError(null),
-    onSuccess: after,
     onError: fail,
+    onSettled: after,
   });
 
   const confirmAll = useMutation({
-    mutationFn: () => api.confirmAllEntries(),
+    mutationFn: (operationId: OperationId) => confirmPendingEntries({ lease, operationId }),
     onMutate: () => setError(null),
-    onSuccess: after,
     onError: fail,
+    onSettled: after,
   });
 
   const exportOtos = useMutation({
@@ -131,7 +135,7 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
         {done
           ? "確認の済んでいない音はありません。"
           : `まだ見ていない音が ${summary.pending} 件、見るのにおよそ ${duration(
-              summary.estimated_seconds,
+              summary.estimatedSeconds,
             )}。`}
       </p>
 
@@ -143,7 +147,7 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
         <div className="flex flex-col gap-1">
           <dt className="text-xs text-slate-11">1度に見る上限</dt>
           <dd className="m-0 font-mono text-sm text-slate-12 tabular-nums">
-            {duration(summary.budget_seconds)}
+            {duration(summary.budgetSeconds)}
           </dd>
         </div>
       </dl>
@@ -189,14 +193,20 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
           超えたときにだけ出す。 `INV-PA4P17` が「個別確認をやめるのは
           上限を超えたときだけ」と定めていて、Rust 側も超えていなければ断る。
         */}
-        {summary.exceeds_budget && summary.mode === "individual" && (
+        {summary.exceedsBudget && summary.mode === "INDIVIDUAL" && (
           <>
-            <Button type="button" onClick={() => switchMode.mutate("batch")} disabled={busy}>
+            <Button
+              type="button"
+              onClick={() => switchMode.mutate({ operationId: newOperationId(), mode: "BATCH" })}
+              disabled={busy}
+            >
               まとめて確認する
             </Button>
             <Button
               type="button"
-              onClick={() => switchMode.mutate("suggest_rerecord")}
+              onClick={() =>
+                switchMode.mutate({ operationId: newOperationId(), mode: "SUGGEST_RERECORD" })
+              }
               disabled={busy}
             >
               録り直しをすすめてもらう
@@ -204,8 +214,8 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
           </>
         )}
 
-        {summary.mode === "batch" && (
-          <Button type="button" onClick={() => confirmAll.mutate()} disabled={busy}>
+        {summary.mode === "BATCH" && (
+          <Button type="button" onClick={() => confirmAll.mutate(newOperationId())} disabled={busy}>
             残りをまとめて確認する
           </Button>
         )}
@@ -215,9 +225,9 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
           variant="primary"
           onClick={() => exportOtos.mutate(newOperationId())}
           // 関門の答えをそのまま使う（`INV-4Q5G7H`）。
-          disabled={busy || !summary.may_export}
+          disabled={busy || !summary.mayExport}
         >
-          {summary.exported ? "書き出し済み" : "原音設定を書き出す"}
+          {alreadyExported ? "書き出し済み" : "原音設定を書き出す"}
         </Button>
       </div>
 
@@ -225,7 +235,7 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
         飛ばせる方式では、飛ばす経路を必ず出す（`REQ-V30392`）。
         単独音は到達水準が保留なので、ここには出ない。
       */}
-      {summary.allows_skipping && (
+      {summary.allowsSkipping && (
         <p className="text-xs text-slate-11">
           この作り方では確認が空になりません。上限を超えたら、まとめて引き受けて 先へ進めます。
         </p>

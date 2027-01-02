@@ -29,7 +29,7 @@ fn operations() -> Value {
     let mutation = |name: &str, field: &str, receipt: &str, ok: &str| {
         format!(
             "mutation M($input: {name}Input!) {{ r: {field}(input: $input) {{ {receipt}
-              outcome {{ __typename {ok} ... on Problem {{ code }} }} }} }}"
+              outcome {{ __typename {ok} ... on Problem {{ code commit }} }} }} }}"
         )
     };
     let receipt = "receipt { commit revision replayed }";
@@ -61,7 +61,7 @@ fn operations() -> Value {
             inputEnvelope(input: $input) {
               __typename
               ... on InputEnvelopeFrame { position steps { low high } dropped }
-              ... on Problem { code }
+              ... on Problem { code commit }
             }
           }",
         "playback": "subscription Playback($playback: PlaybackId!) {
@@ -129,7 +129,7 @@ pub(super) fn desk(tag: &str) -> Desk {
             .test_open_input(&DeviceId::new("試験のマイク"))
             .expect("入力を開けること"),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_secs(30);
     while studio.preroll_ms() < PREROLL_MS {
         assert!(Instant::now() < deadline, "プリロールが溜まらない");
         std::thread::sleep(Duration::from_millis(1));

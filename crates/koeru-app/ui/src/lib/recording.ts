@@ -28,7 +28,7 @@ import type {
 import { dropInput, readCapture } from "~/lib/input-lease";
 
 /** 開いている音源。 貸与が切れていれば、その理由を投げる。 */
-const opened = <T extends { __typename: string }>(project: T) => {
+export const opened = <T extends { __typename: string }>(project: T) => {
   if (project.__typename !== "Project") {
     throw new Error((project as { message?: string }).message ?? "音源が開かれていません");
   }
@@ -36,7 +36,7 @@ const opened = <T extends { __typename: string }>(project: T) => {
 };
 
 /** `graphqlQuery` と同じ鍵。 結果の形が違うので、生の結果の型は外す。 */
-const keyOf = <TResult, TVariables extends Record<string, unknown>>(
+export const keyOf = <TResult, TVariables extends Record<string, unknown>>(
   document: TypedDocumentString<TResult, TVariables>,
   variables: TVariables,
 ) => [...graphqlQuery(document, variables).queryKey];
@@ -47,7 +47,7 @@ const keyOf = <TResult, TVariables extends Record<string, unknown>>(
  * ほどくのは `select` ではなく取得の中。 `select` が投げた失敗は、取得できた結果が
  * 手元にあるので境界へ届かず、`data` が `undefined` のまま描かれる。
  */
-const read = <TResult, TVariables extends Record<string, unknown>, T>(
+export const read = <TResult, TVariables extends Record<string, unknown>, T>(
   document: TypedDocumentString<TResult, TVariables>,
   variables: TVariables,
   open: (result: TResult) => T,
@@ -62,7 +62,7 @@ const read = <TResult, TVariables extends Record<string, unknown>, T>(
  *
  * 途中で版が動いたら先頭から読み直す。 つなぎ目で行が抜けたり重なったりした一覧を作らない。
  */
-const readAll = async <T>(
+export const readAll = async <T>(
   page: (offset: number) => Promise<{ revision: Revision; total: number; items: readonly T[] }>,
 ): Promise<{ revision: Revision; items: T[] }> => {
   let items: T[] = [];

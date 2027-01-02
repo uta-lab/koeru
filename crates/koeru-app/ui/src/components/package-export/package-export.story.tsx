@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, mocked, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { PackageExport } from ".";
-import { CommitExportDocument, PrepareExportDocument } from "~/gql/graphql";
+import {
+  CommitExportDocument,
+  PrepareExportDocument,
+  ValidateEntriesDocument,
+} from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { ExportPlanId, ReleaseId } from "~/lib/graphql/scalars";
 import { ready, settings, 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
-import { api } from "~/lib/ipc";
 
 /** 計画はできる。 名前を `renamed` 件直して包む。 */
 const 計画できる = (renamed = 0) => {
@@ -169,11 +172,14 @@ export const 作る前に検証を通す: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const make = await makeButton(canvasElement);
     await expect(make).toBeEnabled();
-    // 検証が返らないうちは、計画も頼まない。
-    mocked(api.validateOtos).mockClear();
-    mocked(api.validateOtos).mockReturnValue(new Promise(() => {}));
+    // 検証を通せなければ、計画も頼まない。
+    on(ValidateEntriesDocument).respond(() => ({
+      validateEntries: {
+        outcome: { __typename: "ProjectLeaseExpired", message: "音源を開き直してください。" },
+      },
+    }));
     await userEvent.click(make);
-    await waitFor(() => expect(api.validateOtos).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(canvasElement.textContent).toContain("音源を開き直してください。"));
     await expect(on(PrepareExportDocument).sent().length).toBe(0);
   },
 };

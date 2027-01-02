@@ -42,8 +42,6 @@ pub(crate) struct Registrations {
     pub(crate) definitions: Vec<ProbeDefinition>,
     /// 何を確かめるか（`targets`）を空にした Probe。 試験の登録なら crate と target で名指す。
     untargeted: Vec<String>,
-    /// `meta/suites/` にだけある登録。
-    unported: Vec<String>,
 }
 
 impl Registrations {
@@ -59,34 +57,11 @@ impl Registrations {
             format!("{head}: {}", self.untargeted.join(", "))
         }
     }
-
-    /// `meta/suites/` を消すまでの一時の規則。 写さずに消すと、その試験は登録ごと消える。
-    fn check_ported(&self, rep: &mut Report) {
-        if !self.unported.is_empty() {
-            rep.error(format!(
-                "meta/suites/ にだけある登録 {} 件。`{REGISTRY_DIR}` に写す: {}",
-                self.unported.len(),
-                self.unported.join(", ")
-            ));
-        }
-    }
 }
 
 /// 試験の登録を読んで、形を確かめる。 1件も無ければ落とす——登録を読めなかったことと、
 /// 不足が無いことは、件数だけでは区別が付かない。
 pub(crate) fn registrations(entries: &[Entry], rep: &mut Report) -> Registrations {
-    let mut suites = Vec::new();
-    for e in with_schema(entries, "test-portfolio") {
-        for t in e.items() {
-            match ProbeDefinition::from_suite(&t) {
-                Ok(s) => {
-                    check_form(&s, rep);
-                    suites.push(s);
-                }
-                Err(msg) => rep.error(format!("{}: {msg}", e.path.display())),
-            }
-        }
-    }
     let mut out = Registrations::default();
     for e in with_schema(entries, "probe") {
         let definition = match ProbeDefinition::from_probe(&e.table) {
@@ -118,7 +93,6 @@ pub(crate) fn registrations(entries: &[Entry], rep: &mut Report) -> Registration
             out.definitions.push(d);
         }
     }
-    absorb_suites(&mut out, suites, rep);
     check_unique(&out.definitions, rep);
     if out.definitions.is_empty() {
         rep.error(format!(
@@ -126,32 +100,6 @@ pub(crate) fn registrations(entries: &[Entry], rep: &mut Report) -> Registration
         ));
     }
     out
-}
-
-/// 同じ試験が `meta/suites/` と Probe の両方にあれば、契約が同じことを確かめて Probe を数える。
-///
-/// 両方が並んでいる間だけの規則。 `meta/suites/` を消すときに一緒に消す。
-fn absorb_suites(out: &mut Registrations, mut suites: Vec<ProbeDefinition>, rep: &mut Report) {
-    for probe in &out.definitions {
-        // 1件が吸うのは1件だけ。 `meta/suites/` の中の重なりは、残して見えるようにする。
-        let Some(i) = suites.iter().position(|s| s.is_same_test(probe)) else {
-            continue;
-        };
-        let suite = suites.remove(i);
-        let differences = suite.differences(probe);
-        if !differences.is_empty() {
-            rep.error(format!(
-                "{} と {} は同じ試験（{} の {}）の登録なのに、{}",
-                suite.id,
-                probe.id,
-                probe.package,
-                probe.target,
-                differences.join("、")
-            ));
-        }
-    }
-    out.unported = suites.iter().map(|s| s.id.clone()).collect();
-    out.definitions.extend(suites);
 }
 
 /// 同じ試験を2件が名乗っていないか。 bun は登録ごとに走らせるので、重なると件数が2倍に見える。
@@ -329,7 +277,6 @@ pub(crate) fn check_portfolio(root: &Path, entries: &[Entry], mut rep: Report) -
         targets.iter().filter(|(_, t)| t != DOCTEST_TARGET).count()
     ));
     rep.note(registered_tests.untargeted_note());
-    registered_tests.check_ported(&mut rep);
     rep.finish("check-portfolio")
 }
 
@@ -975,20 +922,6 @@ mod registration_tests {
         )
     }
 
-    fn suites(bodies: &[&str]) -> (String, String) {
-        let items: String = bodies
-            .iter()
-            .enumerate()
-            .map(|(i, body)| {
-                format!("\n[[suite]]\nid = 'SUITE-fix-{i:03}'\ntitle = 'fixture'\n{body}\ncontracts = []\n")
-            })
-            .collect();
-        (
-            "meta/suites/cargo.toml".to_owned(),
-            format!("schema = 'test-portfolio'\n{items}"),
-        )
-    }
-
     /// 読んだ登録と、落とした理由。
     fn registered(
         files: impl IntoIterator<Item = (String, String)>,
@@ -1069,6 +1002,30 @@ mod registration_tests {
                 );
             }
         }
+    }
+
+    /// どこでも数えない登録は、試験が減っても誰も気づかない。
+    #[test]
+    fn platforms_が空の登録は落ちる() {
+        let body = CONTRACT
+            .lines()
+            .map(|line| {
+                if line.starts_with("platforms") {
+                    "platforms = []"
+                } else {
+                    line
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let (_, errors) = registered([probe(
+            "PROBE-P00001",
+            &format!("targets = ['HYP-F00002']\n{body}"),
+        )]);
+        assert_eq!(
+            errors,
+            ["PROBE-P00001: platforms が空。どこでも数えない suite になる"]
+        );
     }
 
     /// 契約が無いものとして外すと、要る試験が黙って1件減る。
@@ -1184,18 +1141,6 @@ mod registration_tests {
                 "{runner}"
             );
         }
-        // `meta/suites/` に2件あれば、Probe が吸うのは1件だけ。
-        let (_, errors) = registered([
-            probe(
-                "PROBE-P00001",
-                &format!("targets = ['HYP-F00002']\n{CONTRACT}"),
-            ),
-            suites(&[CONTRACT, CONTRACT]),
-        ]);
-        assert_eq!(
-            errors,
-            ["fx の lib を複数の suite が名乗っている: PROBE-P00001, SUITE-fix-001"]
-        );
     }
 
     #[test]
@@ -1231,47 +1176,6 @@ mod registration_tests {
         assert_eq!(
             errors,
             ["PROBE-P00001: targets があるのに、空にした理由（untargeted_reason）がある"]
-        );
-    }
-
-    #[test]
-    fn 両方にある登録は契約が同じなら1件に数える() {
-        let same = probe(
-            "PROBE-P00001",
-            &format!("targets = ['HYP-F00002']\n{CONTRACT}"),
-        );
-        let extra = CONTRACT.replace("'lib'", "'extra'");
-        let (out, errors) = registered([
-            same.clone(),
-            suites(&[
-                // 並びの違いと、既定を書き下したことは、違いに数えない。
-                &CONTRACT.replace(
-                    "platforms = ['macos', 'linux']",
-                    "platforms = ['linux', 'macos']\nbackends = ['unsupported', 'native']",
-                ),
-                &extra,
-            ]),
-        ]);
-        assert!(errors.is_empty(), "{errors:?}");
-        let ids: Vec<&str> = out.definitions.iter().map(|d| d.id.as_str()).collect();
-        assert_eq!(ids, ["PROBE-P00001", "SUITE-fix-001"]);
-        assert_eq!(
-            out.untargeted_note(),
-            "何を確かめるかを空にした登録 0 件（理由は各記録の untargeted_reason）"
-        );
-        assert_eq!(out.unported, ["SUITE-fix-001"]);
-
-        let changed = CONTRACT
-            .replace("min_cases = 2", "min_cases = 3")
-            .replace("manual = 1", "backends = ['native']");
-        let (_, errors) = registered([same, suites(&[&changed])]);
-        assert_eq!(
-            errors,
-            [
-                "SUITE-fix-000 と PROBE-P00001 は同じ試験（fx の lib）の登録なのに、\
-              backends が native と native・unsupported、requires_native が true と false、\
-              min_cases が 3 と 2、manual が 0 と 1"
-            ]
         );
     }
 
@@ -1364,7 +1268,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
     fn probe(min: u64, manual: u64) -> ProbeDefinition {
         ProbeDefinition {
-            id: "SUITE-fix-001".into(),
+            id: "PROBE-P00001".into(),
             runner: "cargo".into(),
             package: "p".into(),
             target: "lib".into(),
