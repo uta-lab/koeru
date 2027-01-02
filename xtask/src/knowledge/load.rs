@@ -39,6 +39,9 @@ pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
         .filter(|rel| is_meta_record(rel))
         .collect();
     rels.sort();
+    for dir in view.unreadable_dirs(META_DIR) {
+        rep.error_code(UNREADABLE, format!("{dir}。 中の記録を数えていない"));
+    }
     let layout = Layout::of(&rels);
     // 片方しか読まないので、残ったほうの契約が黙って消える。
     if has_spec_sources(view, SPEC_DIR) && has_spec_sources(view, MOVED_SPEC_DIR) {
