@@ -288,10 +288,13 @@ export const useRecorder = ({
     } catch (cause) {
       // 録っていないと言われたのに戻すと、押しても消えない「止める」になる。
       if (isAppError(cause) && cause.code === "app.not_recording") throw cause;
-      // 台帳ごと読めないこともある。 残っていないのに戻しても、押せば消える。 逆は戻れない。
-      const left = await readCapture(lease).catch(() => undefined);
-      leftover.current = left !== null;
-      if (left !== null) setRecording(true);
+      try {
+        leftover.current = (await readCapture(lease)) !== null;
+      } catch {
+        // 台帳ごと読めないこともある。 残っていないのに戻しても、押せば消える。 逆は戻れない。
+        leftover.current = true;
+      }
+      if (leftover.current) setRecording(true);
       // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
       throw interrupted.current ? new Error(UNWRITABLE, { cause }) : explain(cause);
     }
