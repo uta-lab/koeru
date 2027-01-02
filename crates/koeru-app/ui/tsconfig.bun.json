@@ -14,6 +14,9 @@
     "scripts/**/*.ts",
     "vite.config.ts",
     "vitest.story.config.ts",
+    "vitest.boundary.config.ts",
+    // story の範囲は、試験からも読む。
+    ".storybook/stories.ts",
     "codegen.ts",
     // 経路の一覧は、殻を出す設定と story の検査も読む。 値だけのファイルで
     // ブラウザにも Bun にも依らないので、画面の側と両方に入れてよい。

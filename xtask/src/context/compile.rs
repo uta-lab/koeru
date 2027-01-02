@@ -28,7 +28,7 @@ use super::rules::{
 };
 use crate::graph::{GraphIssue, NodeKey, NodeProvenance, SemanticGraph};
 use crate::knowledge::design::{Design, DesignIssue, Hypothesis, Kind, relation as relation_spec};
-use crate::knowledge::{CodeCitations, Id, IdForms, id_tokens};
+use crate::knowledge::{CodeCitations, DESIGN_LINKS_PATH, DesignLinks, Id, IdForms, id_tokens};
 use crate::repo::{RepoView, RevisionRef};
 
 /// 未解決の問いの状態の語。 legacy の語彙（`check-profile` も同じ値を見る）。
@@ -182,6 +182,8 @@ pub(crate) enum SeedVia {
     /// 指定された path が、この ID を引いている。 引いている行。 **引用であって、満たしている
     /// 証明ではない**（`mentions`）。
     Citation(BTreeSet<usize>),
+    /// `design-links.toml` が、指定された path の入口に挙げている。
+    DesignLink,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -609,7 +611,8 @@ fn resolve_path(world: &World<'_>, rel: &str) -> (RootState, BTreeSet<Broken>) {
             }
         }
     }
-    if cited.is_empty() {
+    let linked = linked_seeds(world, rel, &cited, &mut lost);
+    if cited.is_empty() && linked.is_empty() {
         let reason = if any_token {
             UnmappedReason::NoneResolved
         } else {
@@ -623,8 +626,53 @@ fn resolve_path(world: &World<'_>, rel: &str) -> (RootState, BTreeSet<Broken>) {
             id,
             via: SeedVia::Citation(lines),
         })
+        .chain(linked)
         .collect();
     (RootState::Mapped(seeds), lost)
+}
+
+/// 注釈が引いていない入口を、`design-links.toml` から補う。 形の誤りは `check-design-links` が言う。
+fn linked_seeds(
+    world: &World<'_>,
+    rel: &str,
+    cited: &BTreeMap<Id, BTreeSet<usize>>,
+    lost: &mut BTreeSet<Broken>,
+) -> Vec<Seed> {
+    let Some(design) = DesignLinks::load(world.view) else {
+        return Vec::new();
+    };
+    let mut found = BTreeSet::new();
+    for raw in design.roots_for(rel) {
+        match raw
+            .parse::<Id>()
+            .ok()
+            .filter(|id| world.graph.node(&NodeKey::Object(id.clone())).is_some())
+        {
+            Some(id) => {
+                if !cited.contains_key(&id) {
+                    found.insert(id);
+                }
+            }
+            None => {
+                let text = world.view.read(DESIGN_LINKS_PATH).ok().flatten();
+                let line = text
+                    .and_then(|t| t.lines().position(|l| l.contains(raw)))
+                    .map_or(1, |n| n + 1);
+                lost.insert(Broken::UnresolvedCitation {
+                    path: DESIGN_LINKS_PATH.to_owned(),
+                    line,
+                    id: raw.to_owned(),
+                });
+            }
+        }
+    }
+    found
+        .into_iter()
+        .map(|id| Seed {
+            id,
+            via: SeedVia::DesignLink,
+        })
+        .collect()
 }
 
 // ## 規則の表を辿る

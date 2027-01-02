@@ -244,6 +244,8 @@ jobs:
           cargo xtask check-meta
           cargo xtask check-budgets
           cargo xtask check-coverage
+          # 画面と story から記録へ辿る対応（`crates/koeru-app/ui/design-links.toml`）。
+          cargo xtask check-design-links
           # 手書き文書とソースコメントの ID 参照が実体に解決するか。
           # check-meta は TOML の中しか見ないので、ここが Markdown とコメントを受け持つ。
           cargo xtask check-references

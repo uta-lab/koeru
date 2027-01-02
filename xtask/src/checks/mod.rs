@@ -19,6 +19,7 @@
 //! - `check-meta` / `check-references` / `check-schema` — X01〜X05 の土台（snapshot・graph・診断）の上
 //! - `check-budgets` — 配分を持つ定量の要件を読む
 //! - `check-coverage` — 要件ごとに、何が覆っているかを並べる
+//! - `check-design-links` — 画面と story から記録へ辿る対応（`design-links.toml`）
 
 use std::path::Path;
 
@@ -28,6 +29,7 @@ use crate::knowledge::{Entry, KnowledgeSnapshot};
 mod budgets;
 mod continuity;
 mod coverage;
+mod design_links;
 mod legacy_registry;
 mod meta;
 mod profile;
@@ -83,6 +85,7 @@ pub(crate) const CHECKS: &[Check] = &[
     Check::new("check-meta", meta::check_meta),
     Check::new("check-budgets", budgets::check_budgets),
     Check::new("check-coverage", coverage::check_coverage),
+    Check::new("check-design-links", design_links::check_design_links),
     Check::new("check-references", references::check_references),
     Check::new("check-profile", profile::check_profile)
         .with_args(1, "使い方: cargo xtask check-profile <PROFILE-ID>"),

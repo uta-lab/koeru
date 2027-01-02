@@ -1,0 +1,15 @@
+schema = 'probe'
+id = 'PROBE-HNHW9Z'
+title = '試作を引くと落ちる検査と、story の安定の範囲'
+targets = []
+untargeted_reason = '開発の道具の検査。 製品の要件と仮説を当てない。'
+limitations = '''
+小さな木を作って当てる。 実リポジトリの木を見るのは `bun run check:experiments`。
+'''
+method = 'executed-test'
+
+runner = 'bun'
+package = 'crates/koeru-app/ui'
+target = 'test:boundary'
+platforms = ['macos', 'linux']
+min_cases = 33

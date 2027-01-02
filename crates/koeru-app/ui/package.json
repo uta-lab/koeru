@@ -8,17 +8,19 @@
     "build": "vp build && tsrs --build --force && bun run check:licenses",
     "preview": "vp preview",
     "check": "vp check --fix",
-    "check:ci": "bun run check:static && bun run test",
-    "check:static": "vp check && bun run check:codegen && bun run check:stories && bun run check:ipc",
+    "check:ci": "bun run check:static && bun run test && bun run test:boundary",
+    "check:static": "vp check && bun run check:codegen && bun run check:stories && bun run check:ipc && bun run check:experiments",
     "tauri": "cd .. && ui/node_modules/.bin/tauri",
     "check:licenses": "bun run scripts/check-licenses.ts",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build",
     "test": "vp test --run --config vitest.story.config.ts",
+    "test:boundary": "vp test --run --config vitest.boundary.config.ts",
     "codegen": "graphql-codegen --config codegen.ts",
     "check:codegen": "graphql-codegen --config codegen.ts --check",
     "check:stories": "bun run scripts/check-stories.ts",
-    "check:ipc": "bun run scripts/check-ipc-calls.ts"
+    "check:ipc": "bun run scripts/check-ipc-calls.ts",
+    "check:experiments": "bun run scripts/check-experiments.ts"
   },
   "dependencies": {
     "@radix-ui/react-select": "2.5.3",

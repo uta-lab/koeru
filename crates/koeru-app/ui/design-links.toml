@@ -1,0 +1,12 @@
+# 画面の原本と安定した story から、意味の記録へ辿る対応。
+# `path` はこのファイルがある場所からの相対で、ディレクトリなら下の全部に掛かる。
+#
+# ここに書くのは、ファイルの注釈が記録を引いていない所だけ。 注釈で辿れるなら注釈を使う。
+# `cargo xtask context --root <ファイル>` が両方を読み、`cargo xtask check-design-links` が検査する。
+
+schema = 'design-links'
+
+# 音源のページの「歌える曲」。
+[[link]]
+path = 'src/components/voice-songs'
+roots = ['REQ-TX88WX', 'REQ-WP18MC']

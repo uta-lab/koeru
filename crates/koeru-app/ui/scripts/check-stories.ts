@@ -32,6 +32,8 @@ const EXEMPT = new Map([
 
 const files = [...new Bun.Glob("**/*.tsx").scanSync({ cwd: SRC })]
   .filter((f) => !f.endsWith(".story.tsx"))
+  // 試作は検査の範囲の外（`src/experiments/README.md`）。
+  .filter((f) => !f.startsWith("experiments/"))
   .sort();
 
 const missing: string[] = [];

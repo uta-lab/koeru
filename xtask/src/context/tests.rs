@@ -373,6 +373,36 @@ fn 引用から拾った入口は_引用であることを残す() {
 }
 
 #[test]
+fn 注釈の無い_ui_の_path_は_design_links_の対応から拾う() {
+    let path = "crates/koeru-app/ui/src/components/widget/index.tsx";
+    let links = "schema = 'design-links'\n[[link]]\npath = 'src/components/widget'\n\
+                 roots = ['DEC-fix-002', 'DEC-fix-099']\n";
+    let at = upper(put(
+        put(legacy(), path, "export const Widget = () => null;\n"),
+        "crates/koeru-app/ui/design-links.toml",
+        links,
+    ));
+    let v = json(&run(&request(&[path]), &at, None));
+    let seeds = ctx(&v)["roots"][0]["seeds"].as_array().expect("配列");
+    assert_eq!(seeds.len(), 1);
+    assert_eq!(seeds[0]["id"], up("DEC-fix-002"));
+    assert_eq!(seeds[0]["via"], "design-link");
+    // 辿れない対応は、欠けに残る。
+    let broken = ctx(&v)["gaps"]["broken"].as_array().expect("配列");
+    assert!(broken.iter().any(|b| b["id"] == up("DEC-fix-099")
+        && b["path"] == "crates/koeru-app/ui/design-links.toml"
+        && b["line"] == 4));
+
+    let mut md = request(&[path]);
+    md.format = Format::Markdown;
+    let text = run(&md, &at, None).text;
+    assert!(
+        text.contains("`design-links.toml` が挙げる ID 1 件"),
+        "{text}"
+    );
+}
+
+#[test]
 fn 引いている_id_がどれも実体を持たない_path_も_unmapped() {
     let at = upper(put(
         legacy(),

@@ -262,8 +262,21 @@ fn root_text(root: &RootReport) -> String {
         (RootInput::Id(_), RootState::Mapped(_)) => format!("`{input}`"),
         (RootInput::Path(_), RootState::Mapped(seeds)) => {
             let owner = seeds.iter().any(|s| s.via == SeedVia::Owner);
+            let linked = seeds
+                .iter()
+                .filter(|s| s.via == SeedVia::DesignLink)
+                .count();
             if owner {
                 format!("`{input}`（ファイルが正本の記録 {} 件）", seeds.len())
+            } else if linked == seeds.len() {
+                format!(
+                    "`{input}`（`design-links.toml` が挙げる ID {linked} 件。読む入口であり、満たしている証明ではない）"
+                )
+            } else if linked > 0 {
+                format!(
+                    "`{input}`（引用している ID {} 件と、`design-links.toml` が挙げる ID {linked} 件。読む入口であり、満たしている証明ではない）",
+                    seeds.len() - linked
+                )
             } else {
                 format!(
                     "`{input}`（引用している ID {} 件。引用から拾った入口であり、満たしている証明ではない）",
@@ -627,7 +640,7 @@ fn gaps(out: &mut String, view: &View<'_>) {
     }
     let _ = writeln!(
         out,
-        "- 読んでいないもの: Issue / PR の会話（出どころの locator だけを出す）、`design-links.toml`（UI の path から契約への対応）。 グラフの外の現実は、無いのではなく、この出力が知らない"
+        "- 読んでいないもの: Issue / PR の会話（出どころの locator だけを出す）。 グラフの外の現実は、無いのではなく、この出力が知らない"
     );
 }
 
@@ -680,6 +693,7 @@ fn details(out: &mut String, view: &View<'_>) {
                 let how = match &seed.via {
                     SeedVia::Given => "指定".to_owned(),
                     SeedVia::Owner => "このファイルが正本".to_owned(),
+                    SeedVia::DesignLink => "`design-links.toml` の対応".to_owned(),
                     SeedVia::Citation(lines) => format!(
                         "引用（{}行目）",
                         lines
@@ -1080,6 +1094,7 @@ fn root_json(root: &RootReport) -> Value {
             .map(|s| match &s.via {
                 SeedVia::Given => json!({ "id": s.id.as_str(), "via": "given" }),
                 SeedVia::Owner => json!({ "id": s.id.as_str(), "via": "owner" }),
+                SeedVia::DesignLink => json!({ "id": s.id.as_str(), "via": "design-link" }),
                 // 引用であって、満たしている証明ではない。
                 SeedVia::Citation(lines) => json!({
                     "id": s.id.as_str(),
