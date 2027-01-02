@@ -24,6 +24,7 @@
 mod audio;
 mod context;
 mod distribution;
+mod editor;
 mod executor;
 mod inputs;
 mod intent;
@@ -35,6 +36,7 @@ mod problem;
 mod project;
 mod recording;
 mod repertoire;
+mod review;
 mod scalars;
 mod shared;
 mod subbank;
@@ -44,7 +46,7 @@ mod voice;
 use async_graphql::{MergedObject, MergedSubscription, SDLExportOptions, SchemaBuilder};
 
 pub use context::{OpenProjects, ProjectLifecycle, Refusal, Services};
-pub use executor::{ExecuteRequest, Executor};
+pub use executor::{ExecuteRequest, ExecutionPanicked, Executor};
 pub use operations::{Kind, Operations, OperationsError};
 
 /// 応答。 GraphQL の `data` と `errors` をそのまま直列化する。
@@ -71,6 +73,8 @@ struct Mutation(
     subbank::SubbankMutation,
     recording::RecordingMutation,
     distribution::DistributionMutation,
+    review::ReviewMutation,
+    editor::EditorMutation,
     repertoire::RepertoireMutation,
 );
 

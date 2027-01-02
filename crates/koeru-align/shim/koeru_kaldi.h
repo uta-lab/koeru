@@ -22,6 +22,18 @@ extern "C" {
 #define KOERU_ERR_TOO_SHORT   (-3)  // 音声が音素列に対して短すぎる
 #define KOERU_ERR_INTERNAL    (-4)  // Kaldi が例外を投げた
 
+// Kaldi の記録の受け口を差し替える。 渡るのは重さの番号だけ。
+//
+// 差し替えないと、Kaldi は文を標準エラーへ直接書く。 ファイルを開けないときの文には
+// パスが入る（AGENTS.md #3）。 文は境界を越えさせず、ここで捨てる。
+//
+// 番号は Kaldi の `LogMessageEnvelope::Severity` のまま（-3 が前提の破れ、-2 が失敗、
+// -1 が警告、0 以上が経過）。 `on_log` は Kaldi を呼んだスレッドで呼ばれ、複数のスレッド
+// から同時に来うる。 例外も panic も投げてはならない。
+//
+// **どのハンドルを開くよりも前に、1度だけ呼ぶ。** Kaldi の側はこの差し替えを排他しない。
+void koeru_kaldi_set_log(void (*on_log)(int severity));
+
 // モデル一式を保持する不透明ハンドル。
 typedef struct KoeruKaldi KoeruKaldi;
 

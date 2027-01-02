@@ -54,7 +54,7 @@ pub(crate) enum Fate {
 }
 
 /// 計算の終わり方。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) enum End {
     Done,
     Cancelled,
@@ -63,7 +63,7 @@ pub(crate) enum End {
 }
 
 /// 計算が戻ったとき、表が決めた結果の扱い。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Verdict {
     /// 計算が終わった結果を、待っている側へ渡す。
     Deliver,
@@ -408,7 +408,7 @@ impl State {
     }
 
     /// 貸与ごとの数。 計算が終わって公開を待つ仕事は、走行に数えない。
-    fn counts_of(&self, lease: &ProjectLease) -> JobCounts {
+    pub(crate) fn counts_of(&self, lease: &ProjectLease) -> JobCounts {
         let mut counts = JobCounts::default();
         for e in self.jobs.values().filter(|e| e.lease == *lease) {
             match e.phase {
@@ -441,7 +441,13 @@ impl State {
         let lane_ix = self.lane_of[s.priority.index()];
         let (id, attempt) = match s.retry_of {
             Some(id) => {
-                let e = self.jobs.get(&id).ok_or(JobError::UnknownJob)?;
+                // ほかの貸与の仕事は見えない（[`Self::watch`] と同じ）。 受けると、前の貸与の
+                // 数と流れに、この貸与の変化が混ざる。
+                let e = self
+                    .jobs
+                    .get(&id)
+                    .filter(|e| e.lease == s.lease)
+                    .ok_or(JobError::UnknownJob)?;
                 if matches!(e.phase, Phase::Publishing { .. }) {
                     // 公開の途中の仕事に、やり直しは重ねない。
                     return Err(JobError::Busy);
@@ -785,7 +791,7 @@ impl State {
                     ctx.job,
                     Phase::Failed {
                         finished_at: now_rfc3339(),
-                        failure: f,
+                        failure: f.clone(),
                     },
                     None,
                     "none",
@@ -831,7 +837,7 @@ impl State {
         }
         let (outcome, failure) = match &phase {
             Phase::Succeeded { .. } => ("succeeded", None),
-            Phase::Failed { failure, .. } => ("failed", Some(*failure)),
+            Phase::Failed { failure, .. } => ("failed", Some(failure.clone())),
             _ => ("cancelled", None),
         };
         // 置き換えは終わりではない。 続けて新しい試行の状態が流れる。
@@ -1090,7 +1096,7 @@ impl State {
                     finished_at: now_rfc3339(),
                     failure: e.as_failure(),
                 },
-                Some(e),
+                Some(e.clone()),
                 "none",
                 out,
             );
@@ -1288,7 +1294,7 @@ impl State {
                 failure,
             } => JobStatus::Failed {
                 finished_at: finished_at.clone(),
-                failure: *failure,
+                failure: failure.clone(),
             },
             Phase::Cancelled {
                 finished_at,
@@ -1329,6 +1335,26 @@ impl State {
             .collect();
         v.sort_by_key(|(seq, _)| *seq);
         v.into_iter().map(|(_, s)| s).collect()
+    }
+
+    /// そのテイクを対象にした解析のうち、いちばん後に積んだもの。
+    pub(crate) fn latest_analysis(
+        &mut self,
+        lease: &ProjectLease,
+        take: i32,
+    ) -> Option<JobSnapshot> {
+        self.evict(Instant::now());
+        self.jobs
+            .iter()
+            .filter(|(_, e)| {
+                e.lease == *lease
+                    && e.kind == JobKind::Analysis
+                    && e.target == Some(JobTarget::Take(take))
+            })
+            // 順（`seq`）は、まとめて置き換えた仕事が置き換えた相手から引き継ぐので、
+            // 取り消された古いほうと見分けられない。
+            .max_by_key(|(_, e)| (e.submitted, e.seq))
+            .map(|(id, e)| Self::snapshot_of(*id, e))
     }
 
     pub(crate) fn counts(&self) -> JobCounts {

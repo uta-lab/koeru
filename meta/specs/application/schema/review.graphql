@@ -54,7 +54,8 @@ type ReviewItem {
   "確信度の4成分（`REQ-2MGP75` (3)）。 推定していなければ null。"
   components: ConfidenceComponents
   """
-  低確信度の主因（`REQ-2MGP75` (3)）。 どの成分も閾値を下回っていなければ null。
+  低確信度の主因（`REQ-2MGP75` (3)）。 分岐不一致があればそれを先に名指す。 無ければ成分から
+  選び、どれも閾値を下回っていなければ null。
   用語を出さない言い換えは画面が持つ。
   """
   cause: ConfidenceCause
@@ -81,8 +82,10 @@ type ConfidenceComponents {
   acoustic: Float!
 }
 
-"低確信度の主因。 閾値を下回った成分のうち、いちばん低いもの。"
+"低確信度の主因。 成分から選ぶときは、閾値を下回ったもののうち、いちばん低いもの。"
 enum ConfidenceCause {
+  "無声破裂音の閉鎖とみなした区間が、実際には静かでない（`REQ-5AMRFW`, `DEC-TBV1Q1`）。 確信度の成分ではない。"
+  BRANCH_MISMATCH
   "アライメントの解が競っている。"
   ALIGNMENT
   "境界が曖昧。"
@@ -201,6 +204,7 @@ type ConfirmEntryPayload {
 
 union ConfirmEntryOutcome =
   | EntryConfirmed
+  | ActionRejected
   | RevisionConflict
   | ReferenceNotFound
   | EditingSessionEnded
@@ -270,6 +274,7 @@ type RequestRetakePayload {
 
 union RequestRetakeOutcome =
   | RetakeRequested
+  | ActionRejected
   | RevisionConflict
   | ReferenceNotFound
   | ProjectLeaseExpired

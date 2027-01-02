@@ -11,6 +11,7 @@
 //! 付け替え・並べ替え・削除。 曲を足す、枠を足すは、条件を満たす側へ動かさない。 担当音域は
 //! 曲のノートの割り当てに使わない。
 
+mod entries;
 mod host;
 mod read;
 mod space;
@@ -35,13 +36,14 @@ use crate::error::RuntimeError;
 use crate::subbank::preset_of;
 use crate::voice::{rules_of, song_status_of};
 
+pub use entries::{TakeEntry, TakeEstimate};
 pub use host::{
     AdoptRequest, FinishAnswer, RecordingHost, StartRequest, choose_order, rename_take,
     unknown_capture, unknown_take,
 };
 /// 読みと意図が運ぶ台帳の値。
 pub use koeru_core::db::{CaptureId, CaptureIntent, RowState, RowTakes, Take};
-pub use read::{Pitch, RowTarget, duration_ms};
+pub use read::{CaptureReport, Pitch, RowTarget, duration_ms};
 pub use space::{SpaceEstimate, required_bytes};
 pub use take::{ActiveCapture, Finished, TakeError, TakePort, Written};
 pub use window::{MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, WindowError};

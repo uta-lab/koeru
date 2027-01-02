@@ -9,9 +9,9 @@ use crate::knowledge::{Entry, RENUMBERING, id_index, is_renumbered, str_of};
 ///
 /// **記録を足すときは、これで番号を取る。** ディレクトリを見て「たぶん次はこれ」と
 /// 決めない。既にあるファイルへ上書きすると、そのファイルが持っていた判断が
-/// 消え、それを引用していた記録（`decided_by`）だけが残って別のことを指す。
+/// 消え、それを引用していた記録だけが残って別のことを指す。
 /// 検査は素通りする——形も参照先も壊れないので。**踏んだ**（`DEC-QM0QGJ` を
-/// SPDX の判断で上書きし、`CMP-081` の dlopen の根拠が消えた）。
+/// SPDX の判断で上書きし、部品の記録が挙げていた dlopen の根拠が消えた）。
 pub(crate) fn next_id(entries: &[Entry], prefix: &str, mut rep: Report) -> ExitCode {
     let space = prefix.split('-').next().unwrap_or(prefix);
     let index = id_index(entries);

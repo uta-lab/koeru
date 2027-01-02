@@ -8,14 +8,17 @@ import {
   ArmInputDocument,
   BundledModelNoticeDocument,
   ChooseRecordingOrderDocument,
+  ReviewQueueDocument,
   SongBankSongsDocument,
   SongNotesDocument,
   SongPlanDocument,
+  StartTakeDocument,
   VoicePortrait_VoiceSummaryFragmentDoc,
   type VoicePortrait_VoiceSummaryFragment,
   VoiceScreenDocument,
   type VoiceScreenQuery,
 } from "~/gql/graphql";
+import { 配布の面 } from "~/lib/distribution.mock";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { NoteId, RowId, SongId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
@@ -28,6 +31,7 @@ import {
   進み具合を答える,
   順を答える,
 } from "~/lib/recording.mock";
+import { 古い行を答える, 確認の列を答える, 確認の進み具合を答える } from "~/lib/review.mock";
 import { withRouter } from "~/lib/story-router";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -169,23 +173,9 @@ const 台帳 = () => {
     },
   }));
   // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
-  mocked(api.reviewSummary).mockResolvedValue({
-    mode: "individual",
-    pending: 0,
-    blocked: 0,
-    estimated_seconds: 0,
-    budget_seconds: 300,
-    exceeds_budget: false,
-    missing: 0,
-    conflicting: 0,
-    unestimated: 0,
-    may_export: true,
-    allows_skipping: false,
-    reach: "reach.undeclared",
-    exported: false,
-  });
-  mocked(api.reviewQueue).mockResolvedValue([]);
-  mocked(api.staleTakes).mockResolvedValue([]);
+  確認の進み具合を答える();
+  確認の列を答える();
+  古い行を答える();
   on(BundledModelNoticeDocument).respond(() => ({
     application: { bundledModelNotice: "# 同梱しているモデルと辞書\n" },
   }));
@@ -215,6 +205,22 @@ export const 音: Story = {
     await expect(canvasElement.textContent).toContain("曲が歌える");
     // 準備は設定の面にある。収録の面に残すのは1行だけ（`DEC-M2SG2E`）。
     await expect(canvasElement.textContent).not.toContain("入力レベル");
+  },
+};
+
+/** 確認を読めなくても、録れて、一覧も開ける。 */
+export const 確認を読めない: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    on(ReviewQueueDocument).fail({ message: "保存された内容が壊れていて、読めません。" });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "保存された内容が壊れていて、読めません。",
+    );
+    await expect(canvasElement.textContent).toContain("102 音");
   },
 };
 
@@ -268,12 +274,7 @@ export const 配り物: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=package`),
   beforeEach: () => {
     台帳();
-    mocked(api.preflight).mockResolvedValue({
-      renamed_to_nfc: 0,
-      non_nfc_names: [],
-      clipped_takes: [],
-      may_export: true,
-    });
+    配布の面();
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("書き出す前に見ること"));
@@ -313,7 +314,6 @@ let rust: ReturnType<typeof 入力> | undefined;
 const マイクが変わる面 = (open: boolean, peak: number) => () => {
   台帳();
   rust = 入力({ chosen: "builtin", open, peak });
-  mocked(api.startTake).mockReset().mockResolvedValue("s004");
 };
 
 const 録ってから設定を開く = async (
@@ -338,7 +338,7 @@ export const 挿し直しで開いた: Story = {
     const calibrate = await 録ってから設定を開く(
       canvasElement,
       () => rust?.開き直す("builtin"),
-      () => expect(api.startTake).toHaveBeenCalled(),
+      () => expect(on(StartTakeDocument).sent()).toMatchObject([{ input: "input-1" }]),
     );
     await expect(calibrate).toBeEnabled();
     // 開いていたので、画面からは開き直さない。
@@ -357,7 +357,7 @@ export const 抜けたあと音が届かない: Story = {
       () => expect(canvasElement.textContent).toContain("音が届いていません"),
     );
     await expect(calibrate).toBeDisabled();
-    await expect(api.startTake).not.toHaveBeenCalled();
+    await expect(on(StartTakeDocument).sent()).toHaveLength(0);
   },
 };
 

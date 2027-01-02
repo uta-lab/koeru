@@ -63,7 +63,7 @@ pub(crate) enum Layout {
 
 const KNOWLEDGE_DIR: &str = "knowledge";
 
-/// `meta/knowledge/` へ移るもの。 ほか（budgets・profiles・suites・verification）は動かない。
+/// `meta/knowledge/` へ移るもの。 ほか（profiles・verification）は動かない。
 const MOVED_DIRS: &[&str] = &[
     "requirements",
     "decisions",
@@ -170,62 +170,10 @@ pub(crate) const SHAPES: &[Shape] = &[
         entity_arrays: &[],
     },
     Shape {
-        schema: "component-ledger",
-        dir: "evidence",
-        entity: None,
-        collection: Some((
-            "component",
-            "CMP-",
-            &["id", "name", "purpose", "license", "status"],
-        )),
-        entity_arrays: &[],
-    },
-    Shape {
-        schema: "budget",
-        dir: "budgets",
-        entity: Some(("BUDGET-", &["id", "title", "limit", "unit", "scope"])),
-        collection: None,
-        entity_arrays: &[required_rows("allocations")],
-    },
-    Shape {
-        schema: "target-set",
-        dir: "budgets",
-        entity: None,
-        collection: Some(("target", "TGT-", &["id", "item", "goal"])),
-        entity_arrays: &[],
-    },
-    Shape {
-        schema: "scale-reference",
-        dir: "budgets",
-        entity: Some(("SCALE-", &["id", "title", "basis", "scope", "rationale"])),
-        collection: None,
-        entity_arrays: &[required_rows("derived")],
-    },
-    Shape {
         schema: "profile",
         dir: "profiles",
         entity: Some(("PROFILE-", &["id", "title", "status"])),
         collection: None,
-        entity_arrays: &[],
-    },
-    // 必須の試験の登録（`DEC-60V7MK`）。 件数と前提は `receipt` が突き合わせる。
-    Shape {
-        schema: "test-portfolio",
-        dir: "suites",
-        entity: None,
-        collection: Some((
-            "suite",
-            "SUITE-",
-            &[
-                "id",
-                "title",
-                "runner",
-                "package",
-                "target",
-                "platforms",
-                "min_cases",
-            ],
-        )),
         entity_arrays: &[],
     },
     // 観測方法が、どの種類の仮説について証言できるかの表（`DEC-5S5M91`: `verification/`、D02）。

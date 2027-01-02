@@ -2,19 +2,68 @@
 //!
 //! 観測をやめても仕事は止まらない（`DEC-RM0QCP`）。 止めるのは別の意図。
 
+use std::sync::Arc;
+
 use async_graphql::futures_util::stream::{self, Stream, StreamExt as _};
 use async_graphql::{Context, Enum, Object, Result, SimpleObject, Subscription, Union};
 use koeru_failure::Outcome;
+use koeru_runtime::ProjectLease as Lease;
 use koeru_runtime::feed::Seen;
-use koeru_runtime::jobs::{self as port, JobError, JobSnapshot, JobTarget};
+use koeru_runtime::jobs::{self as port, JobCounts, JobError, JobRuntime, JobSnapshot, JobTarget};
 
 use crate::Services;
 use crate::intent::lease_expired;
-use crate::problem::{
-    Details, JobFailed, ProjectLeaseExpired, ReferenceNotFound, Stated, Unexpected,
-};
+use crate::problem::{Details, JobFailed, ProjectLeaseExpired, ReferenceNotFound, Unexpected};
 use crate::scalars::{DateTime, EventCursor, JobId, ProjectLease, SongId, TakeId};
 use crate::shared::{EventGap, int};
+
+/// 貸与の背後の仕事の今。 `jobEvents` の `EventGap` のあとに読み直す先。
+#[derive(Debug)]
+pub(crate) struct JobQueue {
+    jobs: Option<Arc<JobRuntime>>,
+    lease: Lease,
+}
+
+impl JobQueue {
+    pub(crate) fn of(jobs: Option<Arc<JobRuntime>>, lease: Lease) -> Self {
+        Self { jobs, lease }
+    }
+
+    /// `jobQueue` が流すものと同じ数え方。
+    fn counts(&self) -> JobCounts {
+        self.jobs
+            .as_ref()
+            .map_or_else(JobCounts::default, |jobs| jobs.counts_of(&self.lease))
+    }
+}
+
+#[Object]
+impl JobQueue {
+    /// 待っている仕事（`REQ-JB00FB`）。
+    async fn pending(&self) -> i32 {
+        int(self.counts().pending)
+    }
+
+    async fn running(&self) -> i32 {
+        int(self.counts().running)
+    }
+
+    async fn active(&self) -> Vec<BackgroundJob> {
+        self.jobs.as_ref().map_or_else(Vec::new, |jobs| {
+            jobs.active(&self.lease)
+                .into_iter()
+                .map(BackgroundJob)
+                .collect()
+        })
+    }
+
+    /// 保持の期間を過ぎていれば null。
+    async fn job(&self, id: JobId) -> Option<BackgroundJob> {
+        let job = self.jobs.as_ref()?.job(id.0.parse().ok()?)?;
+        // ほかの貸与の仕事は、この project には無い。
+        (job.lease == self.lease).then_some(BackgroundJob(job))
+    }
+}
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 enum JobKind {
@@ -44,8 +93,8 @@ impl BackgroundJob {
         int(self.0.attempt.get())
     }
 
-    async fn status(&self) -> Result<JobStatus, Unexpected> {
-        Ok(match &self.0.status {
+    async fn status(&self) -> JobStatus {
+        match &self.0.status {
             port::JobStatus::Queued { since } => JobStatus::Queued(JobQueued {
                 since: DateTime(since.clone()),
             }),
@@ -63,16 +112,7 @@ impl BackgroundJob {
                 finished_at,
                 failure,
             } => JobStatus::Failed(JobFailed::new(
-                // 失敗は仕事の持ち主が記録してある。 見ている数だけ記録しない。
-                Details::unrecorded(
-                    &Stated {
-                        code: failure.code,
-                        class: failure.class,
-                        message: "背後の仕事が失敗した",
-                    },
-                    failure.outcome,
-                    "jobs.status",
-                )?,
+                Details::of_job(failure),
                 DateTime(finished_at.clone()),
             )),
             port::JobStatus::Cancelled {
@@ -82,7 +122,7 @@ impl BackgroundJob {
                 finished_at: DateTime(finished_at.clone()),
                 computation_stopped: *computation_stopped,
             }),
-        })
+        }
     }
 
     async fn take(&self) -> Option<TakeId> {

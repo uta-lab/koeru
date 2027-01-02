@@ -238,7 +238,3 @@ decisions = [
   'DEC-Q7WQHM',
   'DEC-A57FF2',
 ]
-budgets = [
-  'BUDGET-LATENCY-001',
-  'BUDGET-MEMORY-001',
-]

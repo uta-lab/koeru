@@ -4,7 +4,7 @@
 //!   `meta` の置き換えの検査が見る
 //! - 欄の行き先が実在し、その関係が許す種類か。 旧い欄の一部は `legacy_registry` の一覧で
 //!   見ているので、そこに無い欄だけを引く
-//! - 目標の schema が、知らない欄を持っていないか。 表の配列の行（`[[allocations]]` など）も見る
+//! - 欄を閉じた schema が、知らない欄を持っていないか。 表の配列の行（`[[allocations]]` など）も見る
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,18 +12,30 @@ use super::legacy_registry::{FSL_FIELDS, META_FIELDS, REQUIREMENT_FIELDS};
 use crate::diagnostic::{Location, Report};
 use crate::knowledge::design::{Design, Ends, Field, Kind, Role, RowSpec, SCHEMAS, relation};
 use crate::knowledge::{
-    Fields, Id, IdForms, KnowledgeSnapshot, Record, id_tokens, is_one_per_file, is_target_only,
+    Fields, Id, IdForms, KnowledgeSnapshot, Record, id_tokens, is_one_per_file,
 };
 
 /// `check-meta` のほかの検査が行き先を見ている欄。
 const CHECKED_ELSEWHERE: &[&str] = &[
     "depends_on",
     "formalized_as",
-    "contracts",
     // `verification` が見る。
     "supporting_evidence",
     "contradicting_evidence",
     "assesses",
+];
+
+/// 読み口の無い関係の欄。 欄を閉じていない schema と収集ファイルの直下では、知らない欄として
+/// 落ちないので、名指しで落とす。
+const RETIRED_FIELDS: &[&str] = &[
+    "affects_budgets",
+    "affects_components",
+    "affects_targets",
+    "budgets",
+    "derives_from",
+    "derives_from_requirements",
+    "source_requirements",
+    "source_targets",
 ];
 
 /// 行き先の記録が、もう無くてよい欄。 取り除いた技術要件だけを書く（[`names_requirement`]）。
@@ -80,7 +92,6 @@ fn check_targets(snapshot: &KnowledgeSnapshot, design: &Design, rep: &mut Report
     // 旧い欄の一覧は、ファイル直下の欄にだけ当てられている。 収集ファイルの項目は、ここで見る。
     let seen_elsewhere = |r: &Record, field: &Field| {
         CHECKED_ELSEWHERE.contains(&field.name)
-            || (r.schema() == "component-ledger" && field.name == "decided_by")
             || (is_one_per_file(r.schema())
                 && [REQUIREMENT_FIELDS, FSL_FIELDS, META_FIELDS]
                     .iter()
@@ -93,7 +104,7 @@ fn check_targets(snapshot: &KnowledgeSnapshot, design: &Design, rep: &mut Report
         for field in spec.fields.iter().filter(|f| !seen_elsewhere(r, f)) {
             // 欄が関係の行き先の側に書かれていれば、値の側が起点になる。
             let admits = match field.role {
-                Role::Edge(name) | Role::Lifted(name) => relation(name).map(|rule| rule.to),
+                Role::Edge(name) => relation(name).map(|rule| rule.to),
                 Role::Mirror(name) | Role::Inverse(name) => relation(name).map(|rule| rule.from),
                 // 仮説が属する問い。 関係の名前は持たないが、ID を書く欄。
                 Role::Data if r.schema() == "design-hypothesis" && field.name == "question" => {
@@ -131,21 +142,38 @@ fn check_targets(snapshot: &KnowledgeSnapshot, design: &Design, rep: &mut Report
     }
 }
 
-/// 目標の schema の、知らない欄。 打ち間違えた欄は、読まれないまま関係を1つ失う。
+/// 欄を閉じた schema の、知らない欄。 打ち間違えた欄と、読み口の無くなった欄は、読まれないまま
+/// 関係を1つ失う。
 fn check_unknown_fields(snapshot: &KnowledgeSnapshot, rep: &mut Report) {
-    for r in snapshot.records().filter(|r| is_target_only(r.schema())) {
+    let unknown = |owner: &str, schema: &str, name: &str| {
+        format!("{owner}: schema `{schema}` に `{name}` という欄は無い")
+    };
+    for s in snapshot.sources().filter(|s| !is_one_per_file(s.schema())) {
+        for name in RETIRED_FIELDS.iter().filter(|name| s.has(name)) {
+            rep.error_at(
+                "meta.unknown-field",
+                Some(Location::new(s.path(), None)),
+                unknown(&s.path().display().to_string(), s.schema(), name),
+            );
+        }
+    }
+    for r in snapshot.records() {
         let Some(spec) = SCHEMAS.iter().find(|s| s.schema == r.schema()) else {
             continue;
         };
-        for name in r.field_names().filter(|name| !spec.knows(name)) {
+        // 資格の表の行は ID を持たない。
+        let owner = r.str("id").map_or_else(
+            || r.provenance().path().display().to_string(),
+            str::to_owned,
+        );
+        for name in r
+            .field_names()
+            .filter(|name| !spec.knows(name) || RETIRED_FIELDS.contains(name))
+        {
             rep.error_at(
                 "meta.unknown-field",
                 at(r),
-                format!(
-                    "{}: schema `{}` に `{name}` という欄は無い",
-                    r.str("id").unwrap_or("?"),
-                    r.schema()
-                ),
+                unknown(&owner, r.schema(), name),
             );
         }
         let mut found = Vec::new();

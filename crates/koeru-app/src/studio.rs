@@ -94,20 +94,6 @@ const RING_SECONDS: usize = 8;
 /// もう一度確かめるだけ。
 const DEVICE_RETURN_PROBE_MS: u64 = 400;
 
-/// 主因ラベルを出しはじめる成分の値（`REQ-2MGP75` (3)）。
-///
-/// 自動確定と確認キューの切り分けには使わない。 そちらは合計所要時間の上限が
-/// 決める（`REQ-585TAP` の「確信度の閾値は絶対値で固定せず、確認キューの運用で切る」）。
-/// ここが決めるのは「どの成分を主因として名指すか」だけで、
-/// 何件が確認に回るかには効かない。
-const CAUSE_THRESHOLD: f64 = 0.5;
-
-/// 分岐不一致の主因（`REQ-6J5W2S`, `DEC-TBV1Q1`）。 送信してよい固定文字列。
-///
-/// 確信度の成分より先に名指す。 キューの先頭に並べた理由がこれなので
-/// （`ReviewQueue::queued`）、成分の主因を出すと並べた理由と食い違う。
-const BRANCH_MISMATCH_CAUSE: &str = "branch.mismatch";
-
 /// 取り込めない曲の理由を、画面へ出す失敗に写す（`REQ-HY9FJS`）。 取り込みと下見が同じものを
 /// 通る。 何を取り込んでよいかは `koeru_runtime::importing` が決める。
 fn diagnostic_error(d: importing::Diagnostic) -> AppError {

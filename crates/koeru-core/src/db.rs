@@ -45,6 +45,7 @@ use diesel::sqlite::SqliteConnection;
 use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
 use koeru_model::id::{DistributionId, RowId, SubbankId, TakeId};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::path::Path;
 
 pub mod guide;
@@ -80,6 +81,16 @@ pub struct TakeGapCounts {
     pub render_errors: usize,
     /// 欠落の固定長領域に収まらず、件数だけ数えたぶん。
     pub overflowed: usize,
+}
+
+/// 台帳に置いてあるテイクの計測値（[`Ledger::metrics_of`]）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StoredMetrics {
+    pub metrics: TakeMetrics,
+    /// [`TakeGapCounts::discontinuities`] のぶん。
+    pub discontinuities: usize,
+    /// 押した瞬間より前から遡れたフレーム数（`REQ-GDEXJ3`）。
+    pub preroll_frames: usize,
 }
 
 /// 欠落の種類（`take_gaps.kind` の表記）。
@@ -140,7 +151,7 @@ fn wait_when_busy(conn: &mut SqliteConnection) -> Result<()> {
 #[derive(Debug, thiserror::Error)]
 pub enum LedgerError {
     /// SQLite の操作が失敗した。`op` はどの問い合わせかを示す固定の名前。
-    #[error("データベースの操作が失敗した")]
+    #[error(fmt = fmt_db)]
     Db {
         op: &'static str,
         #[source]
@@ -148,14 +159,18 @@ pub enum LedgerError {
     },
 
     /// 接続を開けなかった。
-    #[error("データベースを開けなかった")]
+    ///
+    /// `missing` は、読むだけの接続の相手がそもそも無いこと。 SQLite は権限が無いときと
+    /// 同じ失敗で返すので、開く側が見て分ける。
+    #[error(fmt = fmt_open)]
     Open {
+        missing: bool,
         #[source]
         source: diesel::ConnectionError,
     },
 
     /// マイグレーションが失敗した。 元の失敗は捨てず `#[source]` で持つ。
-    #[error("スキーマの適用が失敗した")]
+    #[error(fmt = fmt_migration)]
     Migration {
         #[source]
         source: Box<dyn std::error::Error + Send + Sync>,
@@ -172,21 +187,21 @@ pub enum LedgerError {
     ///
     /// 壊れてはいない——このビルドが読めないだけ（`ProjectError::ManifestVersion` と同じ扱い）。
     /// 何も書かずに断る。
-    #[error("台帳が新しい版で作られている")]
+    #[error("新しい版の KOERU で作られた音源です。KOERU を更新すると開けます。")]
     MigrationNewer,
 
     /// 移行した「別の世代」の写しが `integrity_check` か `foreign_key_check` に落ちた。
     ///
     /// 稼働中の台帳には触れていない。 呼び出し側は写しを消すだけでよい。
-    #[error("移行した台帳の確かめが通らない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     MigrationValidation,
 
     /// 指定した行が台帳に無い。
-    #[error("行が台帳に無い")]
+    #[error("その行はもうありません。画面を読み込み直してください。")]
     UnknownRow,
 
     /// 指定したテイクが台帳に無い。
-    #[error("テイクが台帳に無い")]
+    #[error("そのテイクはもうありません。画面を読み込み直してください。")]
     UnknownTake,
 
     /// 録音に使っている予定がもうある（単一の書き手、`DEC-D5XY1C`）。
@@ -214,25 +229,117 @@ pub enum LedgerError {
     InvalidTake,
 
     /// 予定の状態の表記を知らない。 推し量って読まない。
-    #[error("録音の予定の状態が読めない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     UnknownIntentState,
 
     /// 欠落の種類の表記を知らない（`take_gaps.kind`）。 推し量って読まない。
-    #[error("欠落の種類が読めない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     UnknownGapKind,
 
     /// テイクに置いてあるマスターの指紋が、64字の16進として読めない（`takes.master_sha256`）。
     /// 計算し直して上書きしない——何が起きたかを隠す。
-    #[error("マスターの指紋が読めない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     MalformedMasterDigest,
 
     /// 指定した枠が台帳に無い（`DEC-SN979J`）。
-    #[error("枠が台帳に無い")]
+    #[error("その枠はもうありません。画面を読み込み直してください。")]
     UnknownSubbank,
 
     /// 枠の方式の表記を知らない（`subbanks.method`）。 推し量って読まない。
-    #[error("枠の方式が読めない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     UnknownSubbankMethod,
+}
+
+const BROKEN_LEDGER: &str = "この音源の記録が壊れていて、読めません。";
+
+fn fmt_db(
+    _op: &&'static str,
+    source: &diesel::result::Error,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    use koeru_failure::Class;
+    f.write_str(match db_class(source) {
+        Class::Storage => koeru_failure::STORAGE_MESSAGE,
+        Class::TransientIo => koeru_failure::TRANSIENT_IO_MESSAGE,
+        Class::Corrupt => BROKEN_LEDGER,
+        _ => koeru_failure::UNEXPECTED_MESSAGE,
+    })
+}
+
+fn fmt_open(
+    missing: &bool,
+    source: &diesel::ConnectionError,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    fmt_unopened(open_class(*missing, source), f)
+}
+
+fn fmt_migration(
+    source: &impl AsRef<dyn std::error::Error + Send + Sync>,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    fmt_unopened(migration_class(source.as_ref()), f)
+}
+
+fn fmt_unopened(class: koeru_failure::Class, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.write_str(match class {
+        koeru_failure::Class::Storage => koeru_failure::STORAGE_MESSAGE,
+        _ => BROKEN_LEDGER,
+    })
+}
+
+/// SQLite の断りの文から、本人に直せるもの（空きと権限）と、壊れていることを見分ける。
+///
+/// diesel は SQLite の番号を捨てて文だけを渡す。 どの文も
+/// `保存先の失敗は_保存先の分類になる` と `壊れた台帳は_壊れていると分かる` が実際に起こす。
+fn sqlite_class(message: &str) -> Option<koeru_failure::Class> {
+    use koeru_failure::Class;
+    [
+        ("database or disk is full", Class::Storage),
+        ("attempt to write a readonly database", Class::Storage),
+        // 開くときは `… database file`、`VACUUM INTO` の書き先では `… database: <パス>`。
+        ("unable to open database", Class::Storage),
+        ("file is not a database", Class::Corrupt),
+        ("database disk image is malformed", Class::Corrupt),
+        ("malformed database schema", Class::Corrupt),
+        ("unsupported file format", Class::Corrupt),
+    ]
+    .into_iter()
+    .find_map(|(m, class)| message.contains(m).then_some(class))
+}
+
+fn db_class(e: &diesel::result::Error) -> koeru_failure::Class {
+    use diesel::result::{DatabaseErrorKind as K, Error as E};
+    use koeru_failure::Class;
+    match e {
+        // 制約違反は、台帳へ書く側が不変条件を破ったということ。
+        E::DatabaseError(
+            K::UniqueViolation | K::ForeignKeyViolation | K::NotNullViolation | K::CheckViolation,
+            _,
+        ) => Class::Internal,
+        E::DatabaseError(_, info) => sqlite_class(info.message()).unwrap_or(Class::TransientIo),
+        E::RollbackErrorOnCommit { commit_error, .. } => match db_class(commit_error) {
+            Class::Internal => Class::TransientIo,
+            class => class,
+        },
+        _ => Class::Internal,
+    }
+}
+
+/// 開けない台帳は、そのプロジェクトを開けないということ。 空きと権限だけは本人が直せる。
+fn open_class(missing: bool, e: &diesel::ConnectionError) -> koeru_failure::Class {
+    use koeru_failure::Class;
+    match e {
+        diesel::ConnectionError::BadConnection(m) if !missing => {
+            sqlite_class(m).unwrap_or(Class::Corrupt)
+        }
+        _ => Class::Corrupt,
+    }
+}
+
+/// diesel_migrations は失敗の型を公開していない。 文は「どの版で落ちたか」に元の文が続く。
+fn migration_class(e: &(dyn std::error::Error + Send + Sync)) -> koeru_failure::Class {
+    sqlite_class(&e.to_string()).unwrap_or(koeru_failure::Class::Corrupt)
 }
 
 impl koeru_failure::Failure for LedgerError {
@@ -261,32 +368,14 @@ impl koeru_failure::Failure for LedgerError {
     }
 
     fn class(&self) -> koeru_failure::Class {
-        use diesel::result::{DatabaseErrorKind as K, Error as E};
         use koeru_failure::Class;
         match self {
-            // 制約違反は、台帳へ書く側が不変条件を破ったということ。
-            Self::Db {
-                source:
-                    E::DatabaseError(
-                        K::UniqueViolation
-                        | K::ForeignKeyViolation
-                        | K::NotNullViolation
-                        | K::CheckViolation,
-                        _,
-                    ),
-                ..
-            } => Class::Internal,
-            Self::Db {
-                source: E::DatabaseError(..) | E::RollbackErrorOnCommit { .. },
-                ..
-            } => Class::TransientIo,
-            Self::Db { .. } => Class::Internal,
-            // 開けない台帳・適用できないスキーマは、そのプロジェクトを開けないということ。
-            // 知らない状態の表記も同じ。 読める形に倒すと、閉じた予定を開いたものとして扱いうる。
+            Self::Db { source, .. } => db_class(source),
+            Self::Open { missing, source } => open_class(*missing, source),
+            Self::Migration { source } => migration_class(source.as_ref()),
+            // 知らない状態の表記は、読める形に倒すと、閉じた予定を開いたものとして扱いうる。
             // 移行した写しの確かめ落ちも同じ——保存されたものが壊れており、自動で正常化しない。
-            Self::Open { .. }
-            | Self::Migration { .. }
-            | Self::MigrationValidation
+            Self::MigrationValidation
             | Self::UnknownIntentState
             | Self::UnknownGapKind
             | Self::MalformedMasterDigest
@@ -579,13 +668,27 @@ fn db(op: &'static str) -> impl FnOnce(diesel::result::Error) -> LedgerError {
 ///
 /// `src` が無い・SQLite として読めない、`dest` が既に中身を持つ・書けない。
 pub fn write_consistent_copy(src: &Path, dest: &Path) -> Result<()> {
-    let mut conn = SqliteConnection::establish(&read_only_url(src))
-        .map_err(|source| LedgerError::Open { source })?;
+    let mut conn = establish_reader(src)?;
     diesel::sql_query("VACUUM INTO ?")
         .bind::<diesel::sql_types::Text, _>(dest.to_string_lossy().as_ref())
         .execute(&mut conn)
         .map_err(db("vacuum_into"))?;
     Ok(())
+}
+
+/// ファイルが無ければ作る接続を、開けなかった。
+fn unopened(source: diesel::ConnectionError) -> LedgerError {
+    LedgerError::Open {
+        missing: false,
+        source,
+    }
+}
+
+fn establish_reader(path: &Path) -> Result<SqliteConnection> {
+    SqliteConnection::establish(&read_only_url(path)).map_err(|source| LedgerError::Open {
+        missing: matches!(path.try_exists(), Ok(false)),
+        source,
+    })
 }
 
 /// `path` を読むだけで開く URI（`mode=ro`）。
@@ -723,8 +826,7 @@ fn migration_state_of(conn: &mut SqliteConnection) -> Result<MigrationState> {
 ///
 /// 台帳を SQLite として開けない、状態を読む問い合わせが失敗する。
 pub fn migration_state(path: &Path) -> Result<MigrationState> {
-    let mut conn = SqliteConnection::establish(&read_only_url(path))
-        .map_err(|source| LedgerError::Open { source })?;
+    let mut conn = establish_reader(path)?;
     wait_when_busy(&mut conn)?;
     migration_state_of(&mut conn)
 }
@@ -738,8 +840,7 @@ pub fn migration_state(path: &Path) -> Result<MigrationState> {
 ///
 /// 台帳を SQLite として開けない、問い合わせが失敗する。
 pub fn latest_applied_version(path: &Path) -> Result<Option<String>> {
-    let mut conn = SqliteConnection::establish(&read_only_url(path))
-        .map_err(|source| LedgerError::Open { source })?;
+    let mut conn = establish_reader(path)?;
     if !migrations_table_exists(&mut conn)? {
         return Ok(None);
     }
@@ -768,8 +869,7 @@ pub fn latest_known_version() -> Result<String> {
 /// 開けない、`wal_checkpoint` が失敗する。
 pub fn checkpoint_wal(path: &Path) -> Result<()> {
     let url = path.to_string_lossy().into_owned();
-    let mut conn =
-        SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+    let mut conn = SqliteConnection::establish(&url).map_err(unopened)?;
     diesel::sql_query("PRAGMA wal_checkpoint(TRUNCATE)")
         .execute(&mut conn)
         .map_err(db("wal_checkpoint"))?;
@@ -831,8 +931,7 @@ impl MigrationManifest {
 /// `foreign_key_check` が違反を報告する（[`LedgerError::MigrationValidation`]）。
 pub fn migrate_and_validate(path: &Path, manifest: &MigrationManifest) -> Result<()> {
     let url = path.to_string_lossy().into_owned();
-    let mut conn =
-        SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+    let mut conn = SqliteConnection::establish(&url).map_err(unopened)?;
     diesel::sql_query("PRAGMA foreign_keys = ON")
         .execute(&mut conn)
         .map_err(db("foreign_keys"))?;
@@ -1800,8 +1899,7 @@ impl Ledger {
     #[tracing::instrument(skip(path))]
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let url = path.as_ref().to_string_lossy().into_owned();
-        let mut conn =
-            SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+        let mut conn = SqliteConnection::establish(&url).map_err(unopened)?;
         wait_when_busy(&mut conn)?;
         diesel::sql_query("PRAGMA journal_mode = WAL")
             .execute(&mut conn)
@@ -1854,8 +1952,7 @@ impl Ledger {
     #[tracing::instrument(skip(path))]
     pub fn open_reader(path: impl AsRef<Path>) -> Result<LedgerReader> {
         let url = path.as_ref().to_string_lossy().into_owned();
-        let mut conn =
-            SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+        let mut conn = SqliteConnection::establish(&url).map_err(unopened)?;
         // 読み手が書けないようにする。 万が一 diesel の型が書き込みを組み立てても、
         // SQLite 側で断られる。
         diesel::sql_query("PRAGMA query_only = ON")
@@ -2939,9 +3036,9 @@ impl Ledger {
             .collect()
     }
 
-    /// テイクの計測値を引く。
+    /// テイクの計測値を引く。 置いていなければ `None`。
     #[tracing::instrument(skip(self), fields(take_id))]
-    pub fn metrics_of(&mut self, take_id: i32) -> Result<Option<TakeMetrics>> {
+    pub fn metrics_of(&mut self, take_id: i32) -> Result<Option<StoredMetrics>> {
         let row = take_metrics::table
             .filter(take_metrics::take_id.eq(take_id))
             .select((
@@ -2952,24 +3049,32 @@ impl Ledger {
                 take_metrics::noise_floor_rms,
                 take_metrics::leading_margin_ms,
                 take_metrics::trailing_margin_ms,
+                take_metrics::discontinuities,
+                take_metrics::preroll_frames,
             ))
-            .first::<(f64, f64, i32, f64, f64, f64, f64)>(&mut self.conn)
+            .first::<(f64, f64, i32, f64, f64, f64, f64, i32, i32)>(&mut self.conn)
             .optional()
             .map_err(db("metrics_of"))?;
 
         Ok(row.map(
-            |(peak_dbfs, rms, runs, dc_offset, noise_floor_rms, lead, trail)| TakeMetrics {
-                peak_dbfs: if peak_dbfs <= SILENT_PEAK_DBFS {
-                    f64::NEG_INFINITY
-                } else {
-                    peak_dbfs
-                },
-                rms,
-                full_scale_runs: u32::try_from(runs).unwrap_or(0),
-                dc_offset,
-                noise_floor_rms,
-                leading_margin_ms: lead,
-                trailing_margin_ms: trail,
+            |(peak_dbfs, rms, runs, dc_offset, noise_floor_rms, lead, trail, jumps, preroll)| {
+                StoredMetrics {
+                    metrics: TakeMetrics {
+                        peak_dbfs: if peak_dbfs <= SILENT_PEAK_DBFS {
+                            f64::NEG_INFINITY
+                        } else {
+                            peak_dbfs
+                        },
+                        rms,
+                        full_scale_runs: u32::try_from(runs).unwrap_or(0),
+                        dc_offset,
+                        noise_floor_rms,
+                        leading_margin_ms: lead,
+                        trailing_margin_ms: trail,
+                    },
+                    discontinuities: usize::try_from(jumps).unwrap_or(0),
+                    preroll_frames: usize::try_from(preroll).unwrap_or(0),
+                }
             },
         ))
     }
@@ -3239,6 +3344,55 @@ impl Ledger {
                             )
                         },
                     )
+                    .collect()
+            })
+    }
+
+    /// 1テイクの原音設定を、固定の印と確信度まで添えて。 綴りの順。
+    ///
+    /// 採用していないテイクのぶんも返す。 採用中だけを読むのは [`Self::adopted_otos`]。
+    pub fn take_otos(&mut self, take_id: i32) -> Result<Vec<TakeOto>> {
+        oto_values::table
+            .filter(oto_values::take_id.eq(take_id))
+            .order(oto_values::alias.asc())
+            .select((
+                (
+                    oto_values::alias,
+                    oto_values::offset_ms,
+                    oto_values::consonant_ms,
+                    oto_values::cutoff_ms,
+                    oto_values::preutterance_ms,
+                    oto_values::overlap_ms,
+                ),
+                (
+                    oto_values::pinned_offset,
+                    oto_values::pinned_consonant,
+                    oto_values::pinned_cutoff,
+                    oto_values::pinned_preutterance,
+                    oto_values::pinned_overlap,
+                ),
+                oto_values::confidence,
+            ))
+            .load::<(
+                (String, f64, f64, f64, f64, f64),
+                (i32, i32, i32, i32, i32),
+                f64,
+            )>(&mut self.conn)
+            .map_err(db("take_otos"))
+            .map(|v| {
+                v.into_iter()
+                    .map(|(o, p, confidence)| TakeOto {
+                        alias: o.0,
+                        oto: koeru_oto::Oto {
+                            offset_ms: o.1,
+                            consonant_ms: o.2,
+                            cutoff_ms: o.3,
+                            preutterance_ms: o.4,
+                            overlap_ms: o.5,
+                        },
+                        pinned: [p.0, p.1, p.2, p.3, p.4].map(|v| v != 0),
+                        confidence,
+                    })
                     .collect()
             })
     }
@@ -4322,6 +4476,16 @@ pub struct ConfidenceParts {
     pub acoustic: f64,
 }
 
+/// 1テイクの原音設定の1件（[`Ledger::take_otos`]）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct TakeOto {
+    pub alias: String,
+    pub oto: koeru_oto::Oto,
+    /// 値ごとの固定（`REQ-SPXC84`）。並びは `Slot::ALL` と同じ。
+    pub pinned: [bool; 5],
+    pub confidence: f64,
+}
+
 /// 確認の状態まで含んだ oto の1件（`REQ-2MGP75`）。
 ///
 /// 状態と固定を文字列と真偽で持つ。 `koeru-align` の型を使わないのは、
@@ -4494,6 +4658,122 @@ mod tests {
             frames: 44_100,
             recorded_at: "2026-08-30T12:00:01Z".into(),
         }
+    }
+
+    /// 空き・読み取り専用・開けないことを、利用者の権限に依らずに起こす。
+    #[test]
+    fn 保存先の失敗は_保存先の分類になる() {
+        use koeru_failure::{Class, Failure as _, STORAGE_MESSAGE};
+        let write = "CREATE TABLE filler AS SELECT randomblob(1000000) AS b";
+        let refused = |limit: &str| {
+            let mut l = Ledger::open_in_memory().expect("開ける");
+            diesel::sql_query(limit)
+                .execute(&mut l.conn)
+                .expect("絞れる");
+            diesel::sql_query(write)
+                .execute(&mut l.conn)
+                .map_err(db("filler"))
+                .expect_err("書けないこと")
+        };
+        let migration = {
+            let mut conn = SqliteConnection::establish(":memory:").expect("開ける");
+            diesel::sql_query("PRAGMA max_page_count = 2")
+                .execute(&mut conn)
+                .expect("絞れる");
+            let source = conn
+                .run_pending_migrations(MIGRATIONS)
+                .map(|_| ())
+                .expect_err("当てられないこと");
+            LedgerError::Migration { source }
+        };
+        // 置き場所ごと無ければ、権限が無いときと同じ断り方をする。
+        let nowhere = std::env::temp_dir().join("koeru-no-such-place/project.db");
+        let dir = std::env::temp_dir().join(format!("koeru-copied-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("作れる");
+        drop(Ledger::open(dir.join("project.db")).expect("作れる"));
+        let copied =
+            write_consistent_copy(&dir.join("project.db"), &nowhere).expect_err("写せないこと");
+        std::fs::remove_dir_all(&dir).expect("消せる");
+        // 巻き戻しにも失敗したときは、元の失敗で分ける。
+        let full = |message: &str| {
+            Box::new(diesel::result::Error::DatabaseError(
+                diesel::result::DatabaseErrorKind::Unknown,
+                Box::new(message.to_owned()),
+            ))
+        };
+        let rolled_back = LedgerError::Db {
+            op: "filler",
+            source: diesel::result::Error::RollbackErrorOnCommit {
+                rollback_error: full("no transaction is active"),
+                commit_error: full("database or disk is full"),
+            },
+        };
+        for (what, e) in [
+            ("空き", refused("PRAGMA max_page_count = 1")),
+            ("読み取り専用", refused("PRAGMA query_only = ON")),
+            ("移行の途中の空き", migration),
+            ("写しの書き先", copied),
+            ("巻き戻しの失敗", rolled_back),
+            (
+                "開けない",
+                Ledger::open(&nowhere)
+                    .map(|_| ())
+                    .expect_err("開けないこと"),
+            ),
+        ] {
+            assert_eq!(e.class(), Class::Storage, "{what}: {e:?}");
+            assert_eq!(e.to_string(), STORAGE_MESSAGE, "{what}");
+        }
+
+        // 無い台帳は、権限を直しても開かない。
+        let missing = migration_state(&nowhere).expect_err("開けないこと");
+        assert_eq!(missing.class(), Class::Corrupt, "{missing:?}");
+        assert_eq!(missing.to_string(), BROKEN_LEDGER);
+    }
+
+    /// 中身を1か所ずつ壊す。 もう一度試しても読めないので、一時的な失敗にしない。
+    #[test]
+    fn 壊れた台帳は_壊れていると分かる() {
+        use koeru_failure::{Class, Failure as _};
+        let dir = std::env::temp_dir().join(format!("koeru-broken-ledger-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("作れる");
+        let path = dir.join("project.db");
+        drop(Ledger::open(&path).expect("作れる"));
+        let whole = std::fs::read(&path).expect("読める");
+        // ページの空きに前の写しが残るので、見つかる所を全部壊す。
+        let mut unparsable = whole.clone();
+        let table = b"CREATE TABLE";
+        for at in 0..whole.len() - table.len() {
+            if whole[at..].starts_with(table) {
+                unparsable[at..at + table.len()].copy_from_slice(b"CREATE TABXX");
+            }
+        }
+        // 先頭から 44 バイト目がスキーマの形式の番号。
+        let mut unknown_format = whole.clone();
+        unknown_format[47] = 99;
+        for (what, bytes, said) in [
+            ("台帳でない", vec![b'x'; 4096], "file is not a database"),
+            (
+                "最初のページしか無い",
+                whole[..4096].to_vec(),
+                "database disk image is malformed",
+            ),
+            (
+                "スキーマの文が読めない",
+                unparsable,
+                "malformed database schema",
+            ),
+            ("知らない形式", unknown_format, "unsupported file format"),
+        ] {
+            std::fs::write(&path, bytes).expect("書ける");
+            let Err(e) = migration_state(&path) else {
+                panic!("{what}: 読めないこと");
+            };
+            assert!(format!("{e:?}").contains(said), "{what}: {e:?}");
+            assert_eq!(e.class(), Class::Corrupt, "{what}: {e:?}");
+            assert_eq!(e.to_string(), BROKEN_LEDGER, "{what}");
+        }
+        std::fs::remove_dir_all(&dir).expect("消せる");
     }
 
     fn ready() -> (Ledger, i32, Vec<crate::reclist::Row>) {
@@ -5284,6 +5564,37 @@ mod tests {
             .execute(&mut l.conn)
             .expect("入る");
         assert_eq!(l.releases().expect("引ける").len(), 1);
+    }
+
+    /// 確定の直後と解析のあとの2回置くので、後から置いたほうが残る。 無音のピークは
+    /// `-inf` のまま往復する。
+    #[test]
+    fn 計測値は数と遡れた長さごと読み戻せ_置き直すと入れ替わる() {
+        let (mut l, sid, list) = ready();
+        let t = l
+            .commit_take(&take(&list[0].id, sid, 1))
+            .expect("確定できる");
+        assert_eq!(l.metrics_of(t).expect("引ける"), None);
+
+        let silent = TakeMetrics::measure(&[0.0; 441], 44_100, None, None);
+        let aligned = TakeMetrics::measure(&[0.5; 44_100], 44_100, Some(310.0), Some(650.0));
+        for (metrics, discontinuities, preroll_frames) in [(silent, 2, 22_050), (aligned, 3, 4410)]
+        {
+            let gaps = TakeGapCounts {
+                discontinuities,
+                ..TakeGapCounts::default()
+            };
+            l.put_metrics(t, &metrics, gaps, preroll_frames, None)
+                .expect("書き込める");
+            assert_eq!(
+                l.metrics_of(t).expect("引ける"),
+                Some(StoredMetrics {
+                    metrics,
+                    discontinuities,
+                    preroll_frames,
+                })
+            );
+        }
     }
 }
 

@@ -1,4 +1,10 @@
-import { useMutation, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
+import {
+  useMutation,
+  usePrefetchQuery,
+  useQuery,
+  useQueryClient,
+  useSuspenseQueries,
+} from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -35,10 +41,11 @@ import { VoiceSettings } from "~/components/voice-settings";
 import { graphql } from "~/gql";
 import type { ChooseRecordingOrderMutationVariables } from "~/gql/graphql";
 import { graphqlQuery, newOperationId } from "~/lib/graphql/client";
-import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
+import type { DeviceId, ProjectLease, TakeId } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery } from "~/lib/input-lease";
-import { api, errorMessage } from "~/lib/ipc";
-import { ledgerKey, reviewQueueQuery } from "~/lib/queries";
+import { errorMessage } from "~/lib/ipc";
+import { playGuidePitch, playTake, stopPlayback } from "~/lib/playback";
+import { ledgerKey } from "~/lib/queries";
 import {
   chooseRecordingOrder,
   guideQuery,
@@ -48,6 +55,7 @@ import {
   rowsQuery,
   upcomingQuery,
 } from "~/lib/recording";
+import { awaitsReview, reviewQueueQuery } from "~/lib/review";
 import { singSong } from "~/lib/songs";
 import { useRecorder } from "~/lib/use-recorder";
 
@@ -154,6 +162,13 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
   const queryClient = useQueryClient();
 
   /*
+   * 確認待ちの行の印。 読めなくても収録と一覧は使えるので、面を止めずに理由だけを出す。
+   * 取り始めるのは下の読みと同時。
+   */
+  usePrefetchQuery(reviewQueueQuery(lease));
+  const { data: reviewItems = [], error: unreviewed } = useQuery(reviewQueueQuery(lease));
+
+  /*
    * まとめて並行に取る。
    *
    * `useSuspenseQuery` を並べない。 同じ部品に並べると**直列**になる——
@@ -166,7 +181,6 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     {
       data: { items: rows },
     },
-    { data: reviewEntries },
     { data: devices },
     { data: chosen },
     { data: upcoming },
@@ -178,7 +192,6 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
       progressQuery(lease),
       graphqlQuery(VoiceScreenDocument, { lease }),
       rowsQuery(lease),
-      reviewQueueQuery(id),
       inputDevicesQuery(),
       inputQuery(lease),
       upcomingQuery(lease),
@@ -235,6 +248,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
   const [grown, setGrown] = useState(0);
 
   const fail = (e: unknown) => setError(errorMessage(e));
+  const shownError = error ?? (unreviewed === null ? null : errorMessage(unreviewed));
 
   /**
    * 録る前にマイクを開き直す（`REQ-4GQKKD`）。
@@ -242,9 +256,8 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
    * 開いているかは Rust に訊き直す。 覚えると、収録中の抜き差し（`REQ-6N8YEM`）で
    * 閉じたことに追従できない。 読み直した結果は、設定の面の「合わせる」にも写る。
    */
-  const ensureArmed = async () => {
-    await ensureInput(queryClient, lease, deviceId, "設定でマイクを選ぶと録れます。");
-  };
+  const borrowInput = () =>
+    ensureInput(queryClient, lease, deviceId, "設定でマイクを選ぶと録れます。");
 
   /**
    * 確定したら、進み具合と一覧を同時に進める。片方だけ動くと数が合わない。
@@ -279,7 +292,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     onError: fail,
     // 録り直すときに前の失敗を消す。残すと、直ったのに直っていないように見える。
     onRetry: () => setError(null),
-    ensureArmed,
+    ensureInput: borrowInput,
     initiallyRecording: chosen.recording,
   });
 
@@ -307,24 +320,24 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
    * 前の失敗を消すのが `onMutate` に寄るので、書き忘れる場所が無くなる。
    */
   const playRaw = useMutation({
-    mutationFn: (takeId: number) => api.playTake(takeId),
+    mutationFn: (played: TakeId) => playTake(queryClient, lease, played),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 音の高さを鳴らす（`REQ-6BHMK8` の音高提示）。回り込みが無いときだけ出す。 */
   const playPitch = useMutation({
-    mutationFn: (midi: number) => api.playPitch(midi),
+    mutationFn: (midi: number) => playGuidePitch(queryClient, lease, midi),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 鳴っている音を止める。失敗しても言わない——止まっているのが望みなので。 */
-  const stopPreview = useMutation({ mutationFn: () => api.stopPreview() });
+  const stopPreview = useMutation({ mutationFn: () => stopPlayback(queryClient) });
 
   /** 曲を歌わせる（`REQ-0QA00K`）。先頭フレーズができた時点で鳴りはじめる。 */
   const sing = useMutation({
-    mutationFn: (songId: string) => singSong(lease, songId),
+    mutationFn: (songId: string) => singSong(queryClient, lease, songId),
     onMutate: () => setError(null),
     onError: fail,
     /*
@@ -346,7 +359,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     deviceId === undefined ? null : (devices.find((d) => d.id === deviceId)?.name ?? null);
 
   const nextRow = rows.find((r) => r.id === progress.next?.id) ?? null;
-  const takeRow = take === null ? null : (rows.find((r) => r.id === take.row_id) ?? null);
+  const takeRow = take === null ? null : (rows.find((r) => r.id === take.row) ?? null);
   /*
    * 曲の面で見ている曲。
    *
@@ -497,14 +510,13 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                 {take !== null && takeRow !== null && (
                   <LastTake
                     lease={lease}
-                    voiceId={id}
                     take={take}
                     rowText={takeRow.prompt}
                     units={takeRow.unitCount}
                     busy={recording || continuous}
-                    onListen={() => playRaw.mutate(take.take_id)}
-                    onRetake={() => retake(take.row_id)}
-                    onOpen={() => openTake(take.row_id)}
+                    onListen={() => playRaw.mutate(take.id)}
+                    onRetake={() => retake(take.row)}
+                    onOpen={() => openTake(take.row)}
                   />
                 )}
                 <Card title="歌える曲">
@@ -573,16 +585,16 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
             {tab === "package" && (
               <>
                 <Suspense fallback={<CardSkeleton title="見ておく音" />}>
-                  <ReviewPanel voiceId={id} />
+                  <ReviewPanel />
                 </Suspense>
                 <Suspense fallback={<CardSkeleton title="書き出す前に見ること" />}>
-                  <PackagePanel voiceId={id} rows={rows} onOpenRow={openTake} />
+                  <PackagePanel rows={rows} onOpenRow={openTake} />
                 </Suspense>
                 <Suspense fallback={<CardSkeleton title="配るときの形" />}>
-                  <PackageForm voiceId={id} />
+                  <PackageForm />
                 </Suspense>
                 <Suspense fallback={<CardSkeleton title="配り物をつくる" />}>
-                  <PackageExport voiceId={id} />
+                  <PackageExport />
                 </Suspense>
               </>
             )}
@@ -606,8 +618,9 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                   どちらも Rust 側でストリームを要求する（起動し直した直後は、
                   選択が戻っていても開いていない）。
                 */}
-                <CalibrationCard ready={armed} onStatus={setStatus} />
+                <CalibrationCard project={lease} ready={armed} onStatus={setStatus} />
                 <LeakCard
+                  project={lease}
                   ready={armed}
                   midi={GUIDE_MIDI}
                   onStatus={setStatus}
@@ -615,7 +628,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                 />
                 <Suspense fallback={<CardSkeleton title="切り出しの出どころ" />}>
                   <AlignCard
-                    voiceId={id}
+                    lease={lease}
                     onOpenRow={openTake}
                     textOf={(rowId) => rows.find((r) => r.id === rowId)?.prompt ?? "この行"}
                   />
@@ -635,9 +648,9 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
               </>
             )}
 
-            {error !== null && (
+            {shownError !== null && (
               <p role="alert" className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-11">
-                {error}
+                {shownError}
               </p>
             )}
           </div>
@@ -678,9 +691,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
               <ItemList
                 rows={orderedRows}
                 nextRowId={progress.next?.id ?? null}
-                pendingRowIds={reviewEntries
-                  .filter((i) => i.state === "in_queue" || i.state === "blocked")
-                  .map((i) => i.row_id)}
+                pendingRowIds={reviewItems.filter(awaitsReview).map(({ entry }) => entry.row)}
                 onOpen={openTake}
               />
             </>
@@ -699,11 +710,11 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
               <p className="text-sm text-slate-12">
                 配り物をつくらなくても、この声は完成にできます。
               </p>
-              <PackageContents voiceId={id} />
+              <PackageContents />
               <hr className="h-px border-0 bg-slate-6" />
               <h3 className="text-xs text-slate-11">つくったもの</h3>
               <Suspense fallback={<p className="text-xs text-slate-11">読んでいます</p>}>
-                <ReleaseList voiceId={id} />
+                <ReleaseList />
               </Suspense>
             </>
           )}

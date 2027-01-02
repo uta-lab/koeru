@@ -43,6 +43,15 @@ constexpr float kFrameShiftMs = 10.0f;
 // 無音の音素番号（phones.txt の `sil`）。**`<eps>` が 0、`sil` が 1、`spn` が 2。**
 constexpr int32 kSilencePhone = 1;
 
+// 記録の渡し先。 `koeru_kaldi_set_log` が1度だけ入れる。
+void (*g_on_log)(int severity) = nullptr;
+
+// Kaldi の記録を受ける。 **文（`message`）は読まない。** パスが入りうる。
+void ForwardSeverity(const kaldi::LogMessageEnvelope& envelope,
+                     const char* /*message*/) {
+  if (g_on_log != nullptr) g_on_log(envelope.severity);
+}
+
 // 対数領域での足し算。**大きいほうを括り出して桁落ちを避ける。**
 inline float LogAdd(float a, float b) {
   if (a == -std::numeric_limits<float>::infinity()) return b;
@@ -330,6 +339,11 @@ bool EstimateFmllr(const kaldi::AmDiagGmm& am, const kaldi::TransitionModel& tm,
 }  // namespace
 
 extern "C" {
+
+void koeru_kaldi_set_log(void (*on_log)(int severity)) {
+  g_on_log = on_log;
+  kaldi::SetLogHandler(&ForwardSeverity);
+}
 
 KoeruKaldi* koeru_kaldi_open(const char* model_dir) {
   if (model_dir == nullptr) return nullptr;

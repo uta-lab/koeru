@@ -1016,7 +1016,14 @@ impl AudioSubscription {
             Ok(id) => audio.input_envelope(id).map_err(|e| unhandled(&e, PHASE))?,
             Err(_) => stream::empty().boxed(),
         };
-        let end = stream::once(async { Ok(InputEnvelopeEvent::InputLeaseEnded(ended(PHASE)?)) });
+        // 閉じれば必ず届く正常な終わりなので、記録しない。
+        let end = stream::once(async {
+            let details =
+                Details::unrecorded(&port::InputLeaseEnded, Outcome::NotCommitted, PHASE)?;
+            Ok(InputEnvelopeEvent::InputLeaseEnded(InputLeaseEnded::new(
+                details,
+            )))
+        });
         Ok(seen
             .map(|seen| Ok(InputEnvelopeEvent::try_from(seen)?))
             .chain(end))

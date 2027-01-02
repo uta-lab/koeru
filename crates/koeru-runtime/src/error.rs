@@ -13,7 +13,7 @@ use koeru_failure::{Class, Failure};
 pub enum RuntimeError {
     /// 貸与がこの実行時のものと違う、または閉じたあとに使われた
     /// （`meta/specs/application/schema/project.graphql` の `ProjectLeaseExpired`）。
-    #[error("project への貸与がもう生きていない")]
+    #[error("この音源はもう閉じています。一覧から開き直してください。")]
     LeaseExpired,
 
     /// この実行時が持つ mutex が毒されている（別のスレッドがロックを持ったまま panic した）。
@@ -29,6 +29,10 @@ pub enum RuntimeError {
     #[error(transparent)]
     Project(#[from] ProjectError),
 
+    /// 原音設定の綴りが、その行の生むどの対象にも当たらない。 台帳の中身が食い違っている。
+    #[error("原音設定がどの収録の対象のものか分からない")]
+    UnmappedEntry,
+
     /// 方式プリセットから録音リストを作れない。
     #[error(transparent)]
     Reclist(#[from] PresetError),
@@ -39,6 +43,7 @@ impl Failure for RuntimeError {
         match self {
             Self::LeaseExpired => "runtime.lease_expired",
             Self::Poisoned => "runtime.poisoned",
+            Self::UnmappedEntry => "runtime.unmapped_entry",
             Self::Ledger(e) => e.code(),
             Self::Project(e) => e.code(),
             Self::Reclist(e) => e.code(),
@@ -55,6 +60,7 @@ impl Failure for RuntimeError {
             // mutex の毒は内部の不変条件が壊れたということ。呼び出し側が
             // 直せる入力の誤りではない。
             Self::Poisoned => Class::Internal,
+            Self::UnmappedEntry => Class::Corrupt,
             Self::Ledger(e) => e.class(),
             Self::Project(e) => e.class(),
             Self::Reclist(e) => e.class(),

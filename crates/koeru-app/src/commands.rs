@@ -15,12 +15,11 @@
 //! `tokio::sync::Mutex` へ替える必要も無い。
 //!
 //! 移すのは、録音・合成・ファイル・FFT・台帳（SQLite）に触るもの。
-//! 残すのは即返るものだけで、いま5つある。
+//! 残すのは即返るものだけで、いま4つある。
 //!
 //! - `stream_envelope` — 自前でスレッドを立てて番号を即返す。`Channel` を持つ
 //! - `stop_envelope_stream` — `compare_exchange` 1回
 //! - `preroll_ms` — 値を1つ読む
-//! - `output_kind` — OS へ1回問い合わせる
 //! - `pending_work` — 1秒ごとに引かれる。即返る
 //!
 //! 即返るものを移さない。 スレッドプールへの往復が増えるだけで、
@@ -31,7 +30,7 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt as _;
 use futures_util::stream;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::State;
 use tauri::ipc::Channel;
 use tokio::sync::watch;
@@ -40,20 +39,14 @@ use koeru_audio::backend::current as mac;
 use koeru_failure::Class;
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::audio::{InputLeaseId, InputSeen, PlaybackId, PlaybackSeen, Watch};
-use koeru_runtime::distribution::{ImageRole, SettingsInput, VersionInput, prepare_image};
 use koeru_runtime::jobs::JobRuntime;
 use koeru_runtime::repertoire::PreviewLatency;
-
-pub mod distribution;
-pub mod subbank;
 
 use crate::error::{AppError, Result};
 use crate::latency::Latencies;
 use crate::playback_lease::PlaybackLog;
 use crate::pump::Published;
-use crate::studio::{Preflight, Studio, TakeResult};
-
-pub mod problem;
+use crate::studio::Studio;
 
 /// 件数を画面へ渡せる幅へ落とす。
 ///
@@ -88,6 +81,8 @@ pub struct AppState {
     /// （`Studio` が作ったものの写し）なので、project を開く・移るたびに入れ替えない。
     /// 読む口は表のロックだけを短く握る（計算も受理も握らない）。
     jobs: Arc<JobRuntime>,
+    /// アライナの札（`REQ-75FAYQ`）。 これも `studio` の外。 起動で読んだモデルは入れ替わらない。
+    aligner: Arc<str>,
     /// 送っている流れの世代。新しく始めると、古いものが自分で止まる。
     stream: Arc<AtomicU32>,
     /// デバイス一覧が変わった回数を読むための持ち手（`REQ-6N8YEM`）。これも `studio` の外。
@@ -123,12 +118,14 @@ impl AppState {
     pub fn new(studio: Studio) -> Self {
         // 組み立てのときに1回だけ写しを取る。 `Studio` が持つものと同じ実体。
         let jobs = studio.jobs();
+        let aligner = studio.aligner_identity();
         let latencies = studio.latencies();
         let playback = studio.playback_log();
         Self {
             studio: Mutex::new(studio),
             envelope: Arc::new(Mutex::new(None)),
             jobs,
+            aligner,
             stream: Arc::new(AtomicU32::new(0)),
             device_watch: Arc::new(Mutex::new(None)),
             input: Mutex::new(None),
@@ -151,6 +148,11 @@ impl AppState {
     #[must_use]
     pub fn project_runtime(&self) -> Option<Arc<ProjectRuntime>> {
         self.runtime.lock().ok()?.clone()
+    }
+
+    /// 今のアライナの札。 `studio` のロックを取らない。
+    pub(crate) fn aligner_identity(&self) -> Arc<str> {
+        Arc::clone(&self.aligner)
     }
 
     /// 背後の仕事の実行域。 `studio` のロックを取らない。
@@ -338,88 +340,6 @@ pub struct EnvelopeView {
     pub clipped_runs: u64,
 }
 
-/// 画面へ返す原音設定の1件（`REQ-N1HMCP`）。5値をそのまま渡す。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct OtoView {
-    pub alias: String,
-    #[specta(type = specta_typescript::Number)]
-    pub offset_ms: f64,
-    #[specta(type = specta_typescript::Number)]
-    pub consonant_ms: f64,
-    /// 負なら「offset からの長さ」、正なら「ファイル末尾からの距離」。
-    #[specta(type = specta_typescript::Number)]
-    pub cutoff_ms: f64,
-    #[specta(type = specta_typescript::Number)]
-    pub preutterance_ms: f64,
-    #[specta(type = specta_typescript::Number)]
-    pub overlap_ms: f64,
-}
-
-/// 画面へ返すテイク。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct TakeView {
-    /// 台帳の ID。
-    pub take_id: i32,
-    pub row_id: String,
-    #[specta(type = specta_typescript::Number)]
-    pub duration_ms: f64,
-    /// 絶対値の最大。`koeru_core::analysis::CLIP_THRESHOLD` 以上ならクリップ。
-    #[specta(type = specta_typescript::Number)]
-    pub peak: f32,
-    /// 波形サムネイル（0〜255）。
-    pub thumbnail: Vec<u8>,
-    /// 原音設定が導けたか。
-    pub has_oto: bool,
-    /// 境界の確信度。
-    pub confidence: Option<f64>,
-    /// 取りこぼしの回数（`REQ-H70YXC`）。
-    pub discontinuities: u32,
-    /// 取りこぼしたので自動的に無効にした。 同じフレーズがもう一度出てくる。
-    pub invalidated: bool,
-    /// 押した瞬間より前から何ミリ秒ぶん遡れたか（`REQ-GDEXJ3`）。
-    #[specta(type = specta_typescript::Number)]
-    pub preroll_ms: f64,
-    /// サンプルピーク（dBFS）。無音は `null`。
-    pub peak_dbfs: Option<f64>,
-    /// 発声の前に確保できた無音（ミリ秒、`REQ-KME3K6`）。
-    #[specta(type = specta_typescript::Number)]
-    pub leading_margin_ms: f64,
-    /// 発声の後に確保できた無音（ミリ秒、`REQ-KME3K6`）。
-    #[specta(type = specta_typescript::Number)]
-    pub trailing_margin_ms: f64,
-    /// 前後 300ms の無音マージンを確保できたか（`REQ-KME3K6`）。
-    /// 足りなくてもテイクは有効。 事実を伝えるだけ。
-    pub has_required_margins: bool,
-    /// 確定のあとで落ちた工程（[`TakeResult::followup`]）。 テイクは保存済み。
-    pub followup: Option<AppError>,
-}
-
-impl From<TakeResult> for TakeView {
-    fn from(t: TakeResult) -> Self {
-        Self {
-            take_id: t.take_id,
-            row_id: t.row_id,
-            duration_ms: t.duration_ms,
-            peak: t.peak,
-            thumbnail: t.thumbnail,
-            has_oto: t.oto.is_some(),
-            confidence: t.confidence,
-            discontinuities: count(t.discontinuities),
-            invalidated: t.invalidated,
-            preroll_ms: t.preroll_ms,
-            peak_dbfs: t
-                .metrics
-                .peak_dbfs
-                .is_finite()
-                .then_some(t.metrics.peak_dbfs),
-            leading_margin_ms: t.metrics.leading_margin_ms,
-            trailing_margin_ms: t.metrics.trailing_margin_ms,
-            has_required_margins: t.metrics.has_required_margins(),
-            followup: t.followup,
-        }
-    }
-}
-
 /// 有限だと分かっている小数。
 ///
 /// specta は素の `f64` を `number | null` に写す。 JSON に NaN も無限も
@@ -428,7 +348,7 @@ impl From<TakeResult> for TakeView {
 /// 「有限だと分かっている」ことを型で言うために1枚被せる。
 ///
 /// 中身はそのまま数値として送る（`serde(transparent)`）。
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
 #[serde(transparent)]
 pub struct Finite(#[specta(type = specta_typescript::Number)] pub f64);
 
@@ -454,102 +374,8 @@ impl From<f64> for Finite {
  * NaN も無限も作れない。 そこには `Number` を付けて `number` にする——
  * 起きない `null` を画面で 20 箇所ぶん扱わせない。
  *
- * 本当に起きるのは校正の dBFS（無音で -inf）と確信度（推定しなければ無し）で、
- * そちらは `Option` のまま残す。 -inf は Rust 側で `None` に畳んである
- * ——`Some(-inf)` は JSON で `null` になり、`None` と見分けが付かない。
+ * 本当に起きるのは確信度（推定しなければ無し）で、そちらは `Option` のまま残す。
  */
-
-/// ゲインをどこで触れるか（`REQ-XT9T78`）。
-///
-/// バックエンドの enum を写さず、ここで定義する。
-/// 書いていない OS では変種が減るので、写すと生成する TS が
-/// ビルドした OS で変わってしまう。 画面の型が OS で変わってはいけない。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub enum GainControlView {
-    /// ハードウェア側のボリューム。校正に使える。
-    Hardware,
-    /// ソフトウェア実装。校正に使わない（`REQ-XT9T78`）。
-    Software,
-    /// 読み書きできない。
-    Unavailable,
-}
-
-impl GainControlView {
-    fn parse(s: &str) -> Self {
-        match s {
-            "hardware" => Self::Hardware,
-            "software" => Self::Software,
-            _ => Self::Unavailable,
-        }
-    }
-}
-
-/// 出力先の種別（`REQ-6BHMK8`）。
-///
-/// ドライバの自己申告なので、安全側の根拠にしない。
-/// 回り込みは録音側でしか確かめられない。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub enum OutputKindView {
-    /// ヘッドホンと申告している。装着されている保証は無い。
-    Headphones,
-    /// スピーカと申告している。
-    Speakers,
-    /// 判定できなかった。
-    Unknown,
-}
-
-impl OutputKindView {
-    fn parse(s: &str) -> Self {
-        match s {
-            "headphones" => Self::Headphones,
-            "speakers" => Self::Speakers,
-            _ => Self::Unknown,
-        }
-    }
-}
-
-/// 画面へ返す校正の結果（`REQ-XT9T78`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct CalibrationView {
-    /// 決めたゲイン（0.0〜1.0）。触れなければ `null`。
-    pub gain: Option<f32>,
-    /// `hardware` / `software` / `unavailable`。
-    ///
-    /// `hardware` 以外では自動調整しない（`REQ-XT9T78`）。
-    /// 画面は OS 設定での調整を1回だけ案内する。
-    pub control: GainControlView,
-    /// 最後に測ったピーク（dBFS）。無音は `null`。
-    pub peak_dbfs: Option<f64>,
-    /// 目標範囲（-12〜-6 dBFS）に入ったか。入らなくても収録には進める。
-    pub settled: bool,
-}
-
-/// 画面へ返す書き出し前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct PreflightView {
-    /// NFC へ直した名前の数。
-    pub renamed_to_nfc: u32,
-    /// それでも NFC でない名前。残っていたら書き出さない。
-    pub non_nfc_names: Vec<String>,
-    /// フルスケールに達している採用テイク（行 ID と回数）。
-    ///
-    /// 止めない。 本人が承知のうえで配ることはありうる。
-    pub clipped_takes: Vec<(String, u32)>,
-    /// 書き出してよいか。
-    pub may_export: bool,
-}
-
-impl From<Preflight> for PreflightView {
-    fn from(p: Preflight) -> Self {
-        let may_export = p.may_export();
-        Self {
-            renamed_to_nfc: count(p.renamed_to_nfc),
-            non_nfc_names: p.non_nfc_names,
-            clipped_takes: p.clipped_takes,
-            may_export,
-        }
-    }
-}
 
 /// 背後で待っている仕事の数（`REQ-JB00FB`, `REQ-2BNB31`）。
 ///
@@ -558,325 +384,6 @@ impl From<Preflight> for PreflightView {
 #[tauri::command]
 pub fn pending_work(state: State<'_, AppState>) -> Result<u32> {
     Ok(state.pending_count())
-}
-
-/// 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。
-#[tauri::command(async)]
-pub fn preflight(state: State<'_, AppState>) -> Result<PreflightView> {
-    Ok(lock(&state)?.preflight()?.into())
-}
-
-/// 確認の進み具合（`REQ-585TAP`, `REQ-V30392`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ReviewSummaryView {
-    /// `individual` | `batch` | `suggest_rerecord`。
-    pub mode: String,
-    /// 確認待ちの件数。
-    pub pending: u32,
-    /// 検証で止まっている件数（`REQ-JM8TNV`）。
-    pub blocked: u32,
-    /// 確認にかかる見積もりの合計（秒）。
-    pub estimated_seconds: u32,
-    /// 上限（秒）。`DEC-KQJG7M` の合計5分。
-    pub budget_seconds: u32,
-    /// 上限を超えているか。超えるまで個別確認をやめられない（`INV-PA4P17`）。
-    pub exceeds_budget: bool,
-    /// 切り出しが1つも取れていない行の数。キューには現れないが書き出しは止まる。
-    pub missing: u32,
-    /// WAV をまたいで重なっているエイリアスの数。重なると片方が確認から落ちる。
-    pub conflicting: u32,
-    /// まだ推定していないエントリの数。録り直しに回したものがここにいる。
-    pub unestimated: u32,
-    /// いま書き出してよいか。画面はこれを見る（件数から組み立て直さない）。
-    pub may_export: bool,
-    /// 確認を飛ばせる経路を必ず出す方式か（`REQ-V30392`）。
-    pub allows_skipping: bool,
-    /// その方式の到達水準。
-    pub reach: String,
-    pub exported: bool,
-}
-
-/// 確認キューの1件（`REQ-2MGP75`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ReviewItemView {
-    /// このエントリを指す鍵。確認・編集・録り直しに渡す。
-    ///
-    /// **`oto.alias` では指せない。** 多音階は同じ綴りを音高の数だけ持つ
-    /// （`REQ-7PAXA8`）。中身を読まずにそのまま返す文字列として扱う。
-    pub key: String,
-    /// そのエイリアスを録った行。一覧の絞り込みに要る（`DEC-M2SG2E`）。
-    pub row_id: String,
-    /// 自動推定した5値（`REQ-2MGP75` (2)）。エイリアスはこの中にある。
-    pub oto: OtoView,
-    /// 低確信度の主因（`REQ-2MGP75` (3)）。内訳を持たなければ `null`。
-    pub cause: Option<String>,
-    #[specta(type = specta_typescript::Number)]
-    pub confidence: f64,
-    /// `not_estimated` | `auto_confirmed` | `in_queue` | `blocked`。
-    pub state: String,
-    /// 固定されている値の名前（`REQ-SPXC84`）。
-    ///
-    /// 真偽の5つ組で渡さない。 画面が並びを覚えることになり、
-    /// 5値の順序が `oto.ini` と違う（`koeru_align::ini`）ことが二度目の取り違えを呼ぶ。
-    pub pinned: Vec<String>,
-}
-
-/// 確認の進み具合を読む。
-#[tauri::command(async)]
-pub fn review_summary(state: State<'_, AppState>) -> Result<ReviewSummaryView> {
-    let s = lock(&state)?.review_summary()?;
-    Ok(ReviewSummaryView {
-        mode: s.mode,
-        pending: count(s.pending),
-        blocked: count(s.blocked),
-        estimated_seconds: count64(s.estimated_seconds),
-        budget_seconds: count64(s.budget_seconds),
-        exceeds_budget: s.exceeds_budget,
-        missing: count(s.missing),
-        conflicting: count(s.conflicting),
-        unestimated: count(s.unestimated),
-        may_export: s.may_export,
-        allows_skipping: s.allows_skipping,
-        reach: s.reach,
-        exported: s.exported,
-    })
-}
-
-/// 採用テイクのエントリ全部を、手が届く順に（`REQ-2MGP75`）。
-///
-/// 確認待ちが先、済んだものが後ろ。 確定したものも返すのは、固定が
-/// そのあとも残るため（`OBL-Y26XVS`）。
-#[tauri::command(async)]
-pub fn review_queue(state: State<'_, AppState>) -> Result<Vec<ReviewItemView>> {
-    Ok(lock(&state)?
-        .review_queue()?
-        .into_iter()
-        .map(|i| ReviewItemView {
-            key: i.key,
-            row_id: i.row_id,
-            oto: OtoView {
-                alias: i.alias,
-                offset_ms: i.oto.offset_ms,
-                consonant_ms: i.oto.consonant_ms,
-                cutoff_ms: i.oto.cutoff_ms,
-                preutterance_ms: i.oto.preutterance_ms,
-                overlap_ms: i.oto.overlap_ms,
-            },
-            cause: i.cause,
-            confidence: i.confidence,
-            state: i.state,
-            pinned: koeru_align::review::Slot::ALL
-                .into_iter()
-                .enumerate()
-                .filter(|(n, _)| i.pinned[*n])
-                .map(|(_, s)| crate::review::slot_name(s).to_owned())
-                .collect(),
-        })
-        .collect())
-}
-
-/// 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。
-#[tauri::command(async)]
-pub fn confirm_entry(state: State<'_, AppState>, key: String) -> Result<()> {
-    lock(&state)?.confirm_entry(&key)
-}
-
-/// まとめて確認する（`OBL-2D74VR`）。返るのは確定させた件数。
-#[tauri::command(async)]
-pub fn confirm_all_entries(state: State<'_, AppState>) -> Result<u32> {
-    Ok(count(lock(&state)?.confirm_all_entries()?))
-}
-
-/// 個別確認をやめる（`OBL-2D74VR`, `INV-PA4P17`）。
-///
-/// `mode` は `batch` か `suggest_rerecord`。上限を超えていなければ通らない。
-#[tauri::command(async)]
-pub fn switch_review_mode(state: State<'_, AppState>, mode: String) -> Result<()> {
-    lock(&state)?.switch_review_mode(&mode)
-}
-
-/// 5値のどれかを人が直す。その値だけを固定する（`OBL-53EWQ2`, `REQ-SPXC84`）。
-///
-/// `slot` は `offset` / `consonant` / `cutoff` / `preutterance` / `overlap`。
-#[tauri::command(async)]
-pub fn edit_oto_value(
-    state: State<'_, AppState>,
-    key: String,
-    slot: String,
-    // `Finite` を通す。 素の `f64` は `number | null` に写るので
-    // （`react-conventions`）、`~/lib/ipc` の手書きの型と食い違う。
-    value: Finite,
-) -> Result<()> {
-    lock(&state)?.edit_oto_value(&key, &slot, value.0)
-}
-
-/// 固定を解いて自動へ戻す（`OBL-1KF4J4`）。
-#[tauri::command(async)]
-pub fn revert_oto_value(state: State<'_, AppState>, key: String, slot: String) -> Result<()> {
-    lock(&state)?.revert_oto_value(&key, &slot)
-}
-
-/// oto を直すのではなく録り直す（`OBL-8XMT2S`, `REQ-1ZH3EF`）。
-#[tauri::command(async)]
-pub fn rerecord_entry(state: State<'_, AppState>, key: String) -> Result<()> {
-    lock(&state)?.rerecord_entry(&key)
-}
-
-/// 書き出し前の検証（`REQ-JM8TNV`）。
-///
-/// 返るのは `(直した件数, 止まっているエイリアス)`。
-#[tauri::command(async)]
-pub fn validate_otos(state: State<'_, AppState>) -> Result<(u32, Vec<String>)> {
-    let (fixed, blocked) = lock(&state)?.validate_otos()?;
-    Ok((count(fixed), blocked))
-}
-
-/// `oto.ini` を書き出す（`REQ-6H4HS6`, `OBL-0XZ1G3`）。
-///
-/// 確認が残っている間は通らない（`INV-4Q5G7H`）。
-///
-/// `encoding` は `cp932`（既定）か `utf8`。 知らない名前は既定へ倒す
-/// ——書き出しを止めるほどのことではなく、既定が UTAU 互換だから。
-#[tauri::command(async)]
-pub fn export_otos(state: State<'_, AppState>, encoding: String) -> Result<String> {
-    let enc = koeru_core::text::TextEncoding::parse(&encoding).unwrap_or_default();
-    Ok(lock(&state)?
-        .export_otos(enc)?
-        .to_string_lossy()
-        .into_owned())
-}
-
-/// モデルが変わったせいで古くなった推定（`REQ-75FAYQ`）。返るのは行 ID。
-#[tauri::command(async)]
-pub fn stale_takes(state: State<'_, AppState>) -> Result<Vec<String>> {
-    lock(&state)?.stale_takes()
-}
-
-/// 全チャンネルを混ぜる（`REQ-9FWDSQ`）。
-///
-/// 全チャンネルに有意な信号があるときだけ選べる。
-#[tauri::command(async)]
-pub fn use_mixed_channels(state: State<'_, AppState>) -> Result<()> {
-    lock(&state)?.use_mixed_channels()
-}
-
-/// 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
-///
-/// 一次の足切りでしかない。 ドライバの自己申告なので、
-/// 実際の回り込みは [`check_guide_leak`] が録った音で確かめる。
-#[tauri::command]
-pub fn output_kind() -> Result<OutputKindView> {
-    Ok(OutputKindView::parse(Studio::output_kind().as_str()))
-}
-
-/// ガイドを鳴らしながら録って、回り込みを確かめる（`REQ-6BHMK8`）。
-///
-/// これを置かないと、全テイクにガイドが混入した音源が完成に到達しうる。
-#[tauri::command(async)]
-pub fn check_guide_leak(state: State<'_, AppState>, midi: i32) -> Result<LeakView> {
-    let c = lock(&state)?.check_guide_leak(midi)?;
-    Ok(LeakView {
-        correlation: c.correlation,
-        lag_ms: c.lag_ms,
-        leaking: c.leaking,
-    })
-}
-
-/// 音高を鳴らす（`REQ-XED0WY` の音高提示）。
-///
-/// 回り込みが確かめられていなければ鳴らさない。
-#[tauri::command(async)]
-pub fn play_pitch(state: State<'_, AppState>, midi: i32) -> Result<()> {
-    lock(&state)?.play_pitch(midi)
-}
-
-/// 画面へ返す回り込みの検査結果（`REQ-6BHMK8`）。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub struct LeakView {
-    /// 見つかった相関（0.0〜1.0）。
-    #[specta(type = specta_typescript::Number)]
-    pub correlation: f64,
-    /// そのときの遅れ（ミリ秒）。参考値。
-    #[specta(type = specta_typescript::Number)]
-    pub lag_ms: f64,
-    /// 回り込んでいるとみなすか。
-    pub leaking: bool,
-}
-
-/// 入力レベルを校正する（`REQ-XT9T78`）。
-///
-/// 関門にしない。 収束しなくても収録に進める。
-#[tauri::command(async)]
-pub fn calibrate(state: State<'_, AppState>, seconds: Finite) -> Result<CalibrationView> {
-    let c = lock(&state)?.calibrate(seconds.0)?;
-    Ok(CalibrationView {
-        gain: c.gain,
-        control: GainControlView::parse(&c.control),
-        peak_dbfs: c.peak_dbfs.is_finite().then_some(c.peak_dbfs),
-        settled: c.settled,
-    })
-}
-
-/// 保存してある校正と、いまのゲインの差（`REQ-8MDQTW`）。
-///
-/// 勝手に戻さない。 差があることを返すだけ。
-#[tauri::command(async)]
-pub fn gain_drift(state: State<'_, AppState>) -> Result<Option<(Finite, Finite)>> {
-    Ok(lock(&state)?
-        .gain_drift()?
-        .map(|(a, b)| (a.into(), b.into())))
-}
-
-/// 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。
-#[tauri::command(async)]
-pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
-    lock(&state)?.restore_saved_gain().map(|_| ())
-}
-
-/// いま録るべき行の収録を始める。
-///
-/// `subbank` を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭
-/// （SDL の `StartTakeInput`）。
-#[tauri::command(async)]
-pub fn start_take(state: State<'_, AppState>, subbank: Option<String>) -> Result<String> {
-    let subbank = subbank.as_deref().map(known_subbank).transpose()?;
-    lock(&state)?.start_take_in(subbank)
-}
-
-/// 画面から来た枠の識別子を読む。 読めなければ、この版に無い枠として断る。
-fn known_subbank(s: &str) -> Result<koeru_model::id::SubbankId> {
-    subbank::subbank_id(s).ok_or_else(|| {
-        AppError::new(
-            "subbank.not_found",
-            Class::Rejected,
-            "指した枠がこの版に無い",
-        )
-    })
-}
-
-/// 行を指定して録り直す（`REQ-TZ67WK`, `REQ-XZ0PTZ`, `REQ-1ZH3EF`）。
-///
-/// 既存のテイクを消さない。 世代を1つ足して積み、採用を新しい方へ切り替える。
-#[tauri::command(async)]
-pub fn start_retake(state: State<'_, AppState>, row_id: String) -> Result<String> {
-    lock(&state)?.start_take_for(&row_id)
-}
-
-/// そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。
-#[tauri::command(async)]
-pub fn otos_of_take(state: State<'_, AppState>, take_id: i32) -> Result<Vec<OtoView>> {
-    Ok(lock(&state)?
-        .otos_of_take(take_id)?
-        .into_iter()
-        .map(|(alias, o)| OtoView {
-            alias,
-            offset_ms: o.offset_ms,
-            consonant_ms: o.consonant_ms,
-            cutoff_ms: o.cutoff_ms,
-            preutterance_ms: o.preutterance_ms,
-            overlap_ms: o.overlap_ms,
-        })
-        .collect())
 }
 
 /// いま入ってきている音の包絡を送り続ける（`REQ-H6C037`）。
@@ -944,31 +451,6 @@ pub fn stop_envelope_stream(state: State<'_, AppState>, generation: u32) {
     );
 }
 
-/// 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。
-///
-/// 返すのは長さ（ミリ秒）。
-#[tauri::command(async)]
-pub fn play_take(state: State<'_, AppState>, take_id: i32) -> Result<Finite> {
-    lock(&state)?.play_take(take_id).map(Finite::from)
-}
-
-/// 収録を止めて、テイクを確定させる。
-#[tauri::command(async)]
-pub fn finish_take(state: State<'_, AppState>) -> Result<TakeView> {
-    Ok(lock(&state)?.finish_take()?.into())
-}
-
-/// 収録済みのテイクを、指定した音高で鳴らす。
-#[tauri::command(async)]
-pub fn preview(
-    state: State<'_, AppState>,
-    take_id: i32,
-    midi: i32,
-    length_ms: Finite,
-) -> Result<u32> {
-    Ok(count(lock(&state)?.preview(take_id, midi, length_ms.0)?))
-}
-
 /// プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。
 #[tauri::command]
 pub fn preroll_ms(state: State<'_, AppState>) -> Result<u32> {
@@ -1002,397 +484,15 @@ mod tests {
         assert_eq!(count64(u64::from(u32::MAX) + 1), u32::MAX);
         assert_eq!(count64(u64::MAX), u32::MAX);
     }
-
-    /// 境界の enum は、知らない綴りを取りこぼさず既定へ落とす。
-    ///
-    /// 落とすこと自体は正しい。 落ちたことに気づけるかは
-    /// `tests/offline.rs` の `境界のenumがバックエンドの綴りを網羅している` が見る。
-    #[test]
-    fn 境界のenumが綴りを写す() {
-        assert!(matches!(
-            GainControlView::parse("software"),
-            GainControlView::Software
-        ));
-        assert!(matches!(
-            GainControlView::parse("なにか別のもの"),
-            GainControlView::Unavailable
-        ));
-
-        assert!(matches!(
-            OutputKindView::parse("headphones"),
-            OutputKindView::Headphones
-        ));
-        assert!(matches!(
-            OutputKindView::parse("なにか別のもの"),
-            OutputKindView::Unknown
-        ));
-    }
-}
-
-// ## 配り物（`PROFILE-M4`）
-
-/// 配布に出す値（`REQ-8JNXM3`, `REQ-JM685Q`, `DEC-S4WCKF`）。
-///
-/// 画像そのものは返さない。 アイコンと立ち絵は別の口で取る——
-/// 設定を1秒ごとに引く画面で、数 MB の画像を毎回運ばない。
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct PackageSettingsView {
-    /// 音源ルートフォルダ名。ASCII 固定（`DEC-S4WCKF`）。
-    pub distribution_name: String,
-    /// 書き出しプロファイル（`REQ-P17Y7Y`）。
-    pub profile: String,
-    pub author: Option<String>,
-    pub voice: Option<String>,
-    pub sample: Option<String>,
-    pub web: Option<String>,
-    pub version: Option<String>,
-    /// 音源アイコンを選んであるか（`REQ-350GRR`）。
-    pub has_icon: bool,
-    /// 立ち絵を選んであるか（`REQ-350GRR`）。
-    pub has_portrait: bool,
-    #[specta(type = specta_typescript::Number)]
-    pub portrait_opacity: f64,
-    pub portrait_height: u32,
-    pub tone_range_note: Option<String>,
-    /// 利用規約の本文（`DEC-SQGG0K`）。未記入でも書き出しを止めない。
-    pub terms: Option<String>,
-    pub credit_example: Option<String>,
-    pub contact: Option<String>,
-    pub disclaimer: Option<String>,
-    pub character_note: Option<String>,
-}
-
-impl PackageSettingsView {
-    fn of(d: &koeru_core::db::Distribution) -> Self {
-        Self {
-            distribution_name: d.distribution_name.clone(),
-            profile: d.profile.clone(),
-            author: d.author.clone(),
-            voice: d.voice.clone(),
-            sample: d.sample.clone(),
-            web: d.web.clone(),
-            version: d.version.clone(),
-            has_icon: d.icon.is_some(),
-            has_portrait: d.portrait.is_some(),
-            portrait_opacity: d.portrait_opacity,
-            portrait_height: u32::try_from(d.portrait_height.max(0)).unwrap_or(0),
-            tone_range_note: d.tone_range_note.clone(),
-            terms: d.terms.clone(),
-            credit_example: d.credit_example.clone(),
-            contact: d.contact.clone(),
-            disclaimer: d.disclaimer.clone(),
-            character_note: d.character_note.clone(),
-        }
-    }
-}
-
-/// 検証で見つかった1件（`REQ-PE3VX3`, `REQ-96JNRE`）。
-///
-/// 文面は画面が持つ。 ここが返すのは種別と、どこの話かだけ。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct FindingView {
-    /// 音源ルートからの相対パス。
-    pub file: String,
-    pub alias: Option<String>,
-    /// その行の録った回へ入るための行 ID（`REQ-96JNRE`）。
-    pub row_id: Option<String>,
-    /// 種別。文面の対応は画面が持つ。
-    pub kind: String,
-    /// 数値を伴うものだけ。
-    pub detail: Option<String>,
-}
-
-/// CP932 で書けない箇所（`REQ-1CK36H`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct UnencodableView {
-    /// `voice_name` / `character_field` / `alias` / `readme_section`。
-    pub place: String,
-    /// キー名・節の見出し・エイリアス。音源名のときは `None`。
-    pub target: Option<String>,
-    /// 書けなかった文字。
-    pub chars: Vec<String>,
-    /// 代替案。無ければ本人が決める。
-    pub suggestion: Option<String>,
-    /// エイリアスのときだけ、その行へ戻れる。
-    pub row_id: Option<String>,
-}
-
-/// いま書き出せるか（`REQ-PE3VX3`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct PackageStateView {
-    pub may_export: bool,
-    pub profile: String,
-    /// 使える書き出し方。CP932 が壊れていれば減る（`REQ-AHWPJ5`）。
-    pub available_profiles: Vec<String>,
-    /// 配布物に入るファイルの数。
-    pub file_count: u32,
-    pub alias_count: u32,
-    /// そのまま出せる方式（`INV-HBF0FS`）。
-    pub exportable_methods: Vec<String>,
-    /// この音源の方式に足りていない呼び名（`REQ-D0H2D5`）。全件返す。
-    pub missing_aliases: Vec<String>,
-    /// この作り方に必要な音の表を持っているか（`REQ-MGBR8R`）。
-    ///
-    /// 持っていない作り方では被覆を確かめられないので、書き出せない。
-    pub required_table_known: bool,
-    /// 原音設定の確認が済んでいるか（`INV-4Q5G7H`）。
-    ///
-    /// 素材の名前（`REQ-BF3CAC`）はここに入らない。`preflight` が持つ。
-    pub otos_ready: bool,
-    pub findings: Vec<FindingView>,
-    pub unencodable: Vec<UnencodableView>,
-    /// 下位方式への書き出し（`REQ-Z29XFW`, `REQ-T5MVAR`）。
-    pub downgrades: Vec<DowngradeView>,
-}
-
-/// 下位方式の書き出し1件（`REQ-Z29XFW`, `REQ-T5MVAR`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct DowngradeView {
-    /// 書き出す作り方。
-    pub method: String,
-    /// 複製される WAV の概算バイト数。
-    ///
-    /// **「oto.ini 1ファイル分」ではない。** 元とほぼ同等の容量がもう1本できる。
-    ///
-    /// `u32` に畳まない。 **畳んでいた**ので 4 GiB で頭打ちになり、多音階の
-    /// 大きな音源ほど「増える容量」が小さく出ていた——警告のための数が、
-    /// いちばん警告したい場面で嘘をつく。小数なら 2^53 バイトまで正確に届く。
-    pub bytes: Finite,
-}
-
-/// 配布物に入るファイル1つ。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct PackageFileView {
-    pub path: String,
-    /// 配布物に入るときの大きさ（バイト）。
-    pub bytes: u32,
-}
-
-/// 書き出した結果（`REQ-DVG4ZR`）。
-///
-/// **在り処は返さない**（`REQ-KW0AR4`）。 通常モードの画面にパスを出さない。
-/// 置き場所を見せる経路は [`reveal_release`] が持ち、受け渡すのは連番だけ。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ExportedView {
-    pub seq: i32,
-    pub archive_name: String,
-    pub alias_count: i32,
-    pub released_at: String,
-}
-
-/// 書き出しの履歴1件（`REQ-DVG4ZR`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ReleaseView {
-    pub seq: i32,
-    pub version: String,
-    pub method: String,
-    pub alias_count: i32,
-    pub validation: String,
-    pub archive_name: String,
-    pub released_at: String,
-}
-
-/// 配布に出す値を読む。
-#[tauri::command(async)]
-pub fn package_settings(state: State<'_, AppState>) -> Result<PackageSettingsView> {
-    Ok(PackageSettingsView::of(&lock(&state)?.package_settings()?))
-}
-
-/// 配布に出す値を保存する。
-///
-/// 画像は触らない。 別の口で入れたものを、ここで消してしまわない。
-#[tauri::command(async)]
-pub fn set_package_settings(state: State<'_, AppState>, input: PackageSettingsView) -> Result<()> {
-    lock(&state)?.merge_package_settings(&SettingsInput {
-        distribution_name: input.distribution_name,
-        profile: input.profile,
-        author: input.author,
-        voice: input.voice,
-        sample: input.sample,
-        web: input.web,
-        version: VersionInput::Set(input.version),
-        // 絵と、絵から決まる値はこの口で触らない。
-        //
-        // **触ると、選んだ絵から測った高さを 0 に戻してしまう。** 画面に欄が
-        // 無いので、`draft` は入れ替え前の値（ふつうは 0）を持ったままになる。
-        portrait_opacity: None,
-        tone_range_note: input.tone_range_note,
-        terms: input.terms,
-        credit_example: input.credit_example,
-        contact: input.contact,
-        disclaimer: input.disclaimer,
-        character_note: input.character_note,
-    })
-}
-
-/// 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。 `None` は外す。
-///
-/// 受け取った時点で 100×100 の BMP にできるかを確かめる。 書き出しまで
-/// 黙っていると、選んだ画像が使えないことに最後の一歩で気づく。
-#[tauri::command(async)]
-pub fn set_package_icon(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> Result<()> {
-    set_package_image(&state, ImageRole::Icon, bytes)
-}
-
-/// 立ち絵を入れ替える（`REQ-350GRR`）。 `None` は外す。
-///
-/// 読めない画像はここで断る——書き出しまで黙っていると、最後の一歩で気づく。
-#[tauri::command(async)]
-pub fn set_package_portrait(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> Result<()> {
-    set_package_image(&state, ImageRole::Portrait, bytes)
-}
-
-fn set_package_image(state: &AppState, role: ImageRole, bytes: Option<Vec<u8>>) -> Result<()> {
-    // 変換に時間がかかるので、状態の鍵を取る前に済ませる。
-    let image = bytes.map(|b| prepare_image(role, b)).transpose()?;
-    lock(state)?.set_package_image(role, image)
-}
-
-/// 音源アイコンの元画像を返す。選んでいなければ `None`。
-#[tauri::command(async)]
-pub fn package_icon(state: State<'_, AppState>) -> Result<Option<Vec<u8>>> {
-    Ok(lock(&state)?.package_settings()?.icon)
-}
-
-/// 立ち絵を返す。選んでいなければ `None`。
-#[tauri::command(async)]
-pub fn package_portrait(state: State<'_, AppState>) -> Result<Option<Vec<u8>>> {
-    Ok(lock(&state)?.package_settings()?.portrait)
-}
-
-/// いま書き出せるか（`REQ-PE3VX3`, `REQ-96JNRE`）。
-#[tauri::command(async)]
-pub fn package_state(state: State<'_, AppState>) -> Result<PackageStateView> {
-    let st = lock(&state)?.package_state()?;
-    let row_of = |file: &str| st.rows_by_file.get(file).cloned();
-
-    Ok(PackageStateView {
-        may_export: st.may_export(),
-        profile: st.profile.as_str().to_owned(),
-        available_profiles: st
-            .available_profiles
-            .iter()
-            .map(|p| p.as_str().to_owned())
-            .collect(),
-        file_count: count(st.file_count),
-        alias_count: count(st.alias_count),
-        exportable_methods: st
-            .exportable
-            .iter()
-            .map(|m| m.as_str().to_owned())
-            .collect(),
-        missing_aliases: st.missing_aliases.clone(),
-        downgrades: st
-            .downgrades
-            .iter()
-            .map(|d| DowngradeView {
-                method: d.method.as_str().to_owned(),
-                #[allow(
-                    clippy::cast_precision_loss,
-                    reason = "2^53 バイト（約 9 PB）までは正確。音源の容量はそこに届かない"
-                )]
-                bytes: Finite(d.bytes as f64),
-            })
-            .collect(),
-        required_table_known: st.required_table_known,
-        otos_ready: st.otos_ready,
-        findings: st
-            .findings
-            .iter()
-            .map(|f| FindingView {
-                file: f.file.clone(),
-                alias: f.alias.clone(),
-                row_id: row_of(&f.file),
-                kind: f.problem.kind().to_owned(),
-                detail: crate::exports::finding_detail(&f.problem),
-            })
-            .collect(),
-        unencodable: st
-            .unencodable
-            .iter()
-            .map(|u| {
-                use koeru_package::validate::Place;
-                let (place, target, row_id) = match &u.place {
-                    Place::VoiceName => ("voice_name", None, None),
-                    Place::CharacterField { key } => {
-                        ("character_field", Some((*key).to_owned()), None)
-                    }
-                    Place::ReadmeSection { title } => {
-                        ("readme_section", Some((*title).to_owned()), None)
-                    }
-                    Place::Alias { file, alias } => ("alias", Some(alias.clone()), row_of(file)),
-                    Place::Presamp => ("presamp", None, None),
-                };
-                UnencodableView {
-                    place: place.to_owned(),
-                    target,
-                    chars: u.chars.iter().map(char::to_string).collect(),
-                    suggestion: u.suggestion.clone(),
-                    row_id,
-                }
-            })
-            .collect(),
-    })
-}
-
-/// 配布物に入るファイルの一覧（`REQ-JM685Q` の同梱物）。
-#[tauri::command(async)]
-pub fn package_contents(state: State<'_, AppState>) -> Result<Vec<PackageFileView>> {
-    Ok(lock(&state)?
-        .package_contents()?
-        .into_iter()
-        .map(|(path, bytes)| PackageFileView {
-            path,
-            bytes: count64(bytes),
-        })
-        .collect())
-}
-
-/// 書き出す（`OBL-7ZW7JC`, `OBL-1MTJD6`）。
-///
-/// 版の札は受け取らない。 配布に出す値として保存してあるものを使う。
-#[tauri::command(async)]
-pub fn export_package(state: State<'_, AppState>) -> Result<ExportedView> {
-    let e = lock(&state)?.export_package()?;
-    Ok(ExportedView {
-        seq: e.release.seq,
-        archive_name: e.release.archive_name,
-        alias_count: e.release.alias_count,
-        released_at: e.release.released_at,
-    })
-}
-
-/// 下位方式へ書き出す（`REQ-D0H2D5`, `REQ-Z29XFW`, `REQ-T5MVAR`）。
-///
-/// 独立した音源ルート・独立した ZIP。 同一 ZIP へ同梱しない。
-/// 5値は対象方式の規約プリセットで作り直す（`REQ-B7E6YV`）。
-///
-/// 受け取るのは作り方の識別子だけ。 出せるかどうかは Rust が被覆から判定する
-/// ——画面の関門を通らずに叩かれても素通りさせない。
-#[tauri::command(async)]
-pub fn export_downgrade(state: State<'_, AppState>, method: String) -> Result<ExportedView> {
-    // 画面から来た識別子なので、manifest が壊れているときの `project.unknown_method` とは分ける。
-    let m = koeru_core::project::Method::parse(&method).map_err(|_| {
-        AppError::new(
-            "package.unknown_method",
-            Class::InvalidInput,
-            "知らない作り方",
-        )
-    })?;
-    let e = lock(&state)?.export_downgrade(m)?;
-    Ok(ExportedView {
-        seq: e.release.seq,
-        archive_name: e.release.archive_name,
-        alias_count: e.release.alias_count,
-        released_at: e.release.released_at,
-    })
 }
 
 /// 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
 ///
-/// 渡すのは連番だけ。 在り処は Rust が台帳から引く。
+/// 受け取るのは `ReleaseId` だけ。 在り処は Rust が台帳から引く。
 #[tauri::command(async)]
-pub fn reveal_release(state: State<'_, AppState>, seq: i32) -> Result<()> {
+pub fn reveal_release(state: State<'_, AppState>, release: String) -> Result<()> {
+    // 読めない識別子は、記録が無いのと同じ。
+    let seq = release.parse().unwrap_or(-1);
     lock(&state)?.reveal_release(seq)
 }
 
@@ -1402,24 +502,4 @@ pub fn reveal_release(state: State<'_, AppState>, seq: i32) -> Result<()> {
 #[tauri::command(async)]
 pub fn reveal_project(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.reveal_project()
-}
-
-/// 書き出しの履歴（`REQ-DVG4ZR`）。新しい順。
-#[tauri::command(async)]
-pub fn releases(state: State<'_, AppState>) -> Result<Vec<ReleaseView>> {
-    let mut out: Vec<ReleaseView> = lock(&state)?
-        .releases()?
-        .into_iter()
-        .map(|r| ReleaseView {
-            seq: r.seq,
-            version: r.version,
-            method: r.method.as_str().to_owned(),
-            alias_count: r.alias_count,
-            validation: r.validation.as_str().to_owned(),
-            archive_name: r.archive_name,
-            released_at: r.released_at,
-        })
-        .collect();
-    out.reverse();
-    Ok(out)
 }

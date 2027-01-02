@@ -948,6 +948,33 @@ fn 同じ鍵の待ちは新しい仕事に置き換わる() {
     assert_eq!(other.wait().expect("終わる").into_value(), 3);
 }
 
+/// 置き換えた仕事は待ちの順を引き継ぐので、順だけで選ぶと取り消された古いほうが返りうる。
+#[test]
+fn 置き換えたあとのテイクの解析は_新しいほうを返す() {
+    // 順が同じ2件のどちらが先に見えるかは表の並びで変わるので、繰り返す。
+    for _ in 0..32 {
+        let rt = JobRuntime::start(single_lane(4, 1 << 30));
+        let (blocker, first) = occupy(&rt, lease(1), Priority::PostRecording);
+        let submit = || {
+            let policy = OverflowPolicy::Coalesce(CoalesceKey::new("take-1"));
+            rt.submit(
+                quick(lease(1), Priority::Reestimate, 1)
+                    .target(JobTarget::Take(1))
+                    .overflow(policy),
+            )
+            .expect("受け付けること")
+        };
+        let old = submit();
+        let new = submit();
+        let latest = rt.latest_analysis(&lease(1), 1).expect("あること");
+        assert_eq!(latest.id, new.job());
+        assert!(is_cancelled(&rt, old.job()));
+        blocker.release();
+        first.wait().expect("終わる");
+        new.wait().expect("終わる");
+    }
+}
+
 #[test]
 fn まとめる相手が無く上限にも当たっていれば断る() {
     let rt = JobRuntime::start(single_lane(1, 1 << 30));
@@ -1361,6 +1388,7 @@ fn 計算の失敗は名乗った_code_のまま自動でやり直さない() {
                 code: "align.model_missing",
                 class: Class::Unsupported,
                 outcome: Outcome::NotCommitted,
+                message: "モデルが無い".to_owned(),
             }))
         }))
         .expect("受け付けること");
@@ -1376,6 +1404,7 @@ fn 計算の失敗は名乗った_code_のまま自動でやり直さない() {
         Outcome::NotCommitted,
         "計算は台帳へ書かない"
     );
+    assert_eq!(failure.message, "モデルが無い", "落ちた工程の文が残る");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
@@ -1663,13 +1692,15 @@ fn 終わった仕事は保持の件数と期間を過ぎれば引けない() {
 /// いま届くものを全部読む。 閉じていれば `true`。 待たない。
 fn drain<T>(watch: &mut Watch<T>) -> (Vec<T>, bool) {
     let mut all = Vec::new();
-    loop {
+    // 進まなくなった流れは同じものを返し続ける。 溜めきる前に落とす。
+    while all.len() < 1000 {
         match watch.next().now_or_never() {
             Some(Some(seen)) => all.push(seen),
             Some(None) => return (all, true),
             None => return (all, false),
         }
     }
+    panic!("流れが尽きない");
 }
 
 /// 届いたものを、試行の番号と状態の名前で言う。
@@ -1754,11 +1785,31 @@ fn やり直しは同じ流れに続き_遅れた受け手には欠けが届く(
     for n in 2..=40 {
         again(n);
     }
-    assert_eq!(told(&drain(&mut slow).0), ["欠け"]);
+    // 今の状態は、欠けのあとに届く。
+    assert_eq!(told(&drain(&mut slow).0), ["欠け", "41待ち"]);
     blocker.release();
     first.wait().expect("終わる");
     assert_eq!(ticket.wait().expect("終わる").into_value(), 40);
     assert_eq!(told(&drain(&mut slow).0), ["41走行", "41計算済み"]);
+}
+
+/// 受けると、前の貸与の数と流れに、次の貸与の変化が混ざる。
+#[test]
+fn ほかの貸与の仕事は_やり直せない() {
+    let rt = JobRuntime::start(roomy());
+    let (blocker, running) = occupy(&rt, lease(1), Priority::PostRecording);
+    let job = running.job();
+    let mut watch = rt.watch_job(&lease(1), job, None);
+    let mut queue = rt.watch_queue(&lease(1));
+    drain(&mut watch);
+    drain(&mut queue);
+
+    let refused = rt.submit(quick(lease(2), Priority::PostRecording, 1).retry_of(job));
+    assert!(matches!(refused, Err(JobError::UnknownJob)));
+    assert!(drain(&mut watch).0.is_empty());
+    assert!(drain(&mut queue).0.is_empty());
+    blocker.release();
+    assert_eq!(running.wait().expect("終わる").into_value(), "blocker");
 }
 
 #[test]

@@ -30,6 +30,7 @@
 
 use std::ffi::{CString, c_char, c_float, c_int};
 use std::path::Path;
+use std::sync::Once;
 
 /// モデルが前提とするサンプリング周波数（`EVID-Q7BSV7`）。
 pub const MODEL_SAMPLE_RATE_HZ: u32 = 16_000;
@@ -55,6 +56,7 @@ struct KoeruKaldi {
 
 // C 境界を跨ぐのは PCM バッファとパラメータだけ（`REQ-FR68RC`）。
 unsafe extern "C" {
+    fn koeru_kaldi_set_log(on_log: extern "C" fn(c_int));
     fn koeru_kaldi_open(model_dir: *const c_char) -> *mut KoeruKaldi;
     fn koeru_kaldi_close(h: *mut KoeruKaldi);
     fn koeru_kaldi_feature_dim(h: *const KoeruKaldi) -> c_int;
@@ -79,6 +81,36 @@ unsafe extern "C" {
         posteriors_capacity: c_int,
         n_frames: *mut c_int,
     ) -> c_int;
+}
+
+/// Kaldi の記録を、固定の文だけにして `tracing` へ流す（`REQ-J62SV0`）。
+///
+/// Kaldi の文そのものは受け取らない。 ファイルを開けないときの文にはパスが入り、
+/// 利用者の名前を含みうる。 番号は Kaldi の `LogMessageEnvelope::Severity`。
+///
+/// 失敗は例外になって [`MfaError`] で返り、結果を決める側が code つきで1回記録する
+/// （`DEC-F4THVT`）ので、ここでは目立たせない。 警告も、短いテイクなら毎回出る。
+/// 前提の破れだけは、返る先が無いままプロセスが止まるので、`error` で残す。
+extern "C" fn on_kaldi_log(severity: c_int) {
+    match severity {
+        ..=-3 => tracing::error!("Kaldi の前提が破れた"),
+        -2 => tracing::debug!("Kaldi が失敗を知らせた"),
+        -1 => tracing::debug!("Kaldi が警告を出した"),
+        0.. => tracing::debug!("Kaldi が経過を知らせた"),
+    }
+}
+
+/// Kaldi の記録の受け口を入れる。 モデルを開く前に必ず通る。
+///
+/// 入れないと、Kaldi は `tracing` を通らずに標準エラーへ直接書く。
+fn forward_log() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: 渡すのは `static` な関数で、いつまでも生きている。 Kaldi の側は差し替えを
+        // 排他しないが、Kaldi を呼ぶにはハンドルが要り、ハンドルを作る `open` は必ずここを
+        // 先に通る。 `Once` が終わるまで、ほかのスレッドも Kaldi に入らない。
+        unsafe { koeru_kaldi_set_log(on_kaldi_log) };
+    });
 }
 
 /// 1テイクのアライメント結果（C 境界から返るそのまま）。
@@ -189,6 +221,7 @@ impl MfaAligner {
     /// モデルを読めない、パスに `\0` が入っている。
     pub fn open(dir: &Path, identity: impl Into<String>) -> Result<Self> {
         let c = CString::new(dir.as_os_str().as_encoded_bytes()).map_err(|_| MfaError::BadPath)?;
+        forward_log();
         // SAFETY: `c` は有効な NUL 終端の文字列で、呼び出しの間だけ生きていればよい。
         // 返るのは所有権付きのハンドルか NULL。
         let handle = unsafe { koeru_kaldi_open(c.as_ptr()) };

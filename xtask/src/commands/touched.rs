@@ -257,10 +257,7 @@ pub(crate) fn touched(root: &Path, entries: &[Entry], base: &str, mut rep: Repor
         match index.get(id) {
             Some((schema, path, table)) => {
                 let rel = path.strip_prefix(root).unwrap_or(path);
-                // 部品台帳は題を `name` で持つ。形ごとに名前の欄が違う。
-                let name = str_of(table, "title")
-                    .or_else(|| str_of(table, "name"))
-                    .unwrap_or("（題が無い）");
+                let name = str_of(table, "title").unwrap_or("（題が無い）");
                 println!("## {id} — {name}");
                 println!("\n正本: `{}`", rel.display());
                 println!(
@@ -489,14 +486,6 @@ fn print_brief(schema: &str, t: &toml::Table) {
         "profile" => {
             println!("状態: {}", field("status"));
         }
-        "component-ledger" => {
-            println!(
-                "{} ／ {} ／ {}",
-                field("name"),
-                field("license"),
-                field("status")
-            );
-        }
         _ => {}
     }
 }
@@ -616,11 +605,11 @@ mod tests {
         assert_eq!(hunk_span("-1 +1 @@", '+'), Some((1, 1)));
         // 反対側の見出しを行数として読まない。`+837` は数ではなく次の側の印。
         assert_eq!(
-            hunk_span("-837 +837 @@ id = 'CMP-060'", '-'),
+            hunk_span("-837 +837 @@ id = 'TR-fix-60'", '-'),
             Some((837, 1))
         );
         assert_eq!(
-            hunk_span("-837 +837 @@ id = 'CMP-060'", '+'),
+            hunk_span("-837 +837 @@ id = 'TR-fix-60'", '+'),
             Some((837, 1))
         );
     }

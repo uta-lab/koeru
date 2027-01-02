@@ -249,7 +249,8 @@ impl Studio {
         self.session.effects_all_disabled()?;
         self.session.calibrate_gain()?;
         self.session.input_is_alive()?;
-        let (tx, rx) = koeru_audio::ring::channel(MASTER_RATE_HZ as usize);
+        // 製品と同じ長さ。 短いと、確定のファイルの同期を待つあいだに溢れ、テイクが無効になる。
+        let (tx, rx) = koeru_audio::ring::channel(MASTER_RATE_HZ as usize * super::RING_SECONDS);
         let source = CountedSource::default();
         self.lease = Some(CaptureLease::counted(
             source.clone(),
@@ -356,9 +357,7 @@ impl Studio {
             invalidated: false,
             metrics: derived.metrics,
             preroll_ms: 0.0,
-            followup: derived
-                .failure
-                .map(|e| e.with_outcome(koeru_failure::Outcome::Committed)),
+            followup: derived.failure.map(AppError::after_take),
         })
     }
 

@@ -7,7 +7,7 @@
 //! どの crate からも引けるよう葉に置く（`DEC-PN82FW`）。 `koeru-audio` は
 //! 他の KOERU crate に依存しないので、共通の型はその下に要る。
 
-use std::io;
+use std::{fmt, io};
 
 /// 呼び出し側が次に何をするかで分けた失敗の種類。
 ///
@@ -202,6 +202,12 @@ pub trait Failure: std::error::Error {
     fn outcome(&self) -> Outcome {
         self.class().outcome()
     }
+
+    /// 起きたところで、もう記録してあるか。 結果を待つ側へあとから渡す失敗だけが上書きする。
+    /// 渡された側がもう一度記録すると、1つの失敗が2つに見える。
+    fn recorded(&self) -> bool {
+        false
+    }
 }
 
 /// OS の入出力の失敗を分類する。
@@ -222,6 +228,35 @@ pub fn io_class(e: &io::Error) -> Class {
     }
 }
 
+/// 空きか権限が足りないときの文。 本人の手はどの型で起きても同じなので、ここに1つだけ置く。
+pub const STORAGE_MESSAGE: &str =
+    "保存先に読み書きできません。空き容量と、フォルダの権限を確かめてください。";
+
+/// 一時的な入出力の失敗の文。
+pub const TRANSIENT_IO_MESSAGE: &str =
+    "ファイルを読み書きできませんでした。もう一度試してください。";
+
+/// 保存されたものが壊れているときの文。 何が壊れたかを言える型は、自分の文を持つ。
+pub const CORRUPT_MESSAGE: &str = "保存された内容が壊れていて、読めません。";
+
+/// 本人に直せることが分からない失敗の文。 どの失敗かは code が運ぶ。
+pub const UNEXPECTED_MESSAGE: &str =
+    "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。";
+
+/// 入出力の失敗の文。 `#[error(fmt = koeru_failure::fmt_io)]` で使う。
+///
+/// # Errors
+///
+/// 書き先が断ったとき。
+pub fn fmt_io(e: &io::Error, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.write_str(match io_class(e) {
+        Class::Storage => STORAGE_MESSAGE,
+        Class::TransientIo => TRANSIENT_IO_MESSAGE,
+        Class::Corrupt => CORRUPT_MESSAGE,
+        _ => UNEXPECTED_MESSAGE,
+    })
+}
+
 /// 失敗を記録する。 結果を決める持ち主が、1回だけ呼ぶ（`DEC-F4THVT`）。
 ///
 /// 載せるのは code・分類・確定の状態・段だけ。 `Display` も source も載せない。
@@ -236,9 +271,11 @@ pub fn record(code: &'static str, class: Class, outcome: Outcome, phase: &'stati
 }
 
 /// [`Failure`] を記録する。 呼び出し側が失敗を畳まずにその場で結果を決める
-/// （縮退して続ける、仕事をやめる）ときに使う。
+/// （縮退して続ける、仕事をやめる）ときに使う。 もう記録してある失敗には何もしない。
 pub fn record_failure<E: Failure + ?Sized>(e: &E, outcome: Outcome, phase: &'static str) {
-    record(e.code(), e.class(), outcome, phase);
+    if !e.recorded() {
+        record(e.code(), e.class(), outcome, phase);
+    }
 }
 
 #[cfg(test)]
@@ -277,6 +314,25 @@ mod tests {
             .filter(|c| c.outcome() == Outcome::Committed)
             .collect();
         assert_eq!(committed, [Class::AlreadyCommitted]);
+    }
+
+    /// もう一度試しても直らないものに、やり直しを勧めない。
+    #[test]
+    fn 入出力の失敗の文は分類で選ぶ() {
+        struct Shown(io::Error);
+        impl fmt::Display for Shown {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                fmt_io(&self.0, f)
+            }
+        }
+        for (kind, message) in [
+            (io::ErrorKind::StorageFull, STORAGE_MESSAGE),
+            (io::ErrorKind::Interrupted, TRANSIENT_IO_MESSAGE),
+            (io::ErrorKind::NotFound, CORRUPT_MESSAGE),
+            (io::ErrorKind::Unsupported, UNEXPECTED_MESSAGE),
+        ] {
+            assert_eq!(Shown(kind.into()).to_string(), message);
+        }
     }
 
     #[test]

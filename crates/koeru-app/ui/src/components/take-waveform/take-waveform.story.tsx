@@ -5,19 +5,11 @@ import { TakeWaveform } from ".";
 import { leaseOf } from "~/components/project-gate/open.mock";
 import { TakeWaveDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
-import type { TakeId } from "~/lib/graphql/scalars";
-import type { OtoView } from "~/lib/ipc";
+import type { EntryId, TakeId } from "~/lib/graphql/scalars";
 import { 五つの山, 波形を答える } from "~/lib/recording.mock";
+import { 切り出し } from "~/lib/review.mock";
 
-/** 5音ぶんの区間。1行から5つ取れる（`REQ-QX54CN`）。 */
-const otos: OtoView[] = ["か", "き", "く", "け", "こ"].map((alias, i) => ({
-  alias,
-  offset_ms: 120 + i * 600,
-  consonant_ms: 60,
-  cutoff_ms: -420,
-  preutterance_ms: 90,
-  overlap_ms: 30,
-}));
+const cuts = 切り出し(["か", "き", "く", "け", "こ"]);
 
 const meta = {
   title: "領域/TakeWaveform",
@@ -27,8 +19,8 @@ const meta = {
     takeId: "12" as TakeId,
     durationMs: 3100,
     peak: 0.71,
-    otos,
-    selected: "き",
+    cuts,
+    selected: "11/き" as EntryId,
   },
   decorators: [(Story) => <div className="w-160">{Story()}</div>],
   beforeEach: () => 波形を答える(),
@@ -48,7 +40,7 @@ export const 五音取れた: Story = {
 
 export const 割れている: Story = { args: { peak: 1 } };
 
-export const 音が取れなかった: Story = { args: { otos: [], selected: null } };
+export const 音が取れなかった: Story = { args: { cuts: [], selected: null } };
 
 const labelOf = (canvasElement: HTMLElement) =>
   canvasElement.querySelector("canvas")?.getAttribute("aria-label");
@@ -77,13 +69,16 @@ export const 測ったら割れている: Story = {
 export const 読めない: Story = {
   beforeEach: () => {
     on(TakeWaveDocument).respond(() => ({
-      waveformWindow: { __typename: "ReferenceNotFound", message: "そのテイクは台帳に無い" },
+      waveformWindow: {
+        __typename: "ReferenceNotFound",
+        message: "そのテイクはもうありません。画面を読み込み直してください。",
+      },
     }));
   },
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(canvasElement.querySelector("[role='alert']")).toHaveTextContent(
-        "そのテイクは台帳に無い",
+        "そのテイクはもうありません。画面を読み込み直してください。",
       ),
     );
   },

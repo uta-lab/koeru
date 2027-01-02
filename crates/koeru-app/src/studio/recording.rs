@@ -408,9 +408,7 @@ impl Studio {
         // 記録は画面へ渡すときに1回だけ（`crate::error::AppError` の直列化）。
         // `JobRuntime` が仕事の状態の遷移を記録しているが、それは失敗の記録（`record`）とは別の
         // 行で、ここで重ねて `record` はしない。
-        let followup = derived
-            .failure
-            .map(|e| e.with_outcome(koeru_failure::Outcome::Committed));
+        let followup = derived.failure.map(AppError::after_take);
 
         // ## 背後で前処理を進める（`REQ-A6W13F`, `REQ-2BNB31`）
         //
@@ -462,6 +460,22 @@ impl Studio {
     ) -> Result<Option<koeru_core::db::Take>> {
         let label = label.map(str::trim).filter(|l| !l.is_empty());
         Ok(self.writer()?.set_take_label(take_id, label)?)
+    }
+}
+
+impl Studio {
+    /// 始められなかった・書けなくなった録音のあと、状態機械を録音中から戻す。
+    ///
+    /// 録音中のまま残すと、入力を開き直すまで次を始められない。 呼び出し側の失敗を
+    /// そのまま返させるため、ここの失敗は記録だけする。
+    fn leave_take(&mut self) {
+        if let Err(e) = self.session.finish_take() {
+            koeru_failure::record_failure(
+                &e,
+                koeru_failure::Outcome::NotCommitted,
+                "recording.settle",
+            );
+        }
     }
 }
 
@@ -525,10 +539,13 @@ impl TakePort for Studio {
 
     /// このテイクの基準（`TakeGuard`）を、書きかけを開く直前に取る。 `from` は取り直さない。
     fn begin(&mut self, path: PathBuf, from: u64) -> Result<TakeGuard> {
-        self.session.start_take()?;
         let lease = self.lease.as_ref().ok_or_else(no_stream)?;
+        self.session.start_take()?;
         let guard = TakeGuard::begin(lease, from);
-        lease.pump().start_take(path, from)?;
+        if let Err(e) = lease.pump().start_take(path, from) {
+            self.leave_take();
+            return Err(e.into());
+        }
         Ok(guard)
     }
 
@@ -549,15 +566,7 @@ impl TakePort for Studio {
         let finished = match lease.pump().finish_take() {
             Ok(finished) => finished,
             Err(e) => {
-                // 書けなくても録音は終わっている。 状態機械を録音中のまま残すと、
-                // 入力を開き直すまで次を始められない。
-                if let Err(unsettled) = self.session.finish_take() {
-                    koeru_failure::record_failure(
-                        &unsettled,
-                        koeru_failure::Outcome::NotCommitted,
-                        "recording.settle",
-                    );
-                }
+                self.leave_take();
                 return Err(e.into());
             }
         };

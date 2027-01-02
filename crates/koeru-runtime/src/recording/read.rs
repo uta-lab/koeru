@@ -4,9 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use koeru_core::analysis::TakeMetrics;
 use koeru_core::db::{CaptureIntent, IntentState, RecordingRead, RowTakes, Take};
 use koeru_core::guide::GuideTempo;
 use koeru_core::inventory::{Unit, UnitSet, units};
+use koeru_failure::{Outcome, record_failure};
 use koeru_formats::frq::voiced;
 use koeru_formats::wav::MASTER_RATE_HZ;
 use koeru_model::id::{SubbankId, TakeId};
@@ -35,6 +37,14 @@ pub struct Pitch {
     pub hz: Vec<Option<f64>>,
 }
 
+/// テイクを録ったときに測ったこと（SDL の `CaptureReport`）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CaptureReport {
+    pub preroll_ms: f64,
+    pub discontinuities: usize,
+    pub metrics: TakeMetrics,
+}
+
 /// テイクの長さ（ミリ秒）。
 #[must_use]
 pub fn duration_ms(take: &Take) -> f64 {
@@ -43,7 +53,7 @@ pub fn duration_ms(take: &Take) -> f64 {
 
 impl ProjectReadSession {
     /// プロジェクトの作り方。 プリセットは manifest から、綴りの表は台帳の写しから。
-    fn setup(&self) -> Result<Arc<Setup>> {
+    pub(super) fn setup(&self) -> Result<Arc<Setup>> {
         once(&self.plan.setup, || {
             let runtime = self.runtime.upgrade().ok_or(RuntimeError::LeaseExpired)?;
             let preset = preset_of(&runtime.dir().read_manifest()?);
@@ -202,6 +212,43 @@ impl ProjectReadSession {
                 })
             })
             .collect())
+    }
+
+    /// テイクを録ったときに測ったこと。
+    ///
+    /// 台帳に無いテイク（計測を足す前に録った、確定の直後に落ちた、計測を置けなかった）
+    /// は、確定した WAV から測る。 **取りこぼしの回数と遡れた長さは WAV から分からず、0 になる。**
+    /// 前後の無音も 0——境界は測り直さない。 取りこぼしがあったこと自体は [`Take::invalid`]
+    /// が持つ。
+    ///
+    /// WAV も読めなければ、失敗は記録だけして無音と同じ値を返す。 契約の欄は null を
+    /// 許さないので、ここで失敗にすると同じ読みのテイクが丸ごと消える。
+    ///
+    /// # Errors
+    ///
+    /// 台帳を読めない、プロジェクトを閉じた。
+    pub fn capture_report(&self, take: &Take) -> Result<CaptureReport> {
+        let stored = self.with_ledger(|l| l.metrics_of(take.id).map_err(RuntimeError::from))?;
+        if let Some(s) = stored {
+            return Ok(CaptureReport {
+                preroll_ms: s.preroll_frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ),
+                discontinuities: s.discontinuities,
+                metrics: s.metrics,
+            });
+        }
+        let runtime = self.runtime.upgrade().ok_or(RuntimeError::LeaseExpired)?;
+        let samples = match runtime.master_of(take) {
+            Ok(wav) => wav.samples,
+            Err(e) => {
+                record_failure(&e, Outcome::NotCommitted, "recording.capture_report");
+                Vec::new()
+            }
+        };
+        Ok(CaptureReport {
+            preroll_ms: 0.0,
+            discontinuities: 0,
+            metrics: TakeMetrics::measure(&samples, MASTER_RATE_HZ, None, None),
+        })
     }
 
     /// 確定のあとの解析が出した音高の記録。 解析がまだ置いていなければ `None`。

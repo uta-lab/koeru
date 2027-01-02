@@ -25,7 +25,9 @@ rationale = '''
 
 application から見える継続的な流れは、すべて GraphQL Subscription にする。
 Tauri Channel が残るのは、GraphQL の実行結果を運ぶ汎用の経路（execute / subscribe /
-unsubscribe）の中だけ。React の feature は Channel を import しない。
+ack / unsubscribe）の中だけ。React の feature は Channel を import しない。
+ack（`graphql_ack`）は、画面が受け取った数を返す口。 Channel は受け手を待たないので、
+これが無いと、WebView が止まっているあいだも送ったものが溜まり続ける。
 
 Subscription は1 operation に1つの root field で、寿命の持ち主ごとに分ける。
 巨大な「全部のイベント」を作らない。 届け方は source ごとに決め、1つに揃えない。

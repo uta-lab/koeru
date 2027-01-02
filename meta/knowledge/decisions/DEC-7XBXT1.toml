@@ -45,9 +45,6 @@ affects_decisions = [
   'DEC-YQHP7C',
   'DEC-4T4ESC',
 ]
-affects_components = [
-  'CMP-115',
-]
 
 # DEC-NZY5W7 が supersedes でこれを名指している。check-meta が双方向を見る。
 superseded_by = 'DEC-NZY5W7'

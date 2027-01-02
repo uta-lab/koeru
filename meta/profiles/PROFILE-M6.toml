@@ -85,6 +85,3 @@ decisions = [
   'DEC-H54VHF',
   'DEC-YV1J07',
 ]
-budgets = [
-  'BUDGET-MEMORY-001',
-]

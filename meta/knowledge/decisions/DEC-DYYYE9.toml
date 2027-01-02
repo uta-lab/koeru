@@ -22,9 +22,4 @@ review_triggers = [
   "Windows の WebView2 固定版同梱 +180MB が配布サイズとして許容できないと判明したとき",
   "エディタの描画がタイル受け渡しでも 60fps を維持できないと判明したとき",
 ]
-affects_requirements = ["REQ-1HEZ11", "REQ-XFZVY4", "REQ-QPPV2T", "REQ-N4XM6G"]
-affects_budgets = ["BUDGET-MEMORY-001"]
-
-affects_components = [
-  'CMP-036',
-]
+affects_requirements = ["REQ-1HEZ11", "REQ-XFZVY4", "REQ-QPPV2T", "REQ-N4XM6G", "REQ-KZEH30"]

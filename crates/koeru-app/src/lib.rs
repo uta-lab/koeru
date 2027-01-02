@@ -22,6 +22,7 @@ mod graphql_audio;
 mod graphql_export;
 mod graphql_host;
 mod graphql_recording;
+mod graphql_review;
 mod graphql_songs;
 mod graphql_stream;
 mod graphql_subbank;
@@ -57,54 +58,13 @@ pub struct LibraryBoot {
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
-            commands::start_take,
-            commands::start_retake,
-            commands::otos_of_take,
-            commands::play_take,
             commands::stream_envelope,
             commands::stop_envelope_stream,
-            commands::finish_take,
-            commands::preview,
             commands::preroll_ms,
-            commands::calibrate,
-            commands::gain_drift,
-            commands::restore_saved_gain,
-            commands::output_kind,
-            commands::check_guide_leak,
-            commands::play_pitch,
             commands::pending_work,
-            commands::preflight,
-            commands::use_mixed_channels,
             commands::stop_preview,
-            commands::review_summary,
-            commands::review_queue,
-            commands::confirm_entry,
-            commands::confirm_all_entries,
-            commands::switch_review_mode,
-            commands::edit_oto_value,
-            commands::revert_oto_value,
-            commands::rerecord_entry,
-            commands::validate_otos,
-            commands::export_otos,
-            commands::stale_takes,
-            commands::package_settings,
-            commands::set_package_settings,
-            commands::set_package_icon,
-            commands::set_package_portrait,
-            commands::package_icon,
-            commands::package_portrait,
-            commands::package_state,
-            commands::package_contents,
-            commands::export_package,
-            commands::export_downgrade,
-            commands::releases,
             commands::reveal_release,
             commands::reveal_project,
-            commands::distribution::distributions,
-            commands::distribution::duplicate_distribution,
-            commands::distribution::revise_distribution,
-            commands::distribution::remove_distribution,
-            commands::distribution::export_distribution,
         ])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。

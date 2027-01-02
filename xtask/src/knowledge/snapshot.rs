@@ -151,7 +151,7 @@ impl Record {
 ///
 /// 収集ファイルでは [`Record`] が各項目を表すため、ファイル直下に置かれた relation は
 /// 別に保持する。表そのものや任意の欄列挙は公開せず、既存の `check-meta` が必要とする
-/// keyed read と文字列配列の重複検出だけを提供する。
+/// keyed read、欄の有無、文字列配列の重複検出だけを提供する。
 #[derive(Debug, Clone)]
 pub(crate) struct SourceRecord {
     schema: &'static str,
@@ -177,6 +177,11 @@ impl SourceRecord {
 
     pub(crate) fn strs(&self, key: &str) -> Vec<String> {
         list_of(&self.fields, key)
+    }
+
+    /// 欄が書かれているか。 型の違う値を「書かれていない」と取り違えないために引く。
+    pub(crate) fn has(&self, key: &str) -> bool {
+        self.fields.contains_key(key)
     }
 
     /// 同じ文字列が同じ配列に2度出ている欄。 欄の名前の順（`toml::Table` が `BTreeMap`
@@ -636,24 +641,22 @@ statement = '…'
     #[test]
     fn 入れ子の表を_fields_で読む() {
         const BUDGET: &str = r#"
-schema = 'budget'
-id = 'BUDGET-fix-001'
-title = '見本の予算'
+schema = 'requirement'
+id = 'REQ-X00001'
+statement = '見本の予算'
 limit = 100
-unit = 'MiB'
-scope = 'テスト'
 
 [[allocations]]
-kind = 'step'
+name = '見本'
 value = 40
 mode = 'idle'
 measured = true
 tags = ['a', 'b']
 "#;
-        let (_dir, entries, rep) = fixture(&[("budgets/BUDGET-fix-001.toml", BUDGET)]);
+        let (_dir, entries, rep) = fixture(&[("requirements/REQ-X00001.toml", BUDGET)]);
         assert!(!rep.has_errors(), "{:?}", rep.diagnostics());
         let (snapshot, _) = KnowledgeSnapshot::from_entries(&entries);
-        let id: Id = "BUDGET-fix-001".parse().unwrap();
+        let id: Id = "REQ-X00001".parse().unwrap();
         let rec = snapshot.get(&id).expect("引ける");
         assert_eq!(rec.int("limit"), Some(100));
         let allocations = rec.tables("allocations");

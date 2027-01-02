@@ -37,6 +37,3 @@ affects_requirements = [
   'REQ-AQPB3Q',
   'REQ-MH6FCN',
 ]
-affects_components = [
-  'CMP-045',
-]

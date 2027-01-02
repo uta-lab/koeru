@@ -8,10 +8,12 @@ use std::fmt;
 
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
+use koeru_runtime::RuntimeError;
+use koeru_runtime::jobs::JobFailure;
 
 use crate::distribution::ExportReadiness;
 use crate::scalars::{
-    DateTime, DeviceId, DistributionId, OperationId, ProjectId, Revision, SubbankId,
+    DateTime, DeviceId, DistributionId, JobId, OperationId, ProjectId, Revision, SubbankId,
 };
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,6 +160,25 @@ impl Details {
             message: e.to_string(),
         })
     }
+
+    /// 終わった仕事の失敗を写す。 仕事の持ち主が記録してあるので、見ている数だけ記録しない。
+    ///
+    /// 仕事が異常終了したことは、読みの中では事実の1つで、読みの失敗ではない。 `errors[]` へ
+    /// 出すと、保存済みのテイクの読みごと消える。 次の手は外部エンジンの失敗と同じなので、
+    /// 契約に無い分類はそこへ写す。 code は変えない。
+    pub(crate) fn of_job(failure: &JobFailure) -> Self {
+        let (class, action) = FailureClass::of(failure.class).map_or(
+            (FailureClass::EngineFailed, Class::EngineFailed.action()),
+            |class| (class, failure.action()),
+        );
+        Self {
+            code: failure.code.to_owned(),
+            class,
+            commit: failure.outcome.into(),
+            actions: vec![action.into()],
+            message: failure.message.clone(),
+        }
+    }
 }
 
 /// `Problem` を実装する型。 `$extra` は型ごとの追加の欄。
@@ -212,9 +233,12 @@ problem_types! {
     DistributionConflict { existing: DistributionId }
     ExportBlocked { readiness: ExportReadiness }
     InputLeaseEnded {}
+    EditingSessionEnded {}
     DeviceUnavailable { device: Option<DeviceId> }
     EngineFailed {}
     JobFailed { finished_at: DateTime }
+    AnalysisFailed { job: JobId }
+    AnalysisUnavailable {}
 }
 
 /// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
@@ -244,9 +268,12 @@ pub(crate) enum Problem {
     DistributionConflict(DistributionConflict),
     ExportBlocked(ExportBlocked),
     InputLeaseEnded(InputLeaseEnded),
+    EditingSessionEnded(EditingSessionEnded),
     DeviceUnavailable(DeviceUnavailable),
     EngineFailed(EngineFailed),
     JobFailed(JobFailed),
+    AnalysisFailed(AnalysisFailed),
+    AnalysisUnavailable(AnalysisUnavailable),
 }
 
 /// 断りや入力の誤りの失敗の形。 runtime は値で返すので、code と文はここで付ける。
@@ -301,7 +328,7 @@ impl Details {
 
 /// 同じ操作の識別子で、違う要求が来た。 runtime は値で返すので、失敗の形はここで付ける。
 #[derive(Debug, thiserror::Error)]
-#[error("同じ操作の識別子で、違う要求が来た")]
+#[error("この操作は、別の内容でもう受け付けています。画面を読み込み直してください。")]
 pub(crate) struct ReusedOperation;
 
 impl Failure for ReusedOperation {
@@ -331,6 +358,8 @@ pub(crate) struct Unexpected {
     pub(crate) outcome: Outcome,
     pub(crate) action: Action,
     pub(crate) phase: &'static str,
+    /// 持ち主がもう記録したか。 [`Executor`](crate::Executor) は重ねて記録しない。
+    pub(crate) recorded: bool,
 }
 
 impl Unexpected {
@@ -341,14 +370,24 @@ impl Unexpected {
             outcome,
             action: e.action(),
             phase,
+            recorded: e.recorded(),
         }
     }
 }
 
-// `Failure` の文言は載せない。 予期していなかった失敗の説明は、利用者に見せる文では
-// なく、画面が code で引き当てる。
+// `Failure` の文言は載せない。 枝に分けていない失敗の説明は、利用者に見せる文とは限らない。
+// 本人に次の手があるものだけを、分類で選んで伝える。
 impl fmt::Display for Unexpected {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("想定外の失敗が起きた")
+        if matches!(self.code, "runtime.lease_expired" | "app.no_project") {
+            return RuntimeError::LeaseExpired.fmt(f);
+        }
+        f.write_str(match self.class {
+            Class::Storage => koeru_failure::STORAGE_MESSAGE,
+            Class::TransientIo => koeru_failure::TRANSIENT_IO_MESSAGE,
+            Class::Corrupt => koeru_failure::CORRUPT_MESSAGE,
+            Class::Conflict => "中身が変わっています。画面を読み込み直してください。",
+            _ => koeru_failure::UNEXPECTED_MESSAGE,
+        })
     }
 }

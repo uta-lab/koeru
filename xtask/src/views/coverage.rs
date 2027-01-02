@@ -6,9 +6,7 @@
 //!
 //! - `formalizes` — どの FSL の contract が、要件の一部を形式にしているか。 一部であって
 //!   完全な表現ではない（`partial`）
-//! - `implements` — 製品のどのファイルが要件を引いているか（[`CodeCitations`]、`DEC-GR0QPN`）。
-//!   部品の台帳の採用行は、台帳があるあいだも数えない。 両方を数えると、台帳を消したときに
-//!   軸が痩せたのか、走査がずれたのかを見分けられない
+//! - `implements` — 製品のどのファイルが要件を引いているか（[`CodeCitations`]、`DEC-GR0QPN`）
 //! - `targets` — どの Probe が要件を確かめるためのものか。 実行したことは意味しない
 //!   （Receipt が持つ）
 //!
@@ -48,12 +46,22 @@ pub(crate) struct RequirementCoverage {
     pub(crate) implements: Axis,
     /// 確かめるための Probe。
     pub(crate) targets: Axis,
+    /// 要件が自分で「まだ実装していない」と書いた理由（`DEC-AMNQ23`）。
+    pub(crate) unimplemented: Option<String>,
 }
 
 impl RequirementCoverage {
-    /// 3つの関係のどれも覆っていない。
+    /// 3つの関係のどれも覆っておらず、未実装とも書いていない。
     pub(crate) fn is_uncovered(&self) -> bool {
-        !(self.formalizes.is_covered() || self.implements.is_covered() || self.targets.is_covered())
+        self.unimplemented.is_none()
+            && !(self.formalizes.is_covered()
+                || self.implements.is_covered()
+                || self.targets.is_covered())
+    }
+
+    /// コードが引いている。 未実装と書いた要件は、コメントが引いていても数えない。
+    pub(crate) fn is_implemented(&self) -> bool {
+        self.unimplemented.is_none() && self.implements.is_covered()
     }
 }
 
@@ -64,8 +72,10 @@ pub(crate) struct CoverageSummary {
     pub(crate) formalized: usize,
     pub(crate) implemented: usize,
     pub(crate) targeted: usize,
-    /// 3つとも覆っていない。
+    /// 3つとも覆っていない。 未実装と書いたものは入れない。
     pub(crate) uncovered: usize,
+    /// 未実装と書いたもの。
+    pub(crate) unimplemented: usize,
 }
 
 /// 全要件の被覆。
@@ -91,10 +101,15 @@ impl Coverage {
                 NodeKey::Locator { .. } => None,
             })
             .map(|id| {
-                let title = design.object(id).and_then(|o| o.title().map(str::to_owned));
+                let object = design.object(id);
+                let title = object.and_then(|o| o.title().map(str::to_owned));
+                let unimplemented = object
+                    .and_then(|o| o.as_requirement())
+                    .and_then(|r| r.unimplemented().map(str::to_owned));
                 RequirementCoverage {
                     requirement: id.clone(),
                     title,
+                    unimplemented,
                     formalizes: axis(graph, id, "formalizes"),
                     implements: Axis {
                         relation: "implements",
@@ -138,9 +153,10 @@ impl Coverage {
         CoverageSummary {
             requirements: self.requirements.len(),
             formalized: count(|r| r.formalizes.is_covered()),
-            implemented: count(|r| r.implements.is_covered()),
+            implemented: count(RequirementCoverage::is_implemented),
             targeted: count(|r| r.targets.is_covered()),
             uncovered: count(RequirementCoverage::is_uncovered),
+            unimplemented: count(|r| r.unimplemented.is_some()),
         }
     }
 }

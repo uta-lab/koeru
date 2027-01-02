@@ -56,10 +56,15 @@ impl Mic {
         let thread = std::thread::spawn({
             let (feeding, source) = (Arc::clone(&feeding), source.clone());
             move || {
+                // 実時間とほぼ同じ速さ。 本物のマイクと同じく、入らなかったぶんは取りこぼしとして
+                // 数える。 リングに収まらないほど排出が遅れれば、テイクが無効になって表に出る。
                 let chunk = [0.1_f32; 512];
                 while feeding.load(Ordering::Acquire) {
-                    source.advance(tx.push(&chunk) as u64);
-                    std::thread::sleep(Duration::from_millis(1));
+                    if tx.push_or_drop(&chunk) < chunk.len() {
+                        source.drop_out();
+                    }
+                    source.advance(chunk.len() as u64);
+                    std::thread::sleep(Duration::from_millis(11));
                 }
             }
         });
@@ -102,7 +107,7 @@ fn bench(tag: &str) -> Bench {
             .test_open_input(&DeviceId::new("試験のマイク"))
             .expect("入力を開けること"),
     );
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_secs(30);
     while studio.preroll_ms() < PREROLL_MS {
         assert!(Instant::now() < deadline, "プリロールが溜まらない");
         std::thread::sleep(Duration::from_millis(1));
@@ -386,6 +391,31 @@ fn 書きかけを開けなければ_放棄の印が付く() {
     );
 }
 
+/// 書きかけを作る前に落ちても、作ってから頭を書けずに落ちても、録音は始まっていない。
+#[test]
+fn 始められなかったあと_入力を開き直さなくても次を録れる() {
+    let mut b = bench("start-again");
+    let row = b.row.clone();
+    let audio = b.root().join("audio");
+    std::fs::create_dir_all(&audio).expect("作れること");
+
+    writable(&audio, false);
+    let unopened = b.studio.start_take_for(&row);
+    writable(&audio, true);
+    assert_eq!(unopened.expect_err("開けないこと").code, "wav.io_failed");
+
+    b.studio.test_fill_disk(true);
+    let unwritten = b.studio.start_take_for(&row);
+    b.studio.test_fill_disk(false);
+    assert_eq!(unwritten.expect_err("書けないこと").code, "wav.io_failed");
+
+    let capture = b.start();
+    b.studio
+        .finish_capture(&OperationId::generate(), &capture)
+        .expect("確定できること");
+    assert_eq!(b.trace().takes, [(1, true, true)]);
+}
+
 fn writable(dir: &Path, yes: bool) {
     let mode = if yes { 0o755 } else { 0o555 };
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode))
@@ -519,26 +549,29 @@ fn 台帳の一手が途中で落ちると_テイクも受領証も残らず_孤
 
 #[test]
 fn 確定のあとで解析を置けなくても_テイクは確定している() {
-    let mut b = bench("derive");
-    let capture = b.start();
-    b.refuse_insert("take_analysis");
-    let done = b
-        .studio
-        .finish_capture(&OperationId::generate(), &capture)
-        .expect("確定できること");
-    let Finish::Committed { result, .. } = done else {
-        panic!("確定すること: {done:?}");
-    };
-    let followup = result.followup.expect("落ちた工程を返すこと");
-    assert_eq!(followup.outcome, FailureOutcome::Committed);
-    assert_eq!(
-        b.trace(),
-        Trace {
-            files: vec![b.wav(1)],
-            intents: vec![intent("committed", true)],
-            takes: vec![(1, true, true)],
-        }
-    );
+    for table in ["take_analysis", "take_metrics"] {
+        let mut b = bench(table);
+        let capture = b.start();
+        b.refuse_insert(table);
+        let done = b
+            .studio
+            .finish_capture(&OperationId::generate(), &capture)
+            .expect("確定できること");
+        let Finish::Committed { result, .. } = done else {
+            panic!("確定すること: {done:?}");
+        };
+        let followup = result.followup.expect("落ちた工程を返すこと");
+        assert_eq!(followup.outcome, FailureOutcome::Committed, "{table}");
+        assert_eq!(
+            b.trace(),
+            Trace {
+                files: vec![b.wav(1)],
+                intents: vec![intent("committed", true)],
+                takes: vec![(1, true, true)],
+            },
+            "{table}"
+        );
+    }
 }
 
 #[test]

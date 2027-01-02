@@ -33,11 +33,14 @@ export class GraphqlFailure extends Error implements AppError {
    * `outcome` が `unknown` でも、ここに受領証があれば、確定したかどうかがそこから分かる。
    */
   readonly data: unknown;
+  /** 失敗した欄の位置。 実行に入る前に断られたら空。 */
+  readonly path: readonly (string | number)[];
 
-  constructor({ message, extensions }: ResponseError, data: unknown) {
+  constructor({ message, path = [], extensions }: ResponseError, data: unknown) {
     super(message);
     this.name = "GraphqlFailure";
     this.data = data;
+    this.path = path;
     // 語彙は Rust の `koeru-failure` が1つだけ持ち、どちらの運び口も同じ字で運ぶ。
     const known = extensions as Partial<AppError> | undefined;
     this.code = known?.code ?? "graphql.unclassified";
@@ -74,8 +77,8 @@ const hasLease = (value: unknown): boolean =>
  * 鍵は operation の hash と変数。 project の読みは貸与を変数に取るので、別の project を
  * 開けば別の鍵になる。 文書を直せば hash が変わり、古い形の結果を引き当てることも無い。
  *
- * 貸与を取る読みは `ledgerKey` の下に置く。 台帳を変えるものは、旧コマンドでも
- * Mutation でも `ledgerKey` を無効化するので、どちらの運び口の読みもまとめて取り直る。
+ * 貸与を取る読みは `ledgerKey` の下に置く。 台帳を変えるものは `ledgerKey` を無効化するので、
+ * まとめて取り直る。
  * 貸与を取らなくても台帳から読むもの（声の一覧）は、`onLedger` で同じ鍵の下に置く。
  */
 export const graphqlQuery = <TResult, TVariables extends Record<string, unknown>>(

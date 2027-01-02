@@ -1,11 +1,11 @@
 //! 録音の意図の、GraphQL の入口（[`crate::graphql_recording`]）。 録り方は [`super::recording`] と
 //! 同じものを呼び、版と確定の状態を添えて返す。
 
-use koeru_core::db::{CaptureId, CaptureIntent, LedgerError, OperationId};
+use koeru_core::db::{CaptureId, CaptureIntent, LedgerError, OperationId, Revision};
 use koeru_core::guide::GuideTempo;
 use koeru_failure::Outcome;
 use koeru_runtime::audio::InputLeaseEnded;
-use koeru_runtime::host::{self, Applied, Based, HostFailure};
+use koeru_runtime::host::{self, Applied, Based, HostFailure, UNKNOWN_REVISION};
 use koeru_runtime::recording::{FinishAnswer, StartRequest, unknown_capture};
 use koeru_runtime::subbank::unknown_subbank;
 use koeru_runtime::time::now_rfc3339;
@@ -25,10 +25,14 @@ impl Studio {
         if self.input_id() != Some(request.input) {
             return Err(HostFailure::of(InputLeaseEnded, Outcome::NotCommitted));
         }
+        // ここまでの失敗では録っていない。 台帳やファイルの失敗は、放っておくと「確定したか
+        // 分からない」と名乗る。 画面はそれを見て `activeCapture` を読み、閉じ損ねた予定が
+        // 残っていると、録っていないのに録音中と出す。
+        let not_started = |e: AppError| failure(e.with_outcome(Outcome::NotCommitted));
         match (&request.row, request.subbank) {
             (Some(row), _) => self.start_take_for(row),
             (None, Some(id)) => {
-                let cells = self.subbanks().map_err(failure)?;
+                let cells = self.subbanks().map_err(not_started)?;
                 if !cells.iter().any(|s| s.id == id) {
                     return Err(unknown_subbank());
                 }
@@ -36,7 +40,7 @@ impl Studio {
             }
             (None, None) => self.start_take(),
         }
-        .map_err(failure)?;
+        .map_err(not_started)?;
         // 始まっている。 ここから落ちても、録っていることは `activeCapture` から分かる。
         let committed = |e: AppError| failure(e.with_outcome(Outcome::Committed));
         let capture = self
@@ -77,12 +81,7 @@ impl Studio {
             Finish::Answered(answer) => answer.into(),
             Finish::RecoveryRequired => FinishAnswer::RecoveryRequired,
         };
-        let outcome = match answer {
-            FinishAnswer::Committed { .. } => Outcome::Committed,
-            _ => Outcome::NotCommitted,
-        };
-        let revision = revision.map_err(|e| failure(e.with_outcome(outcome)))?;
-        Ok(answer.at(revision.to_string()))
+        finished_at(answer, revision)
     }
 
     /// 採用を切り替える（SDL の `adoptTake`）。
@@ -131,5 +130,58 @@ impl Studio {
             open.session_id = started;
         }
         Ok(applied)
+    }
+}
+
+/// 録り終えた答えに、そのときの版を添える。
+///
+/// 確定したのに版だけ読めなければ、版が分からないと添えてテイクを返す。 失敗にすると、
+/// 保存できたのに録れなかったと出る。 送り直しても、控えた同じ失敗が返る。
+fn finished_at(
+    answer: FinishAnswer,
+    revision: crate::error::Result<Revision>,
+) -> Result<Applied<FinishAnswer>, HostFailure> {
+    let revision = match revision {
+        Ok(revision) => revision.to_string(),
+        Err(e) if matches!(answer, FinishAnswer::Committed { .. }) => {
+            e.with_outcome(Outcome::Committed)
+                .record("recording.finish_take");
+            UNKNOWN_REVISION.to_owned()
+        }
+        Err(e) => return Err(failure(e.with_outcome(Outcome::NotCommitted))),
+    };
+    Ok(answer.at(revision))
+}
+
+#[cfg(test)]
+mod tests {
+    use koeru_failure::Class;
+
+    use super::*;
+
+    #[test]
+    fn 確定したテイクは_版を読めなくても返し_確定していなければ失敗にする() {
+        let unreadable = || {
+            Err(AppError::new(
+                "ledger.unreadable",
+                Class::Storage,
+                "読めない",
+            ))
+        };
+        let take = FinishAnswer::Committed {
+            take: 7,
+            replayed: false,
+        };
+        let saved = finished_at(take, unreadable()).expect("テイクを返すこと");
+        assert!(matches!(
+            saved.value,
+            FinishAnswer::Committed { take: 7, .. }
+        ));
+        assert!(saved.committed);
+        assert_eq!(saved.revision, UNKNOWN_REVISION);
+
+        let refused = finished_at(FinishAnswer::RecoveryRequired, unreadable());
+        let e = refused.expect_err("失敗にすること");
+        assert_eq!(e.outcome, Outcome::NotCommitted);
     }
 }

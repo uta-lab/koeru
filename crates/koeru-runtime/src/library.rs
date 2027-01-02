@@ -75,7 +75,7 @@ pub enum LibraryError {
     #[error("作りかけの音源が残っている")]
     Unfinished,
 
-    #[error("入出力に失敗した")]
+    #[error(fmt = koeru_failure::fmt_io)]
     Io(#[from] io::Error),
 
     #[error(transparent)]

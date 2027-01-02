@@ -2,7 +2,7 @@
 //
 // 仕様の公開面。 `fsl_testgen_rust::wire` に渡す。
 // 仕様: KoeruAlignReview（align-review.fsl）
-// 出典の digest: sha256:c02cb031c5250c6247eb6abcd1906e1ca162e166ae430d3c985e7b32d9a63f3e
+// 出典の digest: sha256:fb0f25a03c456c2975c981d5be6674c5626fb2120d8fbacbcbcd60cab90d96fc
 
 #[rustfmt::skip]
 pub(crate) const SPEC: ::fsl_testgen_rust::Spec = ::fsl_testgen_rust::Spec {

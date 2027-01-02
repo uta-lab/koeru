@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use koeru_failure::Class;
 use koeru_graphql::{
-    ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
-    Response, Services,
+    ExecuteRequest, ExecutionPanicked, Executor, OpenProjects, Operations, OperationsError,
+    ProjectLifecycle, Refusal, Response, Services,
 };
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::host::Receipts;
@@ -28,6 +28,7 @@ use crate::error::{AppError, Result};
 use crate::graphql_audio::Audio;
 use crate::graphql_export::Exports;
 use crate::graphql_recording::Recording;
+use crate::graphql_review::Reviews;
 use crate::graphql_songs::{Application, Songs};
 use crate::graphql_stream::{self, Subscriptions};
 use crate::graphql_subbank::Subbanks;
@@ -76,6 +77,10 @@ impl<R: Runtime> OpenProjects for OpenProject<R> {
     fn jobs(&self) -> Option<Arc<JobRuntime>> {
         Some(self.0.try_state::<AppState>()?.jobs())
     }
+
+    fn aligner_identity(&self) -> Option<Arc<str>> {
+        Some(self.0.try_state::<AppState>()?.aligner_identity())
+    }
 }
 
 /// 契約の実行を、アプリの状態に載せる。
@@ -95,6 +100,7 @@ pub fn manage<R: Runtime>(
             subbanks: Arc::new(Subbanks(app.clone())),
             recording: Arc::new(Recording(app.clone())),
             exports: Arc::new(Exports::new(app.clone())),
+            reviews: Arc::new(Reviews(app.clone())),
             songs: Arc::new(Songs(app.clone())),
             application: Arc::new(Application),
             receipts: Receipts::default(),
@@ -119,13 +125,7 @@ async fn graphql_execute(
         tauri::async_runtime::block_on(executor.execute(request))
     })
     .await
-    .map_err(|_| {
-        AppError::new(
-            "graphql.execution_panicked",
-            Class::Internal,
-            "操作の途中で内部の誤りが起きた",
-        )
-    })
+    .map_err(|_| AppError::from_failure(ExecutionPanicked))
 }
 
 /// 運び口のコマンドを先に見て、残りを `legacy` へ渡す。

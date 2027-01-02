@@ -3,11 +3,7 @@
  *
  * 型と呼び出し口は `bindings.gen.ts` が正本で、Rust のコマンド定義から
  * 生成している（`DEC-91E294`）。ここはその上に薄く被せる層で、
- * 持っているのは3つだけ。
- *
- * 1. 生成物の `{ status: "ok" | "error" }` を、投げる形へ剥がす
- * 2. 位置引数で取り違えやすいものを、オブジェクト引数に直す
- * 3. Rust の識別子を、画面に出す日本語へ直す
+ * 生成物の `{ status: "ok" | "error" }` を、投げる形へ剥がす。
  *
  * 型を手で書かない。 書くと Rust 側と二重定義になり、片方だけが古くなる。
  */
@@ -16,64 +12,9 @@ import { Channel } from "@tauri-apps/api/core";
 import { commands } from "~/lib/bindings.gen";
 
 export { Channel };
-export type {
-  AppError,
-  CalibrationView,
-  EnvelopeView,
-  ExportedView,
-  FindingView,
-  GainControlView,
-  LeakView,
-  OtoView,
-  OutputKindView,
-  PackageFileView,
-  PackageSettingsView,
-  PackageStateView,
-  PreflightView,
-  ReviewItemView,
-  ReviewSummaryView,
-  RecordingMethod,
-  ReleaseView,
-  TakeView,
-  UnencodableView,
-} from "~/lib/bindings.gen";
+export type { AppError, EnvelopeView } from "~/lib/bindings.gen";
 
-import type {
-  AppError,
-  DuplicateDistributionInput,
-  EnvelopeView,
-  ExportDistributionInput,
-  PackageSettingsView,
-  RemoveDistributionInput,
-  ReviseDistributionInput,
-} from "~/lib/bindings.gen";
-
-/* 配布物と版。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-XA52CJ`）。 */
-export type {
-  Distribution,
-  DistributionAdded,
-  DistributionConflict,
-  DistributionRemoved,
-  DistributionRevised,
-  DuplicateDistributionInput,
-  DuplicateDistributionOutcome,
-  DuplicateDistributionPayload,
-  ExportDistributionInput,
-  ExportDistributionOutcome,
-  ExportDistributionPayload,
-  PackagedSubbank,
-  PackagedSubbankInput,
-  Release,
-  ReleasePublished,
-  ReleaseValidation,
-  RemoveDistributionInput,
-  RemoveDistributionOutcome,
-  RemoveDistributionPayload,
-  ReviseDistributionInput,
-  ReviseDistributionOutcome,
-  ReviseDistributionPayload,
-  UncoveredRange,
-} from "~/lib/bindings.gen";
+import type { AppError, EnvelopeView } from "~/lib/bindings.gen";
 
 /**
  * Rust 側の失敗かどうか。
@@ -97,7 +38,7 @@ export const errorMessage = (e: unknown): string => {
   // Tauri のランタイムは文字列で reject することがある（引数のデシリアライズ失敗、
   // 未登録のコマンド、Rust 側の panic）。落とすと原因が消える。
   if (typeof e === "string" && e !== "") return e;
-  return "予期しない失敗が起きた";
+  return "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。";
 };
 
 /**
@@ -119,26 +60,13 @@ const unwrap = async <T>(
 /**
  * 画面から呼ぶ入口。
  *
- * `commands` をそのまま使わないのは、剥がす層と、下の3つの
- * オブジェクト引数を挟むため。 それ以外は素通しにする。
+ * `commands` をそのまま使わないのは、剥がす層を挟むため。 それ以外は素通しにする。
  */
 export const api = {
   ...commands,
 
-  /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-SN979J`）。 */
-  startTake: (subbank: string | null = null) => unwrap(commands.startTake(subbank)),
-  /** 行を指定して録り直す（`REQ-TZ67WK`）。既存のテイクは消えない。 */
-  startRetake: (rowId: string) => unwrap(commands.startRetake(rowId)),
-  finishTake: () => unwrap(commands.finishTake()),
   stopPreview: () => unwrap(commands.stopPreview()),
-  /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
-  otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),
-  /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。 */
-  playTake: (takeId: number) => unwrap(commands.playTake(takeId)),
   prerollMs: () => unwrap(commands.prerollMs()),
-  calibrate: (seconds: number) => unwrap(commands.calibrate(seconds)),
-  gainDrift: () => unwrap(commands.gainDrift()),
-  restoreSavedGain: () => unwrap(commands.restoreSavedGain()),
   /*
    * 失敗しない2つ。 生成側も結果型で包んでいないので、そのまま素通しにする。
    * `unwrap` に通すと、包まれていないものを剥がそうとして型が合わない。
@@ -147,108 +75,10 @@ export const api = {
   streamEnvelope: (onFrame: Channel<EnvelopeView>) => commands.streamEnvelope(onFrame),
   /** 止める相手を名指しする。 番号を渡さないと、新しい流れを殺しうる。 */
   stopEnvelopeStream: (generation: number) => commands.stopEnvelopeStream(generation),
-  outputKind: () => unwrap(commands.outputKind()),
-  checkGuideLeak: (midi: number) => unwrap(commands.checkGuideLeak(midi)),
-  playPitch: (midi: number) => unwrap(commands.playPitch(midi)),
   pendingWork: () => unwrap(commands.pendingWork()),
-  preflight: () => unwrap(commands.preflight()),
-  /** 確認の進み具合（`REQ-585TAP`）。 */
-  reviewSummary: () => unwrap(commands.reviewSummary()),
-  /** 採用テイクのエントリ全部を、確認待ちが先の順に（`REQ-2MGP75`）。 */
-  reviewQueue: () => unwrap(commands.reviewQueue()),
-  /** 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。 */
-  confirmEntry: (key: string) => unwrap(commands.confirmEntry(key)),
-  /** まとめて確認する（`OBL-2D74VR`）。個別確認をやめたあとだけ通る。 */
-  confirmAllEntries: () => unwrap(commands.confirmAllEntries()),
-  /** 録り直しに回す（`OBL-8XMT2S`）。エントリを未推定へ戻すだけ。 */
-  rerecordEntry: (key: string) => unwrap(commands.rerecordEntry(key)),
-  /** 書き出し前の検証（`REQ-JM8TNV`）。直せるものを直す。 */
-  validateOtos: () => unwrap(commands.validateOtos()),
-  /**
-   * `oto.ini` を書き出す（`REQ-6H4HS6`）。確認が残っている間は通らない。
-   *
-   * 文字コードを選べる。 既定の CP932 は UTAU 本体互換、UTF-8 は
-   * OpenUtau など対応している受け手向け。
-   */
-  exportOtos: (encoding: OtoEncoding) => unwrap(commands.exportOtos(encoding)),
-  /** モデルが変わって古くなった推定（`REQ-75FAYQ`）。 */
-  staleTakes: () => unwrap(commands.staleTakes()),
-  /** 配布に出す値（`PROFILE-M4`）。画像は別の口で取る。 */
-  packageSettings: () => unwrap(commands.packageSettings()),
-  setPackageSettings: (input: PackageSettingsView) => unwrap(commands.setPackageSettings(input)),
-  /** 音源アイコンの元画像（`REQ-350GRR`）。`null` で外す。 */
-  setPackageIcon: (bytes: number[] | null) => unwrap(commands.setPackageIcon(bytes)),
-  setPackagePortrait: (bytes: number[] | null) => unwrap(commands.setPackagePortrait(bytes)),
-  packageIcon: () => unwrap(commands.packageIcon()),
-  packagePortrait: () => unwrap(commands.packagePortrait()),
-  /** いま書き出せるか（`REQ-PE3VX3`）。 */
-  packageState: () => unwrap(commands.packageState()),
-  /** 配り物に入るもの（`REQ-JM685Q` の同梱物）。 */
-  packageContents: () => unwrap(commands.packageContents()),
-  /** 書き出す（`OBL-7ZW7JC`）。ZIP と UAR の2つが出る（`DEC-7VG621`）。 */
-  exportPackage: () => unwrap(commands.exportPackage()),
-  /**
-   * 下位方式へ書き出す（`REQ-Z29XFW`, `REQ-T5MVAR`）。
-   *
-   * 独立した音源ルート・独立した ZIP。 同じ ZIP には入らない。
-   */
-  exportDowngrade: (method: string) => unwrap(commands.exportDowngrade(method)),
-  /** 書き出しの履歴（`REQ-DVG4ZR`）。新しい順。 */
-  releases: () => unwrap(commands.releases()),
   /** 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
-  revealRelease: (seq: number) => unwrap(commands.revealRelease(seq)),
-  /** 名前を付けて残す配布物を、足した順に（`REQ-J4D5M9`）。 少なくとも1つ。 版は `releases` と `draftVersion`。 */
-  distributions: () => unwrap(commands.distributions()),
-  /** 配布物を写して足す（`REQ-J4D5M9`）。 */
-  duplicateDistribution: (input: DuplicateDistributionInput) =>
-    unwrap(commands.duplicateDistribution(input)),
-  /** 名前・入れる枠・担当音域・規約・下書きの番号を直す。 渡したものだけ変わる。 */
-  reviseDistribution: (input: ReviseDistributionInput) =>
-    unwrap(commands.reviseDistribution(input)),
-  /** 配布物を消す。 書き出しの記録と ZIP は残る。 最後の1つは結果の枝で断られる。 */
-  removeDistribution: (input: RemoveDistributionInput) =>
-    unwrap(commands.removeDistribution(input)),
-  /** 配布物と版を選んで書き出す。 書き出し済みの番号なら、同じ番号で記録が1件増える（`REQ-X1F7AX`）。 */
-  exportDistribution: (input: ExportDistributionInput) =>
-    unwrap(commands.exportDistribution(input)),
-  useMixedChannels: () => unwrap(commands.useMixedChannels()),
-
-  /*
-   * ここから下は、位置引数のままだと取り違えても型が通るもの。
-   * `takeId` / `midi` / `lengthMs` はどれも `number` で、並べ替えても気づけない。
-   */
-
-  /** そのテイクを、指定の音高で鳴らす（`REQ-0QA00K`）。 */
-  preview: ({ takeId, midi, lengthMs }: { takeId: number; midi: number; lengthMs: number }) =>
-    unwrap(commands.preview(takeId, midi, lengthMs)),
-
-  /** 個別確認をやめる（`OBL-2D74VR`）。上限を超えていなければ通らない。 */
-  switchReviewMode: (mode: "batch" | "suggest_rerecord") => unwrap(commands.switchReviewMode(mode)),
-
-  /** 5値のどれかを人が直す。その値だけを固定する（`REQ-SPXC84`）。 */
-  editOtoValue: ({ key, slot, value }: { key: string; slot: OtoSlot; value: number }) =>
-    unwrap(commands.editOtoValue(key, slot, value)),
-
-  /** 固定を解いて自動へ戻す（`OBL-1KF4J4`）。 */
-  revertOtoValue: ({ key, slot }: { key: string; slot: OtoSlot }) =>
-    unwrap(commands.revertOtoValue(key, slot)),
+  revealRelease: (release: string) => unwrap(commands.revealRelease(release)),
 
   /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
   revealProject: () => unwrap(commands.revealProject()),
 };
-
-/**
- * 5値のどれか（`REQ-SPXC84`）。
- *
- * 綴りは Rust 側の `Slot` に合わせる。 生成物に出てこないのは、
- * コマンドが文字列で受けているため——ここで型を絞って、
- * 打ち間違いが実行時まで残らないようにする。
- */
-export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "overlap";
-
-/**
- * `oto.ini` の文字コード（`REQ-6H4HS6`）。
- *
- * 綴りは Rust 側の `TextEncoding::as_str` に合わせる。
- */
-export type OtoEncoding = "cp932" | "utf8";

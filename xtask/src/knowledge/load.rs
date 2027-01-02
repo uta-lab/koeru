@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use super::fsl::unreadable_fsl;
 use super::ids::{Id, WORKLOAD_SCHEME, is_slug};
 use super::model::{Entry, Layout, RowArray, shape_of, str_of};
 use crate::diagnostic::Report;
@@ -39,8 +40,21 @@ pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
         .filter(|rel| is_meta_record(rel))
         .collect();
     rels.sort();
-    for dir in view.unreadable_dirs(META_DIR) {
+    // 移す前の仕様は meta の外にある。
+    for dir in [META_DIR, SPEC_DIR]
+        .iter()
+        .flat_map(|dir| view.unreadable_dirs(dir))
+    {
         rep.error_code(UNREADABLE, format!("{dir}。 中の記録を数えていない"));
+    }
+    for (rel, why) in unreadable_fsl(view) {
+        rep.error_code(
+            UNREADABLE,
+            format!(
+                "{}: {why}。 中の要求の ID を数えていない",
+                root.join(rel).display()
+            ),
+        );
     }
     let layout = Layout::of(&rels);
     // 片方しか読まないので、残ったほうの契約が黙って消える。
@@ -185,8 +199,8 @@ fn check_shape(e: &Entry, rep: &mut Report) {
     let Some((key, prefix, required)) = e.shape.collection else {
         return;
     };
-    // 宣言したキー以外に表の配列があるのは、たいてい `[[component]]` を
-    // `[[componnet]]` と書いたような打ち間違い。**一部だけ間違えると配列は空にならず、
+    // 宣言したキー以外に表の配列があるのは、たいてい `[[requirement]]` を
+    // `[[requirment]]` と書いたような打ち間違い。**一部だけ間違えると配列は空にならず、
     // その分だけ黙って減る。**
     for (k, v) in &e.table {
         if k == key {

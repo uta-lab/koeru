@@ -14,29 +14,6 @@ use super::ontology::{Kind, Layer};
 use crate::knowledge::snapshot::{Fields, Record, SourceRecord};
 use crate::knowledge::{Id, KnowledgeSnapshot, is_requirement};
 
-/// target では何になるか。
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Meaning {
-    /// そのまま同じ種類の object になる。
-    Direct,
-    /// 複数の部品に分かれる。 graph の node は主たる部品の種類で持ち、残りは [`Part`] が言う。
-    /// 分けるのは D08。
-    Decomposed(&'static [Part]),
-    /// 意味で分類しないと決められない。 機械で決めない（実装計画 9.2）。
-    Unclassified { candidates: &'static [Kind] },
-}
-
-/// 分解された部品。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Part {
-    /// graph の object / resource になる部品。
-    Object(Kind),
-    /// object に付くデータのまま残る部品。
-    Data(&'static str),
-    /// 計算して出す derived view。 手書きの正本にしない。
-    View(&'static str),
-}
-
 /// 欄の役割。
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Role {
@@ -46,9 +23,6 @@ pub(crate) enum Role {
     Data,
     /// ほかの欄が決める関係の、逆向きの写し。 edge にしない（二重になる）。
     Mirror(&'static str),
-    /// 欄の値から、この名前の relation を [`super::lift`] が組み立てる。 値の行き先で relation を
-    /// 分けるもの（`implements`・`targets`）。 欄そのものは edge の規則を持たない。
-    Lifted(&'static str),
     /// 値の記録から、欄を持つ記録へ向かう、この名前の relation の edge になる（`formalizes`・
     /// `considers`）。 欄は関係の行き先の側に書かれていて、engine が逆向きに読む
     /// （`graph::Direction::Reverse`）。 起点の記録は書き換えない。
@@ -83,9 +57,8 @@ const fn data(name: &'static str) -> Field {
 #[derive(Debug)]
 pub(crate) struct SchemaSpec {
     pub(crate) schema: &'static str,
-    /// graph の node の種類。 分解されるものは主たる部品。
+    /// graph の node の種類。
     pub(crate) kind: Kind,
-    pub(crate) meaning: Meaning,
     /// 表題として読む欄。
     pub(crate) title: Option<&'static str>,
     pub(crate) fields: &'static [Field],
@@ -108,7 +81,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "requirement-set",
         kind: Kind::Requirement,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -128,7 +100,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "decision",
         kind: Kind::Decision,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -146,6 +117,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             // 書き換えるとき、同じ変更の中でここに1件足すと、上書きとして落とさない
             // （[`super::Design::overwritten_decisions`]、`DEC-FDA2XB`）。
             data("meaning_preserving_edits"),
+            data("undecided_in"),
             edge("supersedes", "supersedes"),
             // 置き換えは両側に書かれる。 逆向きの写しは edge にせず、二重にしない。
             Field {
@@ -176,9 +148,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             edge("affects_questions", "affects"),
             edge("affects_evidence", "affects"),
             edge("affects_fsl", "affects"),
-            edge("affects_components", "affects"),
-            edge("affects_targets", "affects"),
-            edge("affects_budgets", "affects"),
         ],
         open: false,
         file_fields: &[],
@@ -186,7 +155,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "question",
         kind: Kind::Question,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -195,6 +163,8 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("why_it_matters"),
             data("how_to_close"),
             data("closed_how"),
+            // 論点が残る仕様のファイル。 未決の印があるかを `check-meta` が見る。
+            data("undecided_in"),
             data("source_text"),
             data("section_lead"),
             // 閉じた判断を指す。 古い名前（closed_by）と新しい名前（resolved_by）が併存している。
@@ -206,9 +176,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             edge("affects_questions", "affects"),
             edge("affects_evidence", "affects"),
             edge("affects_fsl", "affects"),
-            edge("affects_components", "affects"),
-            edge("affects_targets", "affects"),
-            edge("affects_budgets", "affects"),
         ],
         open: false,
         file_fields: &[],
@@ -216,7 +183,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "evidence",
         kind: Kind::Evidence,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -250,148 +216,14 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             edge("affects_questions", "affects"),
             edge("affects_evidence", "affects"),
             edge("affects_fsl", "affects"),
-            edge("affects_components", "affects"),
-            edge("affects_targets", "affects"),
-            edge("affects_budgets", "affects"),
         ],
         open: true,
-        file_fields: &[],
-    },
-    // 上限と配分。 上限は定量の REQ、配分は REQ に付くデータ、合計・余白・モード別の
-    // ピークは Budget View が計算する（5.1.5、実装計画 9.1）。
-    SchemaSpec {
-        schema: "budget",
-        kind: Kind::Requirement,
-        meaning: Meaning::Decomposed(&[
-            Part::Object(Kind::Requirement),
-            Part::Data("allocations"),
-            Part::View("budget"),
-        ]),
-        title: Some("title"),
-        fields: &[
-            data("title"),
-            data("limit"),
-            data("unit"),
-            data("scope"),
-            data("note"),
-            data("allocations"),
-            edge("source_requirements", "source_requirements"),
-            edge("derives_from", "derives_from"),
-        ],
-        open: false,
-        file_fields: &[],
-    },
-    // 目標値。 守る線（REQ）、予測（HYP）、実測（EVID）、目標を置く選択（DEC）が混ざっていて、
-    // 機械では分けられない。 D00 では分類せず、D08 で1件ずつ分類する（`DEC-FDA2XB`）。
-    SchemaSpec {
-        schema: "target-set",
-        kind: Kind::UnclassifiedTarget,
-        meaning: Meaning::Unclassified {
-            candidates: &[
-                Kind::Requirement,
-                Kind::Hypothesis,
-                Kind::Evidence,
-                Kind::Decision,
-            ],
-        },
-        title: Some("item"),
-        fields: &[
-            data("item"),
-            data("goal"),
-            data("note"),
-            edge("decided_by", "decided_by"),
-            edge("derives_from", "derives_from"),
-        ],
-        open: false,
-        file_fields: &["domain"],
-    },
-    // 代表 workload。 workload の定義、代表に選んだ判断、実測の basis、式の結果に分かれる。
-    SchemaSpec {
-        schema: "scale-reference",
-        kind: Kind::Workload,
-        meaning: Meaning::Decomposed(&[
-            Part::Object(Kind::Workload),
-            Part::Object(Kind::Decision),
-            Part::Object(Kind::Evidence),
-            Part::View("calculation"),
-        ]),
-        title: Some("title"),
-        fields: &[
-            data("title"),
-            data("basis"),
-            data("scope"),
-            data("rationale"),
-            data("note"),
-            data("derived"),
-            edge("source_requirements", "source_requirements"),
-            edge("source_targets", "source_targets"),
-        ],
-        open: false,
-        file_fields: &[],
-    },
-    // 部品の台帳。 採否と理由は DEC、license と計測は EVID に分かれる。 部品があるか・版は
-    // いくつかは lock ファイルが正本で、ここからは引き直さない（`DEC-3E0Q1W`）。
-    // `kind` が dependency なのは、台帳を消す D08 まで行を graph の node として読むため。
-    // `CMP-*` を dependency の identity として残さない（実装計画 9.4）。
-    SchemaSpec {
-        schema: "component-ledger",
-        kind: Kind::Dependency,
-        meaning: Meaning::Decomposed(&[Part::Object(Kind::Decision), Part::Object(Kind::Evidence)]),
-        title: Some("name"),
-        fields: &[
-            data("name"),
-            data("purpose"),
-            data("license"),
-            data("status"),
-            data("note"),
-            data("domains"),
-            edge("decided_by", "decided_by"),
-            // 採用の部品だけが `implements`。 ほかは仮の名前（`DEC-FDA2XB`）。 どちらになるかは
-            // `status` で決まるので、`lift` が次の2つの欄に振り分ける。
-            Field {
-                name: "supports_requirements",
-                role: Role::Lifted("implements"),
-            },
-            edge("implements_requirements", "implements"),
-            edge("unadopted_requirements", "supports_requirements"),
-        ],
-        open: false,
-        file_fields: &[],
-    },
-    // 試験の登録。 繰り返し使う検証方法なので PROBE。 1回の実行は Receipt で、meta には持たない。
-    SchemaSpec {
-        schema: "test-portfolio",
-        kind: Kind::Probe,
-        meaning: Meaning::Direct,
-        title: Some("title"),
-        fields: &[
-            data("title"),
-            data("runner"),
-            data("package"),
-            data("target"),
-            data("platforms"),
-            data("backends"),
-            data("min_cases"),
-            data("manual"),
-            // 行き先が要件と FSL の contract のものは `targets`。 残り（判断・調査）は仮の名前
-            // （`DEC-FDA2XB` の5。 契約への `targets` は、その残りを D02 で決めた）。 `lift` が
-            // 次の3つの欄に振り分ける。
-            Field {
-                name: "contracts",
-                role: Role::Lifted("targets"),
-            },
-            edge("targets_requirements", "targets"),
-            edge("targets_formal_contracts", "targets"),
-            edge("other_contracts", "contracts"),
-        ],
-        open: false,
         file_fields: &[],
     },
     // リリース対象。 運用の定義（operational resource）として残す（`DEC-FDA2XB`）。
     SchemaSpec {
         schema: "profile",
         kind: Kind::ReleaseProfile,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -401,7 +233,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             edge("includes_requirements", "includes_requirements"),
             edge("includes_fsl", "includes_contracts"),
             edge("decisions", "includes_decisions"),
-            edge("budgets", "includes_budgets"),
         ],
         open: false,
         file_fields: &[],
@@ -412,7 +243,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: CONTRACT_SCHEMA,
         kind: Kind::FormalContract,
-        meaning: Meaning::Direct,
         title: None,
         fields: &[data("site")],
         open: false,
@@ -425,7 +255,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "design-hypothesis",
         kind: Kind::Hypothesis,
-        meaning: Meaning::Direct,
         title: None,
         fields: &[
             data("question"),
@@ -448,7 +277,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "requirement",
         kind: Kind::Requirement,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("statement"),
@@ -456,6 +284,8 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("title"),
             data("confidence"),
             data("notes"),
+            // まだ実装していない理由（`DEC-AMNQ23`）。
+            data("unimplemented"),
             edge("depends_on", "depends_on"),
             Field {
                 name: "formalized_as",
@@ -486,7 +316,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "probe",
         kind: Kind::Probe,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -522,7 +351,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "evidence-capability",
         kind: Kind::Capability,
-        meaning: Meaning::Direct,
         title: None,
         fields: &[
             data("hypothesis_kind"),
@@ -541,7 +369,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "workload",
         kind: Kind::Workload,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -604,7 +431,7 @@ impl SchemaSpec {
         self.open || STRUCTURAL.contains(&name) || self.field(name).is_some()
     }
 
-    /// 欄を閉じてある表の配列。 legacy の schema の行は書き方が揃っていないので、閉じない。
+    /// 欄を閉じてある表の配列。
     pub(crate) fn rows(&self) -> &'static [RowSpec] {
         match self.schema {
             "requirement" => ALLOCATIONS,
@@ -707,10 +534,6 @@ impl<'a> Object<'a> {
         self.spec.kind.layer()
     }
 
-    pub(crate) fn meaning(&self) -> &'static Meaning {
-        &self.spec.meaning
-    }
-
     /// 表題。 持たない種類は `None`。
     pub(crate) fn title(&self) -> Option<&'a str> {
         let record: &'a Record = self.record;
@@ -726,19 +549,9 @@ impl<'a> Object<'a> {
         }
     }
 
-    /// 分類できていない。 REQ / HYP / EVID / DEC のどれかに決める材料が、機械の側に無い。
-    pub(crate) fn is_unclassified(&self) -> bool {
-        matches!(self.spec.meaning, Meaning::Unclassified { .. })
-    }
-
-    /// 意味で決まる種類。 分類できないもの・semantic object ではないものは `None`。
+    /// 意味で決まる種類。 semantic object ではないものは `None`。
     pub(crate) fn semantic_kind(&self) -> Option<Kind> {
-        match self.spec.meaning {
-            Meaning::Direct | Meaning::Decomposed(_) if self.layer() == Layer::Semantic => {
-                Some(self.spec.kind)
-            }
-            _ => None,
-        }
+        (self.layer() == Layer::Semantic).then_some(self.spec.kind)
     }
 
     /// 要件。 legacy の `requirement-set` と、目標の形の `requirement` の両方を、同じ口で読む。
@@ -754,12 +567,8 @@ impl<'a> Object<'a> {
 
     /// 配分を持つ定量の要件。 配分の無い定量の要件は、予算ではないので `None`。
     pub(crate) fn as_quantity(&self) -> Option<Quantity<'a>> {
-        let is_budget = match self.spec.schema {
-            "budget" => true,
-            "requirement" => self.record.has("allocations"),
-            _ => false,
-        };
-        is_budget.then_some(Quantity(self.record))
+        (self.spec.schema == "requirement" && self.record.has("allocations"))
+            .then_some(Quantity(self.record))
     }
 
     pub(crate) fn as_decision(&self) -> Option<Decision<'a>> {
@@ -775,19 +584,7 @@ impl<'a> Object<'a> {
     }
 
     pub(crate) fn as_workload(&self) -> Option<Workload<'a>> {
-        matches!(self.spec.schema, "scale-reference" | "workload").then_some(Workload(self.record))
-    }
-
-    pub(crate) fn as_component(&self) -> Option<Component<'a>> {
-        (self.spec.schema == "component-ledger").then_some(Component(self.record))
-    }
-
-    pub(crate) fn as_probe(&self) -> Option<Probe<'a>> {
-        (self.spec.schema == "test-portfolio").then_some(Probe(self.record))
-    }
-
-    pub(crate) fn as_target(&self) -> Option<UnclassifiedTarget<'a>> {
-        (self.spec.schema == "target-set").then_some(UnclassifiedTarget(self.record))
+        (self.spec.schema == "workload").then_some(Workload(self.record))
     }
 
     pub(crate) fn as_profile(&self) -> Option<ReleaseProfile<'a>> {
@@ -880,6 +677,13 @@ impl<'a> Requirement<'a> {
         self.0.strs("depends_on")
     }
 
+    /// まだ実装していない理由（`DEC-AMNQ23`）。 欄が無ければ `None`。
+    ///
+    /// 空の理由は `check-meta` が落とすので、ここでは区別しない。
+    pub(crate) fn unimplemented(&self) -> Option<&'a str> {
+        text(self.0, "unimplemented")
+    }
+
     /// 外部部品が要らないという宣言。 legacy の欄そのもの。 目標では要件の網羅を
     /// この真偽で表さない（実装計画 8、D07b）ので、新しく読む側は頼らない。
     pub(crate) fn legacy_needs_component(&self) -> Option<bool> {
@@ -887,7 +691,7 @@ impl<'a> Requirement<'a> {
     }
 }
 
-/// 配分を持つ定量の REQ。 legacy の `BUDGET` と、`allocations` を持つ `requirement`。
+/// 配分を持つ定量の REQ。
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Quantity<'a>(&'a Record);
 
@@ -896,14 +700,9 @@ impl<'a> Quantity<'a> {
         text(self.0, "title")
     }
 
-    /// 上限との比べ方。 legacy の `BUDGET` には無い（上限しか書けない）。
+    /// 上限との比べ方。
     pub(crate) fn operator(&self) -> Option<&'a str> {
         text(self.0, "operator")
-    }
-
-    /// legacy の書き方か。 `operator` を求めないのはこちらだけ。
-    pub(crate) fn is_legacy(&self) -> bool {
-        self.0.schema() == "budget"
     }
 
     pub(crate) fn limit(&self) -> Option<i64> {
@@ -914,13 +713,9 @@ impl<'a> Quantity<'a> {
         text(self.0, "unit")
     }
 
-    /// 上限が成り立つ条件。 legacy では文章で、workload の locator ではない。
+    /// 上限が成り立つ条件の文章。 前提にする規模は `workloads` が指す。
     pub(crate) fn scope(&self) -> Option<&'a str> {
         text(self.0, "scope")
-    }
-
-    pub(crate) fn note(&self) -> Option<&'a str> {
-        text(self.0, "note")
     }
 
     /// 配分。 小計・ピーク・余白は持たない。 Budget View が計算する（D07a）。
@@ -938,14 +733,8 @@ impl<'a> Quantity<'a> {
 pub(crate) struct Allocation<'a>(Fields<'a>);
 
 impl<'a> Allocation<'a> {
-    /// 行の名前。 古い行は `name`、新しい行は `item` で書いている。
-    pub(crate) fn label(&self) -> Option<&str> {
-        self.0.str("name").or_else(|| self.0.str("item"))
-    }
-
-    /// `step` / `subtotal`。
-    pub(crate) fn kind(&self) -> Option<&str> {
-        self.0.str("kind")
+    pub(crate) fn name(&self) -> Option<&str> {
+        self.0.str("name")
     }
 
     pub(crate) fn value(&self) -> Option<i64> {
@@ -969,18 +758,6 @@ impl<'a> Allocation<'a> {
     /// 実行モード。 無い行はどのモードにも乗る共通分。
     pub(crate) fn mode(&self) -> Option<&str> {
         self.0.str("mode")
-    }
-
-    pub(crate) fn stated(&self) -> Option<&str> {
-        self.0.str("stated")
-    }
-
-    pub(crate) fn source(&self) -> Option<&str> {
-        self.0.str("source")
-    }
-
-    pub(crate) fn confidence(&self) -> Option<&str> {
-        self.0.str("confidence")
     }
 
     pub(crate) fn note(&self) -> Option<&str> {
@@ -1204,7 +981,7 @@ impl<'a> Evidence<'a> {
     }
 }
 
-/// 規模。 `workload` と、legacy の `SCALE`。
+/// 規模。
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Workload<'a>(&'a Record);
 
@@ -1213,23 +990,8 @@ impl<'a> Workload<'a> {
         text(self.0, "title")
     }
 
-    /// 導出を文章の式（[`Calculation::formula`]）で持つ、legacy の書き方か。
-    pub(crate) fn is_legacy(&self) -> bool {
-        self.0.schema() == "scale-reference"
-    }
-
-    /// workload の定義。 legacy だけが持つ。
-    pub(crate) fn basis(&self) -> Option<&'a str> {
-        text(self.0, "basis")
-    }
-
     pub(crate) fn scope(&self) -> Option<&'a str> {
         text(self.0, "scope")
-    }
-
-    /// 代表に選んだ根拠。 目標では DEC に分かれる部分。
-    pub(crate) fn selection_rationale(&self) -> Option<&'a str> {
-        text(self.0, "rationale")
     }
 
     pub(crate) fn note(&self) -> Option<&'a str> {
@@ -1267,11 +1029,6 @@ impl<'a> Calculation<'a> {
 
     pub(crate) fn unit(&self) -> Option<&str> {
         self.0.str("unit")
-    }
-
-    /// 文章の式。 legacy だけが持つ。
-    pub(crate) fn formula(&self) -> Option<&str> {
-        self.0.str("formula")
     }
 
     /// 入力をどう合わせるか。 `product` か `sum`。
@@ -1332,176 +1089,6 @@ impl CalculationInput<'_> {
             self.name().is_some()
                 && self.unit().is_some()
                 && (!self.0.has("value") || self.value().is_some())
-        }
-    }
-}
-
-/// 部品の台帳の1行。
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Component<'a>(&'a Record);
-
-impl<'a> Component<'a> {
-    pub(crate) fn name(&self) -> Option<&'a str> {
-        text(self.0, "name")
-    }
-
-    pub(crate) fn purpose(&self) -> Option<&'a str> {
-        text(self.0, "purpose")
-    }
-
-    /// license の記述。 目標では EVID に戻る部分。
-    pub(crate) fn license(&self) -> Option<&'a str> {
-        text(self.0, "license")
-    }
-
-    /// 採否の語。 値は legacy の語彙のまま。 [`Adoption::parse`] が読む。
-    pub(crate) fn status(&self) -> Option<&'a str> {
-        text(self.0, "status")
-    }
-
-    pub(crate) fn adoption(&self) -> Option<Adoption> {
-        Adoption::parse(self.status()?)
-    }
-
-    pub(crate) fn note(&self) -> Option<&'a str> {
-        text(self.0, "note")
-    }
-
-    pub(crate) fn domains(&self) -> Vec<String> {
-        self.0.strs("domains")
-    }
-
-    /// 採否を決めた判断。
-    pub(crate) fn decided_by(&self) -> Option<&'a str> {
-        text(self.0, "decided_by")
-    }
-
-    /// この部品が実現する要件。 graph の `implements`。
-    pub(crate) fn supports_requirements(&self) -> Vec<String> {
-        self.0.strs("supports_requirements")
-    }
-}
-
-/// 台帳の採否の語。 語彙は legacy のまま1対1で持つ。 まとめ直さない
-/// （「不適」と「不採用」を同じ扱いにするかは、まだ誰も決めていない）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Adoption {
-    /// 採用
-    Adopted,
-    /// 不適
-    Unsuitable,
-    /// 不採用
-    Rejected,
-    /// 候補外
-    OutOfScope,
-    /// 採用候補
-    Candidate,
-    /// 条件付き
-    Conditional,
-    /// 要調査
-    NeedsResearch,
-    /// 要選定
-    NeedsSelection,
-    /// 参照 / 参照のみ
-    Reference,
-}
-
-impl Adoption {
-    /// 知らない語は `None`。 黙って候補として扱わない。
-    pub(crate) fn parse(raw: &str) -> Option<Self> {
-        Some(match raw {
-            "採用" => Self::Adopted,
-            "不適" => Self::Unsuitable,
-            "不採用" => Self::Rejected,
-            "候補外" => Self::OutOfScope,
-            "採用候補" => Self::Candidate,
-            "条件付き" => Self::Conditional,
-            "要調査" => Self::NeedsResearch,
-            "要選定" => Self::NeedsSelection,
-            "参照" | "参照のみ" => Self::Reference,
-            _ => return None,
-        })
-    }
-}
-
-/// 試験の登録。 PROBE。
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Probe<'a>(&'a Record);
-
-impl<'a> Probe<'a> {
-    pub(crate) fn title(&self) -> Option<&'a str> {
-        text(self.0, "title")
-    }
-
-    pub(crate) fn runner(&self) -> Option<&'a str> {
-        text(self.0, "runner")
-    }
-
-    pub(crate) fn package(&self) -> Option<&'a str> {
-        text(self.0, "package")
-    }
-
-    pub(crate) fn target(&self) -> Option<&'a str> {
-        text(self.0, "target")
-    }
-
-    pub(crate) fn platforms(&self) -> Vec<String> {
-        self.0.strs("platforms")
-    }
-
-    pub(crate) fn backends(&self) -> Vec<String> {
-        self.0.strs("backends")
-    }
-
-    /// 実行した件数の下限。
-    pub(crate) fn min_cases(&self) -> Option<i64> {
-        self.0.int("min_cases")
-    }
-
-    /// 手動の試験の数。
-    pub(crate) fn manual(&self) -> Option<i64> {
-        self.0.int("manual")
-    }
-
-    /// 支える契約。 REQ・FSL の contract・判断が混ざる。 graph の `contracts`。
-    pub(crate) fn contracts(&self) -> Vec<String> {
-        self.0.strs("contracts")
-    }
-}
-
-/// 分類できていない目標値。
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct UnclassifiedTarget<'a>(&'a Record);
-
-impl<'a> UnclassifiedTarget<'a> {
-    pub(crate) fn item(&self) -> Option<&'a str> {
-        text(self.0, "item")
-    }
-
-    pub(crate) fn goal(&self) -> Option<&'a str> {
-        text(self.0, "goal")
-    }
-
-    pub(crate) fn note(&self) -> Option<&'a str> {
-        text(self.0, "note")
-    }
-
-    pub(crate) fn decided_by(&self) -> Option<&'a str> {
-        text(self.0, "decided_by")
-    }
-
-    pub(crate) fn derives_from(&self) -> Vec<String> {
-        self.0.strs("derives_from")
-    }
-
-    /// 行き先の候補。 どれにするかは、人が意味で決める。
-    pub(crate) fn candidates(&self) -> &'static [Kind] {
-        match SCHEMAS.iter().find(|s| s.schema == "target-set") {
-            Some(SchemaSpec {
-                meaning: Meaning::Unclassified { candidates },
-                ..
-            }) => candidates,
-            _ => &[],
         }
     }
 }

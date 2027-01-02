@@ -496,7 +496,10 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         "背後の仕事が終わること"
     );
     let text = log.text();
-    for want in codes.iter().map(String::as_str).chain([
+    // 購読が返す貸与切れは記録しない。 無い貸与で始めたときも同じ口で返る。
+    let recorded = codes.iter().map(String::as_str);
+    let recorded = recorded.filter(|code| *code != "runtime.lease_expired");
+    for want in recorded.chain([
         "import_songs",
         "export_package",
         "edit_oto_value",
@@ -509,6 +512,14 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
             "{want} が記録に無い。 受け方が壊れていないか"
         );
     }
+    // 失敗の記録は code と段しか持たない。 どの操作で起きたかは span が同じ行に載せる。
+    assert!(
+        text.lines().any(|line| {
+            line.contains("graphql{operation=\"Open\" kind=\"mutation\"}")
+                && line.contains("project.manifest_syntax")
+        }),
+        "失敗の記録から、どの操作で起きたかが分からない"
+    );
     let found: Vec<_> = text
         .lines()
         .filter(|line| !leaks(line).is_empty())
