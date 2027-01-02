@@ -62,7 +62,7 @@ const closeOf = (text: string, open: number): number => {
 const files = [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: SRC })]
   .filter((f) => !f.endsWith(".story.tsx"))
   // 境界そのものと、story 用の差し替えは対象外。
-  .filter((f) => f !== "lib/ipc.ts" && f !== "lib/ipc.mock.ts")
+  .filter((f) => !/^lib\/(ipc|host)(\.mock)?\.ts$/.test(f))
   .sort();
 
 const found: string[] = [];
@@ -72,12 +72,12 @@ for (const rel of files) {
   const path = `src/${rel}`;
   const source = await Bun.file(`${SRC}/${rel}`).text();
   const names = carried(source);
-  if (names.length === 0 && !/\bapi\s*\./.test(source)) continue;
+  if (names.length === 0 && !/\b(api|host)\s*\./.test(source)) continue;
   scanned += 1;
   if (EXEMPT.has(path)) continue;
 
-  // `api.foo(` と、改行で折り返した `api\n  .foo(` の両方。
-  const calls = ["api\\s*\\.\\s*[a-zA-Z]\\w*", ...names].join("|");
+  // `api.foo(` と、改行で折り返した `api\n  .foo(` の両方。 `host`（`~/lib/host`）も同じに見る。
+  const calls = ["(?:api|host)\\s*\\.\\s*[a-zA-Z]\\w*", ...names].join("|");
   for (const m of source.matchAll(new RegExp(`(?<![\\w.])(${calls})\\s*\\(`, "g"))) {
     const open = m.index + m[0].length - 1;
     const close = closeOf(source, open);

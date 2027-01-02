@@ -63,9 +63,4 @@ export const api = {
   ...commands,
 
   stopPreview: () => unwrap(commands.stopPreview()),
-  /** 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
-  revealRelease: (release: string) => unwrap(commands.revealRelease(release)),
-
-  /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
-  revealProject: () => unwrap(commands.revealProject()),
 };
