@@ -535,13 +535,7 @@ impl ReviewQueue {
     /// # Errors
     ///
     /// エントリが無い、書き出し済み、まだ推定していない。
-    pub fn human_move(
-        &mut self,
-        id: &str,
-        slot: Slot,
-        at_ms: f64,
-        file_len_ms: f64,
-    ) -> Result<()> {
+    pub fn human_move(&mut self, id: &str, slot: Slot, at_ms: f64, file_len_ms: f64) -> Result<()> {
         let e = self.editable(id)?;
         if e.state == EntryState::NotEstimated {
             return Err(ReviewError::WrongState);

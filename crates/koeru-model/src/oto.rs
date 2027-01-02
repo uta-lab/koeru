@@ -90,10 +90,17 @@ impl Oto {
     #[must_use]
     pub fn positions(&self, file_frames: u64, rate_hz: u32) -> [i64; 5] {
         let file_len_ms = file_frames as f64 * 1000.0 / f64::from(rate_hz);
+        // [`Self::cutoff_position_ms`] は左ブランクより前を左ブランクに丸める。 丸めると、
+        // 追い越したときに右ブランクまで動いて見え、動かした先とも違う位置が返る。
+        let cutoff_at_ms = if self.cutoff_ms <= 0.0 {
+            self.offset_ms - self.cutoff_ms
+        } else {
+            file_len_ms - self.cutoff_ms
+        };
         [
             self.offset_ms,
             self.offset_ms + self.consonant_ms,
-            self.cutoff_position_ms(file_len_ms),
+            cutoff_at_ms,
             self.offset_ms + self.preutterance_ms,
             self.offset_ms + self.overlap_ms,
         ]
@@ -344,6 +351,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// 左ブランクが右ブランクを追い越しても、右ブランクは置いた場所のまま。 戻せば元の区間になる。
+    #[test]
+    fn 追い越しても右ブランクの位置は変わらない() {
+        let o = Oto {
+            offset_ms: 100.0,
+            consonant_ms: 20.0,
+            cutoff_ms: -30.0,
+            preutterance_ms: 10.0,
+            overlap_ms: 5.0,
+        };
+        let before = o.positions(44_100, 44_100);
+        let over = o.moved(Slot::Offset, 200.0, 1000.0);
+        let mut want = before;
+        want[0] = 8_820;
+        assert_eq!(over.positions(44_100, 44_100), want);
+        assert!(over.violations(1000.0).contains(&Violation::EmptyRegion));
+        let back = over.moved(Slot::Offset, 100.0, 1000.0);
+        assert_eq!(back.positions(44_100, 44_100), before);
+        assert!((back.usable_ms(1000.0) - 30.0).abs() < 1e-9);
     }
 
     /// 左ブランクでなければ、変わる数は動かした値のものだけ。 ほかは1ビットも変えない。
