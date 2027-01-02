@@ -2,16 +2,21 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 
 import { TakeSwitch, type TakeChoice } from ".";
+import type { TakeId } from "~/lib/graphql/scalars";
+
+const FIRST = "11" as TakeId;
+const SECOND = "12" as TakeId;
+const DROPPED = "13" as TakeId;
 
 const takes: TakeChoice[] = [
-  { id: 11, generation: 1, label: null, invalid: false },
-  { id: 12, generation: 2, label: "ちょい明め", invalid: false },
+  { id: FIRST, generation: 1, label: null, invalid: false },
+  { id: SECOND, generation: 2, label: "ちょい明め", invalid: false },
 ];
 
 const meta = {
   title: "部品/TakeSwitch",
   component: TakeSwitch,
-  args: { takes, adopted: 12, onAdopt: fn(), onRename: fn(), onNew: fn() },
+  args: { takes, adopted: SECOND, onAdopt: fn(), onRename: fn(), onNew: fn() },
 } satisfies Meta<typeof TakeSwitch>;
 
 export default meta;
@@ -35,7 +40,7 @@ export const 切り替える: Story = {
   play: async ({ canvasElement, args }) => {
     const c = within(canvasElement);
     await userEvent.click(await c.findByRole("radio", { name: "テイク 1" }));
-    await expect(args.onAdopt).toHaveBeenLastCalledWith(11);
+    await expect(args.onAdopt).toHaveBeenLastCalledWith(FIRST);
   },
 };
 
@@ -48,7 +53,7 @@ export const 名前を変える: Story = {
     await expect(field).toHaveValue("ちょい明め");
     await userEvent.clear(field);
     await userEvent.type(field, "  明るめ  {Enter}");
-    await expect(args.onRename).toHaveBeenLastCalledWith(12, "明るめ");
+    await expect(args.onRename).toHaveBeenLastCalledWith(SECOND, "明るめ");
     // 決めたら欄を畳む。
     await expect(c.queryByRole("textbox")).toBeNull();
   },
@@ -61,7 +66,7 @@ export const 名前を消す: Story = {
     await userEvent.click(await c.findByRole("button", { name: "ちょい明め の名前を変える" }));
     await userEvent.clear(c.getByRole("textbox"));
     await userEvent.click(c.getByRole("button", { name: "決める" }));
-    await expect(args.onRename).toHaveBeenLastCalledWith(12, null);
+    await expect(args.onRename).toHaveBeenLastCalledWith(SECOND, null);
   },
 };
 
@@ -80,7 +85,7 @@ export const 押せない: Story = {
 /** 取りこぼしで無効にしたテイクは選べない（`REQ-H70YXC`）。 */
 export const 無効のテイク: Story = {
   args: {
-    takes: [...takes, { id: 13, generation: 3, label: null, invalid: true }],
+    takes: [...takes, { id: DROPPED, generation: 3, label: null, invalid: true }],
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
@@ -93,7 +98,7 @@ export const 無効のテイク: Story = {
  * `radio` だけ。 選ぶテイクを替えると付いていく。
  */
 export const 名前の印: Story = {
-  args: { adopted: 11 },
+  args: { adopted: FIRST },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     const group = await c.findByRole("radiogroup", { name: "テイク" });

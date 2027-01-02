@@ -24,6 +24,7 @@ use koeru_audio::DeviceId;
 use koeru_core::alias::Method as AliasMethod;
 use koeru_core::db::Ledger;
 use koeru_core::db::subbank::SubbankRefusal;
+use koeru_core::order::Mode;
 use koeru_model::id::SubbankId;
 
 fn studio(tag: &str) -> (Studio, PathBuf) {
@@ -440,4 +441,87 @@ fn 入力の誤りはどの欄かを添えて断る() {
     );
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 枠や曲の操作でも、バンクの曲に要る音は揃う。 揃ったら被覆効率へ移ったことを台帳に残し、
+/// そのあと曲を足しても曲バンク優先へ戻さない（`REQ-H7KYYF`）。
+#[test]
+fn 枠や曲の操作で曲が揃ったら_そのあと曲を足しても録る順は戻らない() {
+    /// 録っていない先頭の枠、録った枠、その枠の声色と音階の上げ幅、曲、で操作する。
+    type Act = fn(&mut Studio, SubbankId, SubbankId, &str);
+    let cases: [(&str, Option<&str>, i32, Act); 5] = [
+        ("並べ替える", Some("強"), 0, |s, plain, done, _| {
+            s.reorder_subbanks(&[done, plain])
+                .expect("台帳を書ける")
+                .expect("並べ替えられる");
+        }),
+        ("枠を消す", Some("強"), 0, |s, plain, _, _| {
+            s.remove_subbank(plain, 0)
+                .expect("台帳を書ける")
+                .expect("消せる");
+        }),
+        ("声色を外す", Some("強"), 1, |s, _, done, song| {
+            s.set_song_transpose(song, 1).expect("書ける");
+            let clear = ReviseSubbank {
+                clear_voice_color: true,
+                ..ReviseSubbank::default()
+            };
+            s.revise_subbank(done, &clear)
+                .expect("台帳を書ける")
+                .expect("付け替えられる");
+        }),
+        ("移調する", None, 7, |s, _, _, song| {
+            s.set_song_transpose(song, 7).expect("書ける");
+        }),
+        ("曲を外す", None, 7, |s, _, _, song| {
+            s.set_song_in_bank(song, false).expect("書ける");
+        }),
+    ];
+
+    let (mut s, root) = studio("order-settles");
+    for (name, color, above, act) in cases {
+        let id = s.create_project("単独音").expect("作れる");
+        s.open_project(id).expect("開ける");
+        let plain = s.subbanks().expect("読める")[0].clone();
+        let done = add(&mut s, color, "single", plain.tone + above).id;
+        // 枠の1行目は「あ い う え お」。
+        let row = first_row_of(&s, done);
+        s.seed_material_for_test(&row).expect("素材を置ける");
+        let song = import_note(&mut s, "い", plain.tone);
+        for (other, _, _) in s.all_songs().expect("読める") {
+            if other != song {
+                s.set_song_in_bank(&other, false).expect("外せる");
+            }
+        }
+        assert_eq!(mode_read(&s), Mode::SongBankFirst, "{name}: 前提");
+
+        act(&mut s, plain.id, done, &song);
+        assert_eq!(mode_read(&s), Mode::CoverageEfficiency, "{name}");
+        import_note(&mut s, "ん", plain.tone);
+        assert_eq!(
+            mode_read(&s),
+            Mode::CoverageEfficiency,
+            "{name}: 曲を足した"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 1音の曲を取り込み、その識別子を返す。
+fn import_note(s: &mut Studio, lyric: &str, midi: i32) -> String {
+    let ust = format!(
+        "[#VERSION]\nUST Version1.2\n[#SETTING]\nTempo=150.00\n[#0000]\nLength=480\n\
+         Lyric={lyric}\nNoteNum={midi}\n[#TRACKEND]\n"
+    );
+    s.import_songs(ust.as_bytes(), "試験.ust", &["試験".to_owned()])
+        .expect("取り込める")
+        .remove(0)
+        .0
+}
+
+/// 画面が読む録る順。 `Studio::recording_order` は読みながら台帳へ書くので使わない。
+fn mode_read(s: &Studio) -> Mode {
+    let runtime = s.runtime().expect("開いている");
+    let session = runtime.read(runtime.lease()).expect("読める");
+    session.recording_order().expect("並べられる").mode
 }

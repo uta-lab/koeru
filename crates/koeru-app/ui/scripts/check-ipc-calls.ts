@@ -1,7 +1,7 @@
 /*
- * `api` の呼び出しを、問い合わせと指示の口に閉じ込める（`DEC-FKB574`）。
+ * 旧コマンドと GraphQL の呼び出しを、問い合わせと指示の口に閉じ込める（`DEC-FKB574`）。
  *
- * 見るのは1つだけ。 `api.…()` に `.then` / `.catch` / `.finally` を
+ * 見るのは1つだけ。 `api.…()`、`execute()`、`execute` を包んだ `~/lib` の関数に `.then` / `.catch` / `.finally` を
  * 繋いでいないか。繋いでいたら、その場で「走っている最中か」「結果」
  * 「失敗した」を state で持ち直しているということで、どれか1つを
  * 消し忘れる形になる——成功したのに前の赤字が残る、という不具合が実際に出た。
@@ -19,18 +19,37 @@ const SRC = Bun.fileURLToPath(new URL("../src", import.meta.url));
 /** 繋いでよいもの。理由を書いて足す。 */
 const EXEMPT = new Map([
   [
-    "src/lib/use-envelope-stream.ts",
-    "Channel の開閉（`DEC-3A2BDH`）。問い合わせではないので、取り直しも重複排除も意味を持たない",
+    "src/components/take-waveform/index.tsx",
+    "波形の窓。幅を canvas の実測から決めるので、問い合わせの鍵を描画前に作れない",
   ],
   [
-    "src/components/take-waveform/index.tsx",
-    "描画要求の幅を canvas の実測から決めるので、鍵を描画前に作れない。順序は世代番号で捨てる",
+    "src/lib/use-envelope-stream.ts",
+    "Channel の開閉（`DEC-3A2BDH`）。問い合わせではないので、取り直しも重複排除も意味を持たない",
   ],
   [
     "src/components/pending-work/index.tsx",
     "待ち数の予約（`DEC-3A2BDH`）。返ってきてから次を予約する形を、間隔ではなく完了で回す",
   ],
 ]);
+
+/** GraphQL を実行する口。 ここから取り込んだ関数の結果も、`api` と同じに扱う。 */
+const CLIENT = "~/lib/graphql/client";
+
+/** `~/lib` のうち、GraphQL を実行する口を取り込んでいるもの。 */
+const carriers = new Set([CLIENT]);
+for (const rel of new Bun.Glob("lib/*.ts").scanSync({ cwd: SRC })) {
+  if (rel.endsWith(".mock.ts")) continue;
+  const source = await Bun.file(`${SRC}/${rel}`).text();
+  if (source.includes(`from "${CLIENT}"`)) carriers.add(`~/${rel.slice(0, -".ts".length)}`);
+}
+
+/** そのファイルが取り込んだ、GraphQL を実行しうる関数の名前。 */
+const carried = (source: string): string[] =>
+  [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"([^"]+)"/g)]
+    .filter(([, , from]) => carriers.has(from ?? ""))
+    .flatMap(([, names]) => (names ?? "").split(","))
+    .map((name) => name.trim())
+    .filter((name) => /^[a-z]\w*$/.test(name));
 
 /** `api.name(` の引数を閉じる位置を返す。 */
 const closeOf = (text: string, open: number): number => {
@@ -58,26 +77,28 @@ let scanned = 0;
 for (const rel of files) {
   const path = `src/${rel}`;
   const source = await Bun.file(`${SRC}/${rel}`).text();
-  if (!source.includes("api.") && !/\bapi\s*\n/.test(source)) continue;
+  const names = carried(source);
+  if (names.length === 0 && !/\bapi\s*\./.test(source)) continue;
   scanned += 1;
   if (EXEMPT.has(path)) continue;
 
   // `api.foo(` と、改行で折り返した `api\n  .foo(` の両方。
-  for (const m of source.matchAll(/\bapi\s*(?:\n\s*)?\.\s*([a-zA-Z][\w]*)\s*\(/g)) {
+  const calls = ["api\\s*\\.\\s*[a-zA-Z]\\w*", ...names].join("|");
+  for (const m of source.matchAll(new RegExp(`(?<![\\w.])(${calls})\\s*\\(`, "g"))) {
     const open = m.index + m[0].length - 1;
     const close = closeOf(source, open);
     if (close < 0) continue;
     const after = source.slice(close + 1).match(/^\s*\.\s*(then|catch|finally)\b/);
     if (after === null) continue;
     const line = source.slice(0, m.index).split("\n").length;
-    found.push(`${path}:${line}  api.${m[1]} … .${after[1]}`);
+    found.push(`${path}:${line}  ${m[1]?.replaceAll(/\s/g, "")} … .${after[1]}`);
   }
 }
 
-console.log(`── ipc ── \`api\` を呼ぶファイル ${scanned} 件 / 免除 ${EXEMPT.size} 件`);
+console.log(`── ipc ── \`api\` か GraphQL を呼ぶファイル ${scanned} 件 / 免除 ${EXEMPT.size} 件`);
 
 if (found.length > 0) {
-  console.error(`\n\`api\` に約束を繋いでいる箇所が ${found.length} 件。`);
+  console.error(`\n呼び出しに約束を繋いでいる箇所が ${found.length} 件。`);
   for (const f of found) console.error(`  NG  ${f}`);
   console.error(
     "\n押して走るものは `useMutation`、読みは `~/lib/queries` へ。" +
@@ -85,4 +106,4 @@ if (found.length > 0) {
   );
   process.exit(1);
 }
-console.log("\n`api` はすべて問い合わせと指示の口を通っている。");
+console.log("\n呼び出しはすべて問い合わせと指示の口を通っている。");

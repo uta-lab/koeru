@@ -1,18 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 
-import { RecordToolbar } from ".";
-import type { GuideTempo } from "~/lib/ipc";
+import { RecordToolbar, RecordToolbarTempoFragment } from ".";
+import { makeFragmentData } from "~/gql";
 
-const tempo: GuideTempo = {
-  bpm: 120,
-  beatMs: 500,
-  defaultBpm: 120,
-  minBpm: 60,
-  maxBpm: 180,
-  stepBpm: 5,
-  leadInMs: 1250,
-};
+const tempoAt = (bpm: number) =>
+  makeFragmentData(
+    { __typename: "GuideTempo", bpm, minBpm: 60, maxBpm: 180, stepBpm: 5 },
+    RecordToolbarTempoFragment,
+  );
 
 const meta = {
   title: "部品/RecordToolbar",
@@ -27,9 +23,9 @@ const meta = {
   ],
   args: {
     coverage: { done: 71, total: 100 },
-    mode: "SongBankFirst",
+    mode: "SONG_BANK_FIRST",
     onModeChange: fn(),
-    tempo,
+    tempo: tempoAt(120),
     onTempoChange: fn(),
     devices: [
       { id: "mic-1", name: "内蔵マイク" },
@@ -70,7 +66,7 @@ export const テンポ: Story = {
 
 /** 範囲の端では、その向きへは押せない（`DEC-0XVAY6`）。 */
 export const テンポの端: Story = {
-  args: { tempo: { ...tempo, bpm: 180, beatMs: 60_000 / 180 } },
+  args: { tempo: tempoAt(180) },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(c.getByRole("button", { name: "BPM を上げる" })).toBeDisabled();

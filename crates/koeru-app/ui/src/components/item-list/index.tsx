@@ -1,7 +1,21 @@
 import { useState } from "react";
 
 import { Chip } from "~/components/chip";
-import type { RowTakesView } from "~/lib/ipc";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+import type { ItemList_RecordingRowFragment } from "~/gql/graphql";
+import type { RowId } from "~/lib/graphql/scalars";
+
+// 回数だけを別名で数える。 画面の文書は同じ `takes` を別の窓で読むので、名前が同じだと1つにできない。
+export const ItemListFragment = graphql(`
+  fragment ItemList_RecordingRow on RecordingRow {
+    id
+    prompt
+    unitCount
+    taken: takes(window: { offset: 0, limit: 1 }) {
+      total
+    }
+  }
+`);
 
 /** 絞り込みの軸（`DEC-M2SG2E`）。確認待ちは面ではなく、ここに畳む。 */
 const FILTERS = [
@@ -14,9 +28,9 @@ const FILTERS = [
 type Filter = (typeof FILTERS)[number]["id"];
 
 type ItemListProps = {
-  rows: readonly RowTakesView[];
+  rows: readonly FragmentType<typeof ItemListFragment>[];
   /** 次に読む行。ここだけ印を付ける。 */
-  nextRowId: string | null;
+  nextRowId: RowId | null;
   /**
    * 確認待ちの行（`REQ-585TAP`）。
    *
@@ -25,13 +39,17 @@ type ItemListProps = {
    */
   pendingRowIds: readonly string[];
   /** 行を開く。テイクの面へ入る。 */
-  onOpen: (rowId: string) => void;
+  onOpen: (rowId: RowId) => void;
 };
 
-const matches = (row: RowTakesView, filter: Filter, pending: ReadonlySet<string>) => {
-  if (filter === "unrecorded") return row.takes.length === 0;
-  if (filter === "recorded") return row.takes.length > 0;
-  if (filter === "pending") return pending.has(row.row_id);
+const matches = (
+  row: ItemList_RecordingRowFragment,
+  filter: Filter,
+  pending: ReadonlySet<string>,
+) => {
+  if (filter === "unrecorded") return row.taken.total === 0;
+  if (filter === "recorded") return row.taken.total > 0;
+  if (filter === "pending") return pending.has(row.id);
   return true;
 };
 
@@ -48,11 +66,12 @@ const matches = (row: RowTakesView, filter: Filter, pending: ReadonlySet<string>
  * まだ録っていない行を薄くしない（`docs/reports/ux/direction.md`）。
  * 欠けは不足ではなく「まだ」なので、灰色にも警告色にもしない。
  */
-export const ItemList = ({ rows, nextRowId, pendingRowIds, onOpen }: ItemListProps) => {
+export const ItemList = ({ rows: masked, nextRowId, pendingRowIds, onOpen }: ItemListProps) => {
+  const rows = getFragmentData(ItemListFragment, masked);
   const [filter, setFilter] = useState<Filter>("all");
   const pending = new Set(pendingRowIds);
   const shown = rows.filter((r) => matches(r, filter, pending));
-  const recorded = rows.filter((r) => r.takes.length > 0).length;
+  const recorded = rows.filter((r) => r.taken.total > 0).length;
 
   return (
     <>
@@ -75,34 +94,32 @@ export const ItemList = ({ rows, nextRowId, pendingRowIds, onOpen }: ItemListPro
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
           {shown.map((row) => (
-            <li key={row.row_id}>
+            <li key={row.id}>
               {/*
                 名前は中身から作る。 `aria-label` で包むと、見えている「5 音」が
                 名前から落ちる（WCAG 2.5.3）。読ませたい語は `sr-only` で足す。
               */}
               <button
                 type="button"
-                onClick={() => onOpen(row.row_id)}
+                onClick={() => onOpen(row.id)}
                 className={`flex w-full flex-col gap-2 rounded-lg border p-3 text-left hover:bg-slate-4 ${
-                  row.row_id === nextRowId
+                  row.id === nextRowId
                     ? "border-slate-12 bg-slate-4"
                     : "border-transparent bg-slate-3"
                 }`}
               >
-                <span className="select-text text-sm text-slate-12">{row.text}</span>
+                <span className="select-text text-sm text-slate-12">{row.prompt}</span>
                 <span className="flex items-center justify-between gap-3">
                   <span className="font-mono text-xs text-slate-11 tabular-nums">
-                    {row.units} 音
+                    {row.unitCount} 音
                   </span>
                   {/*
                     色を持たせない。 欠けを失敗として描かない
                     （`docs/reports/ux/direction.md`）ので、状態は語だけで言う。
                   */}
-                  {pending.has(row.row_id) && (
-                    <span className="text-xs text-slate-11">確認待ち</span>
-                  )}
-                  {row.takes.length === 0 && <span className="sr-only">まだ録っていません</span>}
-                  {row.takes.length > 0 && (
+                  {pending.has(row.id) && <span className="text-xs text-slate-11">確認待ち</span>}
+                  {row.taken.total === 0 && <span className="sr-only">まだ録っていません</span>}
+                  {row.taken.total > 0 && (
                     <span className="flex items-center gap-2 font-mono text-xs text-slate-12 tabular-nums">
                       <svg
                         width="16"
@@ -117,7 +134,7 @@ export const ItemList = ({ rows, nextRowId, pendingRowIds, onOpen }: ItemListPro
                       >
                         <path d="M3 8.5 6.5 12 13 4.5" />
                       </svg>
-                      {row.takes.length} 回<span className="sr-only">録りました</span>
+                      {row.taken.total} 回<span className="sr-only">録りました</span>
                     </span>
                   )}
                 </span>

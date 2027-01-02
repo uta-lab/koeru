@@ -182,7 +182,7 @@ impl Studio {
             if recording {
                 return Ok(Err(SubbankRefusal::Recording.into()));
             }
-            subbank::remove(ledger, id, acknowledged_takes)
+            subbank::remove(ledger, open.dir(), id, acknowledged_takes)
         })?;
         drop(ledger);
         if let Based::Ran(Ok(files)) = &removed.value {

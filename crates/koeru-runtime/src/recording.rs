@@ -6,8 +6,10 @@
 //!
 //! 曲バンクが空か全曲が完全になったら被覆効率へ移る（`REQ-H7KYYF` の (a)）。 移ったことは
 //! 台帳に残す——残さないと、曲を足したときに元の順へ戻る。 読み（[`order`]）は移ったあとの順を
-//! 返すが書かない。 書くのは [`settle_mode`] で、テイクを確定したあとのように、条件が
-//! 変わりうる書き込みのあとに呼ぶ。
+//! 返すが書かない。 書くのは [`settle_mode`] で、条件が変わりうる書き込みのあとに
+//! [`follow_order`] から呼ぶ——開いたとき、テイクの確定、曲をバンクから外す、移調、枠の
+//! 付け替え・並べ替え・削除。 曲を足す、枠を足すは、条件を満たす側へ動かさない。 担当音域は
+//! 曲のノートの割り当てに使わない。
 
 mod entries;
 mod host;
@@ -25,12 +27,14 @@ use koeru_core::order::{self as presentation, Mode};
 use koeru_core::pace;
 use koeru_core::presamp::Rules;
 use koeru_core::preset::{self, MethodPreset};
+use koeru_core::project::ProjectDir;
 use koeru_core::reclist::Row;
 use koeru_model::id::SubbankId;
 use koeru_model::subbank::{ToneRange, VoiceColor, default_ranges};
 
 use crate::error::RuntimeError;
-use crate::voice::song_status_of;
+use crate::subbank::preset_of;
+use crate::voice::{rules_of, song_status_of};
 
 pub use entries::{TakeEntry, TakeEstimate};
 pub use host::{
@@ -116,6 +120,28 @@ pub fn settle_mode(ledger: &mut Ledger, setup: &Setup) -> Result<Mode> {
         ledger.set_recording_order(mode, false)?;
     }
     Ok(mode)
+}
+
+/// 書き込みのあとで [`settle_mode`] する。 書き込みと同じ鍵の下で呼ぶ。
+///
+/// 失敗は返さず、記録だけする。 元の書き込みはもう確定していて、移行は次の書き込みか
+/// 次に開いたときにやり直せる。
+pub fn follow_order(ledger: &mut Ledger, dir: &ProjectDir) {
+    let settled = dir
+        .read_manifest()
+        .map_err(RuntimeError::from)
+        .and_then(|manifest| {
+            let preset = preset_of(&manifest);
+            let rules = rules_of(ledger, preset.set)?;
+            settle_mode(ledger, &Setup { preset, rules })
+        });
+    if let Err(e) = settled {
+        koeru_failure::record_failure(
+            &e,
+            koeru_failure::Outcome::Committed,
+            "recording.settle_order",
+        );
+    }
 }
 
 /// 自動の移行を台帳に書いてから並べる。
