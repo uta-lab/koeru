@@ -1,34 +1,41 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { SongKey } from ".";
-import { api } from "~/lib/ipc";
-import type { SongView } from "~/lib/ipc";
+import { leaseOf } from "~/components/project-gate/open.mock";
+import { makeFragmentData } from "~/gql";
+import {
+  SongKey_SongFragmentDoc,
+  type SongKey_SongFragment,
+  TransposeSongDocument,
+} from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { SongId } from "~/lib/graphql/scalars";
 
-const song: SongView = {
-  id: "s1",
-  title: "さくらさくら",
-  singability: "Complete",
-  singable: true,
-  covered: 24,
-  required: 24,
-  missing_units: 0,
-  missing_rows: 0,
-  seconds: 18.4,
-  total_moras: 24,
-  previewable: true,
-  transpose: 0,
-  recommended_transpose: 0,
-  rescuing_tone: null,
-  range: null,
-};
+const song = (key: Partial<SongKey_SongFragment["key"]> = {}) =>
+  makeFragmentData(
+    {
+      id: "s1" as SongId,
+      title: "さくらさくら",
+      key: {
+        transpose: 0,
+        recommendedTranspose: 0,
+        nearRecordedTones: true,
+        rescuingTone: null,
+        ...key,
+      },
+    },
+    SongKey_SongFragmentDoc,
+  );
 
 const meta = {
   title: "領域/SongKey",
   component: SongKey,
-  args: { song },
+  args: { lease: leaseOf("v1"), song: song() },
   beforeEach: () => {
-    mocked(api.setSongTranspose).mockResolvedValue(null);
+    on(TransposeSongDocument).respond(() => ({
+      transposeSong: { outcome: { __typename: "SongTransposed" } },
+    }));
   },
   decorators: [(Story) => <div className="w-120">{Story()}</div>],
 } satisfies Meta<typeof SongKey>;
@@ -52,7 +59,11 @@ export const 届いている: Story = {
  */
 export const 遠いので道を出す: Story = {
   args: {
-    song: { ...song, previewable: false, recommended_transpose: -12, rescuing_tone: "D4" },
+    song: song({
+      nearRecordedTones: false,
+      recommendedTranspose: -12,
+      rescuingTone: { name: "D4" },
+    }),
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.textContent).toContain("引き伸ばすぶん、声が変わって聞こえます");
@@ -66,17 +77,21 @@ export const 遠いので道を出す: Story = {
 
 /** 当てるのは本人の操作だけ（`DEC-0578FF`）。 */
 export const 勧めたキーにする: Story = {
-  args: { song: { ...song, previewable: false, recommended_transpose: -12 } },
+  args: { song: song({ nearRecordedTones: false, recommendedTranspose: -12 }) },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await userEvent.click(await c.findByRole("button", { name: "そのキーにする" }));
-    await waitFor(() => expect(api.setSongTranspose).toHaveBeenCalledWith("s1", -12));
+    await waitFor(() =>
+      expect(on(TransposeSongDocument).sent()).toMatchObject([
+        { lease: leaseOf("v1"), song: "s1", semitones: -12 },
+      ]),
+    );
   },
 };
 
 /** すでに動かしてあるときは、その値が出ている。 */
 export const キーを動かしてある: Story = {
-  args: { song: { ...song, transpose: -12, recommended_transpose: -12 } },
+  args: { song: song({ transpose: -12, recommendedTranspose: -12 }) },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(await c.findByLabelText("この曲を動かす")).toHaveValue("-12");

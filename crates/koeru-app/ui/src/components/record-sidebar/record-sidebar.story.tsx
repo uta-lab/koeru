@@ -2,7 +2,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import type { RowStatus } from "~/components/status-mark";
-import type { SongView } from "~/lib/ipc";
+import { makeFragmentData } from "~/gql";
+import {
+  RecordSidebar_SongFragmentDoc,
+  type RecordSidebar_SongFragment,
+  type Singability,
+} from "~/gql/graphql";
+import type { SongId } from "~/lib/graphql/scalars";
 import { voiceStyle } from "~/lib/voice-color";
 
 import { rowItem, songItem, songState } from "./from-views";
@@ -284,56 +290,63 @@ export const 空: Story = {
   },
 };
 
-const song = (over: Partial<SongView>): SongView => ({
-  id: "s1",
+const song = ({
+  singability = "COMPLETE",
+  covered = 24,
+  required = 24,
+  missingRows = 0,
+  rescuingTone = null,
+  range = null,
+}: {
+  singability?: Singability;
+  covered?: number;
+  required?: number;
+  missingRows?: number;
+  rescuingTone?: string | null;
+  range?: RecordSidebar_SongFragment["range"];
+} = {}): RecordSidebar_SongFragment => ({
+  id: "s1" as SongId,
   title: "さくらさくら",
-  singability: "Complete",
-  singable: true,
-  covered: 24,
-  required: 24,
-  missing_units: 0,
-  missing_rows: 0,
-  seconds: 18.4,
-  previewable: true,
-  transpose: 0,
-  recommended_transpose: 0,
-  rescuing_tone: null,
-  total_moras: 24,
-  range: null,
-  ...over,
+  singability,
+  range,
+  coverage: { covered, required, missingRows },
+  key: { rescuingTone: rescuingTone === null ? null : { name: rescuingTone } },
 });
 
-/** `SongView` と `RecordingRow` からの写し。 部品の外に置いてあるので、ここで確かめる。 */
+const item = (over?: Parameters<typeof song>[0]) =>
+  songItem(makeFragmentData(song(over), RecordSidebar_SongFragmentDoc));
+
+/** `Song` の欄と `RecordingRow` からの写し。 部品の外に置いてあるので、ここで確かめる。 */
 export const 写し: Story = {
   play: async () => {
-    await expect(songState(song({}))).toEqual({ status: "ready" });
-    await expect(songState(song({ singability: "WithFallback" }))).toEqual({ status: "fallback" });
-    await expect(songState(song({ singability: "Unavailable", missing_rows: 4 }))).toEqual({
+    await expect(songState(song())).toEqual({ status: "ready" });
+    await expect(songState(song({ singability: "WITH_FALLBACK" }))).toEqual({ status: "fallback" });
+    await expect(songState(song({ singability: "UNAVAILABLE", missingRows: 4 }))).toEqual({
       status: "remaining",
       rows: 4,
     });
     // 音域の外は、足せば届く音高があること。 行数は見ない。
     await expect(
-      songState(song({ singability: "Unavailable", missing_rows: 4, rescuing_tone: "D4" })),
+      songState(song({ singability: "UNAVAILABLE", missingRows: 4, rescuingTone: "D4" })),
     ).toEqual({ status: "out_of_range" });
     // 知らない語は歌えると言わない。
-    await expect(songState(song({ singability: "Other", missing_rows: 1 }))).toEqual({
+    await expect(songState(song({ singability: "OTHER" as Singability, missingRows: 1 }))).toEqual({
       status: "remaining",
       rows: 1,
     });
 
-    const range = { low: { midi: 57, name: "A3" }, high: { midi: 62, name: "D4" } };
-    await expect(songItem(song({ range }))).toEqual({
+    const range = { low: { name: "A3" }, high: { name: "D4" } };
+    await expect(item({ range })).toEqual({
       id: "s1",
       title: "さくらさくら",
       range: "A3–D4",
       state: { status: "ready" },
       progress: 1,
     });
-    await expect(songItem(song({})).range).toBeNull();
-    await expect(songItem(song({ covered: 16, required: 24 })).progress).toBeCloseTo(2 / 3);
+    await expect(item().range).toBeNull();
+    await expect(item({ covered: 16, required: 24 }).progress).toBeCloseTo(2 / 3);
     // 要るものが無い曲は、録り終えている。
-    await expect(songItem(song({ covered: 0, required: 0 })).progress).toBe(1);
+    await expect(item({ covered: 0, required: 0 }).progress).toBe(1);
 
     for (const [state, status] of [
       ["UNRECORDED", "unrecorded"],
