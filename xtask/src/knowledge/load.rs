@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use super::fsl::unreadable_fsl;
 use super::ids::{Id, WORKLOAD_SCHEME, is_slug};
 use super::model::{Entry, Layout, RowArray, shape_of, str_of};
 use crate::diagnostic::Report;
@@ -41,6 +42,15 @@ pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
     rels.sort();
     for dir in view.unreadable_dirs(META_DIR) {
         rep.error_code(UNREADABLE, format!("{dir}。 中の記録を数えていない"));
+    }
+    for (rel, why) in unreadable_fsl(view) {
+        rep.error_code(
+            UNREADABLE,
+            format!(
+                "{}: {why}。 中の要求の ID を数えていない",
+                root.join(rel).display()
+            ),
+        );
     }
     let layout = Layout::of(&rels);
     // 片方しか読まないので、残ったほうの契約が黙って消える。
