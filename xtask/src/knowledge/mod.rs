@@ -6,6 +6,7 @@
 
 mod citing;
 pub(crate) mod design;
+mod design_links;
 mod fsl;
 mod ids;
 mod load;
@@ -15,6 +16,7 @@ mod renames;
 mod snapshot;
 
 pub(crate) use citing::CodeCitations;
+pub(crate) use design_links::{DESIGN_LINKS_PATH, DesignLink, DesignLinks, UI_DIR};
 pub(crate) use fsl::{ID_POLICY_FILE, fsl_ids, fsl_sites, fsl_sites_view, id_policy};
 pub(crate) use ids::{
     Id, OPAQUE_LEN, RENUMBERING, TARGET_PREFIXES, is_renumbered, is_sample_opaque,

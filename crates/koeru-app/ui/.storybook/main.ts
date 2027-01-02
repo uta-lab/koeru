@@ -1,6 +1,8 @@
 import { fileURLToPath } from "node:url";
 import type { StorybookConfig } from "@storybook/react-vite";
 
+import { storyGlobs } from "./stories";
+
 /*
  * Storybook の設定。
  *
@@ -16,7 +18,8 @@ import type { StorybookConfig } from "@storybook/react-vite";
  * （8.4 系）を `vite` 8 として受ける。
  */
 const config: StorybookConfig = {
-  stories: ["../src/**/*.story.tsx"],
+  // 試作を読むのは、問いを名指ししたときだけ（`./stories.ts`）。
+  stories: storyGlobs(process.env["KOERU_WORKBENCH"]),
   addons: ["@storybook/addon-a11y", "@storybook/addon-vitest"],
   framework: { name: "@storybook/react-vite", options: {} },
   // 使う人向けの説明を書く場所ではない。部品の検査と目視のためだけに立てる。
