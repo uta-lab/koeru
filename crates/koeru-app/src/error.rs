@@ -145,16 +145,18 @@ impl AppError {
 
     /// テイクが確定したあとの、派生物の失敗にする。
     ///
-    /// 画面は「保存はできています」に続けて文を出す。 やり直しを勧める文は、録り直しを
-    /// 勧めているように読めるので、起きたことだけにする。
+    /// 画面は「保存はできています」に続けて文を出す。 そのままの文だと、録り直しを勧めて
+    /// いるか、保存できていないように読める。
     pub(crate) fn after_take(self) -> Self {
-        let message = match self.message.as_str() {
-            koeru_failure::TRANSIENT_IO_MESSAGE => {
+        let message = match self.class {
+            FailureClass::TransientIo => {
                 "ただ、音を整える途中で、ファイルを読み書きできませんでした。"
             }
-            koeru_failure::UNEXPECTED_MESSAGE => {
-                "ただ、音を整える途中で、想定していない失敗が起きました。"
+            FailureClass::Storage => {
+                "ただ、音を整える途中で、保存先に書けませんでした。空き容量と、フォルダの権限を確かめてください。"
             }
+            FailureClass::Corrupt => "ただ、音を整える途中で、保存された内容を読めませんでした。",
+            FailureClass::Internal => "ただ、音を整える途中で、想定していない失敗が起きました。",
             _ => return self.with_outcome(Outcome::Committed),
         };
         self.saying(message).with_outcome(Outcome::Committed)
@@ -415,6 +417,25 @@ mod tests {
         let json = serde_json::to_string(&e).expect("書ける");
         assert!(!json.contains("someone"), "{json}");
         assert!(!json.contains("source"), "{json}");
+    }
+
+    /// 画面は「録れました。保存はできています。」に続けて出す。
+    #[test]
+    fn 確定したあとの失敗は_やり直しも_保存の失敗も言わない() {
+        for class in [
+            Class::TransientIo,
+            Class::Storage,
+            Class::Corrupt,
+            Class::Internal,
+        ] {
+            let e = AppError::new("app.x", class, koeru_failure::TRANSIENT_IO_MESSAGE).after_take();
+            assert!(e.message.starts_with("ただ、音を整える途中で、"), "{e}");
+            assert!(!e.message.contains("もう一度"), "{e}");
+            assert_eq!(e.outcome, Outcome::Committed.into());
+        }
+        // 持ち主が起きたことを言えている失敗は、その文のまま。
+        let kept = AppError::new("app.x", Class::EngineFailed, "発声を見つけられなかった");
+        assert_eq!(kept.after_take().message, "発声を見つけられなかった");
     }
 
     #[test]

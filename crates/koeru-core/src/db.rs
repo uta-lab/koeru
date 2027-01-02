@@ -4611,10 +4611,12 @@ mod tests {
         };
         // 置き場所ごと無ければ、権限が無いときと同じ断り方をする。
         let nowhere = std::env::temp_dir().join("koeru-no-such-place/project.db");
-        let source = std::env::temp_dir().join(format!("koeru-copied-{}.db", std::process::id()));
-        drop(Ledger::open(&source).expect("作れる"));
-        let copied = write_consistent_copy(&source, &nowhere).expect_err("写せないこと");
-        std::fs::remove_file(&source).expect("消せる");
+        let dir = std::env::temp_dir().join(format!("koeru-copied-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("作れる");
+        drop(Ledger::open(dir.join("project.db")).expect("作れる"));
+        let copied =
+            write_consistent_copy(&dir.join("project.db"), &nowhere).expect_err("写せないこと");
+        std::fs::remove_dir_all(&dir).expect("消せる");
         // 巻き戻しにも失敗したときは、元の失敗で分ける。
         let full = |message: &str| {
             Box::new(diesel::result::Error::DatabaseError(

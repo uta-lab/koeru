@@ -308,6 +308,25 @@ mod tests {
         assert_eq!(committed, [Class::AlreadyCommitted]);
     }
 
+    /// もう一度試しても直らないものに、やり直しを勧めない。
+    #[test]
+    fn 入出力の失敗の文は分類で選ぶ() {
+        struct Shown(io::Error);
+        impl fmt::Display for Shown {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                fmt_io(&self.0, f)
+            }
+        }
+        for (kind, message) in [
+            (io::ErrorKind::StorageFull, STORAGE_MESSAGE),
+            (io::ErrorKind::Interrupted, TRANSIENT_IO_MESSAGE),
+            (io::ErrorKind::NotFound, CORRUPT_MESSAGE),
+            (io::ErrorKind::Unsupported, UNEXPECTED_MESSAGE),
+        ] {
+            assert_eq!(Shown(kind.into()).to_string(), message);
+        }
+    }
+
     #[test]
     fn 容量と権限の失敗は容量の分類になる() {
         for kind in [
