@@ -44,13 +44,13 @@ const config: StorybookConfig = {
      * Rust 境界を story 用のものへ差し替える。
      *
      * Storybook に Tauri は無いので、`invoke` は必ず失敗する。
-     * `~/lib/ipc.mock.ts` が代わりに読まれ、story が返り値を決める。
+     * `*.mock.ts` が代わりに読まれ、story が返り値を決める。
      *
      * `sb.mock` は使わない。 あれは対象のモジュールを変換して包むので、
-     * `ipc.ts` の `export type … from` が値の再輸出として解決され、
-     * 「`AppError` という輸出は無い」で落ちる。別名なら変換を通らない。
+     * `bridge.mock.ts` の `export type *` が値の再輸出として解決され、
+     * 「そんな輸出は無い」で落ちる。別名なら変換を通らない。
      *
-     * `ipc.mock.ts` の中の `./ipc` は相対なので、この別名に当たらない。
+     * `*.mock.ts` の中の `./host` や `./bridge` は相対なので、この別名に当たらない。
      * だから本物を読める——循環しない。
      */
     resolve: {
@@ -59,8 +59,8 @@ const config: StorybookConfig = {
         /*
          * 狭いほうを先に置く。 object 形式の alias は挿入順の前方一致で、
          * 最初に当たったものが勝つ。開発サーバは `~` を alias に入れて
-         * 渡してくるので、後ろへ置くと `~/lib/ipc` は `~` に食われて
-         * 本物の `ipc.ts` へ解決される。story は `mocked()` に素の関数を渡し、
+         * 渡してくるので、後ろへ置くと `~/lib/host` は `~` に食われて
+         * 本物の `host.ts` へ解決される。story は `mocked()` に素の関数を渡し、
          * `mockResolvedValue is not a function` で描画に失敗する。踏んだ。
          *
          * 試験側（`vitest.story.config.ts`）は `~` を alias に持たず
@@ -69,7 +69,6 @@ const config: StorybookConfig = {
          */
         // `pathname` にしない。空白や非 ASCII、Windows のドライブ文字で外れる。
         // `node:url` を引くのは、設定を読むのが Bun ではないから。
-        "~/lib/ipc": fileURLToPath(new URL("../src/lib/ipc.mock.ts", import.meta.url)),
         "~/lib/host": fileURLToPath(new URL("../src/lib/host.mock.ts", import.meta.url)),
         // GraphQL は運び口だけを差し替える。 `client.ts` は本物を通す。
         "~/lib/graphql/bridge": fileURLToPath(

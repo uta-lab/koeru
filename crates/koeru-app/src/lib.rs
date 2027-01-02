@@ -50,15 +50,13 @@ pub struct LibraryBoot {
     pub fs_kind: storage::FsKind,
 }
 
-/// 画面へ渡すコマンドの一覧。
+/// tauri-specta の登録（`DEC-91E294`）。 `bindings.gen.ts` はここから生成する。
 ///
-/// `tauri::generate_handler!` ではなくこちらを通す（`DEC-91E294`）。
-/// ここが TS 側の呼び出し口と型の正本になり、`bindings.gen.ts` が生成される。
-/// 手で両方に足すのをやめるための層なので、コマンドの追加はここだけに書く。
+/// **移行中の置き場所。** 1つも載っていない。 新しい操作は足さず、GraphQL に置く（`DEC-NWRM7M`）。
 #[must_use]
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
-        .commands(tauri_specta::collect_commands![commands::stop_preview,])
+        .commands(tauri_specta::collect_commands![])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。
         // 画面の型名は Rust の型名と1対1に保つ（`DEC-91E294`）。

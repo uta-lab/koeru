@@ -95,11 +95,7 @@ impl Studio {
     pub fn preview(&mut self, take_id: i32, midi: i32, length_ms: f64) -> Result<usize> {
         let (pcm, rate) = self.render_take(take_id, midi, length_ms)?;
         let n = pcm.len();
-        let ms = crate::playback_lease::clip_ms(n, rate);
-
-        // 前の出力は止める。 重ねると何を聴いているか分からなくなる（`DEC-7E2BE7`）。
-        self.output.stop();
-        self.output.set_clip(mac::play(pcm, rate)?, ms);
+        self.sound(pcm, rate)?;
         Ok(n)
     }
 
@@ -193,16 +189,32 @@ impl Studio {
         let root = self.opened()?.dir().root().to_path_buf();
         let take = self.writer()?.take(take_id)?.ok_or_else(unknown_take)?;
         let w = wav::read(root.join(&take.rel_path))?;
-        #[allow(
-            clippy::cast_precision_loss,
-            reason = "テイクの長さは表示用。桁は十分に収まる"
-        )]
-        let ms = w.samples.len() as f64 * 1000.0 / f64::from(w.rate_hz);
+        self.sound(w.samples, w.rate_hz)
+    }
 
-        // 前の出力は止める。 重ねると何を聴いているか分からなくなる（`DEC-7E2BE7`）。
+    /// 単発の音を鳴らし、その長さ（ミリ秒）を返す。
+    ///
+    /// 前の出力は先に止める。 重ねると何を聴いているか分からなくなる（`DEC-7E2BE7`）。
+    /// 出力を開けなくても、前の音は止まっている。
+    pub(super) fn sound(&mut self, pcm: Vec<f32>, rate_hz: u32) -> Result<f64> {
         self.output.stop();
-        self.output.set_clip(mac::play(w.samples, w.rate_hz)?, ms);
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(ms) = self.test_silent_output {
+            self.output.set_silent(ms);
+            return Ok(ms);
+        }
+        let ms = crate::playback_lease::clip_ms(pcm.len(), rate_hz);
+        self.output.set_clip(mac::play(pcm, rate_hz)?, ms);
         Ok(ms)
+    }
+
+    /// 出力がスピーカだと分かっているか。 鳴らすと、そのままマイクへ入る。
+    pub(super) fn on_speakers(&self) -> bool {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if self.test_silent_output.is_some() {
+            return false;
+        }
+        Self::output_kind().definitely_speakers()
     }
 
     /// 鳴らしている音を止める（`REQ-E923SW`）。

@@ -14,9 +14,9 @@ use koeru_graphql::{ExecuteRequest, Executor, OpenProjects, Operations, Services
 use koeru_model::leak::LeakCheck;
 use koeru_runtime::audio::{
     ArmRequest, AudioEnvironment, AudioHost, CalibrateRequest, Calibrated, ChannelSource,
-    GainControl, InputAnswer, InputDevice, InputFrame, InputLease, InputLeaseEnded, InputLeaseId,
-    InputSeen, MicProcessing, MixRequest, OutputRoute, PlaybackEnd, PlaybackId, PlaybackSeen,
-    Probe, Started, Watch,
+    CurrentStopped, GainControl, InputAnswer, InputDevice, InputFrame, InputLease, InputLeaseEnded,
+    InputLeaseId, InputSeen, MicProcessing, MixRequest, OutputRoute, PlaybackEnd, PlaybackId,
+    PlaybackSeen, Probe, Started, Watch,
 };
 use koeru_runtime::host::{Applied, HostFailure, Receipts};
 use koeru_runtime::library::LibraryStore;
@@ -123,12 +123,13 @@ mutation Audition($lease: ProjectLease!) {
 }";
 
 const STOP: &str = "
-mutation Stop($playback: PlaybackId!) {
+mutation Stop($playback: PlaybackId) {
   stopPlayback(input: { playback: $playback }) {
     outcome {
       __typename
       ... on PlaybackStopped { playback }
       ... on PlaybackAlreadyEnded { playback }
+      ... on NothingPlaying { lastPlayback }
     }
   }
 }";
@@ -170,6 +171,8 @@ pub(crate) struct Fake {
     ended: Mutex<bool>,
     /// 鳴っているもの。
     playing: Mutex<Option<PlaybackId>>,
+    /// 最後に鳴らして、鳴り終わったもの。
+    finished: Mutex<Option<PlaybackId>>,
     /// 最後に開いた入力。
     open: Mutex<Option<InputLease>>,
 }
@@ -358,6 +361,16 @@ impl AudioHost for Fake {
             *playing = None;
         }
         self.answer(stopped)
+    }
+
+    fn stop_current_playback(&self) -> Result<CurrentStopped, HostFailure> {
+        let stopped = self.playing.lock().expect("毒されていない").take();
+        self.answer(stopped.map_or(
+            CurrentStopped::Nothing {
+                last: *self.finished.lock().expect("毒されていない"),
+            },
+            CurrentStopped::Stopped,
+        ))
     }
 
     fn input_envelope(&self, _: InputLeaseId) -> Result<Watch<InputSeen>, HostFailure> {
@@ -810,6 +823,38 @@ fn 鳴らした再生は識別子と長さを返し_1回だけ止められる() 
         f.data("stop", "stopPlayback", json!({ "playback": "読めない" }))["outcome"]["__typename"],
         "PlaybackAlreadyEnded"
     );
+}
+
+/// 基準音のように名前を受け取っていない音と、読み手が起き上がる前からの音のための道。
+#[test]
+fn 名前を省くと鳴っているものを止め_無ければそう言う() {
+    let f = Fixture::new("stop-current");
+    let stop = |variables| f.data("stop", "stopPlayback", variables)["outcome"].clone();
+    let nothing = json!({ "__typename": "NothingPlaying", "lastPlayback": null });
+    for omitted in [json!({}), json!({ "playback": null })] {
+        let started = f.data("pitch", "playGuidePitch", json!({ "input": input() }));
+        let playback = &started["outcome"]["playback"];
+        assert_eq!(
+            stop(omitted.clone()),
+            json!({ "__typename": "PlaybackStopped", "playback": playback })
+        );
+        assert_eq!(stop(omitted), nothing);
+    }
+
+    let last = PlaybackId::generate();
+    *f.host.finished.lock().expect("毒されていない") = Some(last);
+    assert_eq!(
+        stop(json!({})),
+        json!({ "__typename": "NothingPlaying", "lastPlayback": last.to_string() })
+    );
+
+    // 読めない名前を、省いたことにしない。 鳴っている別の音を止めてしまう。
+    f.data("pitch", "playGuidePitch", json!({ "input": input() }));
+    assert_eq!(
+        stop(json!({ "playback": "読めない" }))["__typename"],
+        "PlaybackAlreadyEnded"
+    );
+    assert_eq!(stop(json!({}))["__typename"], "PlaybackStopped");
 }
 
 #[test]

@@ -298,14 +298,20 @@ union AuditionTakeOutcome =
   | ProjectLeaseExpired
 
 input StopPlaybackInput {
-  playback: PlaybackId!
+  """
+  止める再生。 名前を持っているなら必ず渡す。 渡したものだけを止め、ほかの音には触らない。
+  省くと（`null` も同じ）、いま鳴っている音をどれでも止める。 省くのは名前が分からないときだけ。
+  収録の始めに鳴る基準音（`REQ-RBX08S`）と、読み手が起き上がる前から鳴っているものが当たる。
+  """
+  playback: PlaybackId
 }
 
 type StopPlaybackPayload {
   outcome: StopPlaybackOutcome!
 }
 
-union StopPlaybackOutcome = PlaybackStopped | PlaybackAlreadyEnded
+"`PlaybackAlreadyEnded` は名指ししたとき、`NothingPlaying` は省いたときだけ返る。"
+union StopPlaybackOutcome = PlaybackStopped | PlaybackAlreadyEnded | NothingPlaying
 
 type PlaybackStopped {
   playback: PlaybackId!
@@ -314,6 +320,12 @@ type PlaybackStopped {
 "止める前に鳴り終わっていた。 失敗ではない。"
 type PlaybackAlreadyEnded {
   playback: PlaybackId!
+}
+
+"名指しせずに止めようとして、何も鳴っていなかった。 失敗ではない。"
+type NothingPlaying {
+  "最後に鳴らしたものが鳴り終わっていれば、その名前。 止めたあとと、まだ何も鳴らしていないときは `null`。"
+  lastPlayback: PlaybackId
 }
 
 # ## 観測

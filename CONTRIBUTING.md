@@ -140,13 +140,15 @@ RUSTFLAGS="$F" RUSTDOCFLAGS="$F" cargo test --workspace --all-features
 doctest だけが違う設定でコンパイルされます。
 
 consumer への契約の正本は canonical SDL です（`meta/knowledge/decisions/DEC-NWRM7M.toml`）。
-移し終えるまで、今の画面は tauri-specta が Rust から生成した `bindings.gen.ts` で
-Rust を呼びます。新しい操作は tauri-specta に足さないでください。既存のコマンドの
-境界の型を変えたら作り直してください。`bindings.gen.ts` は手で直しません。
+画面はその SDL から生成した型で Rust を呼びます。画面の `graphql(…)` か SDL を直したら、
+`crates/koeru-app/ui` で作り直してください。生成物（`src/gql/`）は手で直しません。
 
 ```bash
-KOERU_WRITE_BINDINGS=1 cargo test -p koeru-app --test bindings
+bun run check && bun run codegen
 ```
+
+tauri-specta の登録と `bindings.gen.ts` は残っていますが、載っているコマンドはありません。
+新しい操作をそこに足さないでください。
 
 ## エージェントが作った PR について
 

@@ -179,6 +179,14 @@ impl Studio {
         self.test_device_alive = Some(alive);
     }
 
+    /// 以後の単発の音を、OS の出力へ出さずに `ms` ミリ秒鳴っていることにする。
+    ///
+    /// 出力の向き先によらず、同じ道を通す。 基準音は、スピーカへは鳴らさない（`REQ-6BHMK8`）。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_silence_output(&mut self, ms: f64) {
+        self.test_silent_output = Some(ms);
+    }
+
     /// 実機無しで、選択済みデバイスにする（`arm_device` の代わり）。
     ///
     /// `mac::open` を呼ばない。 状態機械だけを `Selected` まで進める

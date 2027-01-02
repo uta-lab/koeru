@@ -737,11 +737,12 @@ export type PlayGuidePitchMutation = { playGuidePitch: { outcome:
      } };
 
 export type StopPlaybackMutationVariables = Exact<{
-  playback: PlaybackId;
+  playback?: PlaybackId | null | undefined;
 }>;
 
 
 export type StopPlaybackMutation = { stopPlayback: { outcome:
+      | { __typename: 'NothingPlaying' }
       | { __typename: 'PlaybackAlreadyEnded' }
       | { __typename: 'PlaybackStopped' }
      } };
@@ -2241,14 +2242,14 @@ export const PlayGuidePitchDocument = new TypedDocumentString(`
 }
     `, {"hash":"sha256:a07a797d3b0041b2d4fb075351cf8d7376367f394c6f068340bb72b1f8a6ebd2"}) as unknown as TypedDocumentString<PlayGuidePitchMutation, PlayGuidePitchMutationVariables>;
 export const StopPlaybackDocument = new TypedDocumentString(`
-    mutation StopPlayback($playback: PlaybackId!) {
+    mutation StopPlayback($playback: PlaybackId) {
   stopPlayback(input: {playback: $playback}) {
     outcome {
       __typename
     }
   }
 }
-    `, {"hash":"sha256:a5a86a982a172b1917c44373f64a4ac2ea0d9b62ce5507e98328fc1396239e8c"}) as unknown as TypedDocumentString<StopPlaybackMutation, StopPlaybackMutationVariables>;
+    `, {"hash":"sha256:a64b49f609308cd87abe2b10e6bc43db55e92f562bb5960897265541ef8a02f7"}) as unknown as TypedDocumentString<StopPlaybackMutation, StopPlaybackMutationVariables>;
 export const RecordingProgressDocument = new TypedDocumentString(`
     query RecordingProgress($lease: ProjectLease!, $subbank: SubbankId) {
   project(lease: $lease) {

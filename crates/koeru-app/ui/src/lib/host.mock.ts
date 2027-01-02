@@ -1,7 +1,7 @@
 /*
  * story 用の host の口。 Storybook に Tauri は無いので、`invoke` は必ず失敗する。
  *
- * 既定は呼ばれたら待ち続ける（`~/lib/ipc.mock` と同じ）。 story が
+ * 既定は呼ばれたら待ち続ける。 story が
  * `mocked(host.revealRelease)` で答えを決める。
  */
 import { fn } from "storybook/test";

@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { Button } from "~/components/button";
 import { PlayTakeDocument, SingSongDocument, StopPlaybackDocument } from "~/gql/graphql";
 import { on, send } from "~/lib/graphql/bridge.mock";
 import type { PlaybackId, ProjectLease, TakeId } from "~/lib/graphql/scalars";
-import { api, errorMessage } from "~/lib/ipc";
+import { errorMessage } from "~/lib/ipc";
 import { playTake, stopPlayback } from "~/lib/playback";
 import { singSong } from "~/lib/songs";
 
@@ -46,10 +46,10 @@ const started = (playback: string) => ({
 
 const stopped = (answer: "PlaybackStopped" | "PlaybackAlreadyEnded") => {
   on(StopPlaybackDocument).respond(() => ({ stopPlayback: { outcome: { __typename: answer } } }));
-  mocked(api.stopPreview).mockResolvedValue(null);
 };
 
-const 名指しした数 = () => on(StopPlaybackDocument).sent();
+/** 止める操作が送ったもの。 `{}` は、名前を省いて鳴っているものをどれでも止めること。 */
+const 止めた = () => on(StopPlaybackDocument).sent();
 
 export const 鳴らしたものを名指しで止める: Story = {
   render: () => <Holder />,
@@ -60,8 +60,7 @@ export const 鳴らしたものを名指しで止める: Story = {
   play: async ({ canvasElement }) => {
     await press(canvasElement, "鳴らす");
     await press(canvasElement, "止める");
-    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p1" }]));
-    await expect(api.stopPreview).not.toHaveBeenCalled();
+    await waitFor(() => expect(止めた()).toEqual([{ playback: "p1" }]));
   },
 };
 
@@ -85,8 +84,7 @@ export const 歌わせた曲も名指しで止める: Story = {
     await press(canvasElement, "鳴らす");
     await press(canvasElement, "歌わせる");
     await press(canvasElement, "止める");
-    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "s1p" }]));
-    await expect(api.stopPreview).not.toHaveBeenCalled();
+    await waitFor(() => expect(止めた()).toEqual([{ playback: "s1p" }]));
   },
 };
 
@@ -100,7 +98,17 @@ export const 名指ししたものが鳴っていなければ丸ごと止める:
   play: async ({ canvasElement }) => {
     await press(canvasElement, "鳴らす");
     await press(canvasElement, "止める");
-    await waitFor(() => expect(api.stopPreview).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(止めた()).toEqual([{ playback: "p1" }, {}]));
+  },
+};
+
+/** 画面を読み込み直すと、ここの記憶は消える。 前から鳴っているものは、名前を省いて止める。 */
+export const 何も鳴らしていなければ名前を省いて止める: Story = {
+  render: () => <Holder />,
+  beforeEach: () => stopped("PlaybackStopped"),
+  play: async ({ canvasElement }) => {
+    await press(canvasElement, "止める");
+    await waitFor(() => expect(止めた()).toEqual([{}]));
   },
 };
 
@@ -123,8 +131,7 @@ export const 次が断られても前に鳴らしたものを止める: Story = 
     await press(canvasElement, "鳴らす");
     await press(canvasElement, "鳴らす");
     await press(canvasElement, "止める");
-    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p1" }]));
-    await expect(api.stopPreview).not.toHaveBeenCalled();
+    await waitFor(() => expect(止めた()).toEqual([{ playback: "p1" }]));
   },
 };
 
@@ -157,10 +164,9 @@ export const 鳴り出す前に押した止めるは鳴り出してから効く:
   play: async ({ canvasElement }) => {
     await press(canvasElement, "鳴らす");
     await press(canvasElement, "止める");
-    await expect(名指しした数()).toEqual([]);
+    await expect(止めた()).toEqual([]);
     鳴り出す();
-    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p1" }]));
-    await expect(api.stopPreview).not.toHaveBeenCalled();
+    await waitFor(() => expect(止めた()).toEqual([{ playback: "p1" }]));
   },
 };
 
@@ -178,8 +184,7 @@ export const 止めるを押したあとに鳴らしたものは止めない: St
     await press(canvasElement, "止める");
     await press(canvasElement, "鳴らす");
     鳴り出す();
-    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p2" }]));
-    await expect(api.stopPreview).not.toHaveBeenCalled();
+    await waitFor(() => expect(止めた()).toEqual([{ playback: "p2" }]));
   },
 };
 

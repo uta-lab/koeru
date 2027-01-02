@@ -1,17 +1,54 @@
 /*
- * Rust との境界。
+ * Rust から届く失敗の形と、その読み方。
  *
- * 型と呼び出し口は `bindings.gen.ts` が正本で、Rust のコマンド定義から
- * 生成している（`DEC-91E294`）。ここはその上に薄く被せる層で、
- * 生成物の `{ status: "ok" | "error" }` を、投げる形へ剥がす。
- *
- * 型を手で書かない。 書くと Rust 側と二重定義になり、片方だけが古くなる。
+ * 型は手で書く。 綴りや欄が Rust の直列化（`crates/koeru-app/src/error.rs`）とずれると、
+ * 同じファイルの試験が落ちる。
  */
-import { commands } from "~/lib/bindings.gen";
 
-export type { AppError } from "~/lib/bindings.gen";
+/** 失敗の分類（`DEC-F4THVT`）。 */
+export type FailureClass =
+  | "invalid_input"
+  | "rejected"
+  | "conflict"
+  | "cancelled"
+  | "already_committed"
+  | "busy"
+  | "device_unavailable"
+  | "transient_io"
+  | "storage"
+  | "corrupt"
+  | "unsupported"
+  | "engine_failed"
+  | "internal";
 
-import type { AppError } from "~/lib/bindings.gen";
+/** 操作が確定したかどうか。 */
+export type FailureOutcome = "not_started" | "not_committed" | "committed" | "unknown";
+
+/** 次の手。 */
+export type FailureAction =
+  | "fix_input"
+  | "meet_condition"
+  | "refresh"
+  | "nothing"
+  | "show_receipt"
+  | "wait"
+  | "reconnect"
+  | "grant"
+  | "retry_same"
+  | "free_space"
+  | "recover"
+  | "use_available"
+  | "rebuild"
+  | "report";
+
+/** 画面へ返る失敗。 */
+export type AppError = {
+  code: string;
+  class: FailureClass;
+  outcome: FailureOutcome;
+  action: FailureAction;
+  message: string;
+};
 
 /**
  * Rust 側の失敗かどうか。
@@ -36,31 +73,4 @@ export const errorMessage = (e: unknown): string => {
   // 未登録のコマンド、Rust 側の panic）。落とすと原因が消える。
   if (typeof e === "string" && e !== "") return e;
   return "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。";
-};
-
-/**
- * 生成物の結果型を、投げる形へ剥がす。
- *
- * 画面側の失敗の扱いは一律で `.catch(fail)` に集めてある。 呼ぶ側ごとに
- * `if (r.status === "error")` を書くと、同じ分岐が 30 箇所に散る。
- * 型が失われるわけではない——投げているのは `AppError` そのもので、
- * [`errorMessage`] と [`isAppError`] がそれを見る。
- */
-const unwrap = async <T>(
-  r: Promise<{ status: "ok"; data: T } | { status: "error"; error: AppError }>,
-): Promise<T> => {
-  const v = await r;
-  if (v.status === "error") throw v.error;
-  return v.data;
-};
-
-/**
- * 画面から呼ぶ入口。
- *
- * `commands` をそのまま使わないのは、剥がす層を挟むため。 それ以外は素通しにする。
- */
-export const api = {
-  ...commands,
-
-  stopPreview: () => unwrap(commands.stopPreview()),
 };

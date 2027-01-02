@@ -14,7 +14,7 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 115
+min_cases = 116
 reduction_reasons = [
   'min_cases: ガイドのテンポとテイクの読みの旧いコマンドを消し、その型の試験 6 件も消した。 範囲、録音中の拒否、書けないとき、無声の null、枝の名前は、koeru-graphql の execute と koeru-app の take_protocol が GraphQL の側で見る',
   'min_cases: 録り始めの旧いコマンドだけが使っていた枠の識別子の読み取りを消し、その試験 1 件も消した。 読めない識別子を無い枠として断ることは、koeru-app の subbanks が GraphQL の側で見る',

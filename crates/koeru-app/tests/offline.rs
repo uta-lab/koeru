@@ -729,12 +729,47 @@ fn 画面のhostの呼び方がrustのコマンドと一致する() {
         std::fs::read_to_string(repo_root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
     };
     let rust = host_commands(&read("crates/koeru-app/src/host_shell.rs"));
-    let screen = host_calls(&read("crates/koeru-app/ui/src/lib/host.ts"));
+    let host = read("crates/koeru-app/ui/src/lib/host.ts");
+    let screen = host_calls(&host);
     assert!(rust.len() >= 2, "コマンドを読めていない: {rust:?}");
     assert_eq!(
         screen, rust,
         "左が host.ts、右が host_shell.rs。 名前か引数が片方だけ変わっている"
     );
+    // 型引数の無い呼び方や別名は、上では読めない。 読み落としを、一致と取り違えない。
+    assert_eq!(
+        words(&code_of(&host), "invoke"),
+        screen.len() + 1,
+        "host.ts に、`invoke<型>(\"名前\")` の形で書いていない呼び方がある（1つは import）"
+    );
+
+    let src = "import { invoke } from \"x\";\n/* invoke<a>(\"注釈\") */\n// invoke<a>(\"行\")\n\
+               invoke<null>(\"読める\", { b, a: 1 });\ninvoke(\"読めない\");\nconst call = invoke;\n";
+    assert_eq!(
+        host_calls(src),
+        [("読める".to_owned(), vec!["a".to_owned(), "b".to_owned()])]
+    );
+    assert_eq!(words(&code_of(src), "invoke"), 4);
+}
+
+/// `word` が1つの語として現れる数。
+fn words(text: &str, word: &str) -> usize {
+    text.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '$')
+        .filter(|w| *w == word)
+        .count()
+}
+
+/// 注釈を除いた TypeScript。 文字列の中の `//` は見分けないので、URL を書くファイルには使わない。
+fn code_of(src: &str) -> String {
+    let mut blocks = src.split("/*");
+    let mut code = blocks.next().unwrap_or_default().to_owned();
+    for block in blocks {
+        code.push_str(block.split_once("*/").map_or("", |(_, rest)| rest));
+    }
+    code.lines()
+        .map(|line| line.split("//").next().unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// `#[tauri::command]` の関数の名前と、画面が渡す引数の名前。
@@ -762,7 +797,7 @@ fn host_commands(src: &str) -> Vec<(String, Vec<String>)> {
 
 /// `invoke<…>("名前", { 引数 })` の名前と引数。
 fn host_calls(src: &str) -> Vec<(String, Vec<String>)> {
-    let mut found: Vec<_> = src
+    let mut found: Vec<_> = code_of(src)
         .split("invoke<")
         .skip(1)
         .map(|rest| {

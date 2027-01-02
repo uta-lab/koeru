@@ -536,7 +536,7 @@ enum AuditionTakeOutcome {
 
 #[derive(InputObject)]
 struct StopPlaybackInput {
-    playback: PlaybackId,
+    playback: Option<PlaybackId>,
 }
 
 #[derive(SimpleObject)]
@@ -548,6 +548,7 @@ struct StopPlaybackPayload {
 enum StopPlaybackOutcome {
     PlaybackStopped(PlaybackStopped),
     PlaybackAlreadyEnded(PlaybackAlreadyEnded),
+    NothingPlaying(NothingPlaying),
 }
 
 #[derive(SimpleObject)]
@@ -558,6 +559,24 @@ struct PlaybackStopped {
 #[derive(SimpleObject)]
 struct PlaybackAlreadyEnded {
     playback: PlaybackId,
+}
+
+#[derive(SimpleObject)]
+struct NothingPlaying {
+    last_playback: Option<PlaybackId>,
+}
+
+impl From<port::CurrentStopped> for StopPlaybackOutcome {
+    fn from(stopped: port::CurrentStopped) -> Self {
+        match stopped {
+            port::CurrentStopped::Stopped(id) => Self::PlaybackStopped(PlaybackStopped {
+                playback: PlaybackId(id.to_string()),
+            }),
+            port::CurrentStopped::Nothing { last } => Self::NothingPlaying(NothingPlaying {
+                last_playback: last.map(|id| PlaybackId(id.to_string())),
+            }),
+        }
+    }
 }
 
 // ## 意図
@@ -890,14 +909,21 @@ impl AudioMutation {
         input: StopPlaybackInput,
     ) -> Result<StopPlaybackPayload> {
         let audio = &ctx.data::<Services>()?.audio;
+        let Some(playback) = input.playback else {
+            let stopped = audio
+                .stop_current_playback()
+                .map_err(|e| unhandled(&e, "audio.stop"))?;
+            return Ok(StopPlaybackPayload {
+                outcome: stopped.into(),
+            });
+        };
         // 読めない識別子は、鳴っていないものと同じ。
-        let stopped = match input.playback.0.parse() {
+        let stopped = match playback.0.parse() {
             Ok(id) => audio
                 .stop_playback(id)
                 .map_err(|e| unhandled(&e, "audio.stop"))?,
             Err(_) => false,
         };
-        let playback = input.playback;
         Ok(StopPlaybackPayload {
             outcome: if stopped {
                 StopPlaybackOutcome::PlaybackStopped(PlaybackStopped { playback })

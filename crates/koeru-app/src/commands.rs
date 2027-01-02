@@ -1,27 +1,11 @@
-//! Tauri のコマンド。判断はここに置かない。
+//! アプリが持つ状態と、そのロックの取り方。
 //!
-//! [`crate::studio::Studio`] を呼んで、結果を画面へ渡す形へ直すだけ。
-//! 筋を足すときは `studio` 側に足す（GUI 無しで検査できる場所に置く）。
-//!
-//! # 待つものは `#[tauri::command(async)]` にする
-//!
-//! 素の `#[tauri::command]` はメインスレッドで走る。 Tauri のマクロは
-//! 同期関数を `kind.block(...)` で呼び出しスレッドのまま実行するので、
-//! そこで数秒かかると WebView ごと止まる——テイクの確定は
-//! アライメントを含めて数秒かかる。
-//!
-//! `async` を付けると `spawn_blocking` に載る。 関数自体は同期のままで、
-//! 本体を書き換えなくてよい。`std::sync::Mutex` の番人が await を跨がないので、
-//! `tokio::sync::Mutex` へ替える必要も無い。
-//!
-//! 移すのは、録音・合成・ファイル・FFT・台帳（SQLite）に触るもの。
-//! 即返るものを足すときは移さない。 スレッドプールへの往復が増えるだけになる。
+//! 操作はここに書かない。 画面から呼ぶ口は [`crate::graphql`] と `host_shell` が持つ。
 
 use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt as _;
 use futures_util::stream;
-use tauri::State;
 use tokio::sync::watch;
 
 use koeru_audio::backend::current as mac;
@@ -273,11 +257,4 @@ fn poisoned() -> AppError {
         Class::Internal,
         "内部状態が壊れている。開き直してほしい",
     )
-}
-
-/// 鳴らしている音を止める。
-#[tauri::command(async)]
-pub fn stop_preview(state: State<'_, AppState>) -> Result<()> {
-    lock(&state)?.stop_preview();
-    Ok(())
 }

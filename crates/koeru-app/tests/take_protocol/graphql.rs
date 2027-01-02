@@ -47,6 +47,9 @@ fn operations() -> Value {
         "rename": mutation("RenameTake", "renameTake", receipt,
             "... on TakeRenamed { take { id label } }"),
         "reads": READS,
+        "stop": super::stop::STOP,
+        "play": super::stop::PLAY,
+        "sing": super::stop::SING,
         "report": "query C($lease: ProjectLease!, $take: TakeId!) {
             r: project(lease: $lease) { ... on Project { recording { take(id: $take) {
               validity durationMs analysis { ... on AnalysisFailed { message } }
@@ -106,15 +109,22 @@ pub(super) struct Desk {
     mic: Mic,
     pub(super) lease: String,
     pub(super) input: InputLeaseId,
-    row: String,
+    pub(super) row: String,
 }
 
 pub(super) fn desk(tag: &str) -> Desk {
+    desk_of(tag, |studio| {
+        studio.create_project("収録の試験").expect("作れること")
+    })
+}
+
+/// 音源の作り方を選んで、録れるところまで進める。
+pub(super) fn desk_of(tag: &str, create: impl FnOnce(&mut Studio) -> uuid::Uuid) -> Desk {
     let root =
         std::env::temp_dir().join(format!("koeru-take-graphql-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let mut studio = Studio::open(root.join("library")).expect("ライブラリを開けること");
-    let id = studio.create_project("収録の試験").expect("作れること");
+    let id = create(&mut studio);
     let (app, window) = support::app(&root, &operations());
     app.manage(AppState::new(studio));
     let state = app.state::<AppState>();
@@ -170,7 +180,7 @@ impl Desk {
         capture["id"].as_str().expect("識別子").to_owned()
     }
 
-    fn take(&self) -> String {
+    pub(super) fn take(&self) -> String {
         let done = self.send("finish", json!({ "capture": self.start() }));
         let take = &done["outcome"]["take"]["id"];
         take.as_str().expect("確定すること").to_owned()
