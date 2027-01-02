@@ -56,9 +56,20 @@ export const 数値で見る: Story = {
   },
 };
 
+const 終わりが前 = cuts.map((cut) => ({ ...cut, at: { ...cut.at, CUTOFF: cut.at.OFFSET - 20 } }));
+
+/** 終わりが頭の余白より前にあると負では書けない。 ファイル末尾からの距離で出す。 */
+export const 終わりが頭より前にある数値: Story = {
+  args: { cuts: 終わりが前, raw: true },
+  play: async ({ canvasElement }) => {
+    const values = [...canvasElement.querySelectorAll("dd")].map((dd) => dd.textContent);
+    await expect(values.at(-1)).toBe("2400.000 ms");
+  },
+};
+
 /** 終わりが頭の余白より前に置かれた音は、長さ 0 として読む。 */
 export const 終わりが頭より前にある: Story = {
-  args: { cuts: cuts.map((cut) => ({ ...cut, at: { ...cut.at, CUTOFF: cut.at.OFFSET - 20 } })) },
+  args: { cuts: 終わりが前 },
   play: async ({ canvasElement }) => {
     const values = [...canvasElement.querySelectorAll("dd")].map((dd) => dd.textContent);
     // 長さ 3.1 秒のうち、頭の余白の 0.72 秒から後ろが全部残る。

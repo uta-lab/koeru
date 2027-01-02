@@ -134,7 +134,6 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
   const [error, setError] = useState<string | null>(null);
 
   const fail = (e: unknown) => setError(errorMessage(e));
-  const shownError = error ?? (unreviewed === null ? null : errorMessage(unreviewed));
 
   /*
    * 見せる回。選んでいなければ、採用している回。
@@ -148,18 +147,19 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
     takes.find((t) => t.id === adopted) ??
     takes.at(-1) ??
     null;
-  /** 鳴らす口へ渡す番号。 `TakeId` は同じ番号を字にしたもの。 */
-  const shownNumber = shown === null ? 0 : Number(shown.id);
 
   /*
    * 重ねる目盛りは `useQuery` のまま。
    *
    * 取れなくても波形は読める。 中断させると、これを待つあいだ波形が消える。
    */
-  const { data: { cuts } = { cuts: [] } } = useQuery({
+  const { data: { cuts } = { cuts: [] }, error: uncut } = useQuery({
     ...cutsQuery(lease, shown?.id ?? ("" as TakeId)),
     enabled: shown !== null,
   });
+
+  const unread = uncut ?? unreviewed;
+  const shownError = error ?? (unread === null ? null : errorMessage(unread));
 
   /** いま見ている回が採用中か。確認と編集は採用中の回にしか効かない。 */
   const isAdopted = shown !== null && shown.id === adopted;
@@ -214,14 +214,14 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
   });
 
   const playRaw = useMutation({
-    mutationFn: (takeId: number) => playTake(queryClient, lease, takeId),
+    mutationFn: (take: TakeId) => playTake(queryClient, lease, take),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   const sing = useMutation({
-    mutationFn: ({ takeId, midi }: { takeId: number; midi: number }) =>
-      auditionTake(queryClient, lease, { take: takeId, tone: midi, lengthMs: PREVIEW_LENGTH_MS }),
+    mutationFn: ({ take, midi }: { take: TakeId; midi: number }) =>
+      auditionTake(queryClient, lease, { take, tone: midi, lengthMs: PREVIEW_LENGTH_MS }),
     onMutate: () => setError(null),
     onError: fail,
   });
@@ -353,7 +353,7 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
               <p className="text-sm text-slate-12">まだ録っていません。音の面で録れます。</p>
             </Card>
           ) : (
-            <Card title={`この 1 回から取れた ${cuts.length} 音`}>
+            <Card title={uncut === null ? `この 1 回から取れた ${cuts.length} 音` : "この 1 回"}>
               <TakeWaveform
                 // テイクが変わったら作り直す。描画の途中経過を持ち越さない。
                 key={shown.id}
@@ -365,47 +365,53 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
                 onSelect={setSelected}
               />
 
-              <hr className="h-px border-0 bg-slate-6" />
+              {uncut === null && (
+                <>
+                  <hr className="h-px border-0 bg-slate-6" />
 
-              <TakeValues
-                cuts={cuts}
-                selected={active?.id ?? null}
-                durationMs={shown.durationMs}
-                raw={raw}
-                onRaw={setRaw}
-                /*
-                  使っていない回では固定を出さない。 解けるのは採用中の回のものだけで、
-                  押せない的を並べることになる。
-                */
-                pinned={isAdopted ? (active?.pinned ?? []) : []}
-                onRevert={(slot) =>
-                  active !== null &&
-                  revert.mutate({ operationId: newOperationId(), entry: active.id, slot })
-                }
-                busy={reviewBusy || !isAdopted}
-              />
-
-              <hr className="h-px border-0 bg-slate-6" />
+                  <TakeValues
+                    cuts={cuts}
+                    selected={active?.id ?? null}
+                    durationMs={shown.durationMs}
+                    raw={raw}
+                    onRaw={setRaw}
+                    /*
+                      固定は、確認の列にある音だけに出す。 使っていない回のものなどは解けず、
+                      押せない的を並べることになる。
+                    */
+                    pinned={active !== null && review?.entry.id === active.id ? active.pinned : []}
+                    onRevert={(slot) =>
+                      active !== null &&
+                      revert.mutate({ operationId: newOperationId(), entry: active.id, slot })
+                    }
+                    busy={reviewBusy || !isAdopted}
+                  />
+                </>
+              )}
 
               {/*
                 原音設定に独立した面を与えない（`DEC-M2SG2E`）。
                 確認はここ、テイクを開いたところにある。
               */}
-              {queue !== undefined && (
-                <ReviewEntry
-                  item={review}
-                  adopted={isAdopted}
-                  individual={summary.mode === "INDIVIDUAL"}
-                  onConfirm={() =>
-                    active !== null &&
-                    confirm.mutate({ operationId: newOperationId(), take: shown.id, cut: active })
-                  }
-                  onRerecord={() =>
-                    active !== null &&
-                    rerecordAndGo.mutate({ operationId: newOperationId(), entry: active.id })
-                  }
-                  busy={reviewBusy}
-                />
+              {queue !== undefined && uncut === null && (
+                <>
+                  <hr className="h-px border-0 bg-slate-6" />
+
+                  <ReviewEntry
+                    item={review}
+                    adopted={isAdopted}
+                    individual={summary.mode === "INDIVIDUAL"}
+                    onConfirm={() =>
+                      active !== null &&
+                      confirm.mutate({ operationId: newOperationId(), take: shown.id, cut: active })
+                    }
+                    onRerecord={() =>
+                      active !== null &&
+                      rerecordAndGo.mutate({ operationId: newOperationId(), entry: active.id })
+                    }
+                    busy={reviewBusy}
+                  />
+                </>
               )}
 
               <hr className="h-px border-0 bg-slate-6" />
@@ -413,12 +419,12 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="primary"
-                  onClick={() => sing.mutate({ takeId: shownNumber, midi: BASE_MIDI })}
-                  disabled={cuts.length === 0}
+                  onClick={() => sing.mutate({ take: shown.id, midi: BASE_MIDI })}
+                  disabled={uncut === null && cuts.length === 0}
                 >
                   歌わせる
                 </Button>
-                <Button variant="secondary" onClick={() => playRaw.mutate(shownNumber)}>
+                <Button variant="secondary" onClick={() => playRaw.mutate(shown.id)}>
                   録った音を聴く
                 </Button>
                 <Button variant="ghost" onClick={() => stopPreview.mutate()}>
@@ -436,9 +442,9 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
                       key={p.midi}
                       variant="secondary"
                       size="sm"
-                      disabled={cuts.length === 0}
+                      disabled={uncut === null && cuts.length === 0}
                       aria-label={`${p.label}歌わせる`}
-                      onClick={() => sing.mutate({ takeId: shownNumber, midi: p.midi })}
+                      onClick={() => sing.mutate({ take: shown.id, midi: p.midi })}
                     >
                       {p.label}
                     </Button>

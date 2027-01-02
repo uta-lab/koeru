@@ -5,7 +5,7 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 import { Button } from "~/components/button";
 import { PlayTakeDocument, SingSongDocument, StopPlaybackDocument } from "~/gql/graphql";
 import { on, send } from "~/lib/graphql/bridge.mock";
-import type { PlaybackId, ProjectLease } from "~/lib/graphql/scalars";
+import type { PlaybackId, ProjectLease, TakeId } from "~/lib/graphql/scalars";
 import { api, errorMessage } from "~/lib/ipc";
 import { playTake, stopPlayback } from "~/lib/playback";
 import { singSong } from "~/lib/songs";
@@ -21,7 +21,7 @@ const PROJECT = "lease" as ProjectLease;
 
 const Holder = () => {
   const queryClient = useQueryClient();
-  const play = useMutation({ mutationFn: () => playTake(queryClient, PROJECT, 1) });
+  const play = useMutation({ mutationFn: () => playTake(queryClient, PROJECT, "1" as TakeId) });
   const sing = useMutation({ mutationFn: () => singSong(queryClient, PROJECT, "s1") });
   const stop = useMutation({ mutationFn: () => stopPlayback(queryClient) });
 

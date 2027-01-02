@@ -115,29 +115,24 @@ const opened = (lease: ProjectLease | null): ProjectLease => {
   return lease;
 };
 
-/* 旧いコマンドから来る番号と、GraphQL の `TakeId`（同じ番号を字にしたもの）の両方を受ける。 */
-type Take = number | TakeId;
-
-const startTake = async (lease: ProjectLease | null, take: Take) => {
-  const { playTake: payload } = await readable(
-    execute(PlayTake, { lease: opened(lease), take: String(take) as TakeId }),
-  );
+const startTake = async (lease: ProjectLease | null, take: TakeId) => {
+  const { playTake: payload } = await readable(execute(PlayTake, { lease: opened(lease), take }));
   if (payload.outcome.__typename !== "PlaybackStarted") throw new Error(payload.outcome.message);
   return payload.outcome;
 };
 
 /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。 鳴らせなかった理由は投げる。 */
-export const playTake = (client: QueryClient, lease: ProjectLease | null, take: Take) =>
+export const playTake = (client: QueryClient, lease: ProjectLease | null, take: TakeId) =>
   hold(client, startTake(lease, take));
 
 const startAudition = async (
   lease: ProjectLease | null,
-  { take, tone, lengthMs }: { take: Take; tone: number; lengthMs: number },
+  { take, tone, lengthMs }: { take: TakeId; tone: number; lengthMs: number },
 ) => {
   const { auditionTake: payload } = await readable(
     execute(AuditionTake, {
       lease: opened(lease),
-      take: String(take) as TakeId,
+      take,
       tone,
       lengthMs,
     }),
@@ -150,7 +145,7 @@ const startAudition = async (
 export const auditionTake = (
   client: QueryClient,
   lease: ProjectLease | null,
-  audition: { take: Take; tone: number; lengthMs: number },
+  audition: { take: TakeId; tone: number; lengthMs: number },
 ) => hold(client, startAudition(lease, audition));
 
 const startGuidePitch = async (client: QueryClient, project: ProjectLease, tone: number) => {

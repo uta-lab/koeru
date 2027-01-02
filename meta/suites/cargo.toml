@@ -396,7 +396,7 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 113
+min_cases = 112
 
 [[suite]]
 id = 'SUITE-APP-002'

@@ -41,7 +41,7 @@ import { VoiceSettings } from "~/components/voice-settings";
 import { graphql } from "~/gql";
 import type { ChooseRecordingOrderMutationVariables } from "~/gql/graphql";
 import { graphqlQuery, newOperationId } from "~/lib/graphql/client";
-import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
+import type { DeviceId, ProjectLease, TakeId } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery } from "~/lib/input-lease";
 import { errorMessage } from "~/lib/ipc";
 import { playGuidePitch, playTake, stopPlayback } from "~/lib/playback";
@@ -320,7 +320,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
    * 前の失敗を消すのが `onMutate` に寄るので、書き忘れる場所が無くなる。
    */
   const playRaw = useMutation({
-    mutationFn: (takeId: number) => playTake(queryClient, lease, takeId),
+    mutationFn: (played: TakeId) => playTake(queryClient, lease, played),
     onMutate: () => setError(null),
     onError: fail,
   });
@@ -514,7 +514,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                     rowText={takeRow.prompt}
                     units={takeRow.unitCount}
                     busy={recording || continuous}
-                    onListen={() => playRaw.mutate(Number(take.id))}
+                    onListen={() => playRaw.mutate(take.id)}
                     onRetake={() => retake(take.row)}
                     onOpen={() => openTake(take.row)}
                   />

@@ -35,17 +35,19 @@ const SLOTS: readonly { slot: BoundarySlot; label: string; raw: string }[] = [
 /**
  * その値を、`oto.ini` と同じ数で（ミリ秒）。 頭の余白のほかは、頭の余白からの長さで言う。
  *
- * 終わりの余白は負の数で出す。 UTAU の慣例で、負なら「頭の余白からの長さ」。
+ * 終わりの余白は負の数で出す。 UTAU の慣例で、負なら「頭の余白からの長さ」。 終わりが
+ * 頭の余白より前にあると負では書けないので、そのときだけ正の数、「ファイル末尾からの距離」で出す。
  */
-const inOtoIni = (slot: BoundarySlot, { at }: Cut): number => {
+const inOtoIni = (slot: BoundarySlot, { at }: Cut, durationMs: number): number => {
   if (slot === "OFFSET") return at.OFFSET;
   const length = at[slot] - at.OFFSET;
-  return slot === "CUTOFF" ? -length : length;
+  if (slot !== "CUTOFF") return length;
+  return length < 0 ? durationMs - at.CUTOFF : -length;
 };
 
 /** その値を、言い換えた側の言い方で。終わりの余白だけ素材の長さから引いて出す。 */
 const spoken = (slot: BoundarySlot, cut: Cut, durationMs: number): string => {
-  const ms = slot === "CUTOFF" ? durationMs - usableSpan(cut)[1] : inOtoIni(slot, cut);
+  const ms = slot === "CUTOFF" ? durationMs - usableSpan(cut)[1] : inOtoIni(slot, cut, durationMs);
   return `${(ms / 1000).toFixed(3)} 秒`;
 };
 
@@ -105,7 +107,9 @@ export const TakeValues = ({
               <dt className="text-xs text-slate-11">{raw ? rawLabel : label}</dt>
               <dd className="m-0 flex flex-col items-start gap-1">
                 <span className="select-text font-mono text-sm text-slate-12 tabular-nums">
-                  {raw ? `${inOtoIni(slot, cut).toFixed(3)} ms` : spoken(slot, cut, durationMs)}
+                  {raw
+                    ? `${inOtoIni(slot, cut, durationMs).toFixed(3)} ms`
+                    : spoken(slot, cut, durationMs)}
                 </span>
                 {pinned.includes(slot) && (
                   <>
