@@ -523,6 +523,15 @@ impl TakePort for Studio {
             return Err(AppError::from(koeru_audio::SessionError::NotEnoughSpace)
                 .saying("保存先の残量が1テイクぶんを割った"));
         }
+        // 見積もりはマイクを開いたときのもの。 **そのとき足りなければ、あとで空けても、
+        // 開き直すまで断り続けた。** 足りていたなら見積もり直さない。 録り進めた先で残り全部に
+        // 足りなくなっても、1テイクぶんがあれば次は録れる（`REQ-GF2NTS`）。
+        if !self.session.has_space() {
+            self.estimate_space()?;
+            if !self.session.has_space() {
+                return Err(koeru_audio::SessionError::NotEnoughSpace.into());
+            }
+        }
 
         // 遡れる分が足りないことは止める理由にしない。 記録して進む。
         // 収録画面に入った直後は、まだプリロールが溜まりきっていない。

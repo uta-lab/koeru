@@ -276,6 +276,16 @@ impl Studio {
         self.pump().expect("開いていること").test_fill_disk(full);
     }
 
+    /// テスト用。 空きが足りないと見積もったことにする。
+    ///
+    /// # Panics
+    ///
+    /// 録っている途中。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn test_estimate_short(&mut self) {
+        self.session.estimate_space(1, 0).expect("録っていないこと");
+    }
+
     /// テスト用。 状態機械だけを作り直し、録音中だったことを忘れさせる。
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn test_forget_session(&mut self) {

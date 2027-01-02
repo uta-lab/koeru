@@ -309,6 +309,12 @@ impl Session {
         self.settled()
     }
 
+    /// 最後の見積もりで、残量が足りていたか。 見積もっていなければ `false`。
+    #[must_use]
+    pub const fn has_space(&self) -> bool {
+        self.space_estimated && self.space_sufficient
+    }
+
     /// `OBL-TN4B8M` / `OBL-ZD1SGQ` 収録は、デバイスが生きていて入力が届き、
     /// 校正済みで、残量が足りているときだけ始められる。
     #[tracing::instrument(skip(self), fields(takes = self.takes))]
@@ -323,7 +329,7 @@ impl Session {
                 actual: self.gain,
             });
         }
-        if !(self.space_estimated && self.space_sufficient) {
+        if !self.has_space() {
             return Err(SessionError::NotEnoughSpace);
         }
         self.expect_not_recording()?;

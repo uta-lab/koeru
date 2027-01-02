@@ -161,7 +161,7 @@ impl ProjectRuntime {
     ///
     /// # Errors
     ///
-    /// 貸与が閉じている、行が無い、置き場所を決められない、`port` が断った。
+    /// 貸与が閉じている、行が無い、置き場所を決められない、`port` が断った、台帳を書けない。
     #[tracing::instrument(skip_all)]
     pub fn start_take<P: TakePort>(
         &self,
@@ -207,6 +207,13 @@ impl ProjectRuntime {
         // 残りが1テイクぶんを割ったら、次を始めさせない（`REQ-GF2NTS`）。
         // 進行中のテイクは最後まで録りきるので、止めるのはここだけ。
         port.ensure_room()?;
+
+        // 空きが無いと台帳も書けず、止めた録音の予定が録音中のまま残る（[`Self::settle_capture`]）。
+        // **そのままだと、空けても、開き直すまで次の予定を書けない。** 録っている間は触らない。
+        // `port` を排他で借りているので、確かめてから予定を書くまでに録音は始まらない。
+        if port.active().is_none() {
+            capture::settle_all(&mut *writer()?, root, &now_rfc3339()).map_err(TakeError::from)?;
+        }
 
         let capture = CaptureId::generate();
         writer()?
@@ -267,6 +274,9 @@ impl ProjectRuntime {
             .filter(|a| a.capture == *capture)
             .map(|a| a.row_id.clone())
         else {
+            // 止めたときに印を付けられなかった録音なら、ここで付け直す。 残すと、録って
+            // いないのに録音中として、採用の切り替えや書き出しまで断られる。
+            self.settle_capture(lease, capture);
             return Ok(Finished::RecoveryRequired);
         };
         port.ensure_open()?;
@@ -310,7 +320,8 @@ impl ProjectRuntime {
 
     /// 確定できなかった録音の予定へ、場所に残ったものを見て印を付ける（[`capture::settle`]）。
     ///
-    /// 呼び出し側の失敗をそのまま返させるため、ここの失敗は記録だけする。
+    /// 呼び出し側の失敗をそのまま返させるため、ここの失敗は記録だけする。 付けられなかった印は、
+    /// 次を録り始める前に付ける（[`Self::start_take`]）。
     fn settle_capture(&self, lease: &ProjectLease, capture: &CaptureId) {
         const PHASE: &str = "capture.settle";
         let mut writer = match self.writer(lease) {

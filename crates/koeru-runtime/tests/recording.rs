@@ -325,6 +325,25 @@ fn 書きかけを開けなければ_予定に放棄の印が付き_次を始め
     );
 }
 
+/// 録音中かどうかを `mark` の断りだけに頼らない。 この代わりの `mark` は録音中でも通す。
+#[test]
+fn 録っている間に始めても_録っている予定に印を付けない() {
+    let mut b = bench("live");
+    let capture = b.start().expect("始められること");
+    let e = b.start().expect_err("次を始められないこと");
+    assert!(
+        matches!(&e, FakeError::Take(t) if t.code() == "ledger.capture_already_open"),
+        "{e:?}"
+    );
+    assert_eq!(b.ledger().0, vec![IntentState::Open]);
+
+    let got = b
+        .finish(&OperationId::generate(), &capture)
+        .expect("確定できること");
+    assert!(matches!(got, Finished::Committed { .. }));
+    assert_eq!(b.ledger().0, vec![IntentState::Committed]);
+}
+
 #[test]
 fn 知らない行では_起点を取るだけで終わる() {
     let mut b = bench("unknown-row");
@@ -432,13 +451,21 @@ fn 送り直しには_録音が止まっていても受領証で答える() {
 fn 持っていない録音は_復旧の口へ回す() {
     let mut b = bench("recovery");
     let capture = b.start().expect("始められること");
-    // 落ちて開き直したのと同じ。 予定は残っているが、録っている側は知らない。
+    // 止めたときに印を付けられなかったのと同じ。 予定は残っているが、録っている側は知らない。
     b.port.active = None;
-    let got = b
-        .finish(&OperationId::generate(), &capture)
-        .expect("答えること");
-    assert!(matches!(got, Finished::RecoveryRequired));
-    assert_eq!(b.ledger().0, vec![IntentState::Open], "何も書かないこと");
+    for _ in 0..2 {
+        let got = b
+            .finish(&OperationId::generate(), &capture)
+            .expect("答えること");
+        assert!(matches!(got, Finished::RecoveryRequired));
+        assert_eq!(
+            b.ledger(),
+            (vec![IntentState::Partial], vec![]),
+            "録音中のまま残さず、テイクにもしないこと"
+        );
+        assert_eq!(b.files(), vec![format!("{}.part", b.wav())]);
+    }
+    assert_eq!(b.receipts(), 0);
 }
 
 #[test]

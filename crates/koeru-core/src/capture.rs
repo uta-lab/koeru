@@ -153,6 +153,24 @@ pub fn settle(
     Ok(Some(mark))
 }
 
+/// 録音に使っていた予定の全部に印を付ける（[`settle`]）。 付けた印を返す。
+///
+/// 台帳を書けないあいだに終わった録音は、印が付かずに残る。 開いたときの検証（[`verify`]）と、
+/// 次を録り始める前に呼ぶ。 どちらでも同じ印になる。
+///
+/// 同じプロセスで録音している間に呼ばない。 録音に使っている予定を、落ちたものとして扱う。
+///
+/// # Errors
+///
+/// 有無を確かめられない、台帳を読み書きできない。 途中まで付けた印は残る。
+pub fn settle_all(ledger: &mut Ledger, root: &Path, at: &str) -> Result<Vec<Leftover>> {
+    let mut marks = Vec::new();
+    for intent in ledger.open_intents()? {
+        marks.extend(settle(ledger, root, &intent.capture, at)?);
+    }
+    Ok(marks)
+}
+
 /// 台帳に載っていない確定済みの WAV（`OBL-1Z8DAG` の孤児）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Orphan {
@@ -177,7 +195,7 @@ pub struct Report {
 
 /// 開いたときに、落ちたあとに残ったものを見て回る（`REQ-SBRJ8T`、`REQ-BH5TQ4`）。
 ///
-/// 1. 落ちたときに録音に使っていた予定に、場所を見て印を付ける（[`settle`]）
+/// 1. 落ちたときに録音に使っていた予定に、場所を見て印を付ける（[`settle_all`]）
 /// 2. `audio_dir` の下で台帳に載っていない WAV を集め、同じ場所を持つ予定と突き合わせる
 ///
 /// 同じプロセスで録音している間に呼ばない。 録音に使っている予定を、落ちたものとして扱う。
@@ -186,12 +204,11 @@ pub struct Report {
 ///
 /// 有無を確かめられない、`audio_dir` を読めない、台帳を読み書きできない。
 pub fn verify(ledger: &mut Ledger, root: &Path, audio_dir: &Path, at: &str) -> Result<Report> {
-    let mut report = Report::default();
-    for intent in ledger.open_intents()? {
-        if settle(ledger, root, &intent.capture, at)? == Some(Leftover::Abandoned) {
-            report.abandoned += 1;
-        }
-    }
+    let marks = settle_all(ledger, root, at)?;
+    let mut report = Report {
+        abandoned: marks.iter().filter(|m| **m == Leftover::Abandoned).count(),
+        ..Report::default()
+    };
 
     let mut on_disk = Vec::new();
     collect_wavs(root, audio_dir, &mut on_disk)?;
