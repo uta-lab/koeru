@@ -86,7 +86,6 @@ fn 画面のbindingsがrustと一致する() {
 
     if std::env::var_os("KOERU_WRITE_BINDINGS").is_some() {
         std::fs::write(&path, &generated).expect("bindings を書けること");
-        return;
     }
 
     let current = std::fs::read_to_string(&path).unwrap_or_default();
