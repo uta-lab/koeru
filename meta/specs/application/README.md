@@ -73,30 +73,19 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 
 ## 旧コマンドからの移行
 
-tauri-specta の 30 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
+tauri-specta の 19 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
 GraphQL へ移したコマンドは、登録からも表からも消す。
 新しい操作を tauri-specta に足さない（`DEC-NWRM7M`）。 刷新の例外（`DEC-DEH9HF`）は `DEC-R9D5SA` が
 置き換えた。 例外で足したものは表の末尾に並び、GraphQL へ移すまで残る。
 
 | コマンド | 行き先 | 種類 |
 |---|---|---|
-| `start_take` | `Mutation.startTake`（`row` を省く） | Mutation |
-| `start_retake` | `Mutation.startTake`（`row` を指す） | Mutation |
 | `otos_of_take` | `Take.entries` | Query |
-| `play_take` | `Mutation.playTake` と `Subscription.playbackEvents` | Mutation |
 | `stream_envelope` | `Subscription.inputEnvelope` | Subscription |
 | `stop_envelope_stream` | 無くなる。 観測をやめるのは transport の unsubscribe（T10） | 廃止 |
 | `finish_take` | `Mutation.finishTake`。 解析の進みは `Take.analysis` と `Subscription.jobEvents` | Mutation |
-| `preview` | `Mutation.auditionTake` | Mutation |
 | `preroll_ms` | `InputEnvelopeFrame.prerollMs`。 テイクごとは `CaptureReport.prerollMs` | Subscription |
-| `calibrate` | `Mutation.calibrateInput` | Mutation |
-| `gain_drift` | `InputLease.gainDrift` | Query |
-| `restore_saved_gain` | `Mutation.restoreSavedGain` | Mutation |
-| `output_kind` | `Query.audio` の `outputRoute` | Query |
-| `check_guide_leak` | `Mutation.checkGuideLeak`。 最後の結果は `InputLease.lastGuideLeakCheck` | Mutation |
-| `play_pitch` | `Mutation.playGuidePitch` | Mutation |
 | `pending_work` | `Subscription.jobQueue`。 今の数は `Project.jobs` | Subscription |
-| `use_mixed_channels` | `Mutation.mixInputChannels` | Mutation |
 | `stop_preview` | `Mutation.stopPlayback` | Mutation |
 | `review_summary` | `ReviewFacet` の `mode` / `summary` | Query |
 | `review_queue` | `ReviewFacet.queue` | Query |

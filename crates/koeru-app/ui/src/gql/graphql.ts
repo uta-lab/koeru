@@ -1,10 +1,17 @@
 /* eslint-disable */
-import type { Base64Bytes, ByteCount, CaptureId, DateTime, DeviceId, ExportPlanId, InputLeaseId, MethodPresetId, NoteId, OperationId, ProjectId, ProjectLease, ReleaseId, Revision, RowId, SampleCount, SongId, SubbankId, TakeId } from '../lib/graphql/scalars';
+import type { Base64Bytes, ByteCount, CaptureId, DateTime, DeviceId, ExportPlanId, InputLeaseId, MethodPresetId, NoteId, OperationId, PlaybackId, ProjectId, ProjectLease, ReleaseId, Revision, RowId, SampleCount, SongId, SubbankId, TakeId } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+/** 確定の状態。 */
+export type CommitState =
+  | 'COMMITTED'
+  | 'NOT_COMMITTED'
+  | 'NOT_STARTED'
+  | 'UNKNOWN';
+
 /** 同意の状態。 送るのは `GRANTED` のときだけ。 */
 export type ConsentState =
   | 'GRANTED'
@@ -50,6 +57,12 @@ export type FileInput = {
   /** 題の候補を作るための名前。 ディレクトリを含めない。 */
   name: string;
 };
+
+export type GainControl =
+  | 'HARDWARE'
+  /** 校正に使わない（`REQ-XT9T78`）。 */
+  | 'SOFTWARE'
+  | 'UNAVAILABLE';
 
 /**
  * 本人が選べる11色。 色の値は画面が持つ。 赤系と琥珀系は入れない（`DEC-W0WJQA`）。
@@ -159,7 +172,60 @@ export type BundledModelNoticeQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type BundledModelNoticeQuery = { application: { bundledModelNotice: string } };
 
+export type CalibrateInputMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  input: InputLeaseId;
+  durationMs: number;
+}>;
+
+
+export type CalibrateInputMutation = { calibrateInput: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'InputCalibrated', gain: number | null, control: GainControl, peakDbfs: number | null, settled: boolean }
+      | { __typename: 'InputLeaseEnded', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'StorageProblem', message: string }
+     } };
+
+export type GainDriftQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type GainDriftQuery = { project:
+    | { __typename: 'Project', recording: { input: { id: InputLeaseId, gainDrift: { savedGain: number, currentGain: number } | null } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type RestoreSavedGainMutationVariables = Exact<{
+  input: InputLeaseId;
+}>;
+
+
+export type RestoreSavedGainMutation = { restoreSavedGain: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'InputLeaseEnded', message: string }
+      | { __typename: 'SavedGainRestored' }
+     } };
+
 export type ItemList_RecordingRowFragment = { id: RowId, prompt: string, unitCount: number, taken: { total: number } } & { ' $fragmentName'?: 'ItemList_RecordingRowFragment' };
+
+export type CheckGuideLeakMutationVariables = Exact<{
+  input: InputLeaseId;
+  tone: number;
+}>;
+
+
+export type CheckGuideLeakMutation = { checkGuideLeak: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'GuideLeakChecked', check: { leaking: boolean } }
+      | { __typename: 'InputLeaseEnded', message: string }
+     } };
 
 export type MethodPresetsQueryVariables = Exact<{
   toneCount: number;
@@ -585,6 +651,59 @@ export type RenameProjectMutation = { renameProject: { outcome:
       | { __typename: 'StorageProblem', message: string }
      } };
 
+export type PlayTakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  take: TakeId;
+}>;
+
+
+export type PlayTakeMutation = { playTake: { outcome:
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'PlaybackStarted', playback: PlaybackId }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+     } };
+
+export type AuditionTakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  take: TakeId;
+  tone: number;
+  lengthMs: number;
+}>;
+
+
+export type AuditionTakeMutation = { auditionTake: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'EngineFailed', message: string }
+      | { __typename: 'PlaybackStarted', playback: PlaybackId }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+     } };
+
+export type PlayGuidePitchMutationVariables = Exact<{
+  input: InputLeaseId;
+  tone: number;
+}>;
+
+
+export type PlayGuidePitchMutation = { playGuidePitch: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'InputLeaseEnded', message: string }
+      | { __typename: 'PlaybackStarted', playback: PlaybackId }
+     } };
+
+export type StopPlaybackMutationVariables = Exact<{
+  playback: PlaybackId;
+}>;
+
+
+export type StopPlaybackMutation = { stopPlayback: { outcome:
+      | { __typename: 'PlaybackAlreadyEnded' }
+      | { __typename: 'PlaybackStopped' }
+     } };
+
 export type RecordingProgressQueryVariables = Exact<{
   lease: ProjectLease;
   subbank?: SubbankId | null | undefined;
@@ -669,6 +788,25 @@ export type RecordingSpaceQuery = { project:
     | { __typename: 'Project', recording: { space: { remainingRows: number, rowsThatFit: number, sufficient: boolean } } }
     | { __typename: 'ProjectLeaseExpired', message: string }
    };
+
+export type StartTakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  input: InputLeaseId;
+  row?: RowId | null | undefined;
+  subbank?: SubbankId | null | undefined;
+}>;
+
+
+export type StartTakeMutation = { startTake: { outcome:
+      | { __typename: 'ActionRejected', commit: CommitState, message: string }
+      | { __typename: 'DeviceUnavailable', commit: CommitState, message: string }
+      | { __typename: 'InputLeaseEnded', commit: CommitState, message: string }
+      | { __typename: 'ProjectLeaseExpired', commit: CommitState, message: string }
+      | { __typename: 'ReferenceNotFound', commit: CommitState, message: string }
+      | { __typename: 'ResourceBusy', commit: CommitState, message: string }
+      | { __typename: 'StorageProblem', commit: CommitState, message: string }
+      | { __typename: 'TakeStarted', capture: { id: CaptureId } }
+     } };
 
 export type AdoptTakeMutationVariables = Exact<{
   lease: ProjectLease;
@@ -758,7 +896,7 @@ export type SingSongMutation = { singSong: { outcome:
       | { __typename: 'EngineFailed', message: string }
       | { __typename: 'ProjectLeaseExpired', message: string }
       | { __typename: 'ReferenceNotFound', message: string }
-      | { __typename: 'SongPlaybackStarted', durationMs: number, pitchRegionSwitches: Array<{ note: NoteId }> }
+      | { __typename: 'SongPlaybackStarted', playback: PlaybackId, durationMs: number, pitchRegionSwitches: Array<{ note: NoteId }> }
      } };
 
 export type SubbanksQueryVariables = Exact<{
@@ -1086,6 +1224,76 @@ export const BundledModelNoticeDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:d2e3df5dab486a0fb94f7dfa66327629078938dcf49bb2ba79d1fdefddc844b8"}) as unknown as TypedDocumentString<BundledModelNoticeQuery, BundledModelNoticeQueryVariables>;
+export const CalibrateInputDocument = new TypedDocumentString(`
+    mutation CalibrateInput($lease: ProjectLease!, $operationId: OperationId!, $input: InputLeaseId!, $durationMs: Int!) {
+  calibrateInput(
+    input: {lease: $lease, operationId: $operationId, input: $input, durationMs: $durationMs}
+  ) {
+    outcome {
+      __typename
+      ... on InputCalibrated {
+        gain
+        control
+        peakDbfs
+        settled
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:079394a360c6b1461eea39dfd634a23d0aa590e1fad5dd47ae7423729b5267e3"}) as unknown as TypedDocumentString<CalibrateInputMutation, CalibrateInputMutationVariables>;
+export const GainDriftDocument = new TypedDocumentString(`
+    query GainDrift($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      recording {
+        input {
+          id
+          gainDrift {
+            savedGain
+            currentGain
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:af341a5801cbac4439b6a0be5ddc2acbc5cb8d037fea348540b01c19a528eeec"}) as unknown as TypedDocumentString<GainDriftQuery, GainDriftQueryVariables>;
+export const RestoreSavedGainDocument = new TypedDocumentString(`
+    mutation RestoreSavedGain($input: InputLeaseId!) {
+  restoreSavedGain(input: {input: $input}) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:0b977853b888384fdb7b951053eff2b12d9f349decd4bd014a14e8e6e4e62a78"}) as unknown as TypedDocumentString<RestoreSavedGainMutation, RestoreSavedGainMutationVariables>;
+export const CheckGuideLeakDocument = new TypedDocumentString(`
+    mutation CheckGuideLeak($input: InputLeaseId!, $tone: Int!) {
+  checkGuideLeak(input: {input: $input, tone: $tone}) {
+    outcome {
+      __typename
+      ... on GuideLeakChecked {
+        check {
+          leaking
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:2782163ced521107e60cf31f0889efac790a579291a70ed7dccdd06f91a34738"}) as unknown as TypedDocumentString<CheckGuideLeakMutation, CheckGuideLeakMutationVariables>;
 export const MethodPresetsDocument = new TypedDocumentString(`
     query MethodPresets($toneCount: Int!) {
   catalog {
@@ -1714,6 +1922,62 @@ export const RenameProjectDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:05a09603e6ef1564e4ca6511774d8ca94a0f449b73e2b5af4292dcaa458a59e4"}) as unknown as TypedDocumentString<RenameProjectMutation, RenameProjectMutationVariables>;
+export const PlayTakeDocument = new TypedDocumentString(`
+    mutation PlayTake($lease: ProjectLease!, $take: TakeId!) {
+  playTake(input: {lease: $lease, take: $take}) {
+    outcome {
+      __typename
+      ... on PlaybackStarted {
+        playback
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:3d0b4a708e293f403be8b78ba477d7933e20f6e116b4bb968672d81f81edd4c9"}) as unknown as TypedDocumentString<PlayTakeMutation, PlayTakeMutationVariables>;
+export const AuditionTakeDocument = new TypedDocumentString(`
+    mutation AuditionTake($lease: ProjectLease!, $take: TakeId!, $tone: Int!, $lengthMs: Float!) {
+  auditionTake(
+    input: {lease: $lease, take: $take, tone: $tone, lengthMs: $lengthMs}
+  ) {
+    outcome {
+      __typename
+      ... on PlaybackStarted {
+        playback
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:f006ce908a24fc430eb8438eb91ee475a2f900740e3e4f567ea1fa956beadbad"}) as unknown as TypedDocumentString<AuditionTakeMutation, AuditionTakeMutationVariables>;
+export const PlayGuidePitchDocument = new TypedDocumentString(`
+    mutation PlayGuidePitch($input: InputLeaseId!, $tone: Int!) {
+  playGuidePitch(input: {input: $input, tone: $tone}) {
+    outcome {
+      __typename
+      ... on PlaybackStarted {
+        playback
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:a07a797d3b0041b2d4fb075351cf8d7376367f394c6f068340bb72b1f8a6ebd2"}) as unknown as TypedDocumentString<PlayGuidePitchMutation, PlayGuidePitchMutationVariables>;
+export const StopPlaybackDocument = new TypedDocumentString(`
+    mutation StopPlayback($playback: PlaybackId!) {
+  stopPlayback(input: {playback: $playback}) {
+    outcome {
+      __typename
+    }
+  }
+}
+    `, {"hash":"sha256:a5a86a982a172b1917c44373f64a4ac2ea0d9b62ce5507e98328fc1396239e8c"}) as unknown as TypedDocumentString<StopPlaybackMutation, StopPlaybackMutationVariables>;
 export const RecordingProgressDocument = new TypedDocumentString(`
     query RecordingProgress($lease: ProjectLease!, $subbank: SubbankId) {
   project(lease: $lease) {
@@ -1916,6 +2180,24 @@ export const RecordingSpaceDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:53761e3c5458cfb73d90a6caa8dca45df84a01d7d2ea54894339ac3734657a3e"}) as unknown as TypedDocumentString<RecordingSpaceQuery, RecordingSpaceQueryVariables>;
+export const StartTakeDocument = new TypedDocumentString(`
+    mutation StartTake($lease: ProjectLease!, $input: InputLeaseId!, $row: RowId, $subbank: SubbankId) {
+  startTake(input: {lease: $lease, input: $input, row: $row, subbank: $subbank}) {
+    outcome {
+      __typename
+      ... on TakeStarted {
+        capture {
+          id
+        }
+      }
+      ... on Problem {
+        commit
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:6196facf33f676025c49f500c8aa9059af7ca72980d03080a11acd22f3a77307"}) as unknown as TypedDocumentString<StartTakeMutation, StartTakeMutationVariables>;
 export const AdoptTakeDocument = new TypedDocumentString(`
     mutation AdoptTake($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $row: RowId!, $take: TakeId!) {
   adoptTake(
@@ -2014,6 +2296,7 @@ export const SingSongDocument = new TypedDocumentString(`
     outcome {
       __typename
       ... on SongPlaybackStarted {
+        playback
         durationMs
         pitchRegionSwitches {
           note
@@ -2025,7 +2308,7 @@ export const SingSongDocument = new TypedDocumentString(`
     }
   }
 }
-    `, {"hash":"sha256:09fe70d96a9279a734e5af2b50ca4c1c6dfc9443ab4a87174a83a62f2eeba6aa"}) as unknown as TypedDocumentString<SingSongMutation, SingSongMutationVariables>;
+    `, {"hash":"sha256:6fb6059cf6841e0136daffd2321d2b2c7f3f74b1d429a0158cc243a7cc352be2"}) as unknown as TypedDocumentString<SingSongMutation, SingSongMutationVariables>;
 export const SubbanksDocument = new TypedDocumentString(`
     query Subbanks($lease: ProjectLease!) {
   project(lease: $lease) {

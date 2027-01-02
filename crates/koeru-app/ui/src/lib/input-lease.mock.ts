@@ -1,7 +1,7 @@
 /*
- * story 用の、入力を持つ Rust の代わり。 開いているかを覚えて、`~/lib/input-lease` の
- * operation に答える。 断り方と、失敗したときに何が残るかは `Studio::arm_device` と
- * `probe_input` に合わせる。
+ * story 用の、入力を持つ Rust の代わり。 開いているかと録っているかを覚えて、
+ * `~/lib/input-lease` の operation と録り始め（`startTake`）に答える。 断り方と、失敗した
+ * ときに何が残るかは `Studio::arm_device`・`probe_input`・`host_start_take` に合わせる。
  */
 import {
   ArmInputDocument,
@@ -9,6 +9,8 @@ import {
   CurrentInputDocument,
   InputDevicesDocument,
   ProbeInputDocument,
+  StartTakeDocument,
+  type StartTakeMutation,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { CaptureId, DeviceId, InputLeaseId } from "~/lib/graphql/scalars";
@@ -26,6 +28,23 @@ type Options = {
   /** 開いて確かめたときのピーク。 0 なら届いていない。 */
   peak?: number;
   processing?: "STANDARD" | "VOICE_ISOLATION";
+};
+
+const CAPTURE = "capture" as CaptureId;
+
+export const 始まった: StartTakeMutation = {
+  startTake: { outcome: { __typename: "TakeStarted", capture: { id: CAPTURE } } },
+};
+
+export const 貸与が切れていた: StartTakeMutation = {
+  startTake: {
+    outcome: {
+      __typename: "InputLeaseEnded",
+      commit: "NOT_COMMITTED",
+      message:
+        "マイクが切り替わったか、外れています。つながっているか確かめて、もう一度押してください。",
+    },
+  },
 };
 
 export const 入力 = ({
@@ -64,7 +83,7 @@ export const 入力 = ({
   on(CurrentCaptureDocument).respond(() => ({
     project: {
       __typename: "Project",
-      recording: { activeCapture: recording ? { id: "capture" as CaptureId } : null },
+      recording: { activeCapture: recording ? { id: CAPTURE } : null },
     },
   }));
   on(ArmInputDocument).respond(({ device }) => {
@@ -104,6 +123,18 @@ export const 入力 = ({
     if (!hasInput(peak)) opened = null;
     return { probeInput: { outcome: { __typename: "InputProbed", peak } } };
   });
+  on(StartTakeDocument).respond(({ input }) => {
+    if (opened?.id !== input) return 貸与が切れていた;
+    if (recording) {
+      return {
+        startTake: {
+          outcome: { __typename: "ResourceBusy", commit: "NOT_COMMITTED", message: "すでに収録中" },
+        },
+      };
+    }
+    recording = true;
+    return 始まった;
+  });
 
   return {
     /** Rust の側で開き直す（挿し直し）。 */
@@ -111,6 +142,10 @@ export const 入力 = ({
     /** Rust の側で閉じる（抜けた）。 */
     閉じる: () => {
       opened = null;
+    },
+    /** 画面へ答えが届かなくても、Rust の側では録り始めている。 */
+    録り始める: () => {
+      recording = true;
     },
     録り終える: () => {
       recording = false;

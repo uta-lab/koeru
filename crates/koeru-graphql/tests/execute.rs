@@ -11,6 +11,8 @@ mod distribution;
 mod observe;
 #[path = "execute_recording/mod.rs"]
 mod recording;
+#[path = "execute/takes.rs"]
+mod takes;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -187,6 +189,8 @@ mutation Dismiss($lease: ProjectLease!, $id: OperationId!) {
 struct Slot(
     Mutex<Option<Arc<ProjectRuntime>>>,
     OnceLock<Arc<JobRuntime>>,
+    /// 次に仕事を引かれたときに1回だけ走らせる。 読みの途中に割り込む。
+    Mutex<Option<Box<dyn FnOnce() + Send>>>,
 );
 
 impl OpenProjects for Slot {
@@ -195,10 +199,18 @@ impl OpenProjects for Slot {
     }
 
     fn jobs(&self) -> Option<Arc<JobRuntime>> {
+        let interrupt = self.2.lock().expect("毒されていないこと").take();
+        if let Some(interrupt) = interrupt {
+            interrupt();
+        }
         let jobs = self
             .1
             .get_or_init(|| JobRuntime::start(JobConfig::default()));
         Some(Arc::clone(jobs))
+    }
+
+    fn aligner_identity(&self) -> Option<Arc<str>> {
+        Some(Arc::from(takes::ALIGNER))
     }
 }
 
@@ -338,6 +350,10 @@ fn executor(
         .as_object_mut()
         .expect("オブジェクトであること")
         .append(&mut observe::operations());
+    operations
+        .as_object_mut()
+        .expect("オブジェクトであること")
+        .append(&mut takes::operations());
     for (name, document) in recording::operations() {
         operations[name] = json!(document);
     }

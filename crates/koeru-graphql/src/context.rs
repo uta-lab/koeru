@@ -29,6 +29,10 @@ pub trait OpenProjects: Send + Sync + 'static {
     /// 背後の仕事。 アプリの寿命で1つなので、開き直しても変わらない。
     /// アプリの状態がまだ無ければ `None`。
     fn jobs(&self) -> Option<Arc<JobRuntime>>;
+
+    /// 今のアライナの札（`REQ-75FAYQ`）。 解析のエンジンが無ければ `None`。
+    /// `current` と同じく、収録の状態のロックを取らない。
+    fn aligner_identity(&self) -> Option<Arc<str>>;
 }
 
 /// 運び口の側が断った理由。 code と分類は、断った側が持つ。

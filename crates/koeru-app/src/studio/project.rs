@@ -380,6 +380,11 @@ impl Studio {
         Arc::clone(&self.jobs)
     }
 
+    /// 今のアライナの札（`REQ-75FAYQ`）。
+    pub(crate) fn aligner_identity(&self) -> Arc<str> {
+        Arc::from(self.aligner.identity())
+    }
+
     /// 試唱の待ち時間の実測。 [`Self::jobs`] と同じく、状態ロックの外から読むための持ち手。
     #[must_use]
     pub fn latencies(&self) -> Latencies {

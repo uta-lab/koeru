@@ -57,23 +57,12 @@ pub struct LibraryBoot {
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
-            commands::start_take,
-            commands::start_retake,
             commands::otos_of_take,
-            commands::play_take,
             commands::stream_envelope,
             commands::stop_envelope_stream,
             commands::finish_take,
-            commands::preview,
             commands::preroll_ms,
-            commands::calibrate,
-            commands::gain_drift,
-            commands::restore_saved_gain,
-            commands::output_kind,
-            commands::check_guide_leak,
-            commands::play_pitch,
             commands::pending_work,
-            commands::use_mixed_channels,
             commands::stop_preview,
             commands::review_summary,
             commands::review_queue,

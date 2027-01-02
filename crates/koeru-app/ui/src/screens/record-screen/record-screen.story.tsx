@@ -11,6 +11,8 @@ import { makeFragmentData } from "~/gql";
 import {
   AdoptTakeDocument,
   ChooseRecordingOrderDocument,
+  CurrentCaptureDocument,
+  CurrentInputDocument,
   RecordingProgressDocument,
   RecordingRowsDocument,
   RecordScreenDocument,
@@ -19,10 +21,12 @@ import {
   RenameTakeDocument,
   SetGuideTempoDocument,
   SongPlanDocument,
+  StartTakeDocument,
+  type StartTakeMutation,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { Revision, RowId, SongId } from "~/lib/graphql/scalars";
-import { 入力 } from "~/lib/input-lease.mock";
+import { 入力, 始まった, 貸与が切れていた } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
 import type { TakeView } from "~/lib/ipc";
 import {
@@ -147,6 +151,8 @@ const framed = (search: string) => (
   </div>
 );
 
+let rust: ReturnType<typeof 入力> | undefined;
+
 const meta = {
   title: "画面/RecordScreen",
   component: RecordScreen,
@@ -161,11 +167,9 @@ const meta = {
     音高を答える(pitch);
     曲バンク([FIRST_SONG]);
     枠を返す(() => [subbank(NORMAL, "Normal", 1, 3), subbank(WHISPER, "Whisper", 0, 2)]);
-    入力({ devices: [{ id: "mic-1", name: "内蔵マイク" }], chosen: "mic-1", open: true });
+    rust = 入力({ devices: [{ id: "mic-1", name: "内蔵マイク" }], chosen: "mic-1", open: true });
     mocked(api.streamEnvelope).mockResolvedValue(1);
     mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
-    mocked(api.startTake).mockResolvedValue("n2");
-    mocked(api.startRetake).mockImplementation(async (r) => r);
     mocked(api.finishTake).mockResolvedValue(settled);
   },
 } satisfies Meta<typeof RecordScreen>;
@@ -203,7 +207,9 @@ export const ボタンだけで録る: Story = {
     await userEvent.keyboard("{Enter}");
 
     await waitFor(() => expect(c.getByRole("button", { name: "止める" })).toBeVisible());
-    await expect(api.startTake).toHaveBeenCalledWith(null);
+    await expect(on(StartTakeDocument).sent()).toEqual([
+      { lease: leaseOf(NAGI), input: "input-1", subbank: null },
+    ]);
     await expect(c.getByRole("button", { name: "BPM を上げる" })).toBeDisabled();
     await expect((await sidebarToggle(canvasElement)).getAttribute("aria-expanded")).toBe("false");
 
@@ -262,7 +268,163 @@ export const カウント: Story = {
     await expect((await sidebarToggle(canvasElement)).getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(counting);
     await expect(await c.findByRole("button", { name: "録る" })).toBeVisible();
-    await expect(api.startTake).not.toHaveBeenCalled();
+    await expect(on(StartTakeDocument).sent()).toHaveLength(0);
+  },
+};
+
+/** 助走を数えない。 押すとすぐ録り始める。 */
+const すぐ録り始める = () => ガイドを答える({ ...テンポ, leadInMs: 0 });
+
+const 録るを押す = async (canvasElement: HTMLElement) =>
+  userEvent.click(await within(canvasElement).findByRole("button", { name: "録る" }));
+
+/** 次に録る行でなければ、その行を指して録り直す（`REQ-TZ67WK`）。 */
+export const 行を指して録り直す: Story = {
+  render: () => framed("&row=n1"),
+  beforeEach: すぐ録り始める,
+  play: async ({ canvasElement }) => {
+    await 録るを押す(canvasElement);
+    await expect(
+      await within(canvasElement).findByRole("button", { name: "止める" }),
+    ).toBeVisible();
+    await expect(on(StartTakeDocument).sent()).toEqual([
+      { lease: leaseOf(NAGI), input: "input-1", row: "n1" },
+    ]);
+  },
+};
+
+/** 録り始めの答えを待つあいだに続けて押しても、始めるのは1回（`REQ-F5HF3B`）。 */
+export const 続けて押しても1回だけ始まる: Story = {
+  beforeEach: すぐ録り始める,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const starting = Promise.withResolvers<StartTakeMutation>();
+    on(StartTakeDocument).respond(() => starting.promise);
+    const record = await c.findByRole("button", { name: "録る" });
+    await userEvent.click(record);
+    await waitFor(() => expect(on(StartTakeDocument).sent()).toHaveLength(1));
+    await userEvent.dblClick(record);
+
+    starting.resolve(始まった);
+    await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
+    await expect(on(StartTakeDocument).sent()).toHaveLength(1);
+  },
+};
+
+/**
+ * 貸与を確かめてから録り始めるまでに、入力が開き直された。 自動では録り直さず、理由を出す。
+ * 切れた貸与は捨てて読み直し、次に押すと新しい貸与を送る。
+ */
+export const 録る直前に入力が開き直された: Story = {
+  beforeEach: () => {
+    すぐ録り始める();
+    on(StartTakeDocument).respond(({ input }) => {
+      if (input !== "input-1") return 始まった;
+      rust?.開き直す("mic-1");
+      return 貸与が切れていた;
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("button", { name: "録る" });
+    const read = on(CurrentInputDocument).sent().length;
+    await 録るを押す(canvasElement);
+    await expect(await c.findByRole("alert")).toHaveTextContent(
+      "マイクが切り替わったか、外れています。つながっているか確かめて、もう一度押してください。",
+    );
+    await expect(c.queryByRole("button", { name: "止める" })).toBeNull();
+    // 録る前に1回、切れたと分かってからもう1回。
+    await waitFor(() => expect(on(CurrentInputDocument).sent()).toHaveLength(read + 2));
+
+    await 録るを押す(canvasElement);
+    await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
+    await expect(c.queryByRole("alert")).toBeNull();
+    await expect(on(StartTakeDocument).sent()).toMatchObject([
+      { input: "input-1" },
+      { input: "input-2" },
+    ]);
+  },
+};
+
+/** 始まったか分からない失敗のあと、録っていれば「止める」を出す。 送り直さない。 */
+const 録っていれば止められる = (失敗を答える: () => void): Story => ({
+  beforeEach: () => {
+    すぐ録り始める();
+    失敗を答える();
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("button", { name: "録る" });
+    rust?.録り始める();
+    await 録るを押す(canvasElement);
+    await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
+    await expect(c.queryByRole("alert")).toBeNull();
+    await expect(on(StartTakeDocument).sent()).toHaveLength(1);
+  },
+});
+
+export const 答えが届かないが録っている: Story = 録っていれば止められる(() =>
+  on(StartTakeDocument).respond(() => {
+    throw new Error("届かなかった");
+  }),
+);
+
+export const 想定外の失敗だが録っている: Story = 録っていれば止められる(() =>
+  on(StartTakeDocument).fail({
+    message: "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
+    extensions: { outcome: "unknown" },
+  }),
+);
+
+/** 書きかけを開いたあとに台帳を読めなかった。 失敗の枝が、確定したと名乗って返る。 */
+export const 録り始めたあとで台帳を読めない: Story = 録っていれば止められる(() =>
+  on(StartTakeDocument).respond(() => ({
+    startTake: {
+      outcome: { __typename: "StorageProblem", commit: "COMMITTED", message: "台帳を読めない" },
+    },
+  })),
+);
+
+/** 始まったか分からない失敗でも、録っていなければ元の失敗を出す。 */
+export const 答えが届かず録ってもいない: Story = {
+  beforeEach: () => {
+    すぐ録り始める();
+    on(StartTakeDocument).respond(() => {
+      throw new Error("届かなかった");
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await 録るを押す(canvasElement);
+    await expect(await c.findByRole("alert")).toHaveTextContent("届かなかった");
+    await expect(c.getByRole("button", { name: "録る" })).toBeVisible();
+    await expect(on(StartTakeDocument).sent()).toHaveLength(1);
+  },
+};
+
+/** 始まっていないと分かる失敗では、録っているかを読まない。 */
+export const 録り始めを断られる: Story = {
+  beforeEach: () => {
+    すぐ録り始める();
+    on(StartTakeDocument).respond(() => ({
+      startTake: {
+        outcome: {
+          __typename: "ActionRejected",
+          commit: "NOT_COMMITTED",
+          message: "録るべき行がもう無い",
+        },
+      },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("button", { name: "録る" });
+    const read = on(CurrentCaptureDocument).sent().length;
+    await 録るを押す(canvasElement);
+    await expect(await c.findByRole("alert")).toHaveTextContent("録るべき行がもう無い");
+    await expect(c.getByRole("button", { name: "録る" })).toBeVisible();
+    // 録る前に入力を確かめる1回だけ。
+    await expect(on(CurrentCaptureDocument).sent()).toHaveLength(read + 1);
   },
 };
 
@@ -624,6 +786,9 @@ export const 枠を選んだ: Story = {
 
     await userEvent.click(c.getByRole("button", { name: "録る" }));
     // 助走（1250 ms）を数えてから録りはじめる。
-    await waitFor(() => expect(api.startTake).toHaveBeenCalledWith(WHISPER), { timeout: 3000 });
+    await waitFor(
+      () => expect(on(StartTakeDocument).sent()).toMatchObject([{ subbank: WHISPER }]),
+      { timeout: 3000 },
+    );
   },
 };
