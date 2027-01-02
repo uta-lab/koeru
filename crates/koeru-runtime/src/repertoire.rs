@@ -568,3 +568,167 @@ pub trait SongHost: Send + Sync {
     /// 待ち時間の実測。 収録の状態の鍵を取らずに読む。
     fn preview_latency(&self) -> Vec<PreviewLatency>;
 }
+
+#[cfg(test)]
+mod tests {
+    use koeru_core::db::{FinalizedTake, OperationId, SessionSnapshot};
+    use koeru_core::preset::by_id;
+    use koeru_core::project::{Library, Manifest, Method};
+
+    use super::*;
+
+    /// 詰め直した行を録って組み直したあとは、フルリストの行が台帳に無い。 計画はそのときも
+    /// 台帳の行だけを返し、それを全部録れば、リストで届く音が揃う（`DEC-V4M7BS`）。
+    #[test]
+    fn 組み直した台帳でも_計画は台帳の行だけで要る音を覆う() {
+        const WANTED: &str = "と も だ ち ひ み つ ほ し";
+        for (preset, method) in [
+            ("single", Method::Single),
+            ("sequential", Method::Sequential),
+        ] {
+            let root = std::env::temp_dir().join(format!(
+                "koeru-runtime-repertoire-{}-{preset}",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = Library::open(&root)
+                .expect("開ける")
+                .create(&Manifest {
+                    display_name: "試験".to_owned(),
+                    method,
+                    item_count: 0,
+                    derived_from: None,
+                    preset_id: Some(preset.to_owned()),
+                    inventory_version: None,
+                })
+                .expect("作れる");
+            Ledger::open(dir.db_path()).expect("台帳を作れる");
+            let runtime = ProjectRuntime::open(dir).expect("開ける");
+            let lease = *runtime.lease();
+            let import = |lyrics: &str| {
+                let notes: String = lyrics
+                    .split(' ')
+                    .enumerate()
+                    .map(|(i, l)| format!("[#{i:04}]\nLength=480\nLyric={l}\nNoteNum=60\n"))
+                    .collect();
+                let ust = format!(
+                    "[#VERSION]\nUST Version1.2\n[#SETTING]\nTempo=150.00\n{notes}[#TRACKEND]\n"
+                );
+                let plan = crate::importing::prepare(ust.as_bytes(), "試験.ust").expect("読める");
+                let op = OperationId::generate();
+                match crate::importing::commit(&runtime, &lease, &op, &plan, &["試験".to_owned()])
+                {
+                    Ok(crate::importing::Outcome::Imported(songs)) => songs[0].0.clone(),
+                    other => panic!("取り込めること: {other:?}"),
+                }
+            };
+            let recorded = import("さ く ら");
+            let wanted = import(WANTED);
+
+            let preset = by_id(preset).expect("同梱");
+            {
+                let ledger = &mut *runtime.writer(&lease).expect("書ける");
+                let rules = rules_of(ledger, preset.set).expect("読める");
+                let full = preset.reclist(&rules).expect("作れる");
+                ledger
+                    .install_reclist_for_tones(&full, &rules, preset.method, Some(preset.id), &[60])
+                    .expect("入る");
+                repack(
+                    ledger,
+                    &rules,
+                    preset,
+                    &[Selection {
+                        song: recorded,
+                        ranges: Vec::new(),
+                    }],
+                )
+                .expect("書ける")
+                .expect("詰め直せる");
+                record_all(ledger, RowOrigin::Repack);
+                // `Studio` がテイクの確定のあとにする組み直し。
+                let cell = ledger.cells().expect("読める").as_slice()[0].id;
+                let covered = ledger.covered_aliases_by_cell().expect("読める");
+                let want = ledger
+                    .untaken_rows(cell, RowOrigin::Preset)
+                    .expect("読める")
+                    .into_iter()
+                    .flat_map(|(_, aliases)| aliases)
+                    .filter(|a| !covered[&cell].contains(a))
+                    .collect();
+                let rows = preset.reclist_for(&rules, &want).expect("作れる");
+                ledger
+                    .replace_untaken_rows(
+                        &rows,
+                        &rules,
+                        preset.method,
+                        cell,
+                        false,
+                        RowOrigin::Preset,
+                    )
+                    .expect("入れ替わる");
+            }
+
+            let plan_now = || {
+                let session = runtime.read(&lease).expect("読める");
+                let songs = session.repertoire().expect("読める");
+                let song = songs.songs().iter().find(|s| s.id == wanted).expect("ある");
+                let ledger_rows = session.recording().expect("読める");
+                let board = session.song_board().expect("読める");
+                let plan = board.plan(&song.song, ledger_rows.rows());
+                for id in &plan.rows {
+                    assert!(ledger_rows.row(id).is_some(), "台帳に無い行: {id}");
+                }
+                plan
+            };
+            let plan = plan_now();
+            assert_eq!(plan.unreachable, 0, "{}: 前提", preset.id);
+            assert!(!plan.rows.is_empty(), "{}", preset.id);
+            {
+                let ledger = &mut *runtime.writer(&lease).expect("書ける");
+                record(ledger, &plan.rows);
+            }
+            assert_eq!(plan_now().covers, 0, "{}: 録り残しが無い", preset.id);
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
+
+    fn record_all(ledger: &mut Ledger, origin: RowOrigin) {
+        let cell = ledger.cells().expect("読める").as_slice()[0].id;
+        let rows: Vec<String> = ledger
+            .untaken_rows(cell, origin)
+            .expect("読める")
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        record(ledger, &rows);
+    }
+
+    fn record(ledger: &mut Ledger, rows: &[String]) {
+        let session_id = ledger
+            .start_session(&SessionSnapshot {
+                started_at: "2026-12-31T00:00:00Z".into(),
+                device_id: "test".into(),
+                sample_rate_hz: 48_000,
+                channels: 1,
+                effects_state: "clean".into(),
+                route: "test".into(),
+                source_channel: 0,
+                master_rate_hz: 44_100,
+                resampler: "test".into(),
+                upstream_conversion: "unknown".into(),
+            })
+            .expect("始められる");
+        for row in rows {
+            let take = ledger
+                .commit_take(&FinalizedTake {
+                    row_id: row.clone(),
+                    session_id,
+                    rel_path: format!("audio/{row}_1.wav"),
+                    frames: 44_100,
+                    recorded_at: "2026-12-31T00:00:01Z".into(),
+                })
+                .expect("確定できる");
+            ledger.adopt_take(row, take).expect("採用できる");
+        }
+    }
+}

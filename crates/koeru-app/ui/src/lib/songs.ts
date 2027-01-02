@@ -19,7 +19,7 @@ const SongPlanDocument = graphql(`
               rows {
                 id
                 prompt
-                unitCount
+                moraCount
               }
               covers
               unreachable

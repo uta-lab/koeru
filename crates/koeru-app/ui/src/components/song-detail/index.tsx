@@ -72,8 +72,9 @@ export const SongDetail = ({ lease, song: ref, onRecordFrom }: SongDetailProps) 
                 className="flex h-9 items-center justify-between gap-3 rounded-lg bg-slate-3 px-3"
               >
                 <span className="select-text text-sm text-slate-12">{r.prompt}</span>
+                {/* `unitCount` は同じ仮名を1つに数えるので、連続音の行では読む音の数より少ない。 */}
                 <span className="font-mono text-xs text-slate-11 tabular-nums">
-                  {r.unitCount} 音
+                  {r.moraCount} 音
                 </span>
               </li>
             ))}

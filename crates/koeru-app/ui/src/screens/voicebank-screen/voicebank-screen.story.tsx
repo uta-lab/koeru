@@ -127,7 +127,7 @@ const SONGS: Song[] = [
 const planRow = (id: string): PlanRow => ({
   id: id as RowId,
   prompt: "か き く け こ",
-  unitCount: 5,
+  moraCount: 5,
 });
 
 const 段取り = (rows: PlanRow[], covers: number, estimatedSeconds: number) => {

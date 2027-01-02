@@ -584,7 +584,7 @@ export const ボード: Story = {
               rows: ["b3", "b4", "b5", "b6"].map((id) => ({
                 id: id as RowId,
                 prompt: "",
-                unitCount: 1,
+                moraCount: 1,
               })),
               covers: 4,
               unreachable: 0,
