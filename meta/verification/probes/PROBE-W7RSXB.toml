@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-W7RSXB'
+title = '確認と編集の意図が、GraphQL からでも Studio の操作と同じ台帳になる。 左ブランクだけは、ほかの値の位置を残す'
+targets = []
+untargeted_reason = '旧い操作と GraphQL の答えと台帳が揃うことだけを見る。 合成音なので、推定の位置が正しいかは言えない（`EVID-Q7BSV7`）。'
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'graphql_review'
+platforms = ['macos']
+backends = ['native']
+min_cases = 6

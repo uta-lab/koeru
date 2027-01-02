@@ -1,13 +1,10 @@
 //! 確認キューを台帳（または読み取り専用スナップショット）と繋ぐ
 //! （`REQ-585TAP`、`REQ-2MGP75`、`REQ-1ZH3EF`, `REQ-SPXC84`）。
 //!
-//! `crates/koeru-app/src/review.rs` から移した（T05b-1）。 状態機械そのものは
-//! [`koeru_model::review::ReviewQueue`] が持ち、その正本は
-//! `meta/specs/requirements/align-review.fsl`。ここがするのは、台帳に置いた状態から
-//! キューを組み直すことだけ——遷移の結果を台帳へ書き戻す側（`save_entry` /
-//! `save_mode`）と、5値の名前の変換（`slot_of` / `slot_name`）は `koeru-app` に残る。
-//! 書き手は `ProjectRuntime::writer` から `Studio` が使い（T05b-2）、
-//! 遷移の判定はこの crate の役割ではない。
+//! 状態機械そのものは [`koeru_model::review::ReviewQueue`] が持ち、その正本は
+//! `meta/specs/requirements/align-review.fsl`。 ここには、台帳に置いた状態からキューを
+//! 組み直す [`load`]、操作と台帳への書き戻し（`change.rs`）、読み（`read.rs`）がある。
+//! 旧いコマンドが使う5値の名前の変換（`slot_of` / `slot_name`）は `koeru-app` に残る。
 //!
 //! # 台帳とスナップショットの両方から組める
 //!
@@ -34,6 +31,24 @@ use std::time::Duration;
 use koeru_core::db::{LedgerError, LedgerRead};
 use koeru_model::confidence::Confidence;
 use koeru_model::review::{Entry, EntryState, ReviewMode, ReviewQueue};
+
+mod change;
+mod read;
+
+pub use change::{
+    EntryChange, EntryTarget, Hosted, Judged, OtoCheck, ReviewHost, ReviewOpError, Validated,
+    change_entry, check_otos, confirm_pending, denied, ms_of, save_entry, save_mode, switch_mode,
+    validate_entries,
+};
+pub use read::{ReviewCause, ReviewItem, ReviewSummary, ordered_keys, outdated_rows, summarize};
+
+/// 主因ラベルを出しはじめる成分の値（`REQ-2MGP75` (3)）。
+///
+/// 自動確定と確認キューの切り分けには使わない。 そちらは合計所要時間の上限が
+/// 決める（`REQ-585TAP` の「確信度の閾値は絶対値で固定せず、確認キューの運用で切る」）。
+/// ここが決めるのは「どの成分を主因として名指すか」だけで、
+/// 何件が確認に回るかには効かない。
+const CAUSE_THRESHOLD: f64 = 0.5;
 
 /// 1件を確認するのにかかると見込む時間（`REQ-585TAP`）。
 ///
@@ -233,7 +248,7 @@ mod tests {
     }
 
     /// 採用テイクが1つだけある台帳を作る。返るのは `(台帳, テイク, 行)`。
-    fn 一件だけ入れた台帳() -> (Ledger, i32, String) {
+    pub(super) fn 一件だけ入れた台帳() -> (Ledger, i32, String) {
         use koeru_core::inventory::UnitSet;
         use koeru_core::reclist::generate_single;
 

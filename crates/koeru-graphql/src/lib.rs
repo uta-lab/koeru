@@ -24,6 +24,7 @@
 mod audio;
 mod context;
 mod distribution;
+mod editor;
 mod executor;
 mod inputs;
 mod intent;
@@ -35,6 +36,7 @@ mod problem;
 mod project;
 mod recording;
 mod repertoire;
+mod review;
 mod scalars;
 mod shared;
 mod subbank;
@@ -71,6 +73,8 @@ struct Mutation(
     subbank::SubbankMutation,
     recording::RecordingMutation,
     distribution::DistributionMutation,
+    review::ReviewMutation,
+    editor::EditorMutation,
     repertoire::RepertoireMutation,
 );
 

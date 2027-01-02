@@ -17,7 +17,7 @@ use super::model::{JobFailure, JobKind, Priority};
 use super::spec::Resolve;
 
 /// 遷移1つ。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct TraceEvent {
     pub job: JobId,
     pub kind: JobKind,
@@ -40,7 +40,7 @@ pub(crate) struct TraceEvent {
 impl TraceEvent {
     pub(crate) fn emit(&self) {
         let job_id = self.job;
-        match self.failure {
+        match &self.failure {
             // 内部の破れと、走らせたものの失敗だけを警告にする。 古い・取り消した・
             // 混んでいる、は予期できる結果で、普段の運転で起きる。
             Some(f) if matches!(f.class, Class::EngineFailed | Class::Internal) => {

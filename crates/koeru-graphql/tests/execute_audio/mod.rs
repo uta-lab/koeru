@@ -24,7 +24,7 @@ use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
-use super::{NoApplication, NoSongs, NoSubbanks, Opener, Slot, distribution, recording};
+use super::{NoApplication, NoSongs, NoSubbanks, Opener, Slot, distribution, recording, review};
 
 const ENVIRONMENT: &str = "
 query Environment {
@@ -419,7 +419,11 @@ impl Fixture {
         koeru_core::db::Ledger::open(dir.db_path()).expect("台帳を作れること");
         let runtime = ProjectRuntime::open(dir).expect("開けること");
         let lease = runtime.lease().to_string();
-        let slot = Arc::new(Slot(Mutex::new(Some(runtime)), OnceLock::new()));
+        let slot = Arc::new(Slot(
+            Mutex::new(Some(runtime)),
+            OnceLock::new(),
+            Mutex::new(None),
+        ));
         let host = Arc::new(Fake::default());
         let operations = json!({
             "environment": ENVIRONMENT,
@@ -449,6 +453,7 @@ impl Fixture {
                 }),
                 audio: Arc::clone(&host) as Arc<dyn AudioHost>,
                 subbanks: Arc::new(NoSubbanks),
+                reviews: Arc::new(review::Fake(Arc::clone(&slot))),
                 recording: Arc::new(recording::Fake::new(slot)),
                 exports: Arc::new(distribution::Scripted::default()),
                 songs: Arc::new(NoSongs),

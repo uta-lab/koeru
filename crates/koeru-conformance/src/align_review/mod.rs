@@ -451,7 +451,7 @@ impl Fixture {
         Ok(first)
     }
 
-    /// 書き方は `Studio::with_entry` と同じで、1件ずつ書く。
+    /// 書き方は `koeru_runtime::review::change_entry` と同じで、1件ずつ書く。
     fn on_entry(
         &mut self,
         e: usize,
@@ -487,7 +487,7 @@ impl Fixture {
         Ok(outcome)
     }
 
-    /// 書き方は `Studio::save_all_entries` と同じ。
+    /// 書き方は `koeru_runtime::review::confirm_pending` と同じ。
     fn confirm_all(&mut self) -> Result<Outcome> {
         let (mut queue, takes) = self.load()?;
         let outcome = answer(queue.confirm_all().map(drop))?;

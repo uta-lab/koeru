@@ -1,10 +1,12 @@
 schema = 'probe'
 id = 'PROBE-3VCDX6'
-title = '同梱の Kaldi がモデルを読んで特徴を出す'
-targets = ['REQ-BD6SHY']
+title = '同梱の Kaldi がモデルを読んで特徴を出し、置き場所を漏らさない'
+targets = ['REQ-BD6SHY', 'REQ-J62SV0']
 limitations = '''
 macOS だけ。
 `REQ-BD6SHY` のうち、同梱のモデルを読んで特徴を出すところまで。 辞書と帰属の表示は見ない。
+`REQ-J62SV0` のうち、Kaldi の文が出力と記録へ漏れないことだけ。 同じ target に、開けないモデルの置き場所が標準エラーにも記録にも出ないことを見る試験も入る
+（`PROBE-JPM9MB` が見ない分）。 見るのは開けないときだけで、ほかの Kaldi の文は起こさない。
 '''
 method = 'executed-test'
 requires_native = true
@@ -14,4 +16,4 @@ package = 'koeru-align'
 target = 'kaldi_build'
 platforms = ['macos']
 backends = ['native']
-min_cases = 1
+min_cases = 2

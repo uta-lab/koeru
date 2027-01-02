@@ -217,7 +217,7 @@ fn 受理の途中で落ちた仕事は_確定したかを持ち主の言うと�
             "status": {
                 "__typename": "JobFailed", "code": "test.half_placed", "class": "CONFLICT",
                 "commit": "UNKNOWN", "actions": ["REFRESH"],
-                "message": "背後の仕事が失敗した", "finishedAt": null,
+                "message": "置きかけて落ちた", "finishedAt": null,
             },
         })
     );
