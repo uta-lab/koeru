@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, waitFor } from "storybook/test";
+import { expect, fn, mocked, waitFor } from "storybook/test";
 
 import { PackagePanel } from ".";
+import { ReviewPanel } from "~/components/review-panel";
+import { api, type ReviewSummaryView } from "~/lib/ipc";
 import type { RowId } from "~/lib/graphql/scalars";
 import { type Readiness, ready as base, 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
 
@@ -150,5 +152,47 @@ export const 書けない文字がある: Story = {
     await 面(canvasElement);
     // 置き換えず、代替案を出す（`REQ-1CK36H`）。
     await expect(canvasElement.textContent).toContain("こえる");
+  },
+};
+
+const summary: ReviewSummaryView = {
+  mode: "individual",
+  pending: 0,
+  blocked: 0,
+  estimated_seconds: 0,
+  budget_seconds: 300,
+  exceeds_budget: false,
+  missing: 0,
+  conflicting: 0,
+  unestimated: 0,
+  may_export: true,
+  allows_skipping: false,
+  reach: "reach.undeclared",
+  exported: false,
+};
+
+/** 読む前の検証が直せない値を止めた。 先に出ていた確認の面も、止まった件数へ変わる。 */
+export const 検証で止まった音を確認の面にも出す: Story = {
+  render: (args) => (
+    <>
+      <ReviewPanel voiceId="11111111-1111-4111-8111-111111111111" />
+      <PackagePanel {...args} />
+    </>
+  ),
+  beforeEach: () => {
+    配布の面({ readiness: { ...ready, mayExport: false, settingsReviewed: false } });
+    mocked(api.reviewSummary).mockResolvedValue(summary);
+    mocked(api.validateOtos).mockImplementation(async () => {
+      mocked(api.reviewSummary).mockResolvedValue({ ...summary, blocked: 1, may_export: false });
+      return [0, ["か"]];
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await 面(canvasElement);
+    await waitFor(() =>
+      expect(canvasElement.textContent).toContain("切り出しが直せなかった音が 1 件"),
+    );
+    // 取り直しが自分へ戻ると、検証が止まらなくなる。
+    await expect(api.validateOtos).toHaveBeenCalledTimes(1);
   },
 };

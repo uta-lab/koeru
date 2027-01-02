@@ -50,7 +50,7 @@ export const PackageImage = ({ slot, label, hint }: PackageImageProps) => {
 
   const put = useMutation({
     mutationFn: (next: File | null) => putPackageImage(lease, slot, next),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
   const pick = (file: File) => {

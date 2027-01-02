@@ -99,7 +99,7 @@ export const PackageForm = () => {
         ...trimmed(next),
         portraitOpacity: saved.portraitOpacity,
       }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
   const set = <K extends keyof PackageSettings>(key: K, value: PackageSettings[K]) =>

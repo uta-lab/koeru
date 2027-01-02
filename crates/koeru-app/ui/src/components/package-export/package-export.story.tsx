@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, mocked, waitFor, within } from "storybook/test";
 
 import { PackageExport } from ".";
 import { CommitExportDocument, PrepareExportDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { ExportPlanId, ReleaseId } from "~/lib/graphql/scalars";
 import { ready, settings, 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
+import { api } from "~/lib/ipc";
 
 /** 計画はできる。 名前を `renamed` 件直して包む。 */
 const 計画できる = (renamed = 0) => {
@@ -134,6 +135,46 @@ export const 途中で中身が変わった: Story = {
     await userEvent.click(await makeButton(canvasElement));
     await waitFor(() => expect(canvasElement.textContent).toContain("000001-v1.0.zip"));
     await expect(on(PrepareExportDocument).sent().length).toBe(2);
+  },
+};
+
+/** 作り直しは3回まで。 続けて断られたら、理由を出して止まる。 */
+export const 何度作り直しても中身が変わる: Story = {
+  beforeEach: () => {
+    配布の面();
+    計画できる();
+    on(CommitExportDocument).respond(() => ({
+      commitExport: {
+        outcome: {
+          __typename: "RevisionConflict",
+          message: "計画を作ったあとに中身が変わった。作り直してほしい",
+        },
+      },
+    }));
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(await makeButton(canvasElement));
+    await waitFor(() => expect(canvasElement.textContent).toContain("作り直してほしい"));
+    await expect(on(PrepareExportDocument).sent().length).toBe(3);
+  },
+};
+
+/** 計画は何も直さない。 作る前に検証を通さないと、直せる値でも断られる。 */
+export const 作る前に検証を通す: Story = {
+  beforeEach: () => {
+    配布の面();
+    計画できる();
+    on(CommitExportDocument).respond(() => published);
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const make = await makeButton(canvasElement);
+    await expect(make).toBeEnabled();
+    // 検証が返らないうちは、計画も頼まない。
+    mocked(api.validateOtos).mockClear();
+    mocked(api.validateOtos).mockReturnValue(new Promise(() => {}));
+    await userEvent.click(make);
+    await waitFor(() => expect(api.validateOtos).toHaveBeenCalledTimes(1));
+    await expect(on(PrepareExportDocument).sent().length).toBe(0);
   },
 };
 

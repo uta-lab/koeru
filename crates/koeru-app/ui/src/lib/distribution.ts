@@ -1,7 +1,13 @@
 /*
  * 配布の面の読みと書き。 音源の画面の配り物の部品と、立ち絵が同じものを読む。
  */
-import { queryOptions, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
+import {
+  hashKey,
+  queryOptions,
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { useProjectLease } from "~/components/project-gate";
 import { graphql } from "~/gql";
@@ -202,9 +208,22 @@ export const packageSettingsQuery = (lease: ProjectLease) =>
 export const packageReadinessQuery = (lease: ProjectLease) =>
   queryOptions({
     ...graphqlQuery(ReadinessDocument, { lease }),
-    queryFn: async () => {
-      await api.validateOtos();
-      return execute(ReadinessDocument, { lease });
+    queryFn: async ({ client, queryKey }) => {
+      const [fixed, blocked] = await api.validateOtos();
+      try {
+        return await execute(ReadinessDocument, { lease });
+      } finally {
+        // 検証は台帳を書く。 先に読んだ確認の件数などを取り直す。 自分は外す——直せない値は
+        // 読むたびに返るので、含めると読み直しが止まらない。 読み終えてから頼むのは、
+        // 最初の読みが飛んでいる間の無効化は、その古い答えで消えるため。
+        if (fixed > 0 || blocked.length > 0) {
+          const own = hashKey(queryKey);
+          void client.invalidateQueries({
+            queryKey: ledgerKey,
+            predicate: (q) => q.queryHash !== own,
+          });
+        }
+      }
     },
     select: (data: PackageReadinessQuery) => facet(data).readiness,
   });
@@ -404,7 +423,7 @@ export const useExportRelease = () => {
   const run = useMutation({
     mutationKey,
     mutationFn: (method: RecordingMethod | null) => exportRelease(lease, method),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
   const running = useMutationState({
     filters: { mutationKey, status: "pending" },
