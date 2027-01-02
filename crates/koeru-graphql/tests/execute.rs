@@ -189,6 +189,8 @@ mutation Dismiss($lease: ProjectLease!, $id: OperationId!) {
 struct Slot(
     Mutex<Option<Arc<ProjectRuntime>>>,
     OnceLock<Arc<JobRuntime>>,
+    /// 次に仕事を引かれたときに1回だけ走らせる。 読みの途中に割り込む。
+    Mutex<Option<Box<dyn FnOnce() + Send>>>,
 );
 
 impl OpenProjects for Slot {
@@ -197,6 +199,10 @@ impl OpenProjects for Slot {
     }
 
     fn jobs(&self) -> Option<Arc<JobRuntime>> {
+        let interrupt = self.2.lock().expect("毒されていないこと").take();
+        if let Some(interrupt) = interrupt {
+            interrupt();
+        }
         let jobs = self
             .1
             .get_or_init(|| JobRuntime::start(JobConfig::default()));
@@ -688,6 +694,15 @@ fn 省いた変数には_文書の既定値が入る() {
         response["data"]["choosePrivacyConsent"]["outcome"]["privacy"]["usage"],
         "GRANTED"
     );
+}
+
+#[test]
+fn 要求の_debug_は変数も_送られた文字列も出さない() {
+    let request = ExecuteRequest {
+        operation: "query { ひみつ }".to_owned(),
+        variables: json!({ "displayName": "ひみつ" }),
+    };
+    assert_eq!(format!("{request:?}"), "ExecuteRequest { .. }");
 }
 
 #[test]

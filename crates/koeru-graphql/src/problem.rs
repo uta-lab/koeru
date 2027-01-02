@@ -8,6 +8,7 @@ use std::fmt;
 
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
+use koeru_runtime::jobs::JobFailure;
 
 use crate::distribution::ExportReadiness;
 use crate::scalars::{
@@ -157,6 +158,25 @@ impl Details {
             actions: vec![e.action().into()],
             message: e.to_string(),
         })
+    }
+
+    /// 終わった仕事の失敗を写す。 仕事の持ち主が記録してあるので、見ている数だけ記録しない。
+    ///
+    /// 仕事が異常終了したことは、読みの中では事実の1つで、読みの失敗ではない。 `errors[]` へ
+    /// 出すと、保存済みのテイクの読みごと消える。 次の手は外部エンジンの失敗と同じなので、
+    /// 契約に無い分類はそこへ写す。 code は変えない。
+    pub(crate) fn of_job(failure: &JobFailure) -> Self {
+        let (class, action) = FailureClass::of(failure.class).map_or(
+            (FailureClass::EngineFailed, Class::EngineFailed.action()),
+            |class| (class, failure.action()),
+        );
+        Self {
+            code: failure.code.to_owned(),
+            class,
+            commit: failure.outcome.into(),
+            actions: vec![action.into()],
+            message: failure.message.clone(),
+        }
     }
 }
 
