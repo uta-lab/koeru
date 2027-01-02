@@ -22,7 +22,6 @@ export type {
   OtoView,
   ReviewItemView,
   ReviewSummaryView,
-  TakeView,
 } from "~/lib/bindings.gen";
 
 import type { AppError, EnvelopeView } from "~/lib/bindings.gen";
@@ -77,7 +76,6 @@ const unwrap = async <T>(
 export const api = {
   ...commands,
 
-  finishTake: () => unwrap(commands.finishTake()),
   stopPreview: () => unwrap(commands.stopPreview()),
   /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
   otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),
