@@ -13,6 +13,8 @@ cc.workspace = true
 
 [dev-dependencies]
 koeru-audio = { path = "../koeru-audio" }
+# Kaldi の記録が `tracing` へ固定の文で出ることを、書き出した文字で見る（`kaldi_build`）。
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true

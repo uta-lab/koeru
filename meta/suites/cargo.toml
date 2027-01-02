@@ -179,14 +179,14 @@ contracts = ['EVID-Q7BSV7', 'DEC-H54VHF']
 
 [[suite]]
 id = 'SUITE-ALIGN-003'
-title = '同梱の Kaldi がモデルを読んで特徴を出す'
+title = '同梱の Kaldi がモデルを読んで特徴を出し、置き場所を漏らさない'
 runner = 'cargo'
 package = 'koeru-align'
 target = 'kaldi_build'
 platforms = ['macos']
 backends = ['native']
-min_cases = 1
-contracts = ['DEC-M49HDJ', 'EVID-Q7BSV7']
+min_cases = 2
+contracts = ['DEC-M49HDJ', 'EVID-Q7BSV7', 'REQ-J62SV0']
 
 [[suite]]
 id = 'SUITE-ALIGN-004'
@@ -384,7 +384,7 @@ runner = 'cargo'
 package = 'koeru-graphql'
 target = 'execute'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 94
+min_cases = 108
 contracts = ['DEC-NWRM7M', 'DEC-F4THVT', 'DEC-J1GMM7', 'DEC-RM0QCP', 'REQ-3QBQDJ', 'REQ-5FHFXS', 'REQ-HY9FJS', 'REQ-350GRR', 'REQ-J4D5M9', 'REQ-H7KYYF', 'REQ-XZ0PTZ']
 
 # ## koeru-app
@@ -634,6 +634,17 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 6
 contracts = ['DEC-NWRM7M', 'REQ-H7KYYF']
+
+[[suite]]
+id = 'SUITE-APP-025'
+title = '確認と編集の意図が、GraphQL からでも Studio の操作と同じ台帳になる。 左ブランクだけは、ほかの値の位置を残す'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'graphql_review'
+platforms = ['macos']
+backends = ['native']
+min_cases = 6
+contracts = ['DEC-NWRM7M', 'DEC-VGD9QK', 'INV-7GK2P2', 'INV-A5TE05']
 
 [[suite]]
 id = 'SUITE-APP-024'

@@ -10,8 +10,9 @@ limitations = '''
 指して断られる形だけ）。
 値は、そのままの文字、分解形、UTF-8 と CP932 のバイト列の `Debug` で出たものを見つける。
 16進やパーセント符号化など、ほかの表記で出たものは見つけない。
-標準エラーへ直接出るものは見ない。 panic の文と、Kaldi の文がそれに当たる。 Kaldi は
-`tracing` を通らず、モデルのファイルを開けないときに、そのパスを標準エラーへ書く。
+標準エラーへ直接出るものは見ない。 panic の文がそれに当たる。
+Kaldi は文の代わりに固定の文だけを `tracing` へ流す。 モデルを開けないときにそうなることは、
+ここではなく `koeru-align` の `kaldi_build` が見る。
 '''
 method = 'executed-test'
 requires_native = true

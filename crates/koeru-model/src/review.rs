@@ -529,6 +529,22 @@ impl ReviewQueue {
         Ok(())
     }
 
+    /// 人が境界を `at_ms`（ファイル先頭から）へ動かした。 その値だけを固定し、ほかの値の指す
+    /// 位置は変えない（[`Oto::moved`]）。 遷移の条件は [`Self::human_edit`] と同じ。
+    ///
+    /// # Errors
+    ///
+    /// エントリが無い、書き出し済み、まだ推定していない。
+    pub fn human_move(&mut self, id: &str, slot: Slot, at_ms: f64, file_len_ms: f64) -> Result<()> {
+        let e = self.editable(id)?;
+        if e.state == EntryState::NotEstimated {
+            return Err(ReviewError::WrongState);
+        }
+        e.oto = e.oto.moved(slot, at_ms, file_len_ms);
+        e.pinned[Entry::index(slot)] = true;
+        Ok(())
+    }
+
     /// 外部ツールで変わった値を、固定として取り込む（`OBL-53EWQ2`, `REQ-SPXC84`）。
     ///
     /// すでに固定した値は残す（`DEC-HG48ZN`）。 外の値を使うには、先に
@@ -576,6 +592,42 @@ impl ReviewQueue {
                 s.set(&mut e.oto, s.get(&fresh));
             }
         }
+        e.confidence = Some(c);
+        Ok(())
+    }
+
+    /// 再推定して、固定していない値を新しい推定の位置へ置く。 固定した値の位置は変えない。
+    ///
+    /// [`Self::re_estimate`] は相対の数のまま混ぜるので、左ブランクだけが人の値だと、残りは
+    /// 推定した位置から左ブランクのずれだけ離れる。 左ブランクの固定を解いたときは、固定した
+    /// ほかの値が逆に動く。 [`Self::human_move`] で動かしたエントリにはこちらを使う。
+    ///
+    /// # Errors
+    ///
+    /// [`Self::re_estimate`] と同じ。
+    pub fn re_estimate_in_place(
+        &mut self,
+        id: &str,
+        fresh: Oto,
+        c: Confidence,
+        file_len_ms: f64,
+    ) -> Result<()> {
+        let e = self.editable(id)?;
+        if e.state == EntryState::NotEstimated {
+            return Err(ReviewError::WrongState);
+        }
+        let offset_ms = if e.is_pinned(Slot::Offset) {
+            e.oto.offset_ms
+        } else {
+            fresh.offset_ms
+        };
+        // 左ブランクを先に揃える。 揃えば、残りの4値は数のまま混ぜても位置が変わらない。
+        let kept = e.oto.moved(Slot::Offset, offset_ms, file_len_ms);
+        let mut next = fresh.moved(Slot::Offset, offset_ms, file_len_ms);
+        for s in Slot::ALL.into_iter().filter(|s| e.is_pinned(*s)) {
+            s.set(&mut next, s.get(&kept));
+        }
+        e.oto = next;
         e.confidence = Some(c);
         Ok(())
     }
@@ -875,6 +927,114 @@ mod tests {
         assert_eq!(e.state, EntryState::NotEstimated);
         assert!(e.is_pinned(Slot::Offset));
         assert_eq!(e.oto.offset_ms, 42.0);
+    }
+
+    const RATE: u32 = 44_100;
+
+    /// 標本の番号に丸めるとちょうどにならない5値。
+    const ESTIMATED: Oto = Oto {
+        offset_ms: 80.123,
+        consonant_ms: 100.456,
+        cutoff_ms: -520.789,
+        preutterance_ms: 70.012,
+        overlap_ms: -23.345,
+    };
+
+    fn estimated() -> ReviewQueue {
+        let mut q = ReviewQueue::new(ITEM);
+        q.insert("e", Entry::new(ESTIMATED));
+        q.estimate_confident("e", Confidence::full()).unwrap();
+        q
+    }
+
+    fn positions(q: &ReviewQueue) -> [i64; 5] {
+        q.get("e").unwrap().oto.positions(u64::from(RATE), RATE)
+    }
+
+    fn at_ms(sample: i64) -> f64 {
+        sample as f64 * 1000.0 / f64::from(RATE)
+    }
+
+    /// 人が固定した値も、左ブランクを動かしたときに位置を保つ（`DEC-VGD9QK`, `INV-A5TE05`）。
+    /// 固定の印は動かした値にだけ付く。
+    #[test]
+    fn 左ブランクを動かしても固定した値は人が決めた位置を指す() {
+        let mut q = estimated();
+        q.human_move("e", Slot::Consonant, at_ms(9_000), 1000.0)
+            .unwrap();
+        let mut want = positions(&q);
+        assert_eq!(want[1], 9_000);
+
+        q.human_move("e", Slot::Offset, at_ms(4_410), 1000.0)
+            .unwrap();
+        want[0] = 4_410;
+        assert_eq!(positions(&q), want);
+        let pins = q.get("e").unwrap().pins();
+        assert_eq!(pins, [true, true, false, false, false]);
+    }
+
+    /// 動かした左ブランクを推定へ戻しても、固定した子音部は人が決めた位置に残る。
+    #[test]
+    fn 左ブランクの固定を解いても固定した値の位置は残る() {
+        let mut q = estimated();
+        let mut want = positions(&q);
+        q.human_move("e", Slot::Offset, at_ms(4_410), 1000.0)
+            .unwrap();
+        q.human_move("e", Slot::Consonant, at_ms(9_000), 1000.0)
+            .unwrap();
+        want[1] = 9_000;
+
+        q.revert_to_auto("e", Slot::Offset).unwrap();
+        q.re_estimate_in_place("e", ESTIMATED, Confidence::full(), 1000.0)
+            .unwrap();
+        assert_eq!(positions(&q), want);
+        assert_eq!(q.get("e").unwrap().oto.offset_ms, ESTIMATED.offset_ms);
+    }
+
+    /// 左ブランクが固定のまま推定し直しても、固定していない値は推定した位置へ戻る。
+    #[test]
+    fn 左ブランクが人の値でも推定した値は推定の位置に置く() {
+        let mut q = estimated();
+        let mut want = positions(&q);
+        q.human_move("e", Slot::Offset, at_ms(4_410), 1000.0)
+            .unwrap();
+        want[0] = 4_410;
+        q.re_estimate_in_place("e", ESTIMATED, Confidence::full(), 1000.0)
+            .unwrap();
+        assert_eq!(positions(&q), want);
+    }
+
+    /// 左ブランクが動いていなければ、2つの再推定は同じビットを書く。
+    #[test]
+    fn 左ブランクが同じなら再推定の結果は変わらない() {
+        for slot in Slot::ALL.into_iter().filter(|s| *s != Slot::Offset) {
+            let mut by_value = estimated();
+            by_value.human_edit("e", slot, 33.3).unwrap();
+            let mut by_place = by_value.clone();
+            by_value
+                .re_estimate("e", ESTIMATED, Confidence::full())
+                .unwrap();
+            by_place
+                .re_estimate_in_place("e", ESTIMATED, Confidence::full(), 1000.0)
+                .unwrap();
+            assert_eq!(by_place.get("e"), by_value.get("e"), "{slot:?}");
+        }
+    }
+
+    /// まだ推定していないエントリと、書き出したあとは動かせない。 [`ReviewQueue::human_edit`] と同じ。
+    #[test]
+    fn 境界を動かせない状態では断る() {
+        let mut q = queue(1);
+        assert_eq!(
+            q.human_move("e000", Slot::Offset, 10.0, 1000.0),
+            Err(ReviewError::WrongState)
+        );
+        let mut q = estimated();
+        q.export().unwrap();
+        assert_eq!(
+            q.human_move("e", Slot::Offset, 10.0, 1000.0),
+            Err(ReviewError::AlreadyExported)
+        );
     }
 
     /// INV-PA4P17。 上限を超えていないのに個別確認をやめられない。
