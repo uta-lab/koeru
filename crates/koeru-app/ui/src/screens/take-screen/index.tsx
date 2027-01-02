@@ -5,21 +5,18 @@ import { useState } from "react";
 import { Breath } from "~/components/breath";
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
-import { ProjectGate, ProjectSession } from "~/components/project-gate";
+import { ProjectGate, ProjectSession, useProjectLease } from "~/components/project-gate";
 import { ReviewEntry } from "~/components/review-entry";
 import { TakeGenerations } from "~/components/take-generations";
 import { TakeValues } from "~/components/take-values";
 import { TakeWaveform } from "~/components/take-waveform";
 import type { VoiceTab } from "~/components/voice-header";
+import { newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectLease, RowId, TakeId } from "~/lib/graphql/scalars";
 import { api, errorMessage } from "~/lib/ipc";
-import {
-  ledgerKey,
-  otosQuery,
-  reviewQueueQuery,
-  reviewSummaryQuery,
-  rowsWithTakesQuery,
-} from "~/lib/queries";
+import { ledgerKey, otosQuery, reviewQueueQuery, reviewSummaryQuery } from "~/lib/queries";
 import type { OtoSlot } from "~/lib/ipc";
+import { adoptTake, rowsQuery } from "~/lib/recording";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
 /**
@@ -79,23 +76,39 @@ export const TakeScreen = () => {
   return (
     <ProjectSession id={id}>
       <ProjectGate fallback={opening}>
-        <TakeBody id={id} rowId={row} from={from ?? "sound"} />
+        <OpenTake id={id} rowId={row} from={from ?? "sound"} />
       </ProjectGate>
     </ProjectSession>
   );
 };
 
-const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceTab }) => {
+type OpenTakeProps = { id: string; rowId: string; from: VoiceTab };
+
+/** 開いた音源の貸与を受け取って、面を組む。 `ProjectGate` の中なので、貸与は必ずある。 */
+const OpenTake = (props: OpenTakeProps) => {
+  const lease = useProjectLease();
+  return lease === null ? null : <TakeBody {...props} lease={lease} />;
+};
+
+const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLease }) => {
   const navigate = useNavigate();
   const heading = useScreenFocus();
   const queryClient = useQueryClient();
 
-  const [{ data: rows }, { data: review }, { data: entries }] = useSuspenseQueries({
-    queries: [rowsWithTakesQuery(id), reviewSummaryQuery(id), reviewQueueQuery(id)],
+  const [
+    {
+      data: { items: rows },
+    },
+    { data: review },
+    { data: entries },
+  ] = useSuspenseQueries({
+    queries: [rowsQuery(lease), reviewSummaryQuery(id), reviewQueueQuery(id)],
   });
 
-  const row = rows.find((r) => r.row_id === rowId) ?? null;
-  const [shownId, setShownId] = useState<number | null>(row?.adopted ?? null);
+  const row = rows.find((r) => r.id === rowId) ?? null;
+  const takes = row?.takes.items ?? [];
+  const adopted = row?.adoptedTake ?? null;
+  const [shownId, setShownId] = useState<TakeId | null>(adopted);
   const [selected, setSelected] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,10 +123,12 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
    * 波形と試唱は3回目、という食い違いが出る（採用を古い回へ戻した行）。
    */
   const shown =
-    row?.takes.find((t) => t.take_id === shownId) ??
-    row?.takes.find((t) => t.take_id === row.adopted) ??
-    row?.takes.at(-1) ??
+    takes.find((t) => t.id === shownId) ??
+    takes.find((t) => t.id === adopted) ??
+    takes.at(-1) ??
     null;
+  /** 旧いコマンドへ渡す番号。 `TakeId` は同じ番号を字にしたもの。 */
+  const shownNumber = shown === null ? 0 : Number(shown.id);
 
   /*
    * 重ねる目盛りは `useQuery` のまま。
@@ -121,12 +136,12 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
    * 取れなくても波形は読める。 中断させると、これを待つあいだ波形が消える。
    */
   const { data: otos = [] } = useQuery({
-    ...otosQuery(id, shown?.take_id ?? 0),
+    ...otosQuery(id, shownNumber),
     enabled: shown !== null,
   });
 
   /** いま見ている回が採用中か。確認と編集は採用中の回にしか効かない。 */
-  const isAdopted = shown !== null && shown.take_id === row?.adopted;
+  const isAdopted = shown !== null && shown.id === adopted;
 
   const afterReview = () => queryClient.invalidateQueries({ queryKey: ledgerKey });
 
@@ -165,10 +180,11 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
   const reviewBusy = confirm.isPending || rerecordAndGo.isPending || revert.isPending;
 
   const adopt = useMutation({
-    mutationFn: (takeId: number) => api.adoptTake(rowId, takeId),
+    mutationFn: (variables: { operationId: OperationId; row: RowId; take: TakeId }) =>
+      adoptTake(queryClient, { lease, ...variables }),
     onMutate: () => setError(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
     onError: fail,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
   const playRaw = useMutation({
@@ -204,7 +220,7 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
     entries.find((i) => i.row_id === rowId && i.oto.alias === activeAlias) ?? null;
   const activeKey = activeEntry?.key ?? null;
 
-  const index = rows.findIndex((r) => r.row_id === rowId);
+  const index = rows.findIndex((r) => r.id === rowId);
   const prev = index > 0 ? rows[index - 1] : undefined;
   const next = index >= 0 ? rows[index + 1] : undefined;
   const goto = (target: string) => {
@@ -257,7 +273,7 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
             tabIndex={-1}
             className="select-text text-xl font-semibold text-slate-12 outline-none"
           >
-            {row.text}
+            {row.prompt}
           </h1>
           <p className="font-mono text-xs text-slate-11 tabular-nums">
             {/*
@@ -265,22 +281,22 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
               `takes` に残るが採用されない（`REQ-H70YXC`）。番号を数えると
               **「1 回のうち 0 回目を使っています」**になっていた。
             */}
-            {row.takes.length === 0
+            {takes.length === 0
               ? "まだ録っていません"
-              : row.adopted === null
-                ? `${row.takes.length} 回録ったが、まだどれも使っていません`
-                : `${row.takes.length} 回のうち ${row.takes.findIndex((t) => t.take_id === row.adopted) + 1} 回目を使っています`}
+              : adopted === null
+                ? `${takes.length} 回録ったが、まだどれも使っていません`
+                : `${takes.length} 回のうち ${takes.findIndex((t) => t.id === adopted) + 1} 回目を使っています`}
           </p>
         </div>
 
         <div className="ml-auto flex gap-2">
           {prev !== undefined && (
-            <Button variant="ghost" size="sm" onClick={() => goto(prev.row_id)}>
+            <Button variant="ghost" size="sm" onClick={() => goto(prev.id)}>
               前の行
             </Button>
           )}
           {next !== undefined && (
-            <Button variant="ghost" size="sm" onClick={() => goto(next.row_id)}>
+            <Button variant="ghost" size="sm" onClick={() => goto(next.id)}>
               次の行
             </Button>
           )}
@@ -290,17 +306,17 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
       <div className="flex min-h-0 flex-1 gap-8 p-8">
         <div className="w-72 flex-shrink-0 overflow-y-auto">
           <TakeGenerations
-            takes={row.takes}
-            adoptedId={row.adopted}
-            shownId={shown?.take_id ?? null}
+            takes={takes}
+            adoptedId={adopted}
+            shownId={shown?.id ?? null}
             onShow={(takeId) => {
               setShownId(takeId);
               setSelected(null);
             }}
-            onAdopt={(takeId) => adopt.mutate(takeId)}
+            onAdopt={(take) => adopt.mutate({ operationId: newOperationId(), row: row.id, take })}
             /*
               録り直す行を運ぶ。 ただ戻るだけにしていたので、押した行が
-              `progress.next_row_id` でないときは**何も起きなかった**
+              次に録る行でないときは**何も起きなかった**
               ——戻った先の「録る」は次の行を録りはじめる。
             */
             onRetake={() => {
@@ -319,10 +335,10 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
             <Card title={`この 1 回から取れた ${otos.length} 音`}>
               <TakeWaveform
                 // テイクが変わったら作り直す。描画の途中経過を持ち越さない。
-                key={shown.take_id}
-                takeId={shown.take_id}
-                durationMs={shown.duration_ms}
-                peak={shown.peak ?? 0}
+                key={shown.id}
+                lease={lease}
+                takeId={shown.id}
+                durationMs={shown.durationMs}
                 otos={otos}
                 selected={activeAlias}
                 onSelect={setSelected}
@@ -333,7 +349,7 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
               <TakeValues
                 otos={otos}
                 selected={activeAlias}
-                durationMs={shown.duration_ms}
+                durationMs={shown.durationMs}
                 raw={raw}
                 onRaw={setRaw}
                 /*
@@ -366,12 +382,12 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="primary"
-                  onClick={() => sing.mutate({ takeId: shown.take_id, midi: BASE_MIDI })}
+                  onClick={() => sing.mutate({ takeId: shownNumber, midi: BASE_MIDI })}
                   disabled={otos.length === 0}
                 >
                   歌わせる
                 </Button>
-                <Button variant="secondary" onClick={() => playRaw.mutate(shown.take_id)}>
+                <Button variant="secondary" onClick={() => playRaw.mutate(shownNumber)}>
                   録った音を聴く
                 </Button>
                 <Button variant="ghost" onClick={() => stopPreview.mutate()}>
@@ -391,7 +407,7 @@ const TakeBody = ({ id, rowId, from }: { id: string; rowId: string; from: VoiceT
                       size="sm"
                       disabled={otos.length === 0}
                       aria-label={`${p.label}歌わせる`}
-                      onClick={() => sing.mutate({ takeId: shown.take_id, midi: p.midi })}
+                      onClick={() => sing.mutate({ takeId: shownNumber, midi: p.midi })}
                     >
                       {p.label}
                     </Button>

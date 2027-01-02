@@ -1,35 +1,32 @@
 import { Button } from "~/components/button";
+import type { RecordingOrderMode } from "~/gql/graphql";
 import { recordingOrderLabel } from "~/lib/labels";
 
 type RecordingOrderProps = {
-  /** いまのモード。`SongBankFirst` か `CoverageEfficiency`。 */
-  mode: string;
+  /** いまのモード。 */
+  mode: RecordingOrderMode;
   /** 残り所要時間（秒、`REQ-859NB4`）。固定の見積もり。 */
   remainingSeconds: number;
   /** 残りの行数（`REQ-859NB4`）。多音階では音高の本数を掛けた数。 */
   remainingRows: number;
   /** 曲バンクに曲があるか。無ければ切り替える先が無い。 */
   hasSongs: boolean;
-  onChange: (mode: string) => void;
+  onChange: (mode: RecordingOrderMode) => void;
   /** 切り替えている最中か。 */
   switching: boolean;
 };
 
 /** モードごとの言葉。名前は `recordingOrderLabel` が持ち、ここは理由だけ。 */
-const LABEL = {
-  SongBankFirst: {
-    name: recordingOrderLabel("SongBankFirst"),
+const LABEL: Record<RecordingOrderMode, { name: string; why: string }> = {
+  SONG_BANK_FIRST: {
+    name: recordingOrderLabel("SONG_BANK_FIRST"),
     why: "選んだ曲に要る音を先に録ります。早く1曲歌えます。",
   },
-  CoverageEfficiency: {
-    name: recordingOrderLabel("CoverageEfficiency"),
+  COVERAGE_EFFICIENCY: {
+    name: recordingOrderLabel("COVERAGE_EFFICIENCY"),
     why: "似た音をまとめて録ります。全体が早く埋まります。",
   },
-} as const;
-
-/** 知らないモード名は曲バンク優先として読む。 */
-const labelOf = (mode: string) =>
-  mode === "CoverageEfficiency" ? LABEL.CoverageEfficiency : LABEL.SongBankFirst;
+};
 
 /**
  * 録る順（`REQ-H7KYYF`）。
@@ -59,9 +56,9 @@ export const RecordingOrder = ({
   onChange,
   switching,
 }: RecordingOrderProps) => {
-  const current = labelOf(mode);
-  const other = mode === "SongBankFirst" ? "CoverageEfficiency" : "SongBankFirst";
-  const next = labelOf(other);
+  const current = LABEL[mode];
+  const other = mode === "SONG_BANK_FIRST" ? "COVERAGE_EFFICIENCY" : "SONG_BANK_FIRST";
+  const next = LABEL[other];
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-slate-7 bg-slate-3 p-3">
@@ -85,7 +82,7 @@ export const RecordingOrder = ({
       <p className="text-xs text-slate-11">時間は目安です。行数は数えた数そのものです。</p>
       <p className="text-xs text-slate-11">{current.why}</p>
       {/* 曲が無ければ曲バンク優先へ戻す先が無い。 押せる的として出さない。 */}
-      {(hasSongs || mode === "SongBankFirst") && (
+      {(hasSongs || mode === "SONG_BANK_FIRST") && (
         <Button
           variant="ghost"
           size="sm"
