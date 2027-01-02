@@ -29,7 +29,7 @@ pub(crate) struct Hypothesis {
 pub(crate) struct Observation {
     pub(crate) id: String,
     pub(crate) place: Option<Location>,
-    /// 観測方法。 無い調査は、観測として書かれていない（今の `EVID-*`）。
+    /// 観測方法。 無い調査は、仮説を支持できない。
     pub(crate) method: Option<String>,
     pub(crate) assesses: Vec<String>,
     pub(crate) origin_group: Option<String>,
