@@ -293,6 +293,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     // 録り直すときに前の失敗を消す。残すと、直ったのに直っていないように見える。
     onRetry: () => setError(null),
     ensureInput: borrowInput,
+    input: chosen.input?.id ?? null,
     initiallyRecording: chosen.recording,
   });
 
@@ -453,7 +454,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
               }}
             />
 
-            <PendingWork />
+            <PendingWork project={lease} />
 
             {tab === "sound" && (
               <NextPhrase

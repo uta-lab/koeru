@@ -39,11 +39,12 @@ export const 始まった: StartTakeMutation = {
   startTake: { outcome: { __typename: "TakeStarted", capture: { id: CAPTURE } } },
 };
 
-const 確定できない: FinishTakeMutation = {
+export const 確定できない: FinishTakeMutation = {
   finishTake: {
     outcome: {
       __typename: "RecoveryRequired",
       commit: "NOT_COMMITTED",
+      code: "recording.recovery_required",
       message: "途中で止まった録音が残っている",
     },
   },
