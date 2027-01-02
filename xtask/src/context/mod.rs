@@ -39,6 +39,7 @@ use render::{Incomplete, View};
 
 mod compare;
 mod compile;
+pub(crate) mod reentry;
 mod render;
 mod rules;
 
@@ -139,45 +140,15 @@ pub(crate) fn execute(
     at: &RepoView,
     from: Option<&RepoView>,
 ) -> Output {
-    let inputs: Vec<RootInput> = request.roots.iter().map(|r| RootInput::parse(r)).collect();
-
     let now_world = World::load(at);
     let before_world = from.map(World::load);
-    let now_full = compile(&now_world, &inputs);
-    let before_full = before_world.as_ref().map(|w| compile(w, &inputs));
-    let changes: Option<Changes> = match (&before_world, &before_full) {
-        (Some(bw), Some(bc)) => Some(compare(bw, bc, &now_world, &now_full)),
-        _ => None,
-    };
-
-    let mut now = match request.budget {
-        Some(limit) => apply_budget(&now_full, limit),
-        None => now_full,
-    };
-    attach_citing_code(&now_world, &mut now);
-    let incomplete = incomplete(&now, before_full.as_ref());
-
-    let at_address = Address {
-        given: request.at.clone(),
-        identity: now_world.identity.clone(),
-    };
-    let from_address = before_world.as_ref().map(|w| Address {
-        given: request.from.clone(),
-        identity: w.identity.clone(),
-    });
-    let view = View {
-        at: &at_address,
-        from: from_address.as_ref(),
-        now: &now,
-        before: before_full.as_ref(),
-        changes: changes.as_ref(),
-        incomplete: &incomplete,
-    };
-    let ok = incomplete.is_empty();
+    let built = Built::new(request, &now_world, before_world.as_ref());
+    let view = built.view();
+    let ok = built.incomplete.is_empty();
     let text = match request.format {
         Format::Markdown => render::markdown(&view),
         Format::Json => {
-            let diagnostics = diagnostics(&now, &incomplete);
+            let diagnostics = diagnostics(&built.now, &built.incomplete);
             let payload = Some(("context", render::json_payload(&view)));
             format!(
                 "{}\n",
@@ -186,6 +157,65 @@ pub(crate) fn execute(
         }
     };
     Output { text, ok }
+}
+
+/// 読んだ版から作った、出力の形に組む前の Context。 [`reentry`] も同じ道で作る。
+struct Built {
+    at: Address,
+    from: Option<Address>,
+    now: Context,
+    before: Option<Context>,
+    changes: Option<Changes>,
+    incomplete: Vec<Incomplete>,
+}
+
+impl Built {
+    /// `before_world` があれば、`--from` を付けたときの比較まで作る。
+    fn new(request: &Request, now_world: &World<'_>, before_world: Option<&World<'_>>) -> Self {
+        let inputs: Vec<RootInput> = request.roots.iter().map(|r| RootInput::parse(r)).collect();
+
+        let now_full = compile(now_world, &inputs);
+        let before = before_world.map(|w| compile(w, &inputs));
+        let changes = match (before_world, &before) {
+            (Some(bw), Some(bc)) => Some(compare(bw, bc, now_world, &now_full)),
+            _ => None,
+        };
+
+        let mut now = match request.budget {
+            Some(limit) => apply_budget(&now_full, limit),
+            None => now_full,
+        };
+        attach_citing_code(now_world, &mut now);
+        let incomplete = incomplete(&now, before.as_ref());
+
+        let at = Address {
+            given: request.at.clone(),
+            identity: now_world.identity.clone(),
+        };
+        let from = before_world.map(|w| Address {
+            given: request.from.clone(),
+            identity: w.identity.clone(),
+        });
+        Self {
+            at,
+            from,
+            now,
+            before,
+            changes,
+            incomplete,
+        }
+    }
+
+    fn view(&self) -> View<'_> {
+        View {
+            at: &self.at,
+            from: self.from.as_ref(),
+            now: &self.now,
+            before: self.before.as_ref(),
+            changes: self.changes.as_ref(),
+            incomplete: &self.incomplete,
+        }
+    }
 }
 
 /// 不完全として終わる理由。 root は、読んだどの版にも実体が無いときだけ。
