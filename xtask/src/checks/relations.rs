@@ -149,10 +149,7 @@ fn check_unknown_fields(snapshot: &KnowledgeSnapshot, rep: &mut Report) {
         format!("{owner}: schema `{schema}` に `{name}` という欄は無い")
     };
     for s in snapshot.sources().filter(|s| !is_one_per_file(s.schema())) {
-        for name in RETIRED_FIELDS
-            .iter()
-            .filter(|name| !s.strs(name).is_empty())
-        {
+        for name in RETIRED_FIELDS.iter().filter(|name| s.has(name)) {
             rep.error_at(
                 "meta.unknown-field",
                 Some(Location::new(s.path(), None)),

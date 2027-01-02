@@ -1521,7 +1521,17 @@ fn check_meta_は欄を閉じた記録の知らない欄を落とす() {
     let evidence = "schema = 'evidence'\nid = 'EVID-fix-001'\ntitle = '調査'\nkind = 'measurement'\n\
          source = '見本'\nprovenance = '見本'\nconfidence = 'Fact'\n";
     let rel = "meta/evidence/EVID-fix-001.toml";
-    for (field, code) in [("memo", 0), ("affects_budgets", 1), ("derives_from", 1)] {
+    for (field, code) in [
+        ("memo", 0),
+        ("affects_budgets", 1),
+        ("affects_components", 1),
+        ("affects_targets", 1),
+        ("budgets", 1),
+        ("derives_from", 1),
+        ("derives_from_requirements", 1),
+        ("source_requirements", 1),
+        ("source_targets", 1),
+    ] {
         fx.write(rel, &format!("{evidence}{field} = ['見本']\n"));
         let run = fx.run(&["check-meta"]);
         assert_eq!(run.code, code, "{field}: {run:?}");
@@ -1533,16 +1543,37 @@ fn check_meta_は欄を閉じた記録の知らない欄を落とす() {
         }
     }
     fx.remove(rel);
-    // 収集ファイルの直下。
+    // 収集ファイルの直下。 一覧でない値も、空の一覧も、書いてあれば落とす。
     let rel = "meta/requirements/core.toml";
-    fx.write(
-        rel,
-        &REQUIREMENTS.replacen("\n\n", "\nbudgets = ['見本']\n\n", 1),
-    );
+    for value in ["['見本']", "'見本'", "[]"] {
+        fx.write(
+            rel,
+            &REQUIREMENTS.replacen("\n\n", &format!("\nbudgets = {value}\n\n"), 1),
+        );
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 1, "{value}: {run:?}");
+        assert_has_line(&run, "schema `requirement-set` に `budgets` という欄は無い");
+    }
+    fx.write(rel, REQUIREMENTS);
+    // 資格の表の行。 ID を持たないので、ファイルの名前で示す。
+    fx.write(CAPABILITIES_REL, &format!("{CAPABILITIES}memo = '見本'\n"));
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 1, "{run:?}");
-    assert_has_line(&run, "schema `requirement-set` に `budgets` という欄は無い");
-    fx.write(rel, REQUIREMENTS);
+    assert_has_line(
+        &run,
+        "schema `evidence-capability` に `memo` という欄は無い",
+    );
+    fx.write(CAPABILITIES_REL, CAPABILITIES);
+    // 論点の残る仕様を指す欄は、問いにも判断にも書ける。
+    for (rel, text) in [
+        ("meta/questions/Q-fix-001.toml", QUESTION),
+        ("meta/decisions/DEC-fix-001.toml", DECISION_1),
+    ] {
+        fx.write(rel, &format!("{text}\nundecided_in = []\n"));
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 0, "{rel}: {run:?}");
+        fx.write(rel, text);
+    }
     assert_eq!(fx.run(&["check-meta"]).code, 0);
 }
 

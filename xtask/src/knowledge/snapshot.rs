@@ -151,7 +151,7 @@ impl Record {
 ///
 /// 収集ファイルでは [`Record`] が各項目を表すため、ファイル直下に置かれた relation は
 /// 別に保持する。表そのものや任意の欄列挙は公開せず、既存の `check-meta` が必要とする
-/// keyed read と文字列配列の重複検出だけを提供する。
+/// keyed read、欄の有無、文字列配列の重複検出だけを提供する。
 #[derive(Debug, Clone)]
 pub(crate) struct SourceRecord {
     schema: &'static str,
@@ -177,6 +177,11 @@ impl SourceRecord {
 
     pub(crate) fn strs(&self, key: &str) -> Vec<String> {
         list_of(&self.fields, key)
+    }
+
+    /// 欄が書かれているか。 型の違う値を「書かれていない」と取り違えないために引く。
+    pub(crate) fn has(&self, key: &str) -> bool {
+        self.fields.contains_key(key)
     }
 
     /// 同じ文字列が同じ配列に2度出ている欄。 欄の名前の順（`toml::Table` が `BTreeMap`
