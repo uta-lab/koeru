@@ -317,7 +317,8 @@ const TakePitchDocument = graphql(`
 export const pitchQuery = (lease: ProjectLease, take: TakeId) =>
   read(TakePitchDocument, { lease, take }, ({ project }) => {
     const found = opened(project).recording.take;
-    if (found === null || found === undefined) throw new Error("そのテイクは台帳に無い");
+    if (found === null || found === undefined)
+      throw new Error("そのテイクはもうありません。画面を読み込み直してください。");
     return found.pitch ?? null;
   });
 

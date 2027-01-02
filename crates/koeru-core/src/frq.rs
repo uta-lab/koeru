@@ -12,7 +12,7 @@ pub use koeru_formats::frq::{Frq, FrqError, HOP_SIZE, UNVOICED, frq_path, voiced
 /// 周波数表をファイルへ書くときの失敗。
 #[derive(Debug, thiserror::Error)]
 pub enum FrqWriteError {
-    #[error("入出力に失敗した")]
+    #[error(fmt = koeru_failure::fmt_io)]
     Io(#[from] std::io::Error),
 
     /// 書く前にバイト列を作れなかった。
