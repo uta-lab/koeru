@@ -7,9 +7,9 @@
 //! | FSL | ここ |
 //! |---|---|
 //! | `declare_capture` | [`Ledger::declare_capture`] |
-//! | `commit_take` | [`Ledger::commit_capture`] |
+//! | `commit_take`、`discard_invalid_take` | [`Ledger::commit_capture`]（無効なら `valid` が `false`） |
 //! | `adopt_orphan` | [`Ledger::commit_capture`]（孤児の予定から） |
-//! | `discard_invalid_take` / `dismiss_orphan` | [`Ledger::discard_capture`] |
+//! | `dismiss_orphan` | [`Ledger::discard_capture`] |
 //! | `retry_commit` | [`Ledger::answer_retry`] と、[`Ledger::commit_capture`] の冒頭 |
 //! | 落ちたあとの `active = none`、`abandon_stale_intent` | [`Ledger::mark_leftover`] |
 //!
@@ -488,7 +488,7 @@ impl Ledger {
     }
 
     /// 予定を閉じてテイクの行を足し、受領証を残す。 3つを同じトランザクションで書く
-    /// （FSL の `commit_take`、孤児からなら `adopt_orphan`）。
+    /// （FSL の `commit_take`、無効なら `discard_invalid_take`、孤児からなら `adopt_orphan`）。
     ///
     /// 呼べるのは WAV の fsync・rename・ディレクトリの fsync が済んだあとだけ
     /// （`DEC-HJJJT1`）。
@@ -562,7 +562,9 @@ impl Ledger {
             .map_err(tx("answer_retry"))
     }
 
-    /// テイクにせずに予定を閉じる（FSL の `discard_invalid_take`、孤児なら `dismiss_orphan`）。
+    /// テイクにせずに予定を閉じる（孤児なら、FSL の `dismiss_orphan`）。
+    ///
+    /// 取りこぼしたテイクはここを通らない。 無効として [`Self::commit_capture`] で載せる。
     ///
     /// ファイルには触らない。 孤児を捨てるなら、WAV をどうするかは呼び出し側が決める。
     ///
