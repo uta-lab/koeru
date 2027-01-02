@@ -30,6 +30,7 @@ mod continuity;
 mod coverage;
 mod legacy_registry;
 mod meta;
+mod policy;
 mod profile;
 mod references;
 mod relations;

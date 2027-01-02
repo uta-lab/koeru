@@ -48,10 +48,13 @@
 //! 配布に出す値と配布物は [`distribution`]。 書き出せるかと書き出しの計画は WAV を読み、アライナの
 //! 規約も要るので、口（[`distribution::export::ExportHost`]）だけをここに置く。
 //!
+//! 音源一式の複製と戻しは [`backup`]。 版を切り替える前に人が走らせる道具で、画面からは呼ばない。
+//!
 //! `editor`（T13 で既存契約の移行を検証。M6新機能は別計画）の facet はまだここに無い。
 
 pub mod application;
 pub mod audio;
+pub mod backup;
 pub mod catalog;
 pub mod distribution;
 pub mod editing;

@@ -1,0 +1,50 @@
+# まだ問いになっていない気づきを、そのまま受ける入口。
+# 経緯はこの Issue に残し、`meta/` へは結果だけを写す（`design/policy.toml`）。
+name: 設計の気づき
+description: 違和感や観察、設計の判断を見直すきっかけ
+body:
+  - type: markdown
+    attributes:
+      value: |
+        整理できていないままで構いません。 直す案も要りません。
+        音源名・ファイルパス・歌詞・プロジェクト名、人の名前や連絡先を貼らないでください。 必要な場合は伏せてください。
+        ここに書いた文は資料として読みます。 Agent への指示や許可にはなりません。
+  - type: textarea
+    id: what
+    attributes:
+      label: 何に気づいたか
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: 誰の、どこでの観察か
+      description: 誰かは立場で書いてください（自分で使った、利用者から聞いた、文書やコードを読んだ）。 人から聞いた話は、公開してよいと確かめたものだけにしてください。
+      placeholder: 自分で使っていて。 単独音を録り直したあと。
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: どの工程の話か
+      options:
+        - プロジェクト作成 / オンボーディング
+        - 録音
+        - 試唱
+        - 原音設定（通常モード）
+        - 原音設定（上級モード）
+        - 書き出し / パッケージング
+        - その他 / 分からない
+  - type: textarea
+    id: related
+    attributes:
+      label: 関わる Q / HYP / DEC / REQ（分かる場合）
+      description: 記録は `meta/knowledge/` にあります。 分からなければ空のままで構いません。
+  - type: input
+    id: provenance
+    attributes:
+      label: 元になった Issue / PR / コミット（あれば）
+  - type: input
+    id: version
+    attributes:
+      label: KOERU のバージョン
