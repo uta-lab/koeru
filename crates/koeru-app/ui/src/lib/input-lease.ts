@@ -226,12 +226,18 @@ export const ensureInput = async (
   return input;
 };
 
-/** 開いている貸与。 開き直さず、開いていなければ投げる。 鳴らす操作と校正が使う。 */
+/**
+ * 開いている貸与。 開き直さず、開いていなければ投げる。 鳴らす操作と校正が使う。
+ *
+ * 開いていなかったことは `inputQuery` に写さない。 写すと校正と回り込みのボタンが
+ * 押せなくなり、挿し直して Rust が開き直しても、知らせが来ないので戻らない。
+ */
 export const openedInput = async (queryClient: QueryClient, project: ProjectLease) => {
-  const { input } = await queryClient.fetchQuery(inputQuery(project));
+  const now = await readInput(project);
   // 呼ぶ操作は入力を開いたあとにしか出てこないので、開いていたマイクが無くなっている。
-  if (input === null) throw new Error("マイクを見失った。つながっているか確かめてほしい");
-  return input.id;
+  if (now.input === null) throw new Error("マイクを見失った。つながっているか確かめてほしい");
+  queryClient.setQueryData(inputQuery(project).queryKey, now);
+  return now.input.id;
 };
 
 /** 切れた貸与を捨てて読み直す。 ほかの貸与に替わっていれば、残す。 */

@@ -144,7 +144,9 @@ export const 止めるを押したあとに鳴らしたものは止めない: St
   render: () => <Holder />,
   beforeEach: () => {
     stopped("PlaybackAlreadyEnded");
-    on(PlayTakeDocument).respond(() => started("p1"));
+    // 先に押したほうは `鳴り出す` まで答えないので、あとに押したほうが p1 になる。
+    let n = 0;
+    on(PlayTakeDocument).respond(() => started(`p${++n}`));
     最初の答えを待たせる();
   },
   play: async ({ canvasElement }) => {
@@ -152,7 +154,7 @@ export const 止めるを押したあとに鳴らしたものは止めない: St
     await press(canvasElement, "止める");
     await press(canvasElement, "鳴らす");
     鳴り出す();
-    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p1" }]));
+    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "p2" }]));
     await expect(api.stopPreview).not.toHaveBeenCalled();
   },
 };

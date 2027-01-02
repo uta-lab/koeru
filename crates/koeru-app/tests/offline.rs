@@ -687,7 +687,7 @@ fn 画面のクリップ閾値がrustと一致する() {
 
 /// 境界の enum が、バックエンドの文字列を取りこぼしていない。
 ///
-/// `commands.rs` の `parse` と `graphql_audio.rs` の写しは、知らない文字列を
+/// `graphql_audio.rs` の写しは、知らない文字列を
 /// `Unknown` / `Unavailable` へ落とす。 落ちても型は通り、テストも通り、
 /// 画面には「判定できません」と出るだけ——`REQ-6TJV2S` の警告が黙って消える。
 ///
@@ -727,7 +727,7 @@ fn 境界のenumがバックエンドの綴りを網羅している() {
             assert!(
                 known.contains(&spelled.as_str()),
                 "{path} の {what} が `{spelled}` を返すのに、\
-                 境界の写し（commands.rs か graphql_audio.rs）がそれを知らない。\
+                 境界の写し（graphql_audio.rs）がそれを知らない。\
                  知らない綴りは Unknown / Unavailable へ落ちるので、\
                  画面からは判定できなかったのと見分けが付かない",
             );

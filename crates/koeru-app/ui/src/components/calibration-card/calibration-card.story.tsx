@@ -75,7 +75,7 @@ export const 前回の大きさへ戻す: Story = {
   play: async ({ canvasElement, args }) => {
     await press(canvasElement, "前回との差を見る");
     await waitFor(() =>
-      expect(canvasElement.textContent).toContain("前回は 80%、いまは 50%です。"),
+      expect(canvasElement.textContent).toContain("前回は 80%、いまは 50% です。"),
     );
     await press(canvasElement, "前回へ戻す");
     await waitFor(() => expect(args.onStatus).toHaveBeenCalledWith("前回の大きさへ戻しました"));

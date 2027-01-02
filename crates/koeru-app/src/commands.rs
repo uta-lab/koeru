@@ -15,12 +15,11 @@
 //! `tokio::sync::Mutex` へ替える必要も無い。
 //!
 //! 移すのは、録音・合成・ファイル・FFT・台帳（SQLite）に触るもの。
-//! 残すのは即返るものだけで、いま5つある。
+//! 残すのは即返るものだけで、いま4つある。
 //!
 //! - `stream_envelope` — 自前でスレッドを立てて番号を即返す。`Channel` を持つ
 //! - `stop_envelope_stream` — `compare_exchange` 1回
 //! - `preroll_ms` — 値を1つ読む
-//! - `output_kind` — OS へ1回問い合わせる
 //! - `pending_work` — 1秒ごとに引かれる。即返る
 //!
 //! 即返るものを移さない。 スレッドプールへの往復が増えるだけで、
@@ -454,9 +453,7 @@ impl From<f64> for Finite {
  * NaN も無限も作れない。 そこには `Number` を付けて `number` にする——
  * 起きない `null` を画面で 20 箇所ぶん扱わせない。
  *
- * 本当に起きるのは校正の dBFS（無音で -inf）と確信度（推定しなければ無し）で、
- * そちらは `Option` のまま残す。 -inf は Rust 側で `None` に畳んである
- * ——`Some(-inf)` は JSON で `null` になり、`None` と見分けが付かない。
+ * 本当に起きるのは確信度（推定しなければ無し）で、そちらは `Option` のまま残す。
  */
 
 /// 画面へ返す書き出し前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。

@@ -120,7 +120,8 @@ export const CalibrationCard = ({ project, ready, onStatus }: CalibrationCardPro
     onMutate: () => onStatus(`${SECONDS} 秒間、いちばん高い音で声を出してください`),
     onSuccess: (c) => onStatus(c.settled ? "大きさが合いました" : "このまま進みます"),
     // 校正の結果は台帳に残る。 失敗でも残っていることがある。
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
+    // 読み直しは待たない。 待つと、測った値が出るのがそのぶん遅れる。
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
   // 前回と違うゲインで開いたか（`REQ-8MDQTW`）。勝手に戻さない。
@@ -209,7 +210,7 @@ export const CalibrationCard = ({ project, ready, onStatus }: CalibrationCardPro
             <span className="font-mono tabular-nums">
               {Math.round(drift.data.currentGain * 100)}
             </span>
-            %です。
+            % です。
           </span>
           <Button size="sm" onClick={() => restore.mutate()} disabled={restore.isPending}>
             前回へ戻す
