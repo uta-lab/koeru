@@ -12,7 +12,7 @@
 //! |---|---|
 //! | `active` | 録音に使っている予定（`IntentState::Open`） |
 //! | `recording`、`wav` | その予定の場所に、書きかけか確定した WAV があるか。 予定だけなら録っていない |
-//! | `finalized` | 音階のディレクトリにある WAV の数。 無効なテイクのものは除く |
+//! | `finalized` | 音階のディレクトリにある WAV の数 |
 //! | `orphans`、`dismissed`、`abandoned` | その印の付いた予定 |
 //! | `stale` | 書きかけだけが残った予定と、下に書くまだ見せていない放棄の印 |
 //! | `receipt` | 最後に確定した操作の識別子で引いた受領証 |
@@ -23,9 +23,8 @@
 //!
 //! | 仕様 | 実装 | 写し方 |
 //! |---|---|---|
-//! | 無効なテイクはファイルも行も持たず、予定だけ閉じる | WAV と行を残し、受領証も出す（`OBL-FFEJF4` の「無効として保存し」） | `finalized` と `closed_take` に数えず、`closed_other` に数える |
+//! | 無効なテイクの予定を、有効なテイクのものと分けて数える | どちらもテイクの行を足して閉じる | 行の無効の印で `closed_take` と `closed_other` に分ける |
 //! | 落ちたあと、放棄の印を付ける手が別にある | 開いたときの検証が、その場で付ける | `abandon_stale_intent` が来るまで `stale` として見せる |
-//! | 完成後の録り足しは予定を経ない | 普通の録音と同じく予定を書く | その予定を `closed_other` から引く |
 //! | 孤児を採っても受領証は変わらない | 孤児にも受領証を出す | 録り終えたときの操作の受領証だけを見る |
 //!
 //! ## アダプタが数えるもの
@@ -45,9 +44,9 @@
 //!
 //! ## 受理するところまで届かない手
 //!
-//! `readopt_earlier_take`・`export_zip`・`record_more_after_complete` は、受理されるまでに9手
-//! かかる。 `fslc` は場面を作らず、計画にも断られる側しか入らない。 受理したあとの状態は
-//! `project_lifecycle` の試験が見る。
+//! `readopt_earlier_take`・`export_zip` は、受理されるまでに9手かかる。 `fslc` は場面を作らず、
+//! 計画にも断られる側しか入らない。 受理したあとの状態は `project_lifecycle` の試験が見る。
+//! 完成後の録り足しは専用の手が無く、普通の録音と同じ手で見ている。
 //!
 //! ## 相手の無い手
 //!
@@ -168,7 +167,6 @@ impl Adapter for ProjectStorage {
             "retry_commit" => live.retry_commit(),
             "readopt_earlier_take" => live.project.readopt(item()?),
             "export_zip" => live.project.export(),
-            "record_more_after_complete" => live.record_more(item()?),
             "crash_losing_part" => live.crash(losing),
             "crash_after_declare" => live.crash(Crash::AfterDeclare),
             "crash_leaving_orphan" => live.crash(Crash::LeavingOrphan),
@@ -217,8 +215,6 @@ struct Counted {
     ever_recovered: bool,
     /// `abandon_stale_intent` が来て、`abandoned` として見せた放棄の印。
     abandoned: [usize; TONES.len()],
-    /// 完成後の録り足し。
-    recorded_more: [usize; TONES.len()],
 }
 
 /// 欄の順に手放す。 開いたままのファイルは Windows では消せないので、`project` を最後に置く。
@@ -279,30 +275,29 @@ impl Live {
     }
 
     fn commit_take(&mut self) -> Result<Outcome> {
-        let Some((intent, _)) = self.using()? else {
-            // 録っていなければ、済んだ録音をもう一度確定しようとする。
-            return self
-                .project
-                .try_each(&self.project.settled(None)?, |p, id| p.commit(id, true));
-        };
-        let operation = OperationId::generate();
-        let outcome = self.project.commit_as(&operation, &intent.capture, true)?;
-        if outcome == Outcome::Accepted {
-            self.last = Some((operation, intent.capture));
-        }
-        Ok(outcome)
+        self.close_as(true)
     }
 
     /// 取りこぼしは録り終えてから分かるので、ファイルを確定してから無効として載せる。
     /// 順は `Studio::finish_capture` と同じ。
     fn discard_invalid_take(&mut self) -> Result<Outcome> {
-        self.finalize_file()?;
-        match self.using()? {
-            Some((intent, _)) => self.project.commit(&intent.capture, false),
-            None => self
+        self.close_as(false)
+    }
+
+    /// 録っていた1回を、有効か無効のテイクとして載せる。
+    fn close_as(&mut self, valid: bool) -> Result<Outcome> {
+        let Some((intent, _)) = self.using()? else {
+            // 録っていなければ、済んだ録音をもう一度確定しようとする。
+            return self
                 .project
-                .try_each(&self.project.settled(None)?, |p, id| p.commit(id, false)),
+                .try_each(&self.project.settled(None)?, |p, id| p.commit(id, valid));
+        };
+        let operation = OperationId::generate();
+        let outcome = self.project.commit_as(&operation, &intent.capture, valid)?;
+        if outcome == Outcome::Accepted {
+            self.last = Some((operation, intent.capture));
         }
+        Ok(outcome)
     }
 
     /// 送り直しには、先に確定したときの受領証がそのまま返る。
@@ -342,23 +337,6 @@ impl Live {
             Ok(_) | Err(LedgerError::UnknownCapture) => Ok(REFUSED),
             Err(e) => Err(fault("送り直す")(e)),
         }
-    }
-
-    fn record_more(&mut self, i: usize) -> Result<Outcome> {
-        if !self.project.is_complete()? {
-            return Ok(REFUSED);
-        }
-        let Some((capture, path)) = self.project.declare(i)? else {
-            return Ok(REFUSED);
-        };
-        record(&path)?
-            .finalize()
-            .map_err(fault("ファイルを確定する"))?;
-        let outcome = self.project.commit(&capture, false)?;
-        if outcome == Outcome::Accepted {
-            self.counted.recorded_more[i] += 1;
-        }
-        Ok(outcome)
     }
 
     /// 実行時を閉じずに手放し、開き直す。 落ちたと数えるのは、開いたときの検証が、
@@ -494,10 +472,7 @@ impl Live {
                 ("item", json!(found.state)),
                 ("takes", json!(found.valid)),
                 ("invalid", json!(found.invalid)),
-                (
-                    "finalized",
-                    json!(less(wavs_in(&project.folder(i))?, found.invalid)?),
-                ),
+                ("finalized", json!(wavs_in(&project.folder(i))?)),
                 ("orphans", json!(orphans)),
                 ("dismissed", json!(count(IntentState::Discarded))),
                 ("open", json!(open)),
@@ -506,10 +481,7 @@ impl Live {
                 ("closed_take", json!(closed_with(false))),
                 (
                     "closed_other",
-                    json!(less(
-                        count(IntentState::Discarded) + closed_with(true),
-                        self.counted.recorded_more[i]
-                    )?),
+                    json!(count(IntentState::Discarded) + closed_with(true)),
                 ),
             ] {
                 maps.entry(field).or_default().insert(i.to_string(), value);
