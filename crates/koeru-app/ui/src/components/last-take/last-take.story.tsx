@@ -75,6 +75,9 @@ export const とぎれた: Story = {
   },
 };
 
+const ファイルを使えない文 =
+  "この録音のファイルが壊れているか、見つからないので、波形を出せません。保存先のディスクがつながっていても出ないときは、別の回を使うか、録り直してください。";
+
 const 波形を読めない =
   (error: ResponseError, shown: string): NonNullable<Story["play"]> =>
   async ({ canvasElement }) => {
@@ -94,7 +97,7 @@ export const 波形だけ読めない: Story = {
   beforeEach: () => on(TakeWaveDocument).fail(一時的),
   play: 波形を読めない(
     一時的,
-    "録音は保存できています。ただ、波形を読み込めませんでした。画面を開き直すと、もう一度読み込みます。",
+    "録音は保存できています。ただ、波形を読み込めませんでした。あとでこの行を開くと、もう一度読み込みます。",
   ),
 };
 
@@ -120,7 +123,7 @@ export const 波形を読めない理由が言えない: Story = {
   beforeEach: () => on(TakeWaveDocument).fail(理由が言えない),
   play: 波形を読めない(
     理由が言えない,
-    "録音は保存できています。ただ、波形を読む途中で、想定していない失敗が起きました。画面を開き直しても直らないときは、報告してください。",
+    "録音は保存できています。ただ、波形を読む途中で、想定していない失敗が起きました。あとでこの行を開いても波形が出ないときは、報告してください。",
   ),
 };
 
@@ -132,10 +135,47 @@ const 壊れている: ResponseError = {
 /** 開き直しても直らない。 使える音が無いことと、次の手を言う。 */
 export const 録音のファイルが壊れている: Story = {
   beforeEach: () => on(TakeWaveDocument).fail(壊れている),
-  play: 波形を読めない(
-    壊れている,
-    "この録音のファイルが壊れているか、足りないので、波形を出せません。別の回を使うか、録り直してください。",
-  ),
+  play: 波形を読めない(壊れている, ファイルを使えない文),
+};
+
+const 扱わない形式: ResponseError = {
+  message: "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
+  extensions: { code: "wav.unsupported_format", class: "unsupported" },
+};
+
+/** 再生も書き出しもできない。 保存できているとは言わない。 */
+export const 扱わない形式の録音: Story = {
+  beforeEach: () => on(TakeWaveDocument).fail(扱わない形式),
+  play: 波形を読めない(扱わない形式, ファイルを使えない文),
+};
+
+/** 台帳の失敗では録音は無事かもしれない。 元の文のまま出し、録り直しを勧めない。 */
+const 台帳を読めない =
+  (error: ResponseError): NonNullable<Story["play"]> =>
+  async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${error.message}$`),
+    );
+  };
+
+const 台帳が壊れている: ResponseError = {
+  message: "保存された内容が壊れていて、読めません。",
+  extensions: { code: "ledger.db_failed", class: "corrupt" },
+};
+
+export const 波形の前に台帳が壊れている: Story = {
+  beforeEach: () => on(TakeWaveDocument).fail(台帳が壊れている),
+  play: 台帳を読めない(台帳が壊れている),
+};
+
+const 空きが無い: ResponseError = {
+  message: "保存先に読み書きできません。空き容量と、フォルダの権限を確かめてください。",
+  extensions: { code: "ledger.db_failed", class: "storage" },
+};
+
+export const 波形の前に台帳の空きが無い: Story = {
+  beforeEach: () => on(TakeWaveDocument).fail(空きが無い),
+  play: 台帳を読めない(空きが無い),
 };
 
 export const 収録中: Story = { args: { busy: true } };

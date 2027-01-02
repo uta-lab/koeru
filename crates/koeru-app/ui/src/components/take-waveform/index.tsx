@@ -117,6 +117,8 @@ export const TakeWaveform = ({
     seq.current += 1;
     const mine = seq.current;
     setDrawing(true);
+    // 前の失敗を残さない。 残すと、描けた波形の下に「読み込めなかった」が並ぶ。
+    setError(null);
     readWave({ lease, take: takeId, durationMs, pixels: w })
       .then((points) => {
         // 自分より新しい要求が出ていたら描かない。
@@ -154,7 +156,9 @@ export const TakeWaveform = ({
           ctx.fillRect(at(to) - dpr, 0, Math.max(dpr, dpr * 1.5), h);
         }
       })
-      .catch((e: unknown) => setError(errorMessage(e)))
+      .catch((e: unknown) => {
+        if (mine === seq.current) setError(errorMessage(e));
+      })
       // 失敗しても下ろす。下ろさないと、印が出たまま止まる。
       .finally(() => {
         // 印を下ろすのも最新のものだけ。古い応答が新しい待ちを消さない。
