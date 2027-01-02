@@ -11,16 +11,12 @@
  *
  * 型を手で書かない。 書くと Rust 側と二重定義になり、片方だけが古くなる。
  */
-import { Channel } from "@tauri-apps/api/core";
-
 import { commands } from "~/lib/bindings.gen";
 
-export { Channel };
 export type {
   AppError,
   BankSongView,
   CalibrationView,
-  EnvelopeView,
   ExportedView,
   FindingView,
   GainControlView,
@@ -54,7 +50,6 @@ export type {
 import type {
   AppError,
   DuplicateDistributionInput,
-  EnvelopeView,
   ExportDistributionInput,
   PackageSettingsView,
   RemoveDistributionInput,
@@ -151,18 +146,9 @@ export const api = {
   otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),
   /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。 */
   playTake: (takeId: number) => unwrap(commands.playTake(takeId)),
-  prerollMs: () => unwrap(commands.prerollMs()),
   calibrate: (seconds: number) => unwrap(commands.calibrate(seconds)),
   gainDrift: () => unwrap(commands.gainDrift()),
   restoreSavedGain: () => unwrap(commands.restoreSavedGain()),
-  /*
-   * 失敗しない2つ。 生成側も結果型で包んでいないので、そのまま素通しにする。
-   * `unwrap` に通すと、包まれていないものを剥がそうとして型が合わない。
-   */
-  /** いま入ってきている音の包絡を送らせる（`REQ-H6C037`）。Channel を使う理由は `DEC-3A2BDH`。 */
-  streamEnvelope: (onFrame: Channel<EnvelopeView>) => commands.streamEnvelope(onFrame),
-  /** 止める相手を名指しする。 番号を渡さないと、新しい流れを殺しうる。 */
-  stopEnvelopeStream: (generation: number) => commands.stopEnvelopeStream(generation),
   outputKind: () => unwrap(commands.outputKind()),
   checkGuideLeak: (midi: number) => unwrap(commands.checkGuideLeak(midi)),
   playPitch: (midi: number) => unwrap(commands.playPitch(midi)),
@@ -170,7 +156,6 @@ export const api = {
   /** その曲を歌うために、あと録る行（`REQ-WP18MC`）。 */
   songPlan: (id: string) => unwrap(commands.songPlan(id)),
   singSong: (id: string) => unwrap(commands.singSong(id)),
-  pendingWork: () => unwrap(commands.pendingWork()),
   latencyReport: () => unwrap(commands.latencyReport()),
   preflight: () => unwrap(commands.preflight()),
   /** 確認の進み具合（`REQ-585TAP`）。 */

@@ -156,8 +156,6 @@ const meta = {
     mocked(api.songStatus).mockResolvedValue(songs);
     枠を返す(() => [subbank(NORMAL, "Normal", 1, 3), subbank(WHISPER, "Whisper", 0, 2)]);
     入力({ devices: [{ id: "mic-1", name: "内蔵マイク" }], chosen: "mic-1", open: true });
-    mocked(api.streamEnvelope).mockResolvedValue(1);
-    mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
     mocked(api.startTake).mockResolvedValue("n2");
     mocked(api.startRetake).mockImplementation(async (r) => r);
     mocked(api.finishTake).mockResolvedValue(settled);

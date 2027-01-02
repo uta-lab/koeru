@@ -395,7 +395,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
               }}
             />
 
-            <PendingWork />
+            <PendingWork project={lease} />
 
             {tab === "sound" && (
               <NextPhrase

@@ -17,8 +17,6 @@
 //! 移すのは、録音・合成・ファイル・FFT・台帳（SQLite）に触るもの。
 //! 残すのは即返るものだけで、いま5つある。
 //!
-//! - `stream_envelope` — 自前でスレッドを立てて番号を即返す。`Channel` を持つ
-//! - `stop_envelope_stream` — `compare_exchange` 1回
 //! - `preroll_ms` — 値を1つ読む
 //! - `output_kind` — OS へ1回問い合わせる
 //! - `pending_work` — 1秒ごとに引かれる。即返る
@@ -26,14 +24,12 @@
 //! 即返るものを移さない。 スレッドプールへの往復が増えるだけで、
 //! 待ち数の表示のように短い間隔で引くものは、むしろ遅くなる。
 
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt as _;
 use futures_util::stream;
 use serde::{Deserialize, Serialize};
 use tauri::State;
-use tauri::ipc::Channel;
 use tokio::sync::watch;
 
 use koeru_audio::backend::current as mac;
@@ -75,27 +71,23 @@ fn count64(n: u64) -> u32 {
 #[derive(Debug)]
 pub struct AppState {
     studio: Mutex<Studio>,
-    /// 波形の包絡（`REQ-H6C037`）。あえて `studio` の外に置く。
-    ///
-    /// テイクの確定はアライメントを含めて数秒かかる。同じロックを通すと、
-    /// その間ずっと波形が止まる。
-    envelope: Arc<Mutex<Option<Arc<Mutex<crate::pump::Envelope>>>>>,
-    /// 背後の仕事の実行域（`REQ-JB00FB`、`DEC-BB77KC`）。これも `studio` の外。
+    /// 背後の仕事の実行域（`REQ-JB00FB`、`DEC-BB77KC`）。あえて `studio` の外に置く。
     ///
     /// 待ち数がいちばん動くのはテイクの確定中で、そこが `studio` を握っている。
     /// 同じロックを通すと、出したい時間だけ止まる。 `JobRuntime` はアプリの寿命で1つ
     /// （`Studio` が作ったものの写し）なので、project を開く・移るたびに入れ替えない。
     /// 読む口は表のロックだけを短く握る（計算も受理も握らない）。
     jobs: Arc<JobRuntime>,
-    /// 送っている流れの世代。新しく始めると、古いものが自分で止まる。
-    stream: Arc<AtomicU32>,
     /// デバイス一覧が変わった回数を読むための持ち手（`REQ-6N8YEM`）。これも `studio` の外。
     ///
     /// 見張りスレッド（`lib.rs`）が定期的に読む。 `finish_take` は `studio` を
     /// 数秒握ることがあるので、変化が無い間はロックを取らずに読みたい。
     /// [`AppState::follow_stream`] が揃える。
     device_watch: Arc<Mutex<Option<mac::DeviceListChangedHandle>>>,
-    /// 開いている入力と、その包絡の知らせ（`DEC-RM0QCP`）。これも `studio` の外。
+    /// 開いている入力と、その包絡の知らせ（`REQ-H6C037`、`DEC-RM0QCP`）。これも `studio` の外。
+    ///
+    /// テイクの確定はアライメントを含めて数秒かかる。同じロックを通すと、
+    /// その間ずっと波形が止まる。
     /// [`AppState::follow_stream`] が揃える。
     input: Mutex<Option<(InputLeaseId, watch::Receiver<Published>)>>,
     /// 最近の再生（`DEC-RM0QCP`）。これも `studio` の外。 出力枠の寿命で1つなので入れ替えない。
@@ -123,9 +115,7 @@ impl AppState {
         let playback = studio.playback_log();
         Self {
             studio: Mutex::new(studio),
-            envelope: Arc::new(Mutex::new(None)),
             jobs,
-            stream: Arc::new(AtomicU32::new(0)),
             device_watch: Arc::new(Mutex::new(None)),
             input: Mutex::new(None),
             playback,
@@ -195,9 +185,6 @@ impl AppState {
     /// どちらも状態ロックの外から読むので、ここに写しがある。 ストリームを開く・落とす操作の
     /// あとに呼ぶ。 呼ばないと前のストリームの持ち手を読み続け、波形が止まったままになる。
     pub fn follow_stream(&self, studio: &Studio) {
-        if let Ok(mut g) = self.envelope.lock() {
-            *g = studio.envelope_handle();
-        }
         if let Ok(mut g) = self.device_watch.lock() {
             *g = studio.device_watch_handle();
         }
@@ -250,11 +237,12 @@ impl AppState {
         checked
     }
 
-    /// 背後で待っている仕事の数（`REQ-JB00FB`）。 `pending_work` コマンドの本体。
+    /// テスト用。 背後で待っている仕事の数（`REQ-JB00FB`）。
     ///
     /// **`studio` のロックを取らない。** 待ち数がいちばん動くのはテイクの確定中で、そこが
     /// `studio` を握っている。 読むのは `JobRuntime` の表のロックだけ（短い）。
     /// 数えるのは待っている仕事で、走っているものは含めない（以前の `Workers::pending` と同じ）。
+    #[cfg(feature = "test-hooks")]
     #[must_use]
     pub fn pending_count(&self) -> u32 {
         count(self.jobs.counts().pending)
@@ -278,9 +266,6 @@ pub struct SeenDeviceList {
     watch: mac::DeviceListChangedHandle,
     count: usize,
 }
-
-/// 波形を送る間隔（ミリ秒、`REQ-H6C037`）。
-const ENVELOPE_FRAME_MS: u64 = 50;
 
 /// `Mutex` が毒されたときの失敗。
 ///
@@ -375,35 +360,6 @@ impl From<crate::studio::VoiceState> for VoiceStateView {
             image_color: v.image_color.map(Into::into),
         }
     }
-}
-
-/// 画面へ返す、いま流れている音の包絡（`REQ-H6C037`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct EnvelopeView {
-    /// 目盛りごとの min/max。畳まずにそのまま渡す。
-    ///
-    /// 割り切れない本数へ畳むと絵が揺れる。 画面は1本につき1列を描く。
-    pub steps: Vec<(Finite, Finite)>,
-    /// 排出しはじめてからのマスターの通算サンプル数。単調に増える。
-    ///
-    /// 画面が古い応答を捨てるための番号ではない。 Channel が順序を保証するので
-    /// （`DEC-3A2BDH`）、この経路に古い応答は届かない。進んでいないフレームを
-    /// 送らないための比較に使う。
-    ///
-    /// TS では `number` にする。 JS の数値は f64 で、正確に持てるのは 2^53 まで。
-    /// 44100 Hz でそこに届くのは 64 億年後なので、精度は落ちない。
-    #[specta(type = f64)]
-    pub position: u64,
-    /// ストリームを開いてから、フルスケールに達した回数（`REQ-XBTGR5` の定義）。
-    ///
-    /// **画面に数えさせない。** `steps` は 1.5 秒ぶんの窓を丸ごと渡すので、
-    /// 1つの割れが 30 回ぶんの通知に残る——通知ごとに「窓が割れているか」を
-    /// 数えると、**割れた回数ではなく更新の回数**になる。**踏んだ。**
-    ///
-    /// `Number` を通す。 素の `f64` は `number | null` に写るので
-    /// （`react-conventions`）、回数としては受け取りにくい。
-    #[specta(type = specta_typescript::Number)]
-    pub clipped_runs: u64,
 }
 
 /// 画面へ返す原音設定の1件（`REQ-N1HMCP`）。5値をそのまま渡す。
@@ -675,15 +631,6 @@ impl From<Preflight> for PreflightView {
             may_export,
         }
     }
-}
-
-/// 背後で待っている仕事の数（`REQ-JB00FB`, `REQ-2BNB31`）。
-///
-/// 「録音終了 → 試唱ボタン活性化」の間に、無言の待ち時間を作らない。
-/// 画面はこれを見て、進んでいることを出す。
-#[tauri::command]
-pub fn pending_work(state: State<'_, AppState>) -> Result<u32> {
-    Ok(state.pending_count())
 }
 
 /// 試唱の待ち時間の実測（`REQ-JB00FB`）。
@@ -1356,71 +1303,6 @@ pub fn otos_of_take(state: State<'_, AppState>, take_id: i32) -> Result<Vec<OtoV
         .collect())
 }
 
-/// いま入ってきている音の包絡を送り続ける（`REQ-H6C037`）。
-///
-/// `invoke` で引かせず Channel で送る理由は `DEC-3A2BDH`。
-///
-/// この関数が固有に守っているのは2つ。`studio` のロックを取らないので、
-/// テイクの確定（アライメントを含む）のあいだも波形が止まらない。
-/// 進んでいないフレームは送らないので、同じ絵を描き直させない。
-#[tauri::command]
-pub fn stream_envelope(state: State<'_, AppState>, on_frame: Channel<EnvelopeView>) -> u32 {
-    // 世代を1つ進める。 前の流れは次の目覚めで自分から止まる。
-    let generation = state.stream.fetch_add(1, Ordering::SeqCst) + 1;
-    let envelope = Arc::clone(&state.envelope);
-    let stream = Arc::clone(&state.stream);
-
-    std::thread::spawn(move || {
-        let mut last = 0_u64;
-        while stream.load(Ordering::SeqCst) == generation {
-            let handle = envelope.lock().ok().and_then(|g| g.clone());
-            if let Some(e) = handle {
-                let (steps, position, clipped_runs) =
-                    e.lock().map_or_else(|_| (Vec::new(), 0, 0), |g| g.sample());
-                // 「進んだか」ではなく「変わったか」で見る。
-                // マイクを選び直すと `Pump` が作り直され、通算は 0 へ戻る。
-                // 進んだかだけで見ていると、そこから二度と送らなくなる。
-                if position != last {
-                    last = position;
-                    let steps = steps
-                        .into_iter()
-                        .map(|(lo, hi)| (lo.into(), hi.into()))
-                        .collect();
-                    if on_frame
-                        .send(EnvelopeView {
-                            steps,
-                            position,
-                            clipped_runs,
-                        })
-                        .is_err()
-                    {
-                        // 画面が居なくなった。騒がずに畳む。
-                        break;
-                    }
-                }
-            }
-            std::thread::sleep(std::time::Duration::from_millis(ENVELOPE_FRAME_MS));
-        }
-    });
-    generation
-}
-
-/// 波形を送るのをやめる（`REQ-H6C037`）。
-///
-/// 止める相手を名指しする。 ただ世代を進めるだけにすると、
-/// 画面が作り直されたときに新しい流れを殺してしまう——
-/// 「古いのを止める」と「新しいのを始める」は非同期に飛ぶので、
-/// 後者が先に着くことがある。そのときに数を進めると、生きているほうが止まる。
-#[tauri::command]
-pub fn stop_envelope_stream(state: State<'_, AppState>, generation: u32) {
-    let _ = state.stream.compare_exchange(
-        generation,
-        generation + 1,
-        Ordering::SeqCst,
-        Ordering::SeqCst,
-    );
-}
-
 /// 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。
 ///
 /// 返すのは長さ（ミリ秒）。
@@ -1444,12 +1326,6 @@ pub fn preview(
     length_ms: Finite,
 ) -> Result<u32> {
     Ok(count(lock(&state)?.preview(take_id, midi, length_ms.0)?))
-}
-
-/// プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。
-#[tauri::command]
-pub fn preroll_ms(state: State<'_, AppState>) -> Result<u32> {
-    Ok(count64(lock(&state)?.preroll_ms()))
 }
 
 /// 鳴らしている音を止める。

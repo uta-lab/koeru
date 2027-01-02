@@ -91,6 +91,16 @@ export type MethodPresetsQueryVariables = Exact<{
 
 export type MethodPresetsQuery = { catalog: { methodPresets: Array<{ id: MethodPresetId, label: string, summary: string, rowCount: number, unitCount: number, estimatedSeconds: number, passes: number, reach: string, reading: string }> } };
 
+export type JobQueueSubscriptionVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type JobQueueSubscription = { jobQueue:
+    | { __typename: 'JobQueueCounts', pending: number }
+    | { __typename: 'ProjectLeaseExpired' }
+   };
+
 export type ProjectNoticesQueryVariables = Exact<{
   lease: ProjectLease;
 }>;
@@ -396,6 +406,17 @@ export type SubbanksQuery = { project:
     | { __typename: 'ProjectLeaseExpired', message: string }
    };
 
+export type InputEnvelopeSubscriptionVariables = Exact<{
+  input: InputLeaseId;
+}>;
+
+
+export type InputEnvelopeSubscription = { inputEnvelope:
+    | { __typename: 'InputEnvelopeFrame', clippedRuns: number, steps: Array<{ low: number, high: number }> }
+    | { __typename: 'InputLeaseEnded' }
+    | { __typename: 'StorageProblem' }
+   };
+
 export type CreateProjectMutationVariables = Exact<{
   operationId: OperationId;
   displayName: string;
@@ -609,6 +630,16 @@ export const MethodPresetsDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:46a30c93770092054ab6fc2cb5e056b0f353b9cf080f1cc6c863e70299705e63"}) as unknown as TypedDocumentString<MethodPresetsQuery, MethodPresetsQueryVariables>;
+export const JobQueueDocument = new TypedDocumentString(`
+    subscription JobQueue($lease: ProjectLease!) {
+  jobQueue(lease: $lease) {
+    __typename
+    ... on JobQueueCounts {
+      pending
+    }
+  }
+}
+    `, {"hash":"sha256:6d65a5966028b91c86c15df642d2d51e34d51375472ce598ff7ef62bd1fcfc3f"}) as unknown as TypedDocumentString<JobQueueSubscription, JobQueueSubscriptionVariables>;
 export const ProjectNoticesDocument = new TypedDocumentString(`
     query ProjectNotices($lease: ProjectLease!) {
   project(lease: $lease) {
@@ -1117,6 +1148,20 @@ export const SubbanksDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:d991c7b5400cfbcf169be562a9c059a092b9443584ee26c612485d49b13d4847"}) as unknown as TypedDocumentString<SubbanksQuery, SubbanksQueryVariables>;
+export const InputEnvelopeDocument = new TypedDocumentString(`
+    subscription InputEnvelope($input: InputLeaseId!) {
+  inputEnvelope(input: $input) {
+    __typename
+    ... on InputEnvelopeFrame {
+      steps {
+        low
+        high
+      }
+      clippedRuns
+    }
+  }
+}
+    `, {"hash":"sha256:5f4c3429dae1e550b20a616d7977a8749fc20594712520dd486adb8b41b405ab"}) as unknown as TypedDocumentString<InputEnvelopeSubscription, InputEnvelopeSubscriptionVariables>;
 export const CreateProjectDocument = new TypedDocumentString(`
     mutation CreateProject($operationId: OperationId!, $displayName: String!, $preset: MethodPresetId!, $tones: [Int!]!, $rules: FileInput) {
   createProject(

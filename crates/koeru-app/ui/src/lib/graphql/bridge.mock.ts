@@ -8,12 +8,13 @@
  * ```
  *
  * 答えを決めていない operation は、呼ばれたら待ち続ける（`~/lib/ipc.mock` と同じ）。
+ * 購読は `stream(文書)` で、始まったら届くものを決め、あとから流し、続いているかを見る。
  */
 import { fn } from "storybook/test";
 
 import type { TypedDocumentString } from "~/gql/graphql";
 
-import type { ExecuteRequest, ExecuteResponse, ResponseError } from "./bridge";
+import type { ExecuteRequest, ExecuteResponse, ResponseError, StreamReceiver } from "./bridge";
 import { operationHash } from "./operation-hash";
 
 export type * from "./bridge";
@@ -49,5 +50,49 @@ export const on = <TResult, TVariables>(document: TypedDocumentString<TResult, T
       send.mock.calls
         .filter(([request]) => request.operation === operation)
         .map(([request]) => request.variables as TVariables),
+  };
+};
+
+/** 始まるだけで、何も届かない購読。 */
+const silent = (_request: ExecuteRequest, _receiver: StreamReceiver) => fn();
+
+export const open = fn(silent).mockName("graphql.open");
+
+/** 1つの購読に流す。 ほかの購読は変えない。 決めたことは `on` と同じく story ごとに消える。 */
+export const stream = <TResult, TVariables>(document: TypedDocumentString<TResult, TVariables>) => {
+  const operation = operationHash(document);
+  const running = () =>
+    open.mock.calls.flatMap(([request, receiver], i) => {
+      const close = open.mock.results[i]?.value as ReturnType<typeof silent> | undefined;
+      return request.operation === operation && close?.mock.calls.length === 0
+        ? [{ variables: request.variables as TVariables, receiver }]
+        : [];
+    });
+  return {
+    /** 始まったら届く最初の1件。 いまの状態から始まる購読に使う。 */
+    starts: (data: (variables: TVariables) => TResult) => {
+      const others = open.getMockImplementation() ?? silent;
+      open.mockImplementation((request, receiver) => {
+        if (request.operation !== operation) return others(request, receiver);
+        const close = fn();
+        // 始めた側が受け取る用意を終えてから送る。
+        queueMicrotask(() => {
+          if (close.mock.calls.length === 0) {
+            receiver.next({ data: data(request.variables as TVariables) });
+          }
+        });
+        return close;
+      });
+    },
+    /** いま続いている購読すべてへ1件流す。 */
+    push: (data: TResult) => {
+      for (const { receiver } of running()) receiver.next({ data });
+    },
+    /** 想定外の失敗を1件流す。 */
+    fail: (error: ResponseError) => {
+      for (const { receiver } of running()) receiver.next({ data: null, errors: [error] });
+    },
+    /** 続いている購読の変数。 やめたものは入らない。 */
+    running: () => running().map(({ variables }) => variables),
   };
 };

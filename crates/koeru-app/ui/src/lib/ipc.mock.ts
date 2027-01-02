@@ -15,19 +15,6 @@ import * as actual from "./ipc";
 // 判断を持たないものは本物をそのまま使う。ここを差し替える理由が無い。
 export { errorMessage, isAppError } from "./ipc";
 
-/**
- * `Channel` は差し替える。
- *
- * 本物は `window.__TAURI_INTERNALS__.transformCallback` を呼ぶので、
- * Tauri の無いところで `new Channel()` すると即落ちる。
- * 受け口だけを持つ形にして、`onmessage` を story が呼べるようにする。
- */
-export class Channel<T> {
-  onmessage: (message: T) => void = () => {};
-
-  /** 本物は Rust が採番する。story では番号を持つ意味が無い。 */
-  id = 0;
-}
 /*
  * 型はまとめて通す。
  *

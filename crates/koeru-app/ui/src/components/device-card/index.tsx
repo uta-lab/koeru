@@ -120,7 +120,7 @@ export const DeviceCard = ({
         起動し直した直後は、選択は戻っていてもストリームは閉じている。
         出すと、届いていない音を「静か」として描くことになる。
       */}
-      {armed && !arm.isPending && <LiveWaveform />}
+      {armed && !arm.isPending && <LiveWaveform project={project} />}
 
       <p className="text-xs text-slate-11">録っているあいだ、この設定は変わりません。</p>
 

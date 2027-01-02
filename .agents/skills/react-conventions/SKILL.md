@@ -163,17 +163,17 @@ const run = useMutation({ mutationFn: () => api.calibrate(4) });
 // run.isPending / run.data / run.error
 ```
 
-`queryFn` と `mutationFn` の中では繋がない。約束をそのまま返せばよく、状態は TanStack Query が持つ。だから「繋いでいる＝手で持ち直している」でほぼ言い切れる。`bun run check:ipc` が見ていて、例外は理由つきで `EXEMPT` に書く（いまは2件——Channel の開閉、待ち数の予約）。
+`queryFn` と `mutationFn` の中では繋がない。約束をそのまま返せばよく、状態は TanStack Query が持つ。だから「繋いでいる＝手で持ち直している」でほぼ言い切れる。`bun run check:ipc` が見ていて、例外は理由つきで `EXEMPT` に書く（いまは1件——波形の窓）。
 
 `await` は別。順序が要る手続き（`use-recorder` の状態機械）は `await` で書くのが自然で、そこは state を持ち直していない。
 
 ### 流し続けるものは Subscription
 
-流し続けるものは GraphQL Subscription にし、feature から Tauri の `Channel` を import しない（`DEC-RM0QCP`）。**移行中**は波形の Channel が1本残る。新しく足さない。
+流し続けるものは GraphQL Subscription にし、feature から Tauri の `Channel` を import しない（`DEC-RM0QCP`）。部品からは `~/lib/graphql/use-subscription` の `useSubscription` を使う。手本は `~/components/pending-work`。
 
 `invoke` で引きに行かせない。`invoke` は応答の順序を保証しないので、引きに行くと波形が巻き戻る。
 
-待ち数のように繰り返し引くものも Query に載せない。返ってきてから次を予約する形を自分で書く——`refetchInterval` も `setInterval` も、1回が間隔より長くかかったときの振る舞いを自分で決められない。
+story は `~/lib/graphql/bridge.mock` の `stream(文書)` で、届くものを流し、続いている購読を見る。
 
 ### 小数は `Finite` を通す
 

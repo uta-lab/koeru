@@ -157,9 +157,6 @@ const 台帳 = () => {
 
   // まだ一度も選んでいない音源（`REQ-4GQKKD`）。「録る」は押せない姿で出る。
   入力();
-  mocked(api.pendingWork).mockResolvedValue(0);
-  mocked(api.streamEnvelope).mockResolvedValue(1);
-  mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
 };
 
 const meta = {
