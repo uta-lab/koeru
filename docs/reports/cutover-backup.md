@@ -64,7 +64,7 @@ cd …                                                  # このリポジトリ
 KOERU_DATA="$HOME/Library/Application Support/app.koeru.studio"   # DEC-2Q60RX
 KOERU_BACKUP="/Volumes/…/koeru-before-cutover"        # まだ無い場所
 KOERU_OLD_APP="$HOME/Applications/KOERU-before-cutover.app"       # まだ無い場所
-TOOL="$PWD/target/debug/examples/library_backup"
+TOOL="$HOME/Applications/koeru-library-backup"        # まだ無い場所。 手順 3 で道具を写す
 ```
 
 1. **いまの版のアプリを、別の名前で残す。** 複製だけがあっても、それを開ける版が無ければ戻せない。
@@ -101,11 +101,22 @@ TOOL="$PWD/target/debug/examples/library_backup"
 
    そのあと、リポジトリを切り替える先の commit へ移し、そこで道具を組み立てる。
 
+   組み立てたものは `target` の外へ写し、そちらを使う。 `cargo test --workspace` なども同じ場所に
+   道具を組み立てるので、`target` の中のものは知らないうちに別の版に置き換わる。
+
    ```bash
+   git status --short                # 何も出ないこと
+   git rev-parse HEAD                # 出た番号を控える。 道具を組み立てた commit
    nix develop --command cargo build -p koeru-app --example library_backup
+   mkdir -p "$(dirname "$TOOL")"
+   if [ -e "$TOOL" ]; then
+     echo "既にある。 前に写した別の版かもしれない。 TOOL を別の名前に変える"
+   else
+     cp target/debug/examples/library_backup "$TOOL"
+   fi
    ```
 
-   **戻さないと決めるまで、この道具を消さず、別の版で組み立て直さない。** 受領証の形が変わった版は、
+   **戻さないと決めるまで、写した道具を消さない。** 受領証の形が変わった版は、
    無事な複製も「取り終えた複製ではない」（`backup.not_a_backup`）と断る。
 
 4. **複製を取る。** 「人が見て決めることがある」と出たら、数を見て、切り替えを続けるかを
@@ -175,6 +186,9 @@ TOOL="$PWD/target/debug/examples/library_backup"
      "$TOOL" restore "$KOERU_BACKUP" "$KOERU_DATA/library"
    ```
 
+   「できた」と出たら 4 へ進む。 失敗の文が出たら 3 へ進む。 何も出なければ、
+   `library.after-cutover` が既にあって、どこも変わっていない。 1 へ戻る。
+
 3. **`restore` が失敗したら、動かしたものを元へ返す。** `library` が無いままアプリを起動すると、
    空の音源の置き場所が新しく作られる。
 
@@ -194,6 +208,8 @@ TOOL="$PWD/target/debug/examples/library_backup"
    ```bash
    open "$KOERU_OLD_APP"
    ```
+
+   リポジトリから組み立てて使っているなら、手順 1 で控えた commit から組み立てて起動する。
 
    音源の数、テイクの数、録った音を確かめるまで、`library.after-cutover` を消さない。
 
