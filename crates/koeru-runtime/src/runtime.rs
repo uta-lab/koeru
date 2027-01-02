@@ -52,6 +52,7 @@ pub struct ProjectRuntime {
     closed: AtomicBool,
     self_weak: Weak<ProjectRuntime>,
     pub(crate) recording: crate::recording::Held,
+    pub(crate) editing: crate::editing::Editing,
     /// 開いたときに戻した `presamp.ini` の中身を残したファイル名（`DEC-99N2X1`）。
     /// 本人が下ろすまで持つ。
     rules_notice: Mutex<Option<String>>,
@@ -113,6 +114,7 @@ impl ProjectRuntime {
             closed: AtomicBool::new(false),
             self_weak: weak.clone(),
             recording: crate::recording::Held::default(),
+            editing: crate::editing::Editing::default(),
             rules_notice: Mutex::new(None),
         }))
     }

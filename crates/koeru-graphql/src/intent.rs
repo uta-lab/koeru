@@ -2,16 +2,19 @@
 //!
 //! 貸与を確かめ、控えを通し、受領証を組む。 答えを union の枝へ写すのは領域の側。
 
+use std::sync::Arc;
+
+use async_graphql::Context;
 use koeru_failure::{Class, Outcome};
 use koeru_runtime::host::{Answer, Applied, HostFailure, Scope, UNKNOWN_REVISION};
-use koeru_runtime::{ProjectLease, RuntimeError};
+use koeru_runtime::{ProjectLease, ProjectReadSession, RuntimeError};
 
 use crate::Services;
 use crate::problem::{
     CommitState, Details, InputViolation, InvalidRequest, MutationReceipt, OperationIdReused,
     ProjectLeaseExpired, ReusedOperation, RevisionConflict, StorageProblem, Unexpected,
 };
-use crate::scalars::{OperationId, Revision};
+use crate::scalars::{self, OperationId, Revision};
 
 /// 控えを通した意図の行き先。
 pub(crate) enum Settled<T> {
@@ -55,6 +58,24 @@ pub(crate) fn unread_as(services: &Services, lease: ProjectLease, e: HostFailure
 fn revision(services: &Services, lease: ProjectLease) -> Option<String> {
     let runtime = services.projects.current()?;
     Some(runtime.read(&lease).ok()?.revision().to_string())
+}
+
+/// 確定したあとの版の読み。 結果の中の欄が、引かれたときに開く。
+///
+/// # Errors
+///
+/// 貸与が切れた、台帳を読めない。
+pub(crate) fn reread(
+    ctx: &Context<'_>,
+    lease: &scalars::ProjectLease,
+    phase: &'static str,
+) -> async_graphql::Result<Arc<ProjectReadSession>> {
+    let session = ctx
+        .data::<Services>()?
+        .project(&lease.0)
+        .and_then(|(runtime, lease)| runtime.read(&lease))
+        .map_err(|e| Unexpected::of(&e, Outcome::Unknown, phase))?;
+    Ok(Arc::new(session))
 }
 
 /// 見ているあいだに貸与が終わった答え。 見ているだけなので、何も書いていない。
