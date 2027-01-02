@@ -38,6 +38,9 @@ capabilities = [
   # 同意は本人が選ぶもので、自動化の consumer に代わりに選ばせない（`REQ-3QBQDJ`）。
   # 読みは `application.read` で足りる。
   'privacy.consent',
+  # 端末内の記録を持ち出せる形にする。 本人が中身を見てから決めるもので、読みも `application.read`
+  # に混ぜない（`DEC-BNKG6C`）。
+  'diagnostics.export',
 ]
 # `light-write` と `durable-write` は §11 の例に無い。 貸与や区間のような揮発する状態を
 # 変えるものと、project へ確定するものを分けるために足した。
@@ -63,6 +66,7 @@ costs = [
 'Query.spectrogramWindow' = { capability = 'recording.read', cost = 'compute-heavy' }
 'Query.songFileDrafts' = { capability = 'repertoire.import', cost = 'compute-heavy' }
 'Query.privacy' = { capability = 'application.read', cost = 'cheap-read' }
+'Query.diagnosticsDraft' = { capability = 'diagnostics.export', cost = 'large-read' }
 
 # ## project の面
 'Project.recording' = { capability = 'recording.read', cost = 'cheap-read' }
@@ -139,6 +143,7 @@ costs = [
 'Mutation.retryAnalysis' = { capability = 'analysis.control', cost = 'job-creating' }
 'Mutation.cancelJob' = { capability = 'analysis.control', cost = 'light-write' }
 'Mutation.choosePrivacyConsent' = { capability = 'privacy.consent', cost = 'durable-write' }
+'Mutation.saveDiagnostics' = { capability = 'diagnostics.export', cost = 'durable-write' }
 
 # ## Subscription
 'Subscription.projectEvents' = { capability = 'project.read', cost = 'cheap-read' }

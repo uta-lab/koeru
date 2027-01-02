@@ -74,6 +74,10 @@ impl ApplicationInfo {
         &self.version
     }
 
+    async fn contract_hash(&self) -> &str {
+        crate::contract_hash()
+    }
+
     async fn master_sample_rate(&self) -> i32 {
         int(MASTER_RATE_HZ)
     }

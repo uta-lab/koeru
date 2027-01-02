@@ -32,6 +32,7 @@ export type PlaybackId = Brand<string, "PlaybackId">;
 export type EditingSessionId = Brand<string, "EditingSessionId">;
 export type MethodPresetId = Brand<string, "MethodPresetId">;
 export type SubbankId = Brand<string, "SubbankId">;
+export type DiagnosticsId = Brand<string, "DiagnosticsId">;
 
 export type ByteCount = Brand<number, "ByteCount">;
 export type SampleCount = Brand<number, "SampleCount">;

@@ -15,4 +15,26 @@ pub trait ApplicationHost: Send + Sync {
     ///
     /// モデルの台帳を読めない、台帳が規律を満たさない。
     fn bundled_model_notice(&self) -> Result<String, HostFailure>;
+
+    /// 本人に見せる診断の控えを組む。 まだ保存しない（`DEC-BNKG6C`）。
+    ///
+    /// # Errors
+    ///
+    /// 端末内のログを読めない。
+    fn draft_diagnostics(&self) -> Result<DiagnosticsDraft, HostFailure>;
+
+    /// 見せた控えをそのまま保存し、ファイル名を返す。 最後に見せたものでなければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// 書けない。
+    fn save_diagnostics(&self, id: &str) -> Result<Option<String>, HostFailure>;
+}
+
+/// 本人に見せた診断の控え。
+#[derive(Debug, Clone)]
+pub struct DiagnosticsDraft {
+    pub id: String,
+    /// 保存する中身の全文。
+    pub text: String,
 }

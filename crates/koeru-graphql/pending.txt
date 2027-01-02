@@ -3,7 +3,6 @@
 # 作り直す: KOERU_WRITE_PENDING=1 cargo test -p koeru-graphql --test contract
 #
 # 型ごと届かないものは並ばない。 親の欄を実装すると、その型の欄が新しく並ぶ。
-ApplicationInfo.contractHash
 EditorFacet.bulkEditPreview
 EditorFacet.entries
 EditorFacet.history

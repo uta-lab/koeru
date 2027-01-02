@@ -1,0 +1,42 @@
+# diagnostics。 本人が中身を見てから、自分の端末に残す診断の控え（`REQ-VJPVP3`、`DEC-BNKG6C`）。
+#
+# project に属さない。 どこにも送らない（`Q-993ARZ`）。
+
+extend type Query {
+  """
+  診断の控えを、今の記録から組んで返す。 まだ保存しない。
+  保存できるのは最後に読んだものだけ。
+  """
+  diagnosticsDraft: DiagnosticsDraft!
+}
+
+type DiagnosticsDraft {
+  id: DiagnosticsId!
+  "保存する中身の全文。 保存は、ここで返したものをそのまま書く。"
+  text: String!
+}
+
+extend type Mutation {
+  "見せた控えを保存する。 前に保存した控えは置き換える。"
+  saveDiagnostics(input: SaveDiagnosticsInput!): SaveDiagnosticsPayload!
+}
+
+input SaveDiagnosticsInput {
+  operationId: OperationId!
+  draft: DiagnosticsId!
+}
+
+type SaveDiagnosticsPayload {
+  receipt: MutationReceipt!
+  outcome: SaveDiagnosticsOutcome!
+}
+
+union SaveDiagnosticsOutcome =
+  | DiagnosticsSaved
+  | ReferenceNotFound
+  | StorageProblem
+  | OperationIdReused
+
+type DiagnosticsSaved {
+  fileName: String!
+}

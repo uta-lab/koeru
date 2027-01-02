@@ -61,6 +61,7 @@ string_scalar!(
     PlaybackId,
     JobId,
     EventCursor,
+    DiagnosticsId,
 );
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

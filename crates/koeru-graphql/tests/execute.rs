@@ -24,7 +24,7 @@ use koeru_graphql::{
     ExecuteRequest, Executor, OpenProjects, Operations, OperationsError, ProjectLifecycle, Refusal,
     Services,
 };
-use koeru_runtime::application::ApplicationHost;
+use koeru_runtime::application::{ApplicationHost, DiagnosticsDraft};
 use koeru_runtime::distribution::export::ExportHost;
 use koeru_runtime::host::{Applied, Based, HostFailure, Receipts};
 use koeru_runtime::importing;
@@ -286,6 +286,14 @@ impl ApplicationHost for NoApplication {
 
     fn bundled_model_notice(&self) -> Result<String, HostFailure> {
         unreachable!("この試験は同梱物を読まない")
+    }
+
+    fn draft_diagnostics(&self) -> Result<DiagnosticsDraft, HostFailure> {
+        unreachable!("この試験は診断の控えを作らない")
+    }
+
+    fn save_diagnostics(&self, _: &str) -> Result<Option<String>, HostFailure> {
+        unreachable!("この試験は診断の控えを作らない")
     }
 }
 

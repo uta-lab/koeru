@@ -136,7 +136,8 @@ pub fn run() {
             move |app| {
                 use tauri::Manager as _;
                 // 下のどれかで落ちても残るよう、最初に開く（`DEC-BNKG6C`）。
-                log.open(app.path().app_log_dir().ok());
+                let logs = app.path().app_log_dir().ok();
+                log.open(logs.clone());
                 tracing::info!("起動した");
                 let data = app
                     .path()
@@ -152,6 +153,7 @@ pub fn run() {
                     app.handle(),
                     privacy,
                     std::sync::Arc::new(koeru_runtime::library::LibraryStore::at(&root)),
+                    diagnostics::Bundles::new(log, logs),
                     graphql::operations().expect("operation の一覧を読めること"),
                 );
 

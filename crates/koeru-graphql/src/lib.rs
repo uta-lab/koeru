@@ -23,6 +23,7 @@
 
 mod audio;
 mod context;
+mod diagnostics;
 mod distribution;
 mod editor;
 mod executor;
@@ -43,7 +44,10 @@ mod subbank;
 mod target;
 mod voice;
 
+use std::sync::LazyLock;
+
 use async_graphql::{MergedObject, MergedSubscription, SDLExportOptions, SchemaBuilder};
+use koeru_model::fingerprint::Digest;
 
 pub use context::{OpenProjects, ProjectLifecycle, Refusal, Services};
 pub use executor::{ExecuteRequest, ExecutionPanicked, Executor};
@@ -58,6 +62,7 @@ struct Query(
     project::ProjectQuery,
     library::LibraryQuery,
     privacy::PrivacyQuery,
+    diagnostics::DiagnosticsQuery,
     audio::AudioQuery,
     recording::RecordingQuery,
     repertoire::RepertoireQuery,
@@ -69,6 +74,7 @@ struct Mutation(
     project::ProjectMutation,
     library::LibraryMutation,
     privacy::PrivacyMutation,
+    diagnostics::DiagnosticsMutation,
     audio::AudioMutation,
     subbank::SubbankMutation,
     recording::RecordingMutation,
@@ -97,6 +103,17 @@ fn builder() -> SchemaBuilder<Query, Mutation, Subscription> {
     // `Problem` はどの欄の型にもなっていない。 登録しないと `... on Problem` が
     // 検証を通らず、SDL からも `implements Problem` ごと消える。
     .register_output_type::<problem::Problem>()
+}
+
+/// この実行が約束している契約の hash。 実行時の SDL の SHA-256。
+///
+/// canonical SDL の文字からは採らない。 説明の書き直しで変わり、まだ実装していない欄まで
+/// 約束したことになる。
+#[must_use]
+pub fn contract_hash() -> &'static str {
+    static HASH: LazyLock<String> =
+        LazyLock::new(|| Digest::of(runtime_sdl().as_bytes()).to_string());
+    &HASH
 }
 
 /// 実行時の schema を SDL にする。 canonical SDL との突き合わせに使う。

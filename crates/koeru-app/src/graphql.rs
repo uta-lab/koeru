@@ -24,6 +24,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 use uuid::Uuid;
 
 use crate::commands::AppState;
+use crate::diagnostics::Bundles;
 use crate::error::{AppError, Result};
 use crate::graphql_audio::Audio;
 use crate::graphql_export::Exports;
@@ -88,6 +89,7 @@ pub fn manage<R: Runtime>(
     app: &AppHandle<R>,
     privacy: Arc<PrivacyStore>,
     library: Arc<LibraryStore>,
+    diagnostics: Bundles,
     operations: Operations,
 ) {
     app.manage(Arc::new(Executor::new(
@@ -102,7 +104,7 @@ pub fn manage<R: Runtime>(
             exports: Arc::new(Exports::new(app.clone())),
             reviews: Arc::new(Reviews(app.clone())),
             songs: Arc::new(Songs(app.clone())),
-            application: Arc::new(Application),
+            application: Arc::new(Application(diagnostics)),
             receipts: Receipts::default(),
         },
         operations,

@@ -98,6 +98,9 @@ scalar MethodPresetId
 """
 scalar SubbankId
 
+"本人に見せた診断の控え。 読み直すと別の値になる。"
+scalar DiagnosticsId
+
 # ## 値
 #
 # GraphQL の Int は 32 bit で、超えうる量だけを scalar にする。 wire では JSON の数で、
