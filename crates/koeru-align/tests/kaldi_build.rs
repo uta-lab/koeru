@@ -70,19 +70,26 @@ const CHILD_MODEL_DIR: &str = "KOERU_TEST_KALDI_LOG_DIR";
 /// 標準エラーはプロセスに1つなので、自分をもう1つ起こして、その出力を丸ごと見る。
 #[test]
 fn 開けないモデルの置き場所は_標準エラーにも記録にも出ない() {
-    const PLANTED: &str = "koeru-planted-user-name";
-
-    if let Some(dir) = std::env::var_os(CHILD_MODEL_DIR) {
-        tracing_subscriber::fmt()
-            .with_max_level(tracing_subscriber::filter::LevelFilter::TRACE)
-            .with_ansi(false)
-            .with_writer(std::io::stdout)
-            .init();
-        let e = MfaAligner::open(std::path::Path::new(&dir), "kaldi_log")
-            .expect_err("無い場所は開けない");
-        assert_eq!(koeru_failure::Failure::code(&e), "mfa.model");
-        return;
+    match std::env::var_os(CHILD_MODEL_DIR) {
+        Some(dir) => open_missing_model(std::path::Path::new(&dir)),
+        None => assert_child_hides_model_dir(),
     }
+}
+
+/// 子のプロセスの側。
+fn open_missing_model(dir: &std::path::Path) {
+    tracing_subscriber::fmt()
+        .with_max_level(tracing_subscriber::filter::LevelFilter::TRACE)
+        .with_ansi(false)
+        .with_writer(std::io::stdout)
+        .init();
+    let e = MfaAligner::open(dir, "kaldi_log").expect_err("無い場所は開けない");
+    assert_eq!(koeru_failure::Failure::code(&e), "mfa.model");
+}
+
+/// 親のプロセスの側。
+fn assert_child_hides_model_dir() {
+    const PLANTED: &str = "koeru-planted-user-name";
 
     let dir = std::env::temp_dir().join(PLANTED).join("acoustic");
     assert!(!dir.exists(), "無いはずの場所がある");

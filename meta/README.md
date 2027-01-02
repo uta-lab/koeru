@@ -145,4 +145,4 @@ min_cases = 12
 reduction_reasons = ['min_cases: 符号化の試験 8 件を koeru-formats へ移した']
 ```
 
-前提（モデル・fixture・マイク・実音声）を欠いたときの扱いは `DEC-60V7MK` が決めている。 手動のハーネスは `#[ignore = "理由"]` を付け、その数を `manual` に書く。
+前提（モデル・fixture・マイク・実音声）を欠いたときの扱いは `DEC-60V7MK` が決めている。 手動のハーネスは `#[ignore = "理由"]` を付け、その数を `manual` に書く。 試験の中に `return` があれば、`check-portfolio` が落とす。 前提が無くて抜けた試験は、件数の上では通った試験と同じになる。
