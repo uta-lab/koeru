@@ -4,7 +4,8 @@ title = '音源の複製が、書き込みの途中・出来かけ・変わっ�
 targets = ['HYP-6P3K1Q']
 limitations = '''
 電源断そのものは起こさない。 落ちたあとの形（受領証の無い複製、残った `.part`）を作って見る。
-新しい版のアプリで開けるかは見ない。 `library_backup` の `rehearse` を手で走らせる。
+`._*` を作り足すディスクと、違う中身を返すディスクも、その形を試験の中で作って見る。
+この版のアプリで開けるかは見ない（`PROBE-RX71B4`）。
 '''
 method = 'executed-test'
 
@@ -12,4 +13,5 @@ runner = 'cargo'
 package = 'koeru-runtime'
 target = 'library_backup'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 9
+# macOS では 14、Windows では 12。
+min_cases = 12
