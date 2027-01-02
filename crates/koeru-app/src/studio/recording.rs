@@ -9,7 +9,9 @@ use koeru_core::db::{CaptureId, OperationId};
 use koeru_core::guide::{self, GuideSpec, GuideTempo};
 use koeru_failure::Class;
 use koeru_model::id::SubbankId;
-use koeru_runtime::recording::{self, Finished, Setup, SpaceEstimate, TakePort, Written};
+use koeru_runtime::recording::{
+    self, FinishRequest, Finished, Setup, SpaceEstimate, TakePort, Written,
+};
 use koeru_runtime::time::now_rfc3339;
 
 use super::{ActiveCapture, Finish, GuideTempoChange, Studio, TakeResult, no_stream};
@@ -359,21 +361,41 @@ impl Studio {
     /// # Errors
     ///
     /// 予定が無い、確定の前に落ちた（[`Self::finish_take`] と同じ）。
-    #[tracing::instrument(skip(self, operation, capture))]
     pub fn finish_capture(
         &mut self,
         operation: &OperationId,
         capture: &CaptureId,
     ) -> Result<Finish> {
+        let request = FinishRequest {
+            capture: capture.clone(),
+            interrupted: false,
+        };
+        self.finish_requested(operation, &request)
+    }
+
+    /// [`Self::finish_capture`] と同じ。 フレーズの途中でやめた録音も受ける。
+    ///
+    /// 途中でやめた録音は、取りこぼしたテイクと同じに、無効として残す（`REQ-9CQ937`）。
+    ///
+    /// # Errors
+    ///
+    /// [`Self::finish_capture`] と同じ。
+    #[tracing::instrument(skip(self, operation, request))]
+    pub fn finish_requested(
+        &mut self,
+        operation: &OperationId,
+        request: &FinishRequest,
+    ) -> Result<Finish> {
         let open = self.opened()?;
         let (runtime, lease) = (Arc::clone(&open.runtime), open.lease);
-        let (receipt, row_id, written) =
-            match runtime.finish_take(&lease, self, operation, capture)? {
+        let (receipt, row_id, written, invalid) =
+            match runtime.finish_take(&lease, self, operation, request)? {
                 Finished::Committed {
                     receipt,
                     row_id,
                     written,
-                } => (receipt, row_id, written),
+                    invalid,
+                } => (receipt, row_id, written, invalid),
                 Finished::Answered(answer) => return Ok(Finish::Answered(answer)),
                 Finished::RecoveryRequired => return Ok(Finish::RecoveryRequired),
             };
@@ -393,6 +415,7 @@ impl Studio {
         let duration_ms = written.frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
         let preroll_ms = finished.preroll_frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
         let facts = TakeFacts {
+            valid: invalid.is_none(),
             counts: koeru_core::db::TakeGapCounts {
                 discontinuities,
                 dropped: gaps.dropped,
@@ -430,7 +453,7 @@ impl Studio {
             discontinuities,
             dropped: gaps.dropped,
             render_errors: gaps.render_errors,
-            invalidated: !written.valid,
+            invalidated: invalid.is_some(),
             metrics: derived.metrics,
             preroll_ms,
             followup,
@@ -574,8 +597,8 @@ impl TakePort for Studio {
         let gaps = guard.finish(lease);
 
         // 無効化は、取りこぼし・不連続・レンダの失敗のどれかが増えたら（人が決めた）。
-        let invalidated = gaps.invalidates_take();
-        if invalidated {
+        let dropped = gaps.invalidates_take();
+        if dropped {
             tracing::warn!(
                 dropped = gaps.dropped,
                 discontinuities = gaps.discontinuities,
@@ -585,7 +608,7 @@ impl TakePort for Studio {
         }
         Ok(Written {
             frames: finished.samples.len(),
-            valid: !invalidated,
+            dropped,
             facts: Stopped {
                 finished,
                 gaps,

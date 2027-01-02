@@ -1361,6 +1361,7 @@ mod tests {
             .expect("採用できる");
 
         let facts = TakeFacts {
+            valid: true,
             counts: koeru_core::db::TakeGapCounts::default(),
             gaps: Vec::new(),
             guide_offset: None,

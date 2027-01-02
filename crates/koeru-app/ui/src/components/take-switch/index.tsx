@@ -13,7 +13,7 @@ export type TakeChoice = {
   generation: number;
   /** 本人が付けた名前。 */
   label: string | null;
-  /** 取りこぼしで無効にしたテイク（`REQ-H70YXC`）。 採用には戻せない。 */
+  /** 取りこぼしか途中でやめたかで無効にしたテイク（`REQ-H70YXC`、`REQ-9CQ937`）。 採用には戻せない。 */
   invalid: boolean;
 };
 

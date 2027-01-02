@@ -30,7 +30,8 @@ type LastTakeProps = {
  * 単位を省かない（`docs/reports/ux/direction.md`）。 数字だけを置かない。
  *
  * 取りこぼしは事実として出す（`REQ-H70YXC`）。 勧めるのではなく、
- * もう一度同じ行が出てくることを書く。
+ * もう一度同じ行が出てくることを書く。 途中でやめた回（`REQ-9CQ937`）は本人が選んだ
+ * ことなので、失敗の色にしない。
  *
  * 波形は録った回の面と同じものを描く。 サムネイル（512 バケットのピーク）で
  * 済ませない——**録れた直後にいちばん見たいのは、声が入っているかと、
@@ -56,7 +57,6 @@ export const LastTake = ({
 
   const { peakDbfs, leadingMarginMs, trailingMarginMs, discontinuities } = take.capture;
   const peak = peakDbfs == null ? 0 : 10 ** (peakDbfs / 20);
-  const invalidated = isInvalidated(take);
 
   return (
     <Card title={busy ? "ひとつ前に録れたもの" : "いま録れたもの"}>
@@ -87,13 +87,20 @@ export const LastTake = ({
         <dd className="m-0 select-text text-slate-12">{(trailingMarginMs / 1000).toFixed(2)} 秒</dd>
       </dl>
 
-      {invalidated && (
+      {take.validity === "INTERRUPTED" && (
+        <p className="text-sm text-2">
+          途中でやめた回です。使わずに残してあり、同じ行がもう一度出てきます。
+          {discontinuities > 0 && `音も ${discontinuities} 回とぎれました。`}
+        </p>
+      )}
+
+      {take.validity === "INVALIDATED_BY_DROPOUT" && (
         <p role="alert" className="text-sm text-red-11">
           音が {discontinuities} 回とぎれました。この回は使わず、同じ行がもう一度出てきます。
         </p>
       )}
 
-      {take.voiced === false && !invalidated && (
+      {take.voiced === false && !isInvalidated(take) && (
         <p className="text-sm text-slate-11">
           声を見つけられませんでした。もう一度録ると、この行から音が取れます。
         </p>

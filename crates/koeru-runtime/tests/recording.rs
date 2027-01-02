@@ -18,7 +18,8 @@ use koeru_failure::Failure as _;
 use koeru_formats::wav::{MASTER_RATE_HZ, write_master_header};
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::recording::{
-    self, ActiveCapture, Finished, Setup, TakeError, TakePort, Written,
+    self, ActiveCapture, FinishRequest, Finished, InvalidReason, Setup, TakeError, TakePort,
+    Written,
 };
 
 fn tmp(tag: &str) -> PathBuf {
@@ -163,7 +164,7 @@ impl TakePort for Fake {
         fs::rename(part(&path), &path).expect("確定できること");
         Ok(Written {
             frames: 44_100,
-            valid: self.valid,
+            dropped: !self.valid,
             facts: (),
         })
     }
@@ -238,8 +239,21 @@ impl Bench {
         operation: &OperationId,
         capture: &CaptureId,
     ) -> Result<Finished<()>, FakeError> {
+        self.finish_as(operation, capture, false)
+    }
+
+    fn finish_as(
+        &mut self,
+        operation: &OperationId,
+        capture: &CaptureId,
+        interrupted: bool,
+    ) -> Result<Finished<()>, FakeError> {
         let runtime = Arc::clone(&self.runtime);
-        runtime.finish_take(runtime.lease(), &mut self.port, operation, capture)
+        let request = FinishRequest {
+            capture: capture.clone(),
+            interrupted,
+        };
+        runtime.finish_take(runtime.lease(), &mut self.port, operation, &request)
     }
 
     /// 台帳の予定の状態と、テイク。
@@ -250,6 +264,13 @@ impl Bench {
             intents.into_iter().map(|i| i.state).collect(),
             w.takes_of(&self.rows[0]).expect("読める"),
         )
+    }
+
+    /// 行が採用しているテイク。
+    fn adopted(&self) -> Option<i32> {
+        let session = self.runtime.read(self.runtime.lease()).expect("読める");
+        let facet = session.recording().expect("読める");
+        facet.row(&self.rows[0]).expect("ある").adopted
     }
 
     fn receipts(&self) -> usize {
@@ -450,9 +471,45 @@ fn 取りこぼしたテイクは無効で載り_採用を動かさない() {
         .expect("確定できること");
     let (_, takes) = b.ledger();
     assert!(takes[0].invalid, "無効として載ること（`REQ-H70YXC`）");
-    let session = b.runtime.read(b.runtime.lease()).expect("読める");
-    let facet = session.recording().expect("読める");
-    assert_eq!(facet.row(&b.rows[0]).expect("ある").adopted, None);
+    assert_eq!(takes[0].invalid_reason, Some(InvalidReason::Dropout));
+    assert_eq!(b.adopted(), None);
+}
+
+/// 途中でやめた1回は、音も受領証も残すが、前の採用を動かさない（`REQ-9CQ937`）。
+#[test]
+fn 途中でやめたテイクは無効で残り_前の採用を動かさない() {
+    let mut b = bench("interrupted");
+    let good = b.start().expect("始められること");
+    b.finish(&OperationId::generate(), &good)
+        .expect("確定できること");
+    let adopted = b.adopted();
+    assert!(adopted.is_some());
+
+    for (dropped, reason) in [
+        (false, InvalidReason::Interrupted),
+        (true, InvalidReason::InterruptedWithDropout),
+    ] {
+        b.port.valid = !dropped;
+        let capture = b.start().expect("始められること");
+        let op = OperationId::generate();
+        let done = b.finish_as(&op, &capture, true).expect("確定できること");
+        assert!(
+            matches!(done, Finished::Committed { invalid: Some(r), .. } if r == reason),
+            "{done:?}"
+        );
+        let again = b.finish_as(&op, &capture, true).expect("答えること");
+        assert!(matches!(again, Finished::Answered(Answer::Replayed(_))));
+
+        let (intents, takes) = b.ledger();
+        assert!(intents.iter().all(|s| *s == IntentState::Committed));
+        let last = takes.last().expect("載ること");
+        assert!(last.invalid);
+        assert_eq!(last.invalid_reason, Some(reason));
+        assert!(b.runtime.dir().root().join(&last.rel_path).is_file());
+        assert_eq!(b.adopted(), adopted);
+    }
+    assert_eq!(b.ledger().1.len(), 3);
+    assert_eq!(b.receipts(), 3);
 }
 
 // ## 録る順

@@ -55,7 +55,17 @@ export const 三回録った: Story = {
 
 export const 使えない回がある: Story = {
   args: {
-    takes: [...takes, take(4, 1200, "INVALIDATED_BY_DROPOUT")],
+    takes: [...takes, take(4, 1200, "INVALIDATED_BY_DROPOUT"), take(5, 900, "INTERRUPTED")],
+  },
+  play: async ({ canvas }) => {
+    // どちらも採れない。 理由は読み上げで分ける。
+    await expect(canvas.getByRole("button", { name: /^4 回目/ })).toHaveAccessibleName(
+      /音がとぎれているので\s*使えません$/,
+    );
+    await expect(canvas.getByRole("button", { name: /^5 回目/ })).toHaveAccessibleName(
+      /途中でやめたので\s*使えません$/,
+    );
+    await expect(canvas.getAllByRole("button", { name: "これを使う" })).toHaveLength(2);
   },
 };
 

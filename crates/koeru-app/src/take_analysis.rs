@@ -349,6 +349,8 @@ pub(crate) fn re_estimate_based_on(take_id: i32, wav: &str, row: &RowReads) -> B
 /// テイクの派生物を作るのに要る、確定のときに分かっていたこと。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TakeFacts {
+    /// 有効なテイクとして載せたか。 無効なら、採用にも確認の列にも入れない。
+    pub valid: bool,
     /// 取りこぼし・不連続・レンダの失敗の数（`REQ-H70YXC`）。
     pub counts: TakeGapCounts,
     /// 記録できた欠落の位置。 テイクの先頭からのマスター標本位置。
@@ -711,9 +713,9 @@ fn plan(
 
     // ## 確認キュー
     //
-    // 採否は確定と同じ一手で済んでいる（`Ledger::commit_take`）。 取りこぼしたテイクは
+    // 採否は確定と同じ一手で済んでいる（`Ledger::commit_take`）。 無効なテイクは
     // 採用の候補に入らないので、キューにも入れない。
-    if facts.counts.discontinuities == 0 {
+    if facts.valid {
         steps.push(Step::Enqueue);
     }
     Ok(())
@@ -1166,6 +1168,7 @@ pub(crate) mod tests {
             f0_purpose: f0::Purpose::Preview,
             f0_floor: None,
             facts: TakeFacts {
+                valid: true,
                 counts: TakeGapCounts::default(),
                 gaps: Vec::new(),
                 guide_offset: None,
@@ -1253,12 +1256,12 @@ pub(crate) mod tests {
         assert_ne!(a, c, "音が変われば出力も指紋も変わる");
     }
 
-    /// 不連続のあるテイクは確認キューへ入れない。
+    /// 取りこぼしたか途中でやめたテイクは、確認キューへ入れない。
     #[cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
     #[test]
-    fn 取りこぼしたテイクはキューへ入れない() {
+    fn 無効なテイクはキューへ入れない() {
         let mut input = input_for(&["あ"], synthetic_voice(1, 180.0));
-        input.facts.counts.discontinuities = 1;
+        input.facts.valid = false;
         let out = analyze_take(&input, &|| Ok(())).expect("取り消されない");
         assert!(!out.steps.iter().any(|s| matches!(s, Step::Enqueue)));
     }

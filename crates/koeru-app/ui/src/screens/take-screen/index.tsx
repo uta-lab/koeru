@@ -298,7 +298,7 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
           </h1>
           <p className="font-mono text-xs text-slate-11 tabular-nums">
             {/*
-              採用が無い行がある。 取りこぼしで無効になったテイクは
+              採用が無い行がある。 取りこぼしか途中でやめたかで無効になったテイクは
               `takes` に残るが採用されない（`REQ-H70YXC`）。番号を数えると
               **「1 回のうち 0 回目を使っています」**になっていた。
             */}

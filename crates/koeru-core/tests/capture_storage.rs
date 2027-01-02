@@ -169,7 +169,7 @@ fn record(
             capture: t.capture,
             frames: 1024,
             recorded_at: "2026-09-26T00:00:02Z",
-            valid: true,
+            invalid: None,
         })
         .expect("確定できる");
     if stop == Some(Phase::AfterCommit) {
@@ -323,7 +323,7 @@ fn assert_after(phase: Phase, root: &Path, t: &Take<'_>) {
                     capture: t.capture,
                     frames: 1024,
                     recorded_at: "2026-09-26T00:02:00Z",
-                    valid: true,
+                    invalid: None,
                 })
                 .expect("答えられる");
             assert_eq!(again, Commit::Answered(Answer::Replayed(receipt)));
@@ -462,7 +462,7 @@ fn 台帳の確定が失敗したら孤児として残り予定から行を示�
             capture: &capture,
             frames: 1024,
             recorded_at: "2026-09-26T00:00:02Z",
-            valid: true,
+            invalid: None,
         })
         .expect_err("錠を握られている間は確定できない");
     assert!(matches!(e, koeru_core::db::LedgerError::Db { .. }), "{e:?}");
@@ -510,7 +510,7 @@ fn 台帳の確定が失敗したら孤児として残り予定から行を示�
             capture: &capture,
             frames: 1024,
             recorded_at: "2026-09-26T00:03:00Z",
-            valid: true,
+            invalid: None,
         })
         .expect("採れる");
     assert!(matches!(got, Commit::Committed(_)), "{got:?}");

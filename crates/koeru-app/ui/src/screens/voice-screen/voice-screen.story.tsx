@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
@@ -8,6 +9,9 @@ import {
   ArmInputDocument,
   BundledModelNoticeDocument,
   ChooseRecordingOrderDocument,
+  CurrentCaptureDocument,
+  type CurrentCaptureQuery,
+  FinishTakeDocument,
   InputEnvelopeDocument,
   ReviewQueueDocument,
   SongBankSongsDocument,
@@ -21,7 +25,7 @@ import {
 } from "~/gql/graphql";
 import { 配布の面 } from "~/lib/distribution.mock";
 import { on, stream } from "~/lib/graphql/bridge.mock";
-import type { NoteId, RowId, SongId } from "~/lib/graphql/scalars";
+import type { CaptureId, NoteId, RowId, SongId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
 import {
   ガイドを答える,
@@ -29,6 +33,7 @@ import {
   行,
   行を答える,
   進み具合を答える,
+  途中でやめて残った,
   順を答える,
 } from "~/lib/recording.mock";
 import { 古い行を答える, 確認の列を答える, 確認の進み具合を答える } from "~/lib/review.mock";
@@ -38,6 +43,7 @@ const ID = "11111111-1111-4111-8111-111111111111";
 // 取得した値は音源ごとに残る。 途中で変わる場面は、ほかの story と分ける。
 const REOPENED_ID = "11111111-1111-4111-8111-111111111112";
 const SILENT_ID = "11111111-1111-4111-8111-111111111113";
+const SHORT_ID = "11111111-1111-4111-8111-111111111114";
 
 type Opened = Extract<VoiceScreenQuery["project"], { __typename: "Project" }>;
 
@@ -332,6 +338,153 @@ export const 収録中に開き直した: Story = {
     await waitFor(() => expect(canvasElement.textContent).toContain("止める"));
     // 収録中に「録る」を出さない（`REQ-F5HF3B`）。
     await expect(canvasElement.textContent).not.toContain("「録る」は止めるまで");
+  },
+};
+
+/** 「止める」は試唱の側にもあるので、読む行の面に絞る。 */
+const 続けて録り始める = async (canvasElement: HTMLElement) => {
+  const canvas = within(await within(canvasElement).findByRole("region", { name: "次に読む" }));
+  await userEvent.click(canvas.getByRole("button", { name: "続けて録る" }));
+  await canvas.findByRole("button", { name: /^止める/ });
+  return canvas;
+};
+
+/**
+ * 連続収録をやめると、録っていた途中の1回は「途中で止めた」として確定する（`REQ-9CQ937`）。
+ * 止めるべき録音も、もう一度の確定も残らない。
+ */
+export const 続けて録るのをやめる: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    入力({ chosen: "builtin", open: true });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await 続けて録り始める(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "続けて録るのをやめる" }));
+    await waitFor(() =>
+      expect(on(FinishTakeDocument).sent()).toMatchObject([
+        { lease: leaseOf(ID), capture: "capture", interrupted: true },
+      ]),
+    );
+    await waitFor(() => expect(canvas.getByRole("button", { name: "続けて録る" })).toBeEnabled());
+    await expect(canvas.queryByRole("button", { name: /^止める/ })).toBeNull();
+    await expect(on(FinishTakeDocument).sent()).toHaveLength(1);
+    await expect(on(StartTakeDocument).sent()).toHaveLength(1);
+    await expect(canvasElement).toHaveTextContent(
+      "途中でやめたので、この回は使わずに残しました。同じ行から続けられます。",
+    );
+
+    // 次に録る回へ持ち越さない。
+    await userEvent.click(canvas.getByRole("button", { name: "録る" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /^止める/ }));
+    await waitFor(() => expect(on(FinishTakeDocument).sent()).toHaveLength(2));
+    await expect(on(FinishTakeDocument).sent()[1]).toMatchObject({ interrupted: false });
+  },
+};
+
+/** やめた直後に「止める」も押されても、確定は1回で、途中でやめた録音のまま。 */
+export const やめてすぐ止める: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    入力({ chosen: "builtin", open: true });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await 続けて録り始める(canvasElement);
+    const stop = canvas.getByRole("button", { name: /^止める/ });
+    // 待っている側が起きる前に、続けて押す。
+    canvas.getByRole("button", { name: "続けて録るのをやめる" }).click();
+    stop.click();
+    await waitFor(() => expect(canvas.getByRole("button", { name: "続けて録る" })).toBeEnabled());
+    await expect(on(FinishTakeDocument).sent()).toMatchObject([{ interrupted: true }]);
+  },
+};
+
+/** 確定に失敗して「止める」が戻っても、途中でやめた録音のまま。 押すと、採用されずに残る。 */
+export const やめたあとの確定に失敗する: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    入力({ chosen: "builtin", open: true });
+    on(FinishTakeDocument).respond(() => ({
+      finishTake: {
+        outcome: {
+          __typename: "StorageProblem",
+          commit: "NOT_COMMITTED",
+          code: "ledger.db_failed",
+          message: "保存先に読み書きできません。",
+        },
+      },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await 続けて録り始める(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "続けて録るのをやめる" }));
+    await waitFor(() => expect(canvasElement).toHaveTextContent("保存先に読み書きできません。"));
+    on(FinishTakeDocument).respond(() => 途中でやめて残った);
+    await userEvent.click(await canvas.findByRole("button", { name: /^止める/ }));
+    await waitFor(() => expect(canvas.getByRole("button", { name: "続けて録る" })).toBeEnabled());
+    await expect(on(FinishTakeDocument).sent()).toMatchObject([
+      { capture: "capture", interrupted: true },
+      { capture: "capture", interrupted: true },
+    ]);
+  },
+};
+
+/** 長さいっぱい録れた回を確かめている最中にやめても、その回は普通に採用される。 */
+export const 録り終えた回を確かめている間にやめる: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${SHORT_ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    ガイドを答える(undefined, 500);
+    入力({ chosen: "builtin", open: true });
+  },
+  play: async ({ canvasElement }) => {
+    // 確定を送る前の、録っている1回を読むところで待たせる。
+    const { promise, resolve } = Promise.withResolvers<CurrentCaptureQuery>();
+    const canvas = await 続けて録り始める(canvasElement);
+    on(CurrentCaptureDocument).respond(() => promise);
+    await canvas.findByRole("button", { name: /確かめています/ });
+    await userEvent.click(canvas.getByRole("button", { name: "続けて録るのをやめる" }));
+    resolve({
+      project: {
+        __typename: "Project",
+        recording: { activeCapture: { id: "capture" as CaptureId } },
+      },
+    });
+    await waitFor(() => expect(canvas.getByRole("button", { name: "続けて録る" })).toBeEnabled());
+    await expect(on(FinishTakeDocument).sent()).toMatchObject([{ interrupted: false }]);
+    await expect(on(StartTakeDocument).sent()).toHaveLength(1);
+  },
+};
+
+const 離れられる面 = () => {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(false)}>
+        面を離れる
+      </button>
+      {open && <VoiceScreen />}
+    </>
+  );
+};
+
+/** 続けて録っている途中で面を離れたら、途中だった回は採用しない。 */
+export const 続けて録る途中で面を離れる: Story = {
+  render: () => withRouter(<離れられる面 />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    入力({ chosen: "builtin", open: true });
+  },
+  play: async ({ canvasElement }) => {
+    await 続けて録り始める(canvasElement);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "面を離れる" }));
+    await waitFor(() =>
+      expect(on(FinishTakeDocument).sent()).toMatchObject([{ interrupted: true }]),
+    );
+    await expect(on(StartTakeDocument).sent()).toHaveLength(1);
   },
 };
 

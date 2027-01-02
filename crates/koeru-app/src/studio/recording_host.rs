@@ -1,12 +1,12 @@
 //! 録音の意図の、GraphQL の入口（[`crate::graphql_recording`]）。 録り方は [`super::recording`] と
 //! 同じものを呼び、版と確定の状態を添えて返す。
 
-use koeru_core::db::{CaptureId, CaptureIntent, LedgerError, OperationId, Revision};
+use koeru_core::db::{CaptureIntent, LedgerError, OperationId, Revision};
 use koeru_core::guide::GuideTempo;
 use koeru_failure::Outcome;
 use koeru_runtime::audio::InputLeaseEnded;
 use koeru_runtime::host::{self, Applied, Based, HostFailure, UNKNOWN_REVISION};
-use koeru_runtime::recording::{FinishAnswer, StartRequest, unknown_capture};
+use koeru_runtime::recording::{FinishAnswer, FinishRequest, StartRequest, unknown_capture};
 use koeru_runtime::subbank::unknown_subbank;
 use koeru_runtime::time::now_rfc3339;
 
@@ -59,9 +59,9 @@ impl Studio {
     pub(crate) fn host_finish_take(
         &mut self,
         operation: &OperationId,
-        capture: &CaptureId,
+        request: &FinishRequest,
     ) -> Result<Applied<FinishAnswer>, HostFailure> {
-        let finished = self.finish_capture(operation, capture);
+        let finished = self.finish_requested(operation, request);
         let revision = self.ledger_revision();
         let finished = match finished {
             Ok(finished) => finished,

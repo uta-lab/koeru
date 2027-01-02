@@ -215,9 +215,15 @@ mutation FinishTake(
   $lease: ProjectLease!
   $operationId: OperationId!
   $capture: CaptureId!
+  $interrupted: Boolean
 ) {
   finishTake(
-    input: { lease: $lease, operationId: $operationId, capture: $capture }
+    input: {
+      lease: $lease
+      operationId: $operationId
+      capture: $capture
+      interrupted: $interrupted
+    }
   ) {
     receipt {
       ...Receipt_MutationReceipt

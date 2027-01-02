@@ -1,6 +1,7 @@
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { type FragmentType, getFragmentData, graphql } from "~/gql";
+import type { TakeValidity } from "~/gql/graphql";
 import type { TakeId } from "~/lib/graphql/scalars";
 
 export const TakeGenerationsFragment = graphql(`
@@ -39,6 +40,13 @@ const when = (rfc3339: string) => {
   ).padStart(2, "0")}`;
 };
 
+/** 採用できない回の理由。 「使えません」の前に読ませる。 */
+const UNUSABLE: Record<TakeValidity, string | null> = {
+  VALID: null,
+  INVALIDATED_BY_DROPOUT: "音がとぎれているので",
+  INTERRUPTED: "途中でやめたので",
+};
+
 /**
  * 録った回（`REQ-TZ67WK`、`REQ-XZ0PTZ`）。
  *
@@ -71,7 +79,7 @@ export const TakeGenerations = ({
     <ul className="flex flex-col gap-2">
       {getFragmentData(TakeGenerationsFragment, takes).map((t) => {
         const adopted = t.id === adoptedId;
-        const invalid = t.validity === "INVALIDATED_BY_DROPOUT";
+        const unusable = UNUSABLE[t.validity];
         const seconds = (t.durationMs / 1000).toFixed(2);
         const at = when(t.recordedAt);
         return (
@@ -115,14 +123,14 @@ export const TakeGenerations = ({
                   </svg>
                 </>
               )}
-              {invalid && (
+              {unusable !== null && (
                 <span className="ml-auto text-xs text-red-11">
-                  <span className="sr-only">音がとぎれているので</span>使えません
+                  <span className="sr-only">{unusable}</span>使えません
                 </span>
               )}
             </button>
 
-            {!adopted && !invalid && (
+            {!adopted && unusable === null && (
               <Button variant="secondary" size="sm" onClick={() => onAdopt(t.id)} disabled={busy}>
                 これを使う
               </Button>

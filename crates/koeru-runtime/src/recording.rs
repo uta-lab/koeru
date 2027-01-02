@@ -42,10 +42,10 @@ pub use host::{
     unknown_capture, unknown_take,
 };
 /// 読みと意図が運ぶ台帳の値。
-pub use koeru_core::db::{CaptureId, CaptureIntent, RowState, RowTakes, Take};
+pub use koeru_core::db::{CaptureId, CaptureIntent, InvalidReason, RowState, RowTakes, Take};
 pub use read::{CaptureReport, Pitch, RowTarget, duration_ms};
 pub use space::{SpaceEstimate, required_bytes};
-pub use take::{ActiveCapture, Finished, TakeError, TakePort, Written};
+pub use take::{ActiveCapture, FinishRequest, Finished, TakeError, TakePort, Written};
 pub use window::{MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, WindowError};
 
 /// [`ProjectRuntime`](crate::ProjectRuntime) が持つ、貸与と同じ寿命の写し。 台帳には無い。

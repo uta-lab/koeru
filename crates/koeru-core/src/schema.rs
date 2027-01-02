@@ -115,6 +115,8 @@ diesel::table! {
         master_sha256 -> Nullable<Text>,
         /// 本人が付けた名前。 付けていなければ NULL で、空文字は置かない。
         label -> Nullable<Text>,
+        /// 無効にした理由。 有効か、理由を記録する前のテイクなら NULL。
+        invalid_reason -> Nullable<Text>,
     }
 }
 

@@ -72,6 +72,15 @@ export const 録れた: FinishTakeMutation = {
   finishTake: { outcome: { __typename: "TakeCommitted", take: 確定したテイク } },
 };
 
+export const 途中でやめて残った: FinishTakeMutation = {
+  finishTake: {
+    outcome: {
+      __typename: "TakeCommitted",
+      take: { ...確定したテイク, durationMs: 900, validity: "INTERRUPTED" },
+    },
+  },
+};
+
 type Derivation = NonNullable<
   Extract<TakeDerivationQuery["project"], { __typename: "Project" }>["recording"]["take"]
 >;
@@ -162,10 +171,9 @@ export const テンポ = {
   leadInMs: 1250,
 };
 
-export const ガイドを答える = (guideTempo: typeof テンポ = テンポ) => {
+export const ガイドを答える = (guideTempo: typeof テンポ = テンポ, autoAdvanceMs = 3000) => {
   on(RecordingGuideDocument).respond(
-    () =>
-      project({ recording: { autoAdvanceMs: 3000, guideTempo } }) as unknown as RecordingGuideQuery,
+    () => project({ recording: { autoAdvanceMs, guideTempo } }) as unknown as RecordingGuideQuery,
   );
 };
 

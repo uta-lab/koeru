@@ -99,6 +99,7 @@
 | [DEC-F4THVT](DEC-F4THVT.toml) | 失敗の分類と伝え方 | 失敗は「呼び出し側の次の手」と「確定したかどうか」で分類する。予期できる結果は失敗にせず、失敗の記録は持ち主が1回だけ型で出す | accepted |
 | [DEC-FBV5BE](DEC-FBV5BE.toml) |  | CI は macOS を1枠に畳み、書いていない OS の席は macOS では組み立てだけを見る。 Rust のキャッシュは main だけが保存し、警告は build.warnings で落とす | accepted |
 | [DEC-FDA2XB](DEC-FDA2XB.toml) | legacy の meta を target の意味で読むときに、機械で意味を推測しないこと | Design System の ontology は D00 が登録し、legacy の meta は無損失に target の意味で読む。決まっていなかった写し方 12 件をここで決める | accepted |
+| [DEC-FEC43H](DEC-FEC43H.toml) | 途中でやめた録音は、捨てず、採用もしない | 途中でやめた録音は、理由を付けた無効なテイクとして確定する | accepted |
 | [DEC-FKB574](DEC-FKB574.toml) | 読みの取り回し | Rust からの読みは TanStack Query に載せ、Suspense と ErrorBoundary で受ける | superseded |
 | [DEC-FXD3A4](DEC-FXD3A4.toml) | エントリ名の符号化 | エントリ名を ASCII に固定し、EFS フラグを立てない | accepted |
 | [DEC-GAY6PX](DEC-GAY6PX.toml) | 文字符号化 | CP932 は encoding_rs を採る。個人アカウントだが実質の保守主体は Mozilla | accepted |
@@ -178,4 +179,4 @@
 | [DEC-ZKQGJ0](DEC-ZKQGJ0.toml) | 画面の重心と視覚言語 | 中央に「育っていく声」を置く。声から決定的に形を生成し、ロゴも同じ規則から作る | accepted |
 | [DEC-ZQJND7](DEC-ZQJND7.toml) | 下位方式への移行 | 下位方式への書き出しを用意し、声質は検知せず素材の由来を提示する | superseded |
 
-168 件。
+169 件。

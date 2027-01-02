@@ -7,7 +7,7 @@
 //! | FSL | ここ |
 //! |---|---|
 //! | `declare_capture` | [`Ledger::declare_capture`] |
-//! | `commit_take`、`discard_invalid_take` | [`Ledger::commit_capture`]（無効なら `valid` が `false`） |
+//! | `commit_take`、`discard_invalid_take` | [`Ledger::commit_capture`]（無効なら `invalid` が理由を持つ） |
 //! | `adopt_orphan` | [`Ledger::commit_capture`]（孤児の予定から） |
 //! | `dismiss_orphan` | [`Ledger::discard_capture`] |
 //! | `retry_commit` | [`Ledger::answer_retry`] と、[`Ledger::commit_capture`] の冒頭 |
@@ -20,7 +20,9 @@ use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
 use uuid::Uuid;
 
-use super::{FinalizedTake, Ledger, LedgerError, Result, db, insert_take_row, ledger_path};
+use super::{
+    FinalizedTake, InvalidReason, Ledger, LedgerError, Result, db, insert_take_row, ledger_path,
+};
 use crate::schema::{capture_intents, commit_receipts};
 
 /// 閉じていない予定の状態の表記。 FSL の `open` に数えるもの。
@@ -181,8 +183,8 @@ pub struct CommitRequest<'a> {
     pub capture: &'a CaptureId,
     pub frames: i64,
     pub recorded_at: &'a str,
-    /// 取りこぼしが無かったか（`REQ-H70YXC`）。 無効でもテイクの行は残す。
-    pub valid: bool,
+    /// 無効にする理由（`REQ-H70YXC`、`REQ-9CQ937`）。 無効でもテイクの行は残す。
+    pub invalid: Option<InvalidReason>,
 }
 
 /// テイクを確定した受領証。
@@ -521,7 +523,7 @@ impl Ledger {
                         frames: r.frames,
                         recorded_at: r.recorded_at.to_owned(),
                     },
-                    r.valid,
+                    r.invalid,
                 )?;
                 diesel::update(
                     capture_intents::table
@@ -761,7 +763,7 @@ mod tests {
             capture,
             frames: 44_100,
             recorded_at: "2026-09-26T00:00:02Z",
-            valid: true,
+            invalid: None,
         })
         .expect("確定できる")
     }
@@ -801,7 +803,7 @@ mod tests {
             capture: &capture,
             frames: 44_100,
             recorded_at: "t",
-            valid: false,
+            invalid: Some(InvalidReason::Dropout),
         }) {
             Ok(Commit::Committed(receipt)) => receipt.take_id,
             other => panic!("確定すること: {other:?}"),
@@ -930,27 +932,33 @@ mod tests {
     }
 
     #[test]
-    fn 無効なテイクも予定を閉じて受領証を残す() {
+    fn 無効なテイクも予定を閉じて受領証と理由を残す() {
         let (mut l, rows, sid) = ledger();
-        let capture = declare(&mut l, &rows[0], sid, "audio/a_1.wav");
-        let op = OperationId::generate();
-        let got = l
-            .commit_capture(&CommitRequest {
-                operation: &op,
-                capture: &capture,
-                frames: 100,
-                recorded_at: "2026-09-26T00:00:02Z",
-                valid: false,
-            })
-            .expect("確定できる");
-        assert!(matches!(got, Commit::Committed(_)), "{got:?}");
-        let takes = l.takes_of(&rows[0]).expect("読める");
-        assert!(takes[0].invalid);
-        assert_eq!(
-            l.row_state(&rows[0]).expect("読める"),
-            crate::db::RowState::Unrecorded,
-            "無効なテイクは採用を動かさない"
-        );
+        for (row, reason) in rows.iter().zip([
+            InvalidReason::Dropout,
+            InvalidReason::Interrupted,
+            InvalidReason::InterruptedWithDropout,
+        ]) {
+            let capture = declare(&mut l, row, sid, &format!("audio/{row}_1.wav"));
+            let got = l
+                .commit_capture(&CommitRequest {
+                    operation: &OperationId::generate(),
+                    capture: &capture,
+                    frames: 100,
+                    recorded_at: "2026-09-26T00:00:02Z",
+                    invalid: Some(reason),
+                })
+                .expect("確定できる");
+            assert!(matches!(got, Commit::Committed(_)), "{got:?}");
+            let takes = l.takes_of(row).expect("読める");
+            assert!(takes[0].invalid);
+            assert_eq!(takes[0].invalid_reason, Some(reason));
+            assert_eq!(
+                l.row_state(row).expect("読める"),
+                crate::db::RowState::Unrecorded,
+                "無効なテイクは採用を動かさない"
+            );
+        }
     }
 
     #[test]
@@ -965,7 +973,7 @@ mod tests {
                 capture: &capture,
                 frames: 1,
                 recorded_at: "2026-09-26T00:00:04Z",
-                valid: true,
+                invalid: None,
             })
             .expect_err("確定できない");
         assert!(matches!(e, LedgerError::CaptureNotFinalized), "{e:?}");

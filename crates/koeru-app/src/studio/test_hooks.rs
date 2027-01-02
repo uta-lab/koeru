@@ -331,6 +331,7 @@ impl Studio {
 
         let duration_ms = samples.len() as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
         let facts = TakeFacts {
+            valid: true,
             counts: koeru_core::db::TakeGapCounts::default(),
             gaps: Vec::new(),
             guide_offset: None,

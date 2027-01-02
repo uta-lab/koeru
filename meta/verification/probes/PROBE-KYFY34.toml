@@ -11,4 +11,4 @@ runner = 'cargo'
 package = 'koeru-core'
 target = 'ledger_migration'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 22
+min_cases = 23
