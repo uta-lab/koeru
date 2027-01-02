@@ -30,6 +30,7 @@ import type {
 import { imageUrl, packageImageQuery, putPackageImage } from "~/lib/distribution";
 import { api, errorMessage } from "~/lib/ipc";
 import { renameProject } from "~/lib/library";
+import { stopPlayback } from "~/lib/playback";
 import { ledgerKey } from "~/lib/queries";
 import { progressQuery, type RecordingRow, rowsQuery } from "~/lib/recording";
 import { singSong, songPlanQuery } from "~/lib/songs";
@@ -500,7 +501,7 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
   });
 
   const stopPreview = useMutation({
-    mutationFn: () => api.stopPreview(),
+    mutationFn: () => stopPlayback(queryClient),
     onSettled: () => {
       if (stopTimer.current !== null) clearTimeout(stopTimer.current);
       setPlaying(null);
@@ -509,7 +510,7 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 鳴り終わる長さは返事が言う。 */
   const sing = useMutation({
-    mutationFn: (songId: string) => singSong(lease, songId),
+    mutationFn: (songId: string) => singSong(queryClient, lease, songId),
     onMutate: () => setNotice(null),
     onError: fail,
     onSuccess: (sung, songId) => {

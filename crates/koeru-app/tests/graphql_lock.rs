@@ -141,7 +141,7 @@ const AUDIO: &str = "query Audio {
   }
 }";
 
-/// `Studio::devices` と旧コマンドの `output_kind` と同じものが、ロックを握ったままでも返る。
+/// `Studio::devices` と `Studio::output_kind` と同じものが、ロックを握ったままでも返る。
 #[test]
 fn 音声の環境は_studio_のロックを握ったままでも読める() {
     let root = std::env::temp_dir().join(format!("koeru-graphql-audio-env-{}", std::process::id()));

@@ -14,6 +14,7 @@ use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
 use koeru_runtime::recording::RecordingHost;
 use koeru_runtime::repertoire::SongHost;
+use koeru_runtime::review::ReviewHost;
 use koeru_runtime::subbank::SubbankHost;
 use koeru_runtime::{ProjectLease, ProjectReadSession, ProjectRuntime, RuntimeError};
 use uuid::Uuid;
@@ -29,6 +30,10 @@ pub trait OpenProjects: Send + Sync + 'static {
     /// 背後の仕事。 アプリの寿命で1つなので、開き直しても変わらない。
     /// アプリの状態がまだ無ければ `None`。
     fn jobs(&self) -> Option<Arc<JobRuntime>>;
+
+    /// 今のアライナの札（`REQ-75FAYQ`）。 解析のエンジンが無ければ `None`。
+    /// `current` と同じく、収録の状態のロックを取らない。
+    fn aligner_identity(&self) -> Option<Arc<str>>;
 }
 
 /// 運び口の側が断った理由。 code と分類は、断った側が持つ。
@@ -60,6 +65,8 @@ pub struct Services {
     pub recording: Arc<dyn RecordingHost>,
     /// 書き出し。 素材を読んで組み立てる側が実装する。
     pub exports: Arc<dyn ExportHost>,
+    /// 確認と編集の意図。 収録の状態を持つ側が実装する。
+    pub reviews: Arc<dyn ReviewHost>,
     /// 曲を歌わせる口。 出力と合成を持つ側が実装する。
     pub songs: Arc<dyn SongHost>,
     /// アプリの版と同梱物。

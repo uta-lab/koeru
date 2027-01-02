@@ -28,6 +28,7 @@ use crate::error::{AppError, Result};
 use crate::graphql_audio::Audio;
 use crate::graphql_export::Exports;
 use crate::graphql_recording::Recording;
+use crate::graphql_review::Reviews;
 use crate::graphql_songs::{Application, Songs};
 use crate::graphql_stream::{self, Subscriptions};
 use crate::graphql_subbank::Subbanks;
@@ -76,6 +77,10 @@ impl<R: Runtime> OpenProjects for OpenProject<R> {
     fn jobs(&self) -> Option<Arc<JobRuntime>> {
         Some(self.0.try_state::<AppState>()?.jobs())
     }
+
+    fn aligner_identity(&self) -> Option<Arc<str>> {
+        Some(self.0.try_state::<AppState>()?.aligner_identity())
+    }
 }
 
 /// 契約の実行を、アプリの状態に載せる。
@@ -95,6 +100,7 @@ pub fn manage<R: Runtime>(
             subbanks: Arc::new(Subbanks(app.clone())),
             recording: Arc::new(Recording(app.clone())),
             exports: Arc::new(Exports::new(app.clone())),
+            reviews: Arc::new(Reviews(app.clone())),
             songs: Arc::new(Songs(app.clone())),
             application: Arc::new(Application),
             receipts: Receipts::default(),

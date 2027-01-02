@@ -18,13 +18,16 @@ use uuid::Uuid;
 
 use crate::context::Reads;
 use crate::distribution::DistributionFacet;
+use crate::editor::EditorFacet;
 use crate::intent::{Settled, lease_expired, settle, storage, unhandled};
+use crate::jobs::JobQueue;
 use crate::problem::{
     CapabilityUnavailable, Details, MutationReceipt, OperationIdReused, ProjectLeaseExpired,
     RecoveryRequired, ReferenceNotFound, ResourceBusy, StorageProblem, Unexpected,
 };
 use crate::recording::RecordingFacet;
 use crate::repertoire::RepertoireFacet;
+use crate::review::ReviewFacet;
 use crate::scalars::{EventCursor, OperationId, ProjectId, ProjectLease, Revision};
 use crate::shared::{EventGap, MAX_WINDOW, RecordingMethod, int};
 use crate::voice::{ImageColor, VoiceSummary};
@@ -218,8 +221,23 @@ impl Project {
         RepertoireFacet(Arc::clone(&self.session))
     }
 
+    async fn review(&self) -> ReviewFacet {
+        ReviewFacet(Arc::clone(&self.session))
+    }
+
+    async fn editor(&self) -> EditorFacet {
+        EditorFacet(Arc::clone(&self.runtime))
+    }
+
     async fn distribution(&self) -> DistributionFacet {
         DistributionFacet::of(Arc::clone(&self.session))
+    }
+
+    async fn jobs(&self, ctx: &Context<'_>) -> Result<JobQueue> {
+        Ok(JobQueue::of(
+            ctx.data::<Services>()?.projects.jobs(),
+            *self.session.lease(),
+        ))
     }
 }
 
