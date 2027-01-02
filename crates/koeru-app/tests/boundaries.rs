@@ -19,8 +19,11 @@ const TRANSPORT: [&str; 4] = [
     "graphql_unsubscribe",
 ];
 
+/// OS の画面を出すだけの口。 GraphQL には載せない（`DEC-R9D5SA`）。
+const HOST: [&str; 2] = ["reveal_project", "reveal_release"];
+
 /// 最後まで残る旧コマンド。 移したら、ここからも消す。
-const LEGACY: [&str; 3] = ["reveal_project", "reveal_release", "stop_preview"];
+const LEGACY: [&str; 1] = ["stop_preview"];
 
 /// 移す変更がもう出ている旧コマンド。 消えていても落とさない。 その変更が入ったら、
 /// この一覧を消す。
@@ -86,7 +89,7 @@ fn 旧コマンドが増えていない() {
     let mut found = BTreeSet::new();
     sources(|_, text| found.extend(commands(text)));
 
-    let known = [&TRANSPORT[..], &LEGACY, &LEGACY_LEAVING].concat();
+    let known = [&TRANSPORT[..], &HOST, &LEGACY, &LEGACY_LEAVING].concat();
     let added: Vec<&String> = found
         .iter()
         .filter(|name| !known.contains(&name.as_str()))
@@ -95,7 +98,7 @@ fn 旧コマンドが増えていない() {
         added.is_empty(),
         "新しい操作は GraphQL に足す（`DEC-NWRM7M`）: {added:?}"
     );
-    let gone: Vec<&str> = [&TRANSPORT[..], &LEGACY]
+    let gone: Vec<&str> = [&TRANSPORT[..], &HOST, &LEGACY]
         .concat()
         .into_iter()
         .filter(|name| !found.contains(*name))

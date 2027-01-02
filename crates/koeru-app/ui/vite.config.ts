@@ -48,7 +48,7 @@ const GENERATED = ["src/routeTree.gen.ts", "src/lib/bindings.gen.ts", "src/gql/*
 const TAURI = {
   regex: "^@tauri-apps/",
   message:
-    "Tauri に触るのは運び口（`~/lib/graphql/bridge.ts`）と窓の枠（`~/lib/window-frame.ts`）だけ。 操作は GraphQL の operation で足す。",
+    "Tauri に触るのは運び口（`~/lib/graphql/bridge.ts`）と OS の側の操作（`~/lib/host.ts`）と窓の枠（`~/lib/window-frame.ts`）だけ。 操作は GraphQL の operation で足す。",
 };
 const BINDINGS = {
   regex: "(^|/)bindings\\.gen$",
@@ -205,7 +205,7 @@ const config = defineConfig({
     },
     overrides: [
       {
-        files: ["src/lib/graphql/bridge.ts", "src/lib/window-frame.ts"],
+        files: ["src/lib/graphql/bridge.ts", "src/lib/host.ts", "src/lib/window-frame.ts"],
         rules: { "no-restricted-imports": restrictedImports(BINDINGS, LEGACY, PRIVATE_HOOK) },
       },
       {

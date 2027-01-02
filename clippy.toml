@@ -11,6 +11,7 @@ disallowed-types = [
   { path = "anyhow::Error", reason = "失敗は `thiserror` の列挙体で返す（DEC-F4THVT）", allow-invalid = true },
 ]
 disallowed-methods = [
+  { path = "tokio::sync::mpsc::unbounded_channel", reason = "流すものは、持ち主が件数の上限を持つ（DEC-RM0QCP）", allow-invalid = true },
   { path = "tauri::Emitter::emit", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
   { path = "tauri::Emitter::emit_str", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
   { path = "tauri::Emitter::emit_to", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
