@@ -1,0 +1,17 @@
+schema = 'design-hypothesis'
+id = 'HYP-FY0Y0G'
+hypothesis_kind = 'mechanical-formal-property'
+statement = '''
+resolver は `koeru-runtime` の名前の付いた入口だけを呼び、画面と Rust の間の口は
+GraphQL の運び口のほかに増えない。
+'''
+scope = '''
+`DEC-PN82FW`、`DEC-NWRM7M`、`DEC-RM0QCP`。 移行が終わるまで、いまある旧コマンドと Channel は残る。
+
+外れると、業務の規則が resolver に散り、画面ごとに別の契約が育つ。
+
+試験が見るのは Rust のソースの綴りまで。 画面の側の取り込みは lint が見る。
+'''
+assessment = 'untested'
+supporting_evidence = []
+contradicting_evidence = []

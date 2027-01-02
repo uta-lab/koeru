@@ -1,0 +1,14 @@
+schema = 'probe'
+id = 'PROBE-AGVM8K'
+title = '実時間のスレッドで走るコードが、ロックも記録もファイルも待ちも書いていない'
+targets = ['REQ-9PAPR3']
+limitations = '''
+見るのはソースの綴りだけ。 コールバックの中身と、そこから呼ぶ3つのファイルより先はたどらない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-audio'
+target = 'realtime'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 2
