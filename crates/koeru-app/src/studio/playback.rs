@@ -8,14 +8,15 @@ use koeru_audio::wav;
 use koeru_failure::{Class, Failure};
 use koeru_model::materials::{Role, UseContext};
 use koeru_runtime::jobs::{CoalesceKey, JobKind, JobSpec, OverflowPolicy, Priority};
+use koeru_runtime::repertoire::SongRefusal;
 use koeru_synth::resampler::{FrequencyTable, RenderRequest, render};
 
 use super::{
-    DEFAULT_TONE_MIDI, LATENCY_MIN_SAMPLES, LatencyRow, Materials, PRERENDER_KEY, StreamSink,
-    Studio, SubbankSwitch, SungSong, no_song, unknown_take,
+    DEFAULT_TONE_MIDI, Materials, PRERENDER_KEY, StreamSink, Studio, SubbankSwitch, SungSong,
+    no_song, unknown_take,
 };
 use crate::error::{AppError, Result};
-use crate::latency::{self, Case, ms_u32};
+use crate::latency::{self, Case};
 use crate::preview::{self, WavSamples};
 
 impl Studio {
@@ -316,13 +317,7 @@ impl Studio {
         // 曲の状態と同じ入口を通る（`REQ-MH6FCN`）。
         let resolved = song
             .resolve_by_cell(&rules, preset.set, &cells, color, &have)
-            .ok_or_else(|| {
-                AppError::new(
-                    "app.unreadable_lyrics",
-                    Class::InvalidInput,
-                    "この曲の歌詞を読めない",
-                )
-            })?;
+            .ok_or_else(|| AppError::from_failure(SongRefusal::UnreadableSong))?;
 
         let mut phrases: Vec<(koeru_synth::phrase::Phrase, bool)> = Vec::new();
         // フレーズの手前に置く無音（`REQ-HY9FJS` の休符）。`phrases` と同じ並び。
@@ -536,7 +531,7 @@ impl Studio {
         )
         .map_err(AppError::from_failure)?;
 
-        self.output.set_song(stream, running);
+        let playback = self.output.set_song(stream, running, duration_ms);
 
         // ## 押してから鳴るまでを測る（`REQ-JB00FB`）
         //
@@ -549,7 +544,7 @@ impl Studio {
         };
         self.ever_previewed = true;
         let elapsed = started.elapsed();
-        self.observed.entry(case).or_default().record(elapsed);
+        self.observed.record(case, elapsed);
         tracing::info!(
             case = ?case,
             elapsed_ms = elapsed.as_millis(),
@@ -558,6 +553,7 @@ impl Studio {
         );
 
         Ok(SungSong {
+            playback,
             title: song.title,
             phrases: phrase_count,
             dropped_phrases: dropped,
@@ -571,26 +567,6 @@ impl Studio {
                 })
                 .collect(),
         })
-    }
-
-    /// 試唱の待ち時間の実測（`REQ-JB00FB`）。
-    ///
-    /// 回数が少ないうちは判定しない。
-    #[must_use]
-    pub fn latency_report(&self) -> Vec<LatencyRow> {
-        let mut out: Vec<LatencyRow> = self
-            .observed
-            .iter()
-            .map(|(case, o)| LatencyRow {
-                case: *case,
-                count: o.count(),
-                median_ms: o.median().map(ms_u32),
-                budget_ms: ms_u32(latency::budget(*case).median),
-                meets: o.meets(*case, LATENCY_MIN_SAMPLES),
-            })
-            .collect();
-        out.sort_by_key(|r| r.case.as_str());
-        out
     }
 
     /// 枠ごとの、鳴らす素材・周波数表・oto（`REQ-1MVSM3`, `DEC-SN979J`）。 あわせて、

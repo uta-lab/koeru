@@ -22,6 +22,7 @@ mod graphql_audio;
 mod graphql_export;
 mod graphql_host;
 mod graphql_recording;
+mod graphql_songs;
 mod graphql_stream;
 mod graphql_subbank;
 pub mod latency;
@@ -56,7 +57,6 @@ pub struct LibraryBoot {
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
-            commands::voice_state,
             commands::start_take,
             commands::start_retake,
             commands::otos_of_take,
@@ -72,19 +72,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::output_kind,
             commands::check_guide_leak,
             commands::play_pitch,
-            commands::song_status,
-            commands::song_plan,
-            commands::song_file_preview,
-            commands::import_songs,
-            commands::rename_song,
-            commands::all_songs,
-            commands::set_song_transpose,
-            commands::set_song_in_bank,
-            commands::repack_for_selection,
-            commands::song_notes,
-            commands::sing_song,
             commands::pending_work,
-            commands::latency_report,
             commands::use_mixed_channels,
             commands::stop_preview,
             commands::review_summary,
@@ -97,7 +85,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::rerecord_entry,
             commands::validate_otos,
             commands::stale_takes,
-            commands::model_notice,
             commands::reveal_release,
             commands::reveal_project,
         ])

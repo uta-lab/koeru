@@ -18,31 +18,18 @@ import { commands } from "~/lib/bindings.gen";
 export { Channel };
 export type {
   AppError,
-  BankSongView,
   CalibrationView,
   EnvelopeView,
   GainControlView,
-  ImportedSongView,
-  LatencyView,
   LeakView,
-  NoteView,
   OtoView,
   OutputKindView,
-  PlanRowView,
   ReviewItemView,
   ReviewSummaryView,
-  RingView,
-  SongDraftView,
-  SongSelection,
-  SongPlanView,
-  SongView,
-  SungSongView,
   TakeView,
-  VoiceStateView,
-  VoiceView,
 } from "~/lib/bindings.gen";
 
-import type { AppError, EnvelopeView, SongSelection } from "~/lib/bindings.gen";
+import type { AppError, EnvelopeView } from "~/lib/bindings.gen";
 
 /**
  * Rust 側の失敗かどうか。
@@ -94,8 +81,6 @@ const unwrap = async <T>(
 export const api = {
   ...commands,
 
-  /** 開いている音源の環と色（`DEC-ZKQGJ0`）。 */
-  voiceState: () => unwrap(commands.voiceState()),
   /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-SN979J`）。 */
   startTake: (subbank: string | null = null) => unwrap(commands.startTake(subbank)),
   /** 行を指定して録り直す（`REQ-TZ67WK`）。既存のテイクは消えない。 */
@@ -121,12 +106,7 @@ export const api = {
   outputKind: () => unwrap(commands.outputKind()),
   checkGuideLeak: (midi: number) => unwrap(commands.checkGuideLeak(midi)),
   playPitch: (midi: number) => unwrap(commands.playPitch(midi)),
-  songStatus: () => unwrap(commands.songStatus()),
-  /** その曲を歌うために、あと録る行（`REQ-WP18MC`）。 */
-  songPlan: (id: string) => unwrap(commands.songPlan(id)),
-  singSong: (id: string) => unwrap(commands.singSong(id)),
   pendingWork: () => unwrap(commands.pendingWork()),
-  latencyReport: () => unwrap(commands.latencyReport()),
   /** 確認の進み具合（`REQ-585TAP`）。 */
   reviewSummary: () => unwrap(commands.reviewSummary()),
   /** 採用テイクのエントリ全部を、確認待ちが先の順に（`REQ-2MGP75`）。 */
@@ -141,35 +121,9 @@ export const api = {
   validateOtos: () => unwrap(commands.validateOtos()),
   /** モデルが変わって古くなった推定（`REQ-75FAYQ`）。 */
   staleTakes: () => unwrap(commands.staleTakes()),
-  /** 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。 */
-  modelNotice: () => unwrap(commands.modelNotice()),
   /** 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
   revealRelease: (release: string) => unwrap(commands.revealRelease(release)),
   useMixedChannels: () => unwrap(commands.useMixedChannels()),
-  /** 取り込む前に中身を見る（`REQ-HY9FJS`）。台帳へ入れない。 */
-  songFilePreview: (bytes: number[], fileName: string) =>
-    unwrap(commands.songFilePreview(bytes, fileName)),
-  /**
-   * UST / USTX を取り込む（`REQ-HY9FJS`）。USTX は1トラックが1曲になる。
-   *
-   * `titles` は `songFilePreview` が返した並びと同じ長さで、同じ順。
-   */
-  importSongs: (bytes: number[], fileName: string, titles: string[]) =>
-    unwrap(commands.importSongs(bytes, fileName, titles)),
-  /** 曲の題を変える（`REQ-HY9FJS`）。 */
-  renameSong: (id: string, title: string) => unwrap(commands.renameSong(id, title)),
-  /** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶのに要る。 */
-  songNotes: (id: string) => unwrap(commands.songNotes(id)),
-  /** 選んだノート群から録音リストを詰め直す（`REQ-3C7JZY`）。 */
-  repackForSelection: (selections: SongSelection[]) =>
-    unwrap(commands.repackForSelection(selections)),
-  /** 取り込んだ曲すべて（`REQ-HY9FJS`）。外した曲も並ぶ。 */
-  allSongs: () => unwrap(commands.allSongs()),
-  /** 曲をバンクから外す／戻す（`REQ-HY9FJS`）。曲そのものは消さない。 */
-  /** 曲のキーを決める（`REQ-111XHB`）。自動では動かない。 */
-  setSongTranspose: (id: string, semitones: number) =>
-    unwrap(commands.setSongTranspose(id, semitones)),
-  setSongInBank: (id: string, inBank: boolean) => unwrap(commands.setSongInBank(id, inBank)),
 
   /*
    * ここから下は、位置引数のままだと取り違えても型が通るもの。
@@ -203,6 +157,3 @@ export const api = {
  * 打ち間違いが実行時まで残らないようにする。
  */
 export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "overlap";
-
-/* イメージカラー。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-DE1SN0`）。 */
-export type { ImageColor } from "~/lib/bindings.gen";

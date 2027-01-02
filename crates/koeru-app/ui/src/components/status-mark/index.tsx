@@ -10,8 +10,8 @@ export type RowStatus = "unrecorded" | "recorded" | "needs_retake" | "excluded";
 /**
  * 曲の歌えるか。
  *
- * `SongView.singability` は `Complete` / `WithFallback` / `Unavailable` の3つで、
- * 「あと N 行」と「音域外」はどちらも `Unavailable` に畳まれて届く。 見分ける
+ * `Song.singability` は `COMPLETE` / `WITH_FALLBACK` / `UNAVAILABLE` の3つで、
+ * 「あと N 行」と「音域外」はどちらも `UNAVAILABLE` に畳まれて届く。 見分ける
  * 材料は画面が持つ（部品は推測しない）。
  */
 export type SongStatus = "ready" | "fallback" | "remaining" | "out_of_range";

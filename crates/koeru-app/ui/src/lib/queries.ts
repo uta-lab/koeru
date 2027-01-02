@@ -31,45 +31,6 @@ import { api } from "~/lib/ipc";
 const LEDGER = "ledger" as const;
 
 /**
- * 開いている音源の環と色（`DEC-ZKQGJ0`、`DEC-V1HS9G`）。
- *
- * 台帳の鍵の下に置く。 テイクが確定すると環が伸び、色も動く——
- * 採用テイクの観測から作っているので、切り替えても変わる（`REQ-XZ0PTZ`）。
- */
-export const voiceStateQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "voice"], queryFn: () => api.voiceState() });
-
-export const songStatusQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "songs"], queryFn: () => api.songStatus() });
-
-/**
- * 取り込んだ曲すべて（`REQ-HY9FJS`）。曲バンクを組み替える画面が読む。
- *
- * `songStatusQuery` とは別の鍵にする。 あちらはバンクの中だけで、
- * 外した曲が出てこない——同じ鍵に載せると、外した瞬間に戻す的も消える。
- */
-export const allSongsQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "all-songs"], queryFn: () => api.allSongs() });
-
-/**
- * その曲を歌うために、あと録る行（`REQ-WP18MC`）。
- *
- * 曲ごとに引く。 収録済み単位が増えるたびに変わるので、台帳の鍵の下に置く。
- */
-export const songPlanQuery = (id: string, songId: string) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "song-plan", songId],
-    queryFn: () => api.songPlan(songId),
-  });
-
-/** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶ画面が読む。 */
-export const songNotesQuery = (id: string, songId: string) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "song-notes", songId],
-    queryFn: () => api.songNotes(songId),
-  });
-
-/**
  * そのテイクの原音設定（`REQ-N1HMCP`）。
  *
  * テイクの識別子は台帳の中で一意なので、音源の識別子を混ぜない。
@@ -109,18 +70,6 @@ export const reviewQueueQuery = (id: string) =>
  */
 export const staleTakesQuery = (id: string) =>
   queryOptions({ queryKey: [LEDGER, id, "stale"], queryFn: () => api.staleTakes() });
-
-/**
- * 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。
- *
- * 台帳ではない。 実行ファイルに焼き込んだ台帳から作るので、起動中は変わらない。
- */
-export const modelNoticeQuery = () =>
-  queryOptions({
-    queryKey: ["model-notice"],
-    queryFn: () => api.modelNotice(),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
 
 /** 台帳から読むものを全部取り直させる。テイクを確定させたら呼ぶ。 */
 export const ledgerKey = [LEDGER] as const;
