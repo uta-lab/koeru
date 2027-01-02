@@ -73,4 +73,32 @@ export const とぎれた: Story = {
   },
 };
 
+/** 本人がやめた回。 失敗として出さず、録れたとも言わない。 */
+export const 途中でやめた: Story = {
+  args: { take: 録れたテイク({ durationMs: 900, validity: "INTERRUPTED", voiced: false }) },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.queryByRole("alert")).toBeNull();
+    await expect(canvasElement).toHaveTextContent(
+      "途中でやめた回です。使わずに残してあり、同じ行がもう一度出てきます。",
+    );
+    await expect(canvasElement).not.toHaveTextContent("とぎれました");
+    await expect(canvasElement).not.toHaveTextContent("声を見つけられませんでした");
+  },
+};
+
+/** 途中でやめたことを言っても、とぎれていたことは隠さない。 */
+export const 途中でやめた回がとぎれていた: Story = {
+  args: {
+    take: 録れたテイク({
+      durationMs: 900,
+      validity: "INTERRUPTED",
+      capture: { discontinuities: 2, peakDbfs: -3, leadingMarginMs: 420, trailingMarginMs: 0 },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent("途中でやめた回です。");
+    await expect(canvasElement).toHaveTextContent("音も 2 回とぎれました。");
+  },
+};
+
 export const 収録中: Story = { args: { busy: true } };

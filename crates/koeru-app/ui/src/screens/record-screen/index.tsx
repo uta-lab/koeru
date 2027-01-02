@@ -382,7 +382,7 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
                 id: t.id,
                 generation: t.generation,
                 label: t.label ?? null,
-                invalid: t.validity === "INVALIDATED_BY_DROPOUT",
+                invalid: t.validity !== "VALID",
               }))}
               adopted={center.adoptedTake ?? null}
               disabled={busy || adopt.isPending || rename.isPending}

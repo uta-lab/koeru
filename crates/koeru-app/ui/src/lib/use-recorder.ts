@@ -38,6 +38,9 @@ const RecordingInput = graphql(`
 const UNWRITABLE =
   "保存先に書き込めなくなったので、録音を止めました。録っていた行は保存できていません。前に録ったテイクはそのままです。空き容量と、保存先のドライブがつながっているかを確かめて、もう一度録ってください。";
 
+/** 途中でやめた回の行き先。 録った音が消えたようにも、録れたようにも読ませない。 */
+const INTERRUPTED = "途中でやめたので、この回は使わずに残しました。同じ行から続けられます。";
+
 /** 確定を断られた枝のうち、この画面が止められる録音がもう無いもの。 */
 const ENDED = new Set(["RecoveryRequired", "ProjectLeaseExpired"]);
 
@@ -214,6 +217,12 @@ export const useRecorder = ({
   const counting = useRef(false);
   /** いまの録音を、書けなくなって止めたか。 同じ知らせで止め直さない。 */
   const interrupted = useRef(false);
+  /**
+   * いまの録音を、フレーズの途中でやめたか（`REQ-9CQ937`）。
+   *
+   * 確定に失敗して「止める」が戻っても、途中でやめた録音のまま。 次を録り始めるまで下ろさない。
+   */
+  const cut = useRef(false);
   /** 止めきれずに残った録音の、出している理由。 残っていなければ `null`。 */
   const leftover = useRef<{ cause: unknown } | null>(null);
 
@@ -297,6 +306,7 @@ export const useRecorder = ({
         await startTake(queryClient, { lease, input, ...target });
         // 始まってから消す。 断られたときは、止めきれずに残った前の録音の話が続いている。
         interrupted.current = false;
+        cut.current = false;
         leftover.current = null;
         takeSeq.current += 1;
         setRecording(true);
@@ -347,7 +357,7 @@ export const useRecorder = ({
     if (capture === null) throw gone(new Error("収録していない"));
 
     try {
-      return await finishTake(lease, capture);
+      return await finishTake(lease, capture, cut.current);
     } catch (cause) {
       // 保存はできている。 書けなかった文に替えず、「止める」も戻さない。
       if (cause instanceof SavedButUnread) {
@@ -383,13 +393,15 @@ export const useRecorder = ({
       // 確定のあとで落ちた工程があっても、テイクは保存されている（`DEC-F4THVT`）。
       // 録り直しを促さない。
       onStatus(
-        isInvalidated(t)
-          ? "取りこぼしがあったので、もう一度録ります"
-          : t.followup !== null
-            ? `録れました。保存はできています。${t.followup}`
-            : t.voiced !== false
-              ? "録れました。音高を選ぶと歌います"
-              : "録れましたが、発声を見つけられませんでした",
+        t.validity === "INTERRUPTED"
+          ? INTERRUPTED
+          : isInvalidated(t)
+            ? "取りこぼしがあったので、もう一度録ります"
+            : t.followup !== null
+              ? `録れました。保存はできています。${t.followup}`
+              : t.voiced !== false
+                ? "録れました。音高を選ぶと歌います"
+                : "録れましたが、発声を見つけられませんでした",
       );
       onSettled({ take: t, progress: await readNext(lease, subbank) });
       return t;
@@ -491,6 +503,8 @@ export const useRecorder = ({
       await sleepWhileRunning(holdMs);
       // 本人が先に止めたなら、ここでは確定させない。
       if (takeSeq.current !== mine) return null;
+      // 開いている途中でやめたか、画面を離れた。 始まった録音を開いたまま残さない。
+      if (!continuing.current) cut.current = true;
       return settle();
     },
     [beginTake, settle, sleepWhileRunning, subbank],
@@ -511,12 +525,13 @@ export const useRecorder = ({
   /**
    * 連続収録（`REQ-9CQ937`）。
    *
-   * 止めたフレーズは未収録のまま残る。 途中で抜けても、続きから再開できる。
+   * 途中でやめたフレーズは、使わない回として残り、行は未収録のまま。 続きから再開できる。
    * フレーズの間もストリームは止めないので、プリロールは保たれる（`REQ-GDEXJ3`）。
    */
   const runContinuous = useCallback(async () => {
     continuing.current = true;
     setContinuous(true);
+    let last: FinishedTake | null = null;
     try {
       while (continuing.current) {
         const more = await hasNextRow();
@@ -528,7 +543,8 @@ export const useRecorder = ({
          * 「開こうとしている最中」か「確定の途中」で、どちらも次の周でも
          * 同じままのことがある——**空回りのループになる。**
          */
-        if ((await recordOnce(advanceMs)) === null) break;
+        last = await recordOnce(advanceMs);
+        if (last === null) break;
         // フレーズ間の間。声を出し終える時間を残す。
         await sleepWhileRunning(400);
       }
@@ -537,26 +553,25 @@ export const useRecorder = ({
     } finally {
       continuing.current = false;
       setContinuous(false);
-      onStatus("連続収録を止めました");
+      // 途中だった回がどうなったかを、上書きして消さない。
+      if (last?.validity !== "INTERRUPTED") onStatus("連続収録を止めました");
     }
   }, [advanceMs, hasNextRow, recordOnce, sleepWhileRunning, onError, onStatus]);
 
   /**
    * 連続収録をやめる。
    *
-   * 番号を進めてから止める。 進めておかないと、待っている確定が
-   * 自分のものだと思って走る。
+   * 録っている途中なら、その回は途中でやめた録音として確定する（`DEC-FEC43H`）。 確定させずに
+   * 残すと、録音が開いたままになる。 普通に確定させると、途中で切れた発声が採用される。
    *
-   * 途中のテイクを確定させない。 固定長の途中で止めたぶんは切れた発声なので、
-   * 確定させると台帳へ積まれ、進み具合がその部分的なテイクで進む——
-   * 「止めたフレーズは未収録のまま残る」という約束と食い違う。
+   * ここでは確定を頼まない。 待っている側（`recordOnce`）がすぐ起きて頼むので、両方で頼むと
+   * 二重になる（`REQ-F5HF3B`）。 起きる前に「止める」が押されても、途中でやめた録音になる。
    *
-   * Rust 側に「捨てる」口は無いので、ここで確定させないことが唯一の手当て。
+   * 確定させている最中なら、その回はもう録り終えている。
    */
   const pauseContinuous = useCallback(() => {
     continuing.current = false;
-    // 番号を進めて、待っている自動終了を自分のものでなくする（`REQ-F5HF3B`）。
-    takeSeq.current += 1;
+    if (!settlingRef.current) cut.current = true;
   }, []);
 
   return {

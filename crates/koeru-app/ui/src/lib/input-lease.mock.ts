@@ -15,7 +15,7 @@ import {
   type StartTakeMutation,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
-import { 派生物を答える, 録れた } from "~/lib/recording.mock";
+import { 途中でやめて残った, 派生物を答える, 録れた } from "~/lib/recording.mock";
 import type { CaptureId, DeviceId, InputLeaseId } from "~/lib/graphql/scalars";
 import { hasInput } from "~/lib/levels";
 
@@ -150,10 +150,10 @@ export const 入力 = ({
     return 始まった;
   });
   派生物を答える();
-  on(FinishTakeDocument).respond(({ capture }) => {
+  on(FinishTakeDocument).respond(({ capture, interrupted }) => {
     if (!recording || capture !== CAPTURE) return 確定できない;
     recording = false;
-    return 録れた;
+    return interrupted === true ? 途中でやめて残った : 録れた;
   });
 
   return {

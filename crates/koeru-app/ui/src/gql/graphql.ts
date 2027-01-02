@@ -167,6 +167,11 @@ export type SongSelectionInput = {
 };
 
 export type TakeValidity =
+  /**
+   * フレーズの途中で録るのをやめたので、無効にした（`REQ-9CQ937`）。 同じ行がもう一度出てくる。
+   * 取りこぼしも重なったかは `capture.discontinuities` から分かる。
+   */
+  | 'INTERRUPTED'
   /** 取りこぼしで自動的に無効にした（`REQ-H70YXC`）。 同じ行がもう一度出てくる。 */
   | 'INVALIDATED_BY_DROPOUT'
   | 'VALID';
@@ -854,6 +859,7 @@ export type FinishTakeMutationVariables = Exact<{
   lease: ProjectLease;
   operationId: OperationId;
   capture: CaptureId;
+  interrupted?: boolean | null | undefined;
 }>;
 
 
@@ -2470,8 +2476,10 @@ export const StartTakeDocument = new TypedDocumentString(`
 }
     `, {"hash":"sha256:6196facf33f676025c49f500c8aa9059af7ca72980d03080a11acd22f3a77307"}) as unknown as TypedDocumentString<StartTakeMutation, StartTakeMutationVariables>;
 export const FinishTakeDocument = new TypedDocumentString(`
-    mutation FinishTake($lease: ProjectLease!, $operationId: OperationId!, $capture: CaptureId!) {
-  finishTake(input: {lease: $lease, operationId: $operationId, capture: $capture}) {
+    mutation FinishTake($lease: ProjectLease!, $operationId: OperationId!, $capture: CaptureId!, $interrupted: Boolean) {
+  finishTake(
+    input: {lease: $lease, operationId: $operationId, capture: $capture, interrupted: $interrupted}
+  ) {
     outcome {
       __typename
       ... on TakeCommitted {
@@ -2496,7 +2504,7 @@ export const FinishTakeDocument = new TypedDocumentString(`
     }
   }
 }
-    `, {"hash":"sha256:855bae68b0b69f91bb787e0c038526eb87a41e673c31fdfcbf7c256e81e08f1c"}) as unknown as TypedDocumentString<FinishTakeMutation, FinishTakeMutationVariables>;
+    `, {"hash":"sha256:d6c4b16fdf1c04b17f06020cf0a201b5d920fc415c657af68fdc8a0a7897dd19"}) as unknown as TypedDocumentString<FinishTakeMutation, FinishTakeMutationVariables>;
 export const TakeDerivationDocument = new TypedDocumentString(`
     query TakeDerivation($lease: ProjectLease!, $take: TakeId!) {
   project(lease: $lease) {

@@ -463,8 +463,20 @@ export const startTake = async (
 };
 
 const FinishTakeDocument = graphql(`
-  mutation FinishTake($lease: ProjectLease!, $operationId: OperationId!, $capture: CaptureId!) {
-    finishTake(input: { lease: $lease, operationId: $operationId, capture: $capture }) {
+  mutation FinishTake(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $capture: CaptureId!
+    $interrupted: Boolean
+  ) {
+    finishTake(
+      input: {
+        lease: $lease
+        operationId: $operationId
+        capture: $capture
+        interrupted: $interrupted
+      }
+    ) {
       outcome {
         __typename
         ... on TakeCommitted {
@@ -528,7 +540,10 @@ export type FinishedTake = Extract<
   voiced: boolean | null;
 };
 
-/** 取りこぼしで無効になったか（`REQ-H70YXC`）。 同じ行がもう一度出てくる。 */
+/**
+ * 使わない回として残ったか。 取りこぼしがあったか（`REQ-H70YXC`）、途中でやめた
+ * （`REQ-9CQ937`）。 同じ行がもう一度出てくる。
+ */
 export const isInvalidated = (take: FinishedTake) => take.validity !== "VALID";
 
 /**
@@ -584,14 +599,17 @@ const isAfterCommit = (failure: unknown) =>
 /**
  * 録っている1回を止めて、確定する。 確定できなかった理由は投げる。
  *
+ * `interrupted` は、フレーズの途中でやめたか。 音は残るが、採用されない。
+ *
  * 確定したかが分からない失敗なら、同じ識別子で1回だけ送り直す。 Rust は受領証で答える
  * ので、テイクは増えない。 それでも読めず、確定したことだけが分かるなら、そう言う。
  */
 export const finishTake = async (
   lease: ProjectLease,
   capture: CaptureId,
+  interrupted: boolean,
 ): Promise<FinishedTake> => {
-  const variables = { lease, operationId: newOperationId(), capture };
+  const variables = { lease, operationId: newOperationId(), capture, interrupted };
   const send = async () => (await execute(FinishTakeDocument, variables)).finishTake.outcome;
   let saved = false;
   const first = await send().catch((failure: unknown) => {

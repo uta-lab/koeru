@@ -419,8 +419,8 @@ union FinishTakeOutcome =
   | OperationIdReused
 
 """
-テイクを確定した。 取りこぼしで無効にしたかは `take.validity`、解析の進みは
-`take.analysis` が持つ。
+テイクを確定した。 有効か、取りこぼしか途中でやめたかで無効にしたかは
+`take.validity`、解析の進みは `take.analysis` が持つ。
 """
 type TakeCommitted {
   take: Take!
