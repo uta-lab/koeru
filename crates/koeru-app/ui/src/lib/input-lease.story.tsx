@@ -65,8 +65,10 @@ export const 読むだけでは開かない: Story = {
   },
   play: async ({ canvasElement }) => {
     await shows(canvasElement, "なし");
+    // 閉じているあいだは、開き直されたかも見に行く。 ちょうど何回かは決まらない。
+    const read = on(CurrentInputDocument).sent().length;
     await press(canvasElement, "読み直す");
-    await waitFor(() => expect(on(CurrentInputDocument).sent()).toHaveLength(2));
+    await waitFor(() => expect(on(CurrentInputDocument).sent().length).toBeGreaterThan(read));
     await expect(開いた数()).toBe(0);
   },
 };

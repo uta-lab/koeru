@@ -4,8 +4,8 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { Button } from "~/components/button";
 import { leaseOf } from "~/components/project-gate/open.mock";
-import { InputEnvelopeDocument } from "~/gql/graphql";
-import { stream } from "~/lib/graphql/bridge.mock";
+import { CurrentInputDocument, InputEnvelopeDocument } from "~/gql/graphql";
+import { on, stream } from "~/lib/graphql/bridge.mock";
 
 import { 入力 } from "./input-lease.mock";
 import { useInputEnvelope } from "./use-input-envelope";
@@ -67,6 +67,19 @@ export const 開き直されたら付け直す: Story = {
     mic.開き直す("builtin");
     envelope().push(ENDED);
     await waitFor(() => expect(envelope().running()).toEqual([{ input: "input-2" }]));
+  },
+};
+
+/** 閉じていない貸与の流れが終わっても、同じ貸与へは付け直さない。 付けると休みなく繰り返す。 */
+export const 終わった貸与へ付け直さない: Story = {
+  play: async () => {
+    await waitFor(() => expect(envelope().running()).toEqual([{ input: "input-1" }]));
+    const read = on(CurrentInputDocument).sent().length;
+    envelope().push(ENDED);
+    await waitFor(() => expect(on(CurrentInputDocument).sent().length).toBeGreaterThan(read));
+    await waitFor(() => expect(envelope().running()).toEqual([]));
+    await new Promise((r) => setTimeout(r, 200));
+    await expect(envelope().running()).toEqual([]);
   },
 };
 

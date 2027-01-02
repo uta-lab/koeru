@@ -253,6 +253,7 @@ export const useRecorder = ({
       // 出さないだけでは足りない**——`続けて録る` は `settling` を見ていなかった。
       if (arming.current || settlingRef.current) return null;
       arming.current = true;
+      interrupted.current = false;
       try {
         // 選ばれているマイクを開き直す（`REQ-4GQKKD`）。開いていれば何もしない。
         const input = await ensureInput();
@@ -261,7 +262,6 @@ export const useRecorder = ({
         // 確定したら `settle` が差し替える。
         await startTake(queryClient, { lease, input, ...target });
         takeSeq.current += 1;
-        interrupted.current = false;
         setRecording(true);
         onStatus("収録中。終わったら「止める」");
         return takeSeq.current;
@@ -340,6 +340,28 @@ export const useRecorder = ({
   );
 
   /**
+   * 確定できなかったあと。 理由を出し、Rust の側に録音が残っていれば「止める」を戻す。
+   *
+   * 確定を頼む前に落ちると、Rust は録り続けている。 戻さないと、止めることも次を録ることも
+   * できない。
+   */
+  const unsettled = useCallback(
+    async (cause: unknown) => {
+      const gone = isAppError(cause) && cause.code === "app.not_recording";
+      // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
+      onError(interrupted.current && !gone ? new Error(UNWRITABLE, { cause }) : explain(cause));
+      // 録っていないと言われたのに戻すと、押しても消えない「止める」になる。
+      if (gone) return;
+      try {
+        if ((await readCapture(lease)) !== null) setRecording(true);
+      } catch {
+        // 読めないなら、残っているとも言えない。 理由は上で出してある。
+      }
+    },
+    [lease, onError],
+  );
+
+  /**
    * 止める。
    *
    * 番号を進めてから確定させる。 進めておかないと、
@@ -347,37 +369,17 @@ export const useRecorder = ({
    * ——収録していない状態への確定要求になってエラーが出る（`REQ-F5HF3B`）。
    */
   const stop = useCallback(() => {
+    // 書けなくなって止めた直後は、描き直すまで「止める」が押せる。
+    if (settlingRef.current) return;
     takeSeq.current += 1;
-    settle().catch((e: unknown) => onError(explain(e)));
-  }, [settle, onError]);
-
-  /**
-   * 書けなくなった録音を止める。 手順は本人が止めたときと同じ。
-   *
-   * 書き込みはもう終わっていて、確定を頼むと書けなかった失敗が返る。 頼まないと、
-   * Rust は録っているつもりのままで、次を断る。
-   */
-  const interrupt = useCallback(async () => {
-    interrupted.current = true;
-    continuing.current = false;
-    takeSeq.current += 1;
-    try {
-      await settle();
-    } catch (cause) {
-      // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
-      onError(new Error(UNWRITABLE, { cause }));
-      try {
-        // 確定を頼む前に落ちると、Rust の側の録音は残る。 「止める」を戻さないと、
-        // 止めることも次を録ることもできない。
-        if ((await readCapture(lease)) !== null) setRecording(true);
-      } catch {
-        // 読めないなら、残っているとも言えない。 理由は上で出してある。
-      }
-    }
-  }, [lease, onError, settle]);
+    settle().catch((e: unknown) => void unsettled(e));
+  }, [settle, unsettled]);
 
   /*
    * 録っている途中で書けなくなったら、本人が止めるのを待たずに止める。
+   *
+   * 手順は本人が止めたときと同じ。 書き込みはもう終わっていて、確定を頼むと書けなかった
+   * 失敗が返る。 頼まないと、Rust は録っているつもりのままで、次を断る。
    *
    * 購読は録音ごとに付け直す。 付けたままにすると、前の録音の知らせで次を止めうる。
    */
@@ -386,7 +388,9 @@ export const useRecorder = ({
       if (inputEnvelope.__typename !== "StorageProblem") return;
       // 止めるのと行き違いで届いたか、止めきれずに残った録音の同じ知らせ。
       if (settlingRef.current || interrupted.current) return;
-      void interrupt();
+      interrupted.current = true;
+      continuing.current = false;
+      stop();
     },
   });
 
@@ -453,13 +457,13 @@ export const useRecorder = ({
         await sleepWhileRunning(400);
       }
     } catch (e) {
-      onError(explain(e));
+      void unsettled(e);
     } finally {
       continuing.current = false;
       setContinuous(false);
       onStatus("連続収録を止めました");
     }
-  }, [advanceMs, hasNextRow, recordOnce, sleepWhileRunning, onError, onStatus]);
+  }, [advanceMs, hasNextRow, recordOnce, sleepWhileRunning, onStatus, unsettled]);
 
   /**
    * 連続収録をやめる。

@@ -297,6 +297,7 @@ export const 録音中に書けなくなる: Story = {
 
 /**
  * 確定を頼む前に落ちて、Rust の側に録音が残った。 「止める」を戻し、同じ知らせでは止め直さない。
+ * 直す前に押しても、また戻る。 直したあとに押せば止まる。
  */
 export const 書けなくなった録音が残る: Story = {
   beforeEach: () => {
@@ -315,6 +316,18 @@ export const 書けなくなった録音が残る: Story = {
     await waitFor(() => expect(input.running()).toHaveLength(1));
     input.push({ inputEnvelope: { __typename: "StorageProblem" } });
     await expect(api.finishTake).toHaveBeenCalledOnce();
+
+    await userEvent.click(c.getByRole("button", { name: "止める" }));
+    await waitFor(() => expect(api.finishTake).toHaveBeenCalledTimes(2));
+    await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
+    await expect(c.getByRole("alert")).toHaveTextContent("保存先に書き込めなくなった");
+
+    mocked(api.finishTake).mockImplementation(() => {
+      rust?.録り終える();
+      return Promise.reject(書けない);
+    });
+    await userEvent.click(c.getByRole("button", { name: "止める" }));
+    await expect(await c.findByRole("button", { name: "録る" })).toBeVisible();
   },
 };
 
