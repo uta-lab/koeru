@@ -320,6 +320,8 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
     super::relations::check_relations(snapshot, &design, renumbered, rep);
     // 観測方法が、その仮説を支持する資格を持つか。 欄を書いた調査にだけ掛かる。
     crate::verification::check_verification(snapshot, rep);
+    // GitHub に残す経緯が記録に混ざっていないかと、Issue の文が権限へ届く経路が無いか。
+    super::policy::check_policy(ctx, rep);
 
     // 要件はちょうど1つのマイルストーンに属する。どこにも属さない要件は、
     // 誰も作らないまま残る。 二重に属すると、二度作るか、どちらもやらない。

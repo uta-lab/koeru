@@ -136,6 +136,7 @@
 | [DEC-Q3ZEZM](DEC-Q3ZEZM.toml) | 原音設定の置き場所 | koeru-align を作って原音設定を集約し、アライナは trait で切る | accepted |
 | [DEC-Q5WJYJ](DEC-Q5WJYJ.toml) | 音階の範囲 | 音階の範囲は MIDI の標準と同じ 0〜127（C-1〜G9）にし、prefix.map も 128 行で書き出す | accepted |
 | [DEC-Q7WQHM](DEC-Q7WQHM.toml) | 方式選択 | 方式は最初に選ばせ、選択肢は「手作業が必要かどうか」を主軸に見せる | accepted |
+| [DEC-Q9VX1S](DEC-Q9VX1S.toml) | GitHub の経緯と、意味の記録の分け目 | 経緯は Issue と PR に残して meta へは結果だけを写す。 決まりの値は design/policy.toml に置き、check-meta が当てる | accepted |
 | [DEC-QBZSZ2](DEC-QBZSZ2.toml) | 音源の一覧が持つ情報 | 一覧にも到達度を出す。音源ごとに台帳を開いて、環と色と数を作る | accepted |
 | [DEC-QM0QGJ](DEC-QM0QGJ.toml) | 配布形態との両立 | 署名配布と両立しない動的リンク前提の部品は、実行時 dlopen 経由でのみ到達する | accepted |
 | [DEC-R8YA6P](DEC-R8YA6P.toml) |  | Linux は Flatpak の1形態で配布する | accepted |
@@ -177,4 +178,4 @@
 | [DEC-ZKQGJ0](DEC-ZKQGJ0.toml) | 画面の重心と視覚言語 | 中央に「育っていく声」を置く。声から決定的に形を生成し、ロゴも同じ規則から作る | accepted |
 | [DEC-ZQJND7](DEC-ZQJND7.toml) | 下位方式への移行 | 下位方式への書き出しを用意し、声質は検知せず素材の由来を提示する | superseded |
 
-167 件。
+168 件。

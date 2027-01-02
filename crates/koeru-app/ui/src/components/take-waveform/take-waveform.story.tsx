@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
 import { TakeWaveform } from ".";
@@ -62,6 +63,52 @@ export const 測ったら割れている: Story = {
   beforeEach: () => 波形を答える(() => 五つの山.map(([, high]) => [-high, high * 0.9])),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(labelOf(canvasElement)).toContain("音が割れている"));
+  },
+};
+
+const 読めなかった = { message: "一時的に読めない", extensions: { class: "transient_io" } };
+
+/** 切り出しが変わると波形を読み直す。 読み直させる的を1つ添える。 */
+const 読み直せる: NonNullable<Story["render"]> = (args) => {
+  const [shown, setShown] = useState(cuts);
+  return (
+    <>
+      <TakeWaveform {...args} cuts={shown} />
+      <button type="button" onClick={() => setShown([...cuts])}>
+        読み直す
+      </button>
+    </>
+  );
+};
+
+/** 読み直して描けたら、前の失敗の文を残さない。 */
+export const 読み直すと描ける: Story = {
+  render: 読み直せる,
+  beforeEach: () => on(TakeWaveDocument).fail(読めなかった),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("波形を読み込めませんでした");
+    波形を答える();
+    await userEvent.click(canvas.getByRole("button", { name: "読み直す" }));
+    await waitFor(() => expect(canvas.queryByRole("alert")).toBeNull());
+  },
+};
+
+/** 先に頼んだ読みが遅れて失敗しても、あとから描けた波形に失敗の文を付けない。 */
+export const 古い読みが遅れて失敗する: Story = {
+  render: 読み直せる,
+  args: { peak: undefined },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await waitFor(() => expect(labelOf(canvasElement)).toContain("%"));
+    const { promise, reject } = Promise.withResolvers<never>();
+    on(TakeWaveDocument).respond(() => promise);
+    await userEvent.click(canvas.getByRole("button", { name: "読み直す" }));
+    await waitFor(() => expect(on(TakeWaveDocument).sent()).toHaveLength(2));
+    波形を答える();
+    await userEvent.click(canvas.getByRole("button", { name: "読み直す" }));
+    await waitFor(() => expect(on(TakeWaveDocument).sent()).toHaveLength(3));
+    reject(new Error("遅れて届いた失敗"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await expect(canvas.queryByRole("alert")).toBeNull();
   },
 };
 

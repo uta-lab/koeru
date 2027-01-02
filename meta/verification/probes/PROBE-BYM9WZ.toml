@@ -1,0 +1,17 @@
+schema = 'probe'
+id = 'PROBE-BYM9WZ'
+title = '音源の複製が、書き込みの途中・出来かけ・変わった中身を「取れた」と言わず、元と先を上書きしない'
+targets = ['HYP-6P3K1Q']
+limitations = '''
+電源断そのものは起こさない。 落ちたあとの形（受領証の無い複製、残った `.part`）を作って見る。
+`._*` を作り足すディスクと、違う中身を返すディスクも、その形を試験の中で作って見る。
+この版のアプリで開けるかは見ない（`PROBE-RX71B4`）。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-runtime'
+target = 'library_backup'
+platforms = ['macos', 'linux', 'windows']
+# macOS では 14、Windows では 12。
+min_cases = 12
