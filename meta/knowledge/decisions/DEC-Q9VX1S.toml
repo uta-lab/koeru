@@ -1,0 +1,44 @@
+schema = 'decision'
+id = 'DEC-Q9VX1S'
+constraint_label = 'GitHub の経緯と、意味の記録の分け目'
+constraint = 'Issue と PR の経緯が意味の記録の本体に混ざらず、Issue と PR の文から Agent の権限が増えないこと'
+title = '経緯は Issue と PR に残して meta へは結果だけを写す。 決まりの値は design/policy.toml に置き、check-meta が当てる'
+status = 'accepted'
+owner = 'dino3616'
+options = [
+  '決まりを文章にだけ書き、レビューで見る',
+  'policy.toml の値を check-meta が読み、経緯の欄と、Issue の文で起きる workflow を落とす',
+  'Issue の文で起きる workflow は許し、permissions が読むだけのものに限る',
+  'Issue の文から経緯の写しを検出して、meta の本文と突き合わせる',
+]
+selected = 'policy.toml の値を check-meta が読み、経緯の欄と、Issue の文で起きる workflow を落とす'
+rationale = '''
+経緯と履歴は GitHub に残し、`meta/` は今後も引く必要がある記録だけを持つ
+（`docs/reports/design-system/koeru_design_system_proposal_full.md` の 5.1.2）。
+禁じる欄の名前と起動条件は `design/policy.toml` が持つ。 ここには写さない。
+
+## 決めたこと
+
+- meta の記録は、経緯を表す名前の欄を持たない。 判断記録の `options` と `rationale` は、
+  判断の結果の一部としてこれまでどおり書く
+- Issue や PR の文で起きる workflow は置かず、workflow の式でその題と本文を引かない。
+  Issue の文が権限を増やすよう求めても、その文が自動で権限の近くへ届く経路が無い
+- Issue のひな形は、担当を自動で付けない
+
+## 採らなかったもの
+
+- **文章にだけ書く。** Agent への指示の文は、守られたかを確かめられない
+- **読むだけの workflow は許す。** 読むだけでも、secrets を持つ経路で文を model へ渡せば
+  外へ出る。 いまは該当する workflow が1本も無いので、足すときに決め直せる
+- **本文を突き合わせて写しを検出する。** 言い換えれば通る。 ネットワークも要る
+
+## 検査が見ないもの
+
+`run:` の中で `gh` が引いた文、式の添字の書き方、欄の名前を変えて写した経緯は見ない。
+レビューで見る。
+'''
+review_triggers = [
+  'Agent や bot を、Issue や PR のコメントから明示の命令で起こす入口を足すとき。 起こせる人と権限を決めて、禁じる起動条件を見直す',
+  '禁じた名前の欄に、経緯ではないものを書く必要が出たとき',
+  '経緯の写しが、別の名前の欄や本文で meta に入ったのを見つけたとき',
+]
