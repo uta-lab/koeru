@@ -1,6 +1,6 @@
 schema = 'probe'
 id = 'PROBE-GMG16P'
-title = 'デザインシステムの受入の表の索引と、途中で抜ける試験・観測方法の無い支持を落とすこと'
+title = 'デザインシステムの受入の表の索引と、途中で抜ける試験・観測方法の無い支持を落とすこと、反証が支持と並ぶこと'
 targets = ['HYP-K242E6']
 limitations = '''
 当たるのは、途中で抜ける試験を `check-portfolio` が落とす分だけ。
@@ -12,4 +12,4 @@ runner = 'cargo'
 package = 'xtask'
 target = 'acceptance'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 4
+min_cases = 5

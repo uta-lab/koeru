@@ -55,10 +55,16 @@ const ROWS: &[(&str, &[(&str, &str)])] = &[
     ),
     (
         "HYP に contradicting EVID がある",
-        &[(
-            "src/context/tests.rs",
-            "反証する調査は新しい反証として出て_支持と同じ面に並ぶ",
-        )],
+        &[
+            (
+                "src/context/tests.rs",
+                "反証する調査は新しい反証として出て_支持と同じ面に並ぶ",
+            ),
+            (
+                "tests/acceptance.rs",
+                "反証は_context_の人が読む面でも支持のすぐ下に並ぶ",
+            ),
+        ],
     ),
     (
         "native Probe が fixture 無しで return",
@@ -227,10 +233,10 @@ impl Fixture {
     }
 
     /// 終了コードと、標準出力。
-    fn run(&self, command: &str) -> (i32, String) {
+    fn run(&self, args: &[&str]) -> (i32, String) {
         let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
             .current_dir(&self.root)
-            .arg(command)
+            .args(args)
             .env("CARGO_TARGET_DIR", self.root.join("target"))
             .output()
             .expect("xtask を起動できる");
@@ -268,27 +274,28 @@ fn crate_with(name: &str, voice: &str) -> Fixture {
 
 #[test]
 fn 前提を欠いて途中で抜ける試験は_check_portfolio_が落とす() {
-    let (code, out) = crate_with("returns", VOICE_RETURNS).run("check-portfolio");
+    let (code, out) = crate_with("returns", VOICE_RETURNS).run(&["check-portfolio"]);
     assert_eq!(code, 1, "{out}");
     assert!(
         out.contains("fx/src/lib.rs:4: 試験 `声を合わせる` の中に `return` がある"),
         "{out}"
     );
-    let (code, out) = crate_with("fails", VOICE_FAILS).run("check-portfolio");
+    let (code, out) = crate_with("fails", VOICE_FAILS).run(&["check-portfolio"]);
     assert_eq!(code, 0, "{out}");
 }
 
 /// 走査が空振りしたときに、抜ける試験が無いことと取り違えない。
 #[test]
 fn 試験の関数が1件も見つからなければ_check_portfolio_が落とす() {
-    let (code, out) = crate_with("no-test", "").run("check-portfolio");
+    let (code, out) = crate_with("no-test", "").run(&["check-portfolio"]);
     assert_eq!(code, 1, "{out}");
     assert!(out.contains("試験の関数が1件も見つからない"), "{out}");
 }
 
 // ## browser mock だけで native REQ を verified、human-only HYP に synthetic novice
 
-fn supported_by(name: &str, kind: &str, method: &str) -> (i32, String) {
+/// 調査1件に支持される仮説を1件持つ、それ以外に誤りの無いリポジトリ。
+fn supported_by(name: &str, kind: &str, method: &str) -> Fixture {
     let fx = Fixture::new(name);
     fx.write(
         "meta/specs/fixture.fsl",
@@ -318,8 +325,8 @@ fn supported_by(name: &str, kind: &str, method: &str) -> (i32, String) {
             "schema = 'evidence'\nid = 'EVID-E00001'\ntitle = '調査'\nkind = 'observation'\nsource = '出典'\nprovenance = '出どころ'\nconfidence = 'Fact'\nassesses = ['HYP-S00001']\n{method}\n"
         ),
     );
-    fx.run("index-fsl-ids");
-    fx.run("check-meta")
+    fx.run(&["index-fsl-ids"]);
+    fx
 }
 
 #[test]
@@ -344,7 +351,7 @@ fn 資格の無い方法も_方法を書かない調査も_仮説を支持でき
             "観測方法（`method`）が無く",
         ),
     ] {
-        let (code, out) = supported_by(name, kind, method);
+        let (code, out) = supported_by(name, kind, method).run(&["check-meta"]);
         assert_eq!(code, 1, "{name}: {out}");
         assert!(out.contains(why), "{name}: {out}");
         assert!(out.ends_with("check-meta: 1 件\n"), "{name}: {out}");
@@ -353,6 +360,39 @@ fn 資格の無い方法も_方法を書かない調査も_仮説を支持でき
         "first-contact",
         "semantic-comprehension",
         "method = 'first-contact-comprehension'",
-    );
+    )
+    .run(&["check-meta"]);
     assert_eq!(code, 0, "{out}");
+}
+
+// ## HYP に contradicting EVID がある
+
+#[test]
+fn 反証は_context_の人が読む面でも支持のすぐ下に並ぶ() {
+    let fx = supported_by(
+        "contradicted",
+        "semantic-comprehension",
+        "method = 'first-contact-comprehension'",
+    );
+    let rel = "meta/knowledge/hypotheses/HYP-S00001.toml";
+    let hypothesis = fs::read_to_string(fx.root.join(rel)).expect("仮説を読める");
+    fx.write(
+        rel,
+        &hypothesis.replace(
+            "contradicting_evidence = []",
+            "contradicting_evidence = ['EVID-E00002']",
+        ),
+    )
+    .write(
+        "meta/knowledge/evidence/EVID-E00002.toml",
+        "schema = 'evidence'\nid = 'EVID-E00002'\ntitle = '逆の結果'\nkind = 'observation'\nsource = '出典'\nprovenance = '出どころ'\nconfidence = 'Fact'\nassesses = ['HYP-S00001']\nmethod = 'first-contact-comprehension'\n",
+    );
+    let (code, out) = fx.run(&["check-meta"]);
+    assert_eq!(code, 0, "{out}");
+    let (code, out) = fx.run(&["context", "--root", "HYP-S00001"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.contains("  - 支持: `EVID-E00001`\n  - 反証: `EVID-E00002`\n"),
+        "{out}"
+    );
 }
