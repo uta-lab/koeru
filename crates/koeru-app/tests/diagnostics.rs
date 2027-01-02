@@ -11,7 +11,7 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use koeru_app_lib::diagnostics::{Bundles, Limits, LocalLog, LogFiles};
+use koeru_app_lib::diagnostics::{Bundles, Limits, LocalLog, LogFiles, fields};
 use koeru_runtime::OperationId;
 use serde_json::{Value, json};
 use tauri::WebviewWindow;
@@ -239,6 +239,29 @@ fn 入るのは外へ出してよい欄と_版と契約とosの名前だけ() {
     place.log(1, format!("{old}\n"));
     let text = maker.draft().expect("作れる").text;
     assert!(text.contains("古い") && !text.contains(DEVICE), "{text}");
+
+    // 端末の中だけの名前は、event でも span でも、どれも落とす。
+    for name in ["device", "device_id", "row", "row_id"] {
+        assert!(fields::LOCAL_ONLY.contains(&name), "{name}");
+    }
+    let mut local: serde_json::Map<String, Value> = fields::LOCAL_ONLY
+        .iter()
+        .map(|name| ((*name).to_owned(), DEVICE.into()))
+        .collect();
+    local.insert("count".to_owned(), 2.into());
+    let marked = json!({
+        "at": "", "level": "INFO", "target": "koeru_test", "message": "手がかり",
+        "fields": local, "spans": [{ "name": "work", "fields": local }],
+    });
+    place.log(2, format!("{marked}\n"));
+    let (_, lines) = parsed(&maker.draft().expect("作れる").text);
+    let kept = lines.iter().find(|l| l["message"] == "手がかり");
+    let kept = kept.expect("行は残る");
+    assert_eq!(kept["fields"], json!({ "count": 2 }));
+    assert_eq!(
+        kept["spans"],
+        json!([{ "name": "work", "fields": { "count": 2 } }])
+    );
 }
 
 #[test]
