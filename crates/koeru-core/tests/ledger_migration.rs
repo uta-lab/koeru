@@ -1077,6 +1077,87 @@ fn 旧い台帳のテイクは名前を持たずに残り_移行のあとで名�
     assert!(has_column(&mut conn, "takes", "label"));
 }
 
+/// 無効の理由の列を足す前の台帳を移行しても、テイクの数・採用・有効かは変わらず、理由は
+/// 「記録なし」になる（`DEC-FEC43H`）。 戻して当て直せる。
+#[test]
+fn 旧い台帳の無効なテイクは_理由の記録なしで残る() {
+    use koeru_core::db::{FinalizedTake, SessionSnapshot};
+    use koeru_core::inventory::UnitSet;
+    use koeru_core::reclist::generate_single;
+
+    let dir = new_project("take-invalid-reason");
+    let (mixed, only_invalid) = {
+        let mut l = Ledger::open(dir.db_path()).expect("開けること");
+        let list = generate_single(UnitSet::Core, 3).expect("生成できること");
+        l.install_reclist(&list, 60).expect("書けること");
+        let session_id = l
+            .start_session(&SessionSnapshot {
+                started_at: "2026-11-01T00:00:00Z".into(),
+                device_id: "test".into(),
+                sample_rate_hz: 48_000,
+                channels: 1,
+                effects_state: "clean".into(),
+                route: "test".into(),
+                source_channel: 0,
+                master_rate_hz: 44_100,
+                resampler: "test".into(),
+                upstream_conversion: "unknown".into(),
+            })
+            .expect("始められること");
+        let mut n = 0;
+        let mut take = |row_id: &str| {
+            n += 1;
+            FinalizedTake {
+                row_id: row_id.to_owned(),
+                session_id,
+                rel_path: format!("masters/m{n}.wav"),
+                frames: 44_100,
+                recorded_at: format!("2026-11-01T00:00:0{n}Z"),
+            }
+        };
+        let (mixed, only_invalid) = (list[0].id.clone(), list[1].id.clone());
+        l.commit_take(&take(&mixed)).expect("載せられること");
+        l.commit_invalid_take(&take(&mixed))
+            .expect("載せられること");
+        l.commit_take(&take(&mixed)).expect("載せられること");
+        l.commit_invalid_take(&take(&only_invalid))
+            .expect("載せられること");
+        (mixed, only_invalid)
+    };
+    // 移行は理由を作らないので、理由だけを外した形と比べる。
+    let mut expected = Ledger::open(dir.db_path())
+        .and_then(|mut l| l.rows_with_takes())
+        .expect("読めること");
+    for take in expected.iter_mut().flat_map(|r| &mut r.takes) {
+        take.invalid_reason = None;
+    }
+    let count = |invalid| {
+        let takes = expected.iter().flat_map(|r| &r.takes);
+        takes.filter(|t| t.invalid == invalid).count()
+    };
+    assert_eq!((count(false), count(true)), (2, 2));
+    let row = |id: &str| expected.iter().find(|r| r.row_id == id).expect("ある行");
+    assert!(row(&mixed).adopted.is_some());
+    assert_eq!(row(&only_invalid).adopted, None);
+
+    let old = || {
+        let mut conn = raw_connection(&dir.db_path());
+        revert_named(&mut conn, "take_invalid_reason");
+        assert!(!has_column(&mut conn, "takes", "invalid_reason"));
+    };
+    for _ in 0..2 {
+        old();
+        assert_eq!(
+            dir.migrate_ledger().expect("移行できること"),
+            MigrationOutcome::Migrated
+        );
+        let migrated = Ledger::open(dir.db_path())
+            .and_then(|mut l| l.rows_with_takes())
+            .expect("読めること");
+        assert_eq!(migrated, expected);
+    }
+}
+
 /// 配布物（`DEC-XA52CJ`）を持つ前の版の台帳を作る。 後ろに別の移行が足されても、この移行だけを戻す。
 fn pending_before_distributions(db_path: &Path) -> SqliteConnection {
     let mut conn = raw_connection(db_path);

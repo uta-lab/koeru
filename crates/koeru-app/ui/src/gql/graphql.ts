@@ -169,7 +169,7 @@ export type SongSelectionInput = {
 export type TakeValidity =
   /**
    * フレーズの途中で録るのをやめたので、無効にした（`REQ-9CQ937`）。 同じ行がもう一度出てくる。
-   * 取りこぼしも重なったかは `capture.discontinuities` から分かる。
+   * 取りこぼしと重なったときも、こちらを返す。
    */
   | 'INTERRUPTED'
   /** 取りこぼしで自動的に無効にした（`REQ-H70YXC`）。 同じ行がもう一度出てくる。 */

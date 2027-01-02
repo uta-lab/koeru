@@ -199,7 +199,7 @@ enum TakeValidity {
   INVALIDATED_BY_DROPOUT
   """
   フレーズの途中で録るのをやめたので、無効にした（`REQ-9CQ937`）。 同じ行がもう一度出てくる。
-  取りこぼしも重なったかは `capture.discontinuities` から分かる。
+  取りこぼしと重なったときも、こちらを返す。
   """
   INTERRUPTED
 }

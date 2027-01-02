@@ -12,7 +12,7 @@ use koeru_app_lib::commands::AppState;
 use koeru_app_lib::pump::PREROLL_MS;
 use koeru_app_lib::studio::{AddSubbank, Finish, TakeResult};
 use koeru_audio::DeviceId;
-use koeru_core::db::{CaptureId, Ledger};
+use koeru_core::db::{CaptureId, InvalidReason, Ledger};
 use koeru_core::order::Mode;
 use koeru_model::id::SubbankId;
 use koeru_runtime::OperationId;
@@ -225,6 +225,83 @@ fn 取りこぼしたテイクは_無効と返る() {
     assert_eq!(
         done["outcome"]["take"]["validity"], "INVALIDATED_BY_DROPOUT",
         "{done}"
+    );
+}
+
+/// 途中でやめた1回（`REQ-9CQ937`）は、音と受領証を残すだけ。 行は未収録のままで、前の採用も
+/// 録る順も動かず、次を録れる。
+#[test]
+fn 途中でやめた録音は残るが_採用も進み具合も動かさず_次を録れる() {
+    let d = desk("interrupted");
+    let root = {
+        let state = d.app.state::<AppState>();
+        let runtime = state.project_runtime().expect("開いていること");
+        runtime.dir().root().to_path_buf()
+    };
+    let takes = || d.ledger(|l| l.takes_of(&d.row).expect("読めること"));
+    // 読みのうち、録れたことになると動くもの。
+    let seen = || {
+        let r = d.recording("9999");
+        let rows = r["rows"]["items"].as_array().expect("並び");
+        let row = rows.iter().find(|r| r["id"] == d.row).expect("ある行");
+        json!([
+            row["state"],
+            row["adoptedTake"],
+            r["order"],
+            r["remaining"],
+            r["subbanks"],
+        ])
+    };
+    let interrupt = |dropout: bool| {
+        let (before, held) = (seen(), takes().len());
+        let capture = d.start();
+        if dropout {
+            d.mic.source.drop_out();
+        }
+        let request = json!({
+            "capture": capture, "interrupted": true,
+            "operationId": OperationId::generate().as_str(),
+        });
+        let done = d.send("finish", request.clone());
+        let take = &done["outcome"]["take"];
+        assert_eq!(take["validity"], "INTERRUPTED", "{done}");
+        let again = d.send("finish", request);
+        assert_eq!(again["receipt"]["replayed"], true);
+        assert_eq!(again["outcome"], done["outcome"]);
+
+        let takes = takes();
+        assert_eq!(takes.len(), held + 1, "送り直しで増えない");
+        let last = takes.last().expect("載ること");
+        assert!(root.join(&last.rel_path).is_file(), "音が残ること");
+        assert!(last.frames > 0);
+        assert_eq!(seen(), before);
+        // 契約は途中でやめたほうだけを答える。 取りこぼしたことは、理由と位置の両方に残る。
+        let gaps = d.ledger(|l| l.take_gaps_of(last.id).expect("読めること"));
+        let reason = if dropout {
+            InvalidReason::InterruptedWithDropout
+        } else {
+            InvalidReason::Interrupted
+        };
+        assert_eq!(
+            (last.invalid_reason, gaps.len()),
+            (Some(reason), usize::from(dropout))
+        );
+    };
+
+    assert_eq!(seen()[0], "UNRECORDED");
+    interrupt(false);
+    interrupt(true);
+
+    let adopted = d.take();
+    assert_eq!(
+        (&seen()[0], &seen()[1]),
+        (&json!("RECORDED"), &json!(adopted))
+    );
+    interrupt(false);
+    assert_eq!(seen()[1], json!(adopted));
+    assert!(
+        d.ledger(|l| l.open_intents().expect("読めること"))
+            .is_empty()
     );
 }
 
