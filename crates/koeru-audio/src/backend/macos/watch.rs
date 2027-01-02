@@ -200,12 +200,15 @@ mod tests {
     use super::*;
 
     /// 登録と解除が落ちないこと。 通知そのものは抜き差しが要るので手動確認。
+    /// CI ではランナーによって、入力デバイスがあったり無かったりする。 無いときに黙って通さない
+    /// ために手で走らせるので、実在するデバイスのリスナの登録と解除は、CI では確かめない。
     #[test]
+    #[ignore = "入力デバイスが要る。--ignored を付けて走らせる"]
     fn 見張りを始めて終われる() {
         let devices = super::super::enumerate_input_devices().expect("列挙");
-        let Some(dev) = devices.first() else {
-            return; // 入力デバイスが無い環境
-        };
+        let dev = devices
+            .first()
+            .expect("入力デバイスが無い。マイクをつないで走らせる");
         let w = watch(&dev.id);
         assert_eq!(w.overloads(), 0, "始めた直後は過負荷なし");
         // 落として解除まで通す

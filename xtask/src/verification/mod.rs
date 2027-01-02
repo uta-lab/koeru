@@ -10,8 +10,8 @@
 //! 資格を持つか、と、語が表にあるかだけ。 **観察の内容の真偽は認定しない。** 仮説の `assessment`
 //! も、要件の受入も、人の判断も、ここからは決めない。
 //!
-//! 資格を判定する対象は、観測の欄（`method`）を書いた調査だけ。 欄が無い今の調査（`EVID-*`）は
-//! 判定しない。 落とすと、移行前の記録が全部落ちる。
+//! 仮説を支持すると言う調査には、観測の欄（`method`）を求める。 無ければ資格を決められず、
+//! 欄を消すだけで、支持できない方法を通せてしまう。 仮説を支持しない調査には求めない。
 
 mod canonize;
 mod capability;
@@ -53,6 +53,12 @@ pub(crate) enum Finding {
     UnknownMethod {
         owner: String,
         method: String,
+        place: Option<Location>,
+    },
+    /// 調査に観測方法が無いので、支持する資格を決められない。
+    MissingMethod {
+        hypothesis: String,
+        evidence: String,
         place: Option<Location>,
     },
     /// 仮説に種類が無いので、観測の資格を決められない。 観測方法を書いた調査が支持すると言っている。
@@ -105,6 +111,7 @@ impl Finding {
             }
             Self::UnknownHypothesisKind { .. } => "verification.unknown-hypothesis-kind",
             Self::UnknownMethod { .. } => "verification.unknown-method",
+            Self::MissingMethod { .. } => "verification.missing-method",
             Self::MissingHypothesisKind { .. } => "verification.missing-hypothesis-kind",
             Self::UnknownEvidence { .. } => "verification.unknown-evidence",
             Self::UnknownHypothesis { .. } => "verification.unknown-hypothesis",
@@ -132,6 +139,7 @@ impl Finding {
             )
             | Self::UnknownHypothesisKind { place, .. }
             | Self::UnknownMethod { place, .. }
+            | Self::MissingMethod { place, .. }
             | Self::MissingHypothesisKind { place, .. }
             | Self::UnknownEvidence { place, .. }
             | Self::UnknownHypothesis { place, .. }
@@ -167,6 +175,14 @@ impl Finding {
             Self::UnknownMethod { owner, method, .. } => {
                 format!("{owner}: method `{method}` は資格の表に無い")
             }
+            Self::MissingMethod {
+                hypothesis,
+                evidence,
+                ..
+            } => format!(
+                "{evidence} は {hypothesis} を支持すると言っているが、観測方法（`method`）が無く、\
+                 支持する資格を決められない"
+            ),
             Self::MissingHypothesisKind {
                 hypothesis,
                 evidence,
@@ -282,8 +298,14 @@ pub(crate) fn findings(snapshot: &KnowledgeSnapshot) -> Vec<Finding> {
             if !seen.insert((h.id.as_str(), e.id.as_str())) {
                 continue;
             }
-            // 欄が無い調査は判定しない。
-            let Some(method) = &e.method else { continue };
+            let Some(method) = &e.method else {
+                out.push(Finding::MissingMethod {
+                    hypothesis: h.id.clone(),
+                    evidence: e.id.clone(),
+                    place,
+                });
+                continue;
+            };
             let Some(kind) = &h.kind else {
                 out.push(Finding::MissingHypothesisKind {
                     hypothesis: h.id.clone(),

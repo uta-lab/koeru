@@ -1,0 +1,17 @@
+schema = 'probe'
+id = 'PROBE-W66HZJ'
+title = '置き場所を OS に見せる操作が、画面と同じ IPC で届き、見せられないときの断りが変わらない'
+targets = ['REQ-KW0AR4']
+limitations = '''
+`REQ-KW0AR4` のうち、(1) の導線の断り方と、画面へ渡る文にパスが無いことだけ。 開けた場合は
+本物の窓が出るので走らせない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'host_shell'
+platforms = ['macos']
+backends = ['native']
+min_cases = 1

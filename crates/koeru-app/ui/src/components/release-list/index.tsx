@@ -2,7 +2,8 @@ import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
 import { Button } from "~/components/button";
 import { releasesQuery, useOpenedLease } from "~/lib/distribution";
-import { api, errorMessage } from "~/lib/ipc";
+import { host } from "~/lib/host";
+import { errorMessage } from "~/lib/ipc";
 
 /**
  * これまでに作った配り物（`REQ-DVG4ZR`）。
@@ -19,7 +20,7 @@ import { api, errorMessage } from "~/lib/ipc";
 export const ReleaseList = () => {
   const lease = useOpenedLease();
   const { data: releases } = useSuspenseQuery(releasesQuery(lease));
-  const reveal = useMutation({ mutationFn: (release: string) => api.revealRelease(release) });
+  const reveal = useMutation({ mutationFn: (release: string) => host.revealRelease(release) });
 
   if (releases.length === 0) {
     return <p className="text-sm text-slate-11">まだ作っていません。</p>;
