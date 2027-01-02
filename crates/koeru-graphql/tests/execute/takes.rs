@@ -395,6 +395,31 @@ fn 結果を残さずに終わった解析は_あると言わない() {
     assert_eq!(r.analysis(), absent(Some(job)));
 }
 
+/// 読みは要求の初めに版を固定し、仕事の記録はそのあとに見る。 あいだに終わった解析を
+/// 「結果が無い」と答えると、終わった状態に見えて読み直されない。
+#[test]
+fn 読みの途中に公開された結果は_無いと言わず待ちと言う() {
+    let r = recorded("published-later");
+    let done = r.submit(|| Ok(())).wait().expect("終わること");
+    let job = done.job();
+    let (runtime, jobs, take, kana) = (Arc::clone(&r.runtime), r.jobs(), r.take, r.kana[0].clone());
+    *r.f.slot.2.lock().expect("毒されていないこと") = Some(Box::new(move || {
+        let published = jobs.publish(done, &BasedOn::new(), |_| {
+            runtime
+                .writer(runtime.lease())
+                .expect("書けること")
+                .put_oto(take, &kana, &oto(100.0), 0.75, None, false)
+                .map(|()| ((), Receipt::new(1)))
+        });
+        assert!(published.is_ok());
+    }));
+    assert_eq!(
+        r.analysis(),
+        json!({ "__typename": "AnalysisPending", "job": job.to_string() })
+    );
+    assert_eq!(r.analysis(), ready(0.75, true));
+}
+
 #[test]
 fn 取り消した解析は_取り消したと言う() {
     let r = recorded("cancelled");

@@ -2,8 +2,9 @@
 
 use async_graphql::{Result, SimpleObject, Union};
 use koeru_failure::{Class, Outcome};
-use koeru_runtime::ProjectReadSession;
 use koeru_runtime::jobs::{JobError, JobFailure, JobSnapshot, JobStatus};
+use koeru_runtime::recording::TakeEstimate;
+use koeru_runtime::{ProjectReadSession, RuntimeError};
 
 use super::{READ, unreadable};
 use crate::Services;
@@ -60,6 +61,16 @@ pub(super) fn state(
         }));
     }
     let estimate = session.take_estimate(take_id).map_err(|e| unreadable(&e))?;
+    // この読みが版を固定したあとに公開された結果は、ここから見えない。 無いと答えると、
+    // 終わった状態に見えて読み直されない。
+    if let Some(job) = &job
+        && matches!(job.status, JobStatus::Succeeded { .. })
+        && published_later(services, session, take_id, estimate.as_ref())?
+    {
+        return Ok(AnalysisState::Pending(AnalysisPending {
+            job: JobId(job.id.to_string()),
+        }));
+    }
     if let Some(job) = &job
         && let Some(failure) = failure_of(job)
         // 何も置かずに終わった推定し直しは、前の結果を変えていない。 置きはじめてから
@@ -100,6 +111,24 @@ pub(super) fn state(
     Ok(AnalysisState::Absent(AnalysisAbsent {
         job: job.map(|job| JobId(job.id.to_string())),
     }))
+}
+
+/// 今の台帳の推定の結果が、この読みのものと違うか。 貸与が終わっていれば、比べる相手が無い。
+fn published_later(
+    services: &Services,
+    session: &ProjectReadSession,
+    take_id: i32,
+    seen: Option<&TakeEstimate>,
+) -> Result<bool> {
+    let now = services
+        .opened(session.lease())
+        .and_then(|runtime| runtime.read(session.lease()))
+        .and_then(|now| now.take_estimate(take_id));
+    match now {
+        Ok(now) => Ok(now.as_ref() != seen),
+        Err(RuntimeError::LeaseExpired) => Ok(false),
+        Err(e) => Err(unreadable(&e).into()),
+    }
 }
 
 /// 結果を公開せずに終わった理由。 取り消しは、待っている側へ返るのと同じ失敗で言う。
