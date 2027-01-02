@@ -46,6 +46,14 @@ fn どの_crate_もhttpクライアントを直接引かない() {
             );
         }
     }
+    for used in [
+        "hyper-util = \"0.1\"",
+        "[target.'cfg(unix)'.dependencies.hyper]",
+        "http = { package = \"hyper\", version = \"1\" }",
+    ] {
+        assert!(has_word(used, "hyper"), "{used}");
+    }
+    assert!(!has_word("# surface を描く", "surf"));
     println!("どの crate も HTTP クライアントを直接引いていない");
 }
 
@@ -81,6 +89,7 @@ fn 自分のコードが外へ出ない() {
         "use std::{io, net as n};",
         "use std::os::unix::net::UnixStream;",
         "use tokio::net::TcpStream;",
+        "#[cfg(unix)] use std::net::TcpStream;",
     ] {
         assert!(has_word(used, "net"), "{used}");
     }
@@ -94,14 +103,18 @@ fn 自分のコードが外へ出ない() {
     println!("自分のコードに外へ出る経路は無い");
 }
 
-/// 行頭からのコメントを除いた所に、`word` が1つの語として現れるか。
+/// コメントだけの行を除いた所に、`word` が1つの語として現れるか。
 ///
 /// `std::net` のように経路ごと探すと、`use` をまとめて書いた形や別名を見落とす。
-/// 部分一致にすると、`surf` が `surface` に当たる。
+/// 部分一致にすると、`surf` が `surface` に当たる。 `-` では語を切る。 `hyper-util` の
+/// ような派生の crate も止める。
 fn has_word(text: &str, word: &str) -> bool {
     text.lines()
-        .filter(|line| !line.trim_start().starts_with(['#', '/']))
-        .flat_map(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-'))
+        .map(str::trim_start)
+        .filter(|line| !line.starts_with("//"))
+        // TOML のコメント。 Rust の属性は、同じ行に続きが書ける。
+        .filter(|line| !line.starts_with('#') || line.starts_with("#[") || line.starts_with("#!["))
+        .flat_map(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_'))
         .any(|w| w == word)
 }
 
