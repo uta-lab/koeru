@@ -54,7 +54,7 @@ pub(crate) enum Fate {
 }
 
 /// 計算の終わり方。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) enum End {
     Done,
     Cancelled,
@@ -63,7 +63,7 @@ pub(crate) enum End {
 }
 
 /// 計算が戻ったとき、表が決めた結果の扱い。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Verdict {
     /// 計算が終わった結果を、待っている側へ渡す。
     Deliver,
@@ -785,7 +785,7 @@ impl State {
                     ctx.job,
                     Phase::Failed {
                         finished_at: now_rfc3339(),
-                        failure: f,
+                        failure: f.clone(),
                     },
                     None,
                     "none",
@@ -831,7 +831,7 @@ impl State {
         }
         let (outcome, failure) = match &phase {
             Phase::Succeeded { .. } => ("succeeded", None),
-            Phase::Failed { failure, .. } => ("failed", Some(*failure)),
+            Phase::Failed { failure, .. } => ("failed", Some(failure.clone())),
             _ => ("cancelled", None),
         };
         // 置き換えは終わりではない。 続けて新しい試行の状態が流れる。
@@ -1090,7 +1090,7 @@ impl State {
                     finished_at: now_rfc3339(),
                     failure: e.as_failure(),
                 },
-                Some(e),
+                Some(e.clone()),
                 "none",
                 out,
             );
@@ -1288,7 +1288,7 @@ impl State {
                 failure,
             } => JobStatus::Failed {
                 finished_at: finished_at.clone(),
-                failure: *failure,
+                failure: failure.clone(),
             },
             Phase::Cancelled {
                 finished_at,
@@ -1345,7 +1345,9 @@ impl State {
                     && e.kind == JobKind::Analysis
                     && e.target == Some(JobTarget::Take(take))
             })
-            .max_by_key(|(_, e)| e.seq)
+            // 順（`seq`）は、まとめて置き換えた仕事が置き換えた相手から引き継ぐので、
+            // 取り消された古いほうと見分けられない。
+            .max_by_key(|(_, e)| (e.submitted, e.seq))
             .map(|(id, e)| Self::snapshot_of(*id, e))
     }
 

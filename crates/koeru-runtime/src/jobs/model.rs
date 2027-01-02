@@ -157,15 +157,16 @@ impl fmt::Debug for BasedOn {
     }
 }
 
-/// 仕事が失敗した理由。 code と分類と確定の状態だけ（`DEC-F4THVT`）。
+/// 仕事が失敗した理由（`DEC-F4THVT`）。
 ///
-/// 表示文も source も持たない。 状態に載せて画面へ渡す語彙で、
-/// 画面は code と分類で分岐する。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// 状態に載せて画面へ渡す語彙で、画面は code と分類で分岐する。 source は持たない。
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobFailure {
     pub code: &'static str,
     pub class: Class,
     pub outcome: Outcome,
+    /// 落ちた工程が名乗った文。 画面に見せるだけで、記録には載せない。
+    pub message: String,
 }
 
 impl JobFailure {
@@ -176,12 +177,13 @@ impl JobFailure {
             code: e.code(),
             class: e.class(),
             outcome,
+            message: e.to_string(),
         }
     }
 
     /// 呼び出し側の次の手。
     #[must_use]
-    pub const fn action(self) -> Action {
+    pub const fn action(&self) -> Action {
         self.class.action()
     }
 }

@@ -219,6 +219,7 @@ union AnalysisState =
   | AnalysisPending
   | AnalysisFailed
   | AnalysisUnavailable
+  | AnalysisAbsent
 
 type AnalysisReady {
   "境界の確信度。"
@@ -231,7 +232,7 @@ type AnalysisPending {
   job: JobId!
 }
 
-"解析が落ちた。 テイクは確定したまま残る。"
+"解析が落ちたか、取り消された。 テイクは確定したまま残る。"
 type AnalysisFailed implements Problem {
   code: String!
   class: FailureClass!
@@ -248,6 +249,15 @@ type AnalysisUnavailable implements Problem {
   commit: CommitState!
   actions: [CallerAction!]!
   message: String!
+}
+
+"""
+推定の結果が残っていない。 解析が揃えられずに終わった、まだ積んでいない、落ちた記録が
+開き直しや保持の期間で消えた、のどれか。 テイクは確定したまま残る。
+"""
+type AnalysisAbsent {
+  "結果を残さずに終わった解析。 仕事の記録が無ければ null。"
+  job: JobId
 }
 
 type Capture {

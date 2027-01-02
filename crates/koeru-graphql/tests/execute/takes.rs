@@ -1,15 +1,17 @@
 //! テイクの原音設定と派生物の状態、背後の仕事の読み（`recording.graphql`、`jobs.graphql`）。
 
 use std::sync::{Arc, mpsc};
+use std::time::Duration;
 
 use koeru_core::db::{FinalizedTake, FingerprintRow, Ledger, SessionSnapshot, koeru_oto::Oto};
 use koeru_core::inventory::UnitSet;
 use koeru_core::reclist::generate_single;
-use koeru_failure::{Class, Outcome};
+use koeru_failure::{Class, Failure, Outcome};
 use koeru_graphql::OpenProjects as _;
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::jobs::{
-    ComputeError, JobFailure, JobId, JobKind, JobRuntime, JobSpec, JobTarget, Priority,
+    BasedOn, ComputeError, JobId, JobKind, JobRuntime, JobSpec, JobTarget, JobTicket, Priority,
+    Receipt,
 };
 use serde_json::{Map, Value, json};
 
@@ -35,11 +37,23 @@ const TAKE: &str = "query Take($lease: ProjectLease!, $take: TakeId!, $window: W
               overlap { position pinned }
             }
           }
+        }
+      }
+    }
+  }
+}";
+
+const ANALYSIS: &str = "query Analysis($lease: ProjectLease!, $take: TakeId!) {
+  project(lease: $lease) {
+    ... on Project {
+      recording {
+        take(id: $take) {
           analysis {
             __typename
             ... on AnalysisReady { confidence staleModel }
             ... on AnalysisPending { job }
-            ... on AnalysisFailed { code class commit job }
+            ... on AnalysisAbsent { job }
+            ... on AnalysisFailed { code class commit actions message job }
           }
         }
       }
@@ -62,10 +76,14 @@ const JOBS: &str = "query Jobs($lease: ProjectLease!, $job: JobId!, $other: JobI
 }";
 
 pub(super) fn operations() -> Map<String, Value> {
-    [("take_entries", TAKE), ("project_jobs", JOBS)]
-        .into_iter()
-        .map(|(name, document)| (name.to_owned(), json!(document)))
-        .collect()
+    [
+        ("take_entries", TAKE),
+        ("take_analysis", ANALYSIS),
+        ("project_jobs", JOBS),
+    ]
+    .into_iter()
+    .map(|(name, document)| (name.to_owned(), json!(document)))
+    .collect()
 }
 
 struct Recorded {
@@ -167,7 +185,49 @@ impl Recorded {
     }
 
     fn analysis(&self) -> Value {
-        self.read()["take"]["analysis"].clone()
+        let lease = self.runtime.lease().to_string();
+        let response = self.f.run(
+            "take_analysis",
+            json!({ "lease": lease, "take": self.take.to_string() }),
+        );
+        assert_eq!(response.get("errors"), None, "{response}");
+        response["data"]["project"]["recording"]["take"]["analysis"].clone()
+    }
+
+    /// 行の2つ目と先頭に、確信度の違う原音設定を置く。
+    fn estimated(&self) {
+        self.ledger(|l| {
+            l.put_oto(self.take, &self.kana[1], &oto(300.0), 0.25, None, false)
+                .expect("書けること");
+            l.put_oto(self.take, &self.kana[0], &oto(100.0), 0.75, None, false)
+                .expect("書けること");
+        });
+    }
+
+    /// このテイクの解析を積む。
+    fn submit(
+        &self,
+        compute: impl FnOnce() -> Result<(), ComputeError> + Send + 'static,
+    ) -> JobTicket<()> {
+        let spec = JobSpec::new(
+            *self.runtime.lease(),
+            JobKind::Analysis,
+            Priority::PostRecording,
+            move |_| compute(),
+        )
+        .target(JobTarget::Take(self.take));
+        self.jobs().submit(spec).expect("受け付けること")
+    }
+
+    /// 計算を終えた解析を、`admit` の結果で公開する。
+    fn publish(&self, admit: Result<(), Placing>) -> JobId {
+        let done = self.submit(|| Ok(())).wait().expect("終わること");
+        let job = done.job();
+        let published = self.jobs().publish(done, &BasedOn::new(), |_| {
+            admit.map(|()| ((), Receipt::new(1)))
+        });
+        assert_eq!(published.is_ok(), admit.is_ok());
+        job
     }
 
     fn fingerprint(&self, aligner: &str) {
@@ -203,6 +263,33 @@ impl Recorded {
         let ticket = self.jobs().submit(spec).expect("受け付けること");
         (ticket.job(), release, started)
     }
+}
+
+/// 置く途中で落ちた工程。 中身は、派生物が残ったか。
+#[derive(Debug, Clone, Copy, thiserror::Error)]
+#[error("確認の列へ入れられない")]
+struct Placing(Outcome);
+
+impl Failure for Placing {
+    fn code(&self) -> &'static str {
+        "test.placing"
+    }
+
+    fn class(&self) -> Class {
+        Class::Storage
+    }
+
+    fn outcome(&self) -> Outcome {
+        self.0
+    }
+}
+
+fn ready(confidence: f64, stale: bool) -> Value {
+    json!({ "__typename": "AnalysisReady", "confidence": confidence, "staleModel": stale })
+}
+
+fn absent(job: Option<JobId>) -> Value {
+    json!({ "__typename": "AnalysisAbsent", "job": job.map(|j| j.to_string()) })
 }
 
 /// 旧い読み（`otos_of_take`）が返すのは `Ledger::otos_of`。 同じ台帳で、綴りと5値を突き合わせる。
@@ -274,63 +361,116 @@ fn 行が生まない綴りは黙って落とさず失敗にする() {
         response["errors"][0]["extensions"]["code"], "runtime.unmapped_entry",
         "{response}"
     );
+    // 状態の読みは綴りの対応を要らないので、巻き込まれない。
+    assert_eq!(r.analysis(), ready(1.0, true));
+    r.estimated();
+    assert_eq!(r.analysis(), ready(0.75, true));
 }
 
 #[test]
-fn 解析の状態は仕事の記録と台帳の指紋で決まる() {
-    let r = recorded("analysis");
-    // 指紋も仕事の記録も無い。
-    let nothing = json!({ "__typename": "AnalysisReady", "confidence": 0.0, "staleModel": true });
-    assert_eq!(r.analysis(), nothing);
+fn 結果の有無は原音設定で決まり_札はモデルの新しさだけを言う() {
+    let r = recorded("estimate");
+    // 札だけがあり、値が1つも無い。
+    r.fingerprint(ALIGNER);
+    assert_eq!(r.analysis(), absent(None));
+    // 確信度は行の先頭のもの。
+    r.estimated();
+    assert_eq!(r.analysis(), ready(0.75, false));
+    r.fingerprint("older-aligner");
+    assert_eq!(r.analysis(), ready(0.75, true));
 
-    // 落ちた解析。
-    let failing = JobSpec::new(
-        *r.runtime.lease(),
-        JobKind::Analysis,
-        Priority::PostRecording,
-        |_| {
-            Err::<(), _>(ComputeError::Failed(JobFailure {
-                code: "test.engine",
-                class: Class::EngineFailed,
-                outcome: Outcome::NotCommitted,
-            }))
-        },
-    )
-    .target(JobTarget::Take(r.take));
-    let ticket = r.jobs().submit(failing).expect("受け付けること");
-    let failed = ticket.job().to_string();
-    assert!(ticket.wait().is_err());
-    assert_eq!(
-        r.analysis(),
-        json!({
-            "__typename": "AnalysisFailed", "code": "test.engine",
-            "class": "ENGINE_FAILED", "commit": "NOT_COMMITTED", "job": failed,
-        })
-    );
+    // 札を残す前の推定と、揃わなかったあとの推定し直し。
+    let r = recorded("estimate-unlabelled");
+    r.estimated();
+    assert_eq!(r.analysis(), ready(0.75, true));
+}
+
+#[test]
+fn 結果を残さずに終わった解析は_あると言わない() {
+    let r = recorded("absent");
+    // まだ積んでいない。
+    assert_eq!(r.analysis(), absent(None));
+    // 揃えられなかった解析は、何も置かずに成功で終わる。
+    let job = r.publish(Ok(()));
+    assert_eq!(r.analysis(), absent(Some(job)));
+}
+
+#[test]
+fn 取り消した解析は_取り消したと言う() {
+    let r = recorded("cancelled");
+    let (job, release, started) = r.blocked(r.take);
+    started.recv().expect("走り始める");
+    r.jobs().cancel(job);
+    drop(release);
+    let cancelled = json!({
+        "__typename": "AnalysisFailed", "code": "jobs.cancelled", "class": "CANCELLED",
+        "commit": "NOT_COMMITTED", "actions": ["NOTHING"],
+        "message": "仕事を取り消した", "job": job.to_string(),
+    });
+    // 合図で抜けるまでは走行中に見える。
+    let state = std::iter::repeat_with(|| {
+        std::thread::sleep(Duration::from_millis(1));
+        r.analysis()
+    })
+    .take(10_000)
+    .find(|state| state["__typename"] != "AnalysisPending");
+    assert_eq!(state, Some(cancelled));
+}
+
+#[test]
+fn 落ちた解析は_落ちた工程の文を運ぶ() {
+    let r = recorded("failed");
+    let failing = r.submit(|| Err(ComputeError::failed(&Placing(Outcome::Unknown))));
+    let failed = failing.job().to_string();
+    assert!(failing.wait().is_err());
+    let state = r.analysis();
+    assert_eq!(state["__typename"], "AnalysisFailed", "{state}");
+    assert_eq!(state["code"], "test.placing");
+    assert_eq!(state["class"], "STORAGE");
+    assert_eq!(state["commit"], "NOT_COMMITTED");
+    assert_eq!(state["message"], Placing(Outcome::Unknown).to_string());
+    assert_eq!(state["job"], json!(failed));
 
     // いちばん後の解析が走っていれば、前の失敗より先に出る。
     let (job, release, _started) = r.blocked(r.take);
     let pending = json!({ "__typename": "AnalysisPending", "job": job.to_string() });
     assert_eq!(r.analysis(), pending);
-
-    r.ledger(|l| {
-        l.put_oto(r.take, &r.kana[1], &oto(300.0), 0.25, None, false)
-            .expect("書けること");
-        l.put_oto(r.take, &r.kana[0], &oto(100.0), 0.75, None, false)
-            .expect("書けること");
-    });
-    r.fingerprint(ALIGNER);
     // 推定し直しの間は、前の結果があっても待ちになる。
+    r.estimated();
     assert_eq!(r.analysis(), pending);
-    r.jobs().cancel(job);
     drop(release);
-    // 確信度は行の先頭のもの。
-    assert_eq!(
-        r.analysis(),
-        json!({ "__typename": "AnalysisReady", "confidence": 0.75, "staleModel": false })
-    );
-    r.fingerprint("older-aligner");
-    assert_eq!(r.analysis()["staleModel"], true);
+}
+
+#[test]
+fn 置きはじめてから落ちた解析は_値が残っていても失敗と言う() {
+    let r = recorded("half-placed");
+    r.estimated();
+    r.fingerprint(ALIGNER);
+    // 何も置かずに落ちた推定し直しは、前の結果を変えない。
+    r.publish(Err(Placing(Outcome::NotCommitted)));
+    assert_eq!(r.analysis(), ready(0.75, false));
+
+    let job = r.publish(Err(Placing(Outcome::Unknown)));
+    let state = r.analysis();
+    assert_eq!(state["__typename"], "AnalysisFailed", "{state}");
+    assert_eq!(state["commit"], "UNKNOWN");
+    assert_eq!(state["message"], Placing(Outcome::Unknown).to_string());
+    assert_eq!(state["job"], json!(job.to_string()));
+}
+
+/// 契約に内部の破れの分類は無い。 保存済みのテイクの読みごと `errors[]` へ落とさない。
+#[test]
+fn 異常終了した解析でも_テイクの読みは落ちない() {
+    let r = recorded("panicked");
+    let broken = r.submit(|| panic!("試験の異常終了"));
+    let job = broken.job().to_string();
+    assert!(broken.wait().is_err());
+    let state = r.analysis();
+    assert_eq!(state["__typename"], "AnalysisFailed", "{state}");
+    assert_eq!(state["code"], "jobs.compute_panicked");
+    assert_eq!(state["class"], "ENGINE_FAILED");
+    assert_eq!(state["actions"], json!(["REBUILD"]));
+    assert_eq!(state["job"], json!(job));
 }
 
 #[test]

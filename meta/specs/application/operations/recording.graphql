@@ -157,6 +157,9 @@ fragment TakeSummary_Take on Take {
     ... on AnalysisPending {
       job
     }
+    ... on AnalysisAbsent {
+      job
+    }
     ... on Problem {
       ...ProblemNotice_Problem
     }
