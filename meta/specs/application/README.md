@@ -73,10 +73,10 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 
 ## 旧コマンドからの移行
 
-tauri-specta の 19 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
+tauri-specta の 17 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
 GraphQL へ移したコマンドは、登録からも表からも消す。
 新しい操作を tauri-specta に足さない（`DEC-NWRM7M`）。 刷新の例外（`DEC-DEH9HF`）は `DEC-R9D5SA` が
-置き換えた。 例外で足したものは表の末尾に並び、GraphQL へ移すまで残る。
+置き換えた。 例外で足したものは、GraphQL か host へ移すまで残る。
 
 | コマンド | 行き先 | 種類 |
 |---|---|---|
@@ -97,8 +97,10 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `rerecord_entry` | `Mutation.requestRetake` | Mutation |
 | `validate_otos` | `Mutation.validateEntries` | Mutation |
 | `stale_takes` | `ReviewFacet.outdatedRows` | Query |
-| `reveal_release` | desktop host の API。 渡すのは `ReleaseId` だけで、在り処は host が引く（`REQ-KW0AR4`） | host |
-| `reveal_project` | desktop host の API。 渡すものは無く、開いている音源の在り処は host が引く（`reveal_release` と同じ。 `REQ-KW0AR4`）。 SDL には足さない | host |
+
+OS のファイルマネージャを開く操作（`reveal_release`、`reveal_project`）は desktop host の API で、SDL に
+足さない（`DEC-R9D5SA`）。 tauri-specta も通さず、`crates/koeru-app/src/host_shell.rs` が受ける。 渡すのは
+`ReleaseId` だけで、在り処は host が引き、画面へ返さない（`REQ-KW0AR4`）。
 
 コマンドの外で消えるもの。 `finish_take` が返していた波形のサムネイルは
 `Query.waveformWindow` を小さい画素数で読む。 行と確認の `key`（結合した文字列）は

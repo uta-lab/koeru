@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use koeru_app_lib::graphql;
+use koeru_app_lib::{graphql, host_shell};
 use koeru_graphql::Operations;
 use koeru_runtime::library::LibraryStore;
 use koeru_runtime::privacy::PrivacyStore;
@@ -39,7 +39,9 @@ pub(crate) fn app_with_library(
     operations: &Value,
 ) -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
     let app = mock_builder()
-        .invoke_handler(graphql::invoke_handler(|_| false))
+        .invoke_handler(graphql::invoke_handler(host_shell::invoke_handler(|_| {
+            false
+        })))
         .channel_interceptor(|webview, channel, _, body| {
             let inbox = webview.state::<Inbox>();
             let Some(to) = inbox

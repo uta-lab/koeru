@@ -77,18 +77,6 @@ export const commands = {
 	validateOtos: (options?: InvokeOptions) => typedError<[number, string[]], AppError>(__TAURI_INVOKE("validate_otos", undefined, options)),
 	/** モデルが変わったせいで古くなった推定（`REQ-75FAYQ`）。返るのは行 ID。 */
 	staleTakes: (options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("stale_takes", undefined, options)),
-	/**
-	 * 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
-	 * 
-	 * 受け取るのは `ReleaseId` だけ。 在り処は Rust が台帳から引く。
-	 */
-	revealRelease: (release: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_release", { release }, options)),
-	/**
-	 * 開いている音源のフォルダを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
-	 * 
-	 * 渡すものは無い。 在り処は Rust が開いている音源から引く。
-	 */
-	revealProject: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_project", undefined, options)),
 };
 
 /** Built-in Tauri events */

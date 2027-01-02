@@ -761,21 +761,3 @@ mod tests {
         assert_eq!(count64(u64::MAX), u32::MAX);
     }
 }
-
-/// 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
-///
-/// 受け取るのは `ReleaseId` だけ。 在り処は Rust が台帳から引く。
-#[tauri::command(async)]
-pub fn reveal_release(state: State<'_, AppState>, release: String) -> Result<()> {
-    // 読めない識別子は、記録が無いのと同じ。
-    let seq = release.parse().unwrap_or(-1);
-    lock(&state)?.reveal_release(seq)
-}
-
-/// 開いている音源のフォルダを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
-///
-/// 渡すものは無い。 在り処は Rust が開いている音源から引く。
-#[tauri::command(async)]
-pub fn reveal_project(state: State<'_, AppState>) -> Result<()> {
-    lock(&state)?.reveal_project()
-}

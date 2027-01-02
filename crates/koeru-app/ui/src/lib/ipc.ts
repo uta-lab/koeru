@@ -105,8 +105,6 @@ export const api = {
   validateOtos: () => unwrap(commands.validateOtos()),
   /** モデルが変わって古くなった推定（`REQ-75FAYQ`）。 */
   staleTakes: () => unwrap(commands.staleTakes()),
-  /** 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
-  revealRelease: (release: string) => unwrap(commands.revealRelease(release)),
 
   /*
    * ここから下は、位置引数のままだと取り違えても型が通るもの。
@@ -123,9 +121,6 @@ export const api = {
   /** 固定を解いて自動へ戻す（`OBL-1KF4J4`）。 */
   revertOtoValue: ({ key, slot }: { key: string; slot: OtoSlot }) =>
     unwrap(commands.revertOtoValue(key, slot)),
-
-  /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
-  revealProject: () => unwrap(commands.revealProject()),
 };
 
 /**

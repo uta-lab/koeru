@@ -26,6 +26,7 @@ mod graphql_review;
 mod graphql_songs;
 mod graphql_stream;
 mod graphql_subbank;
+pub mod host_shell;
 pub mod latency;
 pub mod packaging;
 pub mod playback_lease;
@@ -75,8 +76,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::rerecord_entry,
             commands::validate_otos,
             commands::stale_takes,
-            commands::reveal_release,
-            commands::reveal_project,
         ])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。
@@ -198,7 +197,9 @@ pub fn run() {
                 graphql_stream::forget_page(webview.app_handle(), webview.label());
             }
         })
-        .invoke_handler(graphql::invoke_handler(specta_builder.invoke_handler()))
+        .invoke_handler(graphql::invoke_handler(host_shell::invoke_handler(
+            specta_builder.invoke_handler(),
+        )))
         .build(tauri::generate_context!())
         .expect("Tauri を起動できること");
 
