@@ -87,12 +87,15 @@ unsafe extern "C" {
 ///
 /// Kaldi の文そのものは受け取らない。 ファイルを開けないときの文にはパスが入り、
 /// 利用者の名前を含みうる。 番号は Kaldi の `LogMessageEnvelope::Severity`。
+///
+/// 失敗は例外になって [`MfaError`] で返り、結果を決める側が code つきで1回記録する
+/// （`DEC-F4THVT`）ので、ここでは目立たせない。 警告も、短いテイクなら毎回出る。
+/// 前提の破れだけは、返る先が無いままプロセスが止まるので、`error` で残す。
 extern "C" fn on_kaldi_log(severity: c_int) {
     match severity {
-        // 前提の破れ。 このあと Kaldi がプロセスを止める。
         ..=-3 => tracing::error!("Kaldi の前提が破れた"),
-        -2 => tracing::error!("Kaldi が失敗を知らせた"),
-        -1 => tracing::warn!("Kaldi が警告を出した"),
+        -2 => tracing::debug!("Kaldi が失敗を知らせた"),
+        -1 => tracing::debug!("Kaldi が警告を出した"),
         0.. => tracing::debug!("Kaldi が経過を知らせた"),
     }
 }
