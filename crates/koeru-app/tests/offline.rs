@@ -611,7 +611,8 @@ fn トレースのフィールドが許可リストに収まっている() {
                 // 引数名を拾う。`self` と skip 済みは対象外。
                 //
                 // ジェネリクスの `,` と `::` で切ると壊れるので、深さを見て切る。
-                let Some((_, args)) = sig.split_once('(') else {
+                let sig = sig.replace("->", "");
+                let Some(args) = argument_list(&sig) else {
                     continue;
                 };
                 let mut depth = 0i32;
@@ -751,6 +752,13 @@ fn トレースの読み方が改行と省略形を拾う() {
         ("// warn!(\"{path}\");", false),
     ] {
         assert_eq!(!formatted_messages(text).is_empty(), formats, "{text}");
+    }
+    for (sig, want) in [
+        ("pub(crate) fn f(lyric: &str) {", "lyric: &str) {"),
+        ("fn f<F: Fn(u32)>(g: F) {", "g: F) {"),
+        ("pub async fn f(", ""),
+    ] {
+        assert_eq!(argument_list(sig), Some(want), "{sig}");
     }
     for (line, attribute) in [
         ("    #[tracing::instrument(skip_all)]", true),
@@ -925,6 +933,23 @@ fn trace_calls(text: &str) -> Vec<TraceCall> {
         });
     }
     out
+}
+
+/// 関数の引数の `(` から後ろ。 `pub(crate)` と `<F: Fn(u32)>` の括弧は引数ではない。
+///
+/// **最初の `(` で切っていた。** `pub(crate) fn` の引数を1つも見ていなかった。
+fn argument_list(sig: &str) -> Option<&str> {
+    let (_, rest) = sig.split_once("fn ")?;
+    let mut generics = 0_i32;
+    for (i, c) in rest.char_indices() {
+        match c {
+            '<' => generics += 1,
+            '>' => generics -= 1,
+            '(' if generics == 0 => return Some(&rest[i + 1..]),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// `#[tracing::instrument]` の行か。 `use` した `#[instrument]` も同じものを載せる。

@@ -25,17 +25,8 @@ const HOST: [&str; 2] = ["reveal_project", "reveal_release"];
 /// 最後まで残る旧コマンド。 移したら、ここからも消す。
 const LEGACY: [&str; 1] = ["stop_preview"];
 
-/// 移す変更がもう出ている旧コマンド。 消えていても落とさない。 その変更が入ったら、
-/// この一覧を消す。
-const LEGACY_LEAVING: [&str; 4] = [
-    "pending_work",
-    "preroll_ms",
-    "stop_envelope_stream",
-    "stream_envelope",
-];
-
-/// Channel を持ってよいファイル。 `commands.rs` は `stream_envelope` が消えたら外す。
-const CHANNEL_ALLOWED: [&str; 2] = ["commands.rs", "graphql_stream.rs"];
+/// Channel を持ってよいファイル。 GraphQL の購読の運び口だけ。
+const CHANNEL_ALLOWED: [&str; 1] = ["graphql_stream.rs"];
 
 /// `#[tauri::command]` が付いた関数の名前。 名前を読めない書き方は落とす。
 fn commands(text: &str) -> Vec<String> {
@@ -89,7 +80,7 @@ fn 旧コマンドが増えていない() {
     let mut found = BTreeSet::new();
     sources(|_, text| found.extend(commands(text)));
 
-    let known = [&TRANSPORT[..], &HOST, &LEGACY, &LEGACY_LEAVING].concat();
+    let known = [&TRANSPORT[..], &HOST, &LEGACY].concat();
     let added: Vec<&String> = found
         .iter()
         .filter(|name| !known.contains(&name.as_str()))

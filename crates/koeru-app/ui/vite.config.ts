@@ -12,6 +12,7 @@ import viteReact from "@vitejs/plugin-react";
 import { createRunnableDevEnvironment } from "vite";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
+import { LEGACY_CALLERS, PRIVATE_HOOK_IMPORTERS } from "./scripts/import-exemptions";
 import { STUDIO_PATHS } from "./src/lib/screen-names";
 
 /*
@@ -56,9 +57,28 @@ const BINDINGS = {
 };
 const LEGACY = {
   regex: "(^|/)ipc$",
-  importNames: ["api", "Channel"],
+  importNames: ["api"],
   message:
     "旧コマンドは増やさない（`DEC-NWRM7M`）。 操作は `graphql(…)` で書き、`~/lib/graphql/client` で実行する。",
+};
+// 流し続けるものは GraphQL の Subscription で読む。 Channel を開くのは運び口だけ。
+const CHANNEL = {
+  regex: "^@tauri-apps/api/core$",
+  importNames: ["Channel"],
+  message:
+    "用途ごとの Channel を作らない（`DEC-RM0QCP`）。 `~/lib/graphql/use-subscription` で購読する。",
+};
+const BRIDGE = {
+  regex: "(^|/)bridge$",
+  message:
+    "運び口を呼ぶのは `~/lib/graphql/client.ts` だけ。 画面は `execute` と `useSubscription` を使う。",
+};
+// 直に購読すると、部品が外れたときにやめる所を、書く人が毎回思い出すことになる。
+const SUBSCRIBE = {
+  regex: "(^|/)client$",
+  importNames: ["subscribe"],
+  message:
+    "購読は `~/lib/graphql/use-subscription` の `useSubscription` で始める。 外れたらやめる。",
 };
 const PRIVATE_HOOK = {
   regex: "^(~/components|\\.\\.)/[^/]+/use-",
@@ -68,20 +88,6 @@ const PRIVATE_HOOK = {
 const restrictedImports = (
   ...patterns: { regex: string; importNames?: string[]; message: string }[]
 ): ["error", { patterns: typeof patterns }] => ["error", { patterns }];
-
-/*
- * まだ旧コマンドを呼ぶファイル。 足さない。 GraphQL へ移したら、その行を消す。
- * `.story.tsx` と `.mock.ts` は、画面が呼ぶものを差し替えるだけなので数えない。
- */
-const LEGACY_CALLERS = [
-  "src/components/downgrade-notice/index.tsx",
-  "src/components/package-export/index.tsx",
-  "src/components/pending-work/index.tsx",
-  "src/components/release-list/index.tsx",
-  "src/lib/playback.ts",
-  "src/lib/use-envelope-stream.ts",
-  "src/screens/voicebank-screen/index.tsx",
-];
 
 const config = defineConfig({
   staged: {
@@ -104,7 +110,14 @@ const config = defineConfig({
     plugins: ["typescript", "react", "jsx-a11y", "import", "promise"],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
-      "no-restricted-imports": restrictedImports(TAURI, BINDINGS, LEGACY, PRIVATE_HOOK),
+      "no-restricted-imports": restrictedImports(
+        TAURI,
+        BINDINGS,
+        LEGACY,
+        BRIDGE,
+        SUBSCRIBE,
+        PRIVATE_HOOK,
+      ),
       // 落ちるべきものは落とす。警告のままだと CI が素通りする。
       "react/set-state-in-effect": "error",
       "react/exhaustive-deps": "error",
@@ -205,22 +218,63 @@ const config = defineConfig({
     },
     overrides: [
       {
-        files: ["src/lib/graphql/bridge.ts", "src/lib/host.ts", "src/lib/window-frame.ts"],
+        files: ["src/lib/graphql/bridge.ts"],
         rules: { "no-restricted-imports": restrictedImports(BINDINGS, LEGACY, PRIVATE_HOOK) },
       },
       {
-        // 旧コマンドの層そのもの。 波形の Channel もここを通る。
-        files: ["src/lib/ipc.ts"],
-        rules: { "no-restricted-imports": restrictedImports(PRIVATE_HOOK) },
+        files: ["src/lib/host.ts", "src/lib/window-frame.ts"],
+        rules: {
+          "no-restricted-imports": restrictedImports(
+            CHANNEL,
+            BINDINGS,
+            LEGACY,
+            BRIDGE,
+            SUBSCRIBE,
+            PRIVATE_HOOK,
+          ),
+        },
       },
       {
-        files: [...LEGACY_CALLERS, "src/**/*.story.tsx", "src/**/*.mock.ts", "src/**/*.mock.tsx"],
+        files: ["src/lib/graphql/client.ts"],
+        rules: {
+          "no-restricted-imports": restrictedImports(TAURI, BINDINGS, LEGACY, PRIVATE_HOOK),
+        },
+      },
+      {
+        files: ["src/lib/graphql/use-subscription.ts"],
+        rules: {
+          "no-restricted-imports": restrictedImports(TAURI, BINDINGS, LEGACY, BRIDGE, PRIVATE_HOOK),
+        },
+      },
+      {
+        // 旧コマンドの層そのもの。
+        files: ["src/lib/ipc.ts"],
+        rules: {
+          "no-restricted-imports": restrictedImports(TAURI, BRIDGE, SUBSCRIBE, PRIVATE_HOOK),
+        },
+      },
+      {
+        files: LEGACY_CALLERS,
+        rules: {
+          "no-restricted-imports": restrictedImports(
+            TAURI,
+            BINDINGS,
+            BRIDGE,
+            SUBSCRIBE,
+            PRIVATE_HOOK,
+          ),
+        },
+      },
+      {
+        // 答えを差し替え、層そのものを試す。
+        files: ["src/**/*.story.tsx", "src/**/*.mock.ts", "src/**/*.mock.tsx"],
         rules: { "no-restricted-imports": restrictedImports(TAURI, BINDINGS, PRIVATE_HOOK) },
       },
       {
-        // いまある1件。 `record-timeline` の `use-wave` を使う。 足さない。
-        files: ["src/components/record-stage/index.tsx"],
-        rules: { "no-restricted-imports": restrictedImports(TAURI, BINDINGS, LEGACY) },
+        files: PRIVATE_HOOK_IMPORTERS,
+        rules: {
+          "no-restricted-imports": restrictedImports(TAURI, BINDINGS, LEGACY, BRIDGE, SUBSCRIBE),
+        },
       },
     ],
     options: { typeAware: true, typeCheck: true },
