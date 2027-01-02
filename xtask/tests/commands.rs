@@ -341,6 +341,7 @@ const USAGE: &[&str] = &[
     "  migrate <expand|move|renumber|split> [--apply]",
     "  touched [<base>]",
     "  context --root <ID|パス>... [--at <rev>] [--from <rev>] [--format md|json] [--budget <n>]",
+    "  reentry save --root <ID>... | reentry show [--at <rev>] [--format md|json]",
     "  check-portfolio|test-receipt [--runner cargo|bun]",
     "  portfolio [--receipts <dir>]... [--format human|json]",
     "  design-debt [--human | --receipts <dir>...] [--format human|json]",

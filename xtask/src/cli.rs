@@ -26,6 +26,7 @@ const USAGE: &str = "使い方: cargo xtask <check-meta|check-budgets|check-cove
   migrate <expand|move|renumber|split> [--apply]
   touched [<base>]
   context --root <ID|パス>... [--at <rev>] [--from <rev>] [--format md|json] [--budget <n>]
+  reentry save --root <ID>... | reentry show [--at <rev>] [--format md|json]
   check-portfolio|test-receipt [--runner cargo|bun]
   portfolio [--receipts <dir>]... [--format human|json]
   design-debt [--human | --receipts <dir>...] [--format human|json]
@@ -76,6 +77,9 @@ pub fn run(args: &[String]) -> ExitCode {
     // `Workspace` も、`check-*` の形式の指定（`split_format`）も通らない。
     if args.first().map(String::as_str) == Some("context") {
         return context::run(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("reentry") {
+        return context::reentry::run(&args[1..]);
     }
     let (format, given, args) = match split_format(args) {
         Ok(v) => v,
