@@ -26,8 +26,8 @@ impl Cancelled {
 /// 計算の closure が返す失敗。
 ///
 /// 計算は台帳へ書かない（書き込み権限を渡さない）ので、ここで失敗しても
-/// 確定したものは無い。 失敗は [`JobFailure`] の code と分類だけで運ぶ。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+/// 確定したものは無い。
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ComputeError {
     /// 取り消しの合図で抜けた（[`Cancelled`] から作る）。
     #[error("計算が取り消された")]
@@ -69,7 +69,7 @@ impl Failure for ComputeError {
 }
 
 /// 仕事の投入・待ち・結果が、成功以外で終わった理由。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum JobError {
     /// 上限に当たった（`OverflowPolicy::Reject`、または `Coalesce` で
     /// まとめる相手が無かった）。 待つか、明示して再試行する。
@@ -164,7 +164,7 @@ impl JobError {
     #[must_use]
     pub fn as_failure(&self) -> JobFailure {
         match self {
-            Self::ComputeFailed(f) => *f,
+            Self::ComputeFailed(f) => f.clone(),
             Self::PublishAborted => JobFailure::of(self, Outcome::Unknown),
             other => JobFailure::of(other, Outcome::NotCommitted),
         }
@@ -303,8 +303,9 @@ mod tests {
             code: "align.model_missing",
             class: Class::Unsupported,
             outcome: Outcome::NotCommitted,
+            message: "モデルが無い".to_owned(),
         };
-        let e = JobError::ComputeFailed(inner);
+        let e = JobError::ComputeFailed(inner.clone());
         assert_eq!(e.code(), "align.model_missing");
         assert_eq!(e.class(), Class::Unsupported);
         assert_eq!(e.as_failure(), inner);
@@ -318,7 +319,8 @@ mod tests {
             ComputeError::Failed(JobFailure {
                 code: "jobs.busy",
                 class: Class::Busy,
-                outcome: Outcome::NotCommitted
+                outcome: Outcome::NotCommitted,
+                message: JobError::Busy.to_string(),
             })
         );
     }

@@ -76,6 +76,10 @@ impl<R: Runtime> OpenProjects for OpenProject<R> {
     fn jobs(&self) -> Option<Arc<JobRuntime>> {
         Some(self.0.try_state::<AppState>()?.jobs())
     }
+
+    fn aligner_identity(&self) -> Option<Arc<str>> {
+        Some(self.0.try_state::<AppState>()?.aligner_identity())
+    }
 }
 
 /// 契約の実行を、アプリの状態に載せる。
