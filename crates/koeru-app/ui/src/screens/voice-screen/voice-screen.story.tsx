@@ -250,7 +250,7 @@ export const 曲: Story = {
         repertoire: {
           song: {
             plan: {
-              rows: [{ id: "s018" as RowId, prompt: "ら り る れ ろ", unitCount: 5 }],
+              rows: [{ id: "s018" as RowId, prompt: "ら り る れ ろ", moraCount: 5 }],
               covers: 5,
               unreachable: 0,
               estimatedSeconds: 12,

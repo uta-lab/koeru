@@ -12,10 +12,10 @@ type Plan = NonNullable<
   Extract<SongPlanQuery["project"], { __typename: "Project" }>["repertoire"]["song"]
 >["plan"];
 
-const row = (id: string, prompt: string, unitCount: number): Plan["rows"][number] => ({
+const row = (id: string, prompt: string, moraCount: number): Plan["rows"][number] => ({
   id: id as RowId,
   prompt,
-  unitCount,
+  moraCount,
 });
 
 const 段取り = (plan: Plan) => () => {

@@ -635,6 +635,17 @@ backends = ['native']
 min_cases = 6
 contracts = ['DEC-NWRM7M', 'REQ-H7KYYF']
 
+[[suite]]
+id = 'SUITE-APP-024'
+title = '仕込んだ音源名・置き場所・歌詞・曲名・綴りが、記録と失敗の応答に出ない'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'privacy_outlets'
+platforms = ['macos']
+backends = ['native']
+min_cases = 1
+contracts = ['REQ-J62SV0', 'DEC-HD1KK2', 'DEC-F4THVT']
+
 # ## fsl-testgen-rust、koeru-conformance
 
 [[suite]]

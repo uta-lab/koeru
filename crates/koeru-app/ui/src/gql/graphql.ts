@@ -742,7 +742,7 @@ export type SongPlanQueryVariables = Exact<{
 
 
 export type SongPlanQuery = { project:
-    | { __typename: 'Project', repertoire: { song: { plan: { covers: number, unreachable: number, estimatedSeconds: number, rows: Array<{ id: RowId, prompt: string, unitCount: number }> } } | null } }
+    | { __typename: 'Project', repertoire: { song: { plan: { covers: number, unreachable: number, estimatedSeconds: number, rows: Array<{ id: RowId, prompt: string, moraCount: number }> } } | null } }
     | { __typename: 'ProjectLeaseExpired', message: string }
    };
 
@@ -1993,7 +1993,7 @@ export const SongPlanDocument = new TypedDocumentString(`
             rows {
               id
               prompt
-              unitCount
+              moraCount
             }
             covers
             unreachable
@@ -2007,7 +2007,7 @@ export const SongPlanDocument = new TypedDocumentString(`
     }
   }
 }
-    `, {"hash":"sha256:3227952eb0e8aa6c229b6758692df4741f6c1b3b3e33c60f27d4e35f849fa730"}) as unknown as TypedDocumentString<SongPlanQuery, SongPlanQueryVariables>;
+    `, {"hash":"sha256:ad21729a32c7bcac2380fe6c450c00a8ef3a452e17ca6235f658a67584b19455"}) as unknown as TypedDocumentString<SongPlanQuery, SongPlanQueryVariables>;
 export const SingSongDocument = new TypedDocumentString(`
     mutation SingSong($lease: ProjectLease!, $song: SongId!) {
   singSong(input: {lease: $lease, song: $song}) {
