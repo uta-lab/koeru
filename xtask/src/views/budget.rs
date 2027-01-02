@@ -1299,7 +1299,7 @@ measured = false
         assert_eq!(budgets.over_limit().count(), 2);
     }
 
-    /// 実在する meta を読ませる。 `BUDGET-MEMORY-001` の山（モード別の最大）が、
+    /// 実在する meta を読ませる。 `REQ-KZEH30` の山（モード別の最大）が、
     /// `check-budgets` と同じになる（実装計画 8.1「BUDGET memory peak」）。
     #[test]
     fn 実在する_meta_の予算は今の_check_budgets_と同じ数を出す() {
@@ -1324,74 +1324,15 @@ measured = false
         );
 
         // 件数だけを見ると、予算が1件消えても通る。 名指しで見る。
-        assert!(budgets.budget(&id("BUDGET-LATENCY-001")).is_some());
-        let memory = budgets
-            .budget(&id("BUDGET-MEMORY-001"))
-            .expect("メモリの予算");
+        assert!(budgets.budget(&id("REQ-FE43WT")).is_some());
+        let memory = budgets.budget(&id("REQ-KZEH30")).expect("メモリの予算");
         assert!(memory.peak().mode.is_some(), "モード別の山を持つ");
-        let scale = id("SCALE-REF-001");
+        let scale = id("workload:continuous-8mora-3pitch");
         assert!(memory.derives_from.contains(&scale));
         let workload = budgets.workload(&scale).expect("代表 workload");
         let has = |basis| workload.derived.iter().any(|d| d.basis == basis);
-        assert!(has(ValueBasis::Observed));
+        assert!(has(ValueBasis::Computed));
         assert!(has(ValueBasis::Pending));
-    }
-
-    /// 予算を写した要件は、旧い予算と同じ上限と配分を持つ。 違ってよいのは、
-    /// 旧い値が要件と合っていなかった「解析、強制アライメント、oto の5値」の 3000 → 300 だけ。
-    #[test]
-    fn 実在する_meta_で予算を写した要件は直した1行のほか旧い予算と同じ数になる() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("リポジトリの根");
-        let view = BudgetView::from_design(&Design::load(&RepoView::working_tree(root)));
-        let budget = |raw: &str| {
-            view.budget(&id(raw))
-                .unwrap_or_else(|| panic!("{raw} が予算として読めない"))
-        };
-        type Share = (Option<i64>, Option<String>, bool);
-        let shares = |b: &Budget| -> Vec<Share> {
-            b.steps
-                .iter()
-                .map(|s| (s.value, s.mode.clone(), s.measured))
-                .collect()
-        };
-        for (old, new, workload, corrected, peaks) in [
-            (
-                "BUDGET-LATENCY-001",
-                "REQ-FE43WT",
-                "workload:single-core-1pitch",
-                vec![((Some(3000), None, false), (Some(300), None, false))],
-                (5710, 3010),
-            ),
-            (
-                "BUDGET-MEMORY-001",
-                "REQ-KZEH30",
-                "workload:continuous-8mora-3pitch",
-                vec![],
-                (1456, 1456),
-            ),
-        ] {
-            let (old, new) = (budget(old), budget(new));
-            assert_eq!((new.limit, &new.unit), (old.limit, &old.unit));
-            let (before, after) = (shares(old), shares(new));
-            assert_eq!(after.len(), before.len(), "{}", new.id);
-            let changed: Vec<(Share, Share)> = before
-                .into_iter()
-                .zip(after)
-                .filter(|(b, a)| b != a)
-                .collect();
-            assert_eq!(changed, corrected, "{}", new.id);
-            assert_eq!((old.peak().total, new.peak().total), peaks, "{}", new.id);
-            assert_eq!(new.derives_from, vec![id(workload)]);
-            assert!(view.workload(&id(workload)).is_some(), "{workload}");
-        }
-        let groups: Vec<(&str, i64)> = budget("REQ-FE43WT")
-            .groups
-            .iter()
-            .map(|g| (g.group.as_str(), g.tally.peak.total))
-            .collect();
-        assert_eq!(groups, vec![("録音1件の前処理", 2080), ("押したあと", 730)]);
     }
 
     /// 予算の山とモード、規模の値を名指しで固定する。 モードの綴りを1行だけ間違えても、
@@ -1404,13 +1345,24 @@ measured = false
             .parent()
             .expect("リポジトリの根");
         let view = BudgetView::from_design(&Design::load(&RepoView::working_tree(root)));
-        for (raw, unit, peak, modes) in [
-            ("REQ-FE43WT", "ms", 3010, vec![]),
+        for (raw, limit, steps, peak, modes, groups, workload) in [
+            (
+                "REQ-FE43WT",
+                (30000, "ms"),
+                8,
+                3010,
+                vec![],
+                vec![("録音1件の前処理", 2080), ("押したあと", 730)],
+                "workload:single-core-1pitch",
+            ),
             (
                 "REQ-KZEH30",
-                "MB",
+                (1500, "MB"),
+                10,
                 1456,
                 vec![("収録中", 1272), ("編集中", 1456)],
+                vec![],
+                "workload:continuous-8mora-3pitch",
             ),
         ] {
             let budget = view.budget(&id(raw)).expect("予算として読める");
@@ -1420,11 +1372,16 @@ measured = false
                 .iter()
                 .map(|m| (m.mode.as_str(), m.total))
                 .collect();
-            assert_eq!(
-                (budget.unit.as_str(), budget.peak().total, found),
-                (unit, peak, modes),
-                "{raw}"
-            );
+            let subtotals: Vec<(&str, i64)> = budget
+                .groups
+                .iter()
+                .map(|g| (g.group.as_str(), g.tally.peak.total))
+                .collect();
+            assert_eq!((budget.limit, budget.unit.as_str()), limit, "{raw}");
+            assert_eq!(budget.steps.len(), steps, "{raw}");
+            assert_eq!((budget.peak().total, found), (peak, modes), "{raw}");
+            assert_eq!(subtotals, groups, "{raw}");
+            assert_eq!(budget.derives_from, vec![id(workload)], "{raw}");
         }
         for (raw, expected) in [
             (
@@ -1464,11 +1421,11 @@ measured = false
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("リポジトリの根");
-        let name = "meta/budgets/BUDGET-MEMORY-001.toml";
+        let name = "meta/knowledge/requirements/REQ-KZEH30.toml";
         let text = std::fs::read_to_string(root.join(name)).expect("実在する予算");
         let real = BudgetView::from_design(&Design::load(&RepoView::working_tree(root)));
         let peak = real
-            .budget(&id("BUDGET-MEMORY-001"))
+            .budget(&id("REQ-KZEH30"))
             .expect("メモリの予算")
             .peak()
             .total;

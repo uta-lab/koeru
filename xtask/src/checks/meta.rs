@@ -573,7 +573,7 @@ mod tests {
             "budget" => ("budgets/BUDGET-fix-001.toml", None, "BUDGET-fix-001"),
             "target-set" => ("budgets/x.toml", Some("target"), "TGT-fix-001"),
             "scale-reference" => ("budgets/SCALE-fix-001.toml", None, "SCALE-fix-001"),
-            "component-ledger" => ("evidence/components.toml", Some("component"), "CMP-001"),
+            "component-ledger" => ("evidence/components.toml", Some("component"), "CMP-fix-001"),
             "test-portfolio" => ("suites/x.toml", Some("suite"), "SUITE-fix-001"),
             "profile" => ("profiles/PROFILE-fix-1.toml", None, "PROFILE-fix-1"),
             "design-hypothesis" => ("hypotheses/HYP-X00001.toml", None, "HYP-X00001"),
