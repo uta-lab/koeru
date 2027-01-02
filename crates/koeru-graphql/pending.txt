@@ -18,4 +18,3 @@ Mutation.undoEdit
 Project.tones
 ReviewItem.boundaries
 ReviewItem.recommendation
-Take.capture

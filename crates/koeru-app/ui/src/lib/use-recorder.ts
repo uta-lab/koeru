@@ -2,12 +2,26 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { graphql } from "~/gql";
-import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
+import type {
+  CaptureId,
+  InputLeaseId,
+  ProjectLease,
+  RowId,
+  SubbankId,
+} from "~/lib/graphql/scalars";
 import { useSubscription } from "~/lib/graphql/use-subscription";
 import { readCapture } from "~/lib/input-lease";
-import { api, isAppError, type TakeView } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
-import { type RecordingProgress, readProgress, startTake, type TakeTarget } from "~/lib/recording";
+import {
+  type FinishedTake,
+  FinishRefused,
+  finishTake,
+  isInvalidated,
+  type RecordingProgress,
+  readProgress,
+  startTake,
+  type TakeTarget,
+} from "~/lib/recording";
 
 /** 録っている入力の知らせのうち、書けなくなったことだけを見る。 波形は部品が別に購読する。 */
 const RecordingInput = graphql(`
@@ -23,12 +37,12 @@ const UNWRITABLE =
   "保存先に書き込めなくなったので、録音を止めました。録っていた行は保存できていません。前に録ったテイクはそのままです。空き容量と、保存先のドライブがつながっているかを確かめて、もう一度録ってください。";
 
 /** 止めるのが先でも失敗が先でも、書けなかったことは同じ文で出す。 */
-const explain = (cause: unknown) =>
-  isAppError(cause) && cause.code === "wav.io_failed" ? new Error(UNWRITABLE, { cause }) : cause;
+const isUnwritable = (cause: unknown) =>
+  cause instanceof FinishRefused && cause.code === "wav.io_failed";
 
 /** テイクが1つ確定したときに呼び側へ渡すもの。 */
 type Settled = {
-  take: TakeView;
+  take: FinishedTake;
   /** 確定を反映したあとの進み具合。呼び側が読み直さずに済むよう、ここで取る。 */
   progress: RecordingProgress;
 };
@@ -137,7 +151,7 @@ export const useRecorder = ({
   beatMs,
 }: RecorderOptions) => {
   const queryClient = useQueryClient();
-  const [take, setTake] = useState<TakeView | null>(null);
+  const [take, setTake] = useState<FinishedTake | null>(null);
   /** 助走の残りの拍。 数えていなければ `null`。 */
   const [count, setCount] = useState<number | null>(null);
   const [recording, setRecording] = useState(initiallyRecording);
@@ -145,7 +159,7 @@ export const useRecorder = ({
   /**
    * テイクを確定させている最中か。
    *
-   * `finish_take` は解析とアライメントを含むので数秒かかる。 押してから
+   * `finishTake` は解析とアライメントを含むので数秒かかる。 押してから
    * 何も変わらないと、壊れたと思われる（`REQ-JB00FB` と同じ理由）。
    * `recording` を下ろしてから結果が返るまでの間を、これで埋める。
    */
@@ -250,7 +264,7 @@ export const useRecorder = ({
       // ままになる。ここで弾く。開けなかったときは `null` を返す——
       // 番号を返すと、呼び出し側が「自分が開いたテイク」と取り違えて確定させにいく。
       //
-      // 確定の途中も弾く（`REQ-F5HF3B`）。 `finish_take` は解析とアライメントを
+      // 確定の途中も弾く（`REQ-F5HF3B`）。 `finishTake` は解析とアライメントを
       // 含むので数秒かかり、そのあいだ `arming` は下りている。**押せる的を
       // 出さないだけでは足りない**——`続けて録る` は `settling` を見ていなかった。
       if (arming.current || settlingRef.current) return null;
@@ -277,33 +291,52 @@ export const useRecorder = ({
   );
 
   /**
-   * 確定を頼む。 落ちたときに Rust の側に録音が残っていれば、「止める」を戻す。
+   * 確定を頼む。 落ちたときに録音が残っていれば、「止める」を戻す。
    *
-   * 確定を頼む前に落ちると、Rust は録り続けている。 戻さないと、止めることも次を録ることも
+   * 止める録音は、止めるときに読む（`activeCapture`）。 録り始めた画面とは別の画面からも
+   * 止める。 録っている途中でマイクが外れて捨てられていれば、確定を送る前に分かる。
+   *
+   * 確定の前に落ちると、Rust は録り続けている。 戻さないと、止めることも次を録ることも
    * できない。
    */
   const finish = useCallback(async () => {
-    try {
-      return await api.finishTake();
-    } catch (cause) {
-      const before = leftover.current;
-      leftover.current = null;
-      // 録っていないと言われたのに戻すと、押しても消えない「止める」になる。 戻した「止める」が
-      // 空振りしただけなら、先に出した理由を残す。
-      if (isAppError(cause) && cause.code === "app.not_recording") throw before?.cause ?? cause;
+    const before = leftover.current;
+    leftover.current = null;
+    const failed = (cause: unknown, left: boolean) => {
       // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
-      const shown = interrupted.current ? new Error(UNWRITABLE, { cause }) : explain(cause);
-      let left = true;
-      try {
-        left = (await readCapture(lease)) !== null;
-      } catch {
-        // 台帳ごと読めないこともある。 残っていないのに戻しても、押せば消える。 逆は戻れない。
-      }
+      const shown =
+        interrupted.current || isUnwritable(cause) ? new Error(UNWRITABLE, { cause }) : cause;
       if (left) {
         leftover.current = { cause: shown };
         setRecording(true);
       }
-      throw shown;
+      return shown;
+    };
+
+    let capture: CaptureId | null;
+    try {
+      capture = await readCapture(lease);
+    } catch (cause) {
+      // 録音は続いていることがある。 残っていないのに戻しても、押せば消える。 逆は戻れない。
+      throw failed(cause, true);
+    }
+    // 戻した「止める」が空振りしただけなら、先に出した理由を残す。
+    if (capture === null) throw before?.cause ?? new Error("収録していない");
+
+    try {
+      return await finishTake(lease, capture);
+    } catch (cause) {
+      // 録音は終わっていて、予定だけが残っている。 戻すと、押しても消えない「止める」になる。
+      if (cause instanceof FinishRefused && cause.kind === "RecoveryRequired") {
+        throw before?.cause ?? failed(cause, false);
+      }
+      let left = true;
+      try {
+        left = (await readCapture(lease)) !== null;
+      } catch {
+        // 読めなければ、上と同じに扱う。
+      }
+      throw failed(cause, left);
     }
   }, [lease]);
 
@@ -322,11 +355,11 @@ export const useRecorder = ({
       // 確定のあとで落ちた工程があっても、テイクは保存されている（`DEC-F4THVT`）。
       // 録り直しを促さない。
       onStatus(
-        t.invalidated
+        isInvalidated(t)
           ? "取りこぼしがあったので、もう一度録ります"
-          : t.followup
-            ? `録れました。保存はできています。${t.followup.message}`
-            : t.has_oto
+          : t.followup !== null
+            ? `録れました。保存はできています。${t.followup}`
+            : t.voiced !== false
               ? "録れました。音高を選ぶと歌います"
               : "録れましたが、発声を見つけられませんでした",
       );
@@ -367,7 +400,7 @@ export const useRecorder = ({
       onRetry();
       (async () => {
         if (!(await countIn())) return;
-        // 旧コマンドの `TakeView` と URL から来る行は、ただの文字列で届く。
+        // URL から来る行は、ただの文字列で届く。
         if ((await beginTake({ row: rowId as RowId })) !== null) {
           onStatus("録り直しています。終わったら「止める」");
         }

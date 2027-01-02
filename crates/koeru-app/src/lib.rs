@@ -59,7 +59,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             commands::otos_of_take,
-            commands::finish_take,
             commands::stop_preview,
             commands::review_summary,
             commands::review_queue,

@@ -43,7 +43,7 @@ pub use host::{
 };
 /// 読みと意図が運ぶ台帳の値。
 pub use koeru_core::db::{CaptureId, CaptureIntent, RowState, RowTakes, Take};
-pub use read::{Pitch, RowTarget, duration_ms};
+pub use read::{CaptureReport, Pitch, RowTarget, duration_ms};
 pub use space::{SpaceEstimate, required_bytes};
 pub use take::{ActiveCapture, Finished, TakeError, TakePort, Written};
 pub use window::{MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, WindowError};

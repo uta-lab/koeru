@@ -8,8 +8,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
 	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
-	/** 収録を止めて、テイクを確定させる。 */
-	finishTake: (options?: InvokeOptions) => typedError<TakeView, AppError>(__TAURI_INVOKE("finish_take", undefined, options)),
 	/** 鳴らしている音を止める。 */
 	stopPreview: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stop_preview", undefined, options)),
 	/** 確認の進み具合を読む。 */
@@ -196,41 +194,6 @@ export type ReviewSummaryView = {
 	/**  その方式の到達水準。 */
 	reach: string,
 	exported: boolean,
-};
-
-/**  画面へ返すテイク。 */
-export type TakeView = {
-	/**  台帳の ID。 */
-	take_id: number,
-	row_id: string,
-	duration_ms: number,
-	/**  絶対値の最大。`koeru_core::analysis::CLIP_THRESHOLD` 以上ならクリップ。 */
-	peak: number,
-	/**  波形サムネイル（0〜255）。 */
-	thumbnail: number[],
-	/**  原音設定が導けたか。 */
-	has_oto: boolean,
-	/**  境界の確信度。 */
-	confidence: number | null,
-	/**  取りこぼしの回数（`REQ-H70YXC`）。 */
-	discontinuities: number,
-	/**  取りこぼしたので自動的に無効にした。 同じフレーズがもう一度出てくる。 */
-	invalidated: boolean,
-	/**  押した瞬間より前から何ミリ秒ぶん遡れたか（`REQ-GDEXJ3`）。 */
-	preroll_ms: number,
-	/**  サンプルピーク（dBFS）。無音は `null`。 */
-	peak_dbfs: number | null,
-	/**  発声の前に確保できた無音（ミリ秒、`REQ-KME3K6`）。 */
-	leading_margin_ms: number,
-	/**  発声の後に確保できた無音（ミリ秒、`REQ-KME3K6`）。 */
-	trailing_margin_ms: number,
-	/**
-	 *  前後 300ms の無音マージンを確保できたか（`REQ-KME3K6`）。
-	 *  足りなくてもテイクは有効。 事実を伝えるだけ。
-	 */
-	has_required_margins: boolean,
-	/**  確定のあとで落ちた工程（[`TakeResult::followup`]）。 テイクは保存済み。 */
-	followup: AppError | null,
 };
 
 /* Tauri Specta runtime */
