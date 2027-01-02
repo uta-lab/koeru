@@ -1,6 +1,6 @@
 schema = 'probe'
 id = 'PROBE-75ZTYV'
-title = 'Studio のロックを握ったままでも曲の一覧と音声の環境を IPC から読め、音声の操作の断りが旧コマンドと同じになり、操作のあとロックの外の持ち手が揃う'
+title = 'Studio のロックを握ったままでも曲の一覧・状態・計画と音声の環境を IPC から読め、音声の操作の断りが旧コマンドと同じになり、操作のあとロックの外の持ち手が揃う'
 targets = []
 untargeted_reason = '画面の読みが収録の状態（`Studio`）のロックを待たないことと、音声の操作の運び方（断りの code、ロックの外の持ち手）だけを見る。 それを言う要件も仮説も、まだ無い。'
 method = 'executed-test'
@@ -11,4 +11,4 @@ package = 'koeru-app'
 target = 'graphql_lock'
 platforms = ['macos']
 backends = ['native']
-min_cases = 5
+min_cases = 6

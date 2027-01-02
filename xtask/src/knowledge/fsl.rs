@@ -24,15 +24,9 @@ pub(crate) fn fsl_sites(root: &Path) -> BTreeMap<String, String> {
 /// 「書かれているもの」と「検証されているもの」がずれる。場所だけ指す。
 pub(crate) fn fsl_sites_view(view: &RepoView) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
-    let mut rels: Vec<String> = view
-        .walk(spec_dir(view))
-        .into_iter()
-        .filter(|rel| rel.ends_with(".fsl"))
-        .collect();
-    rels.sort();
-    // 版から読むと、1件ずつでは `git` をファイルの数だけ起動する。 まとめて読む。
-    for (rel, text) in rels.iter().zip(view.read_many(&rels)) {
-        let Ok(Some(text)) = text else {
+    for (rel, text) in fsl_sources(view) {
+        // 読めないものは `load_view` が診断に積む（[`unreadable_fsl`]）。
+        let Ok(text) = text else {
             continue;
         };
         for (n, line) in text.lines().enumerate() {
@@ -44,6 +38,40 @@ pub(crate) fn fsl_sites_view(view: &RepoView) -> BTreeMap<String, String> {
         }
     }
     out
+}
+
+/// 仕様のファイルと本文。 パス順。 読めないものは、理由を持つ `Err`。
+fn fsl_sources(view: &RepoView) -> Vec<(String, Result<String, String>)> {
+    let mut rels: Vec<String> = view
+        .walk(spec_dir(view))
+        .into_iter()
+        .filter(|rel| rel.ends_with(".fsl"))
+        .collect();
+    rels.sort();
+    // 版から読むと、1件ずつでは `git` をファイルの数だけ起動する。 まとめて読む。
+    let texts = view.read_many(&rels);
+    rels.into_iter()
+        .zip(texts)
+        .map(|(rel, text)| {
+            let text = match text {
+                Ok(Some(text)) => Ok(text),
+                Ok(None) => Err("読めない".to_owned()),
+                Err(e) => Err(e.to_string()),
+            };
+            (rel, text)
+        })
+        .collect()
+}
+
+/// 読めない仕様のファイル。 （パス、理由）。
+///
+/// [`fsl_sites_view`] と [`id_policy`] は読めないものを飛ばすので、そこにある ID は
+/// 書かれていないのと同じに見える。
+pub(super) fn unreadable_fsl(view: &RepoView) -> Vec<(String, String)> {
+    fsl_sources(view)
+        .into_iter()
+        .filter_map(|(rel, text)| text.err().map(|e| (rel, e)))
+        .collect()
 }
 
 /// `@requirement("ID"` と、`acceptance ID` / `forbidden ID` の宣言 ID を拾う。
@@ -83,12 +111,7 @@ pub(crate) fn id_policy(view: &RepoView) -> Option<(String, String)> {
     let dir = spec_dir(view);
     let mut kinds: BTreeMap<&str, BTreeSet<String>> =
         DECLARATIONS.iter().map(|k| (*k, BTreeSet::new())).collect();
-    let rels: Vec<String> = view
-        .walk(dir)
-        .into_iter()
-        .filter(|rel| rel.ends_with(".fsl"))
-        .collect();
-    for text in view.read_many(&rels).into_iter().flatten().flatten() {
+    for text in fsl_sources(view).into_iter().filter_map(|(_, t)| t.ok()) {
         for (kind, id) in text.lines().filter_map(declaration) {
             if id.parse::<Id>().is_ok_and(|id| id.is_target()) {
                 kinds.entry(kind).or_default().insert(id);

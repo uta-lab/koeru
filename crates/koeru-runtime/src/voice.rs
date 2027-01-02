@@ -20,8 +20,6 @@ type Result<T> = std::result::Result<T, RuntimeError>;
 pub struct VoiceState {
     /// 表示名。 台帳ではなく manifest にあり、呼ぶ側が渡す。
     pub display_name: String,
-    /// 作り方。 これも manifest から。 旧いコマンドの口（`voice_state`）だけが埋める。
-    pub method: String,
     /// 録音リストの行の数。
     pub rows: u32,
     /// サブバンクの枠の数。
@@ -77,6 +75,21 @@ pub fn song_status_of(
     rules: &koeru_core::presamp::Rules,
     preset: koeru_core::preset::MethodPreset,
 ) -> Result<Vec<SongStatus>> {
+    let songs: Vec<(String, Song)> = ledger.songs_in_bank()?;
+    status_of_songs(ledger, &songs, rules, preset)
+}
+
+/// [`song_status_of`] の、曲を呼ぶ側が選ぶ形。 バンクから外した曲の状態も要るときに使う。
+///
+/// # Errors
+///
+/// 台帳を読めないとき。
+pub fn status_of_songs(
+    ledger: &mut impl LedgerRead,
+    songs: &[(String, Song)],
+    rules: &koeru_core::presamp::Rules,
+    preset: koeru_core::preset::MethodPreset,
+) -> Result<Vec<SongStatus>> {
     // 綴りで突き合わせる（`REQ-63528B`）。 **仮名で引いていた**ので、
     // 連続音や CVVC では必要集合と交わらず、曲が永久に「歌えない」ままだった。
     //
@@ -84,12 +97,11 @@ pub fn song_status_of(
     // そのノートが使える枠だけで、その枠の方式で解く。
     let cells = ledger.cells()?;
     let covered = ledger.covered_aliases_by_cell()?;
-    let songs: Vec<(String, Song)> = ledger.songs_in_bank()?;
     // あと何行かは、フルリストの部分集合として数える（`REQ-3C7JZY`）。
     // 詰め直さないので、ここで渡すのは枠がいま使っている録音リストそのもの。
     let full_lists = full_lists_by_cell(ledger, rules, &cells, preset)?;
     Ok(song::status_of(
-        &songs,
+        songs,
         rules,
         &cells,
         cells.default_color(),
@@ -200,7 +212,6 @@ pub fn voice_state(
         coverage,
         handoff,
         display_name: display_name.to_owned(),
-        method: String::new(),
         rows: ledger.row_count()?,
         subbanks: u32::try_from(ledger.subbanks()?.len()).unwrap_or(u32::MAX),
         covered: rings.iter().map(|(c, _)| *c as usize).sum(),

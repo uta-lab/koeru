@@ -1,43 +1,59 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { SongBank } from ".";
-import { api } from "~/lib/ipc";
-import type { BankSongView } from "~/lib/ipc";
+import { leaseOf } from "~/components/project-gate/open.mock";
+import {
+  ImportSongsDocument,
+  SongBankSongsDocument,
+  type SongBankSongsQuery,
+  SongFileDraftsDocument,
+} from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { SongId } from "~/lib/graphql/scalars";
 
-const songs: BankSongView[] = [
+type Song = Extract<
+  SongBankSongsQuery["project"],
+  { __typename: "Project" }
+>["repertoire"]["songs"][number];
+
+const songs: Song[] = [
   {
-    id: "b1",
+    id: "b1" as SongId,
     title: "さくらさくら",
-    notes: 14,
-    in_bank: true,
+    noteCount: 14,
+    inBank: true,
     license: "パブリックドメイン",
   },
   {
-    id: "b2",
+    id: "b2" as SongId,
     title: "New Project — 主旋律",
-    notes: 96,
-    in_bank: true,
+    noteCount: 96,
+    inBank: true,
     license: "不明（配布物には含めない）",
   },
   {
-    id: "b3",
+    id: "b3" as SongId,
     title: "New Project — ハモリ",
-    notes: 96,
-    in_bank: false,
+    noteCount: 96,
+    inBank: false,
     license: "不明（配布物には含めない）",
   },
 ];
 
-/** どの story でも要る読み。story ごとの `beforeEach` は meta のあとに走る。 */
-const 台帳 = () => {
-  mocked(api.allSongs).mockResolvedValue(songs);
+const 並べる = (list: Song[]) => {
+  on(SongBankSongsDocument).respond(() => ({
+    project: { __typename: "Project", repertoire: { songs: list } },
+  }));
 };
+
+/** どの story でも要る読み。story ごとの `beforeEach` は meta のあとに走る。 */
+const 台帳 = () => 並べる(songs);
 
 const meta = {
   title: "領域/SongBank",
   component: SongBank,
-  args: { voiceId: "11111111-1111-4111-8111-111111111111" },
+  args: { lease: leaseOf("v1") },
   beforeEach: 台帳,
   decorators: [(Story) => <div className="w-120">{Story()}</div>],
 } satisfies Meta<typeof SongBank>;
@@ -89,12 +105,24 @@ export const 題を打ち直す: Story = {
 export const 題を決めてから入れる: Story = {
   beforeEach: () => {
     台帳();
-    mocked(api.songFilePreview).mockResolvedValue([
-      { title_hint: "New Project — 主旋律", notes: 96, low: "A3", high: "D4" },
-      // 候補が空のこともある。 そのときは欄も空で、本人が打つまで進めない。
-      { title_hint: "", notes: 96, low: "D3", high: "A3" },
-    ]);
-    mocked(api.importSongs).mockResolvedValue([{ id: "n1", title: "主", notes: 96 }]);
+    on(SongFileDraftsDocument).respond(() => ({
+      songFileDrafts: {
+        __typename: "SongFileDrafts",
+        drafts: [
+          {
+            titleHint: "New Project — 主旋律",
+            noteCount: 96,
+            lowest: { name: "A3" },
+            highest: { name: "D4" },
+          },
+          // 候補が空のこともある。 そのときは欄も空で、本人が打つまで進めない。
+          { titleHint: "", noteCount: 96, lowest: { name: "D3" }, highest: { name: "A3" } },
+        ],
+      },
+    }));
+    on(ImportSongsDocument).respond(() => ({
+      importSongs: { outcome: { __typename: "SongsImported", songs: [{ id: "n1" as SongId }] } },
+    }));
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -115,9 +143,7 @@ export const 題を決めてから入れる: Story = {
 };
 
 export const まだ一曲も無い: Story = {
-  beforeEach: () => {
-    mocked(api.allSongs).mockResolvedValue([]);
-  },
+  beforeEach: () => 並べる([]),
   play: async ({ canvasElement }) => {
     // バンクが空でも成立する（`REQ-HY9FJS`）。欠けを失敗として描かない。
     await waitFor(() => expect(canvasElement.textContent).toContain("まだ1曲もありません"));

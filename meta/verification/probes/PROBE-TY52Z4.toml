@@ -1,0 +1,17 @@
+schema = 'probe'
+id = 'PROBE-TY52Z4'
+title = '曲の読みと取り込み・題・キー・バンク・詰め直し・歌わせる操作が、画面と同じ IPC から旧コマンドの手と同じ結果になる'
+targets = ['REQ-H7KYYF']
+limitations = '''
+`REQ-H7KYYF` のうち、移調と、曲をバンクから外すことで揃ったら、移行が台帳に残ることだけ。
+ほかの件は旧コマンドの `Studio` の手との突き合わせで、`targets` に当たらない。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'graphql_songs'
+platforms = ['macos']
+backends = ['native']
+min_cases = 6

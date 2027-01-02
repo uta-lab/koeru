@@ -10,11 +10,14 @@ import {
   ChooseImageColorDocument,
   type RecordingMethod,
   ReviseSubbankDocument,
+  SongPlanDocument,
+  type SongPlanQuery,
+  VoicebankDocument,
+  type VoicebankQuery,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
+import type { Revision, RowId, SongId } from "~/lib/graphql/scalars";
 import { api } from "~/lib/ipc";
-import type { SongView, VoiceStateView } from "~/lib/ipc";
-import type { Revision } from "~/lib/graphql/scalars";
 import { テイク, 行, 行を答える, 進み具合を答える } from "~/lib/recording.mock";
 import { withRouter } from "~/lib/story-router";
 import { type MockSubbank, 枠を返す } from "~/lib/subbanks.mock";
@@ -68,17 +71,18 @@ const ROWS = [
   row("g-a3-1", "sb-growl-a3", 1),
 ];
 
-const voice: VoiceStateView = {
-  display_name: "ナギ",
-  method: "cvvc",
-  rows: 843,
-  covered: 412,
-  required: 1290,
-  singable_songs: 2,
-  songs_in_bank: 4,
-  rings: [],
+type Opened = Extract<VoicebankQuery["project"], { __typename: "Project" }>;
+type Voice = Opened["voice"];
+type Song = Opened["repertoire"]["bank"][number];
+type PlanRow = NonNullable<
+  Extract<SongPlanQuery["project"], { __typename: "Project" }>["repertoire"]["song"]
+>["plan"]["rows"][number];
+
+const voice: Voice = {
+  singableSongs: 2,
+  songsInBank: 4,
   color: { hue: 175, chroma: 0.6, lightness: 0.5 },
-  image_color: null,
+  imageColor: null,
 };
 
 /** 次に録る行だけが、音源ごとに違う。 */
@@ -92,65 +96,71 @@ const 次に録る行 = (id: string) =>
     subbanks: [],
   }));
 
-const song = (over: Partial<SongView> & Pick<SongView, "id" | "title">): SongView => ({
-  singability: "Complete",
-  singable: true,
-  covered: 24,
-  required: 24,
-  missing_units: 0,
-  missing_rows: 0,
-  seconds: 0,
-  total_moras: 24,
-  previewable: true,
-  transpose: 0,
-  recommended_transpose: 0,
-  rescuing_tone: null,
-  range: null,
-  ...over,
+const song = (
+  id: string,
+  title: string,
+  low: string,
+  high: string,
+  over: { singability?: Song["singability"]; missingRows?: number; rescuingTone?: string } = {},
+): Song => ({
+  id: id as SongId,
+  title,
+  singability: over.singability ?? "COMPLETE",
+  range: { low: { name: low }, high: { name: high } },
+  coverage: { missingRows: over.missingRows ?? 0 },
+  key: {
+    rescuingTone: over.rescuingTone === undefined ? null : { name: over.rescuingTone },
+  },
 });
 
-const SONGS: SongView[] = [
-  song({ id: "s1", title: "さくらさくら", range: { low: A3, high: tone(62, "D4") } }),
-  song({ id: "s2", title: "帰り道ワルツ", range: { low: tone(55, "G3"), high: tone(64, "E4") } }),
-  song({
-    id: "s3",
-    title: "ひかりのあと",
-    singability: "Unavailable",
-    singable: false,
-    missing_rows: 4,
-    range: { low: A3, high: tone(65, "F4") },
-  }),
-  song({
-    id: "s4",
-    title: "夜明けのテスト",
-    singability: "Unavailable",
-    singable: false,
-    missing_rows: 6,
-    rescuing_tone: "D4",
-    range: { low: tone(62, "D4"), high: tone(81, "A5") },
+const SONGS: Song[] = [
+  song("s1", "さくらさくら", "A3", "D4"),
+  song("s2", "帰り道ワルツ", "G3", "E4"),
+  song("s3", "ひかりのあと", "A3", "F4", { singability: "UNAVAILABLE", missingRows: 4 }),
+  song("s4", "夜明けのテスト", "D4", "A5", {
+    singability: "UNAVAILABLE",
+    missingRows: 6,
+    rescuingTone: "D4",
   }),
 ];
 
+const planRow = (id: string): PlanRow => ({
+  id: id as RowId,
+  prompt: "か き く け こ",
+  moraCount: 5,
+});
+
+const 段取り = (rows: PlanRow[], covers: number, estimatedSeconds: number) => {
+  on(SongPlanDocument).respond(() => ({
+    project: {
+      __typename: "Project",
+      repertoire: { song: { plan: { rows, covers, unreachable: 0, estimatedSeconds } } },
+    },
+  }));
+};
+
 const 台帳 = (
-  over: { voice?: Partial<VoiceStateView>; subbanks?: MockSubbank[]; songs?: SongView[] } = {},
+  over: {
+    displayName?: string;
+    voice?: Partial<Voice>;
+    subbanks?: MockSubbank[];
+    songs?: Song[];
+  } = {},
 ) => {
   開ける();
-  mocked(api.voiceState).mockResolvedValue({ ...voice, ...over.voice });
+  on(VoicebankDocument).respond(() => ({
+    project: {
+      __typename: "Project",
+      displayName: over.displayName ?? "ナギ",
+      voice: { ...voice, ...over.voice },
+      repertoire: { bank: over.songs ?? SONGS },
+    },
+  }));
   次に録る行("w-a3-2");
   枠を返す(() => over.subbanks ?? SUBBANKS);
   行を答える(ROWS);
-  mocked(api.songStatus).mockResolvedValue(over.songs ?? SONGS);
   mocked(api.packagePortrait).mockResolvedValue(null);
-  mocked(api.songPlan).mockResolvedValue({
-    rows: [
-      { row_id: "n-a3-2", text: "か き く け こ", units: 5 },
-      { row_id: "n-a3-2", text: "か き く け こ", units: 5 },
-      { row_id: "w-a3-2", text: "か き く け こ", units: 5 },
-    ],
-    covers: 12,
-    unreachable: 0,
-    seconds: 40,
-  });
+  段取り([planRow("n-a3-2"), planRow("n-a3-2"), planRow("w-a3-2")], 12, 40);
 };
 
 /**
@@ -198,7 +208,7 @@ type Story = StoryObj<typeof meta>;
 /** ボードと同じ。 7枠・4曲で、イメージカラーはティール。 */
 export const ボードと同じ: Story = {
   render: () => inShell("teal"),
-  beforeEach: () => 台帳({ voice: { image_color: "TEAL" } }),
+  beforeEach: () => 台帳({ voice: { imageColor: "TEAL" } }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { level: 1, name: /ナギ/ })).toBeVisible();
@@ -218,7 +228,7 @@ export const ボードと同じ: Story = {
 /** 選んだイメージカラーが声の色に勝つ。 */
 export const イメージカラーを選んでいる: Story = {
   render: () => inShell("pink"),
-  beforeEach: () => 台帳({ voice: { image_color: "PINK" } }),
+  beforeEach: () => 台帳({ voice: { imageColor: "PINK" } }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const pink = await canvas.findByRole("button", { name: /ピンク/ });
@@ -250,24 +260,19 @@ export const 声がまだ無い: Story = {
   render: () => inShell(null, NEW_VOICE_2, [FIRST_SUBBANK]),
   beforeEach: () => {
     台帳({
-      voice: { display_name: "新しい音源 2", color: null, singable_songs: 0 },
+      displayName: "新しい音源 2",
+      voice: { color: null, singableSongs: 0 },
       subbanks: [FIRST_SUBBANK],
       songs: SONGS.map((s) => ({
         ...s,
-        singability: "Unavailable",
-        singable: false,
-        missing_rows: 9,
+        singability: "UNAVAILABLE",
+        coverage: { missingRows: 9 },
       })),
     });
     // 次に録る行と、曲に要る行は、この音源の枠の行にする。
     次に録る行("a3-1");
     行を答える([row("a3-1", "sb-a3", 0)]);
-    mocked(api.songPlan).mockResolvedValue({
-      rows: [{ row_id: "a3-1", text: "か き く け こ", units: 5 }],
-      covers: 5,
-      unreachable: 0,
-      seconds: 12,
-    });
+    段取り([planRow("a3-1")], 5, 12);
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

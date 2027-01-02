@@ -273,7 +273,7 @@ impl From<stored::RowState> for RowState {
 
 /// 録音リストの行。 `at` は [`koeru_runtime::RecordingFacet::rows`] の中の位置。
 #[derive(Debug)]
-struct RecordingRow {
+pub(crate) struct RecordingRow {
     session: Arc<ProjectReadSession>,
     at: usize,
 }
@@ -286,7 +286,7 @@ impl RecordingRow {
         }
     }
 
-    fn find(session: &Arc<ProjectReadSession>, id: &str) -> Result<Option<Self>> {
+    pub(crate) fn find(session: &Arc<ProjectReadSession>, id: &str) -> Result<Option<Self>> {
         let facet = session.recording().map_err(|e| unreadable(&e))?;
         let at = facet.rows().iter().position(|r| r.row_id == id);
         Ok(at.map(|at| Self::at(session, at)))

@@ -14,5 +14,8 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 118
-reduction_reasons = ['min_cases: ガイドのテンポとテイクの読みの旧いコマンドを消し、その型の試験 6 件も消した。 範囲、録音中の拒否、書けないとき、無声の null、枝の名前は、koeru-graphql の execute と koeru-app の take_protocol が GraphQL の側で見る']
+min_cases = 117
+reduction_reasons = [
+  'min_cases: ガイドのテンポとテイクの読みの旧いコマンドを消し、その型の試験 6 件も消した。 範囲、録音中の拒否、書けないとき、無声の null、枝の名前は、koeru-graphql の execute と koeru-app の take_protocol が GraphQL の側で見る',
+  'min_cases: 旧いコマンドがイメージカラーを運んでいた型を消し、その綴りの試験 1 件も消した。 列挙の値と SDL の一致は koeru-graphql の contract、台帳の色との 1 対 1 は `remote` の derive が組み立てで、選んだ色の読み戻しは execute が見る',
+]

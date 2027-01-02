@@ -197,6 +197,8 @@ pub struct ProjectReadSession {
     repertoire: OnceLock<Arc<RepertoireFacet>>,
     materials: OnceLock<Arc<MaterialsFacet>>,
     subbanks: OnceLock<Arc<Vec<SubbankRecord>>>,
+    /// 曲の状態。 読む口は [`crate::repertoire`] が足す。
+    pub(crate) board: OnceLock<Arc<crate::repertoire::SongBoard>>,
     /// 録る順と枠の一覧。 読む口は [`crate::recording`] が足す。
     pub(crate) plan: crate::recording::PlanCache,
 }
@@ -230,6 +232,7 @@ impl ProjectReadSession {
             repertoire: OnceLock::new(),
             materials: OnceLock::new(),
             subbanks: OnceLock::new(),
+            board: OnceLock::new(),
             plan: crate::recording::PlanCache::default(),
         }
     }

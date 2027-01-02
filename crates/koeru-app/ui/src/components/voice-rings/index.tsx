@@ -1,13 +1,12 @@
 import { useId } from "react";
 
-import type { RingView, VoiceView } from "~/lib/ipc";
-import { voiceStyle } from "~/lib/voice-color";
+import { type VoiceTint, voiceStyle } from "~/lib/voice-color";
 
 type VoiceRingsProps = {
   /** 内側から順の環。五十音の行ごとの被覆（`DEC-ZKQGJ0`）。 */
-  rings: readonly RingView[];
+  rings: readonly { covered: number; total: number }[];
   /** 声から作った色。1つも録れていなければ `null`。 */
-  color: VoiceView | null;
+  color: VoiceTint | null;
   /**
    * 図が何を表しているか。数と単位を含める（`REQ-5AXVRG`）。
    *
