@@ -25,6 +25,8 @@
 //! - 子音部（固定範囲） — 伸縮させない範囲（`REQ-5AMRFW`）
 //! - 右ブランク — 使い終わる位置。負値表現を既定にする（`REQ-788TAQ`）
 
+use crate::review::Slot;
+
 /// アライメントが出した境界（ミリ秒、`REQ-B7E6YV`）。
 ///
 /// **プロジェクトのデータなので、導く側（`koeru-align`）より下に置く**（`DEC-Q3ZEZM` が
@@ -98,6 +100,41 @@ impl Oto {
         .map(|ms| (ms * f64::from(rate_hz) / 1000.0).round() as i64)
     }
 
+    /// `slot` の位置だけを `at_ms`（ファイル先頭から）へ動かした5値。 ほかの値の指す位置は
+    /// 変えない（`DEC-VGD9QK`）。
+    ///
+    /// 値は相対で持つので、左ブランクを動かすと残りの4値の数は変わる。 左ブランクでなければ、
+    /// 変わる数は `slot` のものだけ。
+    #[must_use]
+    pub fn moved(&self, slot: Slot, at_ms: f64, file_len_ms: f64) -> Self {
+        let mut next = *self;
+        match slot {
+            Slot::Offset => {
+                let shift = at_ms - self.offset_ms;
+                if shift == 0.0 {
+                    return next;
+                }
+                next.offset_ms = at_ms;
+                next.consonant_ms -= shift;
+                next.preutterance_ms -= shift;
+                next.overlap_ms -= shift;
+                // 正の右ブランクはファイル末尾からの距離で、左ブランクに依らない。
+                if self.cutoff_ms <= 0.0 {
+                    let end_ms = self.offset_ms - self.cutoff_ms;
+                    next.cutoff_ms = cutoff_to(end_ms, at_ms, true, file_len_ms);
+                }
+            }
+            Slot::Consonant => next.consonant_ms = at_ms - self.offset_ms,
+            Slot::Cutoff => {
+                next.cutoff_ms =
+                    cutoff_to(at_ms, self.offset_ms, self.cutoff_ms <= 0.0, file_len_ms);
+            }
+            Slot::Preutterance => next.preutterance_ms = at_ms - self.offset_ms,
+            Slot::Overlap => next.overlap_ms = at_ms - self.offset_ms,
+        }
+        next
+    }
+
     /// 制約を満たしているか（`REQ-0SYJPZ` の11条件のうち、値そのものに関わるもの）。
     ///
     /// オーバーラップだけが負を許される。
@@ -132,6 +169,20 @@ impl Oto {
     }
 }
 
+/// 右ブランクを `end_ms`（ファイル先頭から）に置くときの `cutoff_ms`。 持っていた表し方を保つ。
+///
+/// `cutoff_ms` の 0 は「使う区間が無い」と読むので、ファイル末尾ちょうどは負の表し方にする。
+/// 左ブランク以前に置いた右ブランクは負で書けないので、末尾からの距離で持つ。
+fn cutoff_to(end_ms: f64, offset_ms: f64, relative: bool, file_len_ms: f64) -> f64 {
+    let usable = end_ms - offset_ms;
+    let from_end = file_len_ms - end_ms;
+    if usable > 0.0 && (relative || from_end <= 0.0) {
+        -usable
+    } else {
+        from_end
+    }
+}
+
 /// 制約違反の種類（`REQ-0SYJPZ`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Violation {
@@ -159,6 +210,18 @@ impl Violation {
             Self::ConsonantBeyondFile => "oto.consonant_beyond_file",
             Self::OverlapBeyondFile => "oto.overlap_beyond_file",
             Self::EmptyRegion => "oto.empty_region",
+        }
+    }
+
+    /// どの値を直せば違反が解けるか。
+    #[must_use]
+    pub const fn slots(self) -> &'static [Slot] {
+        match self {
+            Self::NegativeOffset | Self::OffsetBeyondFile => &[Slot::Offset],
+            Self::NegativePreutterance | Self::PreutteranceBeyondFile => &[Slot::Preutterance],
+            Self::NegativeConsonant | Self::ConsonantBeyondFile => &[Slot::Consonant],
+            Self::OverlapBeyondFile => &[Slot::Overlap],
+            Self::EmptyRegion => &[Slot::Offset, Slot::Cutoff],
         }
     }
 }
@@ -249,6 +312,70 @@ mod tests {
             ..o
         };
         assert_eq!(o.positions(44_100, 44_100)[2], 35_280);
+    }
+
+    /// 1つの値を動かしても、ほかの4値の指す位置は変わらない（`DEC-VGD9QK`）。
+    #[test]
+    fn 境界を動かしてもほかの位置は変わらない() {
+        let relative = Oto {
+            offset_ms: 100.0,
+            consonant_ms: 60.0,
+            cutoff_ms: -300.0,
+            preutterance_ms: 40.0,
+            overlap_ms: -20.0,
+        };
+        let from_end = Oto {
+            cutoff_ms: 200.0,
+            ..relative
+        };
+        for o in [relative, from_end] {
+            let before = o.positions(44_100, 44_100);
+            for (at, slot) in Slot::ALL.into_iter().enumerate() {
+                for target in [before[at] - 441, before[at] + 441] {
+                    let moved = o.moved(slot, target as f64 * 1000.0 / 44_100.0, 1000.0);
+                    let mut want = before;
+                    want[at] = target;
+                    assert_eq!(moved.positions(44_100, 44_100), want, "{slot:?}");
+                    assert_eq!(
+                        moved.cutoff_ms > 0.0,
+                        o.cutoff_ms > 0.0,
+                        "右ブランクの表し方を保つ"
+                    );
+                }
+            }
+        }
+    }
+
+    /// 左ブランクでなければ、変わる数は動かした値のものだけ。 ほかは1ビットも変えない。
+    #[test]
+    fn 左ブランク以外を動かすとほかの数は変わらない() {
+        let o = Oto {
+            offset_ms: 80.123,
+            consonant_ms: 100.456,
+            cutoff_ms: -520.789,
+            preutterance_ms: 70.012,
+            overlap_ms: 23.345,
+        };
+        for slot in [Slot::Consonant, Slot::Preutterance, Slot::Overlap] {
+            let mut moved = o.moved(slot, 300.0, 1000.0);
+            slot.set(&mut moved, slot.get(&o));
+            assert_eq!(moved, o, "{slot:?}");
+        }
+    }
+
+    /// 末尾ちょうどに置いた右ブランクは、`cutoff_ms` の 0（使う区間が無い）にしない。
+    #[test]
+    fn 末尾に置いた右ブランクは区間を保つ() {
+        let o = Oto {
+            offset_ms: 100.0,
+            consonant_ms: 60.0,
+            cutoff_ms: 200.0,
+            preutterance_ms: 40.0,
+            overlap_ms: 10.0,
+        };
+        let moved = o.moved(Slot::Cutoff, 1000.0, 1000.0);
+        assert_eq!(moved.cutoff_ms, -900.0);
+        assert!((moved.cutoff_position_ms(1000.0) - 1000.0).abs() < 1e-9);
     }
 
     #[test]
