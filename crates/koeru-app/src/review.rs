@@ -2,14 +2,12 @@
 //!
 //! 状態機械そのものは [`koeru_align::review::ReviewQueue`] が持ち、
 //! その正本は `meta/specs/requirements/align-review.fsl`。ここがするのは、
-//! 遷移の結果を台帳へ書き戻すことと、5値の名前の変換（[`slot_of`] /
-//! [`slot_name`]）だけ。
+//! 書き出しの関門（[`require_reviewed`]、[`require_repaired`]）と、5値の名前の変換
+//! （[`slot_of`] / [`slot_name`]）だけ。
 //!
-//! **台帳から組み直す本体（[`EntryKey`] と `load`）は `koeru-runtime` へ移した**
-//! （T05b-1、`DEC-J1GMM7`）。 書き手は `ProjectRuntime::writer`（T05b-2）から
-//! `&mut Ledger` として渡る。 ここに残るのは書く側だけ。
-//! [`EntryKey`] は `crate::review::EntryKey` の経路を保つための再輸出——
-//! `studio/oto_review.rs` はこの経路のまま参照している。
+//! 台帳から組み直す本体と、確認の操作と書き戻しは `koeru-runtime` にある（T13）。
+//! 旧いコマンドと GraphQL が同じ関数を通る。 ここの再輸出は、`crate::review::…` の
+//! 経路を保つためのもの。
 //!
 //! # 正本は台帳
 //!
@@ -20,16 +18,13 @@
 
 use std::collections::HashMap;
 
-use koeru_align::review::{Entry, ReviewError, ReviewQueue, Slot};
-use koeru_align::validate;
-use koeru_audio::wav::MASTER_RATE_HZ;
-use koeru_core::db::{Ledger, OtoEntry, ReviewStateRow};
-use koeru_core::oto::Oto;
+use koeru_align::review::{ReviewError, ReviewQueue, Slot};
+use koeru_core::db::Ledger;
 use koeru_failure::Class;
 
 use crate::error::{AppError, Result};
 
-pub use koeru_runtime::review::EntryKey;
+pub use koeru_runtime::review::{EntryKey, save_entry, save_mode};
 
 /// 台帳からキューを組み直す。 本体は [`koeru_runtime::review::load`]。
 ///
@@ -38,104 +33,6 @@ pub use koeru_runtime::review::EntryKey;
 /// どのテイクの行に書くかを知らないため。
 pub fn load(ledger: &mut Ledger) -> Result<(ReviewQueue, HashMap<String, i32>)> {
     Ok(koeru_runtime::review::load(ledger)?)
-}
-
-/// エントリ1件の状態と固定を台帳へ書く。
-///
-/// 3つを1つのトランザクションで書く（[`Ledger::put_review_entry`]）。
-/// 途中で失敗すると、固定の無い人の値が残って次の再推定に消される。
-pub fn save_entry(ledger: &mut Ledger, take_id: i32, alias: &str, entry: &Entry) -> Result<()> {
-    ledger.put_review_entry(
-        take_id,
-        alias,
-        &entry.oto,
-        entry.state.as_str(),
-        entry.pins(),
-    )?;
-    Ok(())
-}
-
-/// キュー全体の進み方を台帳へ書く。
-pub fn save_mode(ledger: &mut Ledger, q: &ReviewQueue, over_budget: bool) -> Result<()> {
-    ledger.put_review_state(&ReviewStateRow {
-        mode: q.mode().as_str().to_owned(),
-        over_budget,
-        exported: q.is_exported(),
-    })?;
-    Ok(())
-}
-
-/// 書き出し前の検証（`REQ-JM8TNV`）で見た1件。 台帳はまだ変えていない。
-pub(crate) struct OtoCheck {
-    pub(crate) entry: OtoEntry,
-    /// 直したあとの5値。 直すところが無ければ、元のまま。
-    pub(crate) repaired: Oto,
-    /// 直しきれず、書き出しを止めるか。
-    pub(crate) unrepairable: bool,
-}
-
-/// 採用テイクの5値を検証し、どう直すかを出す（`REQ-JM8TNV`）。 台帳は読むだけ。
-///
-/// # Errors
-///
-/// 台帳を読めない。
-pub(crate) fn check_otos(ledger: &mut Ledger) -> Result<Vec<OtoCheck>> {
-    let entries = ledger.adopted_otos()?;
-    // 重複は WAV ごとに見る（`REQ-JM8TNV` (6)）。
-    //
-    // **全テイクのエイリアスを平らにして渡していた。** 別の WAV が同じ
-    // エイリアスを持つのは重複ではないのに、両方を修復不能として止めていた。
-    let mut by_take: HashMap<i32, Vec<&str>> = HashMap::new();
-    for e in &entries {
-        by_take.entry(e.take_id).or_default().push(&e.alias);
-    }
-    let duplicated: HashMap<i32, Vec<String>> = by_take
-        .into_iter()
-        .map(|(take, aliases)| {
-            let found = validate::find_duplicate_aliases(&aliases);
-            (take, found.into_iter().map(str::to_owned).collect())
-        })
-        .collect();
-
-    Ok(entries
-        .into_iter()
-        .map(|entry| {
-            // 長さは台帳が一緒に返す。1件ずつ引き直さない。
-            #[allow(
-                clippy::cast_precision_loss,
-                reason = "収録の長さは 2^53 フレームに届かない"
-            )]
-            let len_ms = entry.frames as f64 * 1000.0 / f64::from(MASTER_RATE_HZ);
-            let twice = duplicated
-                .get(&entry.take_id)
-                .is_some_and(|v| v.contains(&entry.alias));
-            let r = validate::repair(&entry.oto, len_ms, twice);
-
-            // 固定した値は直さない（`REQ-SPXC84`, `INV-7GK2P2`）。
-            //
-            // **修復結果をそのまま書き戻していた。** 固定の印は残るので、
-            // 画面は機械が動かした値を「手で決めました」と出していた。
-            // 人が決めた値は人のもので、自動修復もそこには手を出せない。
-            let mut repaired = entry.oto;
-            let mut touches_pinned = false;
-            for (i, slot) in Slot::ALL.into_iter().enumerate() {
-                if entry.pinned[i] {
-                    // 直したい値と違うなら、固定があるせいで直せていない。
-                    touches_pinned |=
-                        (slot.get(&r.oto) - slot.get(&entry.oto)).abs() > f64::EPSILON;
-                } else {
-                    slot.set(&mut repaired, slot.get(&r.oto));
-                }
-            }
-            OtoCheck {
-                entry,
-                repaired,
-                // 固定を避けたせいで違反が残るものも止める。 直せていないのに
-                // 通すと、`REQ-JM8TNV` が塞いだはずの形のまま書き出される。
-                unrepairable: !r.may_export() || touches_pinned,
-            }
-        })
-        .collect())
 }
 
 /// 原音設定の確認が済んでいるか（`INV-4Q5G7H`）。 台帳は読むだけ。
@@ -183,7 +80,7 @@ pub(crate) fn require_reviewed(ledger: &mut Ledger, queue: &ReviewQueue) -> Resu
 ///
 /// 直すところが残っている、台帳を読めない。
 pub(crate) fn require_repaired(ledger: &mut Ledger) -> Result<()> {
-    let left = check_otos(ledger)?
+    let left = koeru_runtime::review::check_otos(ledger)?
         .iter()
         .filter(|c| c.unrepairable || c.repaired != c.entry.oto)
         .count();

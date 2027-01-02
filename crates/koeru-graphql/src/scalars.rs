@@ -50,6 +50,7 @@ string_scalar!(
     CaptureId,
     DistributionId,
     EntryId,
+    EditingSessionId,
     ReleaseId,
     ExportPlanId,
     RowId,

@@ -4,13 +4,10 @@
 //!
 //! [`RecordingHost`]: koeru_runtime::recording::RecordingHost
 
-use std::sync::Arc;
-
 use async_graphql::{Context, InputObject, Object, Result, SimpleObject, Union};
 use koeru_failure::{Class, Outcome};
 use koeru_model::guide::GuideTempo as Tempo;
 use koeru_model::order::Mode;
-use koeru_runtime::ProjectReadSession;
 use koeru_runtime::audio::InputLeaseEnded as Ended;
 use koeru_runtime::host::{Based, HostFailure};
 use koeru_runtime::recording::{
@@ -20,7 +17,7 @@ use koeru_runtime::recording::{
 use super::{Capture, GuideTempo, RecordingOrder, RecordingOrderMode, RecordingRow, Take, take_id};
 use crate::Services;
 use crate::intent::{
-    Settled, invalid, reused, settle, stale, storage, unhandled, unread, unread_as,
+    Settled, invalid, reread, reused, settle, stale, storage, unhandled, unread, unread_as,
 };
 use crate::problem::{
     ActionRejected, Details, DeviceUnavailable, InputLeaseEnded, InvalidRequest, MutationReceipt,
@@ -38,21 +35,12 @@ fn details(e: &HostFailure, phase: &'static str) -> Mapped<Details> {
     Details::expected(e, e.outcome, phase)
 }
 
-/// 確定したあとの版の読み。 結果の中の欄が、引かれたときに開く。
-fn reread(ctx: &Context<'_>, lease: &ProjectLease) -> Result<Arc<ProjectReadSession>> {
-    const PHASE: &str = "recording.reread";
-    let session = ctx
-        .data::<Services>()?
-        .project(&lease.0)
-        .and_then(|(runtime, lease)| runtime.read(&lease))
-        .map_err(|e| Unexpected::of(&e, Outcome::Unknown, PHASE))?;
-    Ok(Arc::new(session))
-}
+const REREAD: &str = "recording.reread";
 
 /// 確定したものが、読み直した版に無い。
 fn vanished() -> Unexpected {
     let e = stored::unknown_take();
-    Unexpected::of(&e, Outcome::Unknown, "recording.reread")
+    Unexpected::of(&e, Outcome::Unknown, REREAD)
 }
 
 // ## 録り始める
@@ -166,7 +154,7 @@ struct TakeCommitted {
 #[Object]
 impl TakeCommitted {
     async fn take(&self, ctx: &Context<'_>) -> Result<Take> {
-        let session = reread(ctx, &self.lease)?;
+        let session = reread(ctx, &self.lease, REREAD)?;
         Take::find(&session, self.take)?.ok_or_else(|| vanished().into())
     }
 }
@@ -214,7 +202,7 @@ struct RecordingOrderChosen {
 #[Object]
 impl RecordingOrderChosen {
     async fn order(&self, ctx: &Context<'_>) -> Result<RecordingOrder> {
-        Ok(RecordingOrder(reread(ctx, &self.lease)?))
+        Ok(RecordingOrder(reread(ctx, &self.lease, REREAD)?))
     }
 }
 
@@ -254,7 +242,7 @@ struct TakeAdopted {
 #[Object]
 impl TakeAdopted {
     async fn row(&self, ctx: &Context<'_>) -> Result<RecordingRow> {
-        let session = reread(ctx, &self.lease)?;
+        let session = reread(ctx, &self.lease, REREAD)?;
         RecordingRow::find(&session, &self.row.0)?.ok_or_else(|| vanished().into())
     }
 }
@@ -305,7 +293,7 @@ struct TakeRenamed {
 #[Object]
 impl TakeRenamed {
     async fn take(&self, ctx: &Context<'_>) -> Result<Take> {
-        let session = reread(ctx, &self.lease)?;
+        let session = reread(ctx, &self.lease, REREAD)?;
         Take::find(&session, self.take)?.ok_or_else(|| vanished().into())
     }
 }

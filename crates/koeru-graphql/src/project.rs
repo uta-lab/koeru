@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use crate::context::Reads;
 use crate::distribution::DistributionFacet;
+use crate::editor::EditorFacet;
 use crate::intent::{Settled, lease_expired, settle, storage, unhandled};
 use crate::jobs::JobQueue;
 use crate::problem::{
@@ -26,6 +27,7 @@ use crate::problem::{
 };
 use crate::recording::RecordingFacet;
 use crate::repertoire::RepertoireFacet;
+use crate::review::ReviewFacet;
 use crate::scalars::{EventCursor, OperationId, ProjectId, ProjectLease, Revision};
 use crate::shared::{EventGap, MAX_WINDOW, RecordingMethod, int};
 use crate::voice::{ImageColor, VoiceSummary};
@@ -217,6 +219,14 @@ impl Project {
 
     async fn repertoire(&self) -> RepertoireFacet {
         RepertoireFacet(Arc::clone(&self.session))
+    }
+
+    async fn review(&self) -> ReviewFacet {
+        ReviewFacet(Arc::clone(&self.session))
+    }
+
+    async fn editor(&self) -> EditorFacet {
+        EditorFacet(Arc::clone(&self.runtime))
     }
 
     async fn distribution(&self) -> DistributionFacet {

@@ -11,6 +11,8 @@ mod distribution;
 mod observe;
 #[path = "execute_recording/mod.rs"]
 mod recording;
+#[path = "execute/review.rs"]
+mod review;
 #[path = "execute/takes.rs"]
 mod takes;
 
@@ -354,6 +356,10 @@ fn executor(
         .as_object_mut()
         .expect("オブジェクトであること")
         .append(&mut takes::operations());
+    operations
+        .as_object_mut()
+        .expect("オブジェクトであること")
+        .append(&mut review::operations());
     for (name, document) in recording::operations() {
         operations[name] = json!(document);
     }
@@ -371,6 +377,7 @@ fn executor(
             subbanks: Arc::new(NoSubbanks),
             recording: Arc::clone(recording) as Arc<dyn RecordingHost>,
             exports: Arc::clone(exports) as Arc<dyn ExportHost>,
+            reviews: Arc::new(review::Fake(Arc::clone(slot))),
             songs: Arc::new(NoSongs),
             application: Arc::new(NoApplication),
             receipts: Receipts::default(),
