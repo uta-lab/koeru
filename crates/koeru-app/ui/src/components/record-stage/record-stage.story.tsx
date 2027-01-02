@@ -3,9 +3,14 @@ import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { RecordStage } from ".";
 import { boardPitch } from "~/components/record-timeline/fixture";
+import { leaseOf } from "~/components/project-gate/open.mock";
 import { TakeSwitch } from "~/components/take-switch";
+import type { TakeId } from "~/lib/graphql/scalars";
 import { api } from "~/lib/ipc";
+import { 波形を答える } from "~/lib/recording.mock";
 import { voiceStyle } from "~/lib/voice-color";
+
+const ADOPTED = "12" as TakeId;
 
 /** ボードの行（ぱぱぴぷぺぽんば）のエイリアス 15 個。 */
 const ALIASES = [
@@ -26,18 +31,13 @@ const ALIASES = [
   "ば",
 ];
 
-const points = Array.from({ length: 600 }, (_, i) => {
-  const env = Math.exp(-((((i / 600) % 0.2) - 0.1) ** 2) / 0.002);
-  return [-env * 0.8, env] as [number, number];
-});
-
 const takeSwitch = (
   <TakeSwitch
     takes={[
-      { id: 11, generation: 1, label: null, invalid: false },
-      { id: 12, generation: 2, label: "ちょい弱め", invalid: false },
+      { id: "11" as TakeId, generation: 1, label: null, invalid: false },
+      { id: ADOPTED, generation: 2, label: "ちょい弱め", invalid: false },
     ]}
-    adopted={12}
+    adopted={ADOPTED}
     onAdopt={fn()}
     onRename={fn()}
     onNew={fn()}
@@ -62,7 +62,7 @@ const meta = {
     ),
   ],
   args: {
-    voiceId: "v1",
+    lease: leaseOf("v1"),
     rowText: "ぱ ぱ ぴ ぷ ぺ ぽ ん ば",
     aliases: ALIASES,
     phase: "idle",
@@ -80,7 +80,7 @@ const meta = {
   beforeEach: () => {
     mocked(api.streamEnvelope).mockResolvedValue(1);
     mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
-    mocked(api.waveformWindow).mockResolvedValue(points);
+    波形を答える();
   },
 } satisfies Meta<typeof RecordStage>;
 
@@ -151,7 +151,7 @@ export const 確かめている: Story = {
 /** 録ったあと（S04-Unlocked）。 採用テイクの波形と F0、右上にテイクの切り替え。 */
 export const 確定後: Story = {
   args: {
-    take: { id: 12, durationMs: 4000, name: "ちょい弱め" },
+    take: { id: ADOPTED, durationMs: 4000, name: "ちょい弱め" },
     pitch: boardPitch(8),
     takes: takeSwitch,
   },
@@ -168,7 +168,7 @@ export const 確定後: Story = {
 
 /** F0 の解析がまだ。 波形は出し、F0 の欄は目盛りだけで、名前が言う。 */
 export const F0がまだ: Story = {
-  args: { take: { id: 12, durationMs: 4000, name: "ちょい弱め" }, pitch: null },
+  args: { take: { id: ADOPTED, durationMs: 4000, name: "ちょい弱め" }, pitch: null },
   play: async ({ canvasElement }) => {
     await expect(
       within(canvasElement).getByRole("img", { name: "音高の記録。 まだ解析しています" }),

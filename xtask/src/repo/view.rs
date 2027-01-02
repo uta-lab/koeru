@@ -356,13 +356,12 @@ fn walk_working_tree(root: &Path, dir: &str) -> Walked {
     let mut out = Walked::default();
     let mut stack = vec![start];
     while let Some(d) = stack.pop() {
-        let entries = fs::read_dir(&d).and_then(Iterator::collect::<std::io::Result<Vec<_>>>);
-        let entries = match entries {
-            Ok(entries) => entries,
+        let shown = relative(&d).unwrap_or_default();
+        let entries = match fs::read_dir(&d) {
+            Ok(entries) => readable(entries, &shown, &mut out.unreadable),
             // 無いディレクトリは、0 件と同じ。
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => {
-                let shown = relative(&d).unwrap_or_default();
                 out.unreadable.push(format!("{shown}: {e}"));
                 continue;
             }
@@ -371,7 +370,9 @@ fn walk_working_tree(root: &Path, dir: &str) -> Walked {
             let p = e.path();
             let name = e.file_name();
             let name = name.to_string_lossy();
-            if p.is_dir() {
+            // 親の中へ入る権限が無いと `is_dir` は偽になる。 一覧が持つ種類も見て、ディレクトリを
+            // ファイルと取り違えない。
+            if p.is_dir() || e.file_type().is_ok_and(|t| t.is_dir()) {
                 if SKIPPED_DIRS.contains(&name.as_ref()) {
                     continue;
                 }
@@ -384,6 +385,21 @@ fn walk_working_tree(root: &Path, dir: &str) -> Walked {
     out.files.sort();
     out.unreadable.sort();
     out
+}
+
+/// 読めた項目だけを返し、読めなかった分は `unreadable` に足す。 1件のために、残りまで落とさない。
+fn readable<T>(
+    entries: impl Iterator<Item = std::io::Result<T>>,
+    dir: &str,
+    unreadable: &mut Vec<String>,
+) -> Vec<T> {
+    entries
+        .filter_map(|entry| {
+            entry
+                .map_err(|e| unreadable.push(format!("{dir} の中の1件: {e}")))
+                .ok()
+        })
+        .collect()
 }
 
 fn walk_revision(root: &Path, sha: &str, dir: &str) -> Vec<String> {
@@ -700,6 +716,46 @@ mod tests {
 
         let revision = RepoView::revision(repo.root(), &sha).unwrap().walk("");
         assert_eq!(revision, want, "版の走査");
+    }
+
+    /// 一覧の途中の失敗は OS にしか起こせないので、読み取った列を渡して見る。
+    #[test]
+    fn 読めない1件があっても残りを返す() {
+        let entries = [
+            Ok("a.rs"),
+            Err(std::io::Error::other("壊れた項目")),
+            Ok("b.rs"),
+        ];
+        let mut unreadable = Vec::new();
+        assert_eq!(
+            readable(entries.into_iter(), "src", &mut unreadable),
+            ["a.rs", "b.rs"]
+        );
+        assert_eq!(unreadable, ["src の中の1件: 壊れた項目"]);
+    }
+
+    /// 名前は並べられるが中へ入れないディレクトリ（`0o444`）。 その下のディレクトリも、読めないと言う。
+    #[cfg(unix)]
+    #[test]
+    fn 中へ入れないディレクトリの下のディレクトリを読めないと言う() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let repo = Repo::new("walk-no-search");
+        repo.write("src/closed/sub/a.rs", "fn a() {}\n");
+        repo.write("src/b.rs", "fn b() {}\n");
+        let closed = repo.root().join("src/closed");
+        let set = |mode| {
+            fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).expect("変えられる");
+        };
+        set(0o444);
+        let view = RepoView::working_tree(repo.root());
+        let (files, unreadable) = (view.walk("src"), view.unreadable_dirs("src"));
+        set(0o755);
+        assert_eq!(files, ["src/b.rs"]);
+        assert_eq!(unreadable.len(), 1, "{unreadable:?}");
+        assert!(
+            unreadable[0].starts_with("src/closed/sub: "),
+            "{unreadable:?}"
+        );
     }
 
     /// メモリ上の view は、渡した本文だけを読み、版を持たない。

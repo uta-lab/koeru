@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import type { ProjectLease, TakeId } from "~/lib/graphql/scalars";
 import type { EnvelopeView } from "~/lib/ipc";
-import { takeBarsQuery } from "~/lib/queries";
+import { waveQuery } from "~/lib/recording";
 import { useEnvelopeStream } from "~/lib/use-envelope-stream";
 
 import { WAVE_BARS } from ".";
@@ -22,10 +23,10 @@ export type WaveSource =
   | { kind: "live" }
   | { kind: "recording" }
   | { kind: "hold" }
-  | { kind: "take"; takeId: number; durationMs: number };
+  | { kind: "take"; takeId: TakeId; durationMs: number };
 
 type Options = {
-  voiceId: string;
+  lease: ProjectLease;
   source: WaveSource;
   beatMs: number;
   /** 尺の長さ（`timelineCells` × 拍）。 */
@@ -42,7 +43,7 @@ const amplitude = ([lo, hi]: readonly [number, number]) => Math.max(-lo, hi);
  * 画面の時計で数える。 目盛りの窓は録りはじめより前も含むので、助走のマスにも
  * 過ぎたカウントの音が入る。
  */
-export const useTimelineWave = ({ voiceId, source, beatMs, spanMs }: Options) => {
+export const useTimelineWave = ({ lease, source, beatMs, spanMs }: Options) => {
   /** 録った音。 尺の時刻を `STEP_MS` で割った位置ごとの大きさ。 */
   const [recorded, setRecorded] = useState<readonly (number | undefined)[]>([]);
   const [live, setLive] = useState<readonly [number, number][]>([]);
@@ -77,12 +78,12 @@ export const useTimelineWave = ({ voiceId, source, beatMs, spanMs }: Options) =>
   });
 
   const take = useQuery({
-    ...takeBarsQuery(
-      voiceId,
-      source.kind === "take" ? source.takeId : -1,
-      source.kind === "take" ? source.durationMs : 0,
-      source.kind === "take" ? Math.ceil((source.durationMs / spanMs) * WAVE_BARS) : 0,
-    ),
+    ...waveQuery({
+      lease,
+      take: source.kind === "take" ? source.takeId : ("" as TakeId),
+      durationMs: source.kind === "take" ? source.durationMs : 0,
+      pixels: source.kind === "take" ? Math.ceil((source.durationMs / spanMs) * WAVE_BARS) : 0,
+    }),
     enabled: source.kind === "take",
   });
 

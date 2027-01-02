@@ -2,8 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, mocked } from "storybook/test";
 
 import { LastTake } from ".";
+import { leaseOf } from "~/components/project-gate/open.mock";
 import { api } from "~/lib/ipc";
 import type { OtoView, TakeView } from "~/lib/ipc";
+import { 波形を答える } from "~/lib/recording.mock";
 
 /** 1行から5音取れた（`REQ-QX54CN`）。 */
 const otos: OtoView[] = ["た", "ち", "つ", "て", "と"].map((alias, i) => ({
@@ -14,13 +16,6 @@ const otos: OtoView[] = ["た", "ち", "つ", "て", "と"].map((alias, i) => ({
   preutterance_ms: 152,
   overlap_ms: 48,
 }));
-
-/** 上下対称でない包絡。実際の min/max を描いていることが分かる。 */
-const points = Array.from({ length: 600 }, (_, i) => {
-  const t = i / 600;
-  const env = Math.exp(-(((t % 0.2) - 0.1) ** 2) / 0.002);
-  return [-env * 0.8, env] as [number, number];
-});
 
 const thumbnail = Array.from({ length: 512 }, (_, i) => {
   const t = i / 512;
@@ -49,6 +44,7 @@ const meta = {
   title: "領域/LastTake",
   component: LastTake,
   args: {
+    lease: leaseOf("11111111-1111-4111-8111-111111111111"),
     voiceId: "11111111-1111-4111-8111-111111111111",
     take,
     rowText: "た ち つ て と",
@@ -61,7 +57,7 @@ const meta = {
   decorators: [(Story) => <div className="w-80">{Story()}</div>],
   beforeEach: () => {
     mocked(api.otosOfTake).mockResolvedValue(otos);
-    mocked(api.waveformWindow).mockResolvedValue(points);
+    波形を答える();
   },
 } satisfies Meta<typeof LastTake>;
 
@@ -87,7 +83,7 @@ export const 声を見つけられなかった: Story = {
   beforeEach: () => {
     // 切り出しが1つも取れていないので、帯は出ない。
     mocked(api.otosOfTake).mockResolvedValue([]);
-    mocked(api.waveformWindow).mockResolvedValue(points);
+    波形を答える();
   },
 };
 

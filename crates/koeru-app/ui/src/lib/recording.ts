@@ -1,0 +1,505 @@
+/*
+ * 収録の読みと指示。 収録・音源・テイクの画面が同じものを読む。
+ */
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
+
+import { graphql } from "~/gql";
+import type {
+  AdoptTakeMutationVariables,
+  ChooseRecordingOrderMutationVariables,
+  RenameTakeMutationVariables,
+  SetGuideTempoMutationVariables,
+  TypedDocumentString,
+} from "~/gql/graphql";
+import { execute, graphqlQuery, newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectLease, Revision, SubbankId, TakeId } from "~/lib/graphql/scalars";
+
+/** 開いている音源。 貸与が切れていれば、その理由を投げる。 */
+const opened = <T extends { __typename: string }>(project: T) => {
+  if (project.__typename !== "Project") {
+    throw new Error((project as { message?: string }).message ?? "音源が開かれていません");
+  }
+  return project as Extract<T, { __typename: "Project" }>;
+};
+
+/** `graphqlQuery` と同じ鍵。 結果の形が違うので、生の結果の型は外す。 */
+const keyOf = <TResult, TVariables extends Record<string, unknown>>(
+  document: TypedDocumentString<TResult, TVariables>,
+  variables: TVariables,
+) => [...graphqlQuery(document, variables).queryKey];
+
+/**
+ * 結果を使う形へほどく読み。
+ *
+ * ほどくのは `select` ではなく取得の中。 `select` が投げた失敗は、取得できた結果が
+ * 手元にあるので境界へ届かず、`data` が `undefined` のまま描かれる。
+ */
+const read = <TResult, TVariables extends Record<string, unknown>, T>(
+  document: TypedDocumentString<TResult, TVariables>,
+  variables: TVariables,
+  open: (result: TResult) => T,
+) =>
+  queryOptions({
+    queryKey: keyOf(document, variables),
+    queryFn: async () => open(await execute(document, variables)),
+  });
+
+/**
+ * 窓を進めながら全部読む。 1回に読む数は、文書に書いた契約の上限（`WindowInput.limit`）。
+ *
+ * 途中で版が動いたら先頭から読み直す。 つなぎ目で行が抜けたり重なったりした一覧を作らない。
+ */
+const readAll = async <T>(
+  page: (offset: number) => Promise<{ revision: Revision; total: number; items: readonly T[] }>,
+): Promise<{ revision: Revision; items: T[] }> => {
+  let items: T[] = [];
+  let revision: Revision | null = null;
+  for (;;) {
+    // 次の窓は前の窓の長さと版で決まるので、並べて読めない。
+    // oxlint-disable-next-line no-await-in-loop
+    const next = await page(items.length);
+    if (revision !== null && next.revision !== revision) {
+      items = [];
+      revision = null;
+      continue;
+    }
+    revision = next.revision;
+    items = [...items, ...next.items];
+    if (next.items.length === 0 || items.length >= next.total) return { revision, items };
+  }
+};
+
+const RecordingProgressDocument = graphql(`
+  query RecordingProgress($lease: ProjectLease!, $subbank: SubbankId) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        voice {
+          covered
+          required
+        }
+        recording {
+          order {
+            mode
+            upcoming(window: { offset: 0, limit: 1 }, subbank: $subbank) {
+              items {
+                id
+                prompt
+              }
+            }
+          }
+          remaining {
+            seconds
+            rows
+          }
+          subbanks {
+            tone {
+              midi
+              name
+            }
+            progress {
+              recordedRows
+              rows
+            }
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+/**
+ * 進み具合を、溜めたものを通さずに読む。 確定の直後と、連続収録の1周ごとに要る。
+ *
+ * `fetchQuery` にしない。 確定より前に始まった取得が走っていると、それに相乗りして
+ * 確定する前の台帳の答えを受け取る。
+ */
+export const readProgress = async (lease: ProjectLease, subbank: SubbankId | null) => {
+  const { project } = await execute(RecordingProgressDocument, { lease, subbank });
+  const { voice, recording } = opened(project);
+  return {
+    covered: voice.covered,
+    required: voice.required,
+    mode: recording.order.mode,
+    next: recording.order.upcoming.items[0] ?? null,
+    remaining: recording.remaining,
+    subbanks: recording.subbanks,
+  };
+};
+
+/**
+ * いまの進み具合と、次に録る行。
+ *
+ * `subbank` を指すと、次の行だけがその枠の録る順の先頭になる（`DEC-SN979J`）。 ほかの数は
+ * 版全体のまま。 次に録る行は録る順の先頭で、どこから読んでも同じ規則になる。
+ */
+export const progressQuery = (lease: ProjectLease, subbank: SubbankId | null = null) =>
+  queryOptions({
+    queryKey: keyOf(RecordingProgressDocument, { lease, subbank }),
+    queryFn: () => readProgress(lease, subbank),
+  });
+
+export type RecordingProgress = Awaited<ReturnType<typeof readProgress>>;
+
+/** 音高ごとの消化率（`REQ-M5YW6F`）。 同じ音高の枠は足し、低い順に並べる。 */
+export const progressByTone = ({ subbanks }: Pick<RecordingProgress, "subbanks">) => {
+  const tones = new Map<number, { tone: string; done: number; total: number }>();
+  for (const { tone, progress } of subbanks) {
+    const sum = tones.get(tone.midi) ?? { tone: tone.name, done: 0, total: 0 };
+    sum.done += progress.recordedRows;
+    sum.total += progress.rows;
+    tones.set(tone.midi, sum);
+  }
+  return [...tones].toSorted(([a], [b]) => a - b).map(([, sum]) => sum);
+};
+
+const RecordingRowsDocument = graphql(`
+  query RecordingRows($lease: ProjectLease!, $offset: Int!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        revision
+        recording {
+          rows(window: { offset: $offset, limit: 1000 }) {
+            total
+            items {
+              ...ItemList_RecordingRow
+              id
+              subbank
+              prompt
+              state
+              unitCount
+              moraCount
+              hardMoraCount
+              targets {
+                renderedAlias
+              }
+              adoptedTake
+              takes(window: { offset: 0, limit: 1000 }) {
+                items {
+                  ...TakeGenerations_Take
+                  id
+                  generation
+                  durationMs
+                  validity
+                  label
+                }
+              }
+            }
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+const readRows = (lease: ProjectLease) =>
+  readAll(async (offset) => {
+    const { project } = await execute(RecordingRowsDocument, { lease, offset });
+    const { revision, recording } = opened(project);
+    return { revision, total: recording.rows.total, items: recording.rows.items };
+  });
+
+/** 行と、その行のテイク。 読んだ版も持つ。 */
+export const rowsQuery = (lease: ProjectLease) =>
+  queryOptions({
+    queryKey: keyOf(RecordingRowsDocument, { lease, offset: 0 }),
+    queryFn: () => readRows(lease),
+  });
+
+export type RecordingRow = Awaited<ReturnType<typeof readRows>>["items"][number];
+
+const UpcomingRowsDocument = graphql(`
+  query UpcomingRows($lease: ProjectLease!, $offset: Int!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        revision
+        recording {
+          order {
+            upcoming(window: { offset: $offset, limit: 1000 }) {
+              total
+              items {
+                id
+              }
+            }
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+/** 録る順の全部（`REQ-H7KYYF`）。 収録済みの行は入らない。 */
+export const upcomingQuery = (lease: ProjectLease) =>
+  queryOptions({
+    queryKey: keyOf(UpcomingRowsDocument, { lease, offset: 0 }),
+    queryFn: async () => {
+      const { items } = await readAll(async (offset) => {
+        const { project } = await execute(UpcomingRowsDocument, { lease, offset });
+        const { revision, recording } = opened(project);
+        return { revision, ...recording.order.upcoming };
+      });
+      return items.map((row) => row.id);
+    },
+  });
+
+const RecordingGuideDocument = graphql(`
+  query RecordingGuide($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        recording {
+          autoAdvanceMs
+          guideTempo {
+            ...RecordToolbar_GuideTempo
+            beatMs
+            leadInMs
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+/** ガイドのテンポ（`REQ-XED0WY`、`DEC-0XVAY6`）と、1フレーズの長さ（`REQ-9CQ937`）。 */
+export const guideQuery = (lease: ProjectLease) =>
+  read(RecordingGuideDocument, { lease }, ({ project }) => opened(project).recording);
+
+const TakePitchDocument = graphql(`
+  query TakePitch($lease: ProjectLease!, $take: TakeId!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        recording {
+          take(id: $take) {
+            pitch {
+              ...RecordTimeline_PitchTrack
+            }
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+/**
+ * 確定したテイクの F0。 解析がまだなら `null`。
+ *
+ * 録っている途中には引かない（`DEC-RM0QCP`）。
+ */
+export const pitchQuery = (lease: ProjectLease, take: TakeId) =>
+  read(TakePitchDocument, { lease, take }, ({ project }) => {
+    const found = opened(project).recording.take;
+    if (found === null || found === undefined) throw new Error("そのテイクは台帳に無い");
+    return found.pitch ?? null;
+  });
+
+const TakeWaveDocument = graphql(`
+  query TakeWave($input: WaveformWindowInput!) {
+    waveformWindow(input: $input) {
+      __typename
+      ... on WaveformWindow {
+        columns {
+          low
+          high
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+type Wave = { lease: ProjectLease; take: TakeId; durationMs: number; pixels: number };
+
+const waveVariables = ({ lease, take, durationMs, pixels }: Wave) => ({
+  input: { lease, take, fromMs: 0, toMs: durationMs, pixels },
+});
+
+/** テイクの全長を `pixels` 本に畳んだ min/max（`REQ-BV92MN`）。 */
+export const readWave = async (wave: Wave) => {
+  const { waveformWindow } = await execute(TakeWaveDocument, waveVariables(wave));
+  if (waveformWindow.__typename !== "WaveformWindow") throw new Error(waveformWindow.message);
+  return waveformWindow.columns.map(({ low, high }): readonly [number, number] => [low, high]);
+};
+
+export const waveQuery = (wave: Wave) =>
+  queryOptions({
+    queryKey: keyOf(TakeWaveDocument, waveVariables(wave)),
+    queryFn: () => readWave(wave),
+  });
+
+const RecordingSpaceDocument = graphql(`
+  query RecordingSpace($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        recording {
+          space {
+            remainingRows
+            rowsThatFit
+            sufficient
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+/** 残り全部を録り切れるか（`REQ-GF2NTS`）。 保存先の空きはいつでも動くので、溜めない。 */
+export const readSpace = async (lease: ProjectLease) => {
+  const { project } = await execute(RecordingSpaceDocument, { lease });
+  return opened(project).recording.space;
+};
+
+const AdoptTakeDocument = graphql(`
+  mutation AdoptTake(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $baseRevision: Revision!
+    $row: RowId!
+    $take: TakeId!
+  ) {
+    adoptTake(
+      input: {
+        lease: $lease
+        operationId: $operationId
+        baseRevision: $baseRevision
+        row: $row
+        take: $take
+      }
+    ) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+/**
+ * 採用するテイクを切り替える（`REQ-XZ0PTZ`）。 切り替えられなかった理由は投げる。
+ *
+ * 版は送る直前に読み直し、読んだ一覧は画面にも出す。 マイクを開くだけでも収録セッションが
+ * 始まって版が進むので、画面を開いたときの版を送ると、行もテイクも変わっていないのに断られる。
+ *
+ * それでも衝突したら、1回だけ読み直して送り直す。 読みはテイクの確定を待たないが、採用は
+ * 待つので、確定の途中に押すと、待つあいだに版が進む。 中身の違う指示になるので、
+ * 2回目は別の `operationId` で送る。
+ */
+export const adoptTake = async (
+  queryClient: QueryClient,
+  variables: Omit<AdoptTakeMutationVariables, "baseRevision">,
+): Promise<void> => {
+  const send = async (operationId: OperationId) => {
+    const rows = await readRows(variables.lease);
+    queryClient.setQueryData(rowsQuery(variables.lease).queryKey, rows);
+    const { adoptTake: payload } = await execute(AdoptTakeDocument, {
+      ...variables,
+      operationId,
+      baseRevision: rows.revision,
+    });
+    return payload.outcome;
+  };
+  let outcome = await send(variables.operationId);
+  if (outcome.__typename === "RevisionConflict") outcome = await send(newOperationId());
+  if (outcome.__typename !== "TakeAdopted") throw new Error(outcome.message);
+};
+
+const RenameTakeDocument = graphql(`
+  mutation RenameTake(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $take: TakeId!
+    $label: String
+  ) {
+    renameTake(input: { lease: $lease, operationId: $operationId, take: $take, label: $label }) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+/** テイクに名前を付ける・変える・消す。 変えられなかった理由は投げる。 */
+export const renameTake = async (variables: RenameTakeMutationVariables): Promise<void> => {
+  const { outcome } = (await execute(RenameTakeDocument, variables)).renameTake;
+  if (outcome.__typename !== "TakeRenamed") throw new Error(outcome.message);
+};
+
+const ChooseRecordingOrderDocument = graphql(`
+  mutation ChooseRecordingOrder(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $mode: RecordingOrderMode!
+  ) {
+    chooseRecordingOrder(input: { lease: $lease, operationId: $operationId, mode: $mode }) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+/** 録る順を切り替える（`REQ-H7KYYF` の (b)）。 切り替えられなかった理由は投げる。 */
+export const chooseRecordingOrder = async (
+  variables: ChooseRecordingOrderMutationVariables,
+): Promise<void> => {
+  const { outcome } = (await execute(ChooseRecordingOrderDocument, variables)).chooseRecordingOrder;
+  if (outcome.__typename !== "RecordingOrderChosen") throw new Error(outcome.message);
+};
+
+const SetGuideTempoDocument = graphql(`
+  mutation SetGuideTempo($lease: ProjectLease!, $operationId: OperationId!, $bpm: Int!) {
+    setGuideTempo(input: { lease: $lease, operationId: $operationId, bpm: $bpm }) {
+      outcome {
+        __typename
+        ... on GuideTempoSet {
+          tempo {
+            ...RecordToolbar_GuideTempo
+            beatMs
+            leadInMs
+          }
+        }
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+/** テンポを変えて、変えたあとの値を返す（`DEC-0XVAY6`）。 変えられなかった理由は投げる。 */
+export const setGuideTempo = async (variables: SetGuideTempoMutationVariables) => {
+  const { outcome } = (await execute(SetGuideTempoDocument, variables)).setGuideTempo;
+  if (outcome.__typename !== "GuideTempoSet") throw new Error(outcome.message);
+  return outcome.tempo;
+};

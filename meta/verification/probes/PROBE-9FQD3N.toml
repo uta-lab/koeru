@@ -14,4 +14,5 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 124
+min_cases = 118
+reduction_reasons = ['min_cases: ガイドのテンポとテイクの読みの旧いコマンドを消し、その型の試験 6 件も消した。 範囲、録音中の拒否、書けないとき、無声の null、枝の名前は、koeru-graphql の execute と koeru-app の take_protocol が GraphQL の側で見る']

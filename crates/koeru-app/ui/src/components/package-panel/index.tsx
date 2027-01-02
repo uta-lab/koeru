@@ -3,14 +3,13 @@ import { useSuspenseQueries } from "@tanstack/react-query";
 
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
-import type { RowTakesView } from "~/lib/ipc";
 import { detailLabel, findingLabel, placeLabel } from "~/lib/labels";
 import { packageStateQuery, preflightQuery } from "~/lib/queries";
 
 type PackagePanelProps = {
   /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
   voiceId: string;
-  rows: readonly RowTakesView[];
+  rows: readonly { id: string; prompt: string }[];
   /** その行の録った回へ入る（`REQ-96JNRE` の横移動）。 */
   onOpenRow: (rowId: string) => void;
 };
@@ -43,7 +42,7 @@ export const PackagePanel = ({ voiceId, rows, onOpenRow }: PackagePanelProps) =>
     queries: [preflightQuery(voiceId), packageStateQuery(voiceId)],
   });
 
-  const textOf = (rowId: string) => rows.find((r) => r.row_id === rowId)?.text ?? "この行";
+  const textOf = (rowId: string) => rows.find((r) => r.id === rowId)?.prompt ?? "この行";
   const missing = state.missing_aliases.length;
   /*
    * 関門ごとに1件として数える。

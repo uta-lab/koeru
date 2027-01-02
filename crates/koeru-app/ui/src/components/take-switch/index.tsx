@@ -4,10 +4,11 @@ import { Button } from "~/components/button";
 import { Field } from "~/components/field";
 import { Icon } from "~/components/icon";
 import { Segment } from "~/components/segment";
+import type { TakeId } from "~/lib/graphql/scalars";
 
-/** 切り替えの候補1つ。 `TakeSummaryView` から要るものだけ。 */
+/** 切り替えの候補1つ。 `Take` から要るものだけ。 */
 export type TakeChoice = {
-  id: number;
+  id: TakeId;
   /** 何本目か（1 始まり）。 名前が無いときの表示に使う。 */
   generation: number;
   /** 本人が付けた名前。 */
@@ -19,11 +20,11 @@ export type TakeChoice = {
 type TakeSwitchProps = {
   takes: readonly TakeChoice[];
   /** いま採用しているテイク。 無ければ最後のテイクを選んでいるものとして出す。 */
-  adopted: number | null;
+  adopted: TakeId | null;
   /** 別のテイクを選んだとき。 採用を切り替えるのは受け取った側（`REQ-TZ67WK`）。 */
-  onAdopt: (takeId: number) => void;
+  onAdopt: (takeId: TakeId) => void;
   /** 名前を決めたとき。 空にしたら `null`（既定の「テイク N」へ戻す）。 */
-  onRename: (takeId: number, label: string | null) => void;
+  onRename: (takeId: TakeId, label: string | null) => void;
   /** ＋ を押したとき。 この行をカウントから録り直し、新しいテイクにする。 */
   onNew: () => void;
   /** 録っているあいだなど、いま切り替えさせない。 */
@@ -32,7 +33,7 @@ type TakeSwitchProps = {
   cannotRecord?: boolean;
 };
 
-/** 名前が無ければ「テイク N」。 名前の既定は Rust ではなく画面が持つ（`TakeSummaryView.label`）。 */
+/** 名前が無ければ「テイク N」。 名前の既定は Rust ではなく画面が持つ（`Take.label`）。 */
 export const takeName = (take: Pick<TakeChoice, "generation" | "label">): string =>
   take.label ?? `テイク ${take.generation}`;
 
@@ -98,14 +99,14 @@ export const TakeSwitch = ({
             size="sm"
             reserveTrailing
             groupRef={group}
-            value={String(current.id)}
+            value={current.id}
             onValueChange={(value) => {
               // 前のテイクの名前を打ちかけたまま、別のテイクへ当てない。
               setDraft(null);
-              onAdopt(Number(value));
+              onAdopt(value as TakeId);
             }}
             options={takes.map((t) => ({
-              value: String(t.id),
+              value: t.id,
               label: takeName(t),
               disabled: disabled || t.invalid,
             }))}
