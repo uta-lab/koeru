@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, mocked, userEvent, waitFor } from "storybook/test";
 
 import { AlignCard } from ".";
+import { BundledModelNoticeDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
 import { api } from "~/lib/ipc";
 
 const NOTICE = `# 同梱しているモデルと辞書
@@ -13,6 +15,12 @@ const NOTICE = `# 同梱しているモデルと辞書
 - ライセンス: CC-BY-4.0
 - 帰属表示: Montreal Forced Aligner contributors
 `;
+
+const 表記 = () => {
+  on(BundledModelNoticeDocument).respond(() => ({
+    application: { bundledModelNotice: NOTICE },
+  }));
+};
 
 const meta = {
   title: "領域/AlignCard",
@@ -31,7 +39,7 @@ type Story = StoryObj<typeof meta>;
 export const 今のモデルで作られている: Story = {
   beforeEach: () => {
     mocked(api.staleTakes).mockResolvedValue([]);
-    mocked(api.modelNotice).mockResolvedValue(NOTICE);
+    表記();
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("いま入っているモデル"));
@@ -41,7 +49,7 @@ export const 今のモデルで作られている: Story = {
 export const 前の版のモデルで作られたものがある: Story = {
   beforeEach: () => {
     mocked(api.staleTakes).mockResolvedValue(["s001", "s003"]);
-    mocked(api.modelNotice).mockResolvedValue(NOTICE);
+    表記();
   },
   play: async ({ canvasElement }) => {
     // 行 ID を出さない（`DEC-P21MMF`）。読み上げの名前にも入れない。
@@ -55,7 +63,7 @@ export const 前の版のモデルで作られたものがある: Story = {
 export const 帰属表示を開く: Story = {
   beforeEach: () => {
     mocked(api.staleTakes).mockResolvedValue([]);
-    mocked(api.modelNotice).mockResolvedValue(NOTICE);
+    表記();
   },
   play: async ({ canvasElement }) => {
     const toggle = await waitFor(() => {

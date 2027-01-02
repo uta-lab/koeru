@@ -6,8 +6,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/** 開いている音源の環と色（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。 */
-	voiceState: (options?: InvokeOptions) => typedError<VoiceStateView, AppError>(__TAURI_INVOKE("voice_state", undefined, options)),
 	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
 	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
 	/**
@@ -72,58 +70,6 @@ export const commands = {
 	 * 回り込みが確かめられていなければ鳴らさない。
 	 */
 	playPitch: (midi: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("play_pitch", { midi }, options)),
-	/** 曲ごとの状態を、手が届く順に返す（`REQ-WP18MC`）。 */
-	songStatus: (options?: InvokeOptions) => typedError<SongView[], AppError>(__TAURI_INVOKE("song_status", undefined, options)),
-	/**
-	 * その曲を歌うために、あと録る行（`REQ-WP18MC`）。
-	 * 
-	 * 曲から、その行の収録へ直接入るための口（`DEC-M2SG2E` の横移動）。
-	 */
-	songPlan: (id: string, options?: InvokeOptions) => typedError<SongPlanView, AppError>(__TAURI_INVOKE("song_plan", { id }, options)),
-	/**
-	 * 取り込む前に中身を見る（`REQ-HY9FJS`）。**台帳へ入れない。**
-	 * 
-	 * 題を決めさせるために要る。 ファイル名から採った候補を返し、
-	 * 本人が打ち直してから [`import_songs`] が確定させる。
-	 */
-	songFilePreview: (bytes: number[], fileName: string, options?: InvokeOptions) => typedError<SongDraftView[], AppError>(__TAURI_INVOKE("song_file_preview", { bytes, fileName }, options)),
-	/**
-	 * UST / USTX を取り込む（`REQ-HY9FJS`）。主経路はこれ。
-	 * 
-	 * **題は本人が決める。** `titles` は [`song_file_preview`] が返した並びと
-	 * 同じ長さで、同じ順。空の題は受け取らない。
-	 */
-	importSongs: (bytes: number[], fileName: string, titles: string[], options?: InvokeOptions) => typedError<ImportedSongView[], AppError>(__TAURI_INVOKE("import_songs", { bytes, fileName, titles }, options)),
-	/** 曲の題を変える（`REQ-HY9FJS`）。 */
-	renameSong: (id: string, title: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_song", { id, title }, options)),
-	/**
-	 * 取り込んだ曲すべて（`REQ-HY9FJS`）。曲バンクを組み替える画面が読む。
-	 * 
-	 * 歌える曲の一覧（[`song_status`]）とは別。 あちらはバンクの中だけを見せる。
-	 */
-	allSongs: (options?: InvokeOptions) => typedError<BankSongView[], AppError>(__TAURI_INVOKE("all_songs", undefined, options)),
-	/**
-	 * 曲のキーを決める（`REQ-111XHB`, `DEC-0578FF`）。
-	 * 
-	 * **自動では動かさない。** 勧めはするが、当てるのは本人の操作だけ。
-	 */
-	setSongTranspose: (id: string, semitones: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_song_transpose", { id, semitones }, options)),
-	/** 曲をバンクから外す／戻す（`REQ-HY9FJS`）。曲そのものは消さない。 */
-	setSongInBank: (id: string, inBank: boolean, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_song_in_bank", { id, inBank }, options)),
-	/**
-	 * 選んだノート群から録音リストを詰め直す（`REQ-3C7JZY`, `DEC-1PBZ93`）。
-	 * 
-	 * 複数の曲から範囲を選べる。 返すのは足した行の数。
-	 */
-	repackForSelection: (selections: SongSelection[], options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("repack_for_selection", { selections }, options)),
-	/** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶ画面が読む。 */
-	songNotes: (id: string, options?: InvokeOptions) => typedError<NoteView[], AppError>(__TAURI_INVOKE("song_notes", { id }, options)),
-	/**
-	 * 曲を歌わせる（`REQ-Q7K7RG`、`REQ-0QA9JC`、`REQ-XY15X1`、`REQ-A6W13F`, `REQ-0QA00K`）。
-	 * 
-	 * 先頭フレーズができた時点で鳴りはじめる。 曲全体の合成を待たない。
-	 */
-	singSong: (id: string, options?: InvokeOptions) => typedError<SungSongView, AppError>(__TAURI_INVOKE("sing_song", { id }, options)),
 	/**
 	 * 背後で待っている仕事の数（`REQ-JB00FB`, `REQ-2BNB31`）。
 	 * 
@@ -131,8 +77,6 @@ export const commands = {
 	 * 画面はこれを見て、進んでいることを出す。
 	 */
 	pendingWork: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("pending_work", undefined, options)),
-	/** 試唱の待ち時間を返す（`REQ-JB00FB`）。 */
-	latencyReport: (options?: InvokeOptions) => typedError<LatencyView[], AppError>(__TAURI_INVOKE("latency_report", undefined, options)),
 	/** 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
 	preflight: (options?: InvokeOptions) => typedError<PreflightView, AppError>(__TAURI_INVOKE("preflight", undefined, options)),
 	/**
@@ -189,8 +133,6 @@ export const commands = {
 	exportOtos: (encoding: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_otos", { encoding }, options)),
 	/** モデルが変わったせいで古くなった推定（`REQ-75FAYQ`）。返るのは行 ID。 */
 	staleTakes: (options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("stale_takes", undefined, options)),
-	/** 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。 */
-	modelNotice: (options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("model_notice", undefined, options)),
 	/** 配布に出す値を読む。 */
 	packageSettings: (options?: InvokeOptions) => typedError<PackageSettingsView, AppError>(__TAURI_INVOKE("package_settings", undefined, options)),
 	/**
@@ -321,18 +263,6 @@ export type AppError = {
 	outcome: FailureOutcome,
 	action: FailureAction,
 	message: string,
-};
-
-/**  曲バンクの1曲（`REQ-HY9FJS`）。 */
-export type BankSongView = {
-	id: string,
-	title: string,
-	/**  ノートの数。休符は入らない。 */
-	notes: number,
-	/**  曲バンクに入っているか（`REQ-HY9FJS`）。 */
-	in_bank: boolean,
-	/**  利用許諾（`REQ-HY9FJS` (f)）。 */
-	license: string,
 };
 
 /**  画面へ返す校正の結果（`REQ-XT9T78`）。 */
@@ -566,25 +496,6 @@ export type GainControlView =
 /**  読み書きできない。 */
 "Unavailable";
 
-/**
- *  本人が選べる11色（`ImageColor`）。 綴りは SDL の列挙の値。 台帳に残す綴りとは別
- *  （小文字の Radix 名。 `koeru_model::image_color::ImageColor::as_str`）。
- */
-export type ImageColor = "LIME" | "GREEN" | "TEAL" | "CYAN" | "SKY" | "BLUE" | "INDIGO" | "VIOLET" | "PURPLE" | "PLUM" | "PINK";
-
-/**
- *  取り込んだ曲（`REQ-HY9FJS`）。
- * 
- *  題をそのまま返す。 取り込んだ直後に本人が直せるようにするため、
- *  一覧を引き直さずに出せる形で返す。
- */
-export type ImportedSongView = {
-	id: string,
-	title: string,
-	/**  ノートの数。休符は入らない。 */
-	notes: number,
-};
-
 export type InputViolation = {
 	/**  入力の中の場所。 欄の名前を . でつなぐ。 */
 	field: string,
@@ -601,20 +512,6 @@ export type InvalidRequest = {
 	violations: InputViolation[],
 };
 
-/**  試唱の待ち時間の実測（`REQ-JB00FB`）。 */
-export type LatencyView = {
-	/**  `First` / `Warm` / `Incremental` / `Replay`。 */
-	case: string,
-	/**  測った回数。 */
-	count: number,
-	/**  中央値（ミリ秒）。 */
-	median_ms: number | null,
-	/**  その場面の目標（ミリ秒）。 */
-	budget_ms: number,
-	/**  収まっているか。回数が少ないうちは `null`。 */
-	meets: boolean | null,
-};
-
 /**  画面へ返す回り込みの検査結果（`REQ-6BHMK8`）。 */
 export type LeakView = {
 	/**  見つかった相関（0.0〜1.0）。 */
@@ -623,22 +520,6 @@ export type LeakView = {
 	lag_ms: number,
 	/**  回り込んでいるとみなすか。 */
 	leaking: boolean,
-};
-
-/**  ノートの範囲（`[from, to)`）。 */
-export type NoteRange = {
-	from: number,
-	to: number,
-};
-
-/**  曲の1ノート（`REQ-HY9FJS` (a)(b)）。 */
-export type NoteView = {
-	/**  歌詞（1モーラぶん）。 */
-	lyric: string,
-	/**  音の高さ。英語音名（`REQ-RBX08S`）。 */
-	tone: string,
-	/**  長さ（ティック）。480 が4分音符。 */
-	ticks: number,
 };
 
 /**
@@ -760,16 +641,6 @@ export type PackagedSubbankInput = {
 	subbank: string,
 	/**  省くと枠の担当音域（`REQ-9TS7B7`）。 直してもこの配布物にだけ効く（`REQ-VN9RZ3`）。 */
 	toneRange: ToneRangeInput | null,
-};
-
-/**  画面へ返す「あと録る行」1件（`REQ-WP18MC`）。 */
-export type PlanRowView = {
-	/**  行の識別子。**画面に出さない**（`REQ-VCSD03`）——録りに行くときに渡すだけ。 */
-	row_id: string,
-	/**  読み上げる文字列。 */
-	text: string,
-	/**  この行から取れる音の数。 */
-	units: number,
 };
 
 /**  画面へ返す書き出し前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
@@ -971,108 +842,6 @@ export type RevisionConflict = {
 	actual: string,
 };
 
-/**
- *  環1本（`DEC-ZKQGJ0`）。五十音の行ごとの被覆。
- * 
- *  名前を持たない。 環に要るのは順番と数だけで、行の名前は画面に出す
- *  文字列ではない（`REQ-VCSD03`）。
- */
-export type RingView = {
-	covered: number,
-	total: number,
-};
-
-/**  取り込む前の1曲（`REQ-HY9FJS`）。まだ台帳に無い。 */
-export type SongDraftView = {
-	/**
-	 *  ファイル名（と、複数あればトラック名）から採った題の候補。
-	 * 
-	 *  **空のことがある。** そのときは入力欄も空で出し、本人に打たせる。
-	 */
-	title_hint: string,
-	/**  ノートの数。休符は入らない。 */
-	notes: number,
-	/**  いちばん低い音。ノートが無ければ `null`。 */
-	low: string | null,
-	/**  いちばん高い音。 */
-	high: string | null,
-};
-
-/**  画面へ返す「その曲を歌うための計画」（`REQ-3C7JZY`, `REQ-WP18MC`）。 */
-export type SongPlanView = {
-	rows: PlanRowView[],
-	/**  これで埋まる音の数。 */
-	covers: number,
-	/**  どの行にも無くて埋まらない音の数。0 でなければ、その作り方では歌えない。 */
-	unreachable: number,
-	/**  読むのに掛かる見積もり（秒、`REQ-859NB4`）。 */
-	seconds: Finite,
-};
-
-/**  曲の音域（`SongRange`）。 両端を含む。 */
-export type SongRange = {
-	low: Tone,
-	high: Tone,
-};
-
-/**  1曲ぶんの選択（`REQ-HY9FJS`）。 */
-export type SongSelection = {
-	song_id: string,
-	/**  選んだノートの範囲。空なら曲全体。 */
-	ranges: NoteRange[],
-};
-
-/**  画面へ返す曲の状態（`REQ-WP18MC`, `REQ-TX88WX`, `REQ-0G4YNG`）。 */
-export type SongView = {
-	/**  バンクの中でこの曲を指す識別子。位置ではなくこれで指す。 */
-	id: string,
-	title: string,
-	/**  `Complete` / `WithFallback` / `Unavailable`（`REQ-TX88WX`）。 */
-	singability: string,
-	/**  「歌える」に含めてよいか。 */
-	singable: boolean,
-	/**  必要単位のうち収録済みの数。 */
-	covered: number,
-	/**  必要単位の数。 */
-	required: number,
-	/**
-	 *  あと何項目録れば完全になるか（`REQ-0G4YNG`）。
-	 * 
-	 *  エイリアス名の一覧は返さない。 出すのはこの数。
-	 */
-	missing_units: number,
-	/**  あと何行録れば完全になるか（`REQ-3C7JZY`, `REQ-WP18MC`）。 */
-	missing_rows: number,
-	/**  その行を録るのに掛かる推定時間（秒、`REQ-859NB4`）。 */
-	seconds: number,
-	/**
-	 *  収録音高から近いか（`REQ-111XHB`）。
-	 * 
-	 *  **偽でも鳴らせる。** 基準の ±7 半音・二乗平均 4 半音に実測の裏付けが
-	 *  無い（`DEC-0578FF`）ので、押せなくするのではなく、どうなるかを先に言う。
-	 */
-	previewable: boolean,
-	/**
-	 *  いま指定されているキー（半音、`REQ-111XHB`）。0 なら書かれた調のまま。
-	 * 
-	 *  **自動では動かない。** 変わるのは本人が `set_song_transpose` を
-	 *  呼んだときだけ（`DEC-0578FF`）。
-	 */
-	transpose: number,
-	/**  勧めるキー（半音、`REQ-111XHB`）。当てていない。提示するだけ。 */
-	recommended_transpose: number,
-	/**
-	 *  足すといまのキーのまま届くようになる収録音高（`REQ-65MQPB`）。
-	 * 
-	 *  届いているなら `null`。 英語音名で返す——画面に MIDI 番号を出さない。
-	 */
-	rescuing_tone: string | null,
-	/**  総モーラ数。 */
-	total_moras: number,
-	/**  いまのキー（`transpose`）で鳴る最低音と最高音（`Song.range`）。 音符が無ければ `null`。 */
-	range: SongRange | null,
-};
-
 /**  サブバンクの枠（`Subbank`）。 */
 export type Subbank = {
 	/**  `SubbankId`。 wire では文字列で、画面は中身を解釈しない。 */
@@ -1095,36 +864,6 @@ export type SubbankProgress = {
 	rows: number,
 	/**  固定の見積もり（`DEC-7GMPAZ`）。 */
 	remainingSeconds: number,
-};
-
-/**  区画が切り替わった1箇所（`REQ-1MVSM3`）。 */
-export type SubbankSwitchView = {
-	/**  切り替わった音符の位置（0 始まり）。 */
-	note_index: number,
-	/**  直前まで使っていた音の高さ。英語音名（`REQ-RBX08S`）。 */
-	from: string | null,
-	/**  ここから使う音の高さ。 */
-	to: string | null,
-};
-
-/**  画面へ返す試唱の結果（`REQ-0QA00K`）。 */
-export type SungSongView = {
-	title: string,
-	phrases: number,
-	/**
-	 *  鳴らせないので落としたフレーズの数。
-	 * 
-	 *  落とした位置には無音も別音も代替音も挿さない（`REQ-0QA00K` (2)）。
-	 */
-	dropped_phrases: number,
-	/**  鳴らす長さ（ミリ秒）。 */
-	duration_ms: number,
-	/**
-	 *  音の高さの区画が切り替わった位置（`REQ-1MVSM3`）。
-	 * 
-	 *  原音設定側の確認対象になる箇所。 単音階では常に空。
-	 */
-	subbank_switches: SubbankSwitchView[],
 };
 
 /**  音高（`Tone`）。 画面に出すのは `name` で、MIDI 番号は出さない（`REQ-RBX08S`）。 */
@@ -1169,49 +908,6 @@ export type UnencodableView = {
 	suggestion: string | null,
 	/**  エイリアスのときだけ、その行へ戻れる。 */
 	row_id: string | null,
-};
-
-/**  画面へ返す音源のいまの姿。 */
-export type VoiceStateView = {
-	/**  表示名。一覧では manifest から別に読むので、そこでは空文字。 */
-	display_name: string,
-	/**  作り方。同上。 */
-	method: string,
-	/**  録音リストの行の数。同上。 */
-	rows: number,
-	/**  収録済み単位。 */
-	covered: number,
-	/**  必要な単位。 */
-	required: number,
-	/**  いま歌える曲の数（`REQ-TX88WX`）。 */
-	singable_songs: number,
-	/**  バンクに入っている曲の数。 */
-	songs_in_bank: number,
-	/**  内側から順の環。 */
-	rings: RingView[],
-	/**  声の色。1つも録れていなければ `None`——空いた席に色を付けない。 */
-	color: VoiceView | null,
-	/**
-	 *  本人が選んだイメージカラー（`DEC-DE1SN0`）。 `None` は選んでいない。
-	 *  選んでいれば `color` に勝つ。 一覧でも、開いていない音源の値が載る。
-	 */
-	image_color: ImageColor | null,
-};
-
-/**
- *  声から作った色（`DEC-V1HS9G`）。
- * 
- *  彩度と明度をここで確定させない。 暗い面と明るい面で幅が違うので
- *  （明るい面のほうが sRGB に収まる彩度が狭い）、返すのは 0〜1 の位置だけに
- *  して、面ごとの幅への写しは CSS が持つ。
- */
-export type VoiceView = {
-	/**  色相（度）。 */
-	hue: Finite,
-	/**  彩度の位置（0〜1）。 */
-	chroma: Finite,
-	/**  明度の位置（0〜1）。 */
-	lightness: Finite,
 };
 
 /* Tauri Specta runtime */

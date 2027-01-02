@@ -1,6 +1,9 @@
 import type { CSSProperties } from "react";
 
-import type { VoiceView, ImageColor as WireImageColor } from "~/lib/ipc";
+import type { ImageColor as WireImageColor } from "~/gql/graphql";
+
+/** 声から作った色の位置（契約の `VoiceTint`）。 色相は度、彩度と明度は 0〜1。 */
+export type VoiceTint = { hue: number; chroma: number; lightness: number };
 
 /*
  * 声の色を、面ごとに組み立てて CSS へ渡す（`DEC-V1HS9G`）。
@@ -151,7 +154,7 @@ const maxChroma = (lightness: number, hue: number): number => {
 };
 
 /** 帯1つぶんの色を組み立てる。 */
-const colorOn = (band: Band, color: VoiceView): string => {
+const colorOn = (band: Band, color: VoiceTint): string => {
   const { lightnessLo, lightnessHi } = band;
   const lightness = lightnessLo + (lightnessHi - lightnessLo) * color.lightness;
   const share = CHROMA_SHARE.lo + (CHROMA_SHARE.hi - CHROMA_SHARE.lo) * color.chroma;
@@ -160,7 +163,7 @@ const colorOn = (band: Band, color: VoiceView): string => {
 };
 
 /** 音源1つぶんの、明るい面と暗い面の色。 どちらも無ければ打ち消す。 */
-const colorsOf = (color: VoiceView | null, image: ImageColor | null): [string, string] => {
+const colorsOf = (color: VoiceTint | null, image: ImageColor | null): [string, string] => {
   if (image !== null) {
     // 値が明暗で変わるのは変数の側。 差した要素の面で解決される。
     const value = `var(--koeru-image-${image})`;
@@ -177,7 +180,7 @@ const colorsOf = (color: VoiceView | null, image: ImageColor | null): [string, s
  * 別の音源がその色で塗られる。
  */
 export const voiceStyle = (
-  color: VoiceView | null,
+  color: VoiceTint | null,
   image: ImageColor | null = null,
 ): CSSProperties => {
   const [light, dark] = colorsOf(color, image);

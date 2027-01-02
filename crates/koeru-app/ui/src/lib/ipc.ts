@@ -18,36 +18,23 @@ import { commands } from "~/lib/bindings.gen";
 export { Channel };
 export type {
   AppError,
-  BankSongView,
   CalibrationView,
   EnvelopeView,
   ExportedView,
   FindingView,
   GainControlView,
-  ImportedSongView,
-  LatencyView,
   LeakView,
-  NoteView,
   OtoView,
   OutputKindView,
   PackageFileView,
   PackageSettingsView,
   PackageStateView,
-  PlanRowView,
   PreflightView,
   ReviewItemView,
   ReviewSummaryView,
   RecordingMethod,
   ReleaseView,
-  RingView,
-  SongDraftView,
-  SongSelection,
-  SongPlanView,
-  SongView,
-  SungSongView,
   UnencodableView,
-  VoiceStateView,
-  VoiceView,
 } from "~/lib/bindings.gen";
 
 import type {
@@ -58,7 +45,6 @@ import type {
   PackageSettingsView,
   RemoveDistributionInput,
   ReviseDistributionInput,
-  SongSelection,
 } from "~/lib/bindings.gen";
 
 /* 配布物と版。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-XA52CJ`）。 */
@@ -138,8 +124,6 @@ const unwrap = async <T>(
 export const api = {
   ...commands,
 
-  /** 開いている音源の環と色（`DEC-ZKQGJ0`）。 */
-  voiceState: () => unwrap(commands.voiceState()),
   stopPreview: () => unwrap(commands.stopPreview()),
   /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
   otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),
@@ -160,12 +144,7 @@ export const api = {
   outputKind: () => unwrap(commands.outputKind()),
   checkGuideLeak: (midi: number) => unwrap(commands.checkGuideLeak(midi)),
   playPitch: (midi: number) => unwrap(commands.playPitch(midi)),
-  songStatus: () => unwrap(commands.songStatus()),
-  /** その曲を歌うために、あと録る行（`REQ-WP18MC`）。 */
-  songPlan: (id: string) => unwrap(commands.songPlan(id)),
-  singSong: (id: string) => unwrap(commands.singSong(id)),
   pendingWork: () => unwrap(commands.pendingWork()),
-  latencyReport: () => unwrap(commands.latencyReport()),
   preflight: () => unwrap(commands.preflight()),
   /** 確認の進み具合（`REQ-585TAP`）。 */
   reviewSummary: () => unwrap(commands.reviewSummary()),
@@ -188,8 +167,6 @@ export const api = {
   exportOtos: (encoding: OtoEncoding) => unwrap(commands.exportOtos(encoding)),
   /** モデルが変わって古くなった推定（`REQ-75FAYQ`）。 */
   staleTakes: () => unwrap(commands.staleTakes()),
-  /** 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。 */
-  modelNotice: () => unwrap(commands.modelNotice()),
   /** 配布に出す値（`PROFILE-M4`）。画像は別の口で取る。 */
   packageSettings: () => unwrap(commands.packageSettings()),
   setPackageSettings: (input: PackageSettingsView) => unwrap(commands.setPackageSettings(input)),
@@ -229,30 +206,6 @@ export const api = {
   exportDistribution: (input: ExportDistributionInput) =>
     unwrap(commands.exportDistribution(input)),
   useMixedChannels: () => unwrap(commands.useMixedChannels()),
-  /** 取り込む前に中身を見る（`REQ-HY9FJS`）。台帳へ入れない。 */
-  songFilePreview: (bytes: number[], fileName: string) =>
-    unwrap(commands.songFilePreview(bytes, fileName)),
-  /**
-   * UST / USTX を取り込む（`REQ-HY9FJS`）。USTX は1トラックが1曲になる。
-   *
-   * `titles` は `songFilePreview` が返した並びと同じ長さで、同じ順。
-   */
-  importSongs: (bytes: number[], fileName: string, titles: string[]) =>
-    unwrap(commands.importSongs(bytes, fileName, titles)),
-  /** 曲の題を変える（`REQ-HY9FJS`）。 */
-  renameSong: (id: string, title: string) => unwrap(commands.renameSong(id, title)),
-  /** 曲のノート列（`REQ-HY9FJS`）。範囲を選ぶのに要る。 */
-  songNotes: (id: string) => unwrap(commands.songNotes(id)),
-  /** 選んだノート群から録音リストを詰め直す（`REQ-3C7JZY`）。 */
-  repackForSelection: (selections: SongSelection[]) =>
-    unwrap(commands.repackForSelection(selections)),
-  /** 取り込んだ曲すべて（`REQ-HY9FJS`）。外した曲も並ぶ。 */
-  allSongs: () => unwrap(commands.allSongs()),
-  /** 曲をバンクから外す／戻す（`REQ-HY9FJS`）。曲そのものは消さない。 */
-  /** 曲のキーを決める（`REQ-111XHB`）。自動では動かない。 */
-  setSongTranspose: (id: string, semitones: number) =>
-    unwrap(commands.setSongTranspose(id, semitones)),
-  setSongInBank: (id: string, inBank: boolean) => unwrap(commands.setSongInBank(id, inBank)),
 
   /*
    * ここから下は、位置引数のままだと取り違えても型が通るもの。
@@ -293,6 +246,3 @@ export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "over
  * 綴りは Rust 側の `TextEncoding::as_str` に合わせる。
  */
 export type OtoEncoding = "cp932" | "utf8";
-
-/* イメージカラー。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-DE1SN0`）。 */
-export type { ImageColor } from "~/lib/bindings.gen";

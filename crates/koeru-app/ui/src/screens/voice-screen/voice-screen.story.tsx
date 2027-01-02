@@ -3,11 +3,24 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
-import { ArmInputDocument, ChooseRecordingOrderDocument, StartTakeDocument } from "~/gql/graphql";
+import { makeFragmentData } from "~/gql";
+import {
+  ArmInputDocument,
+  BundledModelNoticeDocument,
+  ChooseRecordingOrderDocument,
+  SongBankSongsDocument,
+  SongNotesDocument,
+  SongPlanDocument,
+  StartTakeDocument,
+  VoicePortrait_VoiceSummaryFragmentDoc,
+  type VoicePortrait_VoiceSummaryFragment,
+  VoiceScreenDocument,
+  type VoiceScreenQuery,
+} from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
+import type { NoteId, RowId, SongId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
-import type { SongView, VoiceStateView } from "~/lib/ipc";
 import {
   ガイドを答える,
   テイク,
@@ -23,15 +36,13 @@ const ID = "11111111-1111-4111-8111-111111111111";
 const REOPENED_ID = "11111111-1111-4111-8111-111111111112";
 const SILENT_ID = "11111111-1111-4111-8111-111111111113";
 
-const voice: VoiceStateView = {
-  display_name: "ミナ",
-  method: "single",
-  rows: 21,
+type Opened = Extract<VoiceScreenQuery["project"], { __typename: "Project" }>;
+
+const summary: VoicePortrait_VoiceSummaryFragment = {
   covered: 30,
   required: 102,
-  singable_songs: 2,
-  songs_in_bank: 4,
-  image_color: null,
+  singableSongs: 2,
+  songsInBank: 4,
   // 五十音の行（内側から あ か が さ ざ た だ な は ば ぱ ま や ら わ）。30 音ぶん。
   rings: [
     { covered: 6, total: 6 },
@@ -64,42 +75,45 @@ const rows = [
   row("s005", "ざ じ ず ぜ ぞ", 0),
 ];
 
-const songs: SongView[] = [
-  {
-    id: "s1",
-    title: "かえるの合唱",
-    singability: "Complete",
-    singable: true,
-    covered: 24,
-    required: 24,
-    missing_units: 0,
-    missing_rows: 0,
-    seconds: 18.4,
-    total_moras: 24,
-    previewable: true,
-    transpose: 0,
-    recommended_transpose: 0,
-    rescuing_tone: null,
-    range: null,
-  },
-  {
-    id: "s2",
-    title: "さくらさくら",
-    singability: "Unavailable",
-    singable: false,
-    covered: 12,
-    required: 24,
-    missing_units: 12,
-    missing_rows: 3,
-    seconds: 36,
-    total_moras: 24,
-    previewable: true,
-    transpose: 0,
-    recommended_transpose: 0,
-    rescuing_tone: null,
-    range: null,
-  },
-];
+/*
+ * 曲は一覧・詳細・キーの3つの fragment を同じ `Song` に重ねる。 `makeFragmentData` は
+ * 1つずつしか包めないので、欄をまとめて作ってから operation の型に合わせる。
+ */
+const song = (
+  id: string,
+  title: string,
+  singable: boolean,
+  missingUnits: number,
+  missingRows: number,
+) =>
+  ({
+    id,
+    title,
+    singable,
+    coverage: { missingUnits, missingRows },
+    key: {
+      transpose: 0,
+      recommendedTranspose: 0,
+      nearRecordedTones: true,
+      rescuingTone: null,
+    },
+  }) as unknown as Opened["repertoire"]["bank"][number];
+
+const songs = [song("s1", "かえるの合唱", true, 0, 0), song("s2", "さくらさくら", false, 12, 3)];
+
+const bankSong = (id: string, title: string, noteCount: number, license: string) => ({
+  id: id as SongId,
+  title,
+  noteCount,
+  inBank: true,
+  license,
+});
+
+const note = (id: string, lyric: string, tone: string) => ({
+  id: id as NoteId,
+  lyric,
+  tone: { name: tone },
+});
 
 /** 面が変わっても中央が動かないことを見るので、4つとも出す。 */
 const 台帳 = () => {
@@ -113,28 +127,48 @@ const 台帳 = () => {
     remaining: { seconds: 600, rows: 72 },
     subbanks: [],
   }));
-  mocked(api.voiceState).mockResolvedValue(voice);
+  on(VoiceScreenDocument).respond(() => ({
+    project: {
+      __typename: "Project",
+      displayName: "ミナ",
+      method: "SINGLE",
+      voice: {
+        required: summary.required,
+        ...makeFragmentData(summary, VoicePortrait_VoiceSummaryFragmentDoc),
+      },
+      recording: { subbanks: [{ progress: { rows: 21 } }] },
+      repertoire: { bank: songs },
+    },
+  }));
   行を答える(rows);
   順を答える(rows.map((r) => r.id));
   ガイドを答える();
   // 歌いたいところを選ぶ（`REQ-HY9FJS`）。
-  mocked(api.songNotes).mockResolvedValue([
-    { lyric: "さ", tone: "A4", ticks: 480 },
-    { lyric: "く", tone: "A4", ticks: 480 },
-    { lyric: "ら", tone: "B4", ticks: 960 },
-  ]);
-  mocked(api.songStatus).mockResolvedValue(songs);
-  // 曲バンクを組み替える一覧（`REQ-HY9FJS`）。外した曲も並ぶ。
-  mocked(api.allSongs).mockResolvedValue([
-    { id: "s1", title: "かえるの合唱", notes: 24, in_bank: true, license: "パブリックドメイン" },
-    {
-      id: "s2",
-      title: "さくらさくら",
-      notes: 14,
-      in_bank: true,
-      license: "不明（配布物には含めない）",
+  on(SongNotesDocument).respond(() => ({
+    project: {
+      __typename: "Project",
+      repertoire: {
+        song: {
+          notes: {
+            total: 3,
+            items: [note("n0", "さ", "A4"), note("n1", "く", "A4"), note("n2", "ら", "B4")],
+          },
+        },
+      },
     },
-  ]);
+  }));
+  // 曲バンクを組み替える一覧（`REQ-HY9FJS`）。外した曲も並ぶ。
+  on(SongBankSongsDocument).respond(() => ({
+    project: {
+      __typename: "Project",
+      repertoire: {
+        songs: [
+          bankSong("s1", "かえるの合唱", 24, "パブリックドメイン"),
+          bankSong("s2", "さくらさくら", 14, "不明（配布物には含めない）"),
+        ],
+      },
+    },
+  }));
   // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
   mocked(api.reviewSummary).mockResolvedValue({
     mode: "individual",
@@ -153,7 +187,9 @@ const 台帳 = () => {
   });
   mocked(api.reviewQueue).mockResolvedValue([]);
   mocked(api.staleTakes).mockResolvedValue([]);
-  mocked(api.modelNotice).mockResolvedValue("# 同梱しているモデルと辞書\n");
+  on(BundledModelNoticeDocument).respond(() => ({
+    application: { bundledModelNotice: "# 同梱しているモデルと辞書\n" },
+  }));
 
   // まだ一度も選んでいない音源（`REQ-4GQKKD`）。「録る」は押せない姿で出る。
   入力();
@@ -208,12 +244,21 @@ export const 曲: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=songs`),
   beforeEach: () => {
     台帳();
-    mocked(api.songPlan).mockResolvedValue({
-      rows: [{ row_id: "s018", text: "ら り る れ ろ", units: 5 }],
-      covers: 5,
-      unreachable: 0,
-      seconds: 12,
-    });
+    on(SongPlanDocument).respond(() => ({
+      project: {
+        __typename: "Project",
+        repertoire: {
+          song: {
+            plan: {
+              rows: [{ id: "s018" as RowId, prompt: "ら り る れ ろ", moraCount: 5 }],
+              covers: 5,
+              unreachable: 0,
+              estimatedSeconds: 12,
+            },
+          },
+        },
+      },
+    }));
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("歌わせたい曲"));

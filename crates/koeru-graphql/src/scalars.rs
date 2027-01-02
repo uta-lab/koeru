@@ -44,6 +44,7 @@ string_scalar!(
     ProjectLease,
     Revision,
     SongId,
+    NoteId,
     MethodPresetId,
     SubbankId,
     CaptureId,

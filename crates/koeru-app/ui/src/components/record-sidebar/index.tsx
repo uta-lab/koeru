@@ -11,7 +11,7 @@ export type SidebarSongState =
   | { status: "remaining"; rows: number }
   | { status: "out_of_range" };
 
-/** 左の列の曲1つ。 `SongView` からの写しは `./from-views` が持つ。 */
+/** 左の列の曲1つ。 `Song` からの写しは `./from-views` が持つ。 */
 export type SidebarSong = {
   id: string;
   title: string;
