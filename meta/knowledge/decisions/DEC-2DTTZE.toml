@@ -26,10 +26,3 @@ review_triggers = [
   '上流が一次情報でライセンスを明示したとき',
   '非商用条項が外れたとき',
 ]
-affects_components = [
-  'CMP-010',
-  'CMP-071',
-  'CMP-072',
-  'CMP-091',
-  'CMP-092',
-]

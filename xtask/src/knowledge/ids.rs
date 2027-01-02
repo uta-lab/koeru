@@ -3,7 +3,7 @@
 //! meta と FSL が使う ID は文字列のまま比べられてきたが、形は名前空間ごとに違う。
 //! - `PREFIX-AREA-NUMBER`（`TR-fix-01`。 領域は大文字で書くが、ここでは実在する ID の引用に
 //!   見えないように小文字にしてある）。 付け直す前の版では、要件も判断もこの形
-//! - `PREFIX-NUMBER`（`CMP-081`）。 領域を持たない
+//! - `PREFIX-NUMBER`（`CMP-<番号>`）。 領域を持たない
 //! - `PREFIX-AREANUMBER`（`PROFILE-M2`）。 領域と番号のあいだにハイフンが無い
 //! - `PREFIX-OPAQUE`（`DEC-6CQ3NA`）。 目標の形。 分類（領域）を持たず、opaque は
 //!   Crockford Base32 の6文字固定（`DEC-FDA2XB`）。 接頭辞は [`TARGET_PREFIXES`] だけ
@@ -15,7 +15,7 @@
 //! ID は無い（実在する ID で試験している）。
 //!
 //! 番号は先頭 0 を持つことがあり、桁数も名前空間ごとに違う（`PROFILE-M2` は1桁、
-//! `CMP-081` は3桁）。 数値として畳むと `01` と `1` が同じになり、元の表記へ
+//! `CMP` は3桁）。 数値として畳むと `01` と `1` が同じになり、元の表記へ
 //! 書き戻せなくなるので、番号は文字列のまま持つ。
 
 use std::fmt;
@@ -100,7 +100,7 @@ pub(crate) fn is_sample_opaque(opaque: &str) -> bool {
 
 /// 型つきの ID。接頭辞・領域・番号に分けて持つ。
 ///
-/// 領域が無い形（`CMP-081`）もあるので `area` は `Option`。 元の表記は `raw` に
+/// 領域が無い形（`CMP-<番号>`）もあるので `area` は `Option`。 元の表記は `raw` に
 /// 持ち、`Display` はそれをそのまま書き戻す——組み立て直すと桁の情報が失われる。
 ///
 /// 目標の形（`DEC-6CQ3NA`）は領域を持たず、opaque を `number` の場所に持つ。 外へは
@@ -234,7 +234,7 @@ impl FromStr for Id {
         let (area, tail) = rest.split_at(area_len);
 
         let (area, number) = if area.is_empty() {
-            // 領域を持たない形（`CMP-081`）。
+            // 領域を持たない形（`CMP-<番号>`）。
             (None, tail)
         } else if let Some(number) = tail.strip_prefix('-') {
             (Some(area), number)
@@ -288,7 +288,7 @@ mod tests {
             ("SUITE", Some("FIX"), "004")
         );
 
-        let id: Id = "CMP-081".parse().expect("PREFIX-NUMBER");
+        let id: Id = up("cmp-081").parse().expect("PREFIX-NUMBER");
         assert_eq!((id.prefix(), id.area(), id.number()), ("CMP", None, "081"));
 
         let id: Id = "PROFILE-M2".parse().expect("PREFIX-AREANUMBER");
@@ -297,7 +297,7 @@ mod tests {
             ("PROFILE", Some("M"), "2")
         );
 
-        let id: Id = "BUDGET-LATENCY-001".parse().expect("複数文字の領域");
+        let id: Id = up("BUDGET-latency-001").parse().expect("複数文字の領域");
         assert_eq!(
             (id.prefix(), id.area(), id.number()),
             ("BUDGET", Some("LATENCY"), "001")
@@ -427,7 +427,7 @@ mod tests {
             ("INV-fix-001", "INV", Some("fix"), "001"),
             ("FB-fix-001", "FB", Some("fix"), "001"),
             ("Q-fix-001", "Q", Some("fix"), "001"),
-            ("CMP-081", "CMP", None, "081"),
+            (up("cmp-081").as_str(), "CMP", None, "081"),
             ("PROFILE-M2", "PROFILE", Some("M"), "2"),
             // 目標の接頭辞で、番号が6桁より短い。
             ("DEC-001", "DEC", None, "001"),

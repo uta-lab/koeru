@@ -59,6 +59,3 @@ affects_questions = [
 affects_evidence = [
   'EVID-KW9AYT',
 ]
-affects_components = [
-  'CMP-002',
-]

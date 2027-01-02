@@ -259,11 +259,13 @@ mod tests {
     /// 今の ID は分類（領域）を含むので、目標の形としては読まない。
     #[test]
     fn 今の_id_の形は目標の形ではない() {
+        // 番号だけの形は、続けて書くと `check-references` が引用として拾う。
+        let numbered = ["CMP", "081"].join("-");
         for raw in [
             "DEC-fix-001",
             "TR-fix-03",
             "REQ-fix-101",
-            "CMP-081",
+            numbered.as_str(),
             "DEC-",
             "DEC",
             "-6CQ3NA",

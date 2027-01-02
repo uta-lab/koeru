@@ -25,6 +25,3 @@ review_triggers = [
   'Flatpak 以外の Linux 配布形態を採ることにしたとき',
   'dlopen の経路が使えない環境が出たとき',
 ]
-affects_components = [
-  'CMP-081',
-]

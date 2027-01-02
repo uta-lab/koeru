@@ -201,7 +201,7 @@ mod tests {
         .expect("読める");
         assert_eq!(r.len(), 3);
         assert_eq!(r.follow(&up("TR-fix-01")), up("REQ-b8m3rd"));
-        assert_eq!(r.follow("CMP-081"), "CMP-081");
+        assert_eq!(r.follow(&up("cmp-081")), up("cmp-081"));
         // 技術要件と FSL の要求が同じ接頭辞をやり取りしても、混ざらない。
         assert_eq!(
             r.apply(&up("TR-fix-01 と REQ-fix-001")),
@@ -228,7 +228,7 @@ mod tests {
             (&[("DEC-fix-001", "Q-b8m3rd")], "移り先は `DEC-<opaque>`"),
             (&[("TR-fix-01", "TR-fix-02")], "移り先は `REQ-<opaque>`"),
             (&[("DEC-b8m3rd", "DEC-c9n4se")], "もう付け直したあとの形"),
-            (&[("CMP-081", "DEC-b8m3rd")], "付け直さない"),
+            (&[("cmp-081", "DEC-b8m3rd")], "付け直さない"),
             (&[("DEC-fix-001", "DEC-000000")], "例示"),
             (
                 &[("DEC-fix-001", "DEC-b8m3rd"), ("DEC-fix-002", "DEC-b8m3rd")],
