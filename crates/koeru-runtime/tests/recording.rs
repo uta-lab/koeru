@@ -78,7 +78,7 @@ struct Fake {
     runtime: Arc<ProjectRuntime>,
     active: Option<ActiveCapture<PathBuf>>,
     fail_at: Option<Step>,
-    dropped: bool,
+    valid: bool,
     /// 手ごとに、そのとき読みの側から見えた `(予定の状態, 確定したテイクの数)`。
     seen: Vec<(Step, Option<IntentState>, usize)>,
     /// `begin` が受け取った起点。
@@ -164,7 +164,7 @@ impl TakePort for Fake {
         fs::rename(part(&path), &path).expect("確定できること");
         Ok(Written {
             frames: 44_100,
-            dropped: self.dropped,
+            dropped: !self.valid,
             facts: (),
         })
     }
@@ -211,7 +211,7 @@ fn bench(tag: &str) -> Bench {
         runtime: Arc::clone(&runtime),
         active: None,
         fail_at: None,
-        dropped: false,
+        valid: true,
         seen: Vec::new(),
         from: None,
     };
@@ -466,7 +466,7 @@ fn 持っていない録音は_復旧の口へ回す() {
 fn 取りこぼしたテイクは無効で載り_採用を動かさない() {
     let mut b = bench("invalid");
     let capture = b.start().expect("始められること");
-    b.port.dropped = true;
+    b.port.valid = false;
     b.finish(&OperationId::generate(), &capture)
         .expect("確定できること");
     let (_, takes) = b.ledger();
@@ -489,7 +489,7 @@ fn 途中でやめたテイクは無効で残り_前の採用を動かさない(
         (false, InvalidReason::Interrupted),
         (true, InvalidReason::InterruptedWithDropout),
     ] {
-        b.port.dropped = dropped;
+        b.port.valid = !dropped;
         let capture = b.start().expect("始められること");
         let op = OperationId::generate();
         let done = b.finish_as(&op, &capture, true).expect("確定できること");

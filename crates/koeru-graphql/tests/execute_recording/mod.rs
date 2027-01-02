@@ -754,7 +754,7 @@ fn 途中でやめたかで_有効かが決まり_採用は動かない() {
         );
         (
             validity["data"]["project"]["recording"]["take"]["validity"].clone(),
-            line["adoptedTake"] == last.id.to_string(),
+            line["adoptedTake"] == json!(last.id.to_string()),
             line["state"].clone(),
         )
     };
