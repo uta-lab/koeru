@@ -109,7 +109,7 @@ impl PartialTake {
         Ok(self.final_path.clone())
     }
 
-    /// 書きかけを捨てる（`discard_invalid_take`）。
+    /// 書きかけを捨てる。 取りこぼしたテイクには使わない（確定してから無効にする）。
     ///
     /// `.part` を消すだけ。確定済みのファイルには触らない。
     pub fn discard(self) -> Result<()> {
