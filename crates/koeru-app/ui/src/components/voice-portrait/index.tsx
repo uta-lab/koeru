@@ -1,10 +1,29 @@
 import { Breath } from "~/components/breath";
 import { Button } from "~/components/button";
 import { VoiceRings } from "~/components/voice-rings";
-import type { VoiceStateView } from "~/lib/ipc";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+
+/** この部品が読む欄。 使う側はこれを operation に並べ、中身には触らない（`DEC-582HQC`）。 */
+const VoicePortraitFragment = graphql(`
+  fragment VoicePortrait_VoiceSummary on VoiceSummary {
+    covered
+    required
+    singableSongs
+    songsInBank
+    rings {
+      covered
+      total
+    }
+    color {
+      hue
+      chroma
+      lightness
+    }
+  }
+`);
 
 type VoicePortraitProps = {
-  state: VoiceStateView;
+  voice: FragmentType<typeof VoicePortraitFragment>;
   /** 中央を押したとき。押すたびに歌う（`DEC-ZKQGJ0`）。 */
   onListen: () => void;
   /** 鳴っている音を止める。 */
@@ -36,12 +55,13 @@ type VoicePortraitProps = {
  * （`components/voice-rings` の `INNER_R`）。
  */
 export const VoicePortrait = ({
-  state,
+  voice,
   onListen,
   onStop,
   preparing,
   grow = false,
 }: VoicePortraitProps) => {
+  const state = getFragmentData(VoicePortraitFragment, voice);
   const pct = state.required > 0 ? Math.round((state.covered / state.required) * 100) : 0;
 
   return (
@@ -86,9 +106,9 @@ export const VoicePortrait = ({
       <p className="font-mono text-sm text-slate-12 tabular-nums">
         {state.covered} / {state.required} 音 · {pct}%
       </p>
-      {state.songs_in_bank > 0 && (
+      {state.songsInBank > 0 && (
         <p className="font-mono text-sm text-slate-12 tabular-nums">
-          {state.singable_songs} / {state.songs_in_bank} 曲が歌える
+          {state.singableSongs} / {state.songsInBank} 曲が歌える
         </p>
       )}
 

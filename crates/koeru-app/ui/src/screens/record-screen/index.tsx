@@ -10,12 +10,13 @@ import { rowItem, songItem } from "~/components/record-sidebar/from-views";
 import { RecordStage, type StagePhase } from "~/components/record-stage";
 import { RecordToolbar } from "~/components/record-toolbar";
 import { TakeSwitch, takeName } from "~/components/take-switch";
+import { graphql } from "~/gql";
 import type {
   ChooseRecordingOrderMutationVariables,
   RenameTakeMutationVariables,
   SetGuideTempoMutationVariables,
 } from "~/gql/graphql";
-import { newOperationId } from "~/lib/graphql/client";
+import { graphqlQuery, newOperationId } from "~/lib/graphql/client";
 import type {
   DeviceId,
   OperationId,
@@ -26,7 +27,7 @@ import type {
 } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery, openInput } from "~/lib/input-lease";
 import { api, errorMessage } from "~/lib/ipc";
-import { ledgerKey, songPlanQuery, songStatusQuery } from "~/lib/queries";
+import { ledgerKey } from "~/lib/queries";
 import {
   adoptTake,
   chooseRecordingOrder,
@@ -38,9 +39,28 @@ import {
   rowsQuery,
   setGuideTempo,
 } from "~/lib/recording";
+import { singSong, songPlanQuery } from "~/lib/songs";
 import { subbanksQuery } from "~/lib/subbanks";
 import { useRecorder } from "~/lib/use-recorder";
 import { useScreenFocus } from "~/lib/use-screen-focus";
+
+const RecordScreenDocument = graphql(`
+  query RecordScreen($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        repertoire {
+          bank {
+            ...RecordSidebar_Song
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
 
 /**
  * 収録の画面（S04）。 左に曲と行、中央に録る行と波形と F0、ツールバーの右に
@@ -76,7 +96,6 @@ export const RecordScreen = () => {
           {/* 音源を替えたら、選んでいた行やマイクを持ち越さない。 */}
           <RecordBody
             key={id}
-            id={id}
             lease={lease}
             subbank={(subbank ?? null) as SubbankId | null}
             initialRow={row ?? null}
@@ -88,7 +107,6 @@ export const RecordScreen = () => {
 };
 
 type RecordBodyProps = {
-  id: string;
   lease: ProjectLease;
   /** 録る枠。 `null` なら全部の枠を通した録る順。 */
   subbank: SubbankId | null;
@@ -96,7 +114,7 @@ type RecordBodyProps = {
   initialRow: string | null;
 };
 
-const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
+const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
   const queryClient = useQueryClient();
 
   /*
@@ -107,7 +125,7 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
     {
       data: { items: allRows },
     },
-    { data: songs },
+    { data: opened },
     { data: subbanks, isFetching: readingSubbanks },
     { data: devices },
     { data: chosen },
@@ -118,13 +136,15 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
     queries: [
       progressQuery(lease, subbank),
       rowsQuery(lease),
-      songStatusQuery(id),
+      graphqlQuery(RecordScreenDocument, { lease }),
       subbanksQuery(lease),
       inputDevicesQuery(),
       inputQuery(lease),
       guideQuery(lease),
     ],
   });
+  if (opened.project.__typename !== "Project") throw new Error(opened.project.message);
+  const songs = opened.project.repertoire.bank;
 
   const box = subbank === null ? undefined : subbanks.find((s) => s.id === subbank);
   // 消した枠を指していると一覧が空になるだけで、理由が分からない。 枠を足した直後は
@@ -196,8 +216,10 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
    *
    * 読めなくても一覧は成り立つので `useQuery`。 読んでいるあいだは印を付けない。
    */
-  const plan = useQuery({ ...songPlanQuery(id, songId ?? ""), enabled: songId !== null });
-  const songRowIds = new Set(songId === null ? [] : (plan.data?.rows.map((p) => p.row_id) ?? []));
+  const plan = useQuery({ ...songPlanQuery(lease, songId ?? ""), enabled: songId !== null });
+  const songRowIds = new Set<string>(
+    songId === null ? [] : (plan.data?.rows.map((p) => p.id) ?? []),
+  );
 
   /*
    * 次に録る行は Rust が決める。 枠を指していれば、その枠の録る順の先頭。
@@ -277,7 +299,7 @@ const RecordBody = ({ id, lease, subbank, initialRow }: RecordBodyProps) => {
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 */
   const sing = useMutation({
-    mutationFn: (song: string) => api.singSong(song),
+    mutationFn: (song: string) => singSong(lease, song),
     onMutate: () => setError(null),
     onError: fail,
   });

@@ -10,10 +10,9 @@ import {
 } from "~/components/app-shell/subbank";
 import { voiceName as displayName } from "~/components/app-shell/voice-name";
 import { Icon, type IconName } from "~/components/icon";
-import type { VoiceView } from "~/lib/ipc";
 import { SCREEN_NAMES } from "~/lib/screen-names";
 import { tv } from "~/lib/tv";
-import type { ImageColor } from "~/lib/voice-color";
+import type { ImageColor, VoiceTint } from "~/lib/voice-color";
 
 /** 開閉ボタン（`Toolbar`）が指す先。 窓に1つしか無いので固定の名前でよい。 */
 export const SIDEBAR_ID = "app-sidebar";
@@ -23,7 +22,7 @@ export type ShelfVoice = {
   id: string;
   name: string;
   /** 声から作った色。 1つも録れていなければ `null`。 */
-  color: VoiceView | null;
+  color: VoiceTint | null;
   /** 本人が選んだイメージカラー。 声の色に勝つ（`DEC-W0WJQA`）。 */
   imageColor?: ImageColor | null;
 };
