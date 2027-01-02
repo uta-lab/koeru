@@ -52,7 +52,7 @@ const ANALYSIS: &str = "query Analysis($lease: ProjectLease!, $take: TakeId!) {
             __typename
             ... on AnalysisReady { confidence staleModel }
             ... on AnalysisPending { job }
-            ... on AnalysisAbsent { job }
+            ... on AnalysisAbsent { lastJob }
             ... on AnalysisFailed { code class commit actions message job }
           }
         }
@@ -289,7 +289,7 @@ fn ready(confidence: f64, stale: bool) -> Value {
 }
 
 fn absent(job: Option<JobId>) -> Value {
-    json!({ "__typename": "AnalysisAbsent", "job": job.map(|j| j.to_string()) })
+    json!({ "__typename": "AnalysisAbsent", "lastJob": job.map(|j| j.to_string()) })
 }
 
 /// 旧い読み（`otos_of_take`）が返すのは `Ledger::otos_of`。 同じ台帳で、綴りと5値を突き合わせる。

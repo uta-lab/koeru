@@ -260,8 +260,11 @@ type AnalysisUnavailable implements Problem {
 テイクは確定したまま残る。
 """
 type AnalysisAbsent {
-  "結果を残さずに終わった解析。 仕事の記録が無ければ null。"
-  job: JobId
+  """
+  結果を残さずに終わった解析。 仕事の記録が無ければ null。 必ずある `AnalysisPending.job` と
+  同じ名前にしない。 並べて選ぶと型が割れて、どの操作も別名を付けることになる。
+  """
+  lastJob: JobId
 }
 
 type Capture {

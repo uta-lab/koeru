@@ -36,7 +36,7 @@ pub(crate) struct AnalysisPending {
 /// 推定の結果が残っていない。 失敗とは言えないか、言える記録がもう無い。
 #[derive(SimpleObject, Debug)]
 pub(crate) struct AnalysisAbsent {
-    job: Option<JobId>,
+    last_job: Option<JobId>,
 }
 
 /// 仕事の記録と、台帳に残った推定の結果から決める。 推定の結果の有無は台帳が持ち、
@@ -109,7 +109,7 @@ pub(super) fn state(
         )));
     }
     Ok(AnalysisState::Absent(AnalysisAbsent {
-        job: job.map(|job| JobId(job.id.to_string())),
+        last_job: job.map(|job| JobId(job.id.to_string())),
     }))
 }
 

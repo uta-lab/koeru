@@ -158,7 +158,7 @@ fragment TakeSummary_Take on Take {
       job
     }
     ... on AnalysisAbsent {
-      job
+      lastJob
     }
     ... on Problem {
       ...ProblemNotice_Problem
