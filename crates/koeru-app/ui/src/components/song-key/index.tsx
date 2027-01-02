@@ -3,12 +3,52 @@ import { useId } from "react";
 
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
-import { api, errorMessage } from "~/lib/ipc";
-import type { SongView } from "~/lib/ipc";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+import { execute, newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectLease } from "~/lib/graphql/scalars";
+import { errorMessage } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
 
+/** この部品が読む欄。 使う側はこれを operation に並べ、中身には触らない（`DEC-582HQC`）。 */
+const SongKeyFragment = graphql(`
+  fragment SongKey_Song on Song {
+    id
+    title
+    key {
+      transpose
+      recommendedTranspose
+      nearRecordedTones
+      rescuingTone {
+        name
+      }
+    }
+  }
+`);
+
+const TransposeSongDocument = graphql(`
+  mutation TransposeSong(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $song: SongId!
+    $semitones: Int!
+  ) {
+    transposeSong(
+      input: { lease: $lease, operationId: $operationId, song: $song, semitones: $semitones }
+    ) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
 type SongKeyProps = {
-  song: SongView;
+  /** いま開いている音源の貸与。 キーを書く。 */
+  lease: ProjectLease;
+  song: FragmentType<typeof SongKeyFragment>;
 };
 
 /** 半音を「+3 半音」「そのまま」にする。符号を省かない。 */
@@ -32,16 +72,28 @@ const CHOICES = Array.from({ length: 25 }, (_, i) => i - 12);
  * **押せなくしない。** 基準の ±7 半音・二乗平均 4 半音に実測の裏付けが無い
  * （`HYP-7P7205`）。根拠の無い線で鳴らすことを禁じない。
  */
-export const SongKey = ({ song }: SongKeyProps) => {
+export const SongKey = ({ lease, song: ref }: SongKeyProps) => {
+  const song = getFragmentData(SongKeyFragment, ref);
+  const { transpose, nearRecordedTones, rescuingTone } = song.key;
   const selectId = useId();
   const queryClient = useQueryClient();
 
   const move = useMutation({
-    mutationFn: (semitones: number) => api.setSongTranspose(song.id, semitones),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
+    mutationFn: async (variables: { operationId: OperationId; semitones: number }) => {
+      const { transposeSong } = await execute(TransposeSongDocument, {
+        lease,
+        song: song.id,
+        ...variables,
+      });
+      const { outcome } = transposeSong;
+      if (outcome.__typename !== "SongTransposed") throw new Error(outcome.message);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
+  const transposeTo = (semitones: number) =>
+    move.mutate({ operationId: newOperationId(), semitones });
 
-  const suggested = song.recommended_transpose;
+  const suggested = song.key.recommendedTranspose;
 
   return (
     <Card title={`${song.title} のキー`}>
@@ -52,9 +104,9 @@ export const SongKey = ({ song }: SongKeyProps) => {
           </label>
           <select
             id={selectId}
-            value={String(song.transpose)}
+            value={String(transpose)}
             disabled={move.isPending}
-            onChange={(e) => move.mutate(Number(e.target.value))}
+            onChange={(e) => transposeTo(Number(e.target.value))}
             className="h-11 select-text rounded-lg border border-slate-7 bg-slate-3 px-3 text-sm text-slate-12"
           >
             {CHOICES.map((c) => (
@@ -66,7 +118,7 @@ export const SongKey = ({ song }: SongKeyProps) => {
         </span>
       </div>
 
-      {song.previewable ? (
+      {nearRecordedTones ? (
         <p className="text-sm text-slate-12">このキーなら、収録した高さの近くで鳴らせます。</p>
       ) : (
         <>
@@ -78,7 +130,7 @@ export const SongKey = ({ song }: SongKeyProps) => {
             このキーだと、録った高さから遠い音があります。引き伸ばすぶん、声が変わって聞こえます。
           </p>
           <ul className="flex flex-col gap-2">
-            {suggested !== song.transpose && (
+            {suggested !== transpose && (
               <li className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-slate-11">
                   {label(suggested)}にすると、録った高さの近くに収まります
@@ -87,18 +139,18 @@ export const SongKey = ({ song }: SongKeyProps) => {
                   size="sm"
                   variant="secondary"
                   disabled={move.isPending}
-                  onClick={() => move.mutate(suggested)}
+                  onClick={() => transposeTo(suggested)}
                 >
                   そのキーにする
                 </Button>
               </li>
             )}
-            {song.rescuing_tone !== null && (
+            {rescuingTone !== null && (
               // 収録音高は作成時に確定する（`REQ-RBX08S`）ので、いまからは足せない。
               // 足せるように書かない——押せない道を示すことになる。
               <li className="text-xs text-slate-11">
                 キーを変えたくないなら、
-                <span className="font-mono tabular-nums"> {song.rescuing_tone} </span>
+                <span className="font-mono tabular-nums"> {rescuingTone.name} </span>
                 でも録った音源なら、このキーのまま届きます。次に作るときの目安に。
               </li>
             )}

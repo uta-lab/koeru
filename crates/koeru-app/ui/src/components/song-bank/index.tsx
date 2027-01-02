@@ -4,9 +4,124 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { Field } from "~/components/field";
-import { api, errorMessage } from "~/lib/ipc";
-import type { BankSongView, SongDraftView } from "~/lib/ipc";
-import { allSongsQuery, ledgerKey } from "~/lib/queries";
+import { graphql } from "~/gql";
+import { execute, graphqlQuery, newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectLease, SongId } from "~/lib/graphql/scalars";
+import { errorMessage } from "~/lib/ipc";
+import { ledgerKey } from "~/lib/queries";
+
+/** 取り込んだ曲すべて。 バンクから外した曲も並ぶ。 */
+const SongBankSongsDocument = graphql(`
+  query SongBankSongs($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        repertoire {
+          songs {
+            id
+            title
+            inBank
+            license
+            noteCount
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+const SongFileDraftsDocument = graphql(`
+  query SongFileDrafts($input: SongFileDraftsInput!) {
+    songFileDrafts(input: $input) {
+      __typename
+      ... on SongFileDrafts {
+        drafts {
+          titleHint
+          noteCount
+          lowest {
+            name
+          }
+          highest {
+            name
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+const ImportSongsDocument = graphql(`
+  mutation ImportSongs(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $file: FileInput!
+    $titles: [String!]!
+  ) {
+    importSongs(input: { lease: $lease, operationId: $operationId, file: $file, titles: $titles }) {
+      outcome {
+        __typename
+        ... on SongsImported {
+          songs {
+            id
+          }
+        }
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+const RenameSongDocument = graphql(`
+  mutation RenameSong(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $song: SongId!
+    $title: String!
+  ) {
+    renameSong(input: { lease: $lease, operationId: $operationId, song: $song, title: $title }) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+const AddSongToBankDocument = graphql(`
+  mutation AddSongToBank($lease: ProjectLease!, $operationId: OperationId!, $song: SongId!) {
+    addSongToBank(input: { lease: $lease, operationId: $operationId, song: $song }) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
+
+const RemoveSongFromBankDocument = graphql(`
+  mutation RemoveSongFromBank($lease: ProjectLease!, $operationId: OperationId!, $song: SongId!) {
+    removeSongFromBank(input: { lease: $lease, operationId: $operationId, song: $song }) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
 
 /**
  * 受け付ける大きさの上限（バイト）。
@@ -16,9 +131,15 @@ import { allSongsQuery, ledgerKey } from "~/lib/queries";
  */
 const MAX_BYTES = 4 * 1024 * 1024;
 
+/** 選んだ曲ファイル。 中身は base64（契約の `FileInput`）。 */
+type SongFile = { name: string; content: string };
+
+const toBase64 = (bytes: Uint8Array) =>
+  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+
 type SongBankProps = {
-  /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
-  voiceId: string;
+  /** いま開いている音源の貸与。 曲を読み、書く。 */
+  lease: ProjectLease;
   /**
    * 取り込んだ曲を選ぶ。 渡さなければ何もしない。
    *
@@ -46,58 +167,91 @@ type SongBankProps = {
  *
  * 外した曲も並べる。 一覧から消すと、戻す的がどこにも無くなる。
  */
-export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
+export const SongBank = ({ lease, onImported }: SongBankProps) => {
   const inputId = useId();
   // 欄ごとに名札を結ぶ。 `Field` は `id` が無いと `htmlFor` が宙に浮く。
   const draftId = useId();
   const queryClient = useQueryClient();
-  const { data: songs } = useSuspenseQuery(allSongsQuery(voiceId));
+  const { data } = useSuspenseQuery(graphqlQuery(SongBankSongsDocument, { lease }));
+  if (data.project.__typename !== "Project") throw new Error(data.project.message);
+  const { songs } = data.project.repertoire;
   const [editing, setEditing] = useState<string | null>(null);
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ledgerKey });
 
   /** 読み終えたが、まだ台帳に入れていないファイル。 */
   const [draft, setDraft] = useState<{
-    bytes: number[];
-    fileName: string;
-    songs: SongDraftView[];
+    file: SongFile;
+    songs: {
+      titleHint: string;
+      noteCount: number;
+      lowest: { name: string } | null;
+      highest: { name: string } | null;
+    }[];
     titles: string[];
   } | null>(null);
 
   const read = useMutation({
-    mutationFn: async (file: File) => {
-      if (file.size > MAX_BYTES) {
+    mutationFn: async (picked: File) => {
+      if (picked.size > MAX_BYTES) {
         throw new Error("ファイルが大きすぎます。4 MB までにしてください。");
       }
-      const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
-      return { bytes, fileName: file.name, songs: await api.songFilePreview(bytes, file.name) };
+      const file = {
+        name: picked.name,
+        content: toBase64(new Uint8Array(await picked.arrayBuffer())),
+      };
+      const { songFileDrafts } = await execute(SongFileDraftsDocument, { input: { file } });
+      if (songFileDrafts.__typename !== "SongFileDrafts") throw new Error(songFileDrafts.message);
+      return { file, songs: songFileDrafts.drafts };
     },
-    onSuccess: (got) => setDraft({ ...got, titles: got.songs.map((x) => x.title_hint) }),
+    onSuccess: (got) => setDraft({ ...got, titles: got.songs.map((x) => x.titleHint) }),
   });
 
   const bring = useMutation({
-    mutationFn: (d: { bytes: number[]; fileName: string; titles: string[] }) =>
-      api.importSongs(d.bytes, d.fileName, d.titles),
+    mutationFn: async (variables: {
+      operationId: OperationId;
+      file: SongFile;
+      titles: string[];
+    }) => {
+      const { importSongs } = await execute(ImportSongsDocument, { lease, ...variables });
+      const { outcome } = importSongs;
+      if (outcome.__typename !== "SongsImported") throw new Error(outcome.message);
+      return outcome.songs;
+    },
     onSuccess: (imported) => {
       setDraft(null);
-      invalidate();
       // USTX は1トラックが1曲。 先頭（＝先に書かれていたトラック）を選ぶ。
       const first = imported[0];
       if (first !== undefined) onImported?.(first.id);
     },
+    onSettled: invalidate,
   });
 
   const rename = useMutation({
-    mutationFn: ({ id, title }: { id: string; title: string }) => api.renameSong(id, title),
-    onSuccess: () => {
-      setEditing(null);
-      invalidate();
+    mutationFn: async (variables: { operationId: OperationId; song: SongId; title: string }) => {
+      const { renameSong } = await execute(RenameSongDocument, { lease, ...variables });
+      const { outcome } = renameSong;
+      if (outcome.__typename !== "SongRenamed") throw new Error(outcome.message);
     },
+    onSuccess: () => setEditing(null),
+    onSettled: invalidate,
   });
 
   const shelve = useMutation({
-    mutationFn: ({ id, inBank }: { id: string; inBank: boolean }) => api.setSongInBank(id, inBank),
-    onSuccess: invalidate,
+    mutationFn: async ({
+      inBank,
+      ...variables
+    }: {
+      operationId: OperationId;
+      song: SongId;
+      inBank: boolean;
+    }) => {
+      const { outcome } = inBank
+        ? (await execute(AddSongToBankDocument, { lease, ...variables })).addSongToBank
+        : (await execute(RemoveSongFromBankDocument, { lease, ...variables })).removeSongFromBank;
+      if (outcome.__typename !== "SongBankChanged") throw new Error(outcome.message);
+    },
+    onSettled: invalidate,
   });
 
   const failure = read.error ?? bring.error ?? rename.error ?? shelve.error;
@@ -139,7 +293,7 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
           <ul className="flex flex-col gap-3">
             {draft.songs.map((d, i) => (
               // 同じ題の候補が2つ並ぶことがある。位置でしか区別できない。
-              <li key={`${d.title_hint}-${i}`} className="flex flex-col gap-1">
+              <li key={`${d.titleHint}-${i}`} className="flex flex-col gap-1">
                 <Field
                   id={`${draftId}-${i}`}
                   label="題"
@@ -153,7 +307,10 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
                   }
                 />
                 <span className="text-xs text-slate-11">
-                  {d.notes} 拍{d.low !== null && d.high !== null && ` · ${d.low} 〜 ${d.high}`}
+                  {d.noteCount} 拍
+                  {d.lowest !== null &&
+                    d.highest !== null &&
+                    ` · ${d.lowest.name} 〜 ${d.highest.name}`}
                 </span>
               </li>
             ))}
@@ -164,8 +321,8 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
               disabled={bring.isPending || draft.titles.some((t) => t.trim() === "")}
               onClick={() =>
                 bring.mutate({
-                  bytes: draft.bytes,
-                  fileName: draft.fileName,
+                  operationId: newOperationId(),
+                  file: draft.file,
                   titles: draft.titles.map((t) => t.trim()),
                 })
               }
@@ -203,9 +360,11 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
             song.id === editing ? (
               <li key={song.id}>
                 <Rename
-                  song={song}
+                  title={song.title}
                   busy={rename.isPending}
-                  onSubmit={(title) => rename.mutate({ id: song.id, title })}
+                  onSubmit={(title) =>
+                    rename.mutate({ operationId: newOperationId(), song: song.id, title })
+                  }
                   onCancel={() => setEditing(null)}
                 />
               </li>
@@ -220,9 +379,9 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
                     どちらの状態にいるのかを押す前に読めない。
                   */}
                   <span className="flex flex-wrap gap-x-2 text-xs text-slate-11">
-                    <span className="tabular-nums">{song.notes} 拍</span>
+                    <span className="tabular-nums">{song.noteCount} 拍</span>
                     <span>{song.license}</span>
-                    {!song.in_bank && <span>外してあります</span>}
+                    {!song.inBank && <span>外してあります</span>}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
@@ -242,12 +401,18 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
                     size="sm"
                     variant="ghost"
                     aria-label={
-                      song.in_bank ? `${song.title} を目標から外す` : `${song.title} を目標に戻す`
+                      song.inBank ? `${song.title} を目標から外す` : `${song.title} を目標に戻す`
                     }
                     disabled={shelve.isPending}
-                    onClick={() => shelve.mutate({ id: song.id, inBank: !song.in_bank })}
+                    onClick={() =>
+                      shelve.mutate({
+                        operationId: newOperationId(),
+                        song: song.id,
+                        inBank: !song.inBank,
+                      })
+                    }
                   >
-                    {song.in_bank ? "外す" : "戻す"}
+                    {song.inBank ? "外す" : "戻す"}
                   </Button>
                 </span>
               </li>
@@ -260,19 +425,20 @@ export const SongBank = ({ voiceId, onImported }: SongBankProps) => {
 };
 
 type RenameProps = {
-  song: BankSongView;
+  /** いまの題。 */
+  title: string;
   busy: boolean;
   onSubmit: (title: string) => void;
   onCancel: () => void;
 };
 
 /** 題を打ち直す行。 開いているのは常に1行だけ。 */
-const Rename = ({ song, busy, onSubmit, onCancel }: RenameProps) => {
+const Rename = ({ title, busy, onSubmit, onCancel }: RenameProps) => {
   const fieldId = useId();
   const field = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState(song.title);
+  const [draft, setDraft] = useState(title);
   const trimmed = draft.trim();
-  const changed = trimmed !== "" && trimmed !== song.title;
+  const changed = trimmed !== "" && trimmed !== title;
 
   /*
     開いたら欄へ焦点を移す。 押した的（「題を変える」）はこの行と

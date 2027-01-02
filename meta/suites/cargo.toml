@@ -396,7 +396,7 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 118
+min_cases = 117
 
 [[suite]]
 id = 'SUITE-APP-002'
@@ -604,13 +604,13 @@ contracts = ['DEC-NWRM7M', 'DEC-RM0QCP']
 
 [[suite]]
 id = 'SUITE-APP-021'
-title = 'Studio のロックを握ったままでも曲の一覧と音声の環境を IPC から読め、音声の操作の断りが旧コマンドと同じになり、操作のあとロックの外の持ち手が揃う'
+title = 'Studio のロックを握ったままでも曲の一覧・状態・計画と音声の環境を IPC から読め、音声の操作の断りが旧コマンドと同じになり、操作のあとロックの外の持ち手が揃う'
 runner = 'cargo'
 package = 'koeru-app'
 target = 'graphql_lock'
 platforms = ['macos']
 backends = ['native']
-min_cases = 5
+min_cases = 6
 contracts = ['DEC-NWRM7M', 'DEC-J1GMM7']
 
 [[suite]]
@@ -623,6 +623,17 @@ platforms = ['macos']
 backends = ['native']
 min_cases = 31
 contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'DEC-NWRM7M', 'DEC-RM0QCP', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
+
+[[suite]]
+id = 'SUITE-APP-023'
+title = '曲の読みと取り込み・題・キー・バンク・詰め直し・歌わせる操作が、画面と同じ IPC から旧コマンドの手と同じ結果になる'
+runner = 'cargo'
+package = 'koeru-app'
+target = 'graphql_songs'
+platforms = ['macos']
+backends = ['native']
+min_cases = 6
+contracts = ['DEC-NWRM7M', 'REQ-H7KYYF']
 
 [[suite]]
 id = 'SUITE-APP-024'

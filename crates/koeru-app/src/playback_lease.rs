@@ -39,7 +39,7 @@ pub(crate) fn clip_ms(samples: usize, rate_hz: u32) -> f64 {
     f64::from(u32::try_from(samples).unwrap_or(u32::MAX)) * 1000.0 / f64::from(rate_hz.max(1))
 }
 
-/// 単発の再生1回ぶん。
+/// 再生1回ぶん。
 ///
 /// 鳴り終わりは鳴らし始めてからの時刻で数える。 出力の callback が読んだ位置ではないので、
 /// 出力の遅れのぶん先に終わったと言う。
@@ -67,7 +67,7 @@ const PROGRESS: Duration = Duration::from_millis(50);
 /// 覚えておく再生の数。 購読が届く前に鳴り終わっても、終わり方を答えられるようにする。
 const REMEMBERED: usize = 8;
 
-/// 最近の単発の再生を、`Studio` のロックの外から読む持ち手。
+/// 最近の再生を、`Studio` のロックの外から読む持ち手。
 ///
 /// 覚えるのは [`REMEMBERED`] 件まで。 読む側は時刻と終わり方だけを見るので、購読を
 /// 付けても外しても再生には触らない。
@@ -124,7 +124,7 @@ impl PlaybackLog {
     }
 }
 
-/// 鳴らしている単発の再生。 落とすと、終わり方を [`PlaybackLog`] の読み手へ知らせる。
+/// 鳴らしている再生。 落とすと、終わり方を [`PlaybackLog`] の読み手へ知らせる。
 #[derive(Debug)]
 struct Sounding {
     clip: Clip,
@@ -169,7 +169,7 @@ impl Drop for Output {
 #[derive(Debug, Default)]
 pub struct PlaybackLease {
     current: Option<Output>,
-    /// いまの単発の再生。 曲の試唱は持たない（長さが決まっていない）。
+    /// いまの再生。 曲の試唱も持つ。 契約の停止は、この id で相手を指す。
     clip: Option<Sounding>,
     log: PlaybackLog,
 }
@@ -180,7 +180,7 @@ impl PlaybackLease {
         Self::default()
     }
 
-    /// いまの単発の再生。 鳴り終わっていても、次に差し替えるまで残る。
+    /// いまの再生。 鳴り終わっていても、次に差し替えるまで残る。
     #[must_use]
     pub fn clip(&self) -> Option<Clip> {
         self.clip.as_ref().map(|s| s.clip)
@@ -208,8 +208,8 @@ impl PlaybackLease {
         self.current = Some(Output::Clip(playback));
     }
 
-    /// 鳴らし始めたことを覚える。
-    fn sound(&mut self, duration_ms: f64) {
+    /// 鳴らし始めたことを覚え、その再生の id を返す。
+    fn sound(&mut self, duration_ms: f64) -> PlaybackId {
         let clip = Clip {
             id: PlaybackId::generate(),
             duration_ms,
@@ -218,12 +218,19 @@ impl PlaybackLease {
         let (end, ended) = watch::channel(None);
         self.log.push(Logged { clip, end: ended });
         self.clip = Some(Sounding { clip, end });
+        clip.id
     }
 
     /// 曲の試唱に差し替える。 前提は [`Self::set_clip`] と同じ。
-    pub fn set_song(&mut self, stream: mac::Playback, running: Running) {
-        self.clip = None;
+    pub fn set_song(
+        &mut self,
+        stream: mac::Playback,
+        running: Running,
+        duration_ms: f64,
+    ) -> PlaybackId {
+        let id = self.sound(duration_ms);
         self.current = Some(Output::Song(DropFirst::new(stream, running)));
+        id
     }
 }
 
