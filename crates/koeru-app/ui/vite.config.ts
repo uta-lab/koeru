@@ -78,13 +78,8 @@ const LEGACY_CALLERS = [
   "src/components/package-export/index.tsx",
   "src/components/pending-work/index.tsx",
   "src/components/release-list/index.tsx",
-  "src/components/review-panel/index.tsx",
-  "src/lib/distribution.ts",
   "src/lib/playback.ts",
-  "src/lib/queries.ts",
   "src/lib/use-envelope-stream.ts",
-  "src/lib/use-recorder.ts",
-  "src/screens/take-screen/index.tsx",
   "src/screens/voicebank-screen/index.tsx",
 ];
 

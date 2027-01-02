@@ -22,25 +22,13 @@ const TRANSPORT: [&str; 4] = [
 /// 最後まで残る旧コマンド。 移したら、ここからも消す。
 const LEGACY: [&str; 3] = ["reveal_project", "reveal_release", "stop_preview"];
 
-/// 移す変更がもう出ている旧コマンド。 どれから入るか決まっていないので、消えていても
-/// 落とさない。 全部入ったら、この一覧を消す。
-const LEGACY_LEAVING: [&str; 16] = [
-    "confirm_all_entries",
-    "confirm_entry",
-    "edit_oto_value",
-    "finish_take",
-    "otos_of_take",
+/// 移す変更がもう出ている旧コマンド。 消えていても落とさない。 その変更が入ったら、
+/// この一覧を消す。
+const LEGACY_LEAVING: [&str; 4] = [
     "pending_work",
     "preroll_ms",
-    "rerecord_entry",
-    "revert_oto_value",
-    "review_queue",
-    "review_summary",
-    "stale_takes",
     "stop_envelope_stream",
     "stream_envelope",
-    "switch_review_mode",
-    "validate_otos",
 ];
 
 /// Channel を持ってよいファイル。 `commands.rs` は `stream_envelope` が消えたら外す。
