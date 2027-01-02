@@ -14,6 +14,7 @@
 pub mod align;
 pub mod capture_lease;
 pub mod commands;
+pub mod diagnostics;
 pub mod error;
 mod exports;
 pub mod external;
@@ -121,12 +122,8 @@ fn watch_devices(handle: &tauri::AppHandle, stop: &std::sync::Arc<std::sync::ato
 /// ブートストラップに失敗したら落ちる。ここは回復する意味が無い層。
 pub fn run() {
     // 出力は tracing に統一する。 println! は lint で禁じている。
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("koeru=info,warn")),
-        )
-        .init();
+    let log = diagnostics::install();
+    let closing = log.clone();
 
     let specta_builder = builder();
 
@@ -138,6 +135,9 @@ pub fn run() {
             let stop = std::sync::Arc::clone(&device_watch_stop);
             move |app| {
                 use tauri::Manager as _;
+                // 下のどれかで落ちても残るよう、最初に開く（`DEC-BNKG6C`）。
+                log.open(app.path().app_log_dir().ok());
+                tracing::info!("起動した");
                 let data = app
                     .path()
                     .app_local_data_dir()
@@ -164,7 +164,10 @@ pub fn run() {
                         "ライブラリがネットワーク上か FAT 系のファイルシステムにある"
                     );
                 }
-                let mut studio = Studio::open(root).expect("ライブラリを開けること");
+                // panic の文は捨てるので、何で開けなかったかは先に記録する。
+                let mut studio = Studio::open(root)
+                    .inspect_err(|e| e.record("boot.open_library"))
+                    .expect("ライブラリを開けること");
                 studio.boot = LibraryBoot { fs_kind };
                 app.manage(commands::AppState::new(studio));
 
@@ -189,6 +192,7 @@ pub fn run() {
     app.run(move |_handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {
             device_watch_stop.store(true, std::sync::atomic::Ordering::Release);
+            closing.flush();
         }
     });
 }

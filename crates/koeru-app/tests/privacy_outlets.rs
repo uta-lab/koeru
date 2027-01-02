@@ -24,6 +24,7 @@ use std::time::Duration;
 
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
+use koeru_app_lib::diagnostics::LocalLog;
 use koeru_app_lib::error::{AppError, Result};
 use koeru_formats::text::{TextEncoding, encode};
 use koeru_runtime::OperationId;
@@ -31,7 +32,10 @@ use serde_json::{Value, json};
 use stream::Watching;
 use tauri::test::MockRuntime;
 use tauri::{App, Manager as _, WebviewWindow};
+use tracing::level_filters::LevelFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
+use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
+use tracing_subscriber::util::SubscriberInitExt as _;
 use unicode_normalization::UnicodeNormalization as _;
 
 const PROJECT: &str = "仕込みの音源名";
@@ -95,17 +99,22 @@ fn leaks(text: &str) -> Vec<&'static str> {
 struct Log(Arc<Mutex<Vec<u8>>>);
 
 impl Log {
-    /// 起動（`koeru_app_lib::run`）と同じ書式で、段を絞らずに受ける。
-    fn install() -> Self {
-        let log = Self::default();
+    /// 起動（`koeru_app_lib::run`）と同じ書式で、段を絞らずに受ける。 端末内のログは起動と
+    /// 同じ層をそのまま重ねる。
+    fn install() -> (Self, LocalLog) {
+        let (log, local) = (Self::default(), LocalLog::unopened());
         let writer = log.clone();
-        tracing_subscriber::fmt()
-            .with_max_level(tracing::Level::TRACE)
-            .with_span_events(FmtSpan::FULL)
-            .with_ansi(false)
-            .with_writer(move || writer.clone())
+        tracing_subscriber::registry()
+            .with(
+                tracing_subscriber::fmt::layer()
+                    .with_span_events(FmtSpan::FULL)
+                    .with_ansi(false)
+                    .with_writer(move || writer.clone())
+                    .with_filter(LevelFilter::TRACE),
+            )
+            .with(local.layer())
             .init();
-        log
+        (log, local)
     }
 
     fn text(&self) -> String {
@@ -328,8 +337,10 @@ fn ust(lyric: &str) -> Vec<u8> {
 
 #[test]
 fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
-    let log = Log::install();
+    let (log, local) = Log::install();
     let mut s = Stage::new();
+    let logs = s.root.join("logs");
+    local.open(Some(logs.clone()));
     let file = format!("{FILE}.ust");
 
     // 作って開き、値を持つ欄を埋める。
@@ -495,7 +506,9 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         jobs.shutdown_and_wait(Duration::from_secs(60)),
         "背後の仕事が終わること"
     );
+    local.flush();
     let text = log.text();
+    let local = local_lines(&logs);
     // 購読が返す貸与切れは記録しない。 無い貸与で始めたときも同じ口で返る。
     let recorded = codes.iter().map(String::as_str);
     let recorded = recorded.filter(|code| *code != "runtime.lease_expired");
@@ -520,13 +533,39 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         }),
         "失敗の記録から、どの操作で起きたかが分からない"
     );
-    let found: Vec<_> = text
-        .lines()
-        .filter(|line| !leaks(line).is_empty())
-        .take(10)
-        .collect();
-    assert!(found.is_empty(), "記録に値が出た:\n{}", found.join("\n"));
-    // 台帳の綴りは仮名1字のことがあり、文言の字と紛れる。 鍵は（音高, 綴り）の順なので、
-    // 文字列として記録されれば、綴りの直後で引用符が閉じる。
-    assert!(!text.contains(&format!("{spelled}\"")), "綴りが記録に出た");
+    // 端末内のログにも、同じ失敗が操作の名前と一緒に届いていること。
+    assert!(
+        local.lines().any(|line| {
+            let line: Value = serde_json::from_str(line).expect("1行が1件の JSON であること");
+            line["fields"]["code"] == "project.manifest_syntax"
+                && line["spans"][0]["fields"]["operation"] == "Open"
+        }),
+        "端末内のログに、どの操作で何が失敗したかが無い"
+    );
+    for (outlet, text) in [("記録", &text), ("端末内のログ", &local)] {
+        let found: Vec<_> = text
+            .lines()
+            .filter(|line| !leaks(line).is_empty())
+            .take(10)
+            .collect();
+        assert!(
+            found.is_empty(),
+            "{outlet}に値が出た:\n{}",
+            found.join("\n")
+        );
+        // 台帳の綴りは仮名1字のことがあり、文言の字と紛れる。 鍵は（音高, 綴り）の順なので、
+        // 文字列として記録されれば、綴りの直後で引用符が閉じる。
+        assert!(
+            !text.contains(&format!("{spelled}\"")),
+            "綴りが{outlet}に出た"
+        );
+    }
+}
+
+/// 端末内のログのファイルを全部つないだもの。
+fn local_lines(dir: &Path) -> String {
+    std::fs::read_dir(dir)
+        .expect("ログの置き場所があること")
+        .map(|e| std::fs::read_to_string(e.expect("読める").path()).expect("読める"))
+        .collect()
 }

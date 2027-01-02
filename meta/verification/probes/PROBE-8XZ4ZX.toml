@@ -1,0 +1,18 @@
+schema = 'probe'
+id = 'PROBE-8XZ4ZX'
+title = '端末内のログが上限と期間を守り、ほかのものに触れず、書けなくても止まらない。 panic は場所だけが残る'
+targets = ['REQ-VJPVP3', 'REQ-J62SV0']
+limitations = '''
+`REQ-VJPVP3` のうち、残すことと、古い順に捨てることだけ。 本人がファイルとして書き出す導線は見ない。
+`REQ-J62SV0` のうち、許可していない欄と panic の文が載らないことだけ。 仕込んだ値は `PROBE-JPM9MB` が通す。
+権限と symlink の分は Windows では組まない。
+空きが無いことは作らない。 書けない理由は、権限と、置き場所の名前が塞がっていることで作る。
+アプリを起動して、OS のログの置き場所に残ることは見ない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'local_log'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 8

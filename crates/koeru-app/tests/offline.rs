@@ -16,6 +16,8 @@
 
 use std::path::Path;
 
+use koeru_app_lib::diagnostics::fields;
+
 /// 引いてはいけない crate。
 const NETWORK_CRATES: [&str; 9] = [
     "reqwest",
@@ -294,163 +296,6 @@ fn walk(dir: &Path, f: &mut impl FnMut(&Path, &str)) {
     }
 }
 
-/// トレースに載せてよいフィールド名（`REQ-J62SV0`、`REQ-3QBQDJ`、`REQ-VJPVP3`、`REQ-DEEM8M`、`DEC-SX20K7`）。
-///
-/// 数・寸法・列挙・ID だけ。自由文を入れない。
-/// 音源名・ファイルパス・歌詞・プロジェクト名が入ると、
-/// 「非公開のまま完成できる」という製品の前提が崩れる。
-const TRACE_FIELDS_ALLOWED: &[&str] = &[
-    // 失敗の記録（`DEC-F4THVT`）。 どれも `koeru-failure` の固定の語彙で、
-    // `phase` も工程を指す固定の名前。画面から来た値を入れない。
-    "code",
-    "class",
-    "outcome",
-    "phase",
-    // 背後の仕事の状態遷移（`koeru-runtime` の `jobs`、`DEC-BB77KC`）。
-    // どれも固定の語彙か数値で、利用者の内容を載せない。 `job_id` は実行ごとに振る
-    // ランダムな UUID で、素材にも本人にも結びつかない。 `lane` / `priority` /
-    // `admission` / 遷移の `outcome` は固定の語、`queue_wait_ms` と `inflight_bytes`
-    // は数。 入力の印（`BasedOn`）とまとめる鍵は載せない。
-    "job_id",
-    "priority",
-    "lane",
-    "queue_wait_ms",
-    "inflight_bytes",
-    "admission",
-    // 検査が複数行の event と省略形を読めるようになって見つかったもの。
-    // どれも件数・寸法・真偽・レート・OSStatus・固定の語彙で、本人のものではない。
-    "attempt",
-    "budget_ms",
-    "bytes",
-    // 試唱の待ち時間の区分（`latency::Case`）。固定の列挙。
-    "case",
-    "ch",
-    "converting",
-    "correlation",
-    "device_rate_hz",
-    "elapsed_ms",
-    "entries",
-    "got",
-    "held",
-    "held_ms",
-    "lag_ms",
-    "leaking",
-    "master_rate_hz",
-    "max_frames",
-    "may_mix",
-    "next_gain",
-    "presamp",
-    "rate",
-    // リサンプラの識別子（`koeru_audio::resample::IDENTIFIER`）。定数。
-    "resampler",
-    "rms",
-    "singable",
-    "songs",
-    "source_channel",
-    "status",
-    "subbanks",
-    // 別の音源から移ったか（`Studio::open_project`）。 真偽だけ。
-    "switching",
-    "want",
-    "want_ms",
-    "added_at",
-    // ここから下は、値そのものが本人のものではないもの。
-    // 数・レート・固定の語彙で、識別にも復元にも使えない。
-    "base_name",
-    "ceil_hz",
-    "cfg",
-    "discontinuities",
-    // 欠落の集計（`REQ-H70YXC`）。 件数だけで、位置や音源名は載せない。
-    "dropped",
-    "render_errors",
-    "frame_period_ms",
-    "from_ms",
-    "gates",
-    "guide_offset_frames",
-    "method",
-    // 録る順のモード（`REQ-H7KYYF`）。SongBankFirst か CoverageEfficiency の2語。
-    "mode",
-    "preroll_frames",
-    // 方式プリセットの ID（`REQ-QSVF0D`）。同梱の固定語彙で、本人のものではない。
-    "preset_id",
-    // 書き出し方（`REQ-P17Y7Y`）。classic / openutau / both の3語しかない。
-    "profile",
-    "sample_rate_hz",
-    "to_ms",
-    // 自動移調の量（`REQ-111XHB`）。-12 のような半音の数。
-    "semitones",
-    // 収録音高の本数（`REQ-RBX08S`）。1 か 3 のような数で、音高そのものではない。
-    "tones",
-    // 録り直しで固定した左ブランクを当て直した件数と、当て直せずに絶対位置のまま
-    // 写した件数（`DEC-RQXXA9`）。数だけ。
-    "shifted",
-    "absolute",
-    "bundled",
-    "columns",
-    "count",
-    "device",
-    // OS のデバイス識別子。`session.rs` が既に意図して記録している。
-    // 弱い指紋にはなるので、`DEC-SX20K7` の review_trigger
-    //（「ホワイトリストに載せたいフィールドが識別子として機能しうると判明したとき」）
-    // に当たったら見直す。
-    "device_id",
-    "dim",
-    // 特徴の次元数。40 のような数。モデルの形であって本人のものではない。
-    "dither",
-    "effects",
-    // OS 側の効果の列挙結果（`REQ-BS19BB`）。固定の種別が並ぶだけ。
-    "enc",
-    // 書き出しの拡張子。固定の語彙。
-    "ext",
-    "files",
-    "floor_hz",
-    // 探索の下限（Hz）。話者音域から決まる数で、声そのものではない。
-    "found",
-    // 見つかった件数。数だけ。
-    "frames",
-    // ライブラリを置いたファイルシステムの種類（`storage::FsKind::as_str`、
-    // `DEC-2Q60RX`）。固定の語彙で、置き場所そのものではない。
-    "fs_kind",
-    "id",
-    "in_bank",
-    "index",
-    "kind",
-    // スナップショットの契機。`realign` / `bulk_alias` などの固定語彙で、利用者の文字列ではない。
-    "label",
-    "len",
-    "len_ms",
-    "length_ms",
-    "measured_at",
-    "midi",
-    "ms",
-    "notes",
-    // GraphQL の operation の名前（`koeru-graphql`）。 アプリに埋め込んだ一覧の固定の語で、
-    // 変数も文書も載せない。
-    "operation",
-    "out_len",
-    "per_row",
-    "pixels",
-    "rate_hz",
-    "reason",
-    // 打ち切りや失敗の理由。`as_str` / `kind()` が返す固定語に限る。
-    // project の版（`DEC-N1VRYK`）。 単調に増える整数で、等しいかだけを比べる。
-    // 音源名にも識別子にもならない。
-    "revision",
-    "ring_capacity",
-    "row",
-    // 同梱の録音リストの行を指す。利用者の創作物ではないので載せてよい
-    // （`db.rs` の `fields(row = %t.row_id)` が既にそう扱っている）。
-    "row_id",
-    "rows",
-    "seconds",
-    "seq",
-    "set",
-    "take_id",
-    "takes",
-    "tone",
-    "value",
-];
-
 /// `#[tracing::instrument]` が記録するフィールド名が、許可リストに収まっている。
 ///
 /// `#[instrument]` は `skip()` に入れなかった引数を全部記録する。
@@ -463,7 +308,7 @@ const TRACE_FIELDS_ALLOWED: &[&str] = &[
 fn トレースのフィールドが許可リストに収まっている() {
     let root = repo_root();
     let mut leaked = Vec::new();
-    let (mut files, mut events, mut spans) = (0_usize, 0_usize, 0_usize);
+    let (mut files, mut events, mut spans, mut messages) = (0_usize, 0_usize, 0_usize, 0_usize);
 
     // 全クレートを見る。 **足し忘れると、その crate だけ素通りする。**
     // `koeru-package` を足したとき、`verify` が配布名と `install.txt` の
@@ -484,8 +329,17 @@ fn トレースのフィールドが許可リストに収まっている() {
             // 実際に `device = ?id` がデバイス識別子を載せていた。
             for (line_no, name) in event_fields(text) {
                 events += 1;
-                if !TRACE_FIELDS_ALLOWED.contains(&name.as_str()) {
+                if !fields::allowed(&name) {
                     leaked.push(format!("{}:{line_no}: イベントの `{name}`", path.display()));
+                }
+            }
+            for (line_no, message) in event_messages(text) {
+                messages += 1;
+                if message.replace("{{", "").contains('{') {
+                    leaked.push(format!(
+                        "{}:{line_no}: 文に値を差し込んでいる",
+                        path.display()
+                    ));
                 }
             }
 
@@ -548,7 +402,7 @@ fn トレースのフィールドが許可リストに収まっている() {
                         .iter()
                         .filter_map(|f| field_name(f.trim()))
                     {
-                        if !TRACE_FIELDS_ALLOWED.contains(&name.as_str()) {
+                        if !fields::allowed(&name) {
                             leaked.push(format!(
                                 "{}:{} の instrument の fields に `{name}`",
                                 path.display(),
@@ -620,7 +474,7 @@ fn トレースのフィールドが許可リストに収まっている() {
                     if skipped.iter().any(|s| s == name) {
                         continue;
                     }
-                    if TRACE_FIELDS_ALLOWED.contains(&name) {
+                    if fields::allowed(name) {
                         continue;
                     }
                     leaked.push(format!(
@@ -641,13 +495,24 @@ fn トレースのフィールドが許可リストに収まっている() {
     );
     // 0件で通らないようにする。 走査の先を打ち間違えても、件数で気づく（`DEC-60V7MK`）。
     assert!(
-        files > 80 && events > 40 && spans > 100,
-        "走査したものが少なすぎる（ファイル {files} / event のフィールド {events} / instrument {spans}）"
+        files > 80 && events > 40 && spans > 100 && messages > 40,
+        "走査したものが少なすぎる（ファイル {files} / event のフィールド {events} / 文 {messages} / instrument {spans}）"
     );
     println!(
         "ファイル {files} 個の event のフィールド {events} 件と instrument {spans} 個が、許可リスト {} 語に収まっている",
-        TRACE_FIELDS_ALLOWED.len()
+        fields::ALLOWED.len() + fields::LOCAL_ONLY.len()
     );
+}
+
+/// 入力デバイスの識別子は、端末の外へ出してよい名前に入らない（`DEC-BNKG6C`）。
+#[test]
+fn 入力デバイスの識別子は端末の中だけ() {
+    for name in ["device", "device_id"] {
+        assert!(fields::LOCAL_ONLY.contains(&name), "{name}");
+    }
+    for name in fields::LOCAL_ONLY {
+        assert!(!fields::ALLOWED.contains(name), "{name}");
+    }
 }
 
 /// 走査する crate。 `crates/` の下で `Cargo.toml` を持つディレクトリ全部。
@@ -691,6 +556,7 @@ fn トレースの読み方が改行と省略形を拾う() {
     let src = "tracing::info!(\n    device_rate_hz,\n    reason = e.code(),\n    %path,\n    \"始める {}\", x\n);\n// tracing::warn!(commented = 1)\n";
     let names: Vec<String> = event_fields(src).into_iter().map(|(_, n)| n).collect();
     assert_eq!(names, ["device_rate_hz", "reason", "path"]);
+    assert_eq!(event_messages(src), [(1, "\"始める {}\"".to_owned())]);
     assert_eq!(field_name("a == b"), None);
     assert_eq!(
         top_level_args("skip(self), fields(n = f(a, b)), err)"),
@@ -783,6 +649,35 @@ fn 境界のenumがバックエンドの綴りを網羅している() {
 /// 省略形のフィールドは、どちらも素通りしていた。 括弧の深さと文字列を見て
 /// 引数を切り、最初の文字列（文言）より前だけをフィールドとして読む。
 fn event_fields(text: &str) -> Vec<(usize, String)> {
+    let mut out = Vec::new();
+    for (line_no, args) in event_args(text) {
+        for arg in args {
+            let arg = arg.trim();
+            // 文言より後ろは書式の引数。フィールドではない。
+            if arg.starts_with('"') {
+                break;
+            }
+            if let Some(name) = field_name(arg) {
+                out.push((line_no, name));
+            }
+        }
+    }
+    out
+}
+
+/// イベントの文。 文は許可リストを通らずに記録へ載るので、固定の字だけにする。
+fn event_messages(text: &str) -> Vec<(usize, String)> {
+    event_args(text)
+        .into_iter()
+        .filter_map(|(line_no, args)| {
+            let message = args.iter().map(|a| a.trim()).find(|a| a.starts_with('"'))?;
+            Some((line_no, message.to_owned()))
+        })
+        .collect()
+}
+
+/// イベントマクロの引数と、書かれた行。
+fn event_args(text: &str) -> Vec<(usize, Vec<String>)> {
     const MACROS: [&str; 5] = ["info!(", "warn!(", "error!(", "debug!(", "trace!("];
     let mut out = Vec::new();
     for (start, _) in text.match_indices('!') {
@@ -798,16 +693,7 @@ fn event_fields(text: &str) -> Vec<(usize, String)> {
         if line.contains("//") {
             continue;
         }
-        for arg in top_level_args(&text[start + 2..]) {
-            let arg = arg.trim();
-            // 文言より後ろは書式の引数。フィールドではない。
-            if arg.starts_with('"') {
-                break;
-            }
-            if let Some(name) = field_name(arg) {
-                out.push((line_no, name));
-            }
-        }
+        out.push((line_no, top_level_args(&text[start + 2..])));
     }
     out
 }

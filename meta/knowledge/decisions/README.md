@@ -79,6 +79,7 @@
 | [DEC-B8NSBS](DEC-B8NSBS.toml) | 画面遷移の持ち場 | 画面遷移は Motion の AnimateView が持ち、CSS には root の抑止だけ残す | accepted |
 | [DEC-BB77KC](DEC-BB77KC.toml) | 背後の計算の実行域と、結果の受理 | 解析は同じプロセスの作業スレッドで走らせ、計算する口は差し替えられるようにする。結果の公開は JobRuntime の表の下で線形化し、台帳へ書くのは呼び出し側だけにする | accepted |
 | [DEC-BGMMZ0](DEC-BGMMZ0.toml) | 曲の取り込みの原文と冪等 | 取り込んだ曲は原文のバイト列を project の台帳に残し、OperationId で冪等にする | accepted |
+| [DEC-BNKG6C](DEC-BNKG6C.toml) | 端末内のログ | 端末内のログは OS のログの置き場所に JSON Lines で置き、14 日か 10 MiB で古い順に捨てる。 panic は場所だけを残す | accepted |
 | [DEC-BSXC76](DEC-BSXC76.toml) | 画面が成立する窓の範囲 | 3列に下限を持たせて 1200px で段を切る。マイクの選択は Rust が持つ | accepted |
 | [DEC-CDV0V8](DEC-CDV0V8.toml) | プロジェクトの台帳の置き場所 | プロジェクトの台帳は同梱した SQLite に置き、diesel で読み書きする | accepted |
 | [DEC-CE4M4H](DEC-CE4M4H.toml) | 退避経路の段数 | Julius の実装は M5 へ送る。M3 の退避は segment.rs 1段にする | superseded |
@@ -177,4 +178,4 @@
 | [DEC-ZKQGJ0](DEC-ZKQGJ0.toml) | 画面の重心と視覚言語 | 中央に「育っていく声」を置く。声から決定的に形を生成し、ロゴも同じ規則から作る | accepted |
 | [DEC-ZQJND7](DEC-ZQJND7.toml) | 下位方式への移行 | 下位方式への書き出しを用意し、声質は検知せず素材の由来を提示する | superseded |
 
-167 件。
+168 件。

@@ -423,7 +423,7 @@ impl ProjectReadSession {
     /// 「snapshot construction duration」）。
     ///
     /// フィールドは版と経過時間だけ。 どの facet かは載せていない
-    /// ——`crates/koeru-app/tests/offline.rs` のホワイトリストに無い名前を
+    /// ——`crates/koeru-app/src/diagnostics/fields.rs` の一覧に無い名前を
     /// 増やさないため。
     fn timed<T>(&self, build: impl FnOnce() -> Result<T, RuntimeError>) -> Result<T, RuntimeError> {
         let span = tracing::info_span!(

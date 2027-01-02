@@ -64,7 +64,8 @@ impl PartialEq for AppError {
 }
 
 /// `source` は出さない。 manifest の構文の誤りは、音源名の入った全文を抱えている。
-/// 起動の `expect` はこれを標準エラーへ出すので、`tracing` の許可リストを通らない。
+/// 起動の `expect` は panic の文にこれを入れる。 文は捨てている（`diagnostics`）が、その処理が
+/// 入る前と試験では、そのまま標準エラーへ出る。
 impl std::fmt::Debug for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AppError")
