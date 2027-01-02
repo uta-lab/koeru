@@ -4,7 +4,7 @@
 //! 状態機械そのものは [`koeru_model::review::ReviewQueue`] が持ち、その正本は
 //! `meta/specs/requirements/align-review.fsl`。 ここには、台帳に置いた状態からキューを
 //! 組み直す [`load`]、操作と台帳への書き戻し（`change.rs`）、読み（`read.rs`）がある。
-//! 旧いコマンドが使う5値の名前の変換（`slot_of` / `slot_name`）は `koeru-app` に残る。
+//! `Studio` の手が受ける5値の名前の変換（`slot_of` / `slot_name`）は `koeru-app` に残る。
 //!
 //! # 台帳とスナップショットの両方から組める
 //!

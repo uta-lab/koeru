@@ -1,16 +1,36 @@
 /* eslint-disable */
-import type { Base64Bytes, ByteCount, CaptureId, DateTime, DeviceId, EntryId, ExportPlanId, InputLeaseId, MethodPresetId, NoteId, OperationId, PlaybackId, ProjectId, ProjectLease, ReleaseId, Revision, RowId, SampleCount, SongId, SubbankId, TakeId } from '../lib/graphql/scalars';
+import type { Base64Bytes, ByteCount, CaptureId, DateTime, DeviceId, EditingSessionId, EntryId, ExportPlanId, InputLeaseId, MethodPresetId, NoteId, OperationId, PlaybackId, ProjectId, ProjectLease, ReleaseId, Revision, RowId, SampleCount, SamplePosition, SongId, SubbankId, TakeId, TargetId } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+export type BoundarySlot =
+  | 'CONSONANT'
+  | 'CUTOFF'
+  | 'OFFSET'
+  | 'OVERLAP'
+  | 'PREUTTERANCE';
+
 /** 確定の状態。 */
 export type CommitState =
   | 'COMMITTED'
   | 'NOT_COMMITTED'
   | 'NOT_STARTED'
   | 'UNKNOWN';
+
+/** 低確信度の主因。 成分から選ぶときは、閾値を下回ったもののうち、いちばん低いもの。 */
+export type ConfidenceCause =
+  /** 音が割れている、または小さすぎる。 */
+  | 'ACOUSTIC'
+  /** アライメントの解が競っている。 */
+  | 'ALIGNMENT'
+  /** 無声破裂音の閉鎖とみなした区間が、実際には静かでない（`REQ-5AMRFW`, `DEC-TBV1Q1`）。 確信度の成分ではない。 */
+  | 'BRANCH_MISMATCH'
+  /** 期待した位置や、他のテイクと違う。 */
+  | 'PRIOR'
+  /** 境界が曖昧。 */
+  | 'SHARPNESS';
 
 /** 同意の状態。 送るのは `GRANTED` のときだけ。 */
 export type ConsentState =
@@ -112,6 +132,18 @@ export type RecordingMethod =
 export type RecordingOrderMode =
   | 'COVERAGE_EFFICIENCY'
   | 'SONG_BANK_FIRST';
+
+/** 確認のやり方（`REQ-585TAP`）。 */
+export type ReviewMode =
+  | 'BATCH'
+  | 'INDIVIDUAL'
+  | 'SUGGEST_RERECORD';
+
+export type ReviewState =
+  | 'AUTO_CONFIRMED'
+  | 'BLOCKED'
+  | 'IN_QUEUE'
+  | 'NOT_ESTIMATED';
 
 export type RowState =
   | 'EXCLUDED'
@@ -905,6 +937,169 @@ export type SetGuideTempoMutation = { setGuideTempo: { outcome:
       | { __typename: 'OperationIdReused', message: string }
       | { __typename: 'ProjectLeaseExpired', message: string }
       | { __typename: 'StorageProblem', message: string }
+     } };
+
+export type TakeCutsQueryVariables = Exact<{
+  lease: ProjectLease;
+  take: TakeId;
+}>;
+
+
+export type TakeCutsQuery = { application: { masterSampleRate: number }, project:
+    | { __typename: 'Project', revision: Revision, recording: { take: { entries: Array<{ id: EntryId, alias: string, target: { id: TargetId }, boundaries: { offset: { position: SamplePosition, pinned: boolean }, consonant: { position: SamplePosition, pinned: boolean }, cutoff: { position: SamplePosition, pinned: boolean }, preutterance: { position: SamplePosition, pinned: boolean }, overlap: { position: SamplePosition, pinned: boolean } } }> } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type ReviewSummaryQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type ReviewSummaryQuery = { project:
+    | { __typename: 'Project', revision: Revision, review: { mode: ReviewMode, summary: { pending: number, blocked: number, estimatedSeconds: number, budgetSeconds: number, exceedsBudget: boolean, missing: number, conflicting: number, unestimated: number, allowsSkipping: boolean, mayExport: boolean } } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type ReviewQueueQueryVariables = Exact<{
+  lease: ProjectLease;
+  offset: number;
+}>;
+
+
+export type ReviewQueueQuery = { project:
+    | { __typename: 'Project', revision: Revision, review: { queue: { total: number, items: Array<{ state: ReviewState, cause: ConfidenceCause | null, entry: { id: EntryId, row: RowId, target: { id: TargetId } } }> } } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type OutdatedRowsQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type OutdatedRowsQuery = { project:
+    | { __typename: 'Project', review: { outdatedRows: Array<RowId> } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type BeginEditingMutationVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type BeginEditingMutation = { beginEditing: { outcome:
+      | { __typename: 'EditingBegan', session: { id: EditingSessionId } }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+     } };
+
+export type EndEditingMutationVariables = Exact<{
+  lease: ProjectLease;
+  session: EditingSessionId;
+}>;
+
+
+export type EndEditingMutation = { endEditing: { outcome:
+      | { __typename: 'EditingEnded' }
+      | { __typename: 'EditingSessionEnded' }
+      | { __typename: 'ProjectLeaseExpired' }
+     } };
+
+export type ConfirmEntryMutationVariables = Exact<{
+  lease: ProjectLease;
+  session: EditingSessionId;
+  operationId: OperationId;
+  baseRevision: Revision;
+  entry: EntryId;
+}>;
+
+
+export type ConfirmEntryMutation = { confirmEntry: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'EditingSessionEnded', message: string }
+      | { __typename: 'EntryConfirmed' }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'RevisionConflict', message: string }
+     } };
+
+export type ConfirmPendingEntriesMutationVariables = Exact<{
+  lease: ProjectLease;
+  session: EditingSessionId;
+  operationId: OperationId;
+  baseRevision: Revision;
+}>;
+
+
+export type ConfirmPendingEntriesMutation = { confirmPendingEntries: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'EditingSessionEnded', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'PendingEntriesConfirmed' }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'RevisionConflict', message: string }
+     } };
+
+export type SwitchReviewModeMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  mode: ReviewMode;
+}>;
+
+
+export type SwitchReviewModeMutation = { switchReviewMode: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReviewModeSwitched' }
+     } };
+
+export type RequestRetakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  baseRevision: Revision;
+  entry: EntryId;
+}>;
+
+
+export type RequestRetakeMutation = { requestRetake: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'RetakeRequested' }
+      | { __typename: 'RevisionConflict', message: string }
+     } };
+
+export type RevertBoundaryMutationVariables = Exact<{
+  lease: ProjectLease;
+  session: EditingSessionId;
+  operationId: OperationId;
+  baseRevision: Revision;
+  entry: EntryId;
+  slot: BoundarySlot;
+}>;
+
+
+export type RevertBoundaryMutation = { revertBoundary: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'BoundaryReverted' }
+      | { __typename: 'EditingSessionEnded', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'RevisionConflict', message: string }
+     } };
+
+export type ValidateEntriesMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+}>;
+
+
+export type ValidateEntriesMutation = { validateEntries: { outcome:
+      | { __typename: 'EntriesValidated', repaired: number, blocked: Array<EntryId> }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
      } };
 
 export type SongPlanQueryVariables = Exact<{
@@ -2350,6 +2545,237 @@ export const SetGuideTempoDocument = new TypedDocumentString(`
   maxBpm
   stepBpm
 }`, {"hash":"sha256:1489a380b956565c0302b9b8d12f372c8e63492e57b0b81f5e15acd554c75335"}) as unknown as TypedDocumentString<SetGuideTempoMutation, SetGuideTempoMutationVariables>;
+export const TakeCutsDocument = new TypedDocumentString(`
+    query TakeCuts($lease: ProjectLease!, $take: TakeId!) {
+  application {
+    masterSampleRate
+  }
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      revision
+      recording {
+        take(id: $take) {
+          entries {
+            id
+            alias
+            target {
+              id
+            }
+            boundaries {
+              offset {
+                position
+                pinned
+              }
+              consonant {
+                position
+                pinned
+              }
+              cutoff {
+                position
+                pinned
+              }
+              preutterance {
+                position
+                pinned
+              }
+              overlap {
+                position
+                pinned
+              }
+            }
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:f9e9fd3bb94835362076a9711d92b456eb5aef4d8d65465b1feb218661504a4c"}) as unknown as TypedDocumentString<TakeCutsQuery, TakeCutsQueryVariables>;
+export const ReviewSummaryDocument = new TypedDocumentString(`
+    query ReviewSummary($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      revision
+      review {
+        mode
+        summary {
+          pending
+          blocked
+          estimatedSeconds
+          budgetSeconds
+          exceedsBudget
+          missing
+          conflicting
+          unestimated
+          allowsSkipping
+          mayExport
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:f84ea400a64846051cd6663f9e2c83baa0c7072c6f5bd3f6153a5507ff83b836"}) as unknown as TypedDocumentString<ReviewSummaryQuery, ReviewSummaryQueryVariables>;
+export const ReviewQueueDocument = new TypedDocumentString(`
+    query ReviewQueue($lease: ProjectLease!, $offset: Int!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      revision
+      review {
+        queue(window: {offset: $offset, limit: 1000}) {
+          total
+          items {
+            state
+            cause
+            entry {
+              id
+              row
+              target {
+                id
+              }
+            }
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:6270850b7a5153fb982050f718ee4f35afd23070a7ea9c9f88823de43c704b41"}) as unknown as TypedDocumentString<ReviewQueueQuery, ReviewQueueQueryVariables>;
+export const OutdatedRowsDocument = new TypedDocumentString(`
+    query OutdatedRows($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      review {
+        outdatedRows
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:1981f6172f3fbc02bbba600ce379f5aa5f4053cf50eb48e5f250297555f7ab67"}) as unknown as TypedDocumentString<OutdatedRowsQuery, OutdatedRowsQueryVariables>;
+export const BeginEditingDocument = new TypedDocumentString(`
+    mutation BeginEditing($lease: ProjectLease!) {
+  beginEditing(input: {lease: $lease}) {
+    outcome {
+      __typename
+      ... on EditingBegan {
+        session {
+          id
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:6f074e5ef0827dde796e33c409372f8f9c7f06f70a3ebe2f6e3f15251f02c240"}) as unknown as TypedDocumentString<BeginEditingMutation, BeginEditingMutationVariables>;
+export const EndEditingDocument = new TypedDocumentString(`
+    mutation EndEditing($lease: ProjectLease!, $session: EditingSessionId!) {
+  endEditing(input: {lease: $lease, session: $session}) {
+    outcome {
+      __typename
+    }
+  }
+}
+    `, {"hash":"sha256:c0416335d2a282ea1e94a1a4b4242f850a31521fad3b6e4c684764f2c885f3c6"}) as unknown as TypedDocumentString<EndEditingMutation, EndEditingMutationVariables>;
+export const ConfirmEntryDocument = new TypedDocumentString(`
+    mutation ConfirmEntry($lease: ProjectLease!, $session: EditingSessionId!, $operationId: OperationId!, $baseRevision: Revision!, $entry: EntryId!) {
+  confirmEntry(
+    input: {lease: $lease, session: $session, operationId: $operationId, baseRevision: $baseRevision, entry: $entry}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:702836d61e13c1fce8b44c2f97ef7cff129a89bf0ba1d9560acfd8265c6ff28f"}) as unknown as TypedDocumentString<ConfirmEntryMutation, ConfirmEntryMutationVariables>;
+export const ConfirmPendingEntriesDocument = new TypedDocumentString(`
+    mutation ConfirmPendingEntries($lease: ProjectLease!, $session: EditingSessionId!, $operationId: OperationId!, $baseRevision: Revision!) {
+  confirmPendingEntries(
+    input: {lease: $lease, session: $session, operationId: $operationId, baseRevision: $baseRevision}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:34a2df80573066587800d9d003bb0383a2973fb292e4dabc8a99bcbf60bd15d8"}) as unknown as TypedDocumentString<ConfirmPendingEntriesMutation, ConfirmPendingEntriesMutationVariables>;
+export const SwitchReviewModeDocument = new TypedDocumentString(`
+    mutation SwitchReviewMode($lease: ProjectLease!, $operationId: OperationId!, $mode: ReviewMode!) {
+  switchReviewMode(input: {lease: $lease, operationId: $operationId, mode: $mode}) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:ac9b5c8b5709531f05feb408c3b3f4f15dc89073443276faf3b58de592a24834"}) as unknown as TypedDocumentString<SwitchReviewModeMutation, SwitchReviewModeMutationVariables>;
+export const RequestRetakeDocument = new TypedDocumentString(`
+    mutation RequestRetake($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $entry: EntryId!) {
+  requestRetake(
+    input: {lease: $lease, operationId: $operationId, baseRevision: $baseRevision, entry: $entry}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:6e25109fa5d394df353f23ccbea2d33c53fb608b288330e92574c8d76e0515b0"}) as unknown as TypedDocumentString<RequestRetakeMutation, RequestRetakeMutationVariables>;
+export const RevertBoundaryDocument = new TypedDocumentString(`
+    mutation RevertBoundary($lease: ProjectLease!, $session: EditingSessionId!, $operationId: OperationId!, $baseRevision: Revision!, $entry: EntryId!, $slot: BoundarySlot!) {
+  revertBoundary(
+    input: {lease: $lease, session: $session, operationId: $operationId, baseRevision: $baseRevision, entry: $entry, slot: $slot}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:dc413aa8d53317eae16a54035e1bcd82ff968312f1ef762541ef73426561555d"}) as unknown as TypedDocumentString<RevertBoundaryMutation, RevertBoundaryMutationVariables>;
+export const ValidateEntriesDocument = new TypedDocumentString(`
+    mutation ValidateEntries($lease: ProjectLease!, $operationId: OperationId!) {
+  validateEntries(input: {lease: $lease, operationId: $operationId}) {
+    outcome {
+      __typename
+      ... on EntriesValidated {
+        repaired
+        blocked
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:38304db6af85ff0b644b47622a6f547952826e19fe47ab5fa0cc11594d4a7f01"}) as unknown as TypedDocumentString<ValidateEntriesMutation, ValidateEntriesMutationVariables>;
 export const SongPlanDocument = new TypedDocumentString(`
     query SongPlan($lease: ProjectLease!, $song: SongId!) {
   project(lease: $lease) {

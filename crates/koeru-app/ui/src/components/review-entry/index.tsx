@@ -1,14 +1,14 @@
 import { Button } from "~/components/button";
-import type { ReviewItemView } from "~/lib/ipc";
 import { causeLabel } from "~/lib/labels";
+import { awaitsReview, type ReviewItem } from "~/lib/review";
 
 type ReviewEntryProps = {
   /** 選んでいる音のエントリ。台帳に無ければ `null`。 */
-  item: ReviewItemView | null;
+  item: Pick<ReviewItem, "state" | "cause"> | null;
   /**
    * いま見ている回が採用中か。
    *
-   * 確認も録り直しも**採用している回に効く**（Rust 側の鍵はエイリアスだけ）。
+   * 確認も録り直しも**採用している回に効く**。
    * 古い回を開いたまま押せると、見ている波形と動く対象が食い違う。
    */
   adopted: boolean;
@@ -20,9 +20,6 @@ type ReviewEntryProps = {
   onRerecord: () => void;
   busy: boolean;
 };
-
-/** 確認を待っている状態か。済んだものと未推定は、押す相手がいない。 */
-const matches = (state: string) => state === "in_queue" || state === "blocked";
 
 /**
  * 選んでいる音の確認（`REQ-2MGP75`, `REQ-1ZH3EF`）。
@@ -37,7 +34,7 @@ const matches = (state: string) => state === "in_queue" || state === "blocked";
  * 確信度を点数として出さない。 良し悪しを教えない（`REQ-0G4YNG`、
  * `DEC-9RGPBB`）ので、出すのは「なぜ見てほしいか」だけにする。
  *
- * 直せない違反は確定させない。 `blocked` は検証で直しきれなかった状態で
+ * 直せない違反は確定させない。 `BLOCKED` は検証で直しきれなかった状態で
  * （`REQ-JM8TNV`）、確認しても書き出せるようにならない。録り直しへ寄せる。
  */
 export const ReviewEntry = ({
@@ -51,7 +48,8 @@ export const ReviewEntry = ({
   if (item === null) {
     return <p className="text-sm text-slate-11">この音の切り出しはまだありません。</p>;
   }
-  if (!matches(item.state)) {
+  // 済んだものと未推定は、押す相手がいない。
+  if (!awaitsReview(item)) {
     return <p className="text-sm text-slate-11">この音は確認が済んでいます。</p>;
   }
   if (!adopted) {
@@ -62,8 +60,8 @@ export const ReviewEntry = ({
     );
   }
 
-  const blocked = item.state === "blocked";
-  const cause = causeLabel(item.cause);
+  const blocked = item.state === "BLOCKED";
+  const cause = item.cause == null ? null : causeLabel(item.cause);
 
   return (
     <>
