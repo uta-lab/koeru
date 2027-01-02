@@ -1,8 +1,8 @@
 //! 書き出しの口（`prepareExport` → `commitExport`）と、その受け渡しの形。
 //!
 //! 計画を作る手は何も書き換えない。 確定する手は、計画を作ったときの版のままなら書き出す。
-//! 旧いコマンドは1回の呼び出しで両方をしていて、途中で5値を直し、素材の名前を変えていた。
-//! 直しが残っていれば、計画の側で断る。 名前は確定のときに直す（[`ExportPlan::normalized_names`]）。
+//! 5値の直しが残っていれば、計画の側で断る。 素材の名前は確定のときに直す
+//! （[`ExportPlan::normalized_names`]）。
 
 use koeru_core::db::Revision;
 pub use koeru_core::project::Method;
@@ -124,7 +124,7 @@ pub struct ExportPlan {
 #[derive(Debug, Clone)]
 pub enum Prepared {
     Planned(ExportPlan),
-    /// 今は書き出せない。 `reason` が、旧いコマンドが返していた理由。
+    /// 今は書き出せない。
     Blocked {
         reason: HostFailure,
         readiness: Box<ExportReadiness>,

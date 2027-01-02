@@ -150,6 +150,17 @@ impl SongBoard {
         self.statuses.iter().find(|s| s.id == id)
     }
 
+    /// フルリストの行のうち、台帳に無いものがあるか。 組み直し（`DEC-V4M7BS`）で消える。
+    fn is_rebuilt(&self, ledger_rows: &[RowTakes]) -> bool {
+        let on_ledger: BTreeSet<(SubbankId, &str)> = ledger_rows
+            .iter()
+            .map(|r| (r.subbank, r.text.as_str()))
+            .collect();
+        self.full_lists
+            .iter()
+            .any(|(cell, list)| list.iter().any(|r| !on_ledger.contains(&(*cell, &r.text))))
+    }
+
     /// フルリストの部分集合として選ぶ。 詰め直さない——必要単位専用の行を作り直すと、
     /// 「曲のために録った分」がフルリストのどこにも当たらなくなり、同じ声をもう一度録る
     /// ことになる。
@@ -247,7 +258,7 @@ impl ProjectReadSession {
             .iter()
             .map(|s| (s.id.clone(), s.song.clone()))
             .collect();
-        let board = self.with_snapshot(|s| {
+        let mut board = self.with_snapshot(|s| {
             let rules = rules_of(s, preset.set)?;
             let cells = s.cells()?;
             let covered = s.covered_aliases_by_cell()?;
@@ -262,6 +273,19 @@ impl ProjectReadSession {
                 statuses,
             })
         })?;
+        let ledger_rows = self.recording()?;
+        if board.is_rebuilt(ledger_rows.rows()) {
+            // 状態はフルリストで数えるので、曲の計画が並べる行の数とずれる。
+            let rows: BTreeMap<&str, usize> = songs
+                .iter()
+                .map(|(id, song)| (id.as_str(), board.plan(song, ledger_rows.rows()).rows.len()))
+                .collect();
+            for status in &mut board.statuses {
+                if let Some(&n) = rows.get(status.id.as_str()) {
+                    status.missing_rows = n;
+                }
+            }
+        }
         Ok(Arc::clone(self.board.get_or_init(|| Arc::new(board))))
     }
 }
@@ -678,6 +702,9 @@ mod tests {
                 for id in &plan.rows {
                     assert!(ledger_rows.row(id).is_some(), "台帳に無い行: {id}");
                 }
+                // 曲の一覧が言う「あと何行」と、計画が並べる行は同じ数になる。
+                let status = board.status(&wanted).expect("ある");
+                assert_eq!(status.missing_rows, plan.rows.len());
                 plan
             };
             let plan = plan_now();

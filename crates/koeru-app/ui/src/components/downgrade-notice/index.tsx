@@ -1,13 +1,14 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
+import { methodName } from "~/components/app-shell/subbank";
 import { Button } from "~/components/button";
+import type { RecordingMethod } from "~/gql/graphql";
+import { useExportRelease } from "~/lib/distribution";
 import { api, errorMessage } from "~/lib/ipc";
-import { methodLabel } from "~/lib/labels";
-import { ledgerKey } from "~/lib/queries";
 
 type Downgrade = {
-  method: string;
-  bytes: number;
+  method: RecordingMethod;
+  duplicatedBytes: number;
 };
 
 type DowngradeNoticeProps = {
@@ -37,12 +38,9 @@ const megabytes = (bytes: number) => `約 ${Math.max(1, Math.round(bytes / 1024 
  * （`REQ-B7E6YV`）、元の配り物とは別のファイルになる。
  */
 export const DowngradeNotice = ({ downgrades }: DowngradeNoticeProps) => {
-  const queryClient = useQueryClient();
-  const run = useMutation({
-    mutationFn: (method: string) => api.exportDowngrade(method),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
-  });
-  const reveal = useMutation({ mutationFn: (seq: number) => api.revealRelease(seq) });
+  const { run, running } = useExportRelease();
+  const making = running.some((method) => method !== null);
+  const reveal = useMutation({ mutationFn: (release: string) => api.revealRelease(release) });
 
   if (downgrades.length === 0) return null;
 
@@ -52,12 +50,12 @@ export const DowngradeNotice = ({ downgrades }: DowngradeNoticeProps) => {
       <ul className="flex flex-col gap-3">
         {downgrades.map((d) => (
           <li key={d.method} className="flex flex-col gap-1">
-            <span className="text-sm text-slate-12">{methodLabel(d.method)}</span>
+            <span className="text-sm text-slate-12">{methodName(d.method)}</span>
             <dl className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-xs text-slate-11">増える容量</dt>
                 <dd className="font-mono text-sm text-slate-12 tabular-nums">
-                  {megabytes(d.bytes)}
+                  {megabytes(d.duplicatedBytes)}
                 </dd>
               </div>
             </dl>
@@ -66,9 +64,9 @@ export const DowngradeNotice = ({ downgrades }: DowngradeNoticeProps) => {
               size="sm"
               className="self-start"
               onClick={() => run.mutate(d.method)}
-              disabled={run.isPending}
+              disabled={running.length > 0}
             >
-              {run.isPending ? "つくっています" : `${methodLabel(d.method)}でつくる`}
+              {making ? "つくっています" : `${methodName(d.method)}でつくる`}
             </Button>
           </li>
         ))}
@@ -81,14 +79,20 @@ export const DowngradeNotice = ({ downgrades }: DowngradeNoticeProps) => {
         <div className="flex flex-col gap-2 rounded-lg bg-slate-4 px-3 py-2">
           <p className="text-sm text-slate-12">
             できました。
-            <span className="select-text font-mono"> {run.data.archive_name}</span> と、同じ中身の
-            UAR を書き出しました。
+            <span className="select-text font-mono"> {run.data.release.archiveName}</span>{" "}
+            と、同じ中身の UAR を書き出しました。
           </p>
+          {run.data.renamed > 0 && (
+            <p className="text-xs text-slate-11">
+              <span className="font-mono tabular-nums">{run.data.renamed}</span>{" "}
+              件の名前は、受け取る側で読める形に直してあります。
+            </p>
+          )}
           <Button
             variant="secondary"
             size="sm"
             className="self-start"
-            onClick={() => reveal.mutate(run.data.seq)}
+            onClick={() => reveal.mutate(run.data.release.id)}
           >
             置き場所を開く
           </Button>

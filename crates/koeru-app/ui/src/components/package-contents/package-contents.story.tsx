@@ -1,34 +1,43 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { PackageContents } from ".";
-import { api } from "~/lib/ipc";
+import { PackageContentsDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { ByteCount } from "~/lib/graphql/scalars";
+import { 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
 
 const meta = {
   title: "領域/PackageContents",
   component: PackageContents,
-  args: { voiceId: "11111111-1111-4111-8111-111111111111" },
-  decorators: [(Story) => <div className="flex w-72 flex-col gap-3">{Story()}</div>],
+  beforeEach: () => 配布の面(),
+  decorators: [
+    開いた音源の中,
+    (Story) => <div className="flex w-72 flex-col gap-3">{Story()}</div>,
+  ],
 } satisfies Meta<typeof PackageContents>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const 入るものがある: Story = {
-  beforeEach: () => {
-    mocked(api.packageContents).mockResolvedValue([
-      { path: "character.txt", bytes: 48 },
-      { path: "character.yaml", bytes: 132 },
-      { path: "readme.txt", bytes: 620 },
-      { path: "icon.bmp", bytes: 30_054 },
-      { path: "oto.ini", bytes: 4_210 },
-      { path: "s001.wav", bytes: 705_600 },
-      { path: "s001_wav.frq", bytes: 22_080 },
-      { path: "s002.wav", bytes: 705_600 },
-      { path: "s002_wav.frq", bytes: 22_080 },
-      { path: "s003.wav", bytes: 705_600 },
-    ]);
-  },
+  beforeEach: () =>
+    配布の面({
+      contents: (
+        [
+          ["character.txt", 48],
+          ["character.yaml", 132],
+          ["readme.txt", 620],
+          ["icon.bmp", 30_054],
+          ["oto.ini", 4_210],
+          ["s001.wav", 705_600],
+          ["s001_wav.frq", 22_080],
+          ["s002.wav", 705_600],
+          ["s002_wav.frq", 22_080],
+          ["s003.wav", 705_600],
+        ] as const
+      ).map(([name, bytes]) => ({ name, bytes: bytes as number as ByteCount })),
+    }),
   play: async ({ canvasElement }) => {
     // 中断しない読みなので、出るまで待つ（`useQuery`）。
     await waitFor(async () => {
@@ -38,23 +47,20 @@ export const 入るものがある: Story = {
   },
 };
 
-export const まだ何も無い: Story = {
-  beforeEach: () => {
-    mocked(api.packageContents).mockResolvedValue([]);
-  },
+const 出せない = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  await waitFor(async () => {
+    await expect(canvasElement.textContent).toContain("いまは中身を出せません");
+  });
 };
+
+/** 組み立てられないときは空で返る。 */
+export const まだ何も無い: Story = { play: 出せない };
 
 export const いまは出せない: Story = {
   beforeEach: () => {
-    // 組み立てが失敗しても、経路ごと落とさない（`REQ-1CK36H` の直し途中）。
-    mocked(api.packageContents).mockRejectedValue({
-      kind: "text.unencodable",
-      message: "この符号化で書けない文字がある",
-    });
+    配布の面();
+    // 読みが失敗しても、経路ごと落とさない（`REQ-1CK36H` の直し途中）。
+    on(PackageContentsDocument).fail({ message: "この符号化で書けない文字がある" });
   },
-  play: async ({ canvasElement }) => {
-    await waitFor(async () => {
-      await expect(canvasElement.textContent).toContain("いまは中身を出せません");
-    });
-  },
+  play: 出せない,
 };
