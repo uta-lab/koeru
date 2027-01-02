@@ -410,20 +410,22 @@ mod tests {
         let at = |sample: i64| sample as f64 * 1000.0 / 44_100.0;
         // 末尾の右ブランク。 この3つの組では、位置から作り直すと末尾を1ビット越える。
         let len_ms = at(22_371);
-        let o = Oto {
+        let start = Oto {
             offset_ms: 47.089_588_346_003_75,
             consonant_ms: 100.456,
             cutoff_ms: -520.789,
             preutterance_ms: 70.012,
             overlap_ms: 23.345,
-        }
-        .moved(Slot::Cutoff, len_ms, len_ms)
-        .moved(Slot::Offset, at(5_555), len_ms);
+        };
+        let o = start
+            .moved(Slot::Cutoff, len_ms, len_ms)
+            .moved(Slot::Offset, at(5_555), len_ms);
         assert!(o.usable_ms(len_ms) <= len_ms - o.offset_ms);
-        // 左ブランクを重ねた先行発声。
-        let o =
-            o.moved(Slot::Preutterance, at(9_001), len_ms)
-                .moved(Slot::Offset, at(9_001), len_ms);
+        // 左ブランクを重ねた先行発声。 途中で1度動かすので、引いた差が 0 にならず負に残る。
+        let o = start
+            .moved(Slot::Preutterance, at(9_001), len_ms)
+            .moved(Slot::Offset, at(135), len_ms)
+            .moved(Slot::Offset, at(9_001), len_ms);
         assert_eq!(o.preutterance_ms, 0.0);
     }
 
