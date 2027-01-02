@@ -829,13 +829,13 @@
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
 
-    "baseline-browser-mapping": ["baseline-browser-mapping@2.11.46", "", { "bin": { "baseline-browser-mapping": "dist/cli.cjs" } }, "sha512-Jk24mGVzPSBapc3c6BQYCfVl0utM/TSF2m45rv7N751py9N6Xyfu+gDyAXEUxxREstjLmpCgHq4ucYuQaP9BQQ=="],
+    "baseline-browser-mapping": ["baseline-browser-mapping@2.11.47", "", { "bin": { "baseline-browser-mapping": "dist/cli.cjs" } }, "sha512-DgQO4E9pKdgLSv5X5TutYIdi6tAgKmOPYHSw3QIIrGcJwuLRk6RiPSjiwhX99KLmXpJ8PCwRh4ROJAMedCgIWQ=="],
 
     "brace-expansion": ["brace-expansion@5.1.6", "", { "dependencies": { "balanced-match": "^4.0.2" } }, "sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw=="],
 
     "braces": ["braces@3.0.3", "", { "dependencies": { "fill-range": "^7.1.1" } }, "sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA=="],
 
-    "browserslist": ["browserslist@4.30.0", "", { "dependencies": { "baseline-browser-mapping": "^2.11.45", "caniuse-lite": "^1.0.30001835", "electron-to-chromium": "^1.5.513", "node-releases": "^2.0.70", "update-browserslist-db": "^1.4.0" }, "bin": { "browserslist": "cli.js" } }, "sha512-t4ozzUM4hG9tl8A7aKwCVFmXBSbKDkYeduivsnuYQ50ZremInN4uYkxAq4AnwqLxOp03cC4cMf3Dl2VkCxOUEQ=="],
+    "browserslist": ["browserslist@4.30.1", "", { "dependencies": { "baseline-browser-mapping": "^2.11.46", "caniuse-lite": "^1.0.30001835", "electron-to-chromium": "^1.5.517", "node-releases": "^2.0.72", "update-browserslist-db": "^1.4.1" }, "bin": { "browserslist": "cli.js" } }, "sha512-HgwQ8fqZzW2wTpHVOL9I2NB+cCNtwqidQvnFWLsGCCJv/un56bk1Wzh2fHJRsqtPxp7r88VqAW4Ktx7cXbvSKg=="],
 
     "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
@@ -903,7 +903,7 @@
 
     "empathic": ["empathic@2.1.0", "", {}, "sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw=="],
 
-    "enhanced-resolve": ["enhanced-resolve@5.27.3", "", { "dependencies": { "graceful-fs": "^4.2.4", "tapable": "^2.3.3" } }, "sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ=="],
+    "enhanced-resolve": ["enhanced-resolve@5.28.0", "", { "dependencies": { "graceful-fs": "^4.2.4", "tapable": "^2.3.3" } }, "sha512-EgtAtmN3lRLQKxte2iXkH9Bfs/cvmd/t/gaCwwKEGVpJA9dBjeat0EjwmLmnVaVEamuCu69AZjah5ICmOxB6Ag=="],
 
     "env-paths": ["env-paths@2.2.1", "", {}, "sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A=="],
 
@@ -1011,7 +1011,7 @@
 
     "js-tokens": ["js-tokens@4.0.0", "", {}, "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ=="],
 
-    "js-yaml": ["js-yaml@4.3.3", "", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ=="],
+    "js-yaml": ["js-yaml@4.4.1", "", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-svwIS0SE9q6RonYg6FL30Xo+7Lia6Rr4/YcsYiOjxmxjiMQIiaAtB/qD8/8hgmyEJ+UM1eckVlHRbN9Ambu6VQ=="],
 
     "jsesc": ["jsesc@3.1.0", "", { "bin": { "jsesc": "bin/jsesc" } }, "sha512-/sM3dO2FOzXjKQhJuo0Q173wf2KOo8t4I8vHy6lF9poUp7bKT0/NHE8fPX23PwfhnykfqnC2xRxOnVw5XuGIaA=="],
 
@@ -1171,7 +1171,7 @@
 
     "semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
-    "seroval": ["seroval@1.9.13", "", {}, "sha512-ofc/9hivE0yv0cHSzapzvNUP+Ec/lzMzmeaUhagCtIAEbi2bLcOiEK4E7Zj3IBLVpuk3tLIZl5qc5BcB6yyjRw=="],
+    "seroval": ["seroval@1.9.14", "", {}, "sha512-1u/s7NHkPIX4yPuYcBYBOY0Af0sEGD3xYOAPLgKJFE5bhH/J3HUwrmp5hq1kuUZo2Y+rJ0+K+O28JEVycGsC9A=="],
 
     "seroval-plugins": ["seroval-plugins@1.9.4", "", { "peerDependencies": { "seroval": "^1.8.0" } }, "sha512-+jArv9SjFOmQ8zs+43Hq4RJy4II6vp3y9/dgLOn6Ko2LxJZE5VBlDCL+CF/uQd+TOkckqLy+eXaIMuVRA6i3eA=="],
 
