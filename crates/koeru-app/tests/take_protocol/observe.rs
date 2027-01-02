@@ -55,6 +55,14 @@ fn 包絡は_studio_のロックの外から流れ_遅れた画面には最新�
         assert!(position > last, "位置が進むこと");
         last = position;
     }
+    // 飛ばす1枚と、そのあとの1枚が出たことを、遅れない画面で見る。 時間で待つと、音を流す側か
+    // 排出が進まないあいだは1枚も飛ばない。 **踏んだ。**
+    let mut live = envelope(&d, &d.input.to_string()).expect("始められること");
+    let mut passed = 0;
+    while passed < 2 {
+        let position = number(event(&live.next()), "position");
+        passed += usize::from(position > last);
+    }
     assert!(watching.is_quiet(Duration::from_millis(500)));
     watching.ack();
     let caught_up = watching.next();
