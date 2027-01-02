@@ -30,6 +30,7 @@ import {
   進み具合を答える,
   順を答える,
 } from "~/lib/recording.mock";
+import { 古い行を答える, 確認の列を答える, 確認の進み具合を答える } from "~/lib/review.mock";
 import { withRouter } from "~/lib/story-router";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -171,23 +172,9 @@ const 台帳 = () => {
     },
   }));
   // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
-  mocked(api.reviewSummary).mockResolvedValue({
-    mode: "individual",
-    pending: 0,
-    blocked: 0,
-    estimated_seconds: 0,
-    budget_seconds: 300,
-    exceeds_budget: false,
-    missing: 0,
-    conflicting: 0,
-    unestimated: 0,
-    may_export: true,
-    allows_skipping: false,
-    reach: "reach.undeclared",
-    exported: false,
-  });
-  mocked(api.reviewQueue).mockResolvedValue([]);
-  mocked(api.staleTakes).mockResolvedValue([]);
+  確認の進み具合を答える();
+  確認の列を答える();
+  古い行を答える();
   on(BundledModelNoticeDocument).respond(() => ({
     application: { bundledModelNotice: "# 同梱しているモデルと辞書\n" },
   }));

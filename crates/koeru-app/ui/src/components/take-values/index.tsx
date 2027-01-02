@@ -1,10 +1,11 @@
 import { Chip } from "~/components/chip";
-import type { OtoSlot, OtoView } from "~/lib/ipc";
-import { usableSpan } from "~/components/take-waveform";
+import type { BoundarySlot } from "~/gql/graphql";
+import type { EntryId } from "~/lib/graphql/scalars";
+import { type Cut, usableSpan } from "~/lib/review";
 
 type TakeValuesProps = {
-  otos: readonly OtoView[];
-  selected: string | null;
+  cuts: readonly Cut[];
+  selected: EntryId | null;
   /** 素材の長さ（ミリ秒）。切り出しの終わりを出すのに要る。 */
   durationMs: number;
   /** 生の値と元の名前で見るか。上級者向け（`docs/product-vision.md`）。 */
@@ -16,24 +17,35 @@ type TakeValuesProps = {
    * 「このエントリを触った」では足りない。 オフセットだけ直して残りは
    * 自動のまま、が表せないと、再推定がどちらかを壊す（`INV-7GK2P2`）。
    */
-  pinned: readonly OtoSlot[];
+  pinned: readonly BoundarySlot[];
   /** その値の固定を解いて自動へ戻す（`OBL-1KF4J4`）。 */
-  onRevert: (slot: OtoSlot) => void;
+  onRevert: (slot: BoundarySlot) => void;
   busy: boolean;
 };
 
 /** 5値の並び。`oto.ini` の並びとは違うので、ここで固定する。 */
-const SLOTS: readonly { slot: OtoSlot; label: string; raw: string }[] = [
-  { slot: "offset", label: "頭の余白", raw: "offset" },
-  { slot: "preutterance", label: "歌い出しの位置", raw: "preutterance" },
-  { slot: "overlap", label: "前の音との重なり", raw: "overlap" },
-  { slot: "consonant", label: "伸ばさないところ", raw: "consonant" },
-  { slot: "cutoff", label: "終わりの余白", raw: "cutoff" },
+const SLOTS: readonly { slot: BoundarySlot; label: string; raw: string }[] = [
+  { slot: "OFFSET", label: "頭の余白", raw: "offset" },
+  { slot: "PREUTTERANCE", label: "歌い出しの位置", raw: "preutterance" },
+  { slot: "OVERLAP", label: "前の音との重なり", raw: "overlap" },
+  { slot: "CONSONANT", label: "伸ばさないところ", raw: "consonant" },
+  { slot: "CUTOFF", label: "終わりの余白", raw: "cutoff" },
 ];
 
+/**
+ * その値を、`oto.ini` と同じ数で（ミリ秒）。 頭の余白のほかは、頭の余白からの長さで言う。
+ *
+ * 終わりの余白は負の数で出す。 UTAU の慣例で、負なら「頭の余白からの長さ」。
+ */
+const inOtoIni = (slot: BoundarySlot, { at }: Cut): number => {
+  if (slot === "OFFSET") return at.OFFSET;
+  const length = at[slot] - at.OFFSET;
+  return slot === "CUTOFF" ? -length : length;
+};
+
 /** その値を、言い換えた側の言い方で。終わりの余白だけ素材の長さから引いて出す。 */
-const spoken = (slot: OtoSlot, oto: OtoView, durationMs: number): string => {
-  const ms = slot === "cutoff" ? durationMs - usableSpan(oto, durationMs)[1] : oto[`${slot}_ms`];
+const spoken = (slot: BoundarySlot, cut: Cut, durationMs: number): string => {
+  const ms = slot === "CUTOFF" ? durationMs - usableSpan(cut)[1] : inOtoIni(slot, cut);
   return `${(ms / 1000).toFixed(3)} 秒`;
 };
 
@@ -60,7 +72,7 @@ const spoken = (slot: OtoSlot, oto: OtoView, durationMs: number): string => {
  * という状態になっていた。踏んだ。** ここは選ばれている音の名前を出すだけ。
  */
 export const TakeValues = ({
-  otos,
+  cuts,
   selected,
   durationMs,
   raw,
@@ -69,13 +81,13 @@ export const TakeValues = ({
   onRevert,
   busy,
 }: TakeValuesProps) => {
-  const oto = otos.find((o) => o.alias === selected) ?? otos[0] ?? null;
+  const cut = cuts.find(({ id }) => id === selected) ?? cuts[0] ?? null;
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-slate-11">
-          {oto === null ? "この行から取れた音" : `波形で選んだ「${oto.alias}」の切り出し`}
+          {cut === null ? "この行から取れた音" : `波形で選んだ「${cut.alias}」の切り出し`}
         </span>
         <span className="ml-auto">
           <Chip pressed={raw} onClick={() => onRaw(!raw)}>
@@ -84,7 +96,7 @@ export const TakeValues = ({
         </span>
       </div>
 
-      {oto === null ? (
+      {cut === null ? (
         <p className="text-sm text-slate-11">この回からは音が取れませんでした。</p>
       ) : (
         <dl className="grid grid-cols-5 gap-3">
@@ -93,7 +105,7 @@ export const TakeValues = ({
               <dt className="text-xs text-slate-11">{raw ? rawLabel : label}</dt>
               <dd className="m-0 flex flex-col items-start gap-1">
                 <span className="select-text font-mono text-sm text-slate-12 tabular-nums">
-                  {raw ? `${oto[`${slot}_ms`].toFixed(3)} ms` : spoken(slot, oto, durationMs)}
+                  {raw ? `${inOtoIni(slot, cut).toFixed(3)} ms` : spoken(slot, cut, durationMs)}
                 </span>
                 {pinned.includes(slot) && (
                   <>

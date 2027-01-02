@@ -1,26 +1,31 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { TakeScreen } from ".";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
-import { AdoptTakeDocument } from "~/gql/graphql";
+import {
+  AdoptTakeDocument,
+  ConfirmEntryDocument,
+  RequestRetakeDocument,
+  RevertBoundaryDocument,
+} from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { Revision, TakeId } from "~/lib/graphql/scalars";
-import { api } from "~/lib/ipc";
-import type { OtoView } from "~/lib/ipc";
 import { テイク, 五つの山, 波形を答える, 行, 行を答える } from "~/lib/recording.mock";
+import {
+  切り出し,
+  切り出しを答える,
+  確認の列を答える,
+  確認の進み具合を答える,
+  確認の音,
+  編集できる,
+} from "~/lib/review.mock";
+import type { Cut } from "~/lib/review";
 import { withRouter } from "~/lib/story-router";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
-const otos: OtoView[] = ["か", "き", "く", "け", "こ"].map((alias, i) => ({
-  alias,
-  offset_ms: 120 + i * 600,
-  consonant_ms: 92,
-  cutoff_ms: -420,
-  preutterance_ms: 152,
-  overlap_ms: 48,
-}));
+const cuts = 切り出し(["か", "き", "く", "け", "こ"]);
 
 const ADOPTED = "11" as TakeId;
 
@@ -41,24 +46,10 @@ const 台帳 = () => {
   開ける();
   行を答える(rows);
   // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
-  mocked(api.reviewSummary).mockResolvedValue({
-    mode: "individual",
-    pending: 0,
-    blocked: 0,
-    estimated_seconds: 0,
-    budget_seconds: 300,
-    exceeds_budget: false,
-    missing: 0,
-    conflicting: 0,
-    unestimated: 0,
-    may_export: true,
-    allows_skipping: false,
-    reach: "reach.undeclared",
-    exported: false,
-  });
-  mocked(api.reviewQueue).mockResolvedValue([]);
+  確認の進み具合を答える();
+  確認の列を答える();
 
-  mocked(api.otosOfTake).mockResolvedValue(otos);
+  切り出しを答える(cuts);
   // 大きさは波形から測る。 いちばん大きいところを 71% にする。
   波形を答える(() => 五つの山.map(([low, high]) => [low * 0.71, high * 0.71]));
 };
@@ -110,6 +101,103 @@ export const 採用を切り替える: Story = {
       { lease: leaseOf(ID), row: "s002", baseRevision: "7" },
       { lease: leaseOf(ID), row: "s002", baseRevision: "7" },
     ]);
+  },
+};
+
+/** 採用している回の1音目が確認を待っている。 */
+const 一音目を待つ = (shown = cuts) => {
+  台帳();
+  切り出しを答える(shown);
+  確認の列を答える(
+    shown.map((cut, i) =>
+      i === 0
+        ? 確認の音("s002", cut, "IN_QUEUE", "PRIOR")
+        : 確認の音("s002", cut, "AUTO_CONFIRMED"),
+    ),
+  );
+  編集できる();
+};
+
+const [first] = cuts as [Cut, ...Cut[]];
+
+/** 見ている音を確定すると、確認の列を取り直す（`OBL-ACQ1GX`）。 */
+export const 見ている音を確かめる: Story = {
+  render: () => withRouter(<TakeScreen />, `/take?id=${ID}&row=s002`),
+  beforeEach: () => {
+    一音目を待つ();
+    on(ConfirmEntryDocument).respond(() => {
+      確認の列を答える(cuts.map((cut) => 確認の音("s002", cut, "AUTO_CONFIRMED")));
+      return { confirmEntry: { outcome: { __typename: "EntryConfirmed" } } };
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("ほかの回と切り方が違います")).toBeVisible();
+    await userEvent.click(await canvas.findByRole("button", { name: "これでよい" }));
+    await expect(await canvas.findByText("この音は確認が済んでいます。")).toBeVisible();
+    await expect(on(ConfirmEntryDocument).sent()).toMatchObject([
+      { lease: leaseOf(ID), session: "session", baseRevision: "1", entry: first.id },
+    ]);
+  },
+};
+
+/** 見ているあいだに推定し直されていたら、見ていない値は確定しない。 */
+export const 確かめる前に切り出しが変わった: Story = {
+  render: () => withRouter(<TakeScreen />, `/take?id=${ID}&row=s002`),
+  beforeEach: () => 一音目を待つ(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const confirm = await canvas.findByRole("button", { name: "これでよい" });
+    await expect(await canvas.findByText("0.120 秒")).toBeVisible();
+    切り出しを答える(
+      cuts.map((cut) => ({ ...cut, at: { ...cut.at, OFFSET: cut.at.OFFSET + 30 } })),
+      "2" as Revision,
+    );
+    await userEvent.click(confirm);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "この音の切り出しが変わりました",
+    );
+    // 変わったあとの値を出す。
+    await expect(await canvas.findByText("0.150 秒")).toBeVisible();
+    await expect(on(ConfirmEntryDocument).sent()).toHaveLength(0);
+  },
+};
+
+/** 固定を解けなかった理由を出す（`OBL-1KF4J4`）。 */
+export const 自動に戻せない: Story = {
+  render: () => withRouter(<TakeScreen />, `/take?id=${ID}&row=s002`),
+  beforeEach: () => {
+    一音目を待つ([{ ...first, pinned: ["CONSONANT"] }, ...cuts.slice(1)]);
+    on(RevertBoundaryDocument).respond(() => ({
+      revertBoundary: { outcome: { __typename: "ActionRejected", message: "固定されていない" } },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "自動に戻す" }));
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("固定されていない");
+    await expect(on(RevertBoundaryDocument).sent()).toMatchObject([
+      { session: "session", entry: first.id, slot: "CONSONANT" },
+    ]);
+  },
+};
+
+/** 録り直しへ回せなければ、この面に留まって理由を出す（`OBL-8XMT2S`）。 */
+export const 録り直しへ回せない: Story = {
+  render: () => withRouter(<TakeScreen />, `/take?id=${ID}&row=s002`),
+  beforeEach: () => {
+    一音目を待つ();
+    on(RequestRetakeDocument).respond(() => ({
+      requestRetake: { outcome: { __typename: "ActionRejected", message: "書き出し済み" } },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole("button", { name: "これでよい" });
+    const retakes = await canvas.findAllByRole("button", { name: "録り直す" });
+    await userEvent.click(retakes.at(-1) as HTMLElement);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("書き出し済み");
+    await expect(on(RequestRetakeDocument).sent()).toMatchObject([{ entry: first.id }]);
   },
 };
 

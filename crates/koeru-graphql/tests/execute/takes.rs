@@ -292,7 +292,7 @@ fn absent(job: Option<JobId>) -> Value {
     json!({ "__typename": "AnalysisAbsent", "lastJob": job.map(|j| j.to_string()) })
 }
 
-/// 旧い読み（`otos_of_take`）が返すのは `Ledger::otos_of`。 同じ台帳で、綴りと5値を突き合わせる。
+/// 旧い読みが返していたのは `Ledger::otos_of`。 同じ台帳で、綴りと5値を突き合わせる。
 #[test]
 fn テイクの原音設定は旧い読みと同じ値を標本の位置で返す() {
     let r = recorded("entries");

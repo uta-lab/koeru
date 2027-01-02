@@ -2,9 +2,10 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { Breath } from "~/components/breath";
 import { CLIP_THRESHOLD } from "~/lib/levels";
-import type { ProjectLease, TakeId } from "~/lib/graphql/scalars";
-import { type OtoView, errorMessage } from "~/lib/ipc";
+import type { EntryId, ProjectLease, TakeId } from "~/lib/graphql/scalars";
+import { errorMessage } from "~/lib/ipc";
 import { readWave } from "~/lib/recording";
+import { type Cut, usableSpan } from "~/lib/review";
 
 type TakeWaveformProps = {
   lease: ProjectLease;
@@ -17,9 +18,9 @@ type TakeWaveformProps = {
    */
   peak?: number | undefined;
   /** この回から取れた音。波形の下に帯として並ぶ。 */
-  otos: readonly OtoView[];
+  cuts: readonly Cut[];
   /** いま見ている音。帯の1つを濃くする。 */
-  selected: string | null;
+  selected: EntryId | null;
   /**
    * 帯を選ぶ。渡さなければ帯は読むだけになる。
    *
@@ -28,7 +29,7 @@ type TakeWaveformProps = {
    * 「押せそうな枠」が出て、実際の切り替えはその下の小さい札のほうにあった。
    * **同じものを選ぶ的が、そっくりな姿で2つ並んでいた。踏んだ。**
    */
-  onSelect?: ((alias: string) => void) | undefined;
+  onSelect?: ((cut: EntryId) => void) | undefined;
   /**
    * 高さ。
    *
@@ -36,17 +37,6 @@ type TakeWaveformProps = {
    * 音の帯も細くする。読むものは同じ。
    */
   height?: "sm" | "md";
-};
-
-/**
- * 切り出して使う区間（ミリ秒）。
- *
- * cutoff は負なら「offset からの長さ」、正なら「ファイル末尾からの距離」。
- * UTAU の慣例で、符号で意味が変わる。
- */
-export const usableSpan = (o: OtoView, fileMs: number): [number, number] => {
-  const usable = o.cutoff_ms <= 0 ? -o.cutoff_ms : Math.max(0, fileMs - o.offset_ms - o.cutoff_ms);
-  return [o.offset_ms, o.offset_ms + usable];
 };
 
 /**
@@ -69,7 +59,7 @@ export const TakeWaveform = ({
   takeId,
   durationMs,
   peak,
-  otos,
+  cuts,
   selected,
   onSelect,
   height = "md",
@@ -141,8 +131,8 @@ export const TakeWaveform = ({
         //
         // 波形より先に描く。 上に乗せると波形が隠れる。
         ctx.fillStyle = band;
-        for (const o of otos) {
-          const [from, to] = usableSpan(o, durationMs);
+        for (const cut of cuts) {
+          const [from, to] = usableSpan(cut);
           ctx.fillRect(at(from), 0, Math.max(dpr, at(to) - at(from)), h);
         }
 
@@ -158,8 +148,8 @@ export const TakeWaveform = ({
 
         // ── 3. 区間の両端 ──
         ctx.fillStyle = edge;
-        for (const o of otos) {
-          const [from, to] = usableSpan(o, durationMs);
+        for (const cut of cuts) {
+          const [from, to] = usableSpan(cut);
           ctx.fillRect(at(from), 0, Math.max(dpr, dpr * 1.5), h);
           ctx.fillRect(at(to) - dpr, 0, Math.max(dpr, dpr * 1.5), h);
         }
@@ -175,7 +165,7 @@ export const TakeWaveform = ({
       // 番号を進めて、走っている要求の結果を捨てる。
       seq.current += 1;
     };
-  }, [lease, takeId, durationMs, peak, otos]);
+  }, [lease, takeId, durationMs, peak, cuts]);
 
   const seconds = (durationMs / 1000).toFixed(2);
   const loudest = peak ?? measured;
@@ -210,10 +200,10 @@ export const TakeWaveform = ({
       </div>
 
       {/* 取れた音の帯。1回の録音から取れた音が、同じ絵の上に並ぶ（`DEC-M2SG2E`）。 */}
-      {otos.length > 0 && (
+      {cuts.length > 0 && (
         <div className={height === "sm" ? "relative h-7" : "relative h-9"}>
-          {otos.map((o) => {
-            const [from, to] = usableSpan(o, durationMs);
+          {cuts.map((cut) => {
+            const [from, to] = usableSpan(cut);
             const box = `absolute left-(--oto-from) w-(--oto-span) flex items-center justify-center overflow-hidden rounded-lg ${
               height === "sm" ? "h-7 text-xs" : "h-9 text-sm"
             }`;
@@ -228,34 +218,34 @@ export const TakeWaveform = ({
             */
             if (onSelect === undefined) {
               return (
-                <span key={o.alias} className={`${box} text-slate-11`} style={place}>
-                  {o.alias}
+                <span key={cut.id} className={`${box} text-slate-11`} style={place}>
+                  {cut.alias}
                 </span>
               );
             }
             return (
               <button
                 type="button"
-                key={o.alias}
+                key={cut.id}
                 /*
                   選ばれているかを `aria-pressed` で言う（`REQ-5AXVRG`）。
                   濃さだけで伝えると、支援技術には「押せるもの」としか届かない。
                 */
-                aria-pressed={o.alias === selected}
-                onClick={() => onSelect(o.alias)}
+                aria-pressed={cut.id === selected}
+                onClick={() => onSelect(cut.id)}
                 /*
                   面は `Chip` と揃える。 **帯の「選ばれていない」を塗って
                   いたので、`Chip` の「選ばれている」と同じ塗りになっていた。**
                   隣り合う2つの部品で、同じ面が逆の意味を持っていた。**踏んだ。**
                 */
                 className={`${box} border ${
-                  o.alias === selected
+                  cut.id === selected
                     ? "border-slate-12 bg-slate-4 text-slate-12"
                     : "border-slate-7 bg-transparent text-slate-11 hover:bg-slate-3"
                 }`}
                 style={place}
               >
-                {o.alias}
+                {cut.alias}
               </button>
             );
           })}

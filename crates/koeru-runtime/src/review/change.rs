@@ -1,6 +1,6 @@
 //! 確認と編集の操作。 キューで遷移を判定し、通ったものだけを台帳へ書く。
 //!
-//! 旧いコマンドと GraphQL が同じ関数を通る。
+//! `koeru-app` の `Studio` の手と GraphQL が同じ関数を通る。
 
 use std::collections::HashMap;
 

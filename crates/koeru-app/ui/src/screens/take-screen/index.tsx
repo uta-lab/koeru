@@ -12,12 +12,21 @@ import { TakeValues } from "~/components/take-values";
 import { TakeWaveform } from "~/components/take-waveform";
 import type { VoiceTab } from "~/components/voice-header";
 import { newOperationId } from "~/lib/graphql/client";
-import type { OperationId, ProjectLease, RowId, TakeId } from "~/lib/graphql/scalars";
-import { api, errorMessage } from "~/lib/ipc";
+import type { BoundarySlot } from "~/gql/graphql";
+import type { EntryId, OperationId, ProjectLease, RowId, TakeId } from "~/lib/graphql/scalars";
+import { errorMessage } from "~/lib/ipc";
 import { auditionTake, playTake, stopPlayback } from "~/lib/playback";
-import { ledgerKey, otosQuery, reviewQueueQuery, reviewSummaryQuery } from "~/lib/queries";
-import type { OtoSlot } from "~/lib/ipc";
+import { ledgerKey } from "~/lib/queries";
 import { adoptTake, rowsQuery } from "~/lib/recording";
+import {
+  confirmEntry,
+  type Cut,
+  cutsQuery,
+  requestRetake,
+  revertBoundary,
+  reviewQueueQuery,
+  reviewSummaryQuery,
+} from "~/lib/review";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 
 /**
@@ -100,17 +109,17 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
     {
       data: { items: rows },
     },
-    { data: review },
-    { data: entries },
+    { data: summary },
+    { data: queue },
   ] = useSuspenseQueries({
-    queries: [rowsQuery(lease), reviewSummaryQuery(id), reviewQueueQuery(id)],
+    queries: [rowsQuery(lease), reviewSummaryQuery(lease), reviewQueueQuery(lease)],
   });
 
   const row = rows.find((r) => r.id === rowId) ?? null;
   const takes = row?.takes.items ?? [];
   const adopted = row?.adoptedTake ?? null;
   const [shownId, setShownId] = useState<TakeId | null>(adopted);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<EntryId | null>(null);
   const [raw, setRaw] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,7 +137,7 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
     takes.find((t) => t.id === adopted) ??
     takes.at(-1) ??
     null;
-  /** 旧いコマンドへ渡す番号。 `TakeId` は同じ番号を字にしたもの。 */
+  /** 鳴らす口へ渡す番号。 `TakeId` は同じ番号を字にしたもの。 */
   const shownNumber = shown === null ? 0 : Number(shown.id);
 
   /*
@@ -136,8 +145,8 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
    *
    * 取れなくても波形は読める。 中断させると、これを待つあいだ波形が消える。
    */
-  const { data: otos = [] } = useQuery({
-    ...otosQuery(id, shownNumber),
+  const { data: { cuts } = { cuts: [] } } = useQuery({
+    ...cutsQuery(lease, shown?.id ?? ("" as TakeId)),
     enabled: shown !== null,
   });
 
@@ -147,35 +156,40 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
   const afterReview = () => queryClient.invalidateQueries({ queryKey: ledgerKey });
 
   const confirm = useMutation({
-    mutationFn: (key: string) => api.confirmEntry(key),
+    mutationFn: (variables: { operationId: OperationId; take: TakeId; cut: Cut }) =>
+      confirmEntry(queryClient, { lease, ...variables }),
     onMutate: () => setError(null),
-    onSuccess: afterReview,
     onError: fail,
+    onSettled: afterReview,
   });
 
   const revert = useMutation({
-    mutationFn: ({ key, slot }: { key: string; slot: OtoSlot }) =>
-      api.revertOtoValue({ key, slot }),
+    mutationFn: (variables: { operationId: OperationId; entry: EntryId; slot: BoundarySlot }) =>
+      revertBoundary({ lease, ...variables }),
     onMutate: () => setError(null),
-    onSuccess: afterReview,
     onError: fail,
+    onSettled: afterReview,
   });
 
   /*
     録り直しは、状態を戻して収録へ送るところまでで1つ。
 
-    **`rerecordEntry` だけだと何も録りはじめない。** エントリは `not_estimated`
+    **`requestRetake` だけだと何も録りはじめない。** エントリは `NOT_ESTIMATED`
     へ戻ってキューから消えるので、画面は「確認が済んでいます」と言う——
     録っていないのに済んだことになる。採用の切り替えと同じ経路へ送る。
   */
   const rerecordAndGo = useMutation({
-    mutationFn: (key: string) => api.rerecordEntry(key),
+    mutationFn: (variables: { operationId: OperationId; entry: EntryId }) =>
+      requestRetake({ lease, ...variables }),
     onMutate: () => setError(null),
     onSuccess: async () => {
       await afterReview();
       await navigate({ to: "/voice", search: { id, tab: "sound", retake: rowId } });
     },
-    onError: fail,
+    onError: (e) => {
+      fail(e);
+      return afterReview();
+    },
   });
 
   const reviewBusy = confirm.isPending || rerecordAndGo.isPending || revert.isPending;
@@ -205,21 +219,16 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
   const stopPreview = useMutation({ mutationFn: () => stopPlayback(queryClient) });
 
   /** いま見ている音。選ぶ前は、この回から取れた先頭。 */
-  const activeAlias = selected ?? otos[0]?.alias ?? null;
+  const active = cuts.find((cut) => cut.id === selected) ?? cuts[0] ?? null;
 
   /**
-   * いま見ている音の確認エントリ（`REQ-2MGP75`, `REQ-SPXC84`）。
+   * いま見ている音の確認（`REQ-2MGP75`）。 確認が済んだものも引ける。
    *
-   * 確認が済んだものも引ける。 `reviewQueue` は採用テイクのエントリを全部返す
-   * ——確認待ちだけにすると、確定した瞬間に固定の印と「自動に戻す」が消える。
-   *
-   * **綴りだけで引かない。** 多音階は同じ綴りを音高の数だけ持つ（`REQ-7PAXA8`）
-   * ので、行でも絞らないと別の音階のエントリが当たる。確認も録り直しも、
-   * そこから取った `key` に効かせる。
+   * 使っていない回を見ているときは、使っている回の同じ音のもの。 確認の的はそのとき
+   * 出ないが、済んでいるかは言える。
    */
-  const activeEntry =
-    entries.find((i) => i.row_id === rowId && i.oto.alias === activeAlias) ?? null;
-  const activeKey = activeEntry?.key ?? null;
+  const review =
+    queue.find(({ entry }) => entry.row === rowId && entry.target.id === active?.target) ?? null;
 
   const index = rows.findIndex((r) => r.id === rowId);
   const prev = index > 0 ? rows[index - 1] : undefined;
@@ -333,33 +342,35 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
               <p className="text-sm text-slate-12">まだ録っていません。音の面で録れます。</p>
             </Card>
           ) : (
-            <Card title={`この 1 回から取れた ${otos.length} 音`}>
+            <Card title={`この 1 回から取れた ${cuts.length} 音`}>
               <TakeWaveform
                 // テイクが変わったら作り直す。描画の途中経過を持ち越さない。
                 key={shown.id}
                 lease={lease}
                 takeId={shown.id}
                 durationMs={shown.durationMs}
-                otos={otos}
-                selected={activeAlias}
+                cuts={cuts}
+                selected={active?.id ?? null}
                 onSelect={setSelected}
               />
 
               <hr className="h-px border-0 bg-slate-6" />
 
               <TakeValues
-                otos={otos}
-                selected={activeAlias}
+                cuts={cuts}
+                selected={active?.id ?? null}
                 durationMs={shown.durationMs}
                 raw={raw}
                 onRaw={setRaw}
                 /*
-                  使っていない回では固定を出さない。 固定はエイリアスに付いて
-                  いて採用中の回のものなので、古い回の値に「手で決めました」と
-                  出すことになる。
+                  使っていない回では固定を出さない。 解けるのは採用中の回のものだけで、
+                  押せない的を並べることになる。
                 */
-                pinned={isAdopted ? ((activeEntry?.pinned ?? []) as OtoSlot[]) : []}
-                onRevert={(slot) => activeKey !== null && revert.mutate({ key: activeKey, slot })}
+                pinned={isAdopted ? (active?.pinned ?? []) : []}
+                onRevert={(slot) =>
+                  active !== null &&
+                  revert.mutate({ operationId: newOperationId(), entry: active.id, slot })
+                }
                 busy={reviewBusy || !isAdopted}
               />
 
@@ -370,11 +381,17 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
                 確認はここ、テイクを開いたところにある。
               */}
               <ReviewEntry
-                item={activeEntry}
+                item={review}
                 adopted={isAdopted}
-                individual={review.mode === "individual"}
-                onConfirm={() => activeKey !== null && confirm.mutate(activeKey)}
-                onRerecord={() => activeKey !== null && rerecordAndGo.mutate(activeKey)}
+                individual={summary.mode === "INDIVIDUAL"}
+                onConfirm={() =>
+                  active !== null &&
+                  confirm.mutate({ operationId: newOperationId(), take: shown.id, cut: active })
+                }
+                onRerecord={() =>
+                  active !== null &&
+                  rerecordAndGo.mutate({ operationId: newOperationId(), entry: active.id })
+                }
                 busy={reviewBusy}
               />
 
@@ -384,7 +401,7 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
                 <Button
                   variant="primary"
                   onClick={() => sing.mutate({ takeId: shownNumber, midi: BASE_MIDI })}
-                  disabled={otos.length === 0}
+                  disabled={cuts.length === 0}
                 >
                   歌わせる
                 </Button>
@@ -406,7 +423,7 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
                       key={p.midi}
                       variant="secondary"
                       size="sm"
-                      disabled={otos.length === 0}
+                      disabled={cuts.length === 0}
                       aria-label={`${p.label}歌わせる`}
                       onClick={() => sing.mutate({ takeId: shownNumber, midi: p.midi })}
                     >

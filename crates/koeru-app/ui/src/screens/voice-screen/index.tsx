@@ -39,7 +39,7 @@ import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery } from "~/lib/input-lease";
 import { errorMessage } from "~/lib/ipc";
 import { playGuidePitch, playTake, stopPlayback } from "~/lib/playback";
-import { ledgerKey, reviewQueueQuery } from "~/lib/queries";
+import { ledgerKey } from "~/lib/queries";
 import {
   chooseRecordingOrder,
   guideQuery,
@@ -49,6 +49,7 @@ import {
   rowsQuery,
   upcomingQuery,
 } from "~/lib/recording";
+import { awaitsReview, reviewQueueQuery } from "~/lib/review";
 import { singSong } from "~/lib/songs";
 import { useRecorder } from "~/lib/use-recorder";
 
@@ -167,7 +168,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     {
       data: { items: rows },
     },
-    { data: reviewEntries },
+    { data: reviewItems },
     { data: devices },
     { data: chosen },
     { data: upcoming },
@@ -179,7 +180,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
       progressQuery(lease),
       graphqlQuery(VoiceScreenDocument, { lease }),
       rowsQuery(lease),
-      reviewQueueQuery(id),
+      reviewQueueQuery(lease),
       inputDevicesQuery(),
       inputQuery(lease),
       upcomingQuery(lease),
@@ -497,7 +498,6 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                 {take !== null && takeRow !== null && (
                   <LastTake
                     lease={lease}
-                    voiceId={id}
                     take={take}
                     rowText={takeRow.prompt}
                     units={takeRow.unitCount}
@@ -573,7 +573,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
             {tab === "package" && (
               <>
                 <Suspense fallback={<CardSkeleton title="見ておく音" />}>
-                  <ReviewPanel voiceId={id} />
+                  <ReviewPanel />
                 </Suspense>
                 <Suspense fallback={<CardSkeleton title="書き出す前に見ること" />}>
                   <PackagePanel rows={rows} onOpenRow={openTake} />
@@ -616,7 +616,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                 />
                 <Suspense fallback={<CardSkeleton title="切り出しの出どころ" />}>
                   <AlignCard
-                    voiceId={id}
+                    lease={lease}
                     onOpenRow={openTake}
                     textOf={(rowId) => rows.find((r) => r.id === rowId)?.prompt ?? "この行"}
                   />
@@ -679,9 +679,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
               <ItemList
                 rows={orderedRows}
                 nextRowId={progress.next?.id ?? null}
-                pendingRowIds={reviewEntries
-                  .filter((i) => i.state === "in_queue" || i.state === "blocked")
-                  .map((i) => i.row_id)}
+                pendingRowIds={reviewItems.filter(awaitsReview).map(({ entry }) => entry.row)}
                 onOpen={openTake}
               />
             </>
