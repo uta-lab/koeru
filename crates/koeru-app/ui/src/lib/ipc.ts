@@ -3,17 +3,13 @@
  *
  * 型と呼び出し口は `bindings.gen.ts` が正本で、Rust のコマンド定義から
  * 生成している（`DEC-91E294`）。ここはその上に薄く被せる層で、
- * 持っているのは3つだけ。
- *
- * 1. 生成物の `{ status: "ok" | "error" }` を、投げる形へ剥がす
- * 2. 位置引数で取り違えやすいものを、オブジェクト引数に直す
- * 3. Rust の識別子を、画面に出す日本語へ直す
+ * 生成物の `{ status: "ok" | "error" }` を、投げる形へ剥がす。
  *
  * 型を手で書かない。 書くと Rust 側と二重定義になり、片方だけが古くなる。
  */
 import { commands } from "~/lib/bindings.gen";
 
-export type { AppError, OtoView, ReviewItemView, ReviewSummaryView } from "~/lib/bindings.gen";
+export type { AppError } from "~/lib/bindings.gen";
 
 import type { AppError } from "~/lib/bindings.gen";
 
@@ -61,57 +57,15 @@ const unwrap = async <T>(
 /**
  * 画面から呼ぶ入口。
  *
- * `commands` をそのまま使わないのは、剥がす層と、下の3つの
- * オブジェクト引数を挟むため。 それ以外は素通しにする。
+ * `commands` をそのまま使わないのは、剥がす層を挟むため。 それ以外は素通しにする。
  */
 export const api = {
   ...commands,
 
   stopPreview: () => unwrap(commands.stopPreview()),
-  /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
-  otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),
-  /** 確認の進み具合（`REQ-585TAP`）。 */
-  reviewSummary: () => unwrap(commands.reviewSummary()),
-  /** 採用テイクのエントリ全部を、確認待ちが先の順に（`REQ-2MGP75`）。 */
-  reviewQueue: () => unwrap(commands.reviewQueue()),
-  /** 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。 */
-  confirmEntry: (key: string) => unwrap(commands.confirmEntry(key)),
-  /** まとめて確認する（`OBL-2D74VR`）。個別確認をやめたあとだけ通る。 */
-  confirmAllEntries: () => unwrap(commands.confirmAllEntries()),
-  /** 録り直しに回す（`OBL-8XMT2S`）。エントリを未推定へ戻すだけ。 */
-  rerecordEntry: (key: string) => unwrap(commands.rerecordEntry(key)),
-  /** 書き出し前の検証（`REQ-JM8TNV`）。直せるものを直す。 */
-  validateOtos: () => unwrap(commands.validateOtos()),
-  /** モデルが変わって古くなった推定（`REQ-75FAYQ`）。 */
-  staleTakes: () => unwrap(commands.staleTakes()),
   /** 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
   revealRelease: (release: string) => unwrap(commands.revealRelease(release)),
-
-  /*
-   * ここから下は、位置引数のままだと取り違えても型が通るもの。
-   * `key` と `slot` はどちらも文字列で渡り、並べ替えても気づけない。
-   */
-
-  /** 個別確認をやめる（`OBL-2D74VR`）。上限を超えていなければ通らない。 */
-  switchReviewMode: (mode: "batch" | "suggest_rerecord") => unwrap(commands.switchReviewMode(mode)),
-
-  /** 5値のどれかを人が直す。その値だけを固定する（`REQ-SPXC84`）。 */
-  editOtoValue: ({ key, slot, value }: { key: string; slot: OtoSlot; value: number }) =>
-    unwrap(commands.editOtoValue(key, slot, value)),
-
-  /** 固定を解いて自動へ戻す（`OBL-1KF4J4`）。 */
-  revertOtoValue: ({ key, slot }: { key: string; slot: OtoSlot }) =>
-    unwrap(commands.revertOtoValue(key, slot)),
 
   /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
   revealProject: () => unwrap(commands.revealProject()),
 };
-
-/**
- * 5値のどれか（`REQ-SPXC84`）。
- *
- * 綴りは Rust 側の `Slot` に合わせる。 生成物に出てこないのは、
- * コマンドが文字列で受けているため——ここで型を絞って、
- * 打ち間違いが実行時まで残らないようにする。
- */
-export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "overlap";

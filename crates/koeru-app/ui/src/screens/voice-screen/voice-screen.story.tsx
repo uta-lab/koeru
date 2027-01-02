@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
@@ -9,6 +9,7 @@ import {
   BundledModelNoticeDocument,
   ChooseRecordingOrderDocument,
   InputEnvelopeDocument,
+  ReviewQueueDocument,
   SongBankSongsDocument,
   SongNotesDocument,
   SongPlanDocument,
@@ -22,7 +23,6 @@ import { 配布の面 } from "~/lib/distribution.mock";
 import { on, stream } from "~/lib/graphql/bridge.mock";
 import type { NoteId, RowId, SongId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
-import { api } from "~/lib/ipc";
 import {
   ガイドを答える,
   テイク,
@@ -31,6 +31,7 @@ import {
   進み具合を答える,
   順を答える,
 } from "~/lib/recording.mock";
+import { 古い行を答える, 確認の列を答える, 確認の進み具合を答える } from "~/lib/review.mock";
 import { withRouter } from "~/lib/story-router";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -172,23 +173,9 @@ const 台帳 = () => {
     },
   }));
   // 確認キュー（`REQ-585TAP`）。既定は「見るものが無い」。
-  mocked(api.reviewSummary).mockResolvedValue({
-    mode: "individual",
-    pending: 0,
-    blocked: 0,
-    estimated_seconds: 0,
-    budget_seconds: 300,
-    exceeds_budget: false,
-    missing: 0,
-    conflicting: 0,
-    unestimated: 0,
-    may_export: true,
-    allows_skipping: false,
-    reach: "reach.undeclared",
-    exported: false,
-  });
-  mocked(api.reviewQueue).mockResolvedValue([]);
-  mocked(api.staleTakes).mockResolvedValue([]);
+  確認の進み具合を答える();
+  確認の列を答える();
+  古い行を答える();
   on(BundledModelNoticeDocument).respond(() => ({
     application: { bundledModelNotice: "# 同梱しているモデルと辞書\n" },
   }));
@@ -215,6 +202,22 @@ export const 音: Story = {
     await expect(canvasElement.textContent).toContain("曲が歌える");
     // 準備は設定の面にある。収録の面に残すのは1行だけ（`DEC-M2SG2E`）。
     await expect(canvasElement.textContent).not.toContain("入力レベル");
+  },
+};
+
+/** 確認を読めなくても、録れて、一覧も開ける。 */
+export const 確認を読めない: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    on(ReviewQueueDocument).fail({ message: "保存された内容が壊れていて、読めません。" });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "保存された内容が壊れていて、読めません。",
+    );
+    await expect(canvasElement.textContent).toContain("102 音");
   },
 };
 

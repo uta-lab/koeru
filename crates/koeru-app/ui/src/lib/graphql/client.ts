@@ -100,8 +100,8 @@ const hasLease = (value: unknown): boolean =>
  * 鍵は operation の hash と変数。 project の読みは貸与を変数に取るので、別の project を
  * 開けば別の鍵になる。 文書を直せば hash が変わり、古い形の結果を引き当てることも無い。
  *
- * 貸与を取る読みは `ledgerKey` の下に置く。 台帳を変えるものは、旧コマンドでも
- * Mutation でも `ledgerKey` を無効化するので、どちらの運び口の読みもまとめて取り直る。
+ * 貸与を取る読みは `ledgerKey` の下に置く。 台帳を変えるものは `ledgerKey` を無効化するので、
+ * まとめて取り直る。
  * 貸与を取らなくても台帳から読むもの（声の一覧）は、`onLedger` で同じ鍵の下に置く。
  */
 export const graphqlQuery = <TResult, TVariables extends Record<string, unknown>>(

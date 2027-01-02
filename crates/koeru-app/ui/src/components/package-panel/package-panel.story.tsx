@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, mocked, waitFor } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 
 import { PackagePanel } from ".";
 import { ReviewPanel } from "~/components/review-panel";
-import { api, type ReviewSummaryView } from "~/lib/ipc";
-import type { RowId } from "~/lib/graphql/scalars";
+import { ValidateEntriesDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { EntryId, RowId } from "~/lib/graphql/scalars";
 import { type Readiness, ready as base, 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
+import { 確認の進み具合を答える } from "~/lib/review.mock";
 
 const rows = [{ id: "s002", prompt: "か き く け こ" }];
 
@@ -155,41 +157,24 @@ export const 書けない文字がある: Story = {
   },
 };
 
-const summary: ReviewSummaryView = {
-  mode: "individual",
-  pending: 0,
-  blocked: 0,
-  estimated_seconds: 0,
-  budget_seconds: 300,
-  exceeds_budget: false,
-  missing: 0,
-  conflicting: 0,
-  unestimated: 0,
-  may_export: true,
-  allows_skipping: false,
-  reach: "reach.undeclared",
-  exported: false,
-};
-
 /** 読む前の検証が直せない値を止めた。 先に出ていた確認の面も、止まった件数へ変わる。 */
 export const 検証で止まった音を確認の面にも出す: Story = {
   render: (args) => (
     <>
-      <ReviewPanel voiceId="11111111-1111-4111-8111-111111111111" />
+      <ReviewPanel />
       <PackagePanel {...args} />
     </>
   ),
   beforeEach: () => {
     配布の面({ readiness: { ...ready, mayExport: false, settingsReviewed: false } });
-    mocked(api.reviewSummary).mockResolvedValue(summary);
-    mocked(api.validateOtos).mockImplementation(async () => {
-      mocked(api.reviewSummary).mockResolvedValue({
-        ...summary,
-        pending: 1,
-        blocked: 1,
-        may_export: false,
-      });
-      return [0, ["か"]];
+    確認の進み具合を答える();
+    on(ValidateEntriesDocument).respond(() => {
+      確認の進み具合を答える({ blocked: 1, mayExport: false });
+      return {
+        validateEntries: {
+          outcome: { __typename: "EntriesValidated", repaired: 0, blocked: ["11/か" as EntryId] },
+        },
+      };
     });
   },
   play: async ({ canvasElement }) => {
@@ -198,6 +183,6 @@ export const 検証で止まった音を確認の面にも出す: Story = {
       expect(canvasElement.textContent).toContain("切り出しが直せなかった音が 1 件"),
     );
     // 取り直しが自分へ戻ると、検証が止まらなくなる。
-    await expect(api.validateOtos).toHaveBeenCalledTimes(1);
+    await expect(on(ValidateEntriesDocument).sent()).toHaveLength(1);
   },
 };

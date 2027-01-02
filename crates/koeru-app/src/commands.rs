@@ -21,7 +21,6 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt as _;
 use futures_util::stream;
-use serde::{Deserialize, Serialize};
 use tauri::State;
 use tokio::sync::watch;
 
@@ -37,20 +36,6 @@ use crate::latency::Latencies;
 use crate::playback_lease::PlaybackLog;
 use crate::pump::Published;
 use crate::studio::Studio;
-
-/// 件数を画面へ渡せる幅へ落とす。
-///
-/// 画面に出すのは録音リストの行数や待ち数で、`u32` に収まらない値は
-/// そもそも扱えない。 それでも飽和させるのは、溢れて 0 に見えるより
-/// 上限に張り付くほうが「多すぎる」と読めるため。
-fn count(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
-}
-
-/// 同じことを `u64` から。残量の見積りが行数を返す経路で使う。
-fn count64(n: u64) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
-}
 
 /// アプリが持つ状態。1本の `Mutex` で囲む。
 ///
@@ -251,8 +236,8 @@ impl AppState {
     /// 数えるのは待っている仕事で、走っているものは含めない（以前の `Workers::pending` と同じ）。
     #[cfg(feature = "test-hooks")]
     #[must_use]
-    pub fn pending_count(&self) -> u32 {
-        count(self.jobs.counts().pending)
+    pub fn pending_count(&self) -> usize {
+        self.jobs.counts().pending
     }
 
     /// テスト用。 状態ロックを握って `studio` を貸す。 ロックの外から待ち数が読めることを
@@ -290,275 +275,11 @@ fn poisoned() -> AppError {
     )
 }
 
-/// 画面へ返す原音設定の1件（`REQ-N1HMCP`）。5値をそのまま渡す。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct OtoView {
-    pub alias: String,
-    #[specta(type = specta_typescript::Number)]
-    pub offset_ms: f64,
-    #[specta(type = specta_typescript::Number)]
-    pub consonant_ms: f64,
-    /// 負なら「offset からの長さ」、正なら「ファイル末尾からの距離」。
-    #[specta(type = specta_typescript::Number)]
-    pub cutoff_ms: f64,
-    #[specta(type = specta_typescript::Number)]
-    pub preutterance_ms: f64,
-    #[specta(type = specta_typescript::Number)]
-    pub overlap_ms: f64,
-}
-
-/// 有限だと分かっている小数。
-///
-/// specta は素の `f64` を `number | null` に写す。 JSON に NaN も無限も
-/// 無いからで、それ自体は正しい。 だが標本数と固定レート（44100）から作る
-/// 時間・位置・比は、NaN も無限も作れない。 返り値の位置には属性を書けないので、
-/// 「有限だと分かっている」ことを型で言うために1枚被せる。
-///
-/// 中身はそのまま数値として送る（`serde(transparent)`）。
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
-#[serde(transparent)]
-pub struct Finite(#[specta(type = specta_typescript::Number)] pub f64);
-
-impl From<f32> for Finite {
-    fn from(v: f32) -> Self {
-        Self(f64::from(v))
-    }
-}
-
-impl From<f64> for Finite {
-    fn from(v: f64) -> Self {
-        Self(v)
-    }
-}
-
-/*
- * 小数の型について。
- *
- * specta は `f32` / `f64` を `number | null` に写す。 JSON に NaN も
- * 無限も無く、serde はどちらも `null` にするので、これは正しい。
- *
- * ただし KOERU の時間・位置・比は、標本数と固定レート（44100）から作る値で、
- * NaN も無限も作れない。 そこには `Number` を付けて `number` にする——
- * 起きない `null` を画面で 20 箇所ぶん扱わせない。
- *
- * 本当に起きるのは確信度（推定しなければ無し）で、そちらは `Option` のまま残す。
- */
-
-/// 確認の進み具合（`REQ-585TAP`, `REQ-V30392`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ReviewSummaryView {
-    /// `individual` | `batch` | `suggest_rerecord`。
-    pub mode: String,
-    /// 確認待ちの件数。
-    pub pending: u32,
-    /// 検証で止まっている件数（`REQ-JM8TNV`）。
-    pub blocked: u32,
-    /// 確認にかかる見積もりの合計（秒）。
-    pub estimated_seconds: u32,
-    /// 上限（秒）。`DEC-KQJG7M` の合計5分。
-    pub budget_seconds: u32,
-    /// 上限を超えているか。超えるまで個別確認をやめられない（`INV-PA4P17`）。
-    pub exceeds_budget: bool,
-    /// 切り出しが1つも取れていない行の数。キューには現れないが書き出しは止まる。
-    pub missing: u32,
-    /// WAV をまたいで重なっているエイリアスの数。重なると片方が確認から落ちる。
-    pub conflicting: u32,
-    /// まだ推定していないエントリの数。録り直しに回したものがここにいる。
-    pub unestimated: u32,
-    /// いま書き出してよいか。画面はこれを見る（件数から組み立て直さない）。
-    pub may_export: bool,
-    /// 確認を飛ばせる経路を必ず出す方式か（`REQ-V30392`）。
-    pub allows_skipping: bool,
-    /// その方式の到達水準。
-    pub reach: String,
-    pub exported: bool,
-}
-
-/// 確認キューの1件（`REQ-2MGP75`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ReviewItemView {
-    /// このエントリを指す鍵。確認・編集・録り直しに渡す。
-    ///
-    /// **`oto.alias` では指せない。** 多音階は同じ綴りを音高の数だけ持つ
-    /// （`REQ-7PAXA8`）。中身を読まずにそのまま返す文字列として扱う。
-    pub key: String,
-    /// そのエイリアスを録った行。一覧の絞り込みに要る（`DEC-M2SG2E`）。
-    pub row_id: String,
-    /// 自動推定した5値（`REQ-2MGP75` (2)）。エイリアスはこの中にある。
-    pub oto: OtoView,
-    /// 低確信度の主因（`REQ-2MGP75` (3)）。内訳を持たなければ `null`。
-    pub cause: Option<String>,
-    #[specta(type = specta_typescript::Number)]
-    pub confidence: f64,
-    /// `not_estimated` | `auto_confirmed` | `in_queue` | `blocked`。
-    pub state: String,
-    /// 固定されている値の名前（`REQ-SPXC84`）。
-    ///
-    /// 真偽の5つ組で渡さない。 画面が並びを覚えることになり、
-    /// 5値の順序が `oto.ini` と違う（`koeru_align::ini`）ことが二度目の取り違えを呼ぶ。
-    pub pinned: Vec<String>,
-}
-
-/// 確認の進み具合を読む。
-#[tauri::command(async)]
-pub fn review_summary(state: State<'_, AppState>) -> Result<ReviewSummaryView> {
-    let s = lock(&state)?.review_summary()?;
-    Ok(ReviewSummaryView {
-        mode: s.mode,
-        pending: count(s.pending),
-        blocked: count(s.blocked),
-        estimated_seconds: count64(s.estimated_seconds),
-        budget_seconds: count64(s.budget_seconds),
-        exceeds_budget: s.exceeds_budget,
-        missing: count(s.missing),
-        conflicting: count(s.conflicting),
-        unestimated: count(s.unestimated),
-        may_export: s.may_export,
-        allows_skipping: s.allows_skipping,
-        reach: s.reach,
-        exported: s.exported,
-    })
-}
-
-/// 採用テイクのエントリ全部を、手が届く順に（`REQ-2MGP75`）。
-///
-/// 確認待ちが先、済んだものが後ろ。 確定したものも返すのは、固定が
-/// そのあとも残るため（`OBL-Y26XVS`）。
-#[tauri::command(async)]
-pub fn review_queue(state: State<'_, AppState>) -> Result<Vec<ReviewItemView>> {
-    Ok(lock(&state)?
-        .review_queue()?
-        .into_iter()
-        .map(|i| ReviewItemView {
-            key: i.key,
-            row_id: i.row_id,
-            oto: OtoView {
-                alias: i.alias,
-                offset_ms: i.oto.offset_ms,
-                consonant_ms: i.oto.consonant_ms,
-                cutoff_ms: i.oto.cutoff_ms,
-                preutterance_ms: i.oto.preutterance_ms,
-                overlap_ms: i.oto.overlap_ms,
-            },
-            cause: i.cause,
-            confidence: i.confidence,
-            state: i.state,
-            pinned: koeru_align::review::Slot::ALL
-                .into_iter()
-                .enumerate()
-                .filter(|(n, _)| i.pinned[*n])
-                .map(|(_, s)| crate::review::slot_name(s).to_owned())
-                .collect(),
-        })
-        .collect())
-}
-
-/// 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。
-#[tauri::command(async)]
-pub fn confirm_entry(state: State<'_, AppState>, key: String) -> Result<()> {
-    lock(&state)?.confirm_entry(&key)
-}
-
-/// まとめて確認する（`OBL-2D74VR`）。返るのは確定させた件数。
-#[tauri::command(async)]
-pub fn confirm_all_entries(state: State<'_, AppState>) -> Result<u32> {
-    Ok(count(lock(&state)?.confirm_all_entries()?))
-}
-
-/// 個別確認をやめる（`OBL-2D74VR`, `INV-PA4P17`）。
-///
-/// `mode` は `batch` か `suggest_rerecord`。上限を超えていなければ通らない。
-#[tauri::command(async)]
-pub fn switch_review_mode(state: State<'_, AppState>, mode: String) -> Result<()> {
-    lock(&state)?.switch_review_mode(&mode)
-}
-
-/// 5値のどれかを人が直す。その値だけを固定する（`OBL-53EWQ2`, `REQ-SPXC84`）。
-///
-/// `slot` は `offset` / `consonant` / `cutoff` / `preutterance` / `overlap`。
-#[tauri::command(async)]
-pub fn edit_oto_value(
-    state: State<'_, AppState>,
-    key: String,
-    slot: String,
-    // `Finite` を通す。 素の `f64` は `number | null` に写るので
-    // （`react-conventions`）、`~/lib/ipc` の手書きの型と食い違う。
-    value: Finite,
-) -> Result<()> {
-    lock(&state)?.edit_oto_value(&key, &slot, value.0)
-}
-
-/// 固定を解いて自動へ戻す（`OBL-1KF4J4`）。
-#[tauri::command(async)]
-pub fn revert_oto_value(state: State<'_, AppState>, key: String, slot: String) -> Result<()> {
-    lock(&state)?.revert_oto_value(&key, &slot)
-}
-
-/// oto を直すのではなく録り直す（`OBL-8XMT2S`, `REQ-1ZH3EF`）。
-#[tauri::command(async)]
-pub fn rerecord_entry(state: State<'_, AppState>, key: String) -> Result<()> {
-    lock(&state)?.rerecord_entry(&key)
-}
-
-/// 書き出し前の検証（`REQ-JM8TNV`）。
-///
-/// 返るのは `(直した件数, 止まっているエイリアス)`。
-#[tauri::command(async)]
-pub fn validate_otos(state: State<'_, AppState>) -> Result<(u32, Vec<String>)> {
-    let (fixed, blocked) = lock(&state)?.validate_otos()?;
-    Ok((count(fixed), blocked))
-}
-
-/// モデルが変わったせいで古くなった推定（`REQ-75FAYQ`）。返るのは行 ID。
-#[tauri::command(async)]
-pub fn stale_takes(state: State<'_, AppState>) -> Result<Vec<String>> {
-    lock(&state)?.stale_takes()
-}
-
-/// そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。
-#[tauri::command(async)]
-pub fn otos_of_take(state: State<'_, AppState>, take_id: i32) -> Result<Vec<OtoView>> {
-    Ok(lock(&state)?
-        .otos_of_take(take_id)?
-        .into_iter()
-        .map(|(alias, o)| OtoView {
-            alias,
-            offset_ms: o.offset_ms,
-            consonant_ms: o.consonant_ms,
-            cutoff_ms: o.cutoff_ms,
-            preutterance_ms: o.preutterance_ms,
-            overlap_ms: o.overlap_ms,
-        })
-        .collect())
-}
-
 /// 鳴らしている音を止める。
 #[tauri::command(async)]
 pub fn stop_preview(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.stop_preview();
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// 溢れたら上限に張り付く。0 に巻き戻らない。
-    ///
-    /// `as u32` で書くと、`u32::MAX + 1` 件が 0 件になる。 画面には
-    /// 「あと0件」と出て、全部録れたのと見分けが付かなくなる。
-    #[test]
-    fn 件数は溢れても巻き戻らない() {
-        assert_eq!(count(0), 0);
-        assert_eq!(count(1234), 1234);
-        assert_eq!(count(u32::MAX as usize), u32::MAX);
-        assert_eq!(count(u32::MAX as usize + 1), u32::MAX);
-        assert_eq!(count(usize::MAX), u32::MAX);
-
-        assert_eq!(count64(0), 0);
-        assert_eq!(count64(u64::from(u32::MAX) + 1), u32::MAX);
-        assert_eq!(count64(u64::MAX), u32::MAX);
-    }
 }
 
 /// 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。

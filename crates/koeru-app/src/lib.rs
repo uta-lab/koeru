@@ -58,18 +58,7 @@ pub struct LibraryBoot {
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
-            commands::otos_of_take,
             commands::stop_preview,
-            commands::review_summary,
-            commands::review_queue,
-            commands::confirm_entry,
-            commands::confirm_all_entries,
-            commands::switch_review_mode,
-            commands::edit_oto_value,
-            commands::revert_oto_value,
-            commands::rerecord_entry,
-            commands::validate_otos,
-            commands::stale_takes,
             commands::reveal_release,
             commands::reveal_project,
         ])
