@@ -22,9 +22,9 @@ type Settled = {
 };
 
 /**
- * テイクを確定したあとの進み具合。
+ * 進み具合と、次に録る行。
  *
- * 読めなかった理由の文は出さない。 保存できたあとに「もう一度試してください」と出ると、
+ * 読めなかった理由の文は出さない。 テイクを保存できたあとに「もう一度試してください」と出ると、
  * 録り直しを勧めているように読める。
  */
 const readNext = async (lease: ProjectLease, subbank: SubbankId | null) => {
@@ -398,7 +398,7 @@ export const useRecorder = ({
    * そのたびに `startTake` が `app.nothing_to_record` で断る。
    */
   const hasNextRow = useCallback(
-    async () => (await readProgress(lease, subbank)).next !== null,
+    async () => (await readNext(lease, subbank)).next !== null,
     [lease, subbank],
   );
 
