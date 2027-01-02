@@ -577,8 +577,10 @@ export const finishTake = async (
 ): Promise<FinishedTake> => {
   const variables = { lease, operationId: newOperationId(), capture };
   const send = async () => (await execute(FinishTakeDocument, variables)).finishTake.outcome;
+  let saved = false;
   const first = await send().catch((failure: unknown) => {
     if (!mayHaveCommitted(failure)) throw failure;
+    saved = isAfterCommit(failure);
     return null;
   });
   const settled =
@@ -586,10 +588,10 @@ export const finishTake = async (
   const outcome = settled
     ? first
     : await send().catch((failure: unknown) => {
-        throw isAfterCommit(failure) ? savedButUnread() : failure;
+        throw saved || isAfterCommit(failure) ? savedButUnread() : failure;
       });
   if (outcome.__typename !== "TakeCommitted") {
-    throw outcome.commit === "COMMITTED" ? savedButUnread() : new Error(outcome.message);
+    throw saved || outcome.commit === "COMMITTED" ? savedButUnread() : new Error(outcome.message);
   }
   return { ...outcome.take, ...(await readDerivation(lease, outcome.take.id)) };
 };
