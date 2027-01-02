@@ -350,19 +350,28 @@ fn 要件が無ければ空() {
 
 #[test]
 fn 上限の要件も要件として並び_確かめる_probe_を持てる() {
-    let budget = "schema = 'budget'
-id = 'BUDGET-fix-001'
+    let budget = "schema = 'requirement'
+id = 'REQ-X00001'
 title = '予算'
+statement = '上限'
+operator = '<='
 limit = 1500
 unit = 'MB'
 scope = '条件'
+
+[[allocations]]
+name = '共通'
+value = 400
 ";
-    let probe = PROBE.replace("['TR-fix-01', 'TR-fix-03']", "['BUDGET-fix-001']");
+    let probe = PROBE.replace("['TR-fix-01', 'TR-fix-03']", "['REQ-X00001']");
     let mut f = files();
-    f.insert(up("meta/budgets/BUDGET-fix-001.toml"), up(budget));
+    f.insert(
+        "meta/requirements/REQ-X00001.toml".to_owned(),
+        budget.to_owned(),
+    );
     f.insert(PROBE_PATH.to_owned(), up(&probe));
     let coverage = coverage_of(&f);
-    let r = row(&coverage, "BUDGET-fix-001");
+    let r = row(&coverage, "REQ-X00001");
     assert_eq!(r.title.as_deref(), Some("予算"));
     assert_eq!(r.targets.by, ids(&["PROBE-P00001"]));
 }

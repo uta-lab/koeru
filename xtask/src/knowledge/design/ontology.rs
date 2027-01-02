@@ -18,9 +18,6 @@ pub(crate) enum Layer {
     Formal,
     /// 観測方法・workload・実装・provenance など、semantic object と結ぶ実体。
     Operational,
-    /// 意味が決まっていない legacy の object。 D08 が行き先を決めるまでの置き場で、
-    /// 新しい知識の追加先にしない（`DEC-FDA2XB`）。
-    Transitional,
 }
 
 /// node の種類。 graph の `GraphNode::kind` は [`Kind::name`] の文字列で持つ。
@@ -43,10 +40,7 @@ pub(crate) enum Kind {
     PullRequest,
     Commit,
     Receipt,
-    /// legacy の `TGT`。 意味で分類するまで、REQ / HYP / EVID / DEC のどれにも決めない。
-    /// D08 で1件ずつ分類する（`DEC-FDA2XB`）。
-    UnclassifiedTarget,
-    /// legacy の `PROFILE`。 リリース対象の定義で、運用の定義（operational resource）として残す
+    /// `PROFILE`。 リリース対象の定義で、運用の定義（operational resource）として残す
     /// （`DEC-FDA2XB`）。 semantic object ではない。
     ReleaseProfile,
     /// 観測方法が、どの種類の仮説について証言できるかの表の1行（D02）。 行は ID を持たず、
@@ -56,7 +50,7 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    pub(crate) const ALL: [Kind; 19] = [
+    pub(crate) const ALL: [Kind; 18] = [
         Kind::Question,
         Kind::Hypothesis,
         Kind::Evidence,
@@ -73,7 +67,6 @@ impl Kind {
         Kind::PullRequest,
         Kind::Commit,
         Kind::Receipt,
-        Kind::UnclassifiedTarget,
         Kind::ReleaseProfile,
         Kind::Capability,
     ];
@@ -97,7 +90,6 @@ impl Kind {
             Kind::PullRequest => "pull-request",
             Kind::Commit => "commit",
             Kind::Receipt => "receipt",
-            Kind::UnclassifiedTarget => "unclassified-target",
             Kind::ReleaseProfile => "release-profile",
             Kind::Capability => "capability",
         }
@@ -132,7 +124,6 @@ impl Kind {
             | Kind::Receipt
             | Kind::ReleaseProfile
             | Kind::Capability => Layer::Operational,
-            Kind::UnclassifiedTarget => Layer::Transitional,
         }
     }
 }
@@ -330,24 +321,8 @@ pub(crate) const RELATIONS: &[RelationSpec] = &[
         Ends::Of(&[Kind::Requirement]),
     ),
     transitional(
-        "source_requirements",
-        Ends::Of(&[Kind::Requirement, Kind::Workload]),
-        Ends::Of(&[Kind::Requirement]),
-    ),
-    transitional(
-        "source_targets",
-        Ends::Of(&[Kind::Workload]),
-        Ends::Of(&[Kind::UnclassifiedTarget]),
-    ),
-    transitional(
-        "derives_from",
-        Ends::Of(&[Kind::Requirement, Kind::UnclassifiedTarget]),
-        // 目標値は SCALE のほか、上限（BUDGET）からも導かれている。
-        Ends::Of(&[Kind::Workload, Kind::Requirement]),
-    ),
-    transitional(
         "decided_by",
-        Ends::Of(&[Kind::Dependency, Kind::UnclassifiedTarget]),
+        Ends::Of(&[Kind::Dependency]),
         Ends::Of(&[Kind::Decision]),
     ),
     transitional(
@@ -369,11 +344,6 @@ pub(crate) const RELATIONS: &[RelationSpec] = &[
         "includes_decisions",
         Ends::Of(&[Kind::ReleaseProfile]),
         Ends::Of(&[Kind::Decision]),
-    ),
-    transitional(
-        "includes_budgets",
-        Ends::Of(&[Kind::ReleaseProfile]),
-        Ends::Of(&[Kind::Requirement]),
     ),
 ];
 
@@ -506,7 +476,6 @@ mod tests {
         assert_eq!(Kind::Probe.layer(), Layer::Operational);
         assert_eq!(Kind::Workload.layer(), Layer::Operational);
         assert_eq!(Kind::FormalContract.layer(), Layer::Formal);
-        assert_eq!(Kind::UnclassifiedTarget.layer(), Layer::Transitional);
         // リリース対象は運用の定義。 semantic object ではない。
         assert_eq!(Kind::ReleaseProfile.layer(), Layer::Operational);
         assert!(!SEMANTIC.contains(&Kind::ReleaseProfile));

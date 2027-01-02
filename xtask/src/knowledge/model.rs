@@ -63,7 +63,7 @@ pub(crate) enum Layout {
 
 const KNOWLEDGE_DIR: &str = "knowledge";
 
-/// `meta/knowledge/` へ移るもの。 ほか（budgets・profiles・verification）は動かない。
+/// `meta/knowledge/` へ移るもの。 ほか（profiles・verification）は動かない。
 const MOVED_DIRS: &[&str] = &[
     "requirements",
     "decisions",
@@ -179,27 +179,6 @@ pub(crate) const SHAPES: &[Shape] = &[
             &["id", "name", "purpose", "license", "status"],
         )),
         entity_arrays: &[],
-    },
-    Shape {
-        schema: "budget",
-        dir: "budgets",
-        entity: Some(("BUDGET-", &["id", "title", "limit", "unit", "scope"])),
-        collection: None,
-        entity_arrays: &[required_rows("allocations")],
-    },
-    Shape {
-        schema: "target-set",
-        dir: "budgets",
-        entity: None,
-        collection: Some(("target", "TGT-", &["id", "item", "goal"])),
-        entity_arrays: &[],
-    },
-    Shape {
-        schema: "scale-reference",
-        dir: "budgets",
-        entity: Some(("SCALE-", &["id", "title", "basis", "scope", "rationale"])),
-        collection: None,
-        entity_arrays: &[required_rows("derived")],
     },
     Shape {
         schema: "profile",

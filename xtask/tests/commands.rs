@@ -274,45 +274,12 @@ status = 'active'
 includes_requirements = ['TR-fix-01', 'TR-fix-02']
 includes_fsl = ['REQ-fix-001']
 decisions = ['DEC-fix-001']
-budgets = ['BUDGET-fix-001']
 ";
 
 const PROFILE_2: &str = r"schema = 'profile'
 id = 'PROFILE-fix-2'
 title = '次のリリース'
 status = 'planned'
-";
-
-const BUDGET: &str = r"schema = 'budget'
-id = 'BUDGET-fix-001'
-title = 'メモリ'
-limit = 1000
-unit = 'MB'
-scope = '常駐'
-
-[[allocations]]
-item = '共通'
-value = 300
-measured = true
-
-[[allocations]]
-item = '収録'
-value = 400
-mode = '収録中'
-
-[[allocations]]
-item = '編集'
-value = 500
-mode = '編集中'
-
-[[allocations]]
-item = '小計'
-kind = 'subtotal'
-value = 9999
-
-[[allocations]]
-item = '未定'
-mode = '編集中'
 ";
 
 const COMPONENTS: &str = r"schema = 'component-ledger'
@@ -382,7 +349,6 @@ const VALID: &[(&str, &str)] = &[
     ("meta/questions/Q-fix-001.toml", QUESTION),
     ("meta/profiles/PROFILE-fix-1.toml", PROFILE_1),
     ("meta/profiles/PROFILE-fix-2.toml", PROFILE_2),
-    ("meta/budgets/BUDGET-fix-001.toml", BUDGET),
     ("meta/evidence/components.toml", COMPONENTS),
     (PROBE_REL, PROBE),
     (CAPABILITIES_REL, CAPABILITIES),
@@ -445,8 +411,8 @@ fn check_meta_は整った_meta_を通す() {
     Fixture::valid("check-meta-ok").run(&["check-meta"]).expect(
         0,
         &[
-            "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 0 件",
-            "  budget 1 / component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
+            "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件",
+            "  component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
             "check-meta: ok",
         ],
@@ -468,8 +434,8 @@ fn check_meta_は収集ファイル直下の参照切れを落とす() {
     fx.run(&["check-meta"]).expect(
         1,
         &[
-            "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 0 件",
-            "  budget 1 / component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
+            "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件",
+            "  component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
             "  NG <root>/meta/requirements/core.toml: affects_requirements の `TR-fix-404` は技術要件に存在しない",
             "check-meta: 1 件",
@@ -526,12 +492,13 @@ x = 1
 ",
         )
         .write(
-            "meta/budgets/BUDGET-fix-002.toml",
-            "schema = 'budget'\nid = 'BUDGET-fix-002'\ntitle = 'あ'\nlimit = 1\nunit = 'MB'\nscope = 'あ'\n",
+            "meta/verification/workloads/empty.toml",
+            "schema = 'workload'\nid = 'workload:empty'\ntitle = 'あ'\nscope = 'あ'\n",
         )
         .write(
-            "meta/budgets/targets.toml",
-            "schema = 'target-set'\n\n[[targt]]\nid = 'TGT-001'\n\n[[target]]\nid = 'X-001'\nitem = 'a'\n",
+            "meta/requirements/more.toml",
+            "schema = 'requirement-set'\n\n[[requirment]]\nid = 'TR-fix-03'\n\n\
+             [[requirement]]\nid = 'X-001'\ntitle = 'a'\nstatement = 'a'\n",
         )
         .write(
             "meta/verification/empty.toml",
@@ -541,21 +508,22 @@ x = 1
     fx.run(&["check-meta"]).expect(
         1,
         &[
-            "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 1 件",
-            "  budget 2 / component-ledger 1 / decision 4 / evidence-capability 2 / probe 1 / profile 2 / question 1 / requirement-set 1 / target-set 1",
+            "  FSL の要求 2 件 / 技術要件 3 件 / 部品台帳 2 件",
+            "  component-ledger 1 / decision 4 / evidence-capability 2 / probe 1 / profile 2 / question 1 / requirement-set 2 / workload 1",
             NO_BASELINE,
             "  NG <root>/meta/decisions/nameless.toml: `schema` が無い。ファイルは自分の形を名乗る必要がある",
             "  NG <root>/meta/profiles/misplaced.toml: schema `decision` は meta/decisions/ に置く",
             "  NG <root>/meta/questions/weird.toml: 知らない schema `nonsense`",
-            "  NG <root>/meta/budgets/BUDGET-fix-002.toml: schema `budget` は `[[allocations]]` を1件以上持つ必要がある",
-            "  NG <root>/meta/budgets/targets.toml: schema `target-set` の知らない `[[targt]]` がある。`[[target]]` の打ち間違いではないか",
-            "  NG <root>/meta/budgets/targets.toml: [[target]] の 0 件目に `goal` が無い",
-            "  NG <root>/meta/budgets/targets.toml: [[target]] の id `X-001` は `TGT-` で始まる必要がある",
             "  NG <root>/meta/decisions/DEC-fix-009.toml: 必須項目 `owner` が無い",
             "  NG <root>/meta/decisions/DEC-fix-009.toml: ファイル名が id `DEC-fix-010` と一致しない",
             "  NG <root>/meta/decisions/DEC-fix-009.toml: schema `decision` の知らない `[[optoins]]` がある。許すのは [] だけ",
+            "  NG <root>/meta/requirements/more.toml: schema `requirement-set` の知らない `[[requirment]]` がある。`[[requirement]]` の打ち間違いではないか",
+            "  NG <root>/meta/requirements/more.toml: [[requirement]] の 0 件目に `confidence` が無い",
+            "  NG <root>/meta/requirements/more.toml: [[requirement]] の id `X-001` は `TR-` で始まる必要がある",
             "  NG <root>/meta/verification/empty.toml: schema `evidence-capability` は `[[capability]]` を1件以上持つ必要がある",
-            "check-meta: 11 件",
+            "  NG <root>/meta/verification/workloads/empty.toml: schema `workload` は `[[derived]]` を1件以上持つ必要がある",
+            "  NG どのマイルストーンにも属さない要件が 1 件ある: X-001 ...",
+            "check-meta: 12 件",
         ],
         &[],
     );
@@ -614,7 +582,7 @@ statement = '重複した'
         "meta/decisions/DEC-fix-001.toml",
         &DECISION_1.replace(
             "affects_requirements = ['TR-fix-01']",
-            "affects_requirements = ['TR-fix-01', 'TR-fix-01', 'TR-fix-55']\naffects_fsl = ['REQ-fix-999']\naffects_budgets = ['BUDGET-fix-404']\nundecided_in = ['specs/fixture.fsl', 'specs/missing.fsl']",
+            "affects_requirements = ['TR-fix-01', 'TR-fix-01', 'TR-fix-55']\naffects_fsl = ['REQ-fix-999']\naffects_questions = ['Q-fix-404']\nundecided_in = ['specs/fixture.fsl', 'specs/missing.fsl']",
         ),
     )
     .write(
@@ -649,8 +617,8 @@ decided_by = 'DEC-fix-404'
     fx.run(&["check-meta"]).expect(
         1,
         &[
-            "  FSL の要求 2 件 / 技術要件 3 件 / 部品台帳 4 件 / 性能目標 0 件",
-            "  budget 1 / component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
+            "  FSL の要求 2 件 / 技術要件 3 件 / 部品台帳 4 件",
+            "  component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
             "  NG <root>/meta/requirements/core.toml: id `TR-fix-01` が重複している",
             "  NG TR-fix-03: 確度 `Maybe` は Fact / Assumption / Unknown のいずれでもない",
@@ -672,7 +640,7 @@ decided_by = 'DEC-fix-404'
             "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_requirements に `TR-fix-01` が2度出ている",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_requirements の `TR-fix-55` は技術要件に存在しない",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_fsl の `REQ-fix-999` はFSL の要求に存在しない",
-            "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_budgets の `BUDGET-fix-404` という meta は存在しない",
+            "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_questions の `Q-fix-404` という meta は存在しない",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: specs/fixture.fsl に未決の印が無い",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: specs/missing.fsl が読めない",
             "  NG <root>/meta/decisions/DEC-fix-003.toml: supersedes の `DEC-fix-404` という meta は存在しない",
@@ -688,14 +656,12 @@ fn 読み込みの失敗はコマンドを問わず落とす() {
     let fx = Fixture::valid("load-error");
     fx.write("meta/decisions/nameless.toml", "id = 'DEC-fix-900'\n");
     // 自分の検査は最後まで走り、読み込みの失敗が報告に混ざる。
-    fx.run(&["check-budgets"]).expect(
+    fx.run(&["check-profile", "PROFILE-fix-1"]).expect(
         1,
         &[
-            "  BUDGET-fix-001: 山 800MB（編集中） / 上限 1000MB（80%）工程 4 件 / 実測済みでない 3 / 数値未設定 1",
-            "      収録中: 700MB（共通 300MB を含む）",
-            "      編集中: 800MB（共通 300MB を含む）",
+            "  PROFILE-fix-1: FSL の要求 1 件 / 決定 1 件",
             "  NG <root>/meta/decisions/nameless.toml: `schema` が無い。ファイルは自分の形を名乗る必要がある",
-            "check-budgets: 1 件",
+            "check-profile: 1 件",
         ],
         &[],
     );
@@ -721,41 +687,42 @@ fn 読み込みの失敗はコマンドを問わず落とす() {
 
 #[test]
 fn check_budgets_はモードごとの山を上限と比べる() {
-    let fx = Fixture::valid("check-budgets");
-    // 小計行は数えない。 値の無い行は 0 として数え、数値未設定として出す。
+    let fx = without_ledgers("check-budgets");
+    // 値の無い行は 0 として数え、数値未設定として出す。
+    let modes = [
+        "      収録中: 700MB（共通 300MB を含む）",
+        "      編集中: 800MB（共通 300MB を含む）",
+        "      録る: 400MB（小計、収録中）",
+    ];
     fx.run(&["check-budgets"]).expect(
         0,
         &[
-            "  BUDGET-fix-001: 山 800MB（編集中） / 上限 1000MB（80%）工程 4 件 / 実測済みでない 3 / 数値未設定 1",
-            "      収録中: 700MB（共通 300MB を含む）",
-            "      編集中: 800MB（共通 300MB を含む）",
-            "check-budgets: ok",
-        ],
+            &["  REQ-tgt002: 山 800MB（編集中） / 上限 1000MB（80%）工程 4 件 / 実測済みでない 3 / 数値未設定 1"][..],
+            &modes,
+            &["check-budgets: ok"],
+        ]
+        .concat(),
         &[],
     );
-    fx.write(
-        "meta/budgets/BUDGET-fix-001.toml",
-        &BUDGET.replace("limit = 1000", "limit = 700"),
-    );
+    edit(&fx, BUDGET_REL, "limit = 1000", "limit = 700");
     fx.run(&["check-budgets"]).expect(
         1,
         &[
-            "  BUDGET-fix-001: 山 800MB（編集中） / 上限 700MB（114%）工程 4 件 / 実測済みでない 3 / 数値未設定 1",
-            "      収録中: 700MB（共通 300MB を含む）",
-            "      編集中: 800MB（共通 300MB を含む）",
-            "  NG BUDGET-fix-001: 編集中 の合計 800MB が上限 700MB を超えている（100MB 超過）",
-            "check-budgets: 1 件",
-        ],
+            &["  REQ-tgt002: 山 800MB（編集中） / 上限 700MB（114%）工程 4 件 / 実測済みでない 3 / 数値未設定 1"][..],
+            &modes,
+            &[
+                "  NG REQ-tgt002: 編集中 の合計 800MB が上限 700MB を超えている（100MB 超過）",
+                "check-budgets: 1 件",
+            ],
+        ]
+        .concat(),
         &[],
     );
-    fx.write(
-        "meta/budgets/BUDGET-fix-001.toml",
-        &BUDGET.replace("limit = 1000", "limit = '千'"),
-    );
+    edit(&fx, BUDGET_REL, "limit = 700", "limit = '千'");
     fx.run(&["check-budgets"]).expect(
         1,
         &[
-            "  NG <root>/meta/budgets/BUDGET-fix-001.toml: `limit` が整数でない",
+            &format!("  NG <root>/{BUDGET_REL}: `limit` が整数でない"),
             "check-budgets: 1 件",
         ],
         &[],
@@ -815,7 +782,7 @@ fn check_references_は実体の無い_id_と古い引用を落とす() {
     fx.run(&["check-references"]).expect(
         0,
         &[
-            "  ID 参照 3 件、実体 14 種",
+            "  ID 参照 3 件、実体 13 種",
             "  引用 1 件",
             "check-references: ok",
         ],
@@ -833,7 +800,7 @@ fn check_references_は実体の無い_id_と古い引用を落とす() {
     fx.run(&["check-references"]).expect(
         1,
         &[
-            "  ID 参照 8 件、実体 14 種",
+            "  ID 参照 8 件、実体 13 種",
             "  引用 2 件",
             "  NG DEC-fix-404 の実体が無い（src/lib.rs:1）",
             "  NG TR-fix-99 の実体が無い（src/lib.rs:1）",
@@ -852,7 +819,7 @@ fn check_profile_は未決の問いが塞ぐプロファイルを落とす() {
     fx.run(&["check-profile", "PROFILE-fix-1"]).expect(
         0,
         &[
-            "  PROFILE-fix-1: FSL の要求 1 件 / 決定 1 件 / 予算 1 件",
+            "  PROFILE-fix-1: FSL の要求 1 件 / 決定 1 件",
             "check-profile: ok",
         ],
         &[],
@@ -860,7 +827,7 @@ fn check_profile_は未決の問いが塞ぐプロファイルを落とす() {
     fx.run(&["check-profile", "PROFILE-fix-2"]).expect(
         1,
         &[
-            "  PROFILE-fix-2: FSL の要求 0 件 / 決定 0 件 / 予算 0 件",
+            "  PROFILE-fix-2: FSL の要求 0 件 / 決定 0 件",
             "  NG Q-fix-001 が未決のまま PROFILE-fix-2 を塞いでいる: FLAC は要るか",
             "check-profile: 1 件",
         ],
@@ -884,7 +851,7 @@ fn check_profile_は未決の問いが塞ぐプロファイルを落とす() {
     fx.run(&["check-profile", "PROFILE-fix-2"]).expect(
         0,
         &[
-            "  PROFILE-fix-2: FSL の要求 0 件 / 決定 0 件 / 予算 0 件",
+            "  PROFILE-fix-2: FSL の要求 0 件 / 決定 0 件",
             "check-profile: ok",
         ],
         &[],
@@ -1453,7 +1420,6 @@ fn json_は通る_fixture_で_ok_を返し失敗を持たない() {
     with_schema_files(&fx);
     for args in [
         &["--format", "json", "check-meta"][..],
-        &["--format", "json", "check-budgets"][..],
         &["--format", "json", "check-coverage"][..],
         &["--format", "json", "check-references"][..],
         &["--format", "json", "check-profile", "PROFILE-fix-1"][..],
@@ -1485,7 +1451,7 @@ fn json_を足しても人向けの出力は変わらない() {
         "meta/decisions/DEC-fix-001.toml",
         &DECISION_1.replace(
             "affects_requirements = ['TR-fix-01']",
-            "affects_requirements = ['TR-fix-01', 'TR-fix-55']\naffects_budgets = ['BUDGET-fix-404']",
+            "affects_requirements = ['TR-fix-01', 'TR-fix-55']\naffects_questions = ['Q-fix-404']",
         ),
     );
     let plain = fx.run(&["check-meta"]);
@@ -1563,7 +1529,7 @@ fn check_meta_の参照切れは_code_と場所を持つ() {
         "meta/decisions/DEC-fix-001.toml",
         &DECISION_1.replace(
             "affects_requirements = ['TR-fix-01']",
-            "affects_requirements = ['TR-fix-01', 'TR-fix-55']\naffects_fsl = ['REQ-fix-999']\naffects_budgets = ['BUDGET-fix-404']",
+            "affects_requirements = ['TR-fix-01', 'TR-fix-55']\naffects_fsl = ['REQ-fix-999']\naffects_questions = ['Q-fix-404']",
         ),
     );
     let run = fx.run(&["--format", "json", "check-meta"]);
@@ -1632,8 +1598,8 @@ fn check_meta_は行き先の種類が違う参照も落とす() {
     run.expect(
         1,
         &[
-            "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 0 件",
-            "  budget 1 / component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
+            "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件",
+            "  component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
             "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_requirements の `DEC-fix-002` は技術要件に存在しない",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: includes_fsl の `TR-fix-01` はFSL の要求に存在しない",
@@ -1653,12 +1619,12 @@ fn check_meta_の参照切れはファイルの順_欄の順_値の順に並ぶ(
         "meta/decisions/DEC-fix-001.toml",
         &DECISION_1.replace(
             "affects_requirements = ['TR-fix-01']",
-            "affects_requirements = ['TR-fix-90', 'TR-fix-10']\nsupersedes = ['DEC-fix-98', 'DEC-fix-97']\nbudgets = ['BUDGET-fix-99']",
+            "affects_requirements = ['TR-fix-90', 'TR-fix-10']\nsupersedes = ['DEC-fix-98', 'DEC-fix-97']\ndecisions = ['DEC-fix-99']",
         ),
     )
     .write(
-        "meta/budgets/BUDGET-fix-001.toml",
-        &BUDGET.replace("scope = '常駐'", "scope = '常駐'\ndecisions = ['DEC-fix-96']"),
+        "meta/profiles/PROFILE-fix-2.toml",
+        &format!("{PROFILE_2}decisions = ['DEC-fix-96']\n"),
     );
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 1, "{run:?}");
@@ -1668,24 +1634,25 @@ fn check_meta_の参照切れはファイルの順_欄の順_値の順に並ぶ(
         .filter(|l| l.starts_with("  NG "))
         .filter(|l| l.contains("存在しない"))
         .collect();
-    // `meta/budgets/` が `meta/decisions/` より先。 欄は宣言の順（要件 → meta の並び）で、
+    // `meta/decisions/` が `meta/profiles/` より先。 欄は宣言の順（要件 → meta の並び）で、
     // 欄の中は書いた順。
     let tail = |l: &&str| l.rsplit_once(": ").expect("区切り").1.to_owned();
     assert_eq!(
         ng.iter().map(tail).collect::<Vec<_>>(),
         lines(&[
-            "decisions の `DEC-fix-96` という meta は存在しない",
             "affects_requirements の `TR-fix-90` は技術要件に存在しない",
             "affects_requirements の `TR-fix-10` は技術要件に存在しない",
-            "budgets の `BUDGET-fix-99` という meta は存在しない",
+            "decisions の `DEC-fix-99` という meta は存在しない",
             "supersedes の `DEC-fix-98` という meta は存在しない",
             "supersedes の `DEC-fix-97` という meta は存在しない",
+            "decisions の `DEC-fix-96` という meta は存在しない",
         ])
         .lines()
         .collect::<Vec<_>>()
     );
     assert!(
-        ng[0].contains(&ids("/meta/budgets/BUDGET-fix-001.toml")),
+        ng.last()
+            .is_some_and(|l| l.contains(&ids("/meta/profiles/PROFILE-fix-2.toml"))),
         "{ng:?}"
     );
 }
@@ -1727,11 +1694,11 @@ statement = '重複した'
 
 #[test]
 fn check_budgets_は上限超過を_code_で返す() {
-    let fx = Fixture::valid("json-budgets");
-    fx.write(
-        "meta/budgets/BUDGET-fix-001.toml",
-        &BUDGET.replace("limit = 1000", "limit = 700"),
-    );
+    let fx = without_ledgers("json-budgets");
+    let ok = json(&fx.run(&["--format", "json", "check-budgets"]));
+    assert_eq!(ok["ok"], true);
+    assert!(!diagnostics_of(&ok, "note").is_empty(), "{ok}");
+    edit(&fx, BUDGET_REL, "limit = 1000", "limit = 700");
     let run = fx.run(&["--format", "json", "check-budgets"]);
     assert_eq!(run.code, 1, "{run:?}");
     let v = json(&run);
@@ -1739,12 +1706,9 @@ fn check_budgets_は上限超過を_code_で返す() {
     assert_eq!(error_codes(&v), ["budgets.over-limit"]);
     assert_eq!(
         diagnostics_of(&v, "error")[0]["location"]["path"],
-        ids("meta/budgets/BUDGET-fix-001.toml")
+        ids(BUDGET_REL)
     );
-    fx.write(
-        "meta/budgets/BUDGET-fix-001.toml",
-        &BUDGET.replace("limit = 1000", "limit = '千'"),
-    );
+    edit(&fx, BUDGET_REL, "limit = 700", "limit = '千'");
     let v = json(&fx.run(&["--format", "json", "check-budgets"]));
     assert_eq!(error_codes(&v), ["budgets.limit-not-integer"]);
 }
@@ -2609,10 +2573,55 @@ fn check_meta_は試験の登録の契約が弱くなると落ちる() {
 }
 
 /// もう無い台帳の形。 （置き場所、`schema`、本文）。 前の版には残っている。
-const REMOVED_LEDGERS: &[(&str, &str, &str)] = &[(
-    "meta/suites/cargo.toml",
-    "test-portfolio",
-    r"schema = 'test-portfolio'
+const REMOVED_LEDGERS: &[(&str, &str, &str)] = &[
+    (
+        "meta/budgets/BUDGET-fix-001.toml",
+        "budget",
+        r"schema = 'budget'
+id = 'BUDGET-fix-001'
+title = 'メモリ'
+limit = 1000
+unit = 'MB'
+scope = '常駐'
+derives_from = ['SCALE-fix-001']
+
+[[allocations]]
+item = '共通'
+value = 300
+",
+    ),
+    (
+        "meta/budgets/SCALE-fix-001.toml",
+        "scale-reference",
+        r"schema = 'scale-reference'
+id = 'SCALE-fix-001'
+title = '代表'
+basis = '定義'
+scope = '範囲'
+rationale = '選んだ理由'
+source_targets = ['TGT-fix-001']
+
+[[derived]]
+name = '総行数'
+formula = '148 × 3'
+",
+    ),
+    (
+        "meta/budgets/recording.toml",
+        "target-set",
+        r"schema = 'target-set'
+
+[[target]]
+id = 'TGT-fix-001'
+item = '押下から最初の音'
+goal = '6秒'
+decided_by = 'DEC-fix-001'
+",
+    ),
+    (
+        "meta/suites/cargo.toml",
+        "test-portfolio",
+        r"schema = 'test-portfolio'
 
 [[suite]]
 id = 'SUITE-fix-001'
@@ -2624,7 +2633,8 @@ platforms = ['macos', 'linux', 'windows']
 min_cases = 1
 contracts = ['TR-fix-01', 'REQ-fix-001', 'DEC-fix-001']
 ",
-)];
+    ),
+];
 
 /// 消した台帳を置き直しても、読まれないまま緑にはならない。
 #[test]
@@ -2632,7 +2642,7 @@ fn 消した台帳の_schema_を名乗るファイルは落ちる() {
     for (rel, schema, text) in REMOVED_LEDGERS {
         let fx = Fixture::valid(&format!("removed-{schema}"));
         fx.write(rel, text);
-        for command in ["check-meta", "check-portfolio"] {
+        for command in ["check-meta", "check-budgets", "check-portfolio"] {
             let run = fx.run(&[command]);
             assert_eq!(run.code, 1, "{schema} {command}: {run:?}");
             assert_has_line(
@@ -3321,7 +3331,6 @@ fn 切り替えのどの段でも正しい_meta_は全検査を通る() {
         let fx = stage.fixture(name);
         for args in [
             &["check-meta"][..],
-            &["check-budgets"],
             &["check-coverage"],
             &["check-references"],
             &["check-schema"],
@@ -3333,12 +3342,9 @@ fn 切り替えのどの段でも正しい_meta_は全検査を通る() {
         }
         // 通ったのは、読めなかったからではない。
         let run = fx.run(&["check-meta"]);
-        assert_has_line(
-            &run,
-            "FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 0 件",
-        );
+        assert_has_line(&run, "FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件");
         let run = fx.run(&["check-profile", "PROFILE-fix-1"]);
-        assert_has_line(&run, "FSL の要求 1 件 / 決定 1 件 / 予算 1 件");
+        assert_has_line(&run, "FSL の要求 1 件 / 決定 1 件");
         let run = fx.run(&["check-references"]);
         assert_has_line(&run, "引用 1 件");
         // 技術要件を読む口は、分けたあとも同じ件数を読む。
@@ -3347,10 +3353,10 @@ fn 切り替えのどの段でも正しい_meta_は全検査を通る() {
         assert_eq!(run.stdout.matches('\u{1e}').count(), 2, "{name}: {run:?}");
         let run = fx.run(&["check-coverage"]);
         if stage == Stage::Split {
-            // 収集ファイルが無くなると、合否の無い一覧になる（`DEC-GR0QPN`）。 予算も1件の要件。
+            // 収集ファイルが無くなると、合否の無い一覧になる（`DEC-GR0QPN`）。
             assert_has_line(
                 &run,
-                "要件 3 件（定量の上限を含む） / 形式にした 1 件 / コードが引く 1 件 / Probe が確かめる 1 件",
+                "要件 2 件（定量の上限を含む） / 形式にした 1 件 / コードが引く 1 件 / Probe が確かめる 1 件",
             );
             assert_has_line(
                 &run,
@@ -3849,7 +3855,7 @@ fn 切り替えの正しい変更はどれも前の版との比較を通る() {
         }
         // 数が出ていれば、比べないまま通ったのではない。
         let run = fx.run(&["check-meta"]);
-        assert_has_line(&run, "切り替えの比較: 記録 12 件、FSL の要求 2 件、引用 ");
+        assert_has_line(&run, "切り替えの比較: 記録 11 件、FSL の要求 2 件、引用 ");
         assert_has_line(&run, &format!("改名 {renames} 件を当てて突き合わせた"));
         assert!(!run.stdout.contains("引用 0 件"), "{name}: {run:?}");
     }
@@ -4597,17 +4603,10 @@ fn 読むものが無ければどのコマンドも落ちる() {
     assert_has_line(&run, "仮説があるのに資格の表が無い");
 }
 
-/// 旧い台帳（予算、部品）を1つも持たない fixture。 予算は配分を持つ要件が持つ。
+/// 部品の台帳を持たず、予算を持つ fixture。
 fn without_ledgers(name: &str) -> Fixture {
     let fx = Stage::Split.fixture(name);
-    fs::remove_dir_all(fx.root.join("meta/budgets")).expect("消せる");
     fx.remove("meta/knowledge/evidence/components.toml");
-    edit(
-        &fx,
-        "meta/profiles/PROFILE-fix-1.toml",
-        "budgets = ['BUDGET-fix-001']\n",
-        "",
-    );
     with_budget_requirement(&fx);
     fx.write(
         "Cargo.toml",
@@ -4806,7 +4805,7 @@ inputs = [{ ref = '総行数' }, { name = '1行の秒数', unit = '秒/行' }]
 measured = false
 ";
 
-/// 旧い [`BUDGET`] と同じ配分を持つ、定量の要件。
+/// 予算。 技術要件の続きに書く、上限と配分。
 const BUDGET_REQUIREMENT: &str = r"
 kind = 'quantitative'
 metric = 'peak_memory'
@@ -4837,44 +4836,15 @@ name = '未定'
 mode = '編集中'
 ";
 
-/// [`BUDGET`] を、配分を持つ要件と規模に置き換えた fixture。
+/// 2件目の技術要件に配分を足して予算にし、それが前提にする規模を置く。
 fn with_budget_requirement(fx: &Fixture) {
     fx.write(WORKLOAD_REL, WORKLOAD);
-    fx.write(
-        "meta/knowledge/requirements/REQ-tgt002.toml",
-        &format!("{SPLIT_2}{BUDGET_REQUIREMENT}"),
-    );
+    fx.write(BUDGET_REL, &format!("{SPLIT_2}{BUDGET_REQUIREMENT}"));
 }
 
-/// 旧い予算と、配分を持つ要件が、同じ数になる。 旧い側だけを消しても検査は続く。
-#[test]
-fn check_budgets_は配分を持つ要件も同じ数え方で読む() {
-    let fx = Stage::Split.fixture("budgets-both");
-    with_budget_requirement(&fx);
-    let meta = fx.run(&["check-meta"]);
-    assert_eq!(meta.code, 0, "{meta:?}");
-    let old = [
-        "  BUDGET-fix-001: 山 800MB（編集中） / 上限 1000MB（80%）工程 4 件 / 実測済みでない 3 / 数値未設定 1",
-        "      収録中: 700MB（共通 300MB を含む）",
-        "      編集中: 800MB（共通 300MB を含む）",
-    ];
-    let new = [
-        "  REQ-tgt002: 山 800MB（編集中） / 上限 1000MB（80%）工程 4 件 / 実測済みでない 3 / 数値未設定 1",
-        "      収録中: 700MB（共通 300MB を含む）",
-        "      編集中: 800MB（共通 300MB を含む）",
-        "      録る: 400MB（小計、収録中）",
-    ];
-    let ok = ["check-budgets: ok"];
-    fx.run(&["check-budgets"])
-        .expect(0, &[&old[..], &new[..], &ok[..]].concat(), &[]);
+const BUDGET_REL: &str = "meta/knowledge/requirements/REQ-tgt002.toml";
 
-    fx.remove("meta/budgets/BUDGET-fix-001.toml");
-    fx.run(&["check-budgets"])
-        .expect(0, &[&new[..], &ok[..]].concat(), &[]);
-}
-
-/// 予算の要件と規模の誤りは落ちる。 旧い予算を消したあとに、配分の無い定量の要件だけが
-/// 残っても、0件で通らない。
+/// 予算の要件と規模の誤りは落ちる。 配分の無い定量の要件だけが残っても、0件で通らない。
 #[test]
 fn 配分を持つ要件と規模の誤りは落ちる() {
     let at = Stage::Split;
@@ -4921,6 +4891,15 @@ fn 配分を持つ要件と規模の誤りは落ちる() {
             "name = '収録'\n",
             "",
             "REQ-tgt002: allocations[1] に `name` が無い",
+        ),
+        // 合計から外す印は無い。
+        (
+            "budget-row-kind",
+            meta,
+            req,
+            "group = '録る'",
+            "kind = 'reference'",
+            "REQ-tgt002: allocations[1] に `kind` という欄は無い",
         ),
         (
             "budget-workload",
@@ -4994,7 +4973,6 @@ fn 配分を持つ要件と規模の誤りは落ちる() {
         let text = fx.read(req);
         let (head, _) = text.split_once("\n[[allocations]]").expect("配分がある");
         fx.write(req, head);
-        fx.remove("meta/budgets/BUDGET-fix-001.toml");
     });
     assert_breaks(
         at,
@@ -5271,7 +5249,6 @@ fn migrate_stage(fx: &Fixture, stage: &str) {
         &["check-references"],
         &["index-decisions", "--check"],
         &["check-coverage"],
-        &["check-budgets"],
     ] {
         let run = fx.run(args);
         assert_eq!(run.code, 0, "{stage} {args:?}: {run:?}");
@@ -5366,7 +5343,30 @@ fn migrate_は4つの段を通して_どの段でも検査を満たす() {
             .contains(&format!("requirement = [\"{obligation}\"]"))
     );
 
+    // 予算は付け直したあとの形でしか書けない。 分割は、もう1件1ファイルの要件に触らない。
+    let budget = "meta/knowledge/requirements/REQ-tgt009.toml";
+    let text = SPLIT_2
+        .replace("REQ-tgt002", "REQ-tgt009")
+        .replace("REQ-tgt001", &tr1);
+    fx.write(budget, &format!("{text}{BUDGET_REQUIREMENT}"))
+        .write(WORKLOAD_REL, &WORKLOAD.replace("REQ-tgt001", &tr1));
+    edit(
+        &fx,
+        "meta/profiles/PROFILE-fix-1.toml",
+        "includes_requirements = [",
+        "includes_requirements = ['REQ-tgt009', ",
+    );
+    fx.commit("budget");
+    let (was, counted) = (fx.read(budget), fx.run(&["check-budgets"]));
+    assert_eq!(counted.code, 0, "{counted:?}");
+    assert_has_line(
+        &counted,
+        "REQ-tgt009: 山 800MB（編集中） / 上限 1000MB（80%）",
+    );
+
     migrate_stage(&fx, "split");
+    assert_eq!(fx.read(budget), was);
+    assert_eq!(fx.run(&["check-budgets"]).stdout, counted.stdout);
     assert!(!fx.root.join("meta/id-renames.toml").exists());
     assert!(
         !fx.root

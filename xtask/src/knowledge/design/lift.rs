@@ -231,7 +231,7 @@ impl Design {
         !(decision_superseded || hypothesis_superseded)
     }
 
-    /// ファイル直下の欄を持つ収集ファイル（技術要件・目標値）。 領域の名前などを型つきで読む。
+    /// ファイル直下の欄を持つ収集ファイル（技術要件）。 領域の名前などを型つきで読む。
     pub(crate) fn source_files(&self) -> impl Iterator<Item = SourceFile<'_>> {
         self.snapshot.sources().filter_map(SourceFile::new)
     }

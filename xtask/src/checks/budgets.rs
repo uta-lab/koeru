@@ -9,13 +9,9 @@ use crate::knowledge::{Entry, Id, str_of};
 use crate::views::budget::{Budget, BudgetIssue, BudgetView};
 use crate::views::derivation::DerivationError;
 
-/// 予算か。 旧い `budget` と、配分を持つ定量の要件。 配分の無い定量の要件は数えない。
+/// 予算か。 配分を持つ定量の要件だけ。 配分の無い定量の要件は数えない。
 fn is_budget(e: &Entry) -> bool {
-    match e.shape.schema {
-        "budget" => true,
-        "requirement" => e.table.contains_key("allocations"),
-        _ => false,
-    }
+    e.shape.schema == "requirement" && e.table.contains_key("allocations")
 }
 
 /// 配分の合計が上限を超えていないか。
@@ -61,14 +57,6 @@ pub(crate) fn check_budgets(ctx: &CheckContext<'_>, rep: &mut Report) {
         let mut without_value = 0usize;
         for a in allocations {
             let Some(t) = a.as_table() else { continue };
-            // 小計行と参考行は二重計上になるので合計に入れない。
-            let kind = t
-                .get("kind")
-                .and_then(toml::Value::as_str)
-                .unwrap_or("step");
-            if kind != "step" {
-                continue;
-            }
             steps += 1;
             let v = match t.get("value").and_then(toml::Value::as_integer) {
                 Some(v) => v,
@@ -168,11 +156,6 @@ fn group_lines(budget: &Budget) -> Vec<String> {
 fn describe(issue: &BudgetIssue) -> Option<(&'static str, &Id, String)> {
     Some(match issue {
         BudgetIssue::LimitNotInteger { .. } => return None,
-        BudgetIssue::UnknownRowKind { id, kind } => (
-            "budgets.unknown-row-kind",
-            id,
-            format!("配分の kind `{kind}` を知らない。 合計に入らない"),
-        ),
         BudgetIssue::NotUpperBound { id } => (
             "budgets.not-upper-bound",
             id,

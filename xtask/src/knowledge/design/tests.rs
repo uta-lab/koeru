@@ -45,7 +45,6 @@ review_triggers = ['t']
 superseded_by = 'DEC-fix-002'
 evidence = ['EVID-fix-001']
 affects_requirements = ['TR-fix-01']
-affects_targets = ['TGT-fix-001']
 affects_components = ['CMP-fix-001']
 constraint_label = '名'
 constraint = '本文'
@@ -117,61 +116,53 @@ status = '不適'
 supports_requirements = ['TR-fix-02']
 ";
 
-const BUDGET: &str = "schema = 'budget'
-id = 'BUDGET-fix-001'
+const BUDGET: &str = "schema = 'requirement'
+id = 'REQ-X00001'
 title = '予算'
+statement = '上限'
+operator = '<='
 limit = 1500
 unit = 'MB'
 scope = '条件'
-derives_from = ['SCALE-fix-001']
-source_requirements = ['TR-fix-01']
+workloads = ['workload:fix']
 
 [[allocations]]
 name = '共通'
-kind = 'step'
 value = 400
 measured = false
+note = '注'
 
 [[allocations]]
-item = '収録中'
-kind = 'step'
+name = '収録中'
+group = '録る'
 mode = '収録中'
 value = 512
 measured = true
-stated = '512MB'
 ";
 
-const SCALE: &str = "schema = 'scale-reference'
-id = 'SCALE-fix-001'
+const WORKLOAD: &str = "schema = 'workload'
+id = 'workload:fix'
 title = '代表'
-basis = '定義'
 scope = '範囲'
-rationale = '選んだ理由'
-source_targets = ['TGT-fix-001']
+derived_from = ['TR-fix-01']
 
 [[derived]]
 name = '総行数'
-value = 444
 unit = '行'
-formula = '148 × 3'
+op = 'product'
+inputs = [
+  { name = '1音階の行数', value = 148, unit = '行/音階' },
+  { name = '音階の数', value = 3, unit = '音階' },
+]
+value = 444
 measured = true
 
 [[derived]]
 name = '総容量'
 unit = 'GB'
-formula = '式'
+op = 'product'
+inputs = [{ ref = '総行数' }, { name = '1行の容量', unit = 'GB/行' }]
 measured = false
-";
-
-const TARGETS: &str = "schema = 'target-set'
-domain = 'fix'
-
-[[target]]
-id = 'TGT-fix-001'
-item = '押下から最初の音'
-goal = '6秒'
-decided_by = 'DEC-fix-001'
-derives_from = ['SCALE-fix-001']
 ";
 
 const PROFILE: &str = "schema = 'profile'
@@ -181,7 +172,6 @@ status = 'planned'
 includes_requirements = ['TR-fix-01']
 includes_fsl = ['REQ-fix-001']
 decisions = ['DEC-fix-001']
-budgets = ['BUDGET-fix-001']
 excludes = ['x']
 ";
 
@@ -214,9 +204,8 @@ fn files() -> BTreeMap<String, String> {
         ("meta/evidence/EVID-fix-001.toml", EVIDENCE),
         ("meta/evidence/EVID-fix-002.toml", EVIDENCE_2),
         ("meta/evidence/components.toml", COMPONENTS),
-        ("meta/budgets/BUDGET-fix-001.toml", BUDGET),
-        ("meta/budgets/SCALE-fix-001.toml", SCALE),
-        ("meta/budgets/fix.toml", TARGETS),
+        ("meta/requirements/REQ-X00001.toml", BUDGET),
+        ("meta/verification/workloads/fix.toml", WORKLOAD),
         ("meta/profiles/PROFILE-fix-1.toml", PROFILE),
         ("meta/verification/probes/PROBE-P00001.toml", PROBE),
         ("specs/fix.fsl", FSL),
@@ -251,14 +240,13 @@ fn fixture_の全_object_が_target_の種類で_graph_に載る() {
     let kind_of = |raw: &str| graph.node(&key(raw)).map(|n| n.kind);
     for (raw, kind) in [
         ("TR-fix-01", "requirement"),
-        ("BUDGET-fix-001", "requirement"),
+        ("REQ-X00001", "requirement"),
         ("DEC-fix-001", "decision"),
         ("Q-fix-001", "question"),
         ("EVID-fix-001", "evidence"),
-        ("SCALE-fix-001", "workload"),
+        ("workload:fix", "workload"),
         ("CMP-fix-001", "dependency"),
         ("PROBE-P00001", "probe"),
-        ("TGT-fix-001", "unclassified-target"),
         ("PROFILE-fix-1", "release-profile"),
         ("REQ-fix-001", "formal-contract"),
         ("FB-fix-001", "formal-contract"),
@@ -310,7 +298,7 @@ fn legacy_の欄は正規の関係として引ける() {
     // `evidence` は considers、`affects_*` の族は affects にまとまる。
     let dec1 = edges(&graph, "DEC-fix-001");
     assert!(dec1.contains(&("considers", "EVID-fix-001".to_owned())));
-    for to in ["TR-fix-01", "TGT-fix-001", "CMP-fix-001"] {
+    for to in ["TR-fix-01", "CMP-fix-001"] {
         assert!(dec1.contains(&("affects", to.to_owned())), "{to}");
     }
     // 置き換えは新しい側だけが edge を持つ。 `superseded_by` の写しは二重にしない。
@@ -358,6 +346,15 @@ fn legacy_の欄は正規の関係として引ける() {
     assert!(probe.contains(&("targets", "TR-fix-01".to_owned())));
     assert!(probe.contains(&("targets", "REQ-fix-001".to_owned())));
     assert_eq!(probe.len(), 2);
+    // 上限は前提の規模を、規模は数の出どころの要件を指す。
+    assert_eq!(
+        edges(&graph, "REQ-X00001"),
+        [("runs_with", "workload:fix".to_owned())]
+    );
+    assert_eq!(
+        edges(&graph, "workload:fix"),
+        [("derived_from", "TR-fix-01".to_owned())]
+    );
     // TR の depends_on は depends_on。
     assert_eq!(
         edges(&graph, "TR-fix-02"),
@@ -411,12 +408,9 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
     assert_eq!(by_kind(Kind::Hypothesis), 0, "legacy に HYP は無い");
 
     // 上限は定量の REQ。 配分は読めるが、合計・余白は持たない。
-    let budget = design.object(&id("BUDGET-fix-001")).expect("在る");
+    let budget = design.object(&id("REQ-X00001")).expect("在る");
     assert_eq!(budget.kind(), Kind::Requirement);
     assert_eq!(budget.semantic_kind(), Some(Kind::Requirement));
-    assert!(
-        matches!(budget.meaning(), Meaning::Decomposed(parts) if parts.contains(&Part::View("budget")))
-    );
     // 台帳は DEC と EVID だけに分かれ、部品の inventory は作らない（`DEC-3E0Q1W`）。
     let component = design.object(&id("CMP-fix-001")).expect("在る");
     assert!(matches!(
@@ -426,18 +420,25 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
     ));
     let q = budget.as_quantity().expect("定量");
     assert_eq!(
-        (q.limit(), q.unit(), q.scope()),
-        (Some(1500), Some("MB"), Some("条件"))
+        (q.operator(), q.limit(), q.unit(), q.scope()),
+        (Some("<="), Some(1500), Some("MB"), Some("条件"))
     );
     let allocations = q.allocations();
     assert_eq!(allocations.len(), 2);
-    assert_eq!(allocations[0].label(), Some("共通"));
+    assert_eq!(allocations[0].name(), Some("共通"));
     assert_eq!(allocations[0].measured(), Some(false));
     assert_eq!(allocations[0].mode(), None, "モードが無ければ共通分");
-    assert_eq!(allocations[1].label(), Some("収録中"));
+    assert_eq!(allocations[1].name(), Some("収録中"));
     assert_eq!(allocations[1].mode(), Some("収録中"));
     assert_eq!(allocations[1].value(), Some(512));
-    assert_eq!(allocations[1].stated(), Some("512MB"));
+    assert_eq!(allocations[1].group(), Some("録る"));
+
+    // 配分の無い要件は、予算として読まない。
+    assert!(
+        design
+            .object(&id("TR-fix-01"))
+            .is_some_and(|o| o.as_quantity().is_none())
+    );
 
     // 技術要件。
     let tr = design
@@ -473,7 +474,7 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
     assert_eq!(e.narrative("finding"), Some("調べたことごとに違う自由記述"));
 
     // 代表 workload。 実測と式の結果は、`measured` で区別できる。
-    let w = design.object(&id("SCALE-fix-001")).expect("在る");
+    let w = design.object(&id("workload:fix")).expect("在る");
     assert_eq!(w.kind(), Kind::Workload);
     assert_eq!(
         w.semantic_kind(),
@@ -487,10 +488,6 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
         (Some(444.0), Some(true))
     );
     assert_eq!((calcs[1].value(), calcs[1].measured()), (None, Some(false)));
-    assert_eq!(
-        w.as_workload().and_then(|w| w.selection_rationale()),
-        Some("選んだ理由")
-    );
 
     // 部品。 採否の語は legacy の語彙のまま1対1。
     let c1 = design
@@ -507,35 +504,10 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
     assert_ne!(Adoption::Unsuitable, Adoption::Rejected);
 }
 
-/// 目標値は機械で分類しない。 どの種類にもせず、候補を示す。
+/// リリース対象は運用の定義。 semantic object ではない。
 #[test]
-fn tgt_は分類されないまま引ける() {
+fn リリース対象は_semantic_object_に数えない() {
     let design = base();
-    let t = design.object(&id("TGT-fix-001")).expect("在る");
-    assert!(t.is_unclassified());
-    assert_eq!(t.semantic_kind(), None);
-    assert_eq!(t.kind(), Kind::UnclassifiedTarget);
-    assert_eq!(t.layer(), Layer::Transitional);
-    let target = t.as_target().expect("target");
-    assert_eq!(
-        target.candidates(),
-        [
-            Kind::Requirement,
-            Kind::Hypothesis,
-            Kind::Evidence,
-            Kind::Decision
-        ]
-    );
-    assert_eq!(target.goal(), Some("6秒"));
-    assert_eq!(target.decided_by(), Some("DEC-fix-001"));
-    // どの意味の object にも数えない。
-    let semantic: BTreeSet<Id> = design
-        .objects()
-        .filter(|o| o.semantic_kind().is_some())
-        .map(|o| o.id().clone())
-        .collect();
-    assert!(!semantic.contains(&id("TGT-fix-001")));
-    // リリース対象は運用の定義。 semantic object ではない。
     let profile = design.object(&id("PROFILE-fix-1")).expect("在る");
     assert!(matches!(profile.meaning(), Meaning::Direct));
     assert_eq!(profile.layer(), Layer::Operational);
@@ -1059,7 +1031,7 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
     let graph = design.graph();
     let count = |kind: Kind| graph.nodes().filter(|n| n.kind == kind.name()).count();
     let schema = |s: &str| legacy.by_schema(s).count();
-    // `check-meta` の件数の言い方: FSL の要求 / 技術要件 / 部品台帳 / 性能目標。
+    // `check-meta` の件数の言い方: FSL の要求 / 技術要件 / 部品台帳。
     assert_eq!(count(Kind::FormalContract), fsl.len());
     // 不変条件（`INV-*`）も contract として載る。
     let invariants = design
@@ -1074,18 +1046,14 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
     assert!(invariants > 0);
     assert_eq!(
         count(Kind::Requirement),
-        schema("requirement-set") + schema("requirement") + schema("budget")
+        schema("requirement-set") + schema("requirement")
     );
     assert_eq!(count(Kind::Hypothesis), schema("design-hypothesis"));
     assert_eq!(count(Kind::Dependency), schema("component-ledger"));
-    assert_eq!(count(Kind::UnclassifiedTarget), schema("target-set"));
     assert_eq!(count(Kind::Decision), schema("decision"));
     assert_eq!(count(Kind::Question), schema("question"));
     assert_eq!(count(Kind::Evidence), schema("evidence"));
-    assert_eq!(
-        count(Kind::Workload),
-        schema("scale-reference") + schema("workload")
-    );
+    assert_eq!(count(Kind::Workload), schema("workload"));
     assert_eq!(count(Kind::Probe), schema("probe"));
     assert_eq!(count(Kind::ReleaseProfile), schema("profile"));
     // 全 node が語彙にある種類で、記録を1件も取りこぼしていない。 ID を持たない記録
@@ -1185,13 +1153,13 @@ fn probe_の_targets_は要件と_fsl_の_contract_へ張られ_調査へは張�
         let body = PROBE.replace("['TR-fix-01', 'REQ-fix-001']", targets);
         design_of(&with("meta/verification/probes/PROBE-P00001.toml", &body))
     };
-    let design = with_targets("['BUDGET-fix-001', 'FB-fix-001']");
+    let design = with_targets("['REQ-X00001', 'FB-fix-001']");
     assert_eq!(design.audit(), Vec::new());
     assert_eq!(
         edges(&design.graph(), "PROBE-P00001"),
         [
-            ("targets", "BUDGET-fix-001".to_owned()),
-            ("targets", "FB-fix-001".to_owned())
+            ("targets", "FB-fix-001".to_owned()),
+            ("targets", "REQ-X00001".to_owned())
         ]
     );
     assert!(has(
@@ -1369,12 +1337,15 @@ fn 目標の形の_fixture_が読まれ_graph_に載る() {
         assert!(dec.contains(&(relation, to.to_owned())), "{relation}");
     }
     // 目標の記録は、型つきの口からも種類で引ける。
-    let kinds: Vec<Kind> = design
-        .objects()
-        .filter(|o| o.id().is_target())
-        .map(|o| o.kind())
-        .collect();
-    assert_eq!(kinds.len(), 4, "この3件と、はじめからある Probe");
+    let target_kinds = |design: &Design| -> Vec<Kind> {
+        design
+            .objects()
+            .filter(|o| o.id().is_target())
+            .map(|o| o.kind())
+            .collect()
+    };
+    let kinds = target_kinds(&design);
+    assert_eq!(kinds.len(), target_kinds(&base()).len() + 3);
     assert!(kinds.contains(&Kind::Hypothesis));
     assert_eq!(
         design
@@ -1720,42 +1691,44 @@ fn design_の_graph_は読んだ版を持つ() {
 #[test]
 fn 収集ファイル直下の欄を型つきで読める() {
     let design = base();
-    let mut files: Vec<_> = design
-        .source_files()
-        .map(|f| (f.domain(), f.domain_title(), f.prefix()))
-        .collect();
-    files.sort();
-    // 技術要件は領域と接頭辞を持つ。 目標値は領域だけ。 1件1ファイルの schema は含まれない。
+    let fields = |design: &Design| -> Vec<_> {
+        design
+            .source_files()
+            .map(|f| {
+                (
+                    f.domain().map(str::to_owned),
+                    f.domain_title().map(str::to_owned),
+                    f.prefix().map(str::to_owned),
+                )
+            })
+            .collect()
+    };
+    // 持つのは技術要件だけ。 1件1ファイルの schema は含まれない。
     assert_eq!(
-        files,
-        [
-            (Some("fix"), None, None),
-            (Some("fix"), None, Some("TR-fix"))
-        ]
+        fields(&design),
+        [(Some("fix".to_owned()), None, Some("TR-fix".to_owned()))]
     );
 
-    // 目標値のファイルに `prefix` を書いても、その schema は持たない欄なので読まない。
-    // 文字列でない値も読まない。
-    // 直下の欄は `[[target]]` より前に置く。
-    let targets = TARGETS
-        .replace("domain = 'fix'", "domain = 3")
-        .replace("\n[[target]]", "prefix = 'TGT-fix'\n\n[[target]]");
-    let design = design_of(&with("meta/budgets/fix.toml", &targets));
-    let t = design
-        .source_files()
-        .find(|f| f.path().ends_with("meta/budgets/fix.toml"))
-        .expect("目標値のファイル");
-    assert_eq!(t.domain(), None, "文字列でない値");
-    assert_eq!(t.prefix(), None, "その schema が持たない欄");
+    // 文字列でない値は読まない。
+    let body = REQUIREMENTS.replace("domain = 'fix'", "domain = 3");
+    let design = design_of(&with("meta/requirements/fix.toml", &body));
+    assert_eq!(fields(&design), [(None, None, Some("TR-fix".to_owned()))]);
 
-    // 欄の一覧と、型つきの口が読む欄が一致する。
-    for schema in ["requirement-set", "target-set"] {
+    // 直下の欄を持たない収集ファイルは、同じ名前が書いてあっても読まない。
+    let table = "schema = 'evidence-capability'
+domain = 'fix'
+
+[[capability]]
+hypothesis_kind = 'k'
+method = 'm'
+support = 'can-support'
+source = 's'
+";
+    let design = design_of(&with("meta/verification/capabilities.toml", table));
+    assert_eq!(design.source_files().count(), 1);
+    for (schema, readable) in [("requirement-set", true), ("evidence-capability", false)] {
         let spec = spec(schema).expect("写し方がある");
         for name in ["domain", "domain_title", "prefix"] {
-            let readable = match schema {
-                "requirement-set" => true,
-                _ => name == "domain",
-            };
             assert_eq!(spec.knows_file_field(name), readable, "{schema}.{name}");
         }
     }

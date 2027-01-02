@@ -636,24 +636,22 @@ statement = '…'
     #[test]
     fn 入れ子の表を_fields_で読む() {
         const BUDGET: &str = r#"
-schema = 'budget'
-id = 'BUDGET-fix-001'
-title = '見本の予算'
+schema = 'requirement'
+id = 'REQ-X00001'
+statement = '見本の予算'
 limit = 100
-unit = 'MiB'
-scope = 'テスト'
 
 [[allocations]]
-kind = 'step'
+name = '見本'
 value = 40
 mode = 'idle'
 measured = true
 tags = ['a', 'b']
 "#;
-        let (_dir, entries, rep) = fixture(&[("budgets/BUDGET-fix-001.toml", BUDGET)]);
+        let (_dir, entries, rep) = fixture(&[("requirements/REQ-X00001.toml", BUDGET)]);
         assert!(!rep.has_errors(), "{:?}", rep.diagnostics());
         let (snapshot, _) = KnowledgeSnapshot::from_entries(&entries);
-        let id: Id = "BUDGET-fix-001".parse().unwrap();
+        let id: Id = "REQ-X00001".parse().unwrap();
         let rec = snapshot.get(&id).expect("引ける");
         assert_eq!(rec.int("limit"), Some(100));
         let allocations = rec.tables("allocations");

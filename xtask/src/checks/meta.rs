@@ -145,7 +145,7 @@ fn find_req(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// 付け直しで opaque になる schema。 部品・予算・規模・性能目標・プロファイルは、
+/// 付け直しで opaque になる schema。 部品・規模・プロファイルは、
 /// 付け直しでは ID を変えない。
 const RENUMBERED_SCHEMAS: &[&str] = &[
     "requirement-set",
@@ -393,7 +393,6 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
             );
         }
     }
-    let targets = snapshot.by_schema("target-set").count();
 
     // 参照できる ID。1件1ファイルのものと、収集ファイルの項目の両方。
     let mut ids: BTreeMap<String, PathBuf> = BTreeMap::new();
@@ -489,7 +488,7 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
     rep.note_code(
         "meta.summary",
         format!(
-            "FSL の要求 {} 件 / 技術要件 {} 件 / 部品台帳 {components} 件 / 性能目標 {targets} 件",
+            "FSL の要求 {} 件 / 技術要件 {} 件 / 部品台帳 {components} 件",
             fsl.len(),
             tr.len()
         ),
@@ -561,9 +560,6 @@ mod tests {
             "decision" => ("decisions/DEC-X00001.toml", None, "DEC-X00001"),
             "question" => ("questions/Q-X00001.toml", None, "Q-X00001"),
             "evidence" => ("evidence/EVID-X00001.toml", None, "EVID-X00001"),
-            "budget" => ("budgets/BUDGET-fix-001.toml", None, "BUDGET-fix-001"),
-            "target-set" => ("budgets/x.toml", Some("target"), "TGT-fix-001"),
-            "scale-reference" => ("budgets/SCALE-fix-001.toml", None, "SCALE-fix-001"),
             "component-ledger" => ("evidence/components.toml", Some("component"), "CMP-fix-001"),
             "profile" => ("profiles/PROFILE-fix-1.toml", None, "PROFILE-fix-1"),
             "design-hypothesis" => ("hypotheses/HYP-X00001.toml", None, "HYP-X00001"),
