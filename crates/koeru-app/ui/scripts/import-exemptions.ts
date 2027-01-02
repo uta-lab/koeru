@@ -9,13 +9,7 @@
  * 旧コマンドを呼ぶファイル。 `.story.tsx` と `.mock.ts` は、画面が呼ぶものを差し替えるだけ
  * なので並べない。
  */
-export const LEGACY_CALLERS = [
-  "src/components/downgrade-notice/index.tsx",
-  "src/components/package-export/index.tsx",
-  "src/components/release-list/index.tsx",
-  "src/lib/playback.ts",
-  "src/screens/voicebank-screen/index.tsx",
-];
+export const LEGACY_CALLERS = ["src/lib/playback.ts"];
 
 /** ほかの部品の中の hook を取り込むファイル。 */
 export const PRIVATE_HOOK_IMPORTERS = ["src/components/record-stage/index.tsx"];
