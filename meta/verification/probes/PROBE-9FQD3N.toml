@@ -14,5 +14,5 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 118
-reduction_reasons = ['min_cases: 配布物と枠の旧コマンドを消し、その型の運び方だけを見ていた 6 件も消した。 同じ形は SDL と koeru-graphql の試験が持つ']
+min_cases = 112
+reduction_reasons = ['min_cases: 配布物と版と枠を tauri-specta で運んでいた型を消し、欄の名前、枝の分かれ方、識別子の読み方を見ていた 6 件も消した。 形は SDL が決めて koeru-graphql の contract が照らし、断りと貸与切れの枝は execute の distribution、値は koeru-app の export_package と subbanks が GraphQL の側で見る']
