@@ -243,9 +243,8 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
    * 開いているかは Rust に訊き直す。 覚えると、収録中の抜き差し（`REQ-6N8YEM`）で
    * 閉じたことに追従できない。 読み直した結果は、設定の面の「合わせる」にも写る。
    */
-  const ensureArmed = async () => {
-    await ensureInput(queryClient, lease, deviceId, "設定でマイクを選ぶと録れます。");
-  };
+  const borrowInput = () =>
+    ensureInput(queryClient, lease, deviceId, "設定でマイクを選ぶと録れます。");
 
   /**
    * 確定したら、進み具合と一覧を同時に進める。片方だけ動くと数が合わない。
@@ -280,7 +279,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     onError: fail,
     // 録り直すときに前の失敗を消す。残すと、直ったのに直っていないように見える。
     onRetry: () => setError(null),
-    ensureArmed,
+    ensureInput: borrowInput,
     initiallyRecording: chosen.recording,
   });
 

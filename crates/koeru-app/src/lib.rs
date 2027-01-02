@@ -57,8 +57,6 @@ pub struct LibraryBoot {
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
-            commands::start_take,
-            commands::start_retake,
             commands::otos_of_take,
             commands::stream_envelope,
             commands::stop_envelope_stream,

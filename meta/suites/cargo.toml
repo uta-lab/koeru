@@ -396,7 +396,7 @@ runner = 'cargo'
 package = 'koeru-app'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 113
+min_cases = 112
 
 [[suite]]
 id = 'SUITE-APP-002'
@@ -621,7 +621,7 @@ package = 'koeru-app'
 target = 'take_protocol'
 platforms = ['macos']
 backends = ['native']
-min_cases = 31
+min_cases = 32
 contracts = ['DEC-HJJJT1', 'DEC-D5XY1C', 'DEC-F4THVT', 'DEC-NWRM7M', 'DEC-RM0QCP', 'REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
 
 [[suite]]
