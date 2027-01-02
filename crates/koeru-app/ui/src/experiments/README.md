@@ -7,7 +7,7 @@
 | 入口           | 読むもの                                      | 立て方                                       |
 | -------------- | --------------------------------------------- | -------------------------------------------- |
 | 安定（stable） | 試作を除くすべての story。 検査もこれに当たる | `bun run storybook`                          |
-| workbench      | 安定と、名指しした問いの試作                  | `KOERU_WORKBENCH=Q-XXXXXX bun run storybook` |
+| workbench      | 安定と、名指しした問いの試作                  | `KOERU_WORKBENCH=<問いの ID> bun run storybook` |
 
 ## 決まり
 

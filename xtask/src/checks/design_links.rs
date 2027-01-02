@@ -209,8 +209,8 @@ mod tests {
              owner = 'fixture'\nwhy_it_matters = '…'\nhow_to_close = '…'\n",
         ),
         (
-            "meta/knowledge/questions/Q-111111.toml",
-            "schema = 'question'\nid = 'Q-111111'\ntitle = '問い'\nstatus = 'open'\n\
+            "meta/knowledge/questions/Q-123456.toml",
+            "schema = 'question'\nid = 'Q-123456'\ntitle = '問い'\nstatus = 'open'\n\
              owner = 'fixture'\nwhy_it_matters = '…'\nhow_to_close = '…'\n",
         ),
         (
@@ -223,7 +223,7 @@ mod tests {
         ),
         (
             "crates/koeru-app/ui/src/components/cited/index.tsx",
-            "// Q-111111\nexport const Cited = () => null;\n",
+            "// Q-123456\nexport const Cited = () => null;\n",
         ),
         (
             "crates/koeru-app/ui/src/components/cited/cited.story.tsx",
@@ -284,7 +284,7 @@ mod tests {
     #[test]
     fn 無い_id_と消えたファイルと試作は落とす() {
         assert_eq!(
-            errors(&link("src/components/plain", "Q-222222")),
+            errors(&link("src/components/plain", "Q-ZZZZZZ")),
             ["design-links.unknown-id"]
         );
         assert_eq!(
@@ -311,7 +311,7 @@ mod tests {
             ["design-links.kind"]
         );
         assert_eq!(
-            errors(&link("src/components/cited", "Q-111111")),
+            errors(&link("src/components/cited", "Q-123456")),
             ["design-links.redundant"]
         );
     }
