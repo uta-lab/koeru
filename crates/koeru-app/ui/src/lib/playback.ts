@@ -4,8 +4,10 @@
  * 出力は1つ（`DEC-7E2BE7`）なので、持つのも1つ。 どの画面から止めても、最後に鳴らしたものが
  * 止まる。 画面ごとに持つと、別の画面で鳴らしたものを止められない。
  *
- * `stopPlayback` は名指しした再生しか止めない。 画面が名前を持たないもの（Rust が
- * 自分で鳴らす基準音）は、旧 `stop_preview` で丸ごと止める。
+ * `stopPlayback` は名指しした再生しか止めない。 画面が名前を持たないものは、旧
+ * `stop_preview` で丸ごと止める。 残っているのは2つ。 収録の始めに Rust が鳴らす基準音
+ * （`REQ-RBX08S`。 `startTake` の答えに再生の名前が無い）と、画面を読み込み直す前から
+ * 鳴っているもの（ここの記憶が消える）。
  */
 import type { QueryClient } from "@tanstack/react-query";
 
@@ -78,17 +80,25 @@ type Held = PlaybackId | "unknown";
 
 const held = new WeakMap<QueryClient, Promise<Held>>();
 
-const nameOf = async (play: Promise<{ playback: PlaybackId }>): Promise<Held> => {
+/*
+ * 鳴らせなければ、前の名前のまま。 無いテイクや、回り込みを確かめていない音高は、前の音を
+ * 止める手前で断られるので、前の音がまだ鳴っている。 曲と、出力を開けない失敗は、止めたあとに
+ * 断られる。 そのときは名指しても鳴り終えていると返り、`stopPlayback` が残りを止める。
+ */
+const nameOf = async (
+  play: Promise<{ playback: PlaybackId }>,
+  before: Promise<Held> | undefined,
+): Promise<Held> => {
   try {
     return (await play).playback;
   } catch {
-    return "unknown";
+    return (await before) ?? "unknown";
   }
 };
 
 /** 呼んだ時点で持ち替える。 鳴り出す前に押された「止める」が、鳴り出すのを待てる。 */
 export const hold = <T extends { playback: PlaybackId }>(client: QueryClient, play: Promise<T>) => {
-  held.set(client, nameOf(play));
+  held.set(client, nameOf(play, held.get(client)));
   return play;
 };
 
