@@ -73,12 +73,16 @@ TOOL="$PWD/target/debug/examples/library_backup"
    ```bash
    pgrep -xil 'koeru|koeru-app'      # 何も出ないこと
    mkdir -p "$(dirname "$KOERU_OLD_APP")"
-   [ ! -e "$KOERU_OLD_APP" ] && ditto /Applications/KOERU.app "$KOERU_OLD_APP"
-   open "$KOERU_OLD_APP"
+   if [ -e "$KOERU_OLD_APP" ]; then
+     echo "既にある。 前に残した別の版かもしれない。 KOERU_OLD_APP を別の名前に変える"
+   else
+     ditto /Applications/KOERU.app "$KOERU_OLD_APP" && open "$KOERU_OLD_APP"
+   fi
    ```
 
    残したほうが起動し、音源の一覧が出ることを見る。 リポジトリから組み立てて使っているなら、
    アプリの代わりに、いまの commit の番号を控え、そこから組み立てて起動できることを見る。
+   戻すときは、その commit から組み立てて起動する。
 
 2. **アプリを終了する。** 録音の途中なら、確定するか捨ててから終了する。 動いていないことを見る。
    ここから手順 8 まで、どちらの版も起動しない。
@@ -95,11 +99,14 @@ TOOL="$PWD/target/debug/examples/library_backup"
    df -h "$(dirname "$KOERU_BACKUP")" "$TMPDIR"
    ```
 
-   そのあと、切り替える先の版で道具を組み立てる。
+   そのあと、リポジトリを切り替える先の commit へ移し、そこで道具を組み立てる。
 
    ```bash
    nix develop --command cargo build -p koeru-app --example library_backup
    ```
+
+   **戻さないと決めるまで、この道具を消さず、別の版で組み立て直さない。** 受領証の形が変わった版は、
+   無事な複製も「取り終えた複製ではない」（`backup.not_a_backup`）と断る。
 
 4. **複製を取る。** 「人が見て決めることがある」と出たら、数を見て、切り替えを続けるかを
    音源の持ち主が決める。
@@ -126,7 +133,8 @@ TOOL="$PWD/target/debug/examples/library_backup"
    どちらかが失敗したら、切り替えない。 いまの版をそのまま使い続けられる。
 
    複製のフォルダを Finder で開かない。 開くと `.DS_Store` ができ、次から断られる
-   （[断られたとき](#断られたとき)）。
+   （[断られたとき](#断られたとき)）。 あとから別の形のディスク（exFAT など）へ移すのも、同じ理由で
+   断られる。
 
 7. **もう一度、動いていないことを見る。** 複製を取ったあとに古い版を一度でも開いていたら、複製は
    いまの音源と同じではない。 `KOERU_BACKUP` を別の名前に変え、手順 4 から取り直す。
@@ -162,21 +170,24 @@ TOOL="$PWD/target/debug/examples/library_backup"
 2. **いまの音源を別の名前へ動かし、複製を戻す。** 道具はいまの音源を消さず、ある場所へは戻さない。
 
    ```bash
-   mv "$KOERU_DATA/library" "$KOERU_DATA/library.after-cutover"
-   "$TOOL" restore "$KOERU_BACKUP" "$KOERU_DATA/library"
+   [ ! -e "$KOERU_DATA/library.after-cutover" ] &&
+     mv "$KOERU_DATA/library" "$KOERU_DATA/library.after-cutover" &&
+     "$TOOL" restore "$KOERU_BACKUP" "$KOERU_DATA/library"
    ```
 
 3. **`restore` が失敗したら、動かしたものを元へ返す。** `library` が無いままアプリを起動すると、
    空の音源の置き場所が新しく作られる。
 
+   **`backup.not_durable` と出たときは、失敗ではない。** 戻し終えていて、ディスクに書き切れたかを
+   確かめられなかっただけ。 下は走らせず、`sync` を走らせてから次へ進む。
+
    ```bash
-   ls -d "$KOERU_DATA/library"                   # No such file と出ること
-   mv "$KOERU_DATA/library.after-cutover" "$KOERU_DATA/library"
+   [ ! -e "$KOERU_DATA/library" ] &&
+     mv "$KOERU_DATA/library.after-cutover" "$KOERU_DATA/library"
    ```
 
-   これで戻す前と同じになる。 失敗した理由を直してから、1 からやり直す。 `library` があるのに
-   `backup.not_durable` と出たときは、戻し終えている。 ディスクに書き切れたかを確かめられなかった
-   だけなので、`mv` はせず、`sync` を走らせてから次へ進む。
+   これで戻す前と同じになる。 失敗した理由を直してから、1 からやり直す。 `library` が既にあれば、
+   この行は何もしない。
 
 4. **残しておいた版で開く。** 新しい版で開くと、また台帳が移る。
 
@@ -206,12 +217,13 @@ ls "$KOERU_BACKUP.part/receipt.json"      # No such file と出ること
 戻す途中で落ちたときの `.part` は `$KOERU_DATA/library.part` にできる。 受領証はもともと無い。
 道具が動いていないことと、複製が `check` を通ることを見てから、その `.part` だけを消す。
 
-**複製の中身が違う（`backup.altered`）。** 違うものの名前が、複製の中での場所で画面に出る。
+**複製の中身が違う（`backup.altered`）。** 違うものの名前が、`$KOERU_BACKUP/library/` からの場所で
+画面に出る。 いまの音源の側のファイルではない。
 
 - 増えたものが `.DS_Store` か `._` で始まるものだけなら、Finder か macOS が作ったもの。
-  その名前のファイルだけを消し、もう一度 `check` する
-- それ以外が1つでも出たら、その複製は使わない。 切り替える前なら、別の場所へ取り直す。
-  切り替えたあとなら、何も消さずに止まる
+  複製の側の、その名前のファイルだけを消し、もう一度 `check` する
+- それ以外が1つでも出たか、名前が1つも出ないなら、その複製は使わない。 名前が出ないのは、受領証の
+  件数だけが違うとき。 切り替える前なら、別の場所へ取り直す。 切り替えたあとなら、何も消さずに止まる
 
 名前には、音源の中のフォルダとファイルの名前が入る。 人に見せたり、貼り付けたりする前に読む。
 

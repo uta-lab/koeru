@@ -402,12 +402,21 @@ struct Listing {
     files: BTreeSet<String>,
 }
 
-/// 中にあるものと、その指紋。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// 中にあるものと、その指紋。 [`Differences`] と同じく、`Debug` は数しか出さない。
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Survey {
     /// 空のものも戻せるように持つ。
     directories: BTreeSet<String>,
     files: BTreeMap<String, FileEntry>,
+}
+
+impl std::fmt::Debug for Survey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Survey")
+            .field("directories", &self.directories.len())
+            .field("files", &self.files.len())
+            .finish()
+    }
 }
 
 fn list(root: &Path) -> Result<Listing> {

@@ -325,7 +325,8 @@ fn 入れ子と_音源の無い所は断る() {
 fn 出来かけや_変わった複製を_取れたものとして扱わない() {
     let source = Source::new("altered");
     let dest = source.at("backup");
-    source.take(&dest).expect("取れる");
+    let receipt = source.take(&dest).expect("取れる");
+    assert!(!format!("{receipt:?}").contains("0.wav"));
     let wav = project_in(&dest.join("library"), &source).join("audio/0.wav");
     let refused = |code: &str| {
         let e = backup::check(&dest).expect_err("断る");
