@@ -273,6 +273,19 @@ mod tests {
         assert_eq!(seen(lease.log().events(id)), completed);
     }
 
+    /// 曲を歌わせたとき（[`PlaybackLease::set_song`]）に返すのも、この名前。
+    #[test]
+    fn 鳴らし始めに返した名前が_差し替えるまでいまの再生を指す() {
+        let mut lease = PlaybackLease::new();
+        let sung = lease.sound(600_000.0);
+        assert_eq!(lease.clip().map(|c| c.id), Some(sung));
+        let next = lease.sound(600_000.0);
+        assert_ne!(sung, next);
+        assert_eq!(lease.clip().map(|c| c.id), Some(next));
+        lease.stop();
+        assert!(lease.clip().is_none());
+    }
+
     #[test]
     fn 止めるとすぐに終わりが届き_購読をやめても再生は止まらない() {
         let mut lease = PlaybackLease::new();
