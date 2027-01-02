@@ -12,6 +12,7 @@ import type {
   RenameTakeMutationVariables,
   SetGuideTempoMutationVariables,
   StartTakeMutation,
+  TakeWaveQuery,
   TypedDocumentString,
 } from "~/gql/graphql";
 import { execute, GraphqlFailure, graphqlQuery, newOperationId } from "~/lib/graphql/client";
@@ -347,9 +348,38 @@ const waveVariables = ({ lease, take, durationMs, pixels }: Wave) => ({
   input: { lease, take, fromMs: 0, toMs: durationMs, pixels },
 });
 
+const WAVE_UNREAD = "録音は保存できています。ただ、波形を読み込めませんでした。";
+const WAVE_UNEXPECTED =
+  "録音は保存できています。ただ、波形を読む途中で、想定していない失敗が起きました。画面を開き直しても直らないときは、報告してください。";
+
+/**
+ * 波形を読めなかったときの文。 録音そのものが無事かどうかから言う。
+ *
+ * 分類の文のままだと、録れた直後の「もう一度試してください」や「保存先に読み書きできません」が、
+ * 録り直しの勧めか、保存の失敗に読める。 ここに無い分類（音源が閉じられた、など）は元の文を出す。
+ */
+const WAVE_FAILURES: Partial<Record<GraphqlFailure["class"], string>> = {
+  corrupt:
+    "この録音のファイルが壊れているか、足りないので、波形を出せません。別の回を使うか、録り直してください。",
+  transient_io: `${WAVE_UNREAD}画面を開き直すと、もう一度読み込みます。`,
+  storage: `${WAVE_UNREAD}保存先のフォルダの権限を確かめてください。`,
+  internal: WAVE_UNEXPECTED,
+  unsupported: WAVE_UNEXPECTED,
+};
+
+const waveUnread = (failure: unknown) => {
+  const message = failure instanceof GraphqlFailure ? WAVE_FAILURES[failure.class] : undefined;
+  return message === undefined ? failure : new Error(message, { cause: failure });
+};
+
 /** テイクの全長を `pixels` 本に畳んだ min/max（`REQ-BV92MN`）。 */
 export const readWave = async (wave: Wave) => {
-  const { waveformWindow } = await execute(TakeWaveDocument, waveVariables(wave));
+  let waveformWindow: TakeWaveQuery["waveformWindow"];
+  try {
+    ({ waveformWindow } = await execute(TakeWaveDocument, waveVariables(wave)));
+  } catch (failure) {
+    throw waveUnread(failure);
+  }
   if (waveformWindow.__typename !== "WaveformWindow") throw new Error(waveformWindow.message);
   return waveformWindow.columns.map(({ low, high }): readonly [number, number] => [low, high]);
 };

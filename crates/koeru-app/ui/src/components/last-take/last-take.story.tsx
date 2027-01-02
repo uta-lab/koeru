@@ -3,6 +3,8 @@ import { expect, fn, waitFor } from "storybook/test";
 
 import { LastTake } from ".";
 import { leaseOf } from "~/components/project-gate/open.mock";
+import { TakeWaveDocument } from "~/gql/graphql";
+import { on, type ResponseError } from "~/lib/graphql/bridge.mock";
 import { 波形を答える, 録れたテイク } from "~/lib/recording.mock";
 import { 切り出し, 切り出しを答える } from "~/lib/review.mock";
 
@@ -71,6 +73,69 @@ export const とぎれた: Story = {
       "音が 3 回とぎれました。",
     );
   },
+};
+
+const 波形を読めない =
+  (error: ResponseError, shown: string): NonNullable<Story["play"]> =>
+  async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector("[role='alert']")).toHaveTextContent(shown),
+    );
+    await expect(canvasElement.textContent).not.toContain(error.message);
+  };
+
+const 一時的: ResponseError = {
+  message: "ファイルを読み書きできませんでした。もう一度試してください。",
+  extensions: { code: "wav.io_failed", class: "transient_io" },
+};
+
+/** 録音は保存できている。 録り直しを勧めているように読ませない。 */
+export const 波形だけ読めない: Story = {
+  beforeEach: () => on(TakeWaveDocument).fail(一時的),
+  play: 波形を読めない(
+    一時的,
+    "録音は保存できています。ただ、波形を読み込めませんでした。画面を開き直すと、もう一度読み込みます。",
+  ),
+};
+
+const 権限が無い: ResponseError = {
+  message: "保存先に読み書きできません。空き容量と、フォルダの権限を確かめてください。",
+  extensions: { code: "wav.io_failed", class: "storage" },
+};
+
+export const 波形を読む権限が無い: Story = {
+  beforeEach: () => on(TakeWaveDocument).fail(権限が無い),
+  play: 波形を読めない(
+    権限が無い,
+    "録音は保存できています。ただ、波形を読み込めませんでした。保存先のフォルダの権限を確かめてください。",
+  ),
+};
+
+const 理由が言えない: ResponseError = {
+  message: "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
+  extensions: { code: "runtime.poisoned", class: "internal" },
+};
+
+export const 波形を読めない理由が言えない: Story = {
+  beforeEach: () => on(TakeWaveDocument).fail(理由が言えない),
+  play: 波形を読めない(
+    理由が言えない,
+    "録音は保存できています。ただ、波形を読む途中で、想定していない失敗が起きました。画面を開き直しても直らないときは、報告してください。",
+  ),
+};
+
+const 壊れている: ResponseError = {
+  message: "保存された内容が壊れていて、読めません。",
+  extensions: { code: "wav.io_failed", class: "corrupt" },
+};
+
+/** 開き直しても直らない。 使える音が無いことと、次の手を言う。 */
+export const 録音のファイルが壊れている: Story = {
+  beforeEach: () => on(TakeWaveDocument).fail(壊れている),
+  play: 波形を読めない(
+    壊れている,
+    "この録音のファイルが壊れているか、足りないので、波形を出せません。別の回を使うか、録り直してください。",
+  ),
 };
 
 export const 収録中: Story = { args: { busy: true } };
