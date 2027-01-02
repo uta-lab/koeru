@@ -1161,7 +1161,7 @@ mod tests {
     ///
     /// テイクの先頭の値を見れば、どこから遡ったかが分かる。
     ///
-    /// 始めるまでに流す量は試験が決める。 [`Feeder`] に任せると、試験のスレッドが止まった
+    /// 始めるまでに流す量は試験が決める。 [`Feeder`] に任せると、試験か排出のスレッドが止まった
     /// あいだも音が進み、遡る先が捨てられて落ちる。 **踏んだ。**
     #[test]
     fn 排出スレッドは渡された位置から遡る() {
@@ -1180,7 +1180,7 @@ mod tests {
         let dir = scratch("head");
         let path = dir.join("head_1.wav");
         pump.start_take(path.clone(), from).expect("始められる");
-        // 末尾の延長はフレームで数えるので、止めるあいだは流し続ける。 頭はもう書いてある。
+        // 頭はもう書いてある。 ここから先は、いくら流れても頭は変わらない。
         let feeder = Feeder::start_at(tx, from + late);
         let finished = pump.finish_take().expect("確定できる");
         drop(feeder);
