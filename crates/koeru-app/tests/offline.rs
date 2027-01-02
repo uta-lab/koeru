@@ -5,7 +5,7 @@
 //!
 //! # 何を見ているか
 //!
-//! 1. 依存の木に HTTP クライアントが入っていない
+//! 1. どの crate も HTTP クライアントを直接は引かず、socket も開かない
 //! 2. ソースに外部プロセスの起動が無い（`REQ-Q7K7RG`。外部プロセスの起動もネットワーク通信も禁じている）
 //! 3. 合成コア・phonemizer・録音リストが、同梱物だけで動く
 
@@ -41,7 +41,7 @@ fn どの_crate_もhttpクライアントを直接引かない() {
         let text = std::fs::read_to_string(&manifest).expect("読めること");
         for name in NETWORK_CRATES {
             assert!(
-                !text.contains(name),
+                !has_word(&text, name),
                 "{crate_name} が {name} を引いている。 処理はローカル完結で、声をサーバへ送らない"
             );
         }
@@ -63,12 +63,11 @@ fn 自分のコードが外へ出ない() {
     for crate_name in workspace_crates(&root) {
         let src = root.join("crates").join(&crate_name).join("src");
         walk(&src, &mut |path, text| {
-            if opens_socket(text) {
+            if has_word(text, "net") {
                 found.push(format!("{} が socket を使っている", path.display()));
             }
             for name in NETWORK_CRATES {
-                let ident = name.replace('-', "_");
-                if text.contains(&format!("{ident}::")) {
+                if has_word(text, &name.replace('-', "_")) {
                     found.push(format!("{} が {name} を呼んでいる", path.display()));
                 }
             }
@@ -79,20 +78,31 @@ fn 自分のコードが外へ出ない() {
     for used in [
         "use std::net::TcpStream;",
         "use std::{io::Write, net::TcpStream};",
+        "use std::{io, net as n};",
         "use std::os::unix::net::UnixStream;",
         "use tokio::net::TcpStream;",
     ] {
-        assert!(opens_socket(used), "{used}");
+        assert!(has_word(used, "net"), "{used}");
     }
-    assert!(!opens_socket("    // std::net は使わない\n"));
+    for unused in [
+        "    // std::net は使わない\n",
+        "use crate::network::Plan;",
+        "use crate::planet::Orbit;",
+    ] {
+        assert!(!has_word(unused, "net"), "{unused}");
+    }
     println!("自分のコードに外へ出る経路は無い");
 }
 
-/// 標準と tokio の `net` を、`use` をまとめて書いた形も含めて見つける。 コメントは見ない。
-fn opens_socket(text: &str) -> bool {
+/// 行頭からのコメントを除いた所に、`word` が1つの語として現れるか。
+///
+/// `std::net` のように経路ごと探すと、`use` をまとめて書いた形や別名を見落とす。
+/// 部分一致にすると、`surf` が `surface` に当たる。
+fn has_word(text: &str, word: &str) -> bool {
     text.lines()
-        .filter(|line| !line.trim_start().starts_with("//"))
-        .any(|line| line.contains("::net") || line.contains("net::"))
+        .filter(|line| !line.trim_start().starts_with(['#', '/']))
+        .flat_map(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-'))
+        .any(|w| w == word)
 }
 
 /// 初回起動時のダウンロードを行わない（`REQ-2EM14Y`, `REQ-3WGS3C`）。
@@ -175,7 +185,7 @@ fn 合成の経路に外部プロセスの起動が無い() {
                 .file_name()
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| EXTERNAL_PROCESS_ALLOWED.contains(&n));
-            if !allowed && text.contains("process::Command") {
+            if !allowed && starts_process(text) {
                 found.push(path.display().to_string());
             }
         });
@@ -184,10 +194,22 @@ fn 合成の経路に外部プロセスの起動が無い() {
         found.is_empty(),
         "外部プロセスの起動が見つかった: {found:?}"
     );
+    for used in [
+        "std::process::Command::new(exe)",
+        "use std::process::{Command, Stdio};",
+        "use std::{\n    io,\n    process::{self, Command},\n};",
+    ] {
+        assert!(starts_process(used), "{used}");
+    }
+    assert!(!starts_process("std::process::id()"));
     println!(
         "外部プロセスの起動は {:?} だけに閉じている",
         EXTERNAL_PROCESS_ALLOWED
     );
+}
+
+fn starts_process(text: &str) -> bool {
+    has_word(text, "process") && has_word(text, "Command")
 }
 
 /// 同梱物だけで、録音リストと課題曲と phonemizer が動く（`REQ-2EM14Y`, `REQ-3WGS3C`）。
