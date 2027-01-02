@@ -88,6 +88,25 @@ fn 収録の始めの基準音だけが止まり_録音は続いてテイクが�
     }
 }
 
+#[test]
+fn 鳴り終わったあとは_止めたと言わず_最後に鳴らしたものの名前を返す() {
+    let d = desk("stop-ended");
+    let take = d.take();
+    d.app
+        .state::<AppState>()
+        .test_lock_studio()
+        .test_silence_output(20.0);
+    let played = outcome(&d, "play", json!({ "lease": d.lease, "take": take }));
+    assert_eq!(played["__typename"], "PlaybackStarted", "{played}");
+    std::thread::sleep(std::time::Duration::from_millis(60));
+
+    assert_eq!(
+        outcome(&d, "stop", json!({})),
+        json!({ "__typename": "NothingPlaying", "lastPlayback": played["playback"] })
+    );
+    assert_eq!(outcome(&d, "stop", json!({})), nothing());
+}
+
 /// 画面を読み込み直すと、曲の名前は失われる。 Rust の側では鳴り続けている。
 ///
 /// 出力は本物を開く。 曲は継ぎ足しながら鳴らすので、長さだけを決めて代わりにはできない。

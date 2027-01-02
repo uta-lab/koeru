@@ -328,15 +328,16 @@ impl<R: Runtime> AudioHost for Audio<R> {
 
     fn stop_current_playback(&self) -> Result<CurrentStopped, HostFailure> {
         self.locked(|studio| {
-            let clip = studio.clip();
-            // 鳴っていなくても止める。 出力の遅れのぶんの音と、積んである前処理が残りうる。
-            studio.stop_preview();
-            Ok(match clip {
+            // 止める前に見る。 止めるのにかかる間に長さを過ぎると、止めたのに鳴っていなかったと答える。
+            let answer = match studio.clip() {
                 Some(clip) if clip.is_playing() => CurrentStopped::Stopped(clip.id),
                 ended => CurrentStopped::Nothing {
                     last: ended.map(|clip| clip.id),
                 },
-            })
+            };
+            // 鳴っていなくても止める。 出力の遅れのぶんの音と、積んである前処理が残りうる。
+            studio.stop_preview();
+            Ok(answer)
         })
     }
 

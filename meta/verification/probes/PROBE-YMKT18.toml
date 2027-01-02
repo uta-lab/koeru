@@ -15,4 +15,4 @@ package = 'koeru-app'
 target = 'take_protocol'
 platforms = ['macos']
 backends = ['native']
-min_cases = 37
+min_cases = 38
