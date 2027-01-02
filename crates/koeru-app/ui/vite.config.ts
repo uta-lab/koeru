@@ -38,6 +38,56 @@ const DEV_PORT = 1420;
  */
 const GENERATED = ["src/routeTree.gen.ts", "src/lib/bindings.gen.ts", "src/gql/**"];
 
+/*
+ * 取り込みの境界（`DEC-582HQC`、`DEC-RM0QCP`）。 破ると `no-restricted-imports` で落ちる。
+ *
+ * 名前ではなく正規表現で書く。 `~/lib/ipc` と書いた規則は、`./ipc` や `../lib/ipc` を通す。
+ *
+ * lint の上書きは規則の設定を丸ごと置き換える。 1つだけ緩めたい所でも、残りを渡し直す。
+ */
+const TAURI = {
+  regex: "^@tauri-apps/",
+  message:
+    "Tauri に触るのは運び口（`~/lib/graphql/bridge.ts`）と窓の枠（`~/lib/window-frame.ts`）だけ。 操作は GraphQL の operation で足す。",
+};
+const BINDINGS = {
+  regex: "(^|/)bindings\\.gen$",
+  message: "旧コマンドの生成物。 取り込むのは `~/lib/ipc.ts` だけ。",
+};
+const LEGACY = {
+  regex: "(^|/)ipc$",
+  importNames: ["api", "Channel"],
+  message:
+    "旧コマンドは増やさない（`DEC-NWRM7M`）。 操作は `graphql(…)` で書き、`~/lib/graphql/client` で実行する。",
+};
+const PRIVATE_HOOK = {
+  regex: "^(~/components|\\.\\.)/[^/]+/use-",
+  message:
+    "ほかの部品の中の hook を取り込まない（`DEC-582HQC`）。 2つの部品が使うなら `~/lib` へ移す。",
+};
+const restrictedImports = (
+  ...patterns: { regex: string; importNames?: string[]; message: string }[]
+): ["error", { patterns: typeof patterns }] => ["error", { patterns }];
+
+/*
+ * まだ旧コマンドを呼ぶファイル。 足さない。 GraphQL へ移したら、その行を消す。
+ * `.story.tsx` と `.mock.ts` は、画面が呼ぶものを差し替えるだけなので数えない。
+ */
+const LEGACY_CALLERS = [
+  "src/components/downgrade-notice/index.tsx",
+  "src/components/package-export/index.tsx",
+  "src/components/pending-work/index.tsx",
+  "src/components/release-list/index.tsx",
+  "src/components/review-panel/index.tsx",
+  "src/lib/distribution.ts",
+  "src/lib/playback.ts",
+  "src/lib/queries.ts",
+  "src/lib/use-envelope-stream.ts",
+  "src/lib/use-recorder.ts",
+  "src/screens/take-screen/index.tsx",
+  "src/screens/voicebank-screen/index.tsx",
+];
+
 const config = defineConfig({
   staged: {
     "*.{ts,tsx,css,json}": "vp check --fix",
@@ -59,6 +109,7 @@ const config = defineConfig({
     plugins: ["typescript", "react", "jsx-a11y", "import", "promise"],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
+      "no-restricted-imports": restrictedImports(TAURI, BINDINGS, LEGACY, PRIVATE_HOOK),
       // 落ちるべきものは落とす。警告のままだと CI が素通りする。
       "react/set-state-in-effect": "error",
       "react/exhaustive-deps": "error",
@@ -157,6 +208,26 @@ const config = defineConfig({
         },
       ],
     },
+    overrides: [
+      {
+        files: ["src/lib/graphql/bridge.ts", "src/lib/window-frame.ts"],
+        rules: { "no-restricted-imports": restrictedImports(BINDINGS, LEGACY, PRIVATE_HOOK) },
+      },
+      {
+        // 旧コマンドの層そのもの。 波形の Channel もここを通る。
+        files: ["src/lib/ipc.ts"],
+        rules: { "no-restricted-imports": restrictedImports(PRIVATE_HOOK) },
+      },
+      {
+        files: [...LEGACY_CALLERS, "src/**/*.story.tsx", "src/**/*.mock.ts", "src/**/*.mock.tsx"],
+        rules: { "no-restricted-imports": restrictedImports(TAURI, BINDINGS, PRIVATE_HOOK) },
+      },
+      {
+        // いまある1件。 `record-timeline` の `use-wave` を使う。 足さない。
+        files: ["src/components/record-stage/index.tsx"],
+        rules: { "no-restricted-imports": restrictedImports(TAURI, BINDINGS, LEGACY) },
+      },
+    ],
     options: { typeAware: true, typeCheck: true },
   },
   /*

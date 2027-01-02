@@ -97,6 +97,12 @@ for (const rel of files) {
 
 console.log(`── ipc ── \`api\` か GraphQL を呼ぶファイル ${scanned} 件 / 免除 ${EXEMPT.size} 件`);
 
+// 走査の先や `CLIENT` の綴りが変わると、1つも見ずに通る（`DEC-60V7MK`）。
+if (scanned <= EXEMPT.size) {
+  console.error("\n呼び出すファイルが見つからない。 読み方が壊れていないか。");
+  process.exit(1);
+}
+
 if (found.length > 0) {
   console.error(`\n呼び出しに約束を繋いでいる箇所が ${found.length} 件。`);
   for (const f of found) console.error(`  NG  ${f}`);
