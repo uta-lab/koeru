@@ -73,6 +73,7 @@ const config: StorybookConfig = {
         // `pathname` にしない。空白や非 ASCII、Windows のドライブ文字で外れる。
         // `node:url` を引くのは、設定を読むのが Bun ではないから。
         "~/lib/ipc": fileURLToPath(new URL("../src/lib/ipc.mock.ts", import.meta.url)),
+        "~/lib/host": fileURLToPath(new URL("../src/lib/host.mock.ts", import.meta.url)),
         // GraphQL は運び口だけを差し替える。 `client.ts` は本物を通す。
         "~/lib/graphql/bridge": fileURLToPath(
           new URL("../src/lib/graphql/bridge.mock.ts", import.meta.url),

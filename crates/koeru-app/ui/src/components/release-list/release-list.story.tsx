@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, mocked, waitFor, within } from "storybook/test";
 
 import { ReleaseList } from ".";
-import { api } from "~/lib/ipc";
 import type { ReleaseId } from "~/lib/graphql/scalars";
+import { host } from "~/lib/host";
 import { 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
 
 const meta = {
@@ -39,7 +39,7 @@ export const つくったものがある: Story = {
         },
       ],
     });
-    mocked(api.revealRelease).mockResolvedValue(null);
+    mocked(host.revealRelease).mockResolvedValue(null);
   },
   play: async ({ canvasElement, userEvent }) => {
     const buttons = await within(canvasElement).findAllByRole("button");
@@ -51,7 +51,37 @@ export const つくったものがある: Story = {
     await expect(canvasElement.textContent).toContain("呼び名なし");
     // 渡すのは記録の識別子だけ。
     await userEvent.click(buttons[0] as HTMLElement);
-    await waitFor(() => expect(api.revealRelease).toHaveBeenCalledWith("2"));
+    await waitFor(() => expect(host.revealRelease).toHaveBeenCalledWith("2"));
+  },
+};
+
+/** 断りは `Error` ではなく、Rust の失敗の形のまま投げられる。 */
+export const 置き場所を開けないと理由を言う: Story = {
+  beforeEach: () => {
+    配布の面({
+      releases: [
+        {
+          id: "1" as ReleaseId,
+          version: "v1.0",
+          aliasCount: 96,
+          archiveName: "000001-v1.0.zip",
+          releasedAt: "2026-09-12T18:04:00Z",
+        },
+      ],
+    });
+    mocked(host.revealRelease).mockRejectedValue({
+      code: "package.archive_missing",
+      class: "rejected",
+      outcome: "not_committed",
+      action: "meet_condition",
+      message: "その配り物が見つからない",
+    });
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(await within(canvasElement).findByRole("button"));
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
+      "その配り物が見つからない",
+    );
   },
 };
 

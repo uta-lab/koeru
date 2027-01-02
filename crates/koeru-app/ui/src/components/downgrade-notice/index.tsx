@@ -4,7 +4,8 @@ import { methodName } from "~/components/app-shell/subbank";
 import { Button } from "~/components/button";
 import type { RecordingMethod } from "~/gql/graphql";
 import { useExportRelease } from "~/lib/distribution";
-import { api, errorMessage } from "~/lib/ipc";
+import { host } from "~/lib/host";
+import { errorMessage } from "~/lib/ipc";
 
 type Downgrade = {
   method: RecordingMethod;
@@ -40,7 +41,7 @@ const megabytes = (bytes: number) => `約 ${Math.max(1, Math.round(bytes / 1024 
 export const DowngradeNotice = ({ downgrades }: DowngradeNoticeProps) => {
   const { run, running } = useExportRelease();
   const making = running.some((method) => method !== null);
-  const reveal = useMutation({ mutationFn: (release: string) => api.revealRelease(release) });
+  const reveal = useMutation({ mutationFn: (release: string) => host.revealRelease(release) });
 
   if (downgrades.length === 0) return null;
 

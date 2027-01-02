@@ -8,18 +8,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	/** 鳴らしている音を止める。 */
 	stopPreview: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stop_preview", undefined, options)),
-	/**
-	 * 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
-	 * 
-	 * 受け取るのは `ReleaseId` だけ。 在り処は Rust が台帳から引く。
-	 */
-	revealRelease: (release: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_release", { release }, options)),
-	/**
-	 * 開いている音源のフォルダを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
-	 * 
-	 * 渡すものは無い。 在り処は Rust が開いている音源から引く。
-	 */
-	revealProject: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_project", undefined, options)),
 };
 
 /** Built-in Tauri events */
