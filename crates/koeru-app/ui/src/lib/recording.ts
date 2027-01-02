@@ -7,6 +7,8 @@ import { graphql } from "~/gql";
 import type {
   AdoptTakeMutationVariables,
   ChooseRecordingOrderMutationVariables,
+  CommitState,
+  FinishTakeMutation,
   RenameTakeMutationVariables,
   SetGuideTempoMutationVariables,
   StartTakeMutation,
@@ -408,6 +410,15 @@ const StartTakeDocument = graphql(`
   }
 `);
 
+/** 投げられた失敗のあとで、確定していることがあるか。 運び口の失敗は確定の状態を持たない。 */
+const mayHaveCommitted = (failure: unknown) =>
+  !(failure instanceof GraphqlFailure) ||
+  failure.outcome === "committed" ||
+  failure.outcome === "unknown";
+
+/** 失敗の枝が、確定したと名乗っているか、分からないと言っているか。 */
+const isUnsettled = (commit: CommitState) => commit === "COMMITTED" || commit === "UNKNOWN";
+
 /** 録るもの。 行を指すか、枠の録る順の先頭。 枠が `null` なら全部の枠の録る順の先頭。 */
 export type TakeTarget = { row: RowId } | { subbank: SubbankId | null };
 
@@ -437,9 +448,7 @@ export const startTake = async (
   try {
     outcome = (await execute(StartTakeDocument, { lease, input, ...target })).startTake.outcome;
   } catch (failure) {
-    // 運び口の失敗は確定の状態を持たない。 始まったか分からないほうに入れる。
-    const state = failure instanceof GraphqlFailure ? failure.outcome : "unknown";
-    if (state === "not_started" || state === "not_committed") throw failure;
+    if (!mayHaveCommitted(failure)) throw failure;
     return startedDespite(failure);
   }
 
@@ -447,10 +456,144 @@ export const startTake = async (
   if (outcome.__typename === "InputLeaseEnded") void dropInput(queryClient, lease, input);
   const failure = new Error(outcome.message);
   // 書きかけを開いたあとに台帳を読めなかった失敗は、確定したと名乗って枝で返る。
-  if (outcome.commit === "COMMITTED" || outcome.commit === "UNKNOWN") {
+  if (isUnsettled(outcome.commit)) {
     return startedDespite(failure);
   }
   throw failure;
+};
+
+const FinishTakeDocument = graphql(`
+  mutation FinishTake($lease: ProjectLease!, $operationId: OperationId!, $capture: CaptureId!) {
+    finishTake(input: { lease: $lease, operationId: $operationId, capture: $capture }) {
+      outcome {
+        __typename
+        ... on TakeCommitted {
+          take {
+            id
+            row
+            durationMs
+            validity
+            capture {
+              discontinuities
+              peakDbfs
+              leadingMarginMs
+              trailingMarginMs
+            }
+          }
+        }
+        ... on Problem {
+          commit
+          message
+        }
+      }
+    }
+  }
+`);
+
+const TakeDerivationDocument = graphql(`
+  query TakeDerivation($lease: ProjectLease!, $take: TakeId!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        recording {
+          take(id: $take) {
+            analysis {
+              __typename
+              ... on AnalysisFailed {
+                message
+              }
+            }
+            entries {
+              id
+            }
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
+
+/** 録り終えて確定したテイク。 */
+export type FinishedTake = Extract<
+  FinishTakeMutation["finishTake"]["outcome"],
+  { __typename: "TakeCommitted" }
+>["take"] & {
+  /** 確定のあとで落ちた工程の文。 テイクは保存できている（`DEC-F4THVT`）。 */
+  followup: string | null;
+  /** 声を見つけて切り出せたか。 読めなかったら `null`。 */
+  voiced: boolean | null;
+};
+
+/** 取りこぼしで無効になったか（`REQ-H70YXC`）。 同じ行がもう一度出てくる。 */
+export const isInvalidated = (take: FinishedTake) => take.validity !== "VALID";
+
+/**
+ * 確定したテイクの派生物。 読めなくても投げず、落ちた工程として返す。
+ *
+ * 読めなかった理由の文はそのまま出さない。 「もう一度試してください」が「保存はできて
+ * います」に続き、録り直しを勧めているように読める。
+ *
+ * 確定の答えと一緒に読まない。 読めない欄が1つあると答えが丸ごと失敗になり、保存できた
+ * のに録れなかったと出る。
+ */
+const readDerivation = async (
+  lease: ProjectLease,
+  take: TakeId,
+): Promise<Pick<FinishedTake, "followup" | "voiced">> => {
+  try {
+    const { project } = await execute(TakeDerivationDocument, { lease, take });
+    const read = opened(project).recording.take;
+    if (read == null) return { followup: null, voiced: null };
+    const { analysis, entries } = read;
+    return {
+      followup: analysis.__typename === "AnalysisFailed" ? analysis.message : null,
+      voiced: entries.length > 0,
+    };
+  } catch {
+    return { followup: "ただ、音を整えた結果を読み込めませんでした。", voiced: null };
+  }
+};
+
+/** 保存できたテイクを読み返せない。 起きたことだけを言い、録り直しを勧めない。 */
+const savedButUnread = () =>
+  new Error("録れました。保存はできています。ただ、録れたものを読み込めませんでした。");
+
+/** テイクを確定したあとの失敗か。 結果の中の `take` は、確定した枝だけが持つ。 */
+const isAfterCommit = (failure: unknown) =>
+  failure instanceof GraphqlFailure && failure.path[2] === "take";
+
+/**
+ * 録っている1回を止めて、確定する。 確定できなかった理由は投げる。
+ *
+ * 確定したかが分からない失敗なら、同じ識別子で1回だけ送り直す。 Rust は受領証で答える
+ * ので、テイクは増えない。 それでも読めず、確定したことだけが分かるなら、そう言う。
+ */
+export const finishTake = async (
+  lease: ProjectLease,
+  capture: CaptureId,
+): Promise<FinishedTake> => {
+  const variables = { lease, operationId: newOperationId(), capture };
+  const send = async () => (await execute(FinishTakeDocument, variables)).finishTake.outcome;
+  let saved = false;
+  const first = await send().catch((failure: unknown) => {
+    if (!mayHaveCommitted(failure)) throw failure;
+    saved = isAfterCommit(failure);
+    return null;
+  });
+  const settled =
+    first !== null && (first.__typename === "TakeCommitted" || !isUnsettled(first.commit));
+  const outcome = settled
+    ? first
+    : await send().catch((failure: unknown) => {
+        throw saved || isAfterCommit(failure) ? savedButUnread() : failure;
+      });
+  if (outcome.__typename !== "TakeCommitted") {
+    throw saved || outcome.commit === "COMMITTED" ? savedButUnread() : new Error(outcome.message);
+  }
+  return { ...outcome.take, ...(await readDerivation(lease, outcome.take.id)) };
 };
 
 const AdoptTakeDocument = graphql(`

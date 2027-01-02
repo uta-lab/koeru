@@ -16,6 +16,8 @@ export type ExecuteRequest = {
 /** 想定外の失敗。 予期できる失敗は `data` の中の union で返る（`DEC-F4THVT`）。 */
 export type ResponseError = {
   message: string;
+  /** 失敗した欄の位置。 実行に入る前に断られたら無い。 */
+  path?: readonly (string | number)[];
   extensions?: Record<string, unknown>;
 };
 

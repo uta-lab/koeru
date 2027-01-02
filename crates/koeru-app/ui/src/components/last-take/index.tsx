@@ -3,15 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { TakeWaveform } from "~/components/take-waveform";
-import type { ProjectLease, TakeId } from "~/lib/graphql/scalars";
-import type { TakeView } from "~/lib/ipc";
+import type { ProjectLease } from "~/lib/graphql/scalars";
 import { otosQuery } from "~/lib/queries";
+import { type FinishedTake, isInvalidated } from "~/lib/recording";
 
 type LastTakeProps = {
   lease: ProjectLease;
   /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
   voiceId: string;
-  take: TakeView;
+  take: FinishedTake;
   /** その行の読み上げ文字列。行 ID は出さない（`REQ-VCSD03`）。 */
   rowText: string;
   /** この行から取れた音の数。 */
@@ -55,7 +55,11 @@ export const LastTake = ({
    * `useSuspenseQuery` にしない。 波形に重ねる目盛りで、取れなくても
    * 波形は読める。中断させると、これを待つあいだ波形が消える。
    */
-  const { data: otos = [] } = useQuery(otosQuery(voiceId, take.take_id));
+  const { data: otos = [] } = useQuery(otosQuery(voiceId, Number(take.id)));
+
+  const { peakDbfs, leadingMarginMs, trailingMarginMs, discontinuities } = take.capture;
+  const peak = peakDbfs == null ? 0 : 10 ** (peakDbfs / 20);
+  const invalidated = isInvalidated(take);
 
   return (
     <Card title={busy ? "ひとつ前に録れたもの" : "いま録れたもの"}>
@@ -63,11 +67,11 @@ export const LastTake = ({
 
       <TakeWaveform
         // テイクが変わったら作り直す。描画の途中経過を持ち越さない。
-        key={take.take_id}
+        key={take.id}
         lease={lease}
-        takeId={String(take.take_id) as TakeId}
-        durationMs={take.duration_ms}
-        peak={take.peak}
+        takeId={take.id}
+        durationMs={take.durationMs}
+        peak={peak}
         otos={otos}
         selected={null}
         height="sm"
@@ -75,28 +79,24 @@ export const LastTake = ({
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 font-mono text-xs text-slate-11 tabular-nums">
         <dt>長さ</dt>
-        <dd className="m-0 select-text text-slate-12">{(take.duration_ms / 1000).toFixed(2)} 秒</dd>
+        <dd className="m-0 select-text text-slate-12">{(take.durationMs / 1000).toFixed(2)} 秒</dd>
         <dt>いちばん大きいところ</dt>
-        <dd className="m-0 select-text text-slate-12">{Math.round(take.peak * 100)}%</dd>
+        <dd className="m-0 select-text text-slate-12">{Math.round(peak * 100)}%</dd>
         <dt>この行から取れた音</dt>
         <dd className="m-0 select-text text-slate-12">{units} 音</dd>
         <dt>前の余白</dt>
-        <dd className="m-0 select-text text-slate-12">
-          {(take.leading_margin_ms / 1000).toFixed(2)} 秒
-        </dd>
+        <dd className="m-0 select-text text-slate-12">{(leadingMarginMs / 1000).toFixed(2)} 秒</dd>
         <dt>後の余白</dt>
-        <dd className="m-0 select-text text-slate-12">
-          {(take.trailing_margin_ms / 1000).toFixed(2)} 秒
-        </dd>
+        <dd className="m-0 select-text text-slate-12">{(trailingMarginMs / 1000).toFixed(2)} 秒</dd>
       </dl>
 
-      {take.invalidated && (
+      {invalidated && (
         <p role="alert" className="text-sm text-red-11">
-          音が {take.discontinuities} 回とぎれました。この回は使わず、同じ行がもう一度出てきます。
+          音が {discontinuities} 回とぎれました。この回は使わず、同じ行がもう一度出てきます。
         </p>
       )}
 
-      {!take.has_oto && !take.invalidated && (
+      {take.voiced === false && !invalidated && (
         <p className="text-sm text-slate-11">
           声を見つけられませんでした。もう一度録ると、この行から音が取れます。
         </p>

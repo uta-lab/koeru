@@ -346,7 +346,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     deviceId === undefined ? null : (devices.find((d) => d.id === deviceId)?.name ?? null);
 
   const nextRow = rows.find((r) => r.id === progress.next?.id) ?? null;
-  const takeRow = take === null ? null : (rows.find((r) => r.id === take.row_id) ?? null);
+  const takeRow = take === null ? null : (rows.find((r) => r.id === take.row) ?? null);
   /*
    * 曲の面で見ている曲。
    *
@@ -502,9 +502,9 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                     rowText={takeRow.prompt}
                     units={takeRow.unitCount}
                     busy={recording || continuous}
-                    onListen={() => playRaw.mutate(take.take_id)}
-                    onRetake={() => retake(take.row_id)}
-                    onOpen={() => openTake(take.row_id)}
+                    onListen={() => playRaw.mutate(Number(take.id))}
+                    onRetake={() => retake(take.row)}
+                    onOpen={() => openTake(take.row)}
                   />
                 )}
                 <Card title="歌える曲">

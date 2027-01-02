@@ -62,7 +62,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::otos_of_take,
             commands::stream_envelope,
             commands::stop_envelope_stream,
-            commands::finish_take,
             commands::preroll_ms,
             commands::pending_work,
             commands::stop_preview,
