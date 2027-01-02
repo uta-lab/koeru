@@ -1345,11 +1345,22 @@ measured = false
             .parent()
             .expect("リポジトリの根");
         let view = BudgetView::from_design(&Design::load(&RepoView::working_tree(root)));
+        // 値と、実測かどうか。 合計を保ったまま行のあいだで動かしても、枠を実測と書き換えても、
+        // `check-budgets` は通る。 並びは記録のとおり。
         for (raw, limit, steps, peak, modes, groups, workload) in [
             (
                 "REQ-FE43WT",
                 (30000, "ms"),
-                8,
+                vec![
+                    (None, 300, false),
+                    (None, 200, false),
+                    (None, 300, false),
+                    (None, 1000, false),
+                    (None, 480, false),
+                    (None, 50, false),
+                    (None, 480, false),
+                    (None, 200, false),
+                ],
                 3010,
                 vec![],
                 vec![("録音1件の前処理", 2080), ("押したあと", 730)],
@@ -1358,7 +1369,18 @@ measured = false
             (
                 "REQ-KZEH30",
                 (1500, "MB"),
-                10,
+                vec![
+                    (None, 400, false),
+                    (None, 120, false),
+                    (None, 32, false),
+                    (None, 160, false),
+                    (Some("収録中"), 512, false),
+                    (Some("収録中"), 16, false),
+                    (Some("収録中"), 32, false),
+                    (Some("編集中"), 416, false),
+                    (Some("編集中"), 200, false),
+                    (Some("編集中"), 128, false),
+                ],
                 1456,
                 vec![("収録中", 1272), ("編集中", 1456)],
                 vec![],
@@ -1378,7 +1400,12 @@ measured = false
                 .map(|g| (g.group.as_str(), g.tally.peak.total))
                 .collect();
             assert_eq!((budget.limit, budget.unit.as_str()), limit, "{raw}");
-            assert_eq!(budget.steps.len(), steps, "{raw}");
+            let shares: Vec<(Option<&str>, i64, bool)> = budget
+                .steps
+                .iter()
+                .map(|s| (s.mode.as_deref(), s.contribution(), s.measured))
+                .collect();
+            assert_eq!(shares, steps, "{raw}");
             assert_eq!((budget.peak().total, found), (peak, modes), "{raw}");
             assert_eq!(subtotals, groups, "{raw}");
             assert_eq!(budget.derives_from, vec![id(workload)], "{raw}");

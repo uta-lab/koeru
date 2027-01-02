@@ -34,10 +34,10 @@ CI は `koeru_force_unsupported_backend` を一度も走らせず、clippy は m
 決めない。意図した欠陥を入れたときに、最も安い検出点が赤くなるかで選ぶ。
 実行の頻度は、毎 PR・platform matrix・nightly・release・人の確認に分ける。
 
-**必須の suite を meta に登録する。** `meta/suites/` に `schema = 'test-portfolio'` の
-収集ファイルを置き、`[[suite]]` ごとに `SUITE-*` の ID、支える契約の ID（TR / FSL / DEC）、
-実行する crate と target、対応する platform、前提（モデル・fixture・デバイス・環境変数）、
-最小件数、区分を持たせる。 `cargo xtask check-meta` が契約 ID の実在を検査する。
+**必須の suite を meta に登録する。** `meta/verification/probes/` に `schema = 'probe'` の記録を
+1件1ファイルで置き（`DEC-5S5M91`）、`PROBE-*` の ID、確かめる対象の ID、実行する crate と
+target、対応する platform、最小件数、手動の件数を持たせる。 `cargo xtask check-meta` が対象の
+ID の実在を検査する。
 
 **実行した件数で判定する。** `cargo xtask test-receipt` が各 suite を実行し、発見した件数・
 実行した件数・成功・失敗・無視を数えて登録と突き合わせる。 数えるのは libtest の

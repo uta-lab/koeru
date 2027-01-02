@@ -45,7 +45,6 @@ affects_requirements = [
   'REQ-2B8XSG',
   'REQ-CEAQ6X',
   'REQ-555C6Q',
-  'REQ-KZEH30',
 ]
 affects_questions = [
   'Q-WJT9B0',
