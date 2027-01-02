@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { graphql } from "~/gql";
 import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
 import { useSubscription } from "~/lib/graphql/use-subscription";
+import { readCapture } from "~/lib/input-lease";
 import { api, isAppError, type TakeView } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
 import { type RecordingProgress, readProgress, startTake, type TakeTarget } from "~/lib/recording";
@@ -178,6 +179,8 @@ export const useRecorder = ({
   const countSeq = useRef(0);
   /** 数えている最中か。 二重に数えさせない。 */
   const counting = useRef(false);
+  /** いまの録音を、書けなくなって止めたか。 同じ知らせで止め直さない。 */
+  const interrupted = useRef(false);
 
   /*
    * 画面を離れたら連続収録と数えを止める。
@@ -258,6 +261,7 @@ export const useRecorder = ({
         // 確定したら `settle` が差し替える。
         await startTake(queryClient, { lease, input, ...target });
         takeSeq.current += 1;
+        interrupted.current = false;
         setRecording(true);
         onStatus("収録中。終わったら「止める」");
         return takeSeq.current;
@@ -347,20 +351,42 @@ export const useRecorder = ({
     settle().catch((e: unknown) => onError(explain(e)));
   }, [settle, onError]);
 
+  /**
+   * 書けなくなった録音を止める。 手順は本人が止めたときと同じ。
+   *
+   * 書き込みはもう終わっていて、確定を頼むと書けなかった失敗が返る。 頼まないと、
+   * Rust は録っているつもりのままで、次を断る。
+   */
+  const interrupt = useCallback(async () => {
+    interrupted.current = true;
+    continuing.current = false;
+    takeSeq.current += 1;
+    try {
+      await settle();
+    } catch (cause) {
+      // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
+      onError(new Error(UNWRITABLE, { cause }));
+      try {
+        // 確定を頼む前に落ちると、Rust の側の録音は残る。 「止める」を戻さないと、
+        // 止めることも次を録ることもできない。
+        if ((await readCapture(lease)) !== null) setRecording(true);
+      } catch {
+        // 読めないなら、残っているとも言えない。 理由は上で出してある。
+      }
+    }
+  }, [lease, onError, settle]);
+
   /*
    * 録っている途中で書けなくなったら、本人が止めるのを待たずに止める。
-   *
-   * 止める手順は本人が押したときと同じ。 Rust の録音はもう終わっていて、確定を頼むと
-   * 書けなかった失敗が返る。 頼まないと、次に録りはじめるまで失敗が残る。
    *
    * 購読は録音ごとに付け直す。 付けたままにすると、前の録音の知らせで次を止めうる。
    */
   useSubscription(RecordingInput, recording && input !== null ? { input } : null, {
     onData: ({ inputEnvelope }) => {
-      // 止めるのと行き違いで届いた。 もう確定を頼んである。
-      if (inputEnvelope.__typename !== "StorageProblem" || settlingRef.current) return;
-      continuing.current = false;
-      stop();
+      if (inputEnvelope.__typename !== "StorageProblem") return;
+      // 止めるのと行き違いで届いたか、止めきれずに残った録音の同じ知らせ。
+      if (settlingRef.current || interrupted.current) return;
+      void interrupt();
     },
   });
 

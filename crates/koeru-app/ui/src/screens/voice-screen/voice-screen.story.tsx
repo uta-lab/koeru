@@ -3,8 +3,13 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
-import { ArmInputDocument, ChooseRecordingOrderDocument, StartTakeDocument } from "~/gql/graphql";
-import { on } from "~/lib/graphql/bridge.mock";
+import {
+  ArmInputDocument,
+  ChooseRecordingOrderDocument,
+  InputEnvelopeDocument,
+  StartTakeDocument,
+} from "~/gql/graphql";
+import { on, stream } from "~/lib/graphql/bridge.mock";
 import { 入力 } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
 import type { SongView, VoiceStateView } from "~/lib/ipc";
@@ -237,6 +242,36 @@ export const 設定: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=settings`),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("録るときの音"));
+  },
+};
+
+/** story ごとの、入力を持つ Rust の代わり。 */
+let mic: ReturnType<typeof 入力> | undefined;
+
+/**
+ * 抜けたマイクが戻ると、設定の面のままで「合わせる」が押せるようになり、波形も戻る。
+ *
+ * 閉じているあいだは波形の部品ごと外れる。 戻ったかを見に行くのが波形の側だと、一緒に止まる。
+ */
+export const 設定で抜けたマイクが戻る: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=settings`),
+  beforeEach: () => {
+    台帳();
+    mic = 入力({ chosen: "builtin", open: true });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const envelope = stream(InputEnvelopeDocument);
+    await waitFor(() => expect(envelope.running()).toEqual([{ input: "input-1" }]));
+    mic?.閉じる();
+    envelope.push({ inputEnvelope: { __typename: "InputLeaseEnded" } });
+    await waitFor(() => expect(canvas.getByRole("button", { name: "合わせる" })).toBeDisabled());
+
+    mic?.開き直す("builtin");
+    await waitFor(() => expect(envelope.running()).toEqual([{ input: "input-2" }]), {
+      timeout: 3000,
+    });
+    await expect(canvas.getByRole("button", { name: "合わせる" })).toBeEnabled();
   },
 };
 

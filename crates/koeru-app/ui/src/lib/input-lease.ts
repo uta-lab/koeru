@@ -11,7 +11,8 @@
  * - `InputLeaseEnded` が返ったら `dropInput(queryClient, project, 切れた貸与)`。
  *   古い貸与を消して読み直す。 開き直されていれば、新しいものが入る。
  *
- * 抜き差しの知らせは来ない。 貸与が切れたあとに Rust が開き直したものは、次に読むまで分からない。
+ * 抜き差しの知らせは来ない。 貸与が切れたあとに Rust が開き直したものは、次に読むまで分からない
+ * ので、選んだマイクが閉じているあいだは `inputQuery` が見に行く。
  */
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
@@ -146,6 +147,9 @@ const readInput = async (lease: ProjectLease) => {
   };
 };
 
+/** 選んだマイクが閉じているあいだ、開き直されたかを見に行く間隔。 */
+const REOPENED_MS = 1000;
+
 /**
  * いまの入力。 `ProjectGate` の中で読む。
  *
@@ -163,6 +167,14 @@ export const inputQuery = (project: ProjectLease) =>
      */
     staleTime: 0,
     gcTime: 0,
+    /*
+     * 抜けたマイクが戻ると Rust が自分で開き直す（`REQ-6N8YEM`）。
+     *
+     * 波形の部品には持たせない。 設定の面は閉じているあいだ波形を外すので、一緒に止まって、
+     * 戻っても「合わせる」が押せないままになる。 一度も選んでいなければ、ひとりでには開かない。
+     */
+    refetchInterval: ({ state: { data } }) =>
+      data !== undefined && data.input === null && data.chosenDevice !== null ? REOPENED_MS : false,
   });
 
 /**

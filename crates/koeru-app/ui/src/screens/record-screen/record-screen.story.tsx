@@ -12,6 +12,7 @@ import {
   ChooseRecordingOrderDocument,
   CurrentCaptureDocument,
   CurrentInputDocument,
+  InputEnvelopeDocument,
   RecordingInputDocument,
   RecordingProgressDocument,
   RecordingRowsDocument,
@@ -268,7 +269,10 @@ const 書けない = {
 export const 録音中に書けなくなる: Story = {
   beforeEach: () => {
     すぐ録り始める();
-    mocked(api.finishTake).mockRejectedValue(書けない);
+    mocked(api.finishTake).mockImplementation(() => {
+      rust?.録り終える();
+      return Promise.reject(書けない);
+    });
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
@@ -283,28 +287,47 @@ export const 録音中に書けなくなる: Story = {
     const alert = await c.findByRole("alert");
     await expect(alert).toHaveTextContent("保存先に書き込めなくなったので、録音を止めました");
     await expect(api.finishTake).toHaveBeenCalledOnce();
-    await expect(input.running()).toEqual([]);
+    await waitFor(() => expect(input.running()).toEqual([]));
 
-    rust?.録り終える();
     await userEvent.click(await c.findByRole("button", { name: "録る" }));
     await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
     await expect(c.queryByRole("alert")).toBeNull();
   },
 };
 
-/** 止めるのと失敗が前後しても、同じ文が出る。 確定を頼むのは1回。 */
-export const 止めたあとに書けなかったと分かる: Story = {
-  beforeEach: () => すぐ録り始める(),
+/**
+ * 確定を頼む前に落ちて、Rust の側に録音が残った。 「止める」を戻し、同じ知らせでは止め直さない。
+ */
+export const 書けなくなった録音が残る: Story = {
+  beforeEach: () => {
+    すぐ録り始める();
+    mocked(api.finishTake).mockRejectedValue({ ...書けない, code: "sqlite.io_failed" });
+  },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    const finishing = Promise.withResolvers<TakeView>();
-    mocked(api.finishTake).mockReturnValue(finishing.promise);
+    const input = stream(RecordingInputDocument);
     await userEvent.click(await c.findByRole("button", { name: "録る" }));
-    const stop = await c.findByRole("button", { name: "止める" });
-    await waitFor(() => expect(stream(RecordingInputDocument).running()).toHaveLength(1));
-    await userEvent.click(stop);
-    stream(RecordingInputDocument).push({ inputEnvelope: { __typename: "StorageProblem" } });
-    finishing.reject(書けない);
+    await waitFor(() => expect(input.running()).toHaveLength(1));
+    input.push({ inputEnvelope: { __typename: "StorageProblem" } });
+    await expect(await c.findByRole("alert")).toHaveTextContent("保存先に書き込めなくなった");
+
+    await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
+    await waitFor(() => expect(input.running()).toHaveLength(1));
+    input.push({ inputEnvelope: { __typename: "StorageProblem" } });
+    await expect(api.finishTake).toHaveBeenCalledOnce();
+  },
+};
+
+/** 本人が止めたあとに失敗が返っても、同じ文が出る。 */
+export const 止めたら書けなかったと分かる: Story = {
+  beforeEach: () => {
+    すぐ録り始める();
+    mocked(api.finishTake).mockRejectedValue(書けない);
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("button", { name: "録る" }));
+    await userEvent.click(await c.findByRole("button", { name: "止める" }));
     await expect(await c.findByRole("alert")).toHaveTextContent("保存先に書き込めなくなった");
     await expect(api.finishTake).toHaveBeenCalledOnce();
   },
@@ -323,6 +346,10 @@ export const カウント: Story = {
     await expect(on(StartTakeDocument).sent()).toHaveLength(0);
   },
 };
+
+/** 波形の部品は、付いた直後に入力を1回読み直す。 読んだ回数を数える前に、済むのを待つ。 */
+const 波形が付く = () =>
+  waitFor(() => expect(stream(InputEnvelopeDocument).running()).toHaveLength(1));
 
 /** 助走を数えない。 押すとすぐ録り始める。 */
 const すぐ録り始める = () => ガイドを答える({ ...テンポ, leadInMs: 0 });
@@ -379,6 +406,7 @@ export const 録る直前に入力が開き直された: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await c.findByRole("button", { name: "録る" });
+    await 波形が付く();
     const read = on(CurrentInputDocument).sent().length;
     await 録るを押す(canvasElement);
     await expect(await c.findByRole("alert")).toHaveTextContent("入力への貸与がもう生きていない");
@@ -469,6 +497,7 @@ export const 録り始めを断られる: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await c.findByRole("button", { name: "録る" });
+    await 波形が付く();
     const read = on(CurrentCaptureDocument).sent().length;
     await 録るを押す(canvasElement);
     await expect(await c.findByRole("alert")).toHaveTextContent("録るべき行がもう無い");

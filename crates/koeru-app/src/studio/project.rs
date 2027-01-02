@@ -377,17 +377,6 @@ impl Studio {
         Arc::clone(&self.jobs)
     }
 
-    /// 背後で待っている仕事の数（`REQ-JB00FB`）。
-    ///
-    /// 「録音終了 → 試唱ボタン活性化」の間に、無言の待ち時間を作らない（`REQ-JB00FB`）。
-    /// 画面はこれを見て、進んでいることを出す。
-    ///
-    /// 状態ロックの外から読むときは [`Self::jobs`] の写しから [`JobRuntime::counts`] を引く。
-    #[must_use]
-    pub fn pending_work(&self) -> usize {
-        self.jobs.counts().pending
-    }
-
     /// 開いているプロジェクトの実行時。
     ///
     /// **`Studio` の状態ロックの外から使うための持ち手。** `AppState` が
