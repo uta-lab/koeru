@@ -52,8 +52,7 @@ unsubscribe は「もう観測しない」で、ジョブも収録も止めな�
 callback は GraphQL も直列化も IPC もしない（`REQ-9PAPR3`）。 callback →
 事前確保のリング → pump → 有界の観測 → Subscription の順に渡す。
 
-待ち数（`REQ-JB00FB`）は今、返ってから次を予約する問い合わせで回している。
-これも jobEvents の Subscription へ移す。
+待ち数（`REQ-JB00FB`）は jobQueue の Subscription で届く。 変わったときだけ流す。
 '''
 review_triggers = [
   '新しく流し続けるものを足すとき。用途ごとの Channel にしない',

@@ -22,14 +22,6 @@ const EXEMPT = new Map([
     "src/components/take-waveform/index.tsx",
     "波形の窓。幅を canvas の実測から決めるので、問い合わせの鍵を描画前に作れない",
   ],
-  [
-    "src/lib/use-envelope-stream.ts",
-    "Channel の開閉（`DEC-3A2BDH`）。問い合わせではないので、取り直しも重複排除も意味を持たない",
-  ],
-  [
-    "src/components/pending-work/index.tsx",
-    "待ち数の予約（`DEC-3A2BDH`）。返ってきてから次を予約する形を、間隔ではなく完了で回す",
-  ],
 ]);
 
 /** GraphQL を実行する口。 ここから取り込んだ関数の結果も、`api` と同じに扱う。 */

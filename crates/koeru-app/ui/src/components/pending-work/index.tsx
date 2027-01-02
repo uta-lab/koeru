@@ -1,6 +1,24 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { api } from "~/lib/ipc";
+import { graphql } from "~/gql";
+import type { ProjectLease } from "~/lib/graphql/scalars";
+import { useSubscription } from "~/lib/graphql/use-subscription";
+
+const JobQueue = graphql(`
+  subscription JobQueue($lease: ProjectLease!) {
+    jobQueue(lease: $lease) {
+      __typename
+      ... on JobQueueCounts {
+        pending
+      }
+    }
+  }
+`);
+
+type PendingWorkProps = {
+  /** 開いている音源の貸与。 */
+  project: ProjectLease;
+};
 
 /**
  * 背後で待っている仕事（`REQ-JB00FB`、`REQ-2BNB31`）。
@@ -8,38 +26,21 @@ import { api } from "~/lib/ipc";
  * 「録音終了 → 歌わせられる」の間に、無言の待ち時間を作らない。
  * 初回は前処理を含むので、中央値の目標が6秒ある——何も出ないまま
  * 6秒待たされると、壊れたと思われる。
- *
- * 問い合わせに載せない。 返ってきてから次を予約する形を自分で書く
- * ——`refetchInterval` も `setInterval` も、1回が間隔より長くかかったときの
- * 振る舞いを自分で決められない。待ち数がいちばん動くのはテイクの確定中で、
- * そこがいちばん詰まる時間でもある。
  */
-export const PendingWork = () => {
+export const PendingWork = ({ project }: PendingWorkProps) => {
   const [pending, setPending] = useState(0);
 
-  useEffect(() => {
-    let alive = true;
-    let timer = 0;
-    const tick = () => {
-      api
-        .pendingWork()
-        .then((n) => {
-          if (alive) setPending(n);
-        })
-        // 読めなくても画面は成り立つ。0 として黙る。
-        .catch(() => {
-          if (alive) setPending(0);
-        })
-        .finally(() => {
-          if (alive) timer = window.setTimeout(tick, 400);
-        });
-    };
-    tick();
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, []);
+  useSubscription(
+    JobQueue,
+    { lease: project },
+    {
+      // 貸与が切れたら、待っている仕事ももう無い。
+      onData: ({ jobQueue }) =>
+        setPending(jobQueue.__typename === "JobQueueCounts" ? jobQueue.pending : 0),
+      // 読めなくても画面は成り立つ。0 として黙る。
+      onError: () => setPending(0),
+    },
+  );
 
   /*
    * 領域は常に置き、中身だけを差し替える。 文言と一緒に挿し込むと、

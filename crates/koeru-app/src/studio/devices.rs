@@ -1,7 +1,5 @@
 //! 音声デバイス。選ぶ、ストリームを開く・落とす、入力の確認と校正、回り込み、デバイスの消失。
 
-use std::sync::{Arc, Mutex};
-
 use koeru_audio::backend::current as mac;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_audio::{Device, DeviceId, Effects, Gain, Session, wav};
@@ -525,14 +523,6 @@ impl Studio {
         let _ = pump.take_peak();
         std::thread::sleep(std::time::Duration::from_millis(ms));
         Ok(self.pump().ok_or_else(no_stream_err)?.take_peak())
-    }
-
-    /// 包絡の持ち手（`REQ-H6C037`）。状態ロックの外から読むために出す。
-    ///
-    /// マイクを選ぶ前は無い。
-    #[must_use]
-    pub fn envelope_handle(&self) -> Option<Arc<Mutex<crate::pump::Envelope>>> {
-        self.pump().map(Pump::envelope_handle)
     }
 
     // ## デバイスの消失（`REQ-6N8YEM`, `OBL-EJS1H4`, `DEC-7E2BE7`）

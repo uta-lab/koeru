@@ -192,6 +192,7 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
     onError: fail,
     onRetry: () => setError(null),
     ensureInput: borrowInput,
+    input: chosen.input?.id ?? null,
     initiallyRecording: chosen.recording,
     subbank,
     leadInMs: tempo.leadInMs,

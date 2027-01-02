@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
@@ -8,6 +8,7 @@ import {
   ArmInputDocument,
   BundledModelNoticeDocument,
   ChooseRecordingOrderDocument,
+  InputEnvelopeDocument,
   ReviewQueueDocument,
   SongBankSongsDocument,
   SongNotesDocument,
@@ -19,10 +20,9 @@ import {
   type VoiceScreenQuery,
 } from "~/gql/graphql";
 import { 配布の面 } from "~/lib/distribution.mock";
-import { on } from "~/lib/graphql/bridge.mock";
+import { on, stream } from "~/lib/graphql/bridge.mock";
 import type { NoteId, RowId, SongId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
-import { api } from "~/lib/ipc";
 import {
   ガイドを答える,
   テイク,
@@ -182,9 +182,6 @@ const 台帳 = () => {
 
   // まだ一度も選んでいない音源（`REQ-4GQKKD`）。「録る」は押せない姿で出る。
   入力();
-  mocked(api.pendingWork).mockResolvedValue(0);
-  mocked(api.streamEnvelope).mockResolvedValue(1);
-  mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
 };
 
 const meta = {
@@ -285,6 +282,36 @@ export const 設定: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=settings`),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("録るときの音"));
+  },
+};
+
+/** story ごとの、入力を持つ Rust の代わり。 */
+let mic: ReturnType<typeof 入力> | undefined;
+
+/**
+ * 抜けたマイクが戻ると、設定の面のままで「合わせる」が押せるようになり、波形も戻る。
+ *
+ * 閉じているあいだは波形の部品ごと外れる。 戻ったかを見に行くのが波形の側だと、一緒に止まる。
+ */
+export const 設定で抜けたマイクが戻る: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=settings`),
+  beforeEach: () => {
+    台帳();
+    mic = 入力({ chosen: "builtin", open: true });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const envelope = stream(InputEnvelopeDocument);
+    await waitFor(() => expect(envelope.running()).toEqual([{ input: "input-1" }]));
+    mic?.閉じる();
+    envelope.push({ inputEnvelope: { __typename: "InputLeaseEnded" } });
+    await waitFor(() => expect(canvas.getByRole("button", { name: "合わせる" })).toBeDisabled());
+
+    mic?.開き直す("builtin");
+    await waitFor(() => expect(envelope.running()).toEqual([{ input: "input-2" }]), {
+      timeout: 3000,
+    });
+    await expect(canvas.getByRole("button", { name: "合わせる" })).toBeEnabled();
   },
 };
 
