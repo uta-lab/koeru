@@ -1,5 +1,5 @@
 /* eslint-disable */
-import type { Base64Bytes, ByteCount, CaptureId, DateTime, DeviceId, EditingSessionId, EntryId, ExportPlanId, InputLeaseId, MethodPresetId, NoteId, OperationId, PlaybackId, ProjectId, ProjectLease, ReleaseId, Revision, RowId, SampleCount, SamplePosition, SongId, SubbankId, TakeId, TargetId } from '../lib/graphql/scalars';
+import type { Base64Bytes, ByteCount, CaptureId, DateTime, DeviceId, DiagnosticsId, EditingSessionId, EntryId, ExportPlanId, InputLeaseId, MethodPresetId, NoteId, OperationId, PlaybackId, ProjectId, ProjectLease, ReleaseId, Revision, RowId, SampleCount, SamplePosition, SongId, SubbankId, TakeId, TargetId } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -242,6 +242,24 @@ export type RestoreSavedGainMutation = { restoreSavedGain: { outcome:
       | { __typename: 'DeviceUnavailable', message: string }
       | { __typename: 'InputLeaseEnded', message: string }
       | { __typename: 'SavedGainRestored' }
+     } };
+
+export type ReadDiagnosticsDraftQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ReadDiagnosticsDraftQuery = { diagnosticsDraft: { id: DiagnosticsId, text: string } };
+
+export type SaveDiagnosticsMutationVariables = Exact<{
+  operationId: OperationId;
+  draft: DiagnosticsId;
+}>;
+
+
+export type SaveDiagnosticsMutation = { saveDiagnostics: { outcome:
+      | { __typename: 'DiagnosticsSaved', fileName: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'StorageProblem', message: string }
      } };
 
 export type ItemList_RecordingRowFragment = { id: RowId, prompt: string, unitCount: number, taken: { total: number } } & { ' $fragmentName'?: 'ItemList_RecordingRowFragment' };
@@ -1538,6 +1556,29 @@ export const RestoreSavedGainDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:0b977853b888384fdb7b951053eff2b12d9f349decd4bd014a14e8e6e4e62a78"}) as unknown as TypedDocumentString<RestoreSavedGainMutation, RestoreSavedGainMutationVariables>;
+export const ReadDiagnosticsDraftDocument = new TypedDocumentString(`
+    query ReadDiagnosticsDraft {
+  diagnosticsDraft {
+    id
+    text
+  }
+}
+    `, {"hash":"sha256:a535cc3f14cadc010e425dfde9f79833a3240afcb2653d43c2a0b98437a89612"}) as unknown as TypedDocumentString<ReadDiagnosticsDraftQuery, ReadDiagnosticsDraftQueryVariables>;
+export const SaveDiagnosticsDocument = new TypedDocumentString(`
+    mutation SaveDiagnostics($operationId: OperationId!, $draft: DiagnosticsId!) {
+  saveDiagnostics(input: {operationId: $operationId, draft: $draft}) {
+    outcome {
+      __typename
+      ... on DiagnosticsSaved {
+        fileName
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:4d2523a7ea157e3edee177fba341a8915b28513c6eca359bb63578e08c0fda22"}) as unknown as TypedDocumentString<SaveDiagnosticsMutation, SaveDiagnosticsMutationVariables>;
 export const CheckGuideLeakDocument = new TypedDocumentString(`
     mutation CheckGuideLeak($input: InputLeaseId!, $tone: Int!) {
   checkGuideLeak(input: {input: $input, tone: $tone}) {

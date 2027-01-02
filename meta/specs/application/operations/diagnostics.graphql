@@ -1,0 +1,25 @@
+# 診断の控え。 中身を本人に見せてから、見せたものを保存する。
+
+query DiagnosticsDraft {
+  diagnosticsDraft {
+    id
+    text
+  }
+}
+
+mutation SaveDiagnostics($operationId: OperationId!, $draft: DiagnosticsId!) {
+  saveDiagnostics(input: { operationId: $operationId, draft: $draft }) {
+    receipt {
+      ...Receipt_MutationReceipt
+    }
+    outcome {
+      __typename
+      ... on DiagnosticsSaved {
+        fileName
+      }
+      ... on Problem {
+        ...ProblemNotice_Problem
+      }
+    }
+  }
+}

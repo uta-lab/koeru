@@ -24,6 +24,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 use uuid::Uuid;
 
 use crate::commands::AppState;
+use crate::diagnostics::Bundles;
 use crate::error::{AppError, Result};
 use crate::graphql_audio::Audio;
 use crate::graphql_export::Exports;
@@ -88,8 +89,12 @@ pub fn manage<R: Runtime>(
     app: &AppHandle<R>,
     privacy: Arc<PrivacyStore>,
     library: Arc<LibraryStore>,
+    diagnostics: Bundles,
     operations: Operations,
 ) {
+    let diagnostics = Arc::new(diagnostics);
+    // 保存した控えを見せる口（`host_shell`）も、同じものを引く。
+    app.manage(Arc::clone(&diagnostics));
     app.manage(Arc::new(Executor::new(
         Services {
             privacy,
@@ -102,7 +107,7 @@ pub fn manage<R: Runtime>(
             exports: Arc::new(Exports::new(app.clone())),
             reviews: Arc::new(Reviews(app.clone())),
             songs: Arc::new(Songs(app.clone())),
-            application: Arc::new(Application),
+            application: Arc::new(Application(diagnostics)),
             receipts: Receipts::default(),
         },
         operations,

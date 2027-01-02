@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Suspense } from "react";
 
 import { CardSkeleton } from "~/components/card-skeleton";
+import { DiagnosticsDraft } from "~/components/diagnostics-draft";
 import { PrivacyPanel } from "~/components/privacy-panel";
 import { SettingsTabs } from "~/components/settings-tabs";
 import { graphql } from "~/gql";
@@ -141,16 +142,19 @@ const PrivacyTab = () => {
         : outcome.message;
 
   return (
-    <PrivacyPanel
-      settings={data.privacy}
-      choosing={choose.isPending ? choose.variables : null}
-      problem={problem}
-      onChoose={(subject, granted) => {
-        // 返事を待っているあいだの押し直しは受けない。 2つ同時に走ると、
-        // どちらの返事が最後に着くかで、見える状態が保存された状態と食い違う。
-        if (choose.isPending) return;
-        choose.mutate({ operationId: newOperationId(), subject, granted });
-      }}
-    />
+    <div className="flex flex-col gap-6">
+      <PrivacyPanel
+        settings={data.privacy}
+        choosing={choose.isPending ? choose.variables : null}
+        problem={problem}
+        onChoose={(subject, granted) => {
+          // 返事を待っているあいだの押し直しは受けない。 2つ同時に走ると、
+          // どちらの返事が最後に着くかで、見える状態が保存された状態と食い違う。
+          if (choose.isPending) return;
+          choose.mutate({ operationId: newOperationId(), subject, granted });
+        }}
+      />
+      <DiagnosticsDraft />
+    </div>
   );
 };

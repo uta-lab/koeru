@@ -5,10 +5,13 @@
 //! 手で持つ（名前と引数のずれは `tests/offline.rs` が見る）。 増やすのは、OS の画面を出すだけで
 //! project を読み書きしない操作に限る。
 
+use std::sync::Arc;
+
 use tauri::ipc::Invoke;
 use tauri::{Runtime, State};
 
 use crate::commands::{AppState, lock};
+use crate::diagnostics::Bundles;
 use crate::error::Result;
 
 /// 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
@@ -29,17 +32,28 @@ fn reveal_project(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.reveal_project()
 }
 
+/// 保存した診断の控えを、OS のファイルマネージャで見せる（`REQ-KW0AR4`、`DEC-BNKG6C`）。
+///
+/// 渡すものは無い。 控えは1つしか無く、在り処は Rust が知っている。
+#[tauri::command(async)]
+fn reveal_diagnostics(diagnostics: State<'_, Arc<Bundles>>) -> Result<()> {
+    diagnostics.reveal()
+}
+
 /// host の口を先に見て、残りを `next` へ渡す。
 pub(crate) fn invoke_handler<R: Runtime>(
     next: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     // マクロの閉包は、受け取る型を書かないと推論できない。
-    let host: Box<dyn Fn(Invoke<R>) -> bool + Send + Sync> =
-        Box::new(tauri::generate_handler![reveal_release, reveal_project]);
+    let host: Box<dyn Fn(Invoke<R>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
+        reveal_release,
+        reveal_project,
+        reveal_diagnostics
+    ]);
     move |invoke| {
         if matches!(
             invoke.message.command(),
-            "reveal_release" | "reveal_project"
+            "reveal_release" | "reveal_project" | "reveal_diagnostics"
         ) {
             host(invoke)
         } else {

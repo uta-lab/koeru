@@ -3132,7 +3132,7 @@ impl Ledger {
     }
 
     /// そのデバイスの校正結果を引く。まだ校正していなければ `None`。
-    #[tracing::instrument(skip(self))]
+    #[tracing::instrument(skip_all, fields(device_id = %shortened(device_id)))]
     pub fn calibration_of(&mut self, device_id: &str) -> Result<Option<Calibration>> {
         let row = calibrations::table
             .filter(calibrations::device_id.eq(device_id))
@@ -4621,6 +4621,13 @@ fn parse_method_or_single(s: &str) -> Method {
         "multi_pitch_sequential" => Method::MultiPitchSequential,
         _ => Method::Single,
     }
+}
+
+/// 入力デバイスの識別子の、記録に載せる形。 先頭の4字と長さだけで、`koeru_audio::DeviceId` の
+/// `Debug` と同じ。
+fn shortened(device_id: &str) -> String {
+    let head: String = device_id.chars().take(4).collect();
+    format!("DeviceId({head}… len={})", device_id.len())
 }
 
 /// 収録単位を行へ紐づけるための補助。

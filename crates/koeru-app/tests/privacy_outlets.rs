@@ -24,8 +24,10 @@ use std::time::Duration;
 
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
-use koeru_app_lib::diagnostics::LocalLog;
+use koeru_app_lib::diagnostics::{Bundles, LocalLog};
 use koeru_app_lib::error::{AppError, Result};
+use koeru_core::calibration::Calibration;
+use koeru_core::db::Ledger;
 use koeru_formats::text::{TextEncoding, encode};
 use koeru_runtime::OperationId;
 use serde_json::{Value, json};
@@ -52,8 +54,9 @@ const AUTHOR: &str = "仕込みの作者";
 const TERMS: &str = "仕込みの規約";
 // 配布名は ASCII しか受けない（`DEC-S4WCKF`）。
 const PACKAGE: &str = "PlantedVoicebank";
+const DEVICE: &str = "仕込みの入力デバイス";
 
-const PLANTED: [&str; 13] = [
+const PLANTED: [&str; 14] = [
     PROJECT,
     BROKEN,
     PLACE,
@@ -67,6 +70,7 @@ const PLANTED: [&str; 13] = [
     AUTHOR,
     TERMS,
     PACKAGE,
+    DEVICE,
 ];
 
 /// `planted` が記録に出うる姿。 分解形は画面では同じ字に見えるが、文字列としては一致しない。
@@ -411,6 +415,23 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         }}),
     );
 
+    // 校正を引くときの、入力デバイスの識別子。
+    let mut ledger = Ledger::open(dir.join("project.db")).expect("台帳を開ける");
+    let calibration = Calibration {
+        gain: None,
+        control: "unavailable".to_owned(),
+        peak_dbfs: -9.0,
+        settled: true,
+        device_id: DEVICE.to_owned(),
+        source_channel: 0,
+    };
+    ledger
+        .put_calibration(&calibration, "2027-01-01T00:00:00Z")
+        .expect("保存できる");
+    s.seen
+        .push_str(&format!("{:?}", ledger.calibration_of(DEVICE)));
+    drop(ledger);
+
     // 契約の形に合わない要求。 変数と、一覧に無い文書の側に値がある。
     let mut codes = vec![
         s.refuse("create", json!({ "input": { PROJECT: { LYRIC: TITLE } } })),
@@ -508,6 +529,8 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
     );
     local.flush();
     let text = log.text();
+    let bundle = Bundles::new(local, Some(logs.clone()));
+    let bundle = bundle.draft().expect("控えを作れる").text;
     let local = local_lines(&logs);
     // 購読が返す貸与切れは記録しない。 無い貸与で始めたときも同じ口で返る。
     let recorded = codes.iter().map(String::as_str);
@@ -519,6 +542,7 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         "operation=\"Create\"",
         "operation=\"Changes\"",
         "job_id=",
+        "device_id=DeviceId(",
     ]) {
         assert!(
             text.contains(want),
@@ -533,16 +557,22 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         }),
         "失敗の記録から、どの操作で起きたかが分からない"
     );
-    // 端末内のログにも、同じ失敗が操作の名前と一緒に届いていること。
-    assert!(
-        local.lines().any(|line| {
-            let line: Value = serde_json::from_str(line).expect("1行が1件の JSON であること");
-            line["fields"]["code"] == "project.manifest_syntax"
-                && line["spans"][0]["fields"]["operation"] == "Open"
-        }),
-        "端末内のログに、どの操作で何が失敗したかが無い"
-    );
-    for (outlet, text) in [("記録", &text), ("端末内のログ", &local)] {
+    // 端末内のログと控えにも、同じ失敗が操作の名前と一緒に届いていること。
+    for (outlet, text) in [("端末内のログ", &local), ("診断の控え", &bundle)] {
+        assert!(
+            text.lines().any(|line| {
+                let line: Value = serde_json::from_str(line).expect("1行が1件の JSON であること");
+                line["fields"]["code"] == "project.manifest_syntax"
+                    && line["spans"][0]["fields"]["operation"] == "Open"
+            }),
+            "{outlet}に、どの操作で何が失敗したかが無い"
+        );
+    }
+    for (outlet, text) in [
+        ("記録", &text),
+        ("端末内のログ", &local),
+        ("診断の控え", &bundle),
+    ] {
         let found: Vec<_> = text
             .lines()
             .filter(|line| !leaks(line).is_empty())

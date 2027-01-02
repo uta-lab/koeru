@@ -1,0 +1,19 @@
+schema = 'probe'
+id = 'PROBE-SDY79F'
+title = '診断の控えは、画面に見せたものが同じバイトのまま1つだけ残り、外へ出してよい欄以外を含まない'
+targets = ['REQ-VJPVP3', 'REQ-J62SV0']
+limitations = '''
+`REQ-VJPVP3` のうち、本人がログをファイルとして書き出す導線だけ。 保存期間と上限は `PROBE-8XZ4ZX` が見る。
+`REQ-J62SV0` のうち、許可していない欄が控えに載らないことだけ。 仕込んだ値は `PROBE-JPM9MB` が通す。
+画面の操作は story が見る。 保存した控えを OS のファイルマネージャで見せる操作は、保存する前の
+断りだけを見る。 開けた場合は本物の窓が出るので走らせない。
+空きが無いことは作らない。 書けない理由は、フォルダの権限で作る。
+アプリを起動して、OS のログの置き場所の隣に残ることは見ない。 Windows では走らない。
+'''
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'diagnostics'
+platforms = ['macos', 'linux']
+min_cases = 5

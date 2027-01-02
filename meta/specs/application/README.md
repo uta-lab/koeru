@@ -69,7 +69,7 @@ apollo-compiler が見て、その上に次を足す。 どれも根拠を `xtas
 
 operation の名前・正規化した文書の hash・種類・契約の hash だけ。 文書の本文と変数は
 通常のトレースにも送信にも載せない（`DEC-HD1KK2`）。 変数にはパス・歌詞・エイリアス・
-題が入りうる。 契約の hash の作り方は operation の manifest と一緒に T10 で決める。
+題が入りうる。 契約の hash は実行時の SDL の SHA-256（`koeru_graphql::contract_hash`）。
 
 ## 旧コマンドからの移行
 
@@ -82,7 +82,7 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 |---|---|---|
 | `stop_preview` | `Mutation.stopPlayback` | Mutation |
 
-OS のファイルマネージャを開く操作（`reveal_release`、`reveal_project`）は desktop host の API で、SDL に
+OS のファイルマネージャを開く操作（`reveal_release` など）は desktop host の API で、SDL に
 足さない（`DEC-R9D5SA`）。 tauri-specta も通さず、`crates/koeru-app/src/host_shell.rs` が受ける。 渡すのは
 `ReleaseId` だけで、在り処は host が引き、画面へ返さない（`REQ-KW0AR4`）。
 

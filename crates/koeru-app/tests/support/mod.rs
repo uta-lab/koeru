@@ -8,6 +8,7 @@ use std::path::Path;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
+use koeru_app_lib::diagnostics::{Bundles, LocalLog};
 use koeru_app_lib::graphql;
 use koeru_graphql::Operations;
 use koeru_runtime::library::LibraryStore;
@@ -24,7 +25,8 @@ use tauri::{App, Manager as _, WebviewWindow, WebviewWindowBuilder};
 #[derive(Default)]
 pub(crate) struct Inbox(pub(crate) Mutex<HashMap<u32, Sender<Value>>>);
 
-/// `operations` は hash と文書の組。 同意は `dir` に置き、ライブラリは `dir/library`。
+/// `operations` は hash と文書の組。 同意は `dir` に置き、ライブラリは `dir/library`、ログは
+/// `dir/logs` にあるものとして読む。
 pub(crate) fn app(
     dir: &Path,
     operations: &Value,
@@ -63,6 +65,7 @@ pub(crate) fn app_with_library(
         app.handle(),
         Arc::new(PrivacyStore::at(dir.join("privacy.json"))),
         Arc::new(LibraryStore::at(library)),
+        Bundles::new(LocalLog::unopened(), Some(dir.join("logs"))),
         Operations::from_persisted(&operations.to_string()).expect("一覧を読めること"),
     );
     let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())

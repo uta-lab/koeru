@@ -156,10 +156,8 @@ pub fn started_ms(name: &str) -> Option<u64> {
         .flatten()
 }
 
-/// 古いログを捨てる。 次の1ファイルを足しても合計の上限に収まるなら `true`。
-///
-/// 消せないファイルは飛ばして次へ進む。 1つが消せないだけで、残りまで溜め続けない。
-fn prune(dir: &Path, limits: &Limits, now_ms: u64) -> io::Result<bool> {
+/// `dir` の直下にあるログ。 始めた時刻、場所、大きさ。 順は決めない。
+pub(super) fn logs_in(dir: &Path) -> io::Result<Vec<(u64, PathBuf, u64)>> {
     let mut found = Vec::new();
     for entry in fs::read_dir(dir)?.flatten() {
         let Some(ms) = entry.file_name().to_str().and_then(started_ms) else {
@@ -173,6 +171,14 @@ fn prune(dir: &Path, limits: &Limits, now_ms: u64) -> io::Result<bool> {
             found.push((ms, entry.path(), meta.len()));
         }
     }
+    Ok(found)
+}
+
+/// 古いログを捨てる。 次の1ファイルを足しても合計の上限に収まるなら `true`。
+///
+/// 消せないファイルは飛ばして次へ進む。 1つが消せないだけで、残りまで溜め続けない。
+fn prune(dir: &Path, limits: &Limits, now_ms: u64) -> io::Result<bool> {
+    let mut found = logs_in(dir)?;
     found.sort();
 
     let keep_ms = u64::try_from(limits.keep.as_millis()).unwrap_or(u64::MAX);
@@ -189,7 +195,7 @@ fn prune(dir: &Path, limits: &Limits, now_ms: u64) -> io::Result<bool> {
 }
 
 /// 置き場所を作る。 置き場所そのものが symlink なら断る。 指す先がログの場所とは限らない。
-fn prepare(dir: &Path) -> io::Result<()> {
+pub(super) fn prepare(dir: &Path) -> io::Result<()> {
     if let Some(parent) = dir.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -208,7 +214,7 @@ fn prepare(dir: &Path) -> io::Result<()> {
 }
 
 /// 本人だけが読めるファイルを新しく作る。 既にあるものと symlink には書かない。
-fn create(path: &Path) -> io::Result<File> {
+pub(super) fn create(path: &Path) -> io::Result<File> {
     let mut options = File::options();
     options.write(true).create_new(true);
     #[cfg(unix)]

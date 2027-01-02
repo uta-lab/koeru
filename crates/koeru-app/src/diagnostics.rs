@@ -5,6 +5,7 @@
 //! 記録したスレッドはファイルに触らない。 行を待ち行列に置いて戻り、書くのは専用の
 //! スレッド1本だけ。 置けなければ捨てて数える。 ディスクが遅くても、録音の排出を待たせない。
 
+mod bundle;
 pub mod fields;
 mod files;
 mod panic;
@@ -27,6 +28,7 @@ use tracing_subscriber::layer::{Context, Layer, SubscriberExt as _};
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt as _;
 
+pub use bundle::Bundles;
 pub use files::{Limits, LogFiles, started_ms};
 pub use panic::source_name;
 

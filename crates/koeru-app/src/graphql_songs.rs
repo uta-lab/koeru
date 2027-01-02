@@ -1,12 +1,15 @@
 //! 契約の曲の口（[`SongHost`]）とアプリの口（[`ApplicationHost`]）の実装。
 
+use std::sync::Arc;
+
 use koeru_runtime::ProjectLease;
-use koeru_runtime::application::ApplicationHost;
+use koeru_runtime::application::{ApplicationHost, DiagnosticsDraft};
 use koeru_runtime::host::HostFailure;
 use koeru_runtime::repertoire::{PitchSwitch, PreviewLatency, Singing, SongHost};
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::commands::AppState;
+use crate::diagnostics::Bundles;
 use crate::graphql_host::{failure, in_project};
 use crate::studio::Studio;
 
@@ -43,7 +46,7 @@ impl<R: Runtime> SongHost for Songs<R> {
     }
 }
 
-pub(crate) struct Application;
+pub(crate) struct Application(pub(crate) Arc<Bundles>);
 
 impl ApplicationHost for Application {
     fn version(&self) -> String {
@@ -52,5 +55,13 @@ impl ApplicationHost for Application {
 
     fn bundled_model_notice(&self) -> Result<String, HostFailure> {
         Studio::model_notice().map_err(failure)
+    }
+
+    fn draft_diagnostics(&self) -> Result<DiagnosticsDraft, HostFailure> {
+        self.0.draft()
+    }
+
+    fn save_diagnostics(&self, id: &str) -> Result<Option<String>, HostFailure> {
+        self.0.save(id)
     }
 }

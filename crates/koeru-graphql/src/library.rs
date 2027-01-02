@@ -376,7 +376,7 @@ impl LibraryMutation {
 }
 
 /// 貸与を取らない意図が、貸与の失効で終わった。 実装の欠陥。
-fn leaseless(phase: &'static str) -> Unexpected {
+pub(crate) fn leaseless(phase: &'static str) -> Unexpected {
     Unexpected::of(
         &crate::problem::Stated {
             code: "library.unexpected_lease",
