@@ -501,21 +501,34 @@ fn 表に無い語は落ちる() {
     assert!(owners[2].contains("PROBE-P00001") && owners[2].contains("tarot"));
 }
 
-/// 観測の欄が無い調査は、判定しない。 今の `EVID-*` は全部これ。
+/// 観測の欄を消すだけで、支持できない方法を通せないように。 仮説の側から挙げても、調査の側から
+/// 評価すると言っても同じ。
 #[test]
-fn 観測の欄が無い_legacy_の調査は判定しない() {
-    let fx = Fx::new()
-        .hyp(
+fn 観測の欄が無い調査は_仮説を支持できない() {
+    let hyp = |supporting: &[&str], contradicting: &[&str]| {
+        Fx::new().hyp(
             H_COMPREHENSION,
             "semantic-comprehension",
-            &["EVID-fix-001"],
-            &[],
+            supporting,
+            contradicting,
         )
-        .evid(
-            "EVID-fix-001",
-            &format!("supports_decisions = []\nassesses = ['{H_COMPREHENSION}']"),
-        );
-    assert_eq!(fx.codes(), Vec::<&str>::new());
+    };
+    let assesses = format!("assesses = ['{H_COMPREHENSION}']");
+    let missing = ["verification.missing-method"];
+    let listed = hyp(&["EVID-E00001"], &[]).evid("EVID-E00001", "");
+    assert_eq!(listed.codes(), missing);
+    assert_eq!(
+        hyp(&[], &[]).evid("EVID-E00001", &assesses).codes(),
+        missing
+    );
+    // 両側に書いても1件。
+    let both = hyp(&["EVID-E00001"], &[]).evid("EVID-E00001", &assesses);
+    assert_eq!(both.codes(), missing);
+    // 支持しないものには求めない。 反証と、どの仮説も評価しない調査。
+    let against = hyp(&[], &["EVID-E00001"]).evid("EVID-E00001", &assesses);
+    assert_eq!(against.codes(), Vec::<&str>::new());
+    let unrelated = hyp(&[], &[]).evid("EVID-E00001", "supports_decisions = []");
+    assert_eq!(unrelated.codes(), Vec::<&str>::new());
 }
 
 #[test]
@@ -533,7 +546,7 @@ fn 仮説に種類が無ければ_読み込みが落とす() {
     );
 }
 
-/// 種類が文字列でなければ、書いてあっても資格を決められない。 観測方法を書いた支持だけが落ちる。
+/// 種類が文字列でなければ、書いてあっても資格を決められない。
 #[test]
 fn 種類が文字列でない仮説への_観測を書いた支持は決められない() {
     let body = "schema = 'design-hypothesis'\nid = 'HYP-S00009'\nstatement = '予測'\n\
@@ -542,11 +555,11 @@ fn 種類が文字列でない仮説への_観測を書いた支持は決めら�
         .put("meta/hypotheses/HYP-S00009.toml", body)
         .evid("EVID-E00001", "method = 'executed-test'");
     assert_eq!(fx.codes(), ["verification.missing-hypothesis-kind"]);
-    // 欄の無い調査なら、同じ仮説でも判定しない。
+    // 観測方法も無ければ、先にそちらを言う。
     let fx = Fx::new()
         .put("meta/hypotheses/HYP-S00009.toml", body)
         .evid("EVID-E00001", "");
-    assert_eq!(fx.codes(), Vec::<&str>::new());
+    assert_eq!(fx.codes(), ["verification.missing-method"]);
 }
 
 #[test]
