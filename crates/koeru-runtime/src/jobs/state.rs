@@ -408,7 +408,7 @@ impl State {
     }
 
     /// 貸与ごとの数。 計算が終わって公開を待つ仕事は、走行に数えない。
-    fn counts_of(&self, lease: &ProjectLease) -> JobCounts {
+    pub(crate) fn counts_of(&self, lease: &ProjectLease) -> JobCounts {
         let mut counts = JobCounts::default();
         for e in self.jobs.values().filter(|e| e.lease == *lease) {
             match e.phase {
@@ -1329,6 +1329,24 @@ impl State {
             .collect();
         v.sort_by_key(|(seq, _)| *seq);
         v.into_iter().map(|(_, s)| s).collect()
+    }
+
+    /// そのテイクを対象にした解析のうち、いちばん後に積んだもの。
+    pub(crate) fn latest_analysis(
+        &mut self,
+        lease: &ProjectLease,
+        take: i32,
+    ) -> Option<JobSnapshot> {
+        self.evict(Instant::now());
+        self.jobs
+            .iter()
+            .filter(|(_, e)| {
+                e.lease == *lease
+                    && e.kind == JobKind::Analysis
+                    && e.target == Some(JobTarget::Take(take))
+            })
+            .max_by_key(|(_, e)| e.seq)
+            .map(|(id, e)| Self::snapshot_of(*id, e))
     }
 
     pub(crate) fn counts(&self) -> JobCounts {

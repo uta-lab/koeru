@@ -53,7 +53,7 @@ pub fn duration_ms(take: &Take) -> f64 {
 
 impl ProjectReadSession {
     /// プロジェクトの作り方。 プリセットは manifest から、綴りの表は台帳の写しから。
-    fn setup(&self) -> Result<Arc<Setup>> {
+    pub(super) fn setup(&self) -> Result<Arc<Setup>> {
         once(&self.plan.setup, || {
             let runtime = self.runtime.upgrade().ok_or(RuntimeError::LeaseExpired)?;
             let preset = preset_of(&runtime.dir().read_manifest()?);

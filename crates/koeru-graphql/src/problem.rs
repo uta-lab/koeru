@@ -11,7 +11,7 @@ use koeru_failure::{Action, Class, Failure, Outcome};
 
 use crate::distribution::ExportReadiness;
 use crate::scalars::{
-    DateTime, DeviceId, DistributionId, OperationId, ProjectId, Revision, SubbankId,
+    DateTime, DeviceId, DistributionId, JobId, OperationId, ProjectId, Revision, SubbankId,
 };
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -215,6 +215,8 @@ problem_types! {
     DeviceUnavailable { device: Option<DeviceId> }
     EngineFailed {}
     JobFailed { finished_at: DateTime }
+    AnalysisFailed { job: JobId }
+    AnalysisUnavailable {}
 }
 
 /// 足し忘れた型は `implements Problem` が実行時の SDL から消え、契約の試験が落ちる。
@@ -247,6 +249,8 @@ pub(crate) enum Problem {
     DeviceUnavailable(DeviceUnavailable),
     EngineFailed(EngineFailed),
     JobFailed(JobFailed),
+    AnalysisFailed(AnalysisFailed),
+    AnalysisUnavailable(AnalysisUnavailable),
 }
 
 /// 断りや入力の誤りの失敗の形。 runtime は値で返すので、code と文はここで付ける。

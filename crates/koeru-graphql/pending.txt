@@ -27,7 +27,6 @@ Mutation.transposeSong
 Mutation.undoEdit
 Mutation.validateEntries
 Project.editor
-Project.jobs
 Project.method
 Project.review
 Project.tones
@@ -44,5 +43,3 @@ Song.plan
 Song.range
 Song.singability
 Song.singable
-Take.analysis
-Take.entries

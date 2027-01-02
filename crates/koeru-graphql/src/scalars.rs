@@ -48,6 +48,7 @@ string_scalar!(
     SubbankId,
     CaptureId,
     DistributionId,
+    EntryId,
     ReleaseId,
     ExportPlanId,
     RowId,
@@ -80,6 +81,14 @@ scalar!(
     SampleCount,
     "SampleCount",
     "マスターのレートで数えた標本の数。"
+);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SamplePosition(pub(crate) i64);
+scalar!(
+    SamplePosition,
+    "SamplePosition",
+    "マスターのレートで数えた標本位置。 符号つきの整数で、負もありうる。 原点は欄の説明が言う。\n位置どうしの差にも使う。 JSON の数で運び、2^53 まで正確に届く（`DEC-XDD1RZ`）。\n0 以上の長さと数は `SampleCount` で、位置と混ぜない。"
 );
 
 /// 呼び出し側が振る、確定を伴う意図の識別子。

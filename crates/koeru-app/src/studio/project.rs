@@ -377,6 +377,11 @@ impl Studio {
         Arc::clone(&self.jobs)
     }
 
+    /// 今のアライナの札（`REQ-75FAYQ`）。
+    pub(crate) fn aligner_identity(&self) -> Arc<str> {
+        Arc::from(self.aligner.identity())
+    }
+
     /// 背後で待っている仕事の数（`REQ-JB00FB`）。
     ///
     /// 「録音終了 → 試唱ボタン活性化」の間に、無言の待ち時間を作らない（`REQ-JB00FB`）。

@@ -2,11 +2,14 @@
 //!
 //! 観測をやめても仕事は止まらない（`DEC-RM0QCP`）。 止めるのは別の意図。
 
+use std::sync::Arc;
+
 use async_graphql::futures_util::stream::{self, Stream, StreamExt as _};
 use async_graphql::{Context, Enum, Object, Result, SimpleObject, Subscription, Union};
 use koeru_failure::Outcome;
+use koeru_runtime::ProjectLease as Lease;
 use koeru_runtime::feed::Seen;
-use koeru_runtime::jobs::{self as port, JobError, JobSnapshot, JobTarget};
+use koeru_runtime::jobs::{self as port, JobCounts, JobError, JobRuntime, JobSnapshot, JobTarget};
 
 use crate::Services;
 use crate::intent::lease_expired;
@@ -15,6 +18,54 @@ use crate::problem::{
 };
 use crate::scalars::{DateTime, EventCursor, JobId, ProjectLease, SongId, TakeId};
 use crate::shared::{EventGap, int};
+
+/// 貸与の背後の仕事の今。 `jobEvents` の `EventGap` のあとに読み直す先。
+#[derive(Debug)]
+pub(crate) struct JobQueue {
+    jobs: Option<Arc<JobRuntime>>,
+    lease: Lease,
+}
+
+impl JobQueue {
+    pub(crate) fn of(jobs: Option<Arc<JobRuntime>>, lease: Lease) -> Self {
+        Self { jobs, lease }
+    }
+
+    /// `jobQueue` が流すものと同じ数え方。
+    fn counts(&self) -> JobCounts {
+        self.jobs
+            .as_ref()
+            .map_or_else(JobCounts::default, |jobs| jobs.counts_of(&self.lease))
+    }
+}
+
+#[Object]
+impl JobQueue {
+    /// 待っている仕事（`REQ-JB00FB`）。
+    async fn pending(&self) -> i32 {
+        int(self.counts().pending)
+    }
+
+    async fn running(&self) -> i32 {
+        int(self.counts().running)
+    }
+
+    async fn active(&self) -> Vec<BackgroundJob> {
+        self.jobs.as_ref().map_or_else(Vec::new, |jobs| {
+            jobs.active(&self.lease)
+                .into_iter()
+                .map(BackgroundJob)
+                .collect()
+        })
+    }
+
+    /// 保持の期間を過ぎていれば null。
+    async fn job(&self, id: JobId) -> Option<BackgroundJob> {
+        let job = self.jobs.as_ref()?.job(id.0.parse().ok()?)?;
+        // ほかの貸与の仕事は、この project には無い。
+        (job.lease == self.lease).then_some(BackgroundJob(job))
+    }
+}
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 enum JobKind {
