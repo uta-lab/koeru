@@ -9,12 +9,6 @@ export const commands = {
 	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
 	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
 	/**
-	 * 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。
-	 * 
-	 * 返すのは長さ（ミリ秒）。
-	 */
-	playTake: (takeId: number, options?: InvokeOptions) => typedError<Finite, AppError>(__TAURI_INVOKE("play_take", { takeId }, options)),
-	/**
 	 * いま入ってきている音の包絡を送り続ける（`REQ-H6C037`）。
 	 * 
 	 * `invoke` で引かせず Channel で送る理由は `DEC-3A2BDH`。
@@ -33,43 +27,8 @@ export const commands = {
 	 * 後者が先に着くことがある。そのときに数を進めると、生きているほうが止まる。
 	 */
 	stopEnvelopeStream: (generation: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_envelope_stream", { generation }, options),
-	/** 収録済みのテイクを、指定した音高で鳴らす。 */
-	preview: (takeId: number, midi: number, lengthMs: Finite, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preview", { takeId, midi, lengthMs }, options)),
 	/** プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。 */
 	prerollMs: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preroll_ms", undefined, options)),
-	/**
-	 * 入力レベルを校正する（`REQ-XT9T78`）。
-	 * 
-	 * 関門にしない。 収束しなくても収録に進める。
-	 */
-	calibrate: (seconds: Finite, options?: InvokeOptions) => typedError<CalibrationView, AppError>(__TAURI_INVOKE("calibrate", { seconds }, options)),
-	/**
-	 * 保存してある校正と、いまのゲインの差（`REQ-8MDQTW`）。
-	 * 
-	 * 勝手に戻さない。 差があることを返すだけ。
-	 */
-	gainDrift: (options?: InvokeOptions) => typedError<[Finite, Finite] | null, AppError>(__TAURI_INVOKE("gain_drift", undefined, options)),
-	/** 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。 */
-	restoreSavedGain: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("restore_saved_gain", undefined, options)),
-	/**
-	 * 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
-	 * 
-	 * 一次の足切りでしかない。 ドライバの自己申告なので、
-	 * 実際の回り込みは [`check_guide_leak`] が録った音で確かめる。
-	 */
-	outputKind: (options?: InvokeOptions) => typedError<OutputKindView, AppError>(__TAURI_INVOKE("output_kind", undefined, options)),
-	/**
-	 * ガイドを鳴らしながら録って、回り込みを確かめる（`REQ-6BHMK8`）。
-	 * 
-	 * これを置かないと、全テイクにガイドが混入した音源が完成に到達しうる。
-	 */
-	checkGuideLeak: (midi: number, options?: InvokeOptions) => typedError<LeakView, AppError>(__TAURI_INVOKE("check_guide_leak", { midi }, options)),
-	/**
-	 * 音高を鳴らす（`REQ-XED0WY` の音高提示）。
-	 * 
-	 * 回り込みが確かめられていなければ鳴らさない。
-	 */
-	playPitch: (midi: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("play_pitch", { midi }, options)),
 	/**
 	 * 背後で待っている仕事の数（`REQ-JB00FB`, `REQ-2BNB31`）。
 	 * 
@@ -77,14 +36,6 @@ export const commands = {
 	 * 画面はこれを見て、進んでいることを出す。
 	 */
 	pendingWork: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("pending_work", undefined, options)),
-	/** 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
-	preflight: (options?: InvokeOptions) => typedError<PreflightView, AppError>(__TAURI_INVOKE("preflight", undefined, options)),
-	/**
-	 * 全チャンネルを混ぜる（`REQ-9FWDSQ`）。
-	 * 
-	 * 全チャンネルに有意な信号があるときだけ選べる。
-	 */
-	useMixedChannels: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("use_mixed_channels", undefined, options)),
 	/** 鳴らしている音を止める。 */
 	stopPreview: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stop_preview", undefined, options)),
 	/** 確認の進み具合を読む。 */
@@ -122,100 +73,20 @@ export const commands = {
 	 * 返るのは `(直した件数, 止まっているエイリアス)`。
 	 */
 	validateOtos: (options?: InvokeOptions) => typedError<[number, string[]], AppError>(__TAURI_INVOKE("validate_otos", undefined, options)),
-	/**
-	 * `oto.ini` を書き出す（`REQ-6H4HS6`, `OBL-0XZ1G3`）。
-	 * 
-	 * 確認が残っている間は通らない（`INV-4Q5G7H`）。
-	 * 
-	 * `encoding` は `cp932`（既定）か `utf8`。 知らない名前は既定へ倒す
-	 * ——書き出しを止めるほどのことではなく、既定が UTAU 互換だから。
-	 */
-	exportOtos: (encoding: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_otos", { encoding }, options)),
 	/** モデルが変わったせいで古くなった推定（`REQ-75FAYQ`）。返るのは行 ID。 */
 	staleTakes: (options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("stale_takes", undefined, options)),
-	/** 配布に出す値を読む。 */
-	packageSettings: (options?: InvokeOptions) => typedError<PackageSettingsView, AppError>(__TAURI_INVOKE("package_settings", undefined, options)),
-	/**
-	 * 配布に出す値を保存する。
-	 * 
-	 * 画像は触らない。 別の口で入れたものを、ここで消してしまわない。
-	 */
-	setPackageSettings: (input: PackageSettingsView, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_settings", { input }, options)),
-	/**
-	 * 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。 `None` は外す。
-	 * 
-	 * 受け取った時点で 100×100 の BMP にできるかを確かめる。 書き出しまで
-	 * 黙っていると、選んだ画像が使えないことに最後の一歩で気づく。
-	 */
-	setPackageIcon: (bytes: number[] | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_icon", { bytes }, options)),
-	/**
-	 * 立ち絵を入れ替える（`REQ-350GRR`）。 `None` は外す。
-	 * 
-	 * 読めない画像はここで断る——書き出しまで黙っていると、最後の一歩で気づく。
-	 */
-	setPackagePortrait: (bytes: number[] | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_package_portrait", { bytes }, options)),
-	/** 音源アイコンの元画像を返す。選んでいなければ `None`。 */
-	packageIcon: (options?: InvokeOptions) => typedError<number[] | null, AppError>(__TAURI_INVOKE("package_icon", undefined, options)),
-	/** 立ち絵を返す。選んでいなければ `None`。 */
-	packagePortrait: (options?: InvokeOptions) => typedError<number[] | null, AppError>(__TAURI_INVOKE("package_portrait", undefined, options)),
-	/** いま書き出せるか（`REQ-PE3VX3`, `REQ-96JNRE`）。 */
-	packageState: (options?: InvokeOptions) => typedError<PackageStateView, AppError>(__TAURI_INVOKE("package_state", undefined, options)),
-	/** 配布物に入るファイルの一覧（`REQ-JM685Q` の同梱物）。 */
-	packageContents: (options?: InvokeOptions) => typedError<PackageFileView[], AppError>(__TAURI_INVOKE("package_contents", undefined, options)),
-	/**
-	 * 書き出す（`OBL-7ZW7JC`, `OBL-1MTJD6`）。
-	 * 
-	 * 版の札は受け取らない。 配布に出す値として保存してあるものを使う。
-	 */
-	exportPackage: (options?: InvokeOptions) => typedError<ExportedView, AppError>(__TAURI_INVOKE("export_package", undefined, options)),
-	/**
-	 * 下位方式へ書き出す（`REQ-D0H2D5`, `REQ-Z29XFW`, `REQ-T5MVAR`）。
-	 * 
-	 * 独立した音源ルート・独立した ZIP。 同一 ZIP へ同梱しない。
-	 * 5値は対象方式の規約プリセットで作り直す（`REQ-B7E6YV`）。
-	 * 
-	 * 受け取るのは作り方の識別子だけ。 出せるかどうかは Rust が被覆から判定する
-	 * ——画面の関門を通らずに叩かれても素通りさせない。
-	 */
-	exportDowngrade: (method: string, options?: InvokeOptions) => typedError<ExportedView, AppError>(__TAURI_INVOKE("export_downgrade", { method }, options)),
-	/** 書き出しの履歴（`REQ-DVG4ZR`）。新しい順。 */
-	releases: (options?: InvokeOptions) => typedError<ReleaseView[], AppError>(__TAURI_INVOKE("releases", undefined, options)),
 	/**
 	 * 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
 	 * 
-	 * 渡すのは連番だけ。 在り処は Rust が台帳から引く。
+	 * 受け取るのは `ReleaseId` だけ。 在り処は Rust が台帳から引く。
 	 */
-	revealRelease: (seq: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_release", { seq }, options)),
+	revealRelease: (release: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_release", { release }, options)),
 	/**
 	 * 開いている音源のフォルダを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
 	 * 
 	 * 渡すものは無い。 在り処は Rust が開いている音源から引く。
 	 */
 	revealProject: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("reveal_project", undefined, options)),
-	/** 配布物を足した順で（`DistributionFacet.distributions`）。 少なくとも1つ。 */
-	distributions: (options?: InvokeOptions) => typedError<Distribution[], AppError>(__TAURI_INVOKE("distributions", undefined, options)),
-	/** 配布物を写して足す（`Mutation.duplicateDistribution`、`REQ-J4D5M9`）。 名前は「〇〇 のコピー」。 */
-	duplicateDistribution: (input: DuplicateDistributionInput, options?: InvokeOptions) => typedError<DuplicateDistributionPayload, AppError>(__TAURI_INVOKE("duplicate_distribution", { input }, options)),
-	/**
-	 * 配布物の名前・入れる枠・担当音域・規約・下書きの番号を直す（`Mutation.reviseDistribution`、
-	 * `REQ-J4D5M9`、`REQ-VN9RZ3`、`REQ-X1F7AX`）。 渡したものだけ変える。
-	 * 
-	 * 担当音域を直しても、枠の担当音域は変わらない（`REQ-VN9RZ3`）。
-	 */
-	reviseDistribution: (input: ReviseDistributionInput, options?: InvokeOptions) => typedError<ReviseDistributionPayload, AppError>(__TAURI_INVOKE("revise_distribution", { input }, options)),
-	/**
-	 * 配布物を消す（`Mutation.removeDistribution`、`REQ-J4D5M9`）。 書き出しの記録と ZIP は残す
-	 * （`REQ-DVG4ZR`）。 最後の1つは消せない。
-	 */
-	removeDistribution: (input: RemoveDistributionInput, options?: InvokeOptions) => typedError<RemoveDistributionPayload, AppError>(__TAURI_INVOKE("remove_distribution", { input }, options)),
-	/**
-	 * 配布物と版を選んで書き出す（`Mutation.prepareExport` → `Mutation.commitExport`、
-	 * `REQ-J4D5M9`、`REQ-X1F7AX`）。
-	 * 
-	 * 書き出し済みの番号を選ぶと、同じ番号で記録を1件足す。 前の ZIP は消さない
-	 * （`DEC-XA52CJ`、`REQ-DVG4ZR`）。
-	 */
-	exportDistribution: (input: ExportDistributionInput, options?: InvokeOptions) => typedError<ExportDistributionPayload, AppError>(__TAURI_INVOKE("export_distribution", { input }, options)),
 };
 
 /** Built-in Tauri events */
@@ -265,106 +136,6 @@ export type AppError = {
 	message: string,
 };
 
-/**  画面へ返す校正の結果（`REQ-XT9T78`）。 */
-export type CalibrationView = {
-	/**  決めたゲイン（0.0〜1.0）。触れなければ `null`。 */
-	gain: number | null,
-	/**
-	 *  `hardware` / `software` / `unavailable`。
-	 * 
-	 *  `hardware` 以外では自動調整しない（`REQ-XT9T78`）。
-	 *  画面は OS 設定での調整を1回だけ案内する。
-	 */
-	control: GainControlView,
-	/**  最後に測ったピーク（dBFS）。無音は `null`。 */
-	peak_dbfs: number | null,
-	/**  目標範囲（-12〜-6 dBFS）に入ったか。入らなくても収録には進める。 */
-	settled: boolean,
-};
-
-/**  名前を付けて残す配布物（`Distribution`）。 */
-export type Distribution = {
-	/**  `DistributionId`。 wire では文字列で、画面は中身を解釈しない。 */
-	id: string,
-	name: string,
-	/**  音源ルートフォルダ名（`DEC-S4WCKF`）。 配布物のあいだで重ならない。 */
-	archiveName: string,
-	/**  入れる枠。 並びは `subbanks` と同じ。 */
-	subbanks: PackagedSubbank[],
-	/**  声色ごとに、入れた枠のどれも受け持たない高さ（`REQ-VN9RZ3`）。 */
-	uncovered: UncoveredRange[],
-	/**  この配布物だけの利用規約。 `null` なら音源の規約。 */
-	terms: string | null,
-	/**  次に書き出す版の番号（`REQ-X1F7AX`）。 下書きが無ければ `null`。 */
-	draftVersion: string | null,
-	/**  この配布物の書き出し。 新しい順。 */
-	releases: Release[],
-	/**
-	 *  最後に書き出したあとに採用が変わった、入れた枠の行（`REQ-F0PM6D`）。
-	 *  書き出していなければ `null`。
-	 */
-	rowsChangedSinceRelease: number | null,
-};
-
-export type DistributionAdded = {
-	distribution: Distribution,
-};
-
-/**  フォルダ名が別の配布物と重なった（`DistributionConflict`）。 */
-export type DistributionConflict = {
-	code: string,
-	class: FailureClass,
-	commit: FailureOutcome,
-	actions: FailureAction[],
-	message: string,
-	existing: string,
-};
-
-export type DistributionRemoved = {
-	/**  消した配布物の `DistributionId`。 */
-	distribution: string,
-};
-
-export type DistributionRevised = {
-	distribution: Distribution,
-};
-
-/**  下位方式の書き出し1件（`REQ-Z29XFW`, `REQ-T5MVAR`）。 */
-export type DowngradeView = {
-	/**  書き出す作り方。 */
-	method: string,
-	/**
-	 *  複製される WAV の概算バイト数。
-	 * 
-	 *  **「oto.ini 1ファイル分」ではない。** 元とほぼ同等の容量がもう1本できる。
-	 * 
-	 *  `u32` に畳まない。 **畳んでいた**ので 4 GiB で頭打ちになり、多音階の
-	 *  大きな音源ほど「増える容量」が小さく出ていた——警告のための数が、
-	 *  いちばん警告したい場面で嘘をつく。小数なら 2^53 バイトまで正確に届く。
-	 */
-	bytes: Finite,
-};
-
-export type DuplicateDistributionInput = {
-	/**  写す元の `DistributionId`。 */
-	source: string,
-};
-
-/**  `DuplicateDistributionOutcome` の union。 */
-export type DuplicateDistributionOutcome = {
-	__typename: "DistributionAdded",
-} & DistributionAdded | {
-	__typename: "ReferenceNotFound",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-export type DuplicateDistributionPayload = {
-	outcome: DuplicateDistributionOutcome,
-};
-
 /**  画面へ返す、いま流れている音の包絡（`REQ-H6C037`）。 */
 export type EnvelopeView = {
 	/**
@@ -397,52 +168,6 @@ export type EnvelopeView = {
 	clipped_runs: number,
 };
 
-export type ExportDistributionInput = {
-	/**  省くと先頭の配布物。 */
-	distribution: string | null,
-	/**
-	 *  省くと下書きの番号。 下書きが無ければ、最後の版の末尾を1つ上げた番号。
-	 *  書き出し済みの番号なら、同じ番号で記録を1件足す（`REQ-X1F7AX`）。
-	 */
-	version: string | null,
-	/**  省くと音源の方式。 下位の方式なら独立した音源として出す（`REQ-Z29XFW`）。 */
-	method: RecordingMethod | null,
-};
-
-/**
- *  `PrepareExportOutcome` と `CommitExportOutcome` を1つにしたもの。 計画を作ってから確定する
- *  2手を、ここでは1回の呼び出しで行う。
- * 
- *  書き出せない理由（被覆・検証・確認の残り）は `ExportBlocked` ではなく失敗（`AppError`）で
- *  返る。 何が足りないかは `package_state` が持つ。
- */
-export type ExportDistributionOutcome = {
-	__typename: "ReleasePublished",
-} & ReleasePublished | {
-	__typename: "InvalidRequest",
-} & InvalidRequest | {
-	__typename: "ReferenceNotFound",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem;
-
-export type ExportDistributionPayload = {
-	outcome: ExportDistributionOutcome,
-};
-
-/**
- *  書き出した結果（`REQ-DVG4ZR`）。
- * 
- *  **在り処は返さない**（`REQ-KW0AR4`）。 通常モードの画面にパスを出さない。
- *  置き場所を見せる経路は [`reveal_release`] が持ち、受け渡すのは連番だけ。
- */
-export type ExportedView = {
-	seq: number,
-	archive_name: string,
-	alias_count: number,
-	released_at: string,
-};
-
 /**  [`Action`] の写し。 */
 export type FailureAction = "fix_input" | "meet_condition" | "refresh" | "nothing" | "show_receipt" | "wait" | "reconnect" | "grant" | "retry_same" | "free_space" | "recover" | "use_available" | "rebuild" | "report";
 
@@ -451,23 +176,6 @@ export type FailureClass = "invalid_input" | "rejected" | "conflict" | "cancelle
 
 /**  [`Outcome`] の写し。 */
 export type FailureOutcome = "not_started" | "not_committed" | "committed" | "unknown";
-
-/**
- *  検証で見つかった1件（`REQ-PE3VX3`, `REQ-96JNRE`）。
- * 
- *  文面は画面が持つ。 ここが返すのは種別と、どこの話かだけ。
- */
-export type FindingView = {
-	/**  音源ルートからの相対パス。 */
-	file: string,
-	alias: string | null,
-	/**  その行の録った回へ入るための行 ID（`REQ-96JNRE`）。 */
-	row_id: string | null,
-	/**  種別。文面の対応は画面が持つ。 */
-	kind: string,
-	/**  数値を伴うものだけ。 */
-	detail: string | null,
-};
 
 /**
  *  有限だと分かっている小数。
@@ -481,61 +189,6 @@ export type FindingView = {
  */
 export type Finite = number;
 
-/**
- *  ゲインをどこで触れるか（`REQ-XT9T78`）。
- * 
- *  バックエンドの enum を写さず、ここで定義する。
- *  書いていない OS では変種が減るので、写すと生成する TS が
- *  ビルドした OS で変わってしまう。 画面の型が OS で変わってはいけない。
- */
-export type GainControlView = 
-/**  ハードウェア側のボリューム。校正に使える。 */
-"Hardware" | 
-/**  ソフトウェア実装。校正に使わない（`REQ-XT9T78`）。 */
-"Software" | 
-/**  読み書きできない。 */
-"Unavailable";
-
-export type InputViolation = {
-	/**  入力の中の場所。 欄の名前を . でつなぐ。 */
-	field: string,
-	code: string,
-};
-
-/**  入力が不正（`InvalidRequest`）。 */
-export type InvalidRequest = {
-	code: string,
-	class: FailureClass,
-	commit: FailureOutcome,
-	actions: FailureAction[],
-	message: string,
-	violations: InputViolation[],
-};
-
-/**  画面へ返す回り込みの検査結果（`REQ-6BHMK8`）。 */
-export type LeakView = {
-	/**  見つかった相関（0.0〜1.0）。 */
-	correlation: number,
-	/**  そのときの遅れ（ミリ秒）。参考値。 */
-	lag_ms: number,
-	/**  回り込んでいるとみなすか。 */
-	leaking: boolean,
-};
-
-/**
- *  同じ操作の識別子で、違う要求が来た（`OperationIdReused`）。
- * 
- *  操作の識別子を運ばないので、この枝は返らない。 SDL の union と同じ枝を持つために置く。
- */
-export type OperationIdReused = {
-	code: string,
-	class: FailureClass,
-	commit: FailureOutcome,
-	actions: FailureAction[],
-	message: string,
-	operationId: string,
-};
-
 /**  画面へ返す原音設定の1件（`REQ-N1HMCP`）。5値をそのまま渡す。 */
 export type OtoView = {
 	alias: string,
@@ -545,188 +198,6 @@ export type OtoView = {
 	cutoff_ms: number,
 	preutterance_ms: number,
 	overlap_ms: number,
-};
-
-/**
- *  出力先の種別（`REQ-6BHMK8`）。
- * 
- *  ドライバの自己申告なので、安全側の根拠にしない。
- *  回り込みは録音側でしか確かめられない。
- */
-export type OutputKindView = 
-/**  ヘッドホンと申告している。装着されている保証は無い。 */
-"Headphones" | 
-/**  スピーカと申告している。 */
-"Speakers" | 
-/**  判定できなかった。 */
-"Unknown";
-
-/**  配布物に入るファイル1つ。 */
-export type PackageFileView = {
-	path: string,
-	/**  配布物に入るときの大きさ（バイト）。 */
-	bytes: number,
-};
-
-/**
- *  配布に出す値（`REQ-8JNXM3`, `REQ-JM685Q`, `DEC-S4WCKF`）。
- * 
- *  画像そのものは返さない。 アイコンと立ち絵は別の口で取る——
- *  設定を1秒ごとに引く画面で、数 MB の画像を毎回運ばない。
- */
-export type PackageSettingsView = {
-	/**  音源ルートフォルダ名。ASCII 固定（`DEC-S4WCKF`）。 */
-	distribution_name: string,
-	/**  書き出しプロファイル（`REQ-P17Y7Y`）。 */
-	profile: string,
-	author: string | null,
-	voice: string | null,
-	sample: string | null,
-	web: string | null,
-	version: string | null,
-	/**  音源アイコンを選んであるか（`REQ-350GRR`）。 */
-	has_icon: boolean,
-	/**  立ち絵を選んであるか（`REQ-350GRR`）。 */
-	has_portrait: boolean,
-	portrait_opacity: number,
-	portrait_height: number,
-	tone_range_note: string | null,
-	/**  利用規約の本文（`DEC-SQGG0K`）。未記入でも書き出しを止めない。 */
-	terms: string | null,
-	credit_example: string | null,
-	contact: string | null,
-	disclaimer: string | null,
-	character_note: string | null,
-};
-
-/**  いま書き出せるか（`REQ-PE3VX3`）。 */
-export type PackageStateView = {
-	may_export: boolean,
-	profile: string,
-	/**  使える書き出し方。CP932 が壊れていれば減る（`REQ-AHWPJ5`）。 */
-	available_profiles: string[],
-	/**  配布物に入るファイルの数。 */
-	file_count: number,
-	alias_count: number,
-	/**  そのまま出せる方式（`INV-HBF0FS`）。 */
-	exportable_methods: string[],
-	/**  この音源の方式に足りていない呼び名（`REQ-D0H2D5`）。全件返す。 */
-	missing_aliases: string[],
-	/**
-	 *  この作り方に必要な音の表を持っているか（`REQ-MGBR8R`）。
-	 * 
-	 *  持っていない作り方では被覆を確かめられないので、書き出せない。
-	 */
-	required_table_known: boolean,
-	/**
-	 *  原音設定の確認が済んでいるか（`INV-4Q5G7H`）。
-	 * 
-	 *  素材の名前（`REQ-BF3CAC`）はここに入らない。`preflight` が持つ。
-	 */
-	otos_ready: boolean,
-	findings: FindingView[],
-	unencodable: UnencodableView[],
-	/**  下位方式への書き出し（`REQ-Z29XFW`, `REQ-T5MVAR`）。 */
-	downgrades: DowngradeView[],
-};
-
-/**  配布物が入れる枠1つ（`PackagedSubbank`）。 */
-export type PackagedSubbank = {
-	subbank: Subbank,
-	/**  この配布物で書く担当音域（`REQ-VN9RZ3`）。 `edited` はこの配布物で直したときだけ true。 */
-	toneRange: ToneRange,
-};
-
-export type PackagedSubbankInput = {
-	subbank: string,
-	/**  省くと枠の担当音域（`REQ-9TS7B7`）。 直してもこの配布物にだけ効く（`REQ-VN9RZ3`）。 */
-	toneRange: ToneRangeInput | null,
-};
-
-/**  画面へ返す書き出し前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
-export type PreflightView = {
-	/**  NFC へ直した名前の数。 */
-	renamed_to_nfc: number,
-	/**  それでも NFC でない名前。残っていたら書き出さない。 */
-	non_nfc_names: string[],
-	/**
-	 *  フルスケールに達している採用テイク（行 ID と回数）。
-	 * 
-	 *  止めない。 本人が承知のうえで配ることはありうる。
-	 */
-	clipped_takes: ([string, number])[],
-	/**  書き出してよいか。 */
-	may_export: boolean,
-};
-
-/**
- *  予期できる失敗の共通の形（`Problem`）。 欄だけを持つ枝はこれを運ぶ。
- * 
- *  値として画面へ返すので、`AppError` の直列化を通らない。 記録するかどうかは呼び出し側が決める。
- */
-export type Problem = {
-	code: string,
-	class: FailureClass,
-	commit: FailureOutcome,
-	actions: FailureAction[],
-	message: string,
-};
-
-/**  作り方（`RecordingMethod`）。 枠は多音階を名乗らない——音階は枠ごとに1つ。 */
-export type RecordingMethod = "SINGLE" | "SEQUENTIAL" | "CVVC" | "MULTI_PITCH_SEQUENTIAL";
-
-/**  書き出しの記録1件（`Release`）。 在り処は持たない（`REQ-KW0AR4`）。 */
-export type Release = {
-	/**  `ReleaseId`。 wire では文字列で、画面は中身を解釈しない。 `reveal_release` に渡す連番。 */
-	id: string,
-	/**  書き出した配布物（`DistributionId`）。 配布物を消しても記録は残る（`REQ-DVG4ZR`）。 */
-	distribution: string,
-	/**  同じ配布物の中で、同じ番号の記録が並ぶことがある（`REQ-X1F7AX`）。 */
-	version: string,
-	method: RecordingMethod,
-	aliasCount: number,
-	validation: ReleaseValidation,
-	archiveName: string,
-	releasedAt: string,
-};
-
-export type ReleasePublished = {
-	release: Release,
-};
-
-/**  書き出しの記録の検証の結果（`ReleaseValidation`）。 */
-export type ReleaseValidation = "PASSED" | "PASSED_WITH_WARNINGS" | "NOT_RUN";
-
-/**  書き出しの履歴1件（`REQ-DVG4ZR`）。 */
-export type ReleaseView = {
-	seq: number,
-	version: string,
-	method: string,
-	alias_count: number,
-	validation: string,
-	archive_name: string,
-	released_at: string,
-};
-
-export type RemoveDistributionInput = {
-	distribution: string,
-};
-
-/**  `RemoveDistributionOutcome` の union。 最後の1つを消そうとすると `ActionRejected`。 */
-export type RemoveDistributionOutcome = {
-	__typename: "DistributionRemoved",
-} & DistributionRemoved | {
-	__typename: "ActionRejected",
-} & Problem | {
-	__typename: "ReferenceNotFound",
-} & Problem | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-export type RemoveDistributionPayload = {
-	outcome: RemoveDistributionOutcome,
 };
 
 /**  確認キューの1件（`REQ-2MGP75`）。 */
@@ -783,131 +254,6 @@ export type ReviewSummaryView = {
 	/**  その方式の到達水準。 */
 	reach: string,
 	exported: boolean,
-};
-
-export type ReviseDistributionInput = {
-	distribution: string,
-	name: string | null,
-	/**  配布物のあいだで重なると `DistributionConflict`。 */
-	archiveName: string | null,
-	/**  渡すと入れる枠をこれに置き換える。 空にはできない。 */
-	subbanks: PackagedSubbankInput[] | null,
-	terms: string | null,
-	/**  この配布物の規約を消し、音源の規約に戻す。 */
-	clearTerms: boolean | null,
-	/**  書き出し済みの番号とは重ねない。 */
-	draftVersion: string | null,
-	/**  下書きを消す。 書き出し済みの版は消えない。 */
-	clearDraftVersion: boolean | null,
-};
-
-/**
- *  `ReviseDistributionOutcome` の union。 下書きの番号が書き出し済みの番号と重なると
- *  `ActionRejected`。
- */
-export type ReviseDistributionOutcome = {
-	__typename: "DistributionRevised",
-} & DistributionRevised | {
-	__typename: "DistributionConflict",
-} & DistributionConflict | {
-	__typename: "ActionRejected",
-} & Problem | {
-	__typename: "InvalidRequest",
-} & InvalidRequest | {
-	__typename: "ReferenceNotFound",
-} & Problem | {
-	__typename: "RevisionConflict",
-} & RevisionConflict | {
-	__typename: "ProjectLeaseExpired",
-} & Problem | {
-	__typename: "OperationIdReused",
-} & OperationIdReused;
-
-export type ReviseDistributionPayload = {
-	outcome: ReviseDistributionOutcome,
-};
-
-/**
- *  読んだ版が古い（`RevisionConflict`）。
- * 
- *  画面が読んでいた版（`baseRevision`）を運ばないので、`expected` も今の版になる。
- */
-export type RevisionConflict = {
-	code: string,
-	class: FailureClass,
-	commit: FailureOutcome,
-	actions: FailureAction[],
-	message: string,
-	expected: string,
-	actual: string,
-};
-
-/**  サブバンクの枠（`Subbank`）。 */
-export type Subbank = {
-	/**  `SubbankId`。 wire では文字列で、画面は中身を解釈しない。 */
-	id: string,
-	/**  `null` は声色なし。 */
-	voiceColor: string | null,
-	method: RecordingMethod,
-	/**  作ったときの方式プリセット。 古い project は持たない。 */
-	preset: string | null,
-	tone: Tone,
-	toneRange: ToneRange,
-	progress: SubbankProgress,
-	/**  確定したテイクがあれば true。 方式を変えられない（`REQ-8HS7D5`）。 */
-	hasTakes: boolean,
-};
-
-export type SubbankProgress = {
-	/**  採用テイクのある行。 */
-	recordedRows: number,
-	rows: number,
-	/**  固定の見積もり（`DEC-7GMPAZ`）。 */
-	remainingSeconds: number,
-};
-
-/**  音高（`Tone`）。 画面に出すのは `name` で、MIDI 番号は出さない（`REQ-RBX08S`）。 */
-export type Tone = {
-	midi: number,
-	name: string,
-};
-
-/**  担当音域（`ToneRange`、`REQ-9TS7B7`）。 */
-export type ToneRange = {
-	low: Tone,
-	high: Tone,
-	/**  本人が直した範囲なら true。 false なら floor 割り当ての既定。 */
-	edited: boolean,
-};
-
-/**  省くと既定（floor 割り当て）へ戻す（`ToneRangeInput`）。 */
-export type ToneRangeInput = {
-	/**  MIDI。 */
-	low: number,
-	/**  MIDI。 */
-	high: number,
-};
-
-/**  入れた枠のどれも受け持たない高さ（`UncoveredRange`）。 */
-export type UncoveredRange = {
-	/**  `null` は声色なし。 */
-	voiceColor: string | null,
-	low: Tone,
-	high: Tone,
-};
-
-/**  CP932 で書けない箇所（`REQ-1CK36H`）。 */
-export type UnencodableView = {
-	/**  `voice_name` / `character_field` / `alias` / `readme_section`。 */
-	place: string,
-	/**  キー名・節の見出し・エイリアス。音源名のときは `None`。 */
-	target: string | null,
-	/**  書けなかった文字。 */
-	chars: string[],
-	/**  代替案。無ければ本人が決める。 */
-	suggestion: string | null,
-	/**  エイリアスのときだけ、その行へ戻れる。 */
-	row_id: string | null,
 };
 
 /* Tauri Specta runtime */

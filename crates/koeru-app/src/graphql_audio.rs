@@ -145,6 +145,14 @@ fn gain_control(control: &str) -> GainControl {
     }
 }
 
+fn output_route(kind: &str) -> OutputRoute {
+    match kind {
+        "headphones" => OutputRoute::Headphones,
+        "speakers" => OutputRoute::Speakers,
+        _ => OutputRoute::Unknown,
+    }
+}
+
 fn processing(mode: mac::MicrophoneMode) -> MicProcessing {
     match mode.as_str() {
         "Standard" => MicProcessing::Standard,
@@ -167,14 +175,9 @@ impl<R: Runtime> AudioHost for Audio<R> {
                 channel_count: d.channels,
             })
             .collect();
-        let output_route = match Studio::output_kind().as_str() {
-            "headphones" => OutputRoute::Headphones,
-            "speakers" => OutputRoute::Speakers,
-            _ => OutputRoute::Unknown,
-        };
         Ok(AudioEnvironment {
             input_devices,
-            output_route,
+            output_route: output_route(Studio::output_kind().as_str()),
         })
     }
 
@@ -328,5 +331,31 @@ impl<R: Runtime> AudioHost for Audio<R> {
 
     fn playback_events(&self, playback: PlaybackId) -> Result<Watch<PlaybackSeen>, HostFailure> {
         Ok(state(&self.0)?.watch_playback(playback))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 境界の enum は、知らない綴りを取りこぼさず既定へ落とす。
+    ///
+    /// 落とすこと自体は正しい。 落ちたことに気づけるかは
+    /// `tests/offline.rs` の `境界のenumがバックエンドの綴りを網羅している` が見る。
+    #[test]
+    fn 境界のenumが綴りを写す() {
+        assert!(matches!(gain_control("software"), GainControl::Software));
+        assert!(matches!(
+            gain_control("なにか別のもの"),
+            GainControl::Unavailable
+        ));
+        assert!(matches!(
+            output_route("headphones"),
+            OutputRoute::Headphones
+        ));
+        assert!(matches!(
+            output_route("なにか別のもの"),
+            OutputRoute::Unknown
+        ));
     }
 }

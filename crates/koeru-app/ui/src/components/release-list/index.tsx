@@ -1,12 +1,8 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
 import { Button } from "~/components/button";
+import { releasesQuery, useOpenedLease } from "~/lib/distribution";
 import { api, errorMessage } from "~/lib/ipc";
-import { releasesQuery } from "~/lib/queries";
-
-type ReleaseListProps = {
-  voiceId: string;
-};
 
 /**
  * これまでに作った配り物（`REQ-DVG4ZR`）。
@@ -20,9 +16,10 @@ type ReleaseListProps = {
  *
  * 枠を持たない。 置く側の領域が枠になる（`docs/reports/ux/direction.md`）。
  */
-export const ReleaseList = ({ voiceId }: ReleaseListProps) => {
-  const { data: releases } = useSuspenseQuery(releasesQuery(voiceId));
-  const reveal = useMutation({ mutationFn: (seq: number) => api.revealRelease(seq) });
+export const ReleaseList = () => {
+  const lease = useOpenedLease();
+  const { data: releases } = useSuspenseQuery(releasesQuery(lease));
+  const reveal = useMutation({ mutationFn: (release: string) => api.revealRelease(release) });
 
   if (releases.length === 0) {
     return <p className="text-sm text-slate-11">まだ作っていません。</p>;
@@ -32,23 +29,23 @@ export const ReleaseList = ({ voiceId }: ReleaseListProps) => {
     <>
       <ul className="flex flex-col gap-3">
         {releases.map((r) => (
-          <li key={r.seq} className="flex flex-col gap-1">
-            <span className="select-text font-mono text-xs text-slate-12">{r.archive_name}</span>
+          <li key={r.id} className="flex flex-col gap-1">
+            <span className="select-text font-mono text-xs text-slate-12">{r.archiveName}</span>
             <span className="text-xs text-slate-11">
               {/*
                 本人が付けた札を出す（`REQ-DVG4ZR`）。 ファイル名は ASCII に
                 落とすので、`正式版` のような札は名前の側から消える
                 ——**そうすると、日本語の札を付けた回は連番でしか見分けられない。**
               */}
-              {r.version === "" ? "呼び名なし" : r.version} · {shortDate(r.released_at)} ·{" "}
-              <span className="font-mono tabular-nums">{r.alias_count}</span> 音
+              {r.version === "" ? "呼び名なし" : r.version} · {shortDate(r.releasedAt)} ·{" "}
+              <span className="font-mono tabular-nums">{r.aliasCount}</span> 音
             </span>
             <Button
               variant="ghost"
               size="sm"
               className="self-start"
-              onClick={() => reveal.mutate(r.seq)}
-              aria-label={`${r.archive_name} の置き場所を開く`}
+              onClick={() => reveal.mutate(r.id)}
+              aria-label={`${r.archiveName} の置き場所を開く`}
             >
               置き場所を開く
             </Button>

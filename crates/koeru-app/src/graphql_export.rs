@@ -50,7 +50,7 @@ impl<R: Runtime> ExportHost for Exports<R> {
         plan: &str,
     ) -> Result<Applied<Committed>, HostFailure> {
         // 台帳の書き手の鍵だけでは、書き出しのあいだに閉じて開き直せる。 開き直した側の書き出しと
-        // 仮のファイルを取り合うので、旧いコマンドと同じく `Studio` の鍵も握る。
+        // 仮のファイルを取り合うので、`Studio` の鍵も握る。
         in_project(&self.app, *lease, |_| {
             self.plans.commit(runtime, lease, plan)
         })
