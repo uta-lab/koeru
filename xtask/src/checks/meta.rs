@@ -76,6 +76,16 @@ fn check_requirements(
         if r.str("statement").is_none_or(str::is_empty) {
             rep.error_at("meta.empty-statement", at(r), format!("{id}: 本文が空"));
         }
+        if r.has("unimplemented")
+            && r.str("unimplemented")
+                .is_none_or(|reason| reason.trim().is_empty())
+        {
+            rep.error_at(
+                "meta.empty-unimplemented",
+                at(r),
+                format!("{id}: unimplemented には、まだ実装していない理由を文字列で書く"),
+            );
+        }
         for d in r.strs("depends_on") {
             if !ids.contains(&d) {
                 rep.error_at(

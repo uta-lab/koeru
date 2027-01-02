@@ -53,6 +53,9 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 定量の上限は要件が持つ。 工程ごとの配分（`[[allocations]]`）を書いた要件は、合計が上限を
 超えていないかを `check-budgets` が算術で検査する。
 
+まだ実装していない要件をコードのコメントが引いていると、`check-coverage` では実装したように見える。
+そのときは要件に `unimplemented = '理由'` を書く（`DEC-AMNQ23`）。 実装したら、同じ PR で消す。
+
 部品の台帳は持たない（`DEC-3E0Q1W`）。 採否の理由は判断記録が、ライセンスは
 `cargo deny check` と `bun run check:licenses` が見る。
 

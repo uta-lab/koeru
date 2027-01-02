@@ -4,10 +4,11 @@ use std::collections::BTreeSet;
 
 use super::CheckContext;
 use crate::diagnostic::Report;
+use crate::graph::NodeKey;
 use crate::knowledge::design::Design;
 use crate::knowledge::{fsl_sites, list_of, requirements, str_of, with_schema};
 use crate::repo::RepoView;
-use crate::views::coverage::Coverage;
+use crate::views::coverage::{Axis, Coverage};
 
 /// 要件が、何に支えられているかを出す。
 ///
@@ -32,8 +33,9 @@ pub(crate) fn check_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
 /// 要件ごとに、形式にした contract、引いているコード、確かめる Probe を並べる。
 ///
 /// どれにも覆われない要件があっても落とさない。 覆われていることも、満たしていることの証明ではない。
-/// 落とすのは、コードの走査が欠けたときと、3つの軸のどれかが丸ごと 0 件のときだけ。 どちらも、
-/// 数が減るだけで一覧は緑のまま出る。
+/// 落とすのは、コードの走査が欠けたときと、3つの軸のどれかが丸ごと 0 件のとき。 どちらも、
+/// 数が減るだけで一覧は緑のまま出る。 もう1つは、未実装と書いた要件を Probe が確かめているとき
+/// （`DEC-AMNQ23`）。 コードの引用では落とさない——未実装だと断るコメントも、ID を引く。
 fn list_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
     let view = RepoView::working_tree(ctx.root);
     let design = Design::from_entries(ctx.root, ctx.entries, &fsl_sites(ctx.root));
@@ -71,10 +73,49 @@ fn list_coverage(ctx: &CheckContext<'_>, rep: &mut Report) {
     rep.note_code(
         "coverage.summary",
         format!(
-            "要件 {} 件（定量の上限を含む） / 形式にした {} 件 / コードが引く {} 件 / Probe が確かめる {} 件 / どれにも覆われない {} 件",
-            s.requirements, s.formalized, s.implemented, s.targeted, s.uncovered
+            "要件 {} 件（定量の上限を含む） / 形式にした {} 件 / コードが引く {} 件 / Probe が確かめる {} 件 / どれにも覆われない {} 件 / 未実装と書いた {} 件",
+            s.requirements,
+            s.formalized,
+            s.implemented,
+            s.targeted,
+            s.uncovered,
+            s.unimplemented
         ),
     );
+    for r in &coverage.requirements {
+        let Some(reason) = &r.unimplemented else {
+            continue;
+        };
+        let names = |axis: &Axis| {
+            axis.by
+                .iter()
+                .map(|key| match key {
+                    NodeKey::Object(id) => id.as_str(),
+                    NodeKey::Locator { value, .. } => value.as_str(),
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        if r.targets.is_covered() {
+            rep.error_code(
+                "coverage.unimplemented-has-probe",
+                format!(
+                    "{} は未実装と書いてあるのに、{} が確かめている。 実装したなら unimplemented を消す",
+                    r.requirement,
+                    names(&r.targets)
+                ),
+            );
+        }
+        let cited = if r.implements.is_covered() {
+            format!("。 コードの引用: {}", names(&r.implements))
+        } else {
+            String::new()
+        };
+        rep.note_code(
+            "coverage.unimplemented",
+            format!("未実装 {}: {reason}{cited}", r.requirement),
+        );
+    }
     for r in &coverage.requirements {
         let code = if r.is_uncovered() {
             "coverage.uncovered"

@@ -3006,6 +3006,76 @@ fn check_coverage_は形式か_probe_の軸が丸ごと無ければ落とす() {
     );
 }
 
+/// 未実装と書いた要件（`DEC-AMNQ23`）は、覆われない数から外れ、理由つきで別に出る。
+#[test]
+fn check_coverage_は未実装と書いた要件を別に出し_probe_が確かめていれば落とす() {
+    let fx = without_ledgers("coverage-unimplemented");
+    let summary = |tail: &str| {
+        format!(
+            "要件 2 件（定量の上限を含む） / 形式にした 1 件 / コードが引く 1 件 / Probe が確かめる 1 件 / {tail}"
+        )
+    };
+    let run = fx.run(&["check-coverage"]);
+    assert_has_line(
+        &run,
+        &summary("どれにも覆われない 1 件 / 未実装と書いた 0 件"),
+    );
+
+    let req = "meta/knowledge/requirements/REQ-tgt002.toml";
+    fx.write(req, &format!("{SPLIT_2}unimplemented = '入口が無い'\n"));
+    let run = fx.run(&["check-coverage"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(
+        &run,
+        &summary("どれにも覆われない 0 件 / 未実装と書いた 1 件"),
+    );
+    assert_has_line(&run, "未実装 REQ-tgt002: 入口が無い");
+
+    // 未実装だと断るコメントも ID を引くので、引用では落とさない。 実装した数には入れない。
+    fx.write("crates/fx/src/a.rs", "// まだ無い（`REQ-tgt002`）。\n");
+    let run = fx.run(&["check-coverage"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(
+        &run,
+        &summary("どれにも覆われない 0 件 / 未実装と書いた 1 件"),
+    );
+    assert_has_line(
+        &run,
+        "未実装 REQ-tgt002: 入口が無い。 コードの引用: crates/fx/src/a.rs",
+    );
+
+    fx.write(
+        PROBE_REL,
+        &ids(
+            "schema = 'probe'\nid = 'PROBE-P00001'\ntitle = 'fixture'\nmethod = 'executed-test'\n\
+             targets = ['REQ-tgt002']\n",
+        ),
+    );
+    let run = fx.run(&["check-coverage"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "NG REQ-tgt002 は未実装と書いてあるのに、PROBE-P00001 が確かめている。 実装したなら unimplemented を消す",
+    );
+}
+
+#[test]
+fn check_meta_は理由の無い未実装を落とす() {
+    let fx = Stage::Split.fixture("unimplemented-reason");
+    let req = "meta/knowledge/requirements/REQ-tgt002.toml";
+    for (value, code) in [("'入口が無い'", 0), ("''", 1), ("' '", 1), ("true", 1)] {
+        fx.write(req, &format!("{SPLIT_2}unimplemented = {value}\n"));
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, code, "{value}: {run:?}");
+        if code == 1 {
+            assert_has_line(
+                &run,
+                "NG REQ-tgt002: unimplemented には、まだ実装していない理由を文字列で書く",
+            );
+        }
+    }
+}
+
 /// 読めなかった分だけ数が減っても、ほかの引用が残っていれば一覧は出る。
 #[test]
 fn check_coverage_は読めないコードを飛ばさずに落とす() {
