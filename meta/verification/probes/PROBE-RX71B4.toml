@@ -1,0 +1,17 @@
+schema = 'probe'
+id = 'PROBE-RX71B4'
+title = '複製を試す手が、この版で全部の音源を開けるときだけ通り、複製を変えない'
+targets = ['HYP-6P3K1Q']
+limitations = '''
+作ったばかりの音源で見るので、台帳の移行は通らない。 移行を含む一周は、切り替えの手順の中で
+人が走らせる。
+'''
+method = 'executed-test'
+requires_native = true
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'library_rehearsal'
+platforms = ['macos']
+backends = ['native']
+min_cases = 1

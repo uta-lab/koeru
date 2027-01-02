@@ -50,6 +50,7 @@ use std::path::Path;
 
 pub mod guide;
 pub mod image_color;
+pub mod inspect;
 pub mod intent;
 pub mod recording;
 pub mod shelf;
@@ -942,17 +943,7 @@ pub fn migrate_and_validate(path: &Path, manifest: &MigrationManifest) -> Result
         .execute(&mut conn)
         .map_err(db("migration_manifest.drop"))?;
 
-    use migration_introspection::{pragma_foreign_key_check, pragma_integrity_check};
-    let bad_integrity: i64 = pragma_integrity_check::table
-        .filter(pragma_integrity_check::integrity_check.ne("ok"))
-        .count()
-        .get_result(&mut conn)
-        .map_err(db("integrity_check"))?;
-    let bad_fk: i64 = pragma_foreign_key_check::table
-        .count()
-        .get_result(&mut conn)
-        .map_err(db("foreign_key_check"))?;
-    if bad_integrity != 0 || bad_fk != 0 {
+    if !intact(&mut conn)? {
         return Err(LedgerError::MigrationValidation);
     }
 
@@ -963,6 +954,21 @@ pub fn migrate_and_validate(path: &Path, manifest: &MigrationManifest) -> Result
         .execute(&mut conn)
         .map_err(db("journal_mode_delete"))?;
     Ok(())
+}
+
+/// `integrity_check` と `foreign_key_check` が、違反を1つも報告しないか。
+fn intact(conn: &mut SqliteConnection) -> Result<bool> {
+    use migration_introspection::{pragma_foreign_key_check, pragma_integrity_check};
+    let bad_integrity: i64 = pragma_integrity_check::table
+        .filter(pragma_integrity_check::integrity_check.ne("ok"))
+        .count()
+        .get_result(conn)
+        .map_err(db("integrity_check"))?;
+    let bad_fk: i64 = pragma_foreign_key_check::table
+        .count()
+        .get_result(conn)
+        .map_err(db("foreign_key_check"))?;
+    Ok(bad_integrity == 0 && bad_fk == 0)
 }
 
 /// 行の出どころ（`REQ-63528B` (g)）。
