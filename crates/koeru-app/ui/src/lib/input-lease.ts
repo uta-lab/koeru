@@ -247,8 +247,8 @@ export const ensureInput = async (
 /**
  * 開いている貸与。 開き直さず、開いていなければ投げる。 鳴らす操作と校正が使う。
  *
- * 開いていなかったことは `inputQuery` に写さない。 写すと校正と回り込みのボタンが
- * 押せなくなり、挿し直して Rust が開き直しても、知らせが来ないので戻らない。
+ * 開いていなかったことは `inputQuery` に写さない。 閉じたことは波形の購読が知らせ、
+ * 戻ったことは `inputQuery` が見に行って見つける。
  */
 export const openedInput = async (queryClient: QueryClient, project: ProjectLease) => {
   const now = await readInput(project);
