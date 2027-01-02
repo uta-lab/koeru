@@ -20,4 +20,7 @@ export const host = {
 
   /** 開いている音源のフォルダを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
   revealProject: () => invoke<null>("reveal_project"),
+
+  /** 保存した診断の控えを、OS のファイルマネージャで見せる（`DEC-BNKG6C`）。 */
+  revealDiagnostics: () => invoke<null>("reveal_diagnostics"),
 };

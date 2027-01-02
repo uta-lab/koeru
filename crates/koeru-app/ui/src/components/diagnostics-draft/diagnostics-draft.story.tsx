@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { DiagnosticsDraft } from ".";
 import { ReadDiagnosticsDraftDocument, SaveDiagnosticsDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { DiagnosticsId } from "~/lib/graphql/scalars";
+import { host } from "~/lib/host";
 
 const 中身 = [
   '{"version":"0.0.0","contract_hash":"5b1f0c7e","os":"macos","unreadable_lines":0,"unreadable_files":0,"omitted_lines":0}',
@@ -72,6 +73,28 @@ export const 保存した: Story = {
     await expect(on(SaveDiagnosticsDocument).sent()).toEqual([
       { operationId: expect.any(String), draft: "d2" },
     ]);
+    await press(canvasElement, "置き場所を開く");
+    await waitFor(() => expect(host.revealDiagnostics).toHaveBeenCalledOnce());
+  },
+};
+
+export const 置き場所を開けなかった: Story = {
+  beforeEach: () => {
+    mocked(host.revealDiagnostics).mockRejectedValue({
+      code: "diagnostics.not_saved",
+      class: "rejected",
+      outcome: "not_committed",
+      action: "meet_condition",
+      message: "保存した控えが見つからない",
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await press(canvasElement, "中身を見る");
+    await press(canvasElement, "この中身を保存する");
+    await press(canvasElement, "置き場所を開く");
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
+      "保存した控えが見つからない",
+    );
   },
 };
 
@@ -84,6 +107,7 @@ export const 保存したあとに見直した: Story = {
     await waitFor(() => expect(canvas.getByRole("status")).toHaveTextContent("保存しました"));
     await press(canvasElement, "見直す");
     await waitFor(() => expect(canvas.getByRole("status")).toBeEmptyDOMElement());
+    await expect(canvas.queryByRole("button", { name: "置き場所を開く" })).toBeNull();
   },
 };
 

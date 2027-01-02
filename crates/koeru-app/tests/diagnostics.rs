@@ -138,6 +138,12 @@ fn 画面に見せた中身が_同じバイトのまま1つだけ残る() {
         !place.bundles().exists(),
         "見ただけでは、どこにも書かないこと"
     );
+    // 保存するまで、ファイルマネージャで見せるものは無い。 見せられた場合は本物の窓が出るので走らせない。
+    let unsaved = support::invoke(&screen.0, "reveal_diagnostics", json!({}));
+    assert_eq!(
+        unsaved.expect_err("断られること")["code"],
+        "diagnostics.not_saved"
+    );
     // 見ているあいだに、記録が増え、古いものが消える。
     let second_log = place.log(2, line("二"));
     fs::remove_file(log).expect("消せる");

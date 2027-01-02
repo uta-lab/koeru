@@ -294,11 +294,15 @@ fn 載るのは許可した欄と_koeruの記録だけ() {
 /// 置き換えると、ほかの試験の失敗の文まで消える。
 #[test]
 fn panic_の文はどこにも出ず_場所だけ残る() {
-    const CHILD: &str = "KOERU_LOCAL_LOG_CHILD";
-    if let Some(dir) = std::env::var_os(CHILD) {
-        panic_in_child(PathBuf::from(dir));
-        return;
+    match std::env::var_os(CHILD) {
+        Some(dir) => panic_in_child(PathBuf::from(dir)),
+        None => watch_child(),
     }
+}
+
+const CHILD: &str = "KOERU_LOCAL_LOG_CHILD";
+
+fn watch_child() {
     let place = Place::new("panic");
     let out = Command::new(std::env::current_exe().expect("自分の場所"))
         .args(["panic_の文はどこにも出ず_場所だけ残る", "--exact"])

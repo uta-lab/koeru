@@ -1,5 +1,7 @@
 //! 契約の曲の口（[`SongHost`]）とアプリの口（[`ApplicationHost`]）の実装。
 
+use std::sync::Arc;
+
 use koeru_runtime::ProjectLease;
 use koeru_runtime::application::{ApplicationHost, DiagnosticsDraft};
 use koeru_runtime::host::HostFailure;
@@ -44,7 +46,7 @@ impl<R: Runtime> SongHost for Songs<R> {
     }
 }
 
-pub(crate) struct Application(pub(crate) Bundles);
+pub(crate) struct Application(pub(crate) Arc<Bundles>);
 
 impl ApplicationHost for Application {
     fn version(&self) -> String {

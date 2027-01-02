@@ -5,6 +5,7 @@ import { Button } from "~/components/button";
 import { graphql } from "~/gql";
 import type { SaveDiagnosticsMutationVariables } from "~/gql/graphql";
 import { execute, newOperationId } from "~/lib/graphql/client";
+import { host } from "~/lib/host";
 import { errorMessage } from "~/lib/ipc";
 
 const ReadDiagnosticsDraft = graphql(`
@@ -50,13 +51,17 @@ export const DiagnosticsDraft = () => {
       return outcome;
     },
   });
+  const reveal = useMutation({ mutationFn: () => host.revealDiagnostics() });
   const read = useMutation({
     mutationFn: () => execute(ReadDiagnosticsDraft, {}),
     // 前の控えを保存したことを、新しい中身の下に残さない。
-    onMutate: () => save.reset(),
+    onMutate: () => {
+      save.reset();
+      reveal.reset();
+    },
   });
   const draft = read.data?.diagnosticsDraft;
-  const error = read.error ?? save.error;
+  const error = read.error ?? save.error ?? reveal.error;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
@@ -95,18 +100,25 @@ export const DiagnosticsDraft = () => {
               >
                 この中身を保存する
               </Button>
-              <span className="text-xs text-2">前に保存したものは置き換わります</span>
+              {save.data === undefined && (
+                <span className="text-xs text-2">前に保存したものは置き換わります</span>
+              )}
+              {/* 保存する前から置く。 文と一緒に挿し込むと読まれない。 */}
+              <p role="status" className="text-sm text-1">
+                {save.data !== undefined && (
+                  <>
+                    保存しました。
+                    <span className="select-text font-mono">{save.data.fileName}</span>
+                  </>
+                )}
+              </p>
+              {save.data !== undefined && (
+                <Button onClick={() => reveal.mutate()}>置き場所を開く</Button>
+              )}
             </div>
           </>
         )}
 
-        <p role="status" className="text-sm text-1 empty:hidden">
-          {save.data !== undefined && (
-            <>
-              保存しました。<span className="select-text font-mono">{save.data.fileName}</span>
-            </>
-          )}
-        </p>
         {error !== null && (
           <p role="alert" className="text-sm text-rec">
             {errorMessage(error)}

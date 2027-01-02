@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{LocalLog, fields, files};
+use crate::error::AppError;
 
 /// 控えに入れるログの上限（バイト）。 新しい側から入れ、入らなかった行は数だけを書く。
 const MAX_LOG_BYTES: usize = 1024 * 1024;
@@ -106,6 +107,31 @@ impl Bundles {
             .and_then(|logs| replace(&beside(logs), draft.text.as_bytes()))
             .map_err(|e| HostFailure::of(BundleError::Write(e), Outcome::NotCommitted))?;
         Ok(Some(FILE_NAME.to_owned()))
+    }
+
+    /// 保存した控えを、OS のファイルマネージャで見せる。 場所は画面へ返さない（`REQ-KW0AR4`）。
+    ///
+    /// # Errors
+    ///
+    /// 保存したものが無い、OS が開けない。
+    pub(crate) fn reveal(&self) -> Result<(), AppError> {
+        let saved = self.logs().map(|logs| beside(logs).join(FILE_NAME));
+        let Some(saved) = saved.ok().filter(|path| path.is_file()) else {
+            // 本人が動かした、消したこともありうる。
+            return Err(AppError::new(
+                "diagnostics.not_saved",
+                Class::Rejected,
+                "保存した控えが見つからない",
+            ));
+        };
+        // OS の失敗の中身はパスを含みうるので捨てる。
+        tauri_plugin_opener::reveal_item_in_dir(&saved).map_err(|_| {
+            AppError::new(
+                "diagnostics.reveal_failed",
+                Class::Unsupported,
+                "控えの置き場所を開けない",
+            )
+        })
     }
 
     fn logs(&self) -> io::Result<&Path> {

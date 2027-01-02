@@ -9,8 +9,10 @@ import {
   PrivacyDocument,
   PrivacyPanel_PrivacySettingsFragmentDoc,
   type PrivacyPanel_PrivacySettingsFragment,
+  ReadDiagnosticsDraftDocument,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
+import type { DiagnosticsId } from "~/lib/graphql/scalars";
 import { withRouter } from "~/lib/story-router";
 
 /** 訊いていないのが製品の既定（`REQ-3QBQDJ`）。 */
@@ -67,6 +69,25 @@ export const 利用状況だけオン: Story = {
     await expect(
       canvas.getByRole("switch", { name: "クラッシュ報告" }).getAttribute("aria-checked"),
     ).toBe("false");
+  },
+};
+
+/** 同意とは関係なく、自分の端末の記録を見られる（`REQ-VJPVP3`）。 */
+export const 診断の控えを見ている: Story = {
+  render: () => withRouter(<SettingsScreen />, "/settings?tab=privacy"),
+  beforeEach: () => {
+    on(ReadDiagnosticsDraftDocument).respond(() => ({
+      diagnosticsDraft: {
+        id: "d1" as DiagnosticsId,
+        text: '{"version":"0.0.0","contract_hash":"5b1f0c7e","os":"macos","unreadable_lines":0,"unreadable_files":0,"omitted_lines":0}\n{"at":"2027-01-01T09:00:00Z","level":"INFO","target":"koeru_app_lib","message":"起動した","fields":{},"spans":[]}\n',
+      },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "中身を見る" }));
+    await expect(await canvas.findByRole("textbox")).toBeVisible();
+    await expect(on(ChoosePrivacyConsentDocument).sent()).toHaveLength(0);
   },
 };
 

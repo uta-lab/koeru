@@ -92,6 +92,9 @@ pub fn manage<R: Runtime>(
     diagnostics: Bundles,
     operations: Operations,
 ) {
+    let diagnostics = Arc::new(diagnostics);
+    // 保存した控えを見せる口（`host_shell`）も、同じものを引く。
+    app.manage(Arc::clone(&diagnostics));
     app.manage(Arc::new(Executor::new(
         Services {
             privacy,

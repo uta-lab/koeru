@@ -82,7 +82,7 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 |---|---|---|
 | `stop_preview` | `Mutation.stopPlayback` | Mutation |
 
-OS のファイルマネージャを開く操作（`reveal_release`、`reveal_project`）は desktop host の API で、SDL に
+OS のファイルマネージャを開く操作（`reveal_release` など）は desktop host の API で、SDL に
 足さない（`DEC-R9D5SA`）。 tauri-specta も通さず、`crates/koeru-app/src/host_shell.rs` が受ける。 渡すのは
 `ReleaseId` だけで、在り処は host が引き、画面へ返さない（`REQ-KW0AR4`）。
 
