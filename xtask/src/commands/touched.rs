@@ -616,11 +616,11 @@ mod tests {
         assert_eq!(hunk_span("-1 +1 @@", '+'), Some((1, 1)));
         // 反対側の見出しを行数として読まない。`+837` は数ではなく次の側の印。
         assert_eq!(
-            hunk_span("-837 +837 @@ id = 'CMP-060'", '-'),
+            hunk_span("-837 +837 @@ id = 'TR-fix-60'", '-'),
             Some((837, 1))
         );
         assert_eq!(
-            hunk_span("-837 +837 @@ id = 'CMP-060'", '+'),
+            hunk_span("-837 +837 @@ id = 'TR-fix-60'", '+'),
             Some((837, 1))
         );
     }

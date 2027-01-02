@@ -39,7 +39,7 @@ cargo deny check
 ## 実行した件数を見る
 
 `cargo test` の緑は「実行した」ではない。 CI が判定に使うのは受領証で、試験 binary を
-1本ずつ走らせて件数を `meta/suites/` の登録と突き合わせる（`DEC-60V7MK`）。
+1本ずつ走らせて件数を `meta/verification/probes/` の登録と突き合わせる（`DEC-60V7MK`）。
 
 ```bash
 cargo xtask test-receipt               # 組み立てて走らせ、登録と突き合わせる
@@ -51,12 +51,12 @@ cargo xtask check-portfolio            # 登録の漏れだけを見る。組み
 登録（`manual`）より多い無視。 受領証は `target/receipts/{実行器}-{OS}-{backend}.json`。
 
 doctest も数える。 `--no-run` の組み立てには出てこないので、`cargo test --workspace --doc`
-を別に1回走らせ、crate ごとに `target = 'doc'` の suite と突き合わせる。 doctest を足した
+を別に1回走らせ、crate ごとに `target = 'doc'` の登録と突き合わせる。 doctest を足した
 crate に登録が無ければ落ちる。 以前は CI で doctest が1件も走っていなかった。
 Windows では走らせない。 tauri-build が検索パスに置く空の `msvcrt.lib` を、cargo が
 全 crate の doctest に渡してしまい、リンクで落ちる。
 
-試験ファイルを足したら、`meta/suites/` にも1件足す。 `min_cases` は、その試験が
+試験ファイルを足したら、`meta/verification/probes/` にも1件足す。 `min_cases` は、その試験が
 件数を求められるどの環境でも下回らない数にする（書いていない OS では cfg で外れる
 ものがある）。
 
@@ -66,7 +66,7 @@ Windows では走らせない。 tauri-build が検索パスに置く空の `msv
 
 ### 受領証を突き合わせる（view）
 
-要る Probe（`meta/suites/` の登録）の `platforms` × `backends` のセルごとに、受領証が届いて
+要る Probe（`meta/verification/probes/` の登録）の `platforms` × `backends` のセルごとに、受領証が届いて
 いるか、信用できるかを出す。 検査ではないので、不足があっても終了コードは 0。 受領証の
 ディレクトリが読めないときだけ落ちる。
 
@@ -304,7 +304,6 @@ cargo xtask touched > /tmp/brief.md
 
 ```bash
 cargo xtask new-id DEC            # まだ使われていない ID
-cargo xtask next-id SUITE-ALIGN   # 番号で数える種類だけは、次の番号
 cargo xtask index-fsl-ids         # FSL に ID を足すか消したら。 fslc lint の規約を作り直す
 ```
 

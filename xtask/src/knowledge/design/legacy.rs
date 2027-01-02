@@ -456,6 +456,8 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("title"),
             data("confidence"),
             data("notes"),
+            // まだ実装していない理由（`DEC-AMNQ23`）。
+            data("unimplemented"),
             edge("depends_on", "depends_on"),
             Field {
                 name: "formalized_as",
@@ -878,6 +880,13 @@ impl<'a> Requirement<'a> {
 
     pub(crate) fn depends_on(&self) -> Vec<String> {
         self.0.strs("depends_on")
+    }
+
+    /// まだ実装していない理由（`DEC-AMNQ23`）。 欄が無ければ `None`。
+    ///
+    /// 空の理由は `check-meta` が落とすので、ここでは区別しない。
+    pub(crate) fn unimplemented(&self) -> Option<&'a str> {
+        text(self.0, "unimplemented")
     }
 
     /// 外部部品が要らないという宣言。 legacy の欄そのもの。 目標では要件の網羅を

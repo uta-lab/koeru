@@ -46,9 +46,6 @@ affects_requirements = [
   'REQ-CEAQ6X',
   'REQ-555C6Q',
 ]
-affects_budgets = [
-  'BUDGET-MEMORY-001',
-]
 affects_questions = [
   'Q-WJT9B0',
 ]

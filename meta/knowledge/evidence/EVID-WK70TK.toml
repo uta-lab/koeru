@@ -1,0 +1,41 @@
+schema = 'evidence'
+id = 'EVID-WK70TK'
+title = '採否を決めていない部品の候補と、そのライセンス'
+kind = 'component_survey'
+source = '旧い部品の台帳の行。 台帳は `DEC-3E0Q1W` で廃した'
+provenance = '''
+採否の判断が無く、台帳を消すとどこにも残らなくなる候補だけを写した。 判断のある部品の理由は、
+それぞれの判断記録が持つ。
+
+写すときに、上流のライセンスは確かめ直していない。 採るときは原文を見る。 採否が決まったら
+判断記録に書き、ここの行は消す。
+'''
+confidence = 'Assumption'
+supports_requirements = [
+  'REQ-767T61',
+  'REQ-DEEM8M',
+  'REQ-5FHFXS',
+  'REQ-TW1WJD',
+  'REQ-K17FQ5',
+  'REQ-JM8TNV',
+  'REQ-QVQYZ2',
+  'REQ-6H4HS6',
+  'REQ-QX54CN',
+  'REQ-2THZ3S',
+  'REQ-KV4AR5',
+  'REQ-F34AR0',
+]
+findings = [
+  '[Assumption] 自動更新（`REQ-767T61`）: Velopack は MIT で、インストーラも作る。 tauri-plugin-updater は Apache-2.0 / MIT で Tauri の公式。 署名鍵の運用と、Flatpak では使わない前提の確認が要る。',
+  '[Unknown] 自動更新（`REQ-767T61`）: macOS の Sparkle 2.x は、同梱する第三者のコードの条項を確かめていない。',
+  '[Assumption] 利用計測とクラッシュの報告（`REQ-DEEM8M`、`REQ-5FHFXS`）: sentry は MIT。 tracing-opentelemetry は MIT / Apache-2.0。',
+  '[Assumption] 第三者ライセンスの一覧（`REQ-TW1WJD`）: cargo-about は MIT / Apache-2.0。 crate は覆えるが、モデルの重みと辞書は覆えない。',
+  '[Assumption] 自動推定の失敗の見つけ方の参照（`REQ-JM8TNV`、`REQ-K17FQ5`）: oto_estimation_checker は THE SUSHI-WARE LICENSE。 表示を残せば自由に使える。',
+  '[Assumption] oto.ini と lab の読み書きの参照（`REQ-6H4HS6`、`REQ-QVQYZ2`）: utaupy は THE SUSHI-WARE LICENSE。',
+  '[Unknown] oto の一括操作と比率の規約の参照: 「oto.ini まとめて改造ましーん」は、ライセンスが分からない。',
+  '[Assumption] 録音リストの最小化（`REQ-QX54CN`、`REQ-2THZ3S`、`REQ-KV4AR5`）: 厳密に解くなら good_lp（+ HiGHS、MIT）、経路の探索の補助は pathfinding（Apache-2.0 OR MIT）。 録音リストの生成器の参照は reclisrgen-（Apache-2.0）と vcv-generator（MIT）。',
+  '[Assumption] 中間表現のハッシュ（`REQ-F34AR0`）: xxHash のライブラリ部は BSD-2-Clause。',
+  '[Assumption] worldline が引く2つ: abseil-cpp（Apache-2.0、NOTICE を残す）と libnpy（MIT、デバッグ用なので配布物から外せる）。',
+  '[Assumption] 一括編集のスクリプトを開けるとき（初期のスコープの外）: quickjs-ng は MIT。',
+  '[Unknown] wav 以外の音声の読み書き: libsndfile は、ライセンスを確かめていない。',
+]

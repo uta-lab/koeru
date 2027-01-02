@@ -38,5 +38,4 @@ review_triggers = [
 ]
 establishes_requirements = ['REQ-JKAJV1', 'REQ-MMT27C', 'REQ-8RDEX4']
 affects_requirements = ['REQ-FE43WT', 'REQ-KZEH30', 'REQ-5KJJ6R']
-affects_budgets = ['BUDGET-LATENCY-001', 'BUDGET-MEMORY-001']
 affects_decisions = ['DEC-N41WVV']

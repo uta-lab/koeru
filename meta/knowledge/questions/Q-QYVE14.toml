@@ -56,9 +56,3 @@ affects_requirements = [
 affects_decisions = [
   'DEC-8AYKHJ',
 ]
-affects_components = [
-  'CMP-108',
-  'CMP-109',
-  'CMP-110',
-  'CMP-111',
-]

@@ -25,7 +25,3 @@ DEC-DYYYE9 で実装スタックは Rust + Tauri と決まっており、GUI 基
 review_triggers = [
   'Tauri で足りない描画要件が出て、代替が Qt / JUCE しかないと分かったとき',
 ]
-affects_components = [
-  'CMP-049',
-  'CMP-050',
-]
