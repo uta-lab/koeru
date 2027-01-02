@@ -4,6 +4,7 @@ title = 'xtask の各コマンドの振る舞い（fixture のリポジトリに
 targets = ['HYP-K242E6']
 limitations = '''
 当たるのは `test-receipt` と `check-portfolio` の分だけ。
+`min_cases` は Windows の件数。 読めないディレクトリを作る1件は、Unix でだけ組む。
 '''
 method = 'executed-test'
 
@@ -11,4 +12,4 @@ runner = 'cargo'
 package = 'xtask'
 target = 'commands'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 46
+min_cases = 101

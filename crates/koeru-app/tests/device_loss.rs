@@ -328,10 +328,9 @@ fn 実機のマイクが消えて戻ると録れる状態へ戻る() {
 fn 実機での抜き差しから復帰できる() {
     let mut studio = project("real-hardware");
     let devices = Studio::devices().expect("デバイスを挙げられる");
-    let Some(device) = devices.first() else {
-        println!("入力デバイスが無い。抜き差しの実機ハーネスは省略する");
-        return;
-    };
+    let device = devices
+        .first()
+        .expect("入力デバイスが無い。マイクをつないで走らせる");
     studio.arm_device(&device.id).expect("開ける");
     println!("この device を今すぐ取り外し、10 秒待ってから挿し直してください: {device:?}");
     std::thread::sleep(std::time::Duration::from_secs(15));
