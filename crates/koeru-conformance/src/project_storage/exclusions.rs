@@ -15,16 +15,6 @@ const DRIFT: Cause = Cause::Drift { issue: 618 };
 
 pub const EXCLUSIONS: &[Exclusion] = &[
     Exclusion {
-        id: "FINITE_TAKES",
-        cause: Cause::Finite,
-        reason: "MAX_TAKES は検証用の上限。 録り直しに上限は無い（DEC-7K3K46）",
-        covers: |c| {
-            c.target.action == "declare_capture"
-                && !in_use(c)
-                && (count(c, "takes") == 2 || count(c, "invalid") == 2)
-        },
-    },
-    Exclusion {
         id: "FINITE_CRASHES",
         cause: Cause::Finite,
         reason: "MAX_CRASHES と MAX_IDLE_CRASHES は検証用の上限。 落ちる回数は製品が決めない",
@@ -43,8 +33,7 @@ pub const EXCLUSIONS: &[Exclusion] = &[
         reason: "台帳は、WAV が確定しているかを見ない。 確定してから載せる順は \
                  Studio::finish_capture が守る（DEC-HJJJT1）",
         covers: |c| match c.target.action.as_str() {
-            "commit_take" => in_use(c) && wav(c) != "Finalized",
-            "discard_invalid_take" => in_use(c) && wav(c) == "NoFile",
+            "commit_take" | "discard_invalid_take" => in_use(c) && wav(c) != "Finalized",
             _ => false,
         },
     },
@@ -54,24 +43,6 @@ pub const EXCLUSIONS: &[Exclusion] = &[
         reason: "PartialTake::create は、同じ場所の書きかけを開き直す。 録っている間に始めないのは \
                  Session::start_take が見る（recording-input）",
         covers: |c| c.target.action == "start_take" && wav(c) != "NoFile" && uses_target(c),
-    },
-    Exclusion {
-        id: "INVALID_AFTER_FILE",
-        cause: DRIFT,
-        reason: "仕様は、無効にするのをファイルの確定より前としている。 実装は、確定してから \
-                 取りこぼしを数え、無効なテイクとして残す",
-        covers: |c| c.target.action == "discard_invalid_take" && wav(c) == "Finalized",
-    },
-    Exclusion {
-        id: "RETRY_WHILE_RECORDING",
-        cause: DRIFT,
-        reason: "仕様は、録っている間の送り直しを断る。 実装は、次を録っていても先の受領証で答える。 \
-                 テイクは増えない",
-        covers: |c| {
-            c.target.action == "retry_commit"
-                && recording(c)
-                && c.state()["receipt"]["kind"] == "some"
-        },
     },
     Exclusion {
         id: "UNGUARDED_RECOVER_WHILE_RECORDING",
@@ -126,7 +97,7 @@ pub const PROCEDURES: &[Procedure] = &[
     Procedure {
         id: "FINITE_VALID_TAKES",
         cause: Cause::Finite,
-        reason: "除外 FINITE_TAKES のうち、有効なテイクが2件ある行",
+        reason: "MAX_TAKES は検証用の上限。 録り直しに上限は無い（DEC-7K3K46）",
         connect: |work| Box::new(ProjectStorage::new(work)),
         setup: &[
             ("declare_capture", &[("i", 0)]),
@@ -142,23 +113,22 @@ pub const PROCEDURES: &[Procedure] = &[
         accepted_by: Side::Implementation,
     },
     Procedure {
-        id: "RECORD_MORE_WITHOUT_INTENT",
-        cause: DRIFT,
-        reason: "仕様は、完成後の録り足しに予定を求めない。 実装は、ほかの予定を録音に使っていれば断る",
+        id: "FINITE_INVALID_TAKES",
+        cause: Cause::Finite,
+        reason: "同じ上限を、無効なテイクで見る",
         connect: |work| Box::new(ProjectStorage::new(work)),
         setup: &[
             ("declare_capture", &[("i", 0)]),
             ("start_take", &[("i", 0)]),
             ("finalize_file", &[]),
-            ("commit_take", &[]),
-            ("declare_capture", &[("i", 1)]),
-            ("start_take", &[("i", 1)]),
-            ("finalize_file", &[]),
-            ("commit_take", &[]),
+            ("discard_invalid_take", &[]),
             ("declare_capture", &[("i", 0)]),
+            ("start_take", &[("i", 0)]),
+            ("finalize_file", &[]),
+            ("discard_invalid_take", &[]),
         ],
-        last: ("record_more_after_complete", &[("i", 0)]),
-        accepted_by: Side::Spec,
+        last: ("declare_capture", &[("i", 0)]),
+        accepted_by: Side::Implementation,
     },
 ];
 
