@@ -1,6 +1,6 @@
 //! KOERU の仕様ゲート。
 //!
-//! FSL は形式的な契約の正本で、Decision / Question / Evidence / Budget / Profile は扱わない。
+//! FSL は形式的な契約の正本で、Decision / Question / Evidence / Profile は扱わない。
 //! このツールはその外側だけを担当し、meta が FSL と技術要件の ID へ実際に繋がっているかを確かめる。
 //! 仕様コンパイラではない。FSL のグラフへ外部情報を接続するブリッジとリリースゲートである。
 //!

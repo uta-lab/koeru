@@ -20,12 +20,7 @@ pub(super) const REQUIREMENT_KIND: &str = "requirement";
 pub(super) const FSL_KIND: &str = "fsl-requirement";
 
 /// 技術要件を指す欄。 行き先が技術要件でなければ「存在しない」。
-pub(super) const REQUIREMENT_FIELDS: &[&str] = &[
-    "affects_requirements",
-    "supports_requirements",
-    "source_requirements",
-    "derives_from_requirements",
-];
+pub(super) const REQUIREMENT_FIELDS: &[&str] = &["affects_requirements", "supports_requirements"];
 
 /// FSL の要求を指す欄。
 pub(super) const FSL_FIELDS: &[&str] = &["affects_fsl", "includes_fsl"];
@@ -36,30 +31,17 @@ pub(super) const META_FIELDS: &[&str] = &[
     "supports_decisions",
     "affects_questions",
     "affects_evidence",
-    "affects_components",
-    "affects_targets",
-    "affects_budgets",
-    "source_targets",
-    "derives_from",
     "blocks_profiles",
     "decisions",
-    "budgets",
     "supersedes",
 ];
 
 /// 1件1ファイルの schema。 上の欄が graph の edge になるのはこの記録だけ。
 ///
-/// 収集ファイルの項目（`[[component]]` など）はこれらの欄を持たない。 収集ファイルの
+/// 収集ファイルの項目（`[[requirement]]` など）はこれらの欄を持たない。 収集ファイルの
 /// 直下に置かれた欄は記録ではないので edge にならず、`check-meta` が `SourceRecord` で
 /// 読んで、行き先の実在だけを graph に尋ねる。
-const ENTITY_SCHEMAS: &[&str] = &[
-    "decision",
-    "question",
-    "evidence",
-    "budget",
-    "profile",
-    "scale-reference",
-];
+const ENTITY_SCHEMAS: &[&str] = &["decision", "question", "evidence", "profile"];
 
 const NODE_KINDS: &[NodeKind] = &[
     NodeKind {
@@ -96,28 +78,8 @@ const NODE_KINDS: &[NodeKind] = &[
         kind: "evidence",
     },
     NodeKind {
-        schema: "component-ledger",
-        kind: "component",
-    },
-    NodeKind {
-        schema: "budget",
-        kind: "budget",
-    },
-    NodeKind {
-        schema: "target-set",
-        kind: "target",
-    },
-    NodeKind {
-        schema: "scale-reference",
-        kind: "scale-reference",
-    },
-    NodeKind {
         schema: "profile",
         kind: "profile",
-    },
-    NodeKind {
-        schema: "test-portfolio",
-        kind: "suite",
     },
 ];
 
@@ -247,18 +209,14 @@ mod tests {
         }
     }
 
-    /// 収集ファイルの schema も node にする。 `affects_components` などの行き先になる。
+    /// 収集ファイルの schema も node にする。 `affects_requirements` などの行き先になる。
     #[test]
     fn 収集ファイルの項目も_node_になる() {
         let reg = registry();
-        for schema in [
-            "requirement-set",
-            "component-ledger",
-            "target-set",
-            "test-portfolio",
-        ] {
-            assert!(reg.kind_for_schema(schema).is_some(), "{schema}");
-        }
+        assert_eq!(
+            reg.kind_for_schema("requirement-set"),
+            Some(REQUIREMENT_KIND)
+        );
         assert_eq!(reg.fsl_node_kind, Some(FSL_KIND));
     }
 }

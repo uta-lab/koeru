@@ -40,10 +40,9 @@ pub(crate) fn check_profile(ctx: &CheckContext<'_>, rep: &mut Report) {
     rep.note_code(
         "profile.summary",
         format!(
-            "{profile_id}: FSL の要求 {} 件 / 決定 {} 件 / 予算 {} 件",
+            "{profile_id}: FSL の要求 {} 件 / 決定 {} 件",
             profile.strs("includes_fsl").len(),
-            profile.strs("decisions").len(),
-            profile.strs("budgets").len()
+            profile.strs("decisions").len()
         ),
     );
 

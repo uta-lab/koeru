@@ -199,8 +199,8 @@ fn check_shape(e: &Entry, rep: &mut Report) {
     let Some((key, prefix, required)) = e.shape.collection else {
         return;
     };
-    // 宣言したキー以外に表の配列があるのは、たいてい `[[component]]` を
-    // `[[componnet]]` と書いたような打ち間違い。**一部だけ間違えると配列は空にならず、
+    // 宣言したキー以外に表の配列があるのは、たいてい `[[requirement]]` を
+    // `[[requirment]]` と書いたような打ち間違い。**一部だけ間違えると配列は空にならず、
     // その分だけ黙って減る。**
     for (k, v) in &e.table {
         if k == key {
