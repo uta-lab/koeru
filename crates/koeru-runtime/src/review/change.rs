@@ -117,7 +117,15 @@ pub fn change_entry(
             };
             let len_ms = ms_of(frames);
             file_len_ms = Some(len_ms);
-            q.human_move(handle, slot, ms_of(position), len_ms)?;
+            // 左ブランクは標本の間にもある。 同じ標本へ置いた値は同じ位置にする。 端数だけ手前に
+            // 置くと負の値になり、見た目は重なっているのに書き出しの前の検証が止める。
+            let offset_ms = q
+                .get(handle)
+                .map(|e| e.oto)
+                .filter(|oto| slot != Slot::Offset && at_sample(oto.offset_ms) == position)
+                .map(|oto| oto.offset_ms);
+            let at_ms = offset_ms.unwrap_or_else(|| ms_of(position));
+            q.human_move(handle, slot, at_ms, len_ms)?;
         }
         EntryChange::Revert { slot } => q.revert_to_auto(handle, slot)?,
     }
@@ -133,6 +141,11 @@ pub fn change_entry(
 #[must_use]
 pub fn ms_of(samples: i64) -> f64 {
     samples as f64 * 1000.0 / f64::from(MASTER_RATE_HZ)
+}
+
+/// [`ms_of`] の逆。 いちばん近い標本の番号。
+fn at_sample(ms: f64) -> i64 {
+    (ms * f64::from(MASTER_RATE_HZ) / 1000.0).round() as i64
 }
 
 /// 確認待ちをまとめて確定する（`OBL-2D74VR`）。 返るのは確定した件数。
@@ -453,6 +466,48 @@ mod tests {
         let mut want = before.positions(frames, MASTER_RATE_HZ);
         want[0] = 4_851;
         assert_eq!(after.oto.positions(frames, MASTER_RATE_HZ), want);
+    }
+
+    /// 左ブランクが標本の間にあっても、同じ標本へ重ねた値は止められない。
+    #[test]
+    fn 左ブランクと同じ標本へ置いた値は違反にならない() {
+        let (mut l, take, handle) = 置いた台帳(EntryState::AutoConfirmed, 60.0);
+        let mut oto = 今の(&mut l, &handle).oto;
+        // 4414.41 標本目。 4414 標本目は、これより手前。
+        oto.offset_ms = 100.1;
+        l.put_review_entry(
+            take,
+            ALIAS,
+            &oto,
+            EntryState::AutoConfirmed.as_str(),
+            [false; 5],
+        )
+        .expect("書ける");
+        let to = EntryChange::Move {
+            slot: Slot::Preutterance,
+            position: 4_414,
+        };
+        let left = change_entry(&mut l, &handle, Some(take), to).expect("動かせる");
+        assert_eq!(left, []);
+        assert_eq!(今の(&mut l, &handle).oto.preutterance_ms, 0.0);
+        let done = validate_entries(&mut l).expect("検証できる");
+        assert_eq!(done.blocked, []);
+    }
+
+    /// 端に置いて固定した右ブランクは、左ブランクを動かしても検証で止まらない。
+    #[test]
+    fn 末尾に固定した右ブランクは左ブランクを動かしても止まらない() {
+        let (mut l, take, handle) = 置いた台帳(EntryState::AutoConfirmed, 60.0);
+        let mut moved = |slot, position| {
+            let to = EntryChange::Move { slot, position };
+            change_entry(&mut l, &handle, Some(take), to).expect("動かせる");
+        };
+        moved(Slot::Cutoff, 44_100);
+        for position in (1..8_000).step_by(401) {
+            moved(Slot::Offset, position);
+        }
+        let done = validate_entries(&mut l).expect("検証できる");
+        assert_eq!(done.blocked, []);
     }
 
     #[test]

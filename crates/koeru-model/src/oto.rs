@@ -90,21 +90,26 @@ impl Oto {
     #[must_use]
     pub fn positions(&self, file_frames: u64, rate_hz: u32) -> [i64; 5] {
         let file_len_ms = file_frames as f64 * 1000.0 / f64::from(rate_hz);
-        // [`Self::cutoff_position_ms`] は左ブランクより前を左ブランクに丸める。 丸めると、
-        // 追い越したときに右ブランクまで動いて見え、動かした先とも違う位置が返る。
-        let cutoff_at_ms = if self.cutoff_ms <= 0.0 {
-            self.offset_ms - self.cutoff_ms
-        } else {
-            file_len_ms - self.cutoff_ms
-        };
         [
             self.offset_ms,
             self.offset_ms + self.consonant_ms,
-            cutoff_at_ms,
+            self.cutoff_at_ms(file_len_ms),
             self.offset_ms + self.preutterance_ms,
             self.offset_ms + self.overlap_ms,
         ]
         .map(|ms| (ms * f64::from(rate_hz) / 1000.0).round() as i64)
+    }
+
+    /// 右ブランクを置いた位置（ファイル先頭から）。
+    ///
+    /// [`Self::cutoff_position_ms`] は左ブランクより前を左ブランクに丸める。 丸めると、
+    /// 追い越したときに右ブランクまで動いて見え、動かした先とも違う位置が返る。
+    fn cutoff_at_ms(&self, file_len_ms: f64) -> f64 {
+        if self.cutoff_ms <= 0.0 {
+            self.offset_ms - self.cutoff_ms
+        } else {
+            file_len_ms - self.cutoff_ms
+        }
     }
 
     /// `slot` の位置だけを `at_ms`（ファイル先頭から）へ動かした5値。 ほかの値の指す位置は
@@ -122,20 +127,13 @@ impl Oto {
                     return next;
                 }
                 next.offset_ms = at_ms;
-                next.consonant_ms -= shift;
-                next.preutterance_ms -= shift;
-                next.overlap_ms -= shift;
-                // 正の右ブランクはファイル末尾からの距離で、左ブランクに依らない。
-                if self.cutoff_ms <= 0.0 {
-                    let end_ms = self.offset_ms - self.cutoff_ms;
-                    next.cutoff_ms = cutoff_to(end_ms, at_ms, true, file_len_ms);
-                }
+                next.consonant_ms = settled(next.consonant_ms - shift);
+                next.preutterance_ms = settled(next.preutterance_ms - shift);
+                next.overlap_ms = settled(next.overlap_ms - shift);
+                next.cutoff_ms = cutoff_to(self.cutoff_at_ms(file_len_ms), at_ms, file_len_ms);
             }
             Slot::Consonant => next.consonant_ms = at_ms - self.offset_ms,
-            Slot::Cutoff => {
-                next.cutoff_ms =
-                    cutoff_to(at_ms, self.offset_ms, self.cutoff_ms <= 0.0, file_len_ms);
-            }
+            Slot::Cutoff => next.cutoff_ms = cutoff_to(at_ms, self.offset_ms, file_len_ms),
             Slot::Preutterance => next.preutterance_ms = at_ms - self.offset_ms,
             Slot::Overlap => next.overlap_ms = at_ms - self.offset_ms,
         }
@@ -176,17 +174,34 @@ impl Oto {
     }
 }
 
-/// 右ブランクを `end_ms`（ファイル先頭から）に置くときの `cutoff_ms`。 持っていた表し方を保つ。
+/// 足し引きの丸めの幅（ミリ秒）。 1標本の 1/20000 ほどで、置ける位置の刻みよりずっと細かい。
+const ROUNDING_MS: f64 = 1e-6;
+
+/// 相対の値を足し引きで直したときに残る端数を、0 に揃える。
 ///
-/// `cutoff_ms` の 0 は「使う区間が無い」と読むので、ファイル末尾ちょうどは負の表し方にする。
-/// 左ブランク以前に置いた右ブランクは負で書けないので、末尾からの距離で持つ。
-fn cutoff_to(end_ms: f64, offset_ms: f64, relative: bool, file_len_ms: f64) -> f64 {
+/// 左ブランクと同じ位置へ来た値が `-1e-14` になると、負の値の違反に数えられ、固定した値なら
+/// 書き出しの前の検証が止める。
+fn settled(ms: f64) -> f64 {
+    if ms.abs() < ROUNDING_MS { 0.0 } else { ms }
+}
+
+/// 右ブランクを `end_ms`（ファイル先頭から）に置くときの `cutoff_ms`。 使う区間があれば、いつも
+/// 負の表し方にする（`REQ-788TAQ`）。
+///
+/// 左ブランク以前に置いた右ブランクは負で書けないので、そのあいだだけ末尾からの距離で持つ。
+/// 0 は「左ブランクと同じ位置」と読むので、末尾ちょうどには、位置が変わらない最小の正の値を使う。
+fn cutoff_to(end_ms: f64, offset_ms: f64, file_len_ms: f64) -> f64 {
+    // 末尾を丸めの分だけ越えると、切り出しがファイルを超えた違反になる。
+    let end_ms = if settled(end_ms - file_len_ms) == 0.0 {
+        file_len_ms
+    } else {
+        end_ms
+    };
     let usable = end_ms - offset_ms;
-    let from_end = file_len_ms - end_ms;
-    if usable > 0.0 && (relative || from_end <= 0.0) {
+    if usable > 0.0 {
         -usable
     } else {
-        from_end
+        (file_len_ms - end_ms).max(f64::MIN_POSITIVE)
     }
 }
 
@@ -343,11 +358,6 @@ mod tests {
                     let mut want = before;
                     want[at] = target;
                     assert_eq!(moved.positions(44_100, 44_100), want, "{slot:?}");
-                    assert_eq!(
-                        moved.cutoff_ms > 0.0,
-                        o.cutoff_ms > 0.0,
-                        "右ブランクの表し方を保つ"
-                    );
                 }
             }
         }
@@ -372,6 +382,48 @@ mod tests {
         let back = over.moved(Slot::Offset, 100.0, 1000.0);
         assert_eq!(back.positions(44_100, 44_100), before);
         assert!((back.usable_ms(1000.0) - 30.0).abs() < 1e-9);
+        assert!(back.cutoff_ms < 0.0, "負の表し方へ戻る");
+    }
+
+    /// 末尾に置いた右ブランクは、左ブランクを末尾より先へ動かして戻しても末尾に残る。
+    #[test]
+    fn 末尾の右ブランクは左ブランクが末尾を越えても動かない() {
+        let o = Oto {
+            offset_ms: 100.0,
+            consonant_ms: 20.0,
+            cutoff_ms: -900.0,
+            preutterance_ms: 10.0,
+            overlap_ms: 5.0,
+        };
+        for beyond in [1000.0, 1200.0] {
+            let over = o.moved(Slot::Offset, beyond, 1000.0);
+            assert_eq!(over.positions(44_100, 44_100)[2], 44_100);
+            assert!(over.violations(1000.0).contains(&Violation::EmptyRegion));
+            let back = over.moved(Slot::Offset, 100.0, 1000.0);
+            assert_eq!(back.cutoff_ms, -900.0);
+        }
+    }
+
+    /// 足し引きの端数で、置いた場所どおりの値が違反にならない。
+    #[test]
+    fn 端数を違反に数えない() {
+        let len_ms = 1234.5;
+        let at = |sample: i64| sample as f64 * 1000.0 / 44_100.0;
+        let mut o = Oto {
+            offset_ms: 80.123,
+            consonant_ms: 100.456,
+            cutoff_ms: -520.789,
+            preutterance_ms: 70.012,
+            overlap_ms: 23.345,
+        }
+        .moved(Slot::Cutoff, len_ms, len_ms)
+        .moved(Slot::Preutterance, at(9_001), len_ms);
+        for sample in (1..9_000).step_by(37) {
+            o = o.moved(Slot::Offset, at(sample), len_ms);
+            assert!(o.usable_ms(len_ms) <= len_ms - o.offset_ms, "{sample}");
+        }
+        o = o.moved(Slot::Offset, at(9_001), len_ms);
+        assert_eq!(o.preutterance_ms, 0.0);
     }
 
     /// 左ブランクでなければ、変わる数は動かした値のものだけ。 ほかは1ビットも変えない。
