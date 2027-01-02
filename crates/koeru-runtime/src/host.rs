@@ -18,7 +18,7 @@ use koeru_failure::{Action, Class, Failure, Outcome};
 use crate::{ProjectLease, RuntimeError};
 
 /// 持つ側で走った意図の失敗。 持つ側の失敗の型はここから見えないので、値に写して渡す。
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct HostFailure {
     pub code: &'static str,
     pub class: Class,
@@ -55,6 +55,19 @@ impl HostFailure {
     pub fn at(mut self, revision: Option<String>) -> Self {
         self.revision = revision;
         self
+    }
+}
+
+/// 元の失敗は出さない。 manifest の構文の誤りは、音源名の入った全文を抱えている。
+impl std::fmt::Debug for HostFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HostFailure")
+            .field("code", &self.code)
+            .field("class", &self.class)
+            .field("action", &self.action)
+            .field("outcome", &self.outcome)
+            .field("revision", &self.revision)
+            .finish_non_exhaustive()
     }
 }
 
@@ -483,6 +496,18 @@ mod tests {
                 })
             })
             .expect("走ること")
+    }
+
+    #[test]
+    fn 失敗の_debug_は元の失敗の中身を出さない() {
+        let io = koeru_core::project::ProjectError::Io(std::io::Error::other("秘密"));
+        assert!(
+            format!("{io:?}").contains("秘密"),
+            "元の失敗が抱えていること"
+        );
+        let shown = format!("{:?}", HostFailure::of(io, Outcome::NotCommitted));
+        assert!(!shown.contains("秘密"), "{shown}");
+        assert!(shown.contains("project.io"), "{shown}");
     }
 
     fn replayed(answer: &Answer<u32>) -> bool {

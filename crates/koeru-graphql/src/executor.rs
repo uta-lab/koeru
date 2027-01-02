@@ -20,13 +20,21 @@ const PHASE: &str = "graphql.execute";
 /// 運び口が受け取る要求。 領域の操作が増えても形は変わらない。
 ///
 /// 購読も、同じ hash と変数で引く（`DEC-RM0QCP`）。
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExecuteRequest {
     /// 一覧の hash。 文書そのものは受け取らない。
     pub operation: String,
     #[serde(default)]
     pub variables: serde_json::Value,
+}
+
+/// 中身を出さない。 変数は音源名や歌詞を持ち、`operation` も画面が送った文字列のまま
+/// なので、一覧と突き合わせるまでは hash とは限らない（`DEC-HD1KK2`）。
+impl fmt::Debug for ExecuteRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ExecuteRequest").finish_non_exhaustive()
+    }
 }
 
 /// resolver に届く前に断る理由。 どれも画面とアプリの組み立てがずれているか、画面の欠陥。
@@ -114,10 +122,22 @@ impl Executor {
     /// 実行する。 失敗も応答の `errors[]` で返す。
     ///
     /// resolver は SQLite とファイルを同期で読む。 画面や音のスレッドで回さない。
+    ///
+    /// span に operation の名前を置く。 失敗の記録は code と段しか持たないので、どの操作で
+    /// 起きたかはここからしか分からない。
+    #[tracing::instrument(
+        name = "graphql",
+        skip_all,
+        fields(operation = tracing::field::Empty, kind = tracing::field::Empty)
+    )]
     pub async fn execute(&self, request: ExecuteRequest) -> Response {
         let Some(operation) = self.operations.find(&request.operation) else {
             return refuse(&RequestError::UnknownOperation);
         };
+        // 一覧から引いた名前だけを載せる。 画面が送った文字列は載せない。
+        tracing::Span::current()
+            .record("operation", operation.name.as_str())
+            .record("kind", operation.kind.as_str());
         if operation.kind == Kind::Subscription {
             return refuse(&RequestError::Subscription);
         }
