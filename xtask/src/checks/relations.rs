@@ -4,7 +4,7 @@
 //!   `meta` の置き換えの検査が見る
 //! - 欄の行き先が実在し、その関係が許す種類か。 旧い欄の一部は `legacy_registry` の一覧で
 //!   見ているので、そこに無い欄だけを引く
-//! - 目標の schema が、知らない欄を持っていないか。 表の配列の行（`[[allocations]]` など）も見る
+//! - 欄を閉じた schema が、知らない欄を持っていないか。 表の配列の行（`[[allocations]]` など）も見る
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,7 +12,7 @@ use super::legacy_registry::{FSL_FIELDS, META_FIELDS, REQUIREMENT_FIELDS};
 use crate::diagnostic::{Location, Report};
 use crate::knowledge::design::{Design, Ends, Field, Kind, Role, RowSpec, SCHEMAS, relation};
 use crate::knowledge::{
-    Fields, Id, IdForms, KnowledgeSnapshot, Record, id_tokens, is_one_per_file, is_target_only,
+    Fields, Id, IdForms, KnowledgeSnapshot, Record, id_tokens, is_one_per_file,
 };
 
 /// `check-meta` のほかの検査が行き先を見ている欄。
@@ -129,12 +129,16 @@ fn check_targets(snapshot: &KnowledgeSnapshot, design: &Design, rep: &mut Report
     }
 }
 
-/// 目標の schema の、知らない欄。 打ち間違えた欄は、読まれないまま関係を1つ失う。
+/// 欄を閉じた schema の、知らない欄。 打ち間違えた欄と、読み口の無くなった欄は、読まれないまま
+/// 関係を1つ失う。
 fn check_unknown_fields(snapshot: &KnowledgeSnapshot, rep: &mut Report) {
-    for r in snapshot.records().filter(|r| is_target_only(r.schema())) {
+    for r in snapshot.records().filter(|r| is_one_per_file(r.schema())) {
         let Some(spec) = SCHEMAS.iter().find(|s| s.schema == r.schema()) else {
             continue;
         };
+        if spec.open {
+            continue;
+        }
         for name in r.field_names().filter(|name| !spec.knows(name)) {
             rep.error_at(
                 "meta.unknown-field",

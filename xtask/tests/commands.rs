@@ -500,8 +500,9 @@ x = 1
             "  NG <root>/meta/requirements/more.toml: [[requirement]] の id `X-001` は `TR-` で始まる必要がある",
             "  NG <root>/meta/verification/empty.toml: schema `evidence-capability` は `[[capability]]` を1件以上持つ必要がある",
             "  NG <root>/meta/verification/workloads/empty.toml: schema `workload` は `[[derived]]` を1件以上持つ必要がある",
+            "  NG DEC-fix-010: schema `decision` に `optoins` という欄は無い",
             "  NG どのマイルストーンにも属さない要件が 1 件ある: X-001 ...",
-            "check-meta: 12 件",
+            "check-meta: 13 件",
         ],
         &[],
     );
@@ -589,6 +590,7 @@ statement = '重複した'
             "  NG DEC-fix-404 に superseded_by = 'DEC-fix-003' が無い",
             "  NG DEC-fix-002 は DEC-fix-003 に置き換えられたと言うが、DEC-fix-003 の supersedes に無い",
             "  NG PROBE-P00001: targets の `TR-fix-404` は存在しない",
+            "  NG DEC-fix-001: schema `decision` に `undecided_in` という欄は無い",
             "  NG TR-fix-02 が複数のマイルストーンに属している: PROFILE-fix-1, PROFILE-fix-2",
             "  NG どのマイルストーンにも属さない要件が 1 件ある: TR-fix-03 ...",
             "  NG <root>/meta/requirements/core.toml: id `TR-fix-01` が <root>/meta/requirements/core.toml と重複している",
@@ -599,7 +601,7 @@ statement = '重複した'
             "  NG <root>/meta/decisions/DEC-fix-001.toml: specs/fixture.fsl に未決の印が無い",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: specs/missing.fsl が読めない",
             "  NG <root>/meta/decisions/DEC-fix-003.toml: supersedes の `DEC-fix-404` という meta は存在しない",
-            "check-meta: 22 件",
+            "check-meta: 23 件",
         ],
         &[],
     );
@@ -1491,6 +1493,34 @@ fn check_meta_の収集ファイル直下の参照切れは_code_と場所を持
     }
 }
 
+/// 読み口の無くなった欄を書き足しても、行き先は誰も確かめない。 欄ごと落とす。
+#[test]
+fn check_meta_は欄を閉じた記録の知らない欄を落とす() {
+    let fx = Fixture::valid("meta-closed-fields");
+    for (rel, text, what) in [
+        (
+            "meta/decisions/DEC-fix-001.toml",
+            DECISION_1,
+            "DEC-fix-001: schema `decision`",
+        ),
+        (
+            "meta/profiles/PROFILE-fix-2.toml",
+            PROFILE_2,
+            "PROFILE-fix-2: schema `profile`",
+        ),
+    ] {
+        fx.write(rel, &format!("{text}\naffects_budgets = ['見本']\n"));
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 1, "{run:?}");
+        assert_has_line(
+            &run,
+            &format!("NG {what} に `affects_budgets` という欄は無い"),
+        );
+        fx.write(rel, text);
+    }
+    assert_eq!(fx.run(&["check-meta"]).code, 0);
+}
+
 /// 欄の行き先は、実在するだけでなく種類が合う。 graph が node の種類を持つので、
 /// 別の種類の ID を指していても「存在しない」になる——文字列の集合で引いていたときと同じ。
 #[test]
@@ -1511,10 +1541,11 @@ fn check_meta_は行き先の種類が違う参照も落とす() {
             "  FSL の要求 2 件 / 技術要件 2 件",
             "  decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
+            "  NG DEC-fix-001: schema `decision` に `includes_fsl` という欄は無い",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_requirements の `DEC-fix-002` は技術要件に存在しない",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: includes_fsl の `TR-fix-01` はFSL の要求に存在しない",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_decisions の `REQ-fix-001` という meta は存在しない",
-            "check-meta: 3 件",
+            "check-meta: 4 件",
         ],
         &[],
     );
