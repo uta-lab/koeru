@@ -61,3 +61,54 @@ fn 組んだ_kaldi_がモデルを読んで特徴を出す() {
         "特徴に NaN か Inf がある"
     );
 }
+
+/// 子のプロセスで走っている印。 値は開こうとする置き場所。
+const CHILD_MODEL_DIR: &str = "KOERU_TEST_KALDI_LOG_DIR";
+
+/// Kaldi の文は標準エラーへ出ず、固定の文だけが `tracing` に残る（`REQ-J62SV0`）。
+///
+/// 標準エラーはプロセスに1つなので、自分をもう1つ起こして、その出力を丸ごと見る。
+#[test]
+fn 開けないモデルの置き場所は_標準エラーにも記録にも出ない() {
+    const PLANTED: &str = "koeru-planted-user-name";
+
+    if let Some(dir) = std::env::var_os(CHILD_MODEL_DIR) {
+        tracing_subscriber::fmt()
+            .with_max_level(tracing_subscriber::filter::LevelFilter::TRACE)
+            .with_ansi(false)
+            .with_writer(std::io::stdout)
+            .init();
+        let e = MfaAligner::open(std::path::Path::new(&dir), "kaldi_log")
+            .expect_err("無い場所は開けない");
+        assert_eq!(koeru_failure::Failure::code(&e), "mfa.model");
+        return;
+    }
+
+    let dir = std::env::temp_dir().join(PLANTED).join("acoustic");
+    assert!(!dir.exists(), "無いはずの場所がある");
+    let child = std::process::Command::new(std::env::current_exe().expect("自分の場所が分かる"))
+        .args([
+            "--exact",
+            "開けないモデルの置き場所は_標準エラーにも記録にも出ない",
+            "--nocapture",
+        ])
+        .env(CHILD_MODEL_DIR, &dir)
+        .output()
+        .expect("自分をもう1つ起こせる");
+    let out = String::from_utf8_lossy(&child.stdout);
+    let err = String::from_utf8_lossy(&child.stderr);
+    assert!(child.status.success(), "子が落ちた:\n{out}\n{err}");
+
+    // 受け口を通ったこと。 これが無いと、何も走らなくても下が通る。
+    assert!(
+        out.contains("Kaldi が失敗を知らせた"),
+        "失敗が `tracing` に残っていない:\n{out}"
+    );
+    for (name, text) in [("標準出力", &out), ("標準エラー", &err)] {
+        assert!(!text.contains(PLANTED), "{name}に置き場所が出た:\n{text}");
+        assert!(
+            !text.contains("final.mdl"),
+            "{name}に Kaldi の文が出た:\n{text}"
+        );
+    }
+}
