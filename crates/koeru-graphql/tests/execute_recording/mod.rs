@@ -684,6 +684,35 @@ fn 窓の入力の誤りと_無いテイクと_切れた貸与は_枝で返る()
     assert_eq!(expired, "ProjectLeaseExpired");
 }
 
+/// 途中で切れた録音は、何度読んでも切れている。 やり直しを勧めない。
+#[test]
+fn 途中で切れた録音の窓は_壊れていると答える() {
+    let b = bench("rec-image-truncated");
+    let take = b.take(&b.rows[0]);
+    b.put_master(&take, &[0.25; 441]);
+    let found = b.ledger(|l| l.take(take.parse().expect("番号")).expect("読めること"));
+    let path = b.runtime.dir().root().join(found.expect("ある").rel_path);
+    let whole = std::fs::read(&path).expect("読めること");
+
+    let window = json!({ "lease": b.lease, "take": take, "fromMs": 0.0, "toMs": 10.0 });
+    let mut waveform = window.clone();
+    waveform["pixels"] = json!(8);
+    let mut spectrogram = window;
+    spectrogram["columns"] = json!(2);
+    spectrogram["rows"] = json!(2);
+    // ヘッダの途中と、音の途中。
+    for len in [20, whole.len() - 4] {
+        std::fs::write(&path, &whole[..len]).expect("書けること");
+        for (operation, input) in [("waveform", &waveform), ("spectrogram", &spectrogram)] {
+            let error = b.f.run(operation, json!({ "input": input }))["errors"][0].clone();
+            assert_eq!(error["extensions"]["code"], "wav.io_failed", "{error}");
+            assert_eq!(error["extensions"]["class"], "corrupt", "{error}");
+            assert_eq!(error["extensions"]["action"], "recover", "{error}");
+            assert_eq!(error["message"], koeru_failure::CORRUPT_MESSAGE);
+        }
+    }
+}
+
 // ## 録り始めて、録り終える
 
 #[test]
