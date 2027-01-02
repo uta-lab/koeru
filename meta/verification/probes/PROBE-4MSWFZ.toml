@@ -11,4 +11,4 @@ runner = 'cargo'
 package = 'koeru-formats'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 40
+min_cases = 94
