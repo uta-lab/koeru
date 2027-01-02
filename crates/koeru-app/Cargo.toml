@@ -60,6 +60,8 @@ tauri-plugin-opener = "2.7.3"
 koeru-synth = { path = "../koeru-synth" }
 # 台帳の書き込みを途中で断らせる（`tests/take_protocol.rs`）。 本体は `koeru-core` 越しに触る。
 diesel.workspace = true
+# 仕込んだ値が分解形で記録に出たときに見つける（`tests/privacy_outlets.rs`）。
+unicode-normalization.workspace = true
 
 # ウィンドウを出さずに IPC を通す（`tests/support/`）。 Windows では Tauri のランタイムへ
 # リンクした試験が読み込めないので、そこでは入れない（`tests/bindings.rs`）。

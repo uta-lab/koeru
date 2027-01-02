@@ -12,23 +12,28 @@
 #![cfg(all(target_os = "macos", not(koeru_force_unsupported_backend)))]
 #![cfg(feature = "test-hooks")]
 
+#[path = "support/stream.rs"]
+mod stream;
 mod support;
 
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
 use koeru_app_lib::error::{AppError, Result};
+use koeru_formats::text::{TextEncoding, encode};
 use koeru_runtime::OperationId;
 use serde_json::{Value, json};
+use stream::Watching;
 use tauri::test::MockRuntime;
 use tauri::{App, Manager as _, WebviewWindow};
 use tracing_subscriber::fmt::format::FmtSpan;
+use unicode_normalization::UnicodeNormalization as _;
 
-// 濁点を持つ字を使わない。 分解形で出たときに見落とす。
 const PROJECT: &str = "仕込みの音源名";
 const BROKEN: &str = "仕込みの壊れた音源";
 const PLACE: &str = "仕込みの置き場所";
@@ -60,14 +65,28 @@ const PLANTED: [&str; 13] = [
     PACKAGE,
 ];
 
-/// `text` に出ている、仕込んだ値。 バイト列の `Debug`（`[228, 187, …]`）も値のうち。
+/// `planted` が記録に出うる姿。 分解形は画面では同じ字に見えるが、文字列としては一致しない。
+/// `Debug` では結合文字が `\u{309a}` になり、バイト列は `[228, 187, …]` になる。
+fn shapes(planted: &str) -> Vec<String> {
+    let bytes = |b: &[u8]| format!("{b:?}").trim_matches(['[', ']']).to_owned();
+    let cp932 = encode(planted, TextEncoding::Cp932).expect("CP932 で書ける値であること");
+    let mut out = vec![bytes(&cp932)];
+    for text in [planted.to_owned(), planted.nfd().collect()] {
+        out.push(bytes(text.as_bytes()));
+        out.push(format!("{text:?}").trim_matches('"').to_owned());
+        out.push(text);
+    }
+    out
+}
+
+/// `text` に出ている、仕込んだ値。
 fn leaks(text: &str) -> Vec<&'static str> {
-    PLANTED
-        .into_iter()
-        .filter(|p| {
-            let bytes = format!("{:?}", p.as_bytes());
-            text.contains(p) || text.contains(bytes.trim_matches(['[', ']']))
-        })
+    static SHAPES: LazyLock<Vec<(&str, Vec<String>)>> =
+        LazyLock::new(|| PLANTED.map(|p| (p, shapes(p))).into());
+    SHAPES
+        .iter()
+        .filter(|(_, shapes)| shapes.iter().any(|s| text.contains(s)))
+        .map(|(planted, _)| *planted)
         .collect()
 }
 
@@ -133,6 +152,12 @@ fn operations() -> Value {
               ... on TakeRenamed {{ take {{ label }} }} {PROBLEM} }} }} }}"),
         "songs": "query Songs($lease: ProjectLease!) { project(lease: $lease) {
             ... on Project { displayName repertoire { songs { title } } } } }",
+        "changes": format!("subscription Changes($lease: ProjectLease!, $after: EventCursor) {{
+            r: projectEvents(lease: $lease, after: $after) {{ __typename {PROBLEM} }} }}"),
+        "job": format!("subscription Job($lease: ProjectLease!, $job: JobId!) {{
+            r: jobEvents(lease: $lease, job: $job) {{ __typename {PROBLEM} }} }}"),
+        "queue": format!("subscription Queue($lease: ProjectLease!) {{
+            r: jobQueue(lease: $lease) {{ __typename {PROBLEM} }} }}"),
     })
 }
 
@@ -186,6 +211,17 @@ impl Stage {
         code
     }
 
+    fn watch(&self, operation: &str, variables: Value) -> Watching {
+        stream::subscribe(&self.window, operation, variables).expect("始められること")
+    }
+
+    /// 断られる購読。 理由を1件流して閉じる。
+    fn refuse_watch(&self, operation: &str, variables: Value) -> String {
+        let (kinds, code) = drain(&mut self.watch(operation, variables));
+        assert!(kinds.len() <= 1, "断られること: {kinds:?}");
+        code
+    }
+
     fn studio<T>(&self, f: impl FnOnce(&mut Studio) -> T) -> T {
         f(&mut self.app.state::<AppState>().test_lock_studio())
     }
@@ -213,6 +249,28 @@ impl Drop for Stage {
             let _ = std::fs::remove_dir_all(dir);
         }
     }
+}
+
+/// 購読が閉じるまで読み、届いたものの型と、最後の1件の code を返す。 流れてくるのは通知と
+/// 断りだけで、どれも値を運ばない。
+fn drain(watching: &mut Watching) -> (Vec<String>, String) {
+    let (mut kinds, mut code) = (Vec::new(), None);
+    loop {
+        let message = watching.next();
+        let found = leaks(&message.to_string());
+        assert!(found.is_empty(), "購読の応答に値が出た: {found:?}");
+        if message["type"] == "complete" {
+            break;
+        }
+        let payload = &message["payload"];
+        let event = &payload["data"]["r"];
+        kinds.extend(event["__typename"].as_str().map(str::to_owned));
+        code = payload["errors"][0]["extensions"]["code"]
+            .as_str()
+            .or_else(|| event["code"].as_str())
+            .map(str::to_owned);
+    }
+    (kinds, code.expect("終わりの理由が最後に届くこと"))
 }
 
 fn operation_id() -> String {
@@ -281,6 +339,9 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         .as_str()
         .unwrap_or_else(|| panic!("開けること: {opened}"))
         .to_owned();
+    // ここから下の書き込みを、画面と同じく購読しながら行う。
+    let mut changes = s.watch("changes", json!({ "lease": lease }));
+    let mut queue = s.watch("queue", json!({ "lease": lease }));
     s.accept(
         "settings",
         json!({ "input": { "lease": lease, "operationId": operation_id(), "settings": {
@@ -350,7 +411,24 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
                 "operationId": operation_id(), "project": PROJECT, "displayName": PROJECT,
             }}),
         ),
+        // 購読の口も同じ。 識別子は中身を見ない文字列なので、値を入れても resolver まで届く。
+        s.refuse_watch(
+            &format!("subscription S {{ {PROJECT} }}"),
+            json!({ TITLE: LYRIC }),
+        ),
+        s.refuse_watch("changes", json!({ "lease": { PROJECT: LYRIC } })),
+        s.refuse_watch("changes", json!({ "lease": PROJECT, "after": TITLE })),
+        s.refuse_watch("job", json!({ "lease": lease, "job": LYRIC })),
     ];
+    assert_eq!(
+        codes[3..],
+        [
+            "graphql.unknown_operation",
+            "graphql.invalid_request",
+            "runtime.lease_expired",
+            "jobs.unknown_job",
+        ]
+    );
 
     // 読めない歌詞と、知らない綴り。
     let unreadable =
@@ -393,15 +471,36 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         assert!(s.seen.contains(planted), "{planted} が届いていない");
     }
 
-    // 背後の仕事が書き終えるのを待たずに読むと、その分を見落とす。
-    s.studio(|studio| studio.close_project())
-        .expect("閉じられる");
+    // 途中でやめる購読と、音源を閉じて終わる購読。
+    assert_eq!(
+        queue.next()["payload"]["data"]["r"]["__typename"],
+        "JobQueueCounts"
+    );
+    queue.unsubscribe();
+    assert!(queue.is_quiet(Duration::from_millis(50)));
+    let jobs = s.studio(|studio| {
+        // 背後の仕事を1つ走らせる。 素材は声ではないので、推定の成否は問わない。
+        let _ = studio.re_estimate_take(take);
+        studio.close_project().expect("閉じられる");
+        studio.jobs()
+    });
+    let (kinds, _) = drain(&mut changes);
+    assert!(kinds.iter().any(|k| k == "ProjectChanged"), "{kinds:?}");
+
+    // 背後の仕事が書き終えるのを待たずに読むと、その分を見落とす。 `close_project` は
+    // 取り消すだけで、走っているものを待たない。
+    assert!(
+        jobs.shutdown_and_wait(Duration::from_secs(60)),
+        "背後の仕事が終わること"
+    );
     let text = log.text();
     for want in codes.iter().map(String::as_str).chain([
         "import_songs",
         "export_package",
         "edit_oto_value",
         "operation=\"Create\"",
+        "operation=\"Changes\"",
+        "job_id=",
     ]) {
         assert!(
             text.contains(want),
