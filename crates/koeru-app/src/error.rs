@@ -15,7 +15,7 @@ use koeru_failure::{Action, Class, Failure, Outcome};
 use serde::Serialize;
 
 /// 画面へ返す失敗。
-#[derive(Debug, Clone, specta::Type)]
+#[derive(Clone, specta::Type)]
 pub struct AppError {
     pub code: &'static str,
     pub class: FailureClass,
@@ -58,6 +58,20 @@ impl PartialEq for AppError {
             && self.outcome == other.outcome
             && self.action == other.action
             && self.message == other.message
+    }
+}
+
+/// `source` は出さない。 manifest の構文の誤りは、音源名の入った全文を抱えている。
+/// 起動の `expect` はこれを標準エラーへ出すので、`tracing` の許可リストを通らない。
+impl std::fmt::Debug for AppError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AppError")
+            .field("code", &self.code)
+            .field("class", &self.class)
+            .field("outcome", &self.outcome)
+            .field("action", &self.action)
+            .field("message", &self.message)
+            .finish_non_exhaustive()
     }
 }
 
@@ -380,6 +394,16 @@ mod tests {
         let json = serde_json::to_string(&e).expect("書ける");
         assert!(!json.contains("someone"), "{json}");
         assert!(!json.contains("source"), "{json}");
+    }
+
+    #[test]
+    fn debug_にも原因を出さない() {
+        let e = AppError::from(std::io::Error::other("/Users/someone/秘密.wav"));
+        let source = std::error::Error::source(&e).expect("持っている");
+        assert!(format!("{source:?}").contains("秘密"), "持っていること");
+        let shown = format!("{e:?}");
+        assert!(!shown.contains("秘密"), "{shown}");
+        assert!(shown.contains("app.io"), "どの失敗かは分かる: {shown}");
     }
 
     /// 背後の仕事の失敗は `jobs.*` の code と分類のまま畳まれ、`AppError` 自身も
