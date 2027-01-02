@@ -12,6 +12,7 @@ import {
   ChooseRecordingOrderDocument,
   CurrentCaptureDocument,
   CurrentInputDocument,
+  RecordingInputDocument,
   RecordingProgressDocument,
   RecordingRowsDocument,
   RenameTakeDocument,
@@ -19,7 +20,7 @@ import {
   StartTakeDocument,
   type StartTakeMutation,
 } from "~/gql/graphql";
-import { on } from "~/lib/graphql/bridge.mock";
+import { on, stream } from "~/lib/graphql/bridge.mock";
 import type { Revision } from "~/lib/graphql/scalars";
 import { 入力, 始まった, 貸与が切れていた } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
@@ -246,6 +247,65 @@ export const 確定を待つ: Story = {
     次は(N3);
     finishing.resolve(settled);
     await expect(await c.findByRole("img", { name: N3.prompt })).toBeVisible();
+    await expect(api.finishTake).toHaveBeenCalledOnce();
+  },
+};
+
+/** 書き込みの失敗。 `finish_take` が返すものと同じ。 */
+const 書けない = {
+  code: "wav.io_failed",
+  class: "storage",
+  outcome: "not_committed",
+  action: "free_space",
+  message: "テイクの書き込みに失敗した",
+};
+
+/**
+ * 録っている途中で保存先に書けなくなった。 止めるのを待たずに止まり、原因と戻り方が出る。
+ *
+ * 直したら、そのまま次を録れる。 前の文は残さない。
+ */
+export const 録音中に書けなくなる: Story = {
+  beforeEach: () => {
+    すぐ録り始める();
+    mocked(api.finishTake).mockRejectedValue(書けない);
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const input = stream(RecordingInputDocument);
+    await userEvent.click(await c.findByRole("button", { name: "録る" }));
+    await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
+    await waitFor(() => expect(input.running()).toEqual([{ input: "input-1" }]));
+    input.push({ inputEnvelope: { __typename: "InputEnvelopeFrame" } });
+    await expect(api.finishTake).not.toHaveBeenCalled();
+
+    input.push({ inputEnvelope: { __typename: "StorageProblem" } });
+    const alert = await c.findByRole("alert");
+    await expect(alert).toHaveTextContent("保存先に書き込めなくなったので、録音を止めました");
+    await expect(api.finishTake).toHaveBeenCalledOnce();
+    await expect(input.running()).toEqual([]);
+
+    rust?.録り終える();
+    await userEvent.click(await c.findByRole("button", { name: "録る" }));
+    await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
+    await expect(c.queryByRole("alert")).toBeNull();
+  },
+};
+
+/** 止めるのと失敗が前後しても、同じ文が出る。 確定を頼むのは1回。 */
+export const 止めたあとに書けなかったと分かる: Story = {
+  beforeEach: () => すぐ録り始める(),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const finishing = Promise.withResolvers<TakeView>();
+    mocked(api.finishTake).mockReturnValue(finishing.promise);
+    await userEvent.click(await c.findByRole("button", { name: "録る" }));
+    const stop = await c.findByRole("button", { name: "止める" });
+    await waitFor(() => expect(stream(RecordingInputDocument).running()).toHaveLength(1));
+    await userEvent.click(stop);
+    stream(RecordingInputDocument).push({ inputEnvelope: { __typename: "StorageProblem" } });
+    finishing.reject(書けない);
+    await expect(await c.findByRole("alert")).toHaveTextContent("保存先に書き込めなくなった");
     await expect(api.finishTake).toHaveBeenCalledOnce();
   },
 };

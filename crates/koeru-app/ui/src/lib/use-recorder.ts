@@ -1,10 +1,29 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { graphql } from "~/gql";
 import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
-import { api, type TakeView } from "~/lib/ipc";
+import { useSubscription } from "~/lib/graphql/use-subscription";
+import { api, isAppError, type TakeView } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
 import { type RecordingProgress, readProgress, startTake, type TakeTarget } from "~/lib/recording";
+
+/** 録っている入力の知らせのうち、書けなくなったことだけを見る。 波形は部品が別に購読する。 */
+const RecordingInput = graphql(`
+  subscription RecordingInput($input: InputLeaseId!) {
+    inputEnvelope(input: $input) {
+      __typename
+    }
+  }
+`);
+
+/** 保存先に書けなくなった録音の、原因と戻り方。 書きかけは台帳に載らないので、録り直しを促す。 */
+const UNWRITABLE =
+  "保存先に書き込めなくなったので、録音を止めました。録っていた行は保存できていません。前に録ったテイクはそのままです。空き容量と、保存先のドライブがつながっているかを確かめて、もう一度録ってください。";
+
+/** 止めるのが先でも失敗が先でも、書けなかったことは同じ文で出す。 */
+const explain = (cause: unknown) =>
+  isAppError(cause) && cause.code === "wav.io_failed" ? new Error(UNWRITABLE, { cause }) : cause;
 
 /** テイクが1つ確定したときに呼び側へ渡すもの。 */
 type Settled = {
@@ -47,6 +66,8 @@ type RecorderOptions = {
    * 録るたびに呼ぶ。 貸与を持ち続けると、挿し直しで切れたものを送って断られる。
    */
   ensureInput: () => Promise<InputLeaseId>;
+  /** いま開いている入力。 録っているあいだ、書けなくなった知らせをここから受ける。 */
+  input: InputLeaseId | null;
   /**
    * マウントした時点で Rust が収録中か（`chosen_device`）。
    *
@@ -108,6 +129,7 @@ export const useRecorder = ({
   onError,
   onRetry,
   ensureInput,
+  input,
   initiallyRecording,
   subbank = null,
   leadInMs,
@@ -322,8 +344,25 @@ export const useRecorder = ({
    */
   const stop = useCallback(() => {
     takeSeq.current += 1;
-    settle().catch(onError);
+    settle().catch((e: unknown) => onError(explain(e)));
   }, [settle, onError]);
+
+  /*
+   * 録っている途中で書けなくなったら、本人が止めるのを待たずに止める。
+   *
+   * 止める手順は本人が押したときと同じ。 Rust の録音はもう終わっていて、確定を頼むと
+   * 書けなかった失敗が返る。 頼まないと、次に録りはじめるまで失敗が残る。
+   *
+   * 購読は録音ごとに付け直す。 付けたままにすると、前の録音の知らせで次を止めうる。
+   */
+  useSubscription(RecordingInput, recording && input !== null ? { input } : null, {
+    onData: ({ inputEnvelope }) => {
+      // 止めるのと行き違いで届いた。 もう確定を頼んである。
+      if (inputEnvelope.__typename !== "StorageProblem" || settlingRef.current) return;
+      continuing.current = false;
+      stop();
+    },
+  });
 
   /**
    * 止められる待ち。
@@ -388,7 +427,7 @@ export const useRecorder = ({
         await sleepWhileRunning(400);
       }
     } catch (e) {
-      onError(e);
+      onError(explain(e));
     } finally {
       continuing.current = false;
       setContinuous(false);

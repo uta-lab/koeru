@@ -443,6 +443,17 @@ export type InputEnvelopeSubscription = { inputEnvelope:
     | { __typename: 'StorageProblem' }
    };
 
+export type RecordingInputSubscriptionVariables = Exact<{
+  input: InputLeaseId;
+}>;
+
+
+export type RecordingInputSubscription = { inputEnvelope:
+    | { __typename: 'InputEnvelopeFrame' }
+    | { __typename: 'InputLeaseEnded' }
+    | { __typename: 'StorageProblem' }
+   };
+
 export type CreateProjectMutationVariables = Exact<{
   operationId: OperationId;
   displayName: string;
@@ -1206,6 +1217,13 @@ export const InputEnvelopeDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:5f4c3429dae1e550b20a616d7977a8749fc20594712520dd486adb8b41b405ab"}) as unknown as TypedDocumentString<InputEnvelopeSubscription, InputEnvelopeSubscriptionVariables>;
+export const RecordingInputDocument = new TypedDocumentString(`
+    subscription RecordingInput($input: InputLeaseId!) {
+  inputEnvelope(input: $input) {
+    __typename
+  }
+}
+    `, {"hash":"sha256:722a1b33ff5cce5029948750d72158bcba43f2146f2d86bc57df4900e1d299bf"}) as unknown as TypedDocumentString<RecordingInputSubscription, RecordingInputSubscriptionVariables>;
 export const CreateProjectDocument = new TypedDocumentString(`
     mutation CreateProject($operationId: OperationId!, $displayName: String!, $preset: MethodPresetId!, $tones: [Int!]!, $rules: FileInput) {
   createProject(
