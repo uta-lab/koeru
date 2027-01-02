@@ -19,6 +19,7 @@ import {
   RenameTakeDocument,
   SetGuideTempoDocument,
   StartTakeDocument,
+  TakeDerivationDocument,
   type StartTakeMutation,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
@@ -31,6 +32,7 @@ import {
   テイク,
   テンポ,
   波形を答える,
+  派生物を答える,
   行,
   行を答える,
   進み具合を答える,
@@ -233,7 +235,7 @@ export const 確定を待つ: Story = {
     await expect(c.getByRole("img", { name: N2.prompt })).toBeVisible();
 
     次は(N3);
-    finishing.resolve(録れた());
+    finishing.resolve(録れた);
     await expect(await c.findByRole("img", { name: N3.prompt })).toBeVisible();
     await expect(on(FinishTakeDocument).sent()).toHaveLength(1);
   },
@@ -262,7 +264,7 @@ export const 確定の答えが届かない: Story = {
     録っている途中();
     let lost = true;
     on(FinishTakeDocument).respond(() => {
-      if (!lost) return 録れた();
+      if (!lost) return 録れた;
       lost = false;
       throw new Error("届かなかった");
     });
@@ -309,24 +311,66 @@ export const 止める前に録音が捨てられていた: Story = {
   },
 };
 
-/** テイクは保存できている。 落ちた工程の文を添え、録り直しを促さない（`DEC-F4THVT`）。 */
-export const 確定のあとで解析が落ちた: Story = {
+/** 止めたあとに出る1行。 */
+const 止めると出る = (準備: () => void, 文: string): Story => ({
   beforeEach: () => {
     録っている途中();
-    on(FinishTakeDocument).respond(() =>
-      録れた({
-        analysis: { __typename: "AnalysisFailed", message: "解析が時間内に終わらなかった" },
-        entries: [],
-      }),
-    );
+    準備();
   },
   play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
     await 止めるを押す(canvasElement);
-    await expect(
-      await within(canvasElement).findByText(
-        "録れました。保存はできています。解析が時間内に終わらなかった",
-      ),
-    ).toBeInTheDocument();
+    await expect(await c.findByText(文)).toBeInTheDocument();
+    await expect(c.queryByRole("alert")).toBeNull();
+  },
+});
+
+/** テイクは保存できている。 落ちた工程の文を添え、録り直しを促さない（`DEC-F4THVT`）。 */
+export const 確定のあとで解析が落ちた: Story = 止めると出る(
+  () =>
+    派生物を答える({
+      analysis: { __typename: "AnalysisFailed", message: "解析が時間内に終わらなかった" },
+      entries: [],
+    }),
+  "録れました。保存はできています。解析が時間内に終わらなかった",
+);
+
+/** 確定したテイクを読み返せなくても、録れなかったとは言わない。 */
+export const 確定したテイクを読めない: Story = 止めると出る(
+  () => on(TakeDerivationDocument).fail({ message: "想定外の失敗が起きた" }),
+  "録れました。保存はできています。想定外の失敗が起きた",
+);
+
+export const 発声を見つけられない: Story = 止めると出る(
+  () => 派生物を答える({ entries: [] }),
+  "録れましたが、発声を見つけられませんでした",
+);
+
+/** 確定したと名乗る失敗の枝。 送り直すと、受領証からテイクが返る。 */
+export const 確定したが版を読めない: Story = 止めると出る(() => {
+  let first = true;
+  on(FinishTakeDocument).respond(() => {
+    if (!first) return 録れた;
+    first = false;
+    return {
+      finishTake: {
+        outcome: { __typename: "StorageProblem", commit: "COMMITTED", message: "台帳を読めない" },
+      },
+    };
+  });
+}, "録れました。音高を選ぶと歌います");
+
+/** 録っているかを読めないうちは、録音は続いている。 「止める」を戻し、もう一度押せる。 */
+export const 止めるときに読めない: Story = {
+  beforeEach: 録っている途中,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("button", { name: "止める" });
+    on(CurrentCaptureDocument).fail({ message: "想定外の失敗が起きた" });
+    await 止めるを押す(canvasElement);
+    await expect(await c.findByRole("alert")).toHaveTextContent("想定外の失敗が起きた");
+    await expect(await c.findByRole("button", { name: "止める" })).toBeEnabled();
+    await expect(on(FinishTakeDocument).sent()).toHaveLength(0);
   },
 };
 

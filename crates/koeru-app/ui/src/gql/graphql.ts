@@ -355,19 +355,30 @@ export type FinishTakeMutationVariables = Exact<{
 
 
 export type FinishTakeMutation = { finishTake: { outcome:
-      | { __typename: 'ActionRejected', message: string }
-      | { __typename: 'DeviceUnavailable', message: string }
-      | { __typename: 'OperationIdReused', message: string }
-      | { __typename: 'ProjectLeaseExpired', message: string }
-      | { __typename: 'RecoveryRequired', message: string }
-      | { __typename: 'StorageProblem', message: string }
-      | { __typename: 'TakeCommitted', take: { id: TakeId, row: RowId, durationMs: number, validity: TakeValidity, capture: { discontinuities: number, peakDbfs: number | null, leadingMarginMs: number, trailingMarginMs: number }, analysis:
+      | { __typename: 'ActionRejected', commit: CommitState, message: string }
+      | { __typename: 'DeviceUnavailable', commit: CommitState, message: string }
+      | { __typename: 'OperationIdReused', commit: CommitState, message: string }
+      | { __typename: 'ProjectLeaseExpired', commit: CommitState, message: string }
+      | { __typename: 'RecoveryRequired', commit: CommitState, message: string }
+      | { __typename: 'StorageProblem', commit: CommitState, message: string }
+      | { __typename: 'TakeCommitted', take: { id: TakeId, row: RowId, durationMs: number, validity: TakeValidity, capture: { discontinuities: number, peakDbfs: number | null, leadingMarginMs: number, trailingMarginMs: number } } }
+     } };
+
+export type TakeDerivationQueryVariables = Exact<{
+  lease: ProjectLease;
+  take: TakeId;
+}>;
+
+
+export type TakeDerivationQuery = { project:
+    | { __typename: 'Project', recording: { take: { analysis:
             | { __typename: 'AnalysisFailed', message: string }
             | { __typename: 'AnalysisPending' }
             | { __typename: 'AnalysisReady' }
             | { __typename: 'AnalysisUnavailable' }
-          , entries: Array<{ id: EntryId }> } }
-     } };
+          , entries: Array<{ id: EntryId }> } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
 
 export type AdoptTakeMutationVariables = Exact<{
   lease: ProjectLease;
@@ -1105,6 +1116,23 @@ export const FinishTakeDocument = new TypedDocumentString(`
             leadingMarginMs
             trailingMarginMs
           }
+        }
+      }
+      ... on Problem {
+        commit
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:c1b7bd7860c2e6fd1daacff52f7b90b84c0ef51d580cb6150236a05371c98130"}) as unknown as TypedDocumentString<FinishTakeMutation, FinishTakeMutationVariables>;
+export const TakeDerivationDocument = new TypedDocumentString(`
+    query TakeDerivation($lease: ProjectLease!, $take: TakeId!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      recording {
+        take(id: $take) {
           analysis {
             __typename
             ... on AnalysisFailed {
@@ -1116,13 +1144,13 @@ export const FinishTakeDocument = new TypedDocumentString(`
           }
         }
       }
-      ... on Problem {
-        message
-      }
+    }
+    ... on Problem {
+      message
     }
   }
 }
-    `, {"hash":"sha256:071363348136dd53d6e945bd362fe6adab06307e37093da996cccb1b88846af2"}) as unknown as TypedDocumentString<FinishTakeMutation, FinishTakeMutationVariables>;
+    `, {"hash":"sha256:aa06574a84f9191b0a31ea382b0405ea3b2818a2e085fc75e5815f690dd66975"}) as unknown as TypedDocumentString<TakeDerivationQuery, TakeDerivationQueryVariables>;
 export const AdoptTakeDocument = new TypedDocumentString(`
     mutation AdoptTake($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $row: RowId!, $take: TakeId!) {
   adoptTake(

@@ -7,6 +7,7 @@ import { graphql } from "~/gql";
 import type {
   AdoptTakeMutationVariables,
   ChooseRecordingOrderMutationVariables,
+  CommitState,
   FinishTakeMutation,
   RenameTakeMutationVariables,
   SetGuideTempoMutationVariables,
@@ -25,6 +26,7 @@ import type {
   TakeId,
 } from "~/lib/graphql/scalars";
 import { dropInput, readCapture } from "~/lib/input-lease";
+import { errorMessage } from "~/lib/ipc";
 
 /** 開いている音源。 貸与が切れていれば、その理由を投げる。 */
 const opened = <T extends { __typename: string }>(project: T) => {
@@ -414,6 +416,9 @@ const mayHaveCommitted = (failure: unknown) =>
   failure.outcome === "committed" ||
   failure.outcome === "unknown";
 
+/** 失敗の枝が、確定したと名乗っているか、分からないと言っているか。 */
+const isUnsettled = (commit: CommitState) => commit === "COMMITTED" || commit === "UNKNOWN";
+
 /** 録るもの。 行を指すか、枠の録る順の先頭。 枠が `null` なら全部の枠の録る順の先頭。 */
 export type TakeTarget = { row: RowId } | { subbank: SubbankId | null };
 
@@ -451,7 +456,7 @@ export const startTake = async (
   if (outcome.__typename === "InputLeaseEnded") void dropInput(queryClient, lease, input);
   const failure = new Error(outcome.message);
   // 書きかけを開いたあとに台帳を読めなかった失敗は、確定したと名乗って枝で返る。
-  if (outcome.commit === "COMMITTED" || outcome.commit === "UNKNOWN") {
+  if (isUnsettled(outcome.commit)) {
     return startedDespite(failure);
   }
   throw failure;
@@ -474,6 +479,24 @@ const FinishTakeDocument = graphql(`
               leadingMarginMs
               trailingMarginMs
             }
+          }
+        }
+        ... on Problem {
+          commit
+          message
+        }
+      }
+    }
+  }
+`);
+
+const TakeDerivationDocument = graphql(`
+  query TakeDerivation($lease: ProjectLease!, $take: TakeId!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        recording {
+          take(id: $take) {
             analysis {
               __typename
               ... on AnalysisFailed {
@@ -485,9 +508,9 @@ const FinishTakeDocument = graphql(`
             }
           }
         }
-        ... on Problem {
-          message
-        }
+      }
+      ... on Problem {
+        message
       }
     }
   }
@@ -497,31 +520,64 @@ const FinishTakeDocument = graphql(`
 export type FinishedTake = Extract<
   FinishTakeMutation["finishTake"]["outcome"],
   { __typename: "TakeCommitted" }
->["take"];
+>["take"] & {
+  /** 確定のあとで落ちた工程の文。 テイクは保存できている（`DEC-F4THVT`）。 */
+  followup: string | null;
+  /** 声を見つけて切り出せたか。 読めなかったら `null`。 */
+  voiced: boolean | null;
+};
 
 /** 取りこぼしで無効になったか（`REQ-H70YXC`）。 同じ行がもう一度出てくる。 */
 export const isInvalidated = (take: FinishedTake) => take.validity !== "VALID";
 
 /**
- * いま録っている1回を止めて、確定する。 確定できなかった理由は投げる。
+ * 確定したテイクの派生物。 読めなくても投げず、落ちた工程として返す。
  *
- * 止めるものは、止めるときに読む。 録り始めた画面とは別の画面からも止められ、録っている
- * 途中でマイクが外れて捨てられていれば、確定する前に分かる。
+ * 確定の答えと一緒に読まない。 読めない欄が1つあると答えが丸ごと失敗になり、保存できた
+ * のに録れなかったと出る。
+ */
+const readDerivation = async (
+  lease: ProjectLease,
+  take: TakeId,
+): Promise<Pick<FinishedTake, "followup" | "voiced">> => {
+  try {
+    const { project } = await execute(TakeDerivationDocument, { lease, take });
+    const read = opened(project).recording.take;
+    if (read == null) return { followup: null, voiced: null };
+    const { analysis, entries } = read;
+    return {
+      followup: analysis.__typename === "AnalysisFailed" ? analysis.message : null,
+      voiced: entries.length > 0,
+    };
+  } catch (failure) {
+    return { followup: errorMessage(failure), voiced: null };
+  }
+};
+
+/**
+ * 録っている1回を止めて、確定する。 確定できなかった理由は投げる。
  *
  * 確定したかが分からない失敗なら、同じ識別子で1回だけ送り直す。 Rust は受領証で答える
  * ので、テイクは増えない。
  */
-export const finishTake = async (lease: ProjectLease): Promise<FinishedTake> => {
-  const capture = await readCapture(lease);
-  if (capture === null) throw new Error("収録していない");
+export const finishTake = async (
+  lease: ProjectLease,
+  capture: CaptureId,
+): Promise<FinishedTake> => {
   const variables = { lease, operationId: newOperationId(), capture };
-  const send = () => execute(FinishTakeDocument, variables);
-  const { finishTake: answer } = await send().catch((failure: unknown) => {
+  const send = async () => (await execute(FinishTakeDocument, variables)).finishTake.outcome;
+  let outcome: FinishTakeMutation["finishTake"]["outcome"];
+  try {
+    outcome = await send();
+    if (outcome.__typename !== "TakeCommitted" && isUnsettled(outcome.commit)) {
+      outcome = await send();
+    }
+  } catch (failure) {
     if (!mayHaveCommitted(failure)) throw failure;
-    return send();
-  });
-  if (answer.outcome.__typename !== "TakeCommitted") throw new Error(answer.outcome.message);
-  return answer.outcome.take;
+    outcome = await send();
+  }
+  if (outcome.__typename !== "TakeCommitted") throw new Error(outcome.message);
+  return { ...outcome.take, ...(await readDerivation(lease, outcome.take.id)) };
 };
 
 const AdoptTakeDocument = graphql(`

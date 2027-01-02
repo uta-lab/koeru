@@ -96,7 +96,7 @@ export const LastTake = ({
         </p>
       )}
 
-      {take.entries.length === 0 && !invalidated && (
+      {take.voiced === false && !invalidated && (
         <p className="text-sm text-slate-11">
           声を見つけられませんでした。もう一度録ると、この行から音が取れます。
         </p>

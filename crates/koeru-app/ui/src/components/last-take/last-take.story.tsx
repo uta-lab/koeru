@@ -60,7 +60,7 @@ export const 録れた: Story = {
 };
 
 export const 声を見つけられなかった: Story = {
-  args: { take: 録れたテイク({ entries: [] }) },
+  args: { take: 録れたテイク({ voiced: false }) },
   beforeEach: () => {
     // 切り出しが1つも取れていないので、帯は出ない。
     mocked(api.otosOfTake).mockResolvedValue([]);
@@ -73,7 +73,7 @@ export const とぎれた: Story = {
     take: 録れたテイク({
       validity: "INVALIDATED_BY_DROPOUT",
       capture: { discontinuities: 3, peakDbfs: -3, leadingMarginMs: 420, trailingMarginMs: 380 },
-      entries: [],
+      voiced: false,
     }),
   },
   play: async ({ canvasElement }) => {

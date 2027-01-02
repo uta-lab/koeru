@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
+import { readCapture } from "~/lib/input-lease";
 import { ledgerKey } from "~/lib/queries";
 import {
   type FinishedTake,
@@ -254,6 +255,21 @@ export const useRecorder = ({
     [lease, onStatus, ensureInput, queryClient],
   );
 
+  /**
+   * 止める録音。 止めるときに読む（`activeCapture`）。
+   *
+   * 録り始めた画面とは別の画面からも止める。 録っている途中でマイクが外れて捨てられて
+   * いれば、確定を送る前に分かる。 読めなければ録音は続いているので、「止める」を戻す。
+   */
+  const readActive = useCallback(async () => {
+    try {
+      return await readCapture(lease);
+    } catch (e) {
+      setRecording(true);
+      throw e;
+    }
+  }, [lease]);
+
   /** テイクを確定させて、呼び側へ渡す。 */
   const settle = useCallback(async () => {
     setRecording(false);
@@ -261,16 +277,18 @@ export const useRecorder = ({
     settlingRef.current = true;
     onStatus("録った音を確かめています");
     try {
-      const t = await finishTake(lease);
+      const capture = await readActive();
+      if (capture === null) throw new Error("収録していない");
+      const t = await finishTake(lease, capture);
       setTake(t);
       // 確定のあとで落ちた工程があっても、テイクは保存されている（`DEC-F4THVT`）。
       // 録り直しを促さない。
       onStatus(
         isInvalidated(t)
           ? "取りこぼしがあったので、もう一度録ります"
-          : t.analysis.__typename === "AnalysisFailed"
-            ? `録れました。保存はできています。${t.analysis.message}`
-            : t.entries.length > 0
+          : t.followup !== null
+            ? `録れました。保存はできています。${t.followup}`
+            : t.voiced !== false
               ? "録れました。音高を選ぶと歌います"
               : "録れましたが、発声を見つけられませんでした",
       );
@@ -283,7 +301,7 @@ export const useRecorder = ({
       // 確定や、そのあとの読みが失敗しても、台帳はもう変わっていることがある。
       void queryClient.invalidateQueries({ queryKey: ledgerKey });
     }
-  }, [lease, onSettled, onStatus, queryClient, subbank]);
+  }, [lease, onSettled, onStatus, queryClient, readActive, subbank]);
 
   /**
    * 単発の収録（`REQ-F5HF3B`）。本人が止めるまで録る。

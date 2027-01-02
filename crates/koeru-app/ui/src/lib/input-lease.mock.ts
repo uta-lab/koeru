@@ -15,7 +15,7 @@ import {
   type StartTakeMutation,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
-import { 録れた } from "~/lib/recording.mock";
+import { 派生物を答える, 録れた } from "~/lib/recording.mock";
 import type { CaptureId, DeviceId, InputLeaseId } from "~/lib/graphql/scalars";
 import { hasInput } from "~/lib/levels";
 
@@ -41,7 +41,11 @@ export const 始まった: StartTakeMutation = {
 
 const 確定できない: FinishTakeMutation = {
   finishTake: {
-    outcome: { __typename: "RecoveryRequired", message: "途中で止まった録音が残っている" },
+    outcome: {
+      __typename: "RecoveryRequired",
+      commit: "NOT_COMMITTED",
+      message: "途中で止まった録音が残っている",
+    },
   },
 };
 
@@ -139,10 +143,11 @@ export const 入力 = ({
     recording = true;
     return 始まった;
   });
+  派生物を答える();
   on(FinishTakeDocument).respond(({ capture }) => {
     if (!recording || capture !== CAPTURE) return 確定できない;
     recording = false;
-    return 録れた();
+    return 録れた;
   });
 
   return {
