@@ -4,7 +4,7 @@
  * ここは画面の語彙。 `docs/reports/ux/direction.md` の言葉の規律に従う——
  * 内部表現の名前を出さない、評価しない、単位を省かない。
  */
-import type { RecordingOrderMode } from "~/gql/graphql";
+import type { ExportProfile, RecordingOrderMode, UnencodablePlace } from "~/gql/graphql";
 
 /** 方式の名前。まだ単独音しか作れない（`PROFILE-M5` で増える）。 */
 const METHODS: Record<string, string> = {
@@ -146,34 +146,34 @@ export const detailLabel = (detail: string | null): string | null =>
   detail === null ? null : (DETAILS[detail] ?? detail);
 
 /** 書き出し方（`REQ-P17Y7Y`）。 */
-const PROFILES: Record<string, string> = {
-  both: "どちらでも開ける形",
-  classic: "UTAU 向け",
-  openutau: "OpenUtau 向け",
+const PROFILES: Record<ExportProfile, string> = {
+  BOTH: "どちらでも開ける形",
+  CLASSIC: "UTAU 向け",
+  OPEN_UTAU: "OpenUtau 向け",
 };
 
 /** 書き出し方の言い方。 */
-export const profileLabel = (profile: string): string => PROFILES[profile] ?? profile;
+export const profileLabel = (profile: ExportProfile): string => PROFILES[profile];
 
 /** 書き出し方が何を変えるか。選ぶときの一行。 */
-const PROFILE_HINTS: Record<string, string> = {
-  both: "UTAU でも OpenUtau でも開けます。迷ったらこれ。",
-  classic: "UTAU 本体向け。OpenUtau では文字が化けることがあります。",
-  openutau: "OpenUtau 向け。UTAU 本体では文字が化けることがあります。",
+const PROFILE_HINTS: Record<ExportProfile, string> = {
+  BOTH: "UTAU でも OpenUtau でも開けます。迷ったらこれ。",
+  CLASSIC: "UTAU 本体向け。OpenUtau では文字が化けることがあります。",
+  OPEN_UTAU: "OpenUtau 向け。UTAU 本体では文字が化けることがあります。",
 };
 
 /** 書き出し方の一行説明。 */
-export const profileHint = (profile: string): string => PROFILE_HINTS[profile] ?? "";
+export const profileHint = (profile: ExportProfile): string => PROFILE_HINTS[profile];
 
 /** CP932 で書けない文字が出ている場所（`REQ-1CK36H`）。 */
-const PLACES: Record<string, string> = {
-  voice_name: "音源の名前",
-  character_field: "音源の情報",
-  alias: "呼び名",
-  readme_section: "説明文",
+const PLACES: Record<UnencodablePlace, string> = {
+  VOICE_NAME: "音源の名前",
+  CHARACTER_FIELD: "音源の情報",
+  ALIAS: "呼び名",
+  README_SECTION: "説明文",
   // 音源に置いた `presamp.ini` から来る（`REQ-7JKQW6`）。 直す先がそのファイルなので名前も出す。
-  presamp: "呼び名の決まり（presamp.ini）",
+  RULES_FILE: "呼び名の決まり（presamp.ini）",
 };
 
 /** 書けない文字が出ている場所の言い方。 */
-export const placeLabel = (place: string): string => PLACES[place] ?? "どこか";
+export const placeLabel = (place: UnencodablePlace): string => PLACES[place];

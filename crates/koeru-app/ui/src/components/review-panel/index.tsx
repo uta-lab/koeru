@@ -4,9 +4,31 @@ import { useState } from "react";
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { Chip } from "~/components/chip";
-import { api, errorMessage, type OtoEncoding } from "~/lib/ipc";
+import { graphql } from "~/gql";
+import type { TextEncoding } from "~/gql/graphql";
+import { useOpenedLease } from "~/lib/distribution";
+import { execute, newOperationId } from "~/lib/graphql/client";
+import type { OperationId } from "~/lib/graphql/scalars";
+import { api, errorMessage } from "~/lib/ipc";
 import { reviewModeLabel } from "~/lib/labels";
 import { ledgerKey, reviewSummaryQuery } from "~/lib/queries";
+
+const ExportSettingsFile = graphql(`
+  mutation ExportSettingsFile(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $encoding: TextEncoding!
+  ) {
+    exportSettingsFile(input: { lease: $lease, operationId: $operationId, encoding: $encoding }) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+      }
+    }
+  }
+`);
 
 type ReviewPanelProps = {
   /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
@@ -38,12 +60,13 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
   const { data: summary } = useSuspenseQuery(reviewSummaryQuery(voiceId));
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [exported, setExported] = useState<string | null>(null);
+  const [exported, setExported] = useState(false);
   /*
     文字コードの選択（`REQ-6H4HS6`）。 既定は CP932 で UTAU 本体互換。
     固定にすると、CP932 で表せない名前が1つあるだけで書き出す手段が無くなる。
   */
-  const [encoding, setEncoding] = useState<OtoEncoding>("cp932");
+  const [encoding, setEncoding] = useState<TextEncoding>("CP932");
+  const lease = useOpenedLease();
 
   /*
     書き出してよいかは Rust に訊く。 件数から組み立て直さない——関門の条件は
@@ -80,12 +103,16 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
   });
 
   const exportOtos = useMutation({
-    mutationFn: () => api.exportOtos(encoding),
+    mutationFn: async (operationId: OperationId) => {
+      const { outcome } = (await execute(ExportSettingsFile, { lease, operationId, encoding }))
+        .exportSettingsFile;
+      if (outcome.__typename !== "SettingsFileExported") throw new Error(outcome.message);
+    },
     onMutate: () => {
       setError(null);
-      setExported(null);
+      setExported(false);
     },
-    onSuccess: setExported,
+    onSuccess: () => setExported(true),
     onError: fail,
     /*
       落ちたときも読み直す。 書き出しは先に検証を通すので、**断られる前に
@@ -149,10 +176,10 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-slate-11">文字コード</span>
-        <Chip pressed={encoding === "cp932"} onClick={() => setEncoding("cp932")}>
+        <Chip pressed={encoding === "CP932"} onClick={() => setEncoding("CP932")}>
           Shift-JIS
         </Chip>
-        <Chip pressed={encoding === "utf8"} onClick={() => setEncoding("utf8")}>
+        <Chip pressed={encoding === "UTF8"} onClick={() => setEncoding("UTF8")}>
           UTF-8
         </Chip>
       </div>
@@ -186,7 +213,7 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
         <Button
           type="button"
           variant="primary"
-          onClick={() => exportOtos.mutate()}
+          onClick={() => exportOtos.mutate(newOperationId())}
           // 関門の答えをそのまま使う（`INV-4Q5G7H`）。
           disabled={busy || !summary.may_export}
         >
@@ -205,7 +232,7 @@ export const ReviewPanel = ({ voiceId }: ReviewPanelProps) => {
       )}
 
       <p aria-live="polite" className="text-sm text-slate-11">
-        {error ?? (exported === null ? "" : "書き出しました。")}
+        {error ?? (exported ? "書き出しました。" : "")}
       </p>
     </Card>
   );

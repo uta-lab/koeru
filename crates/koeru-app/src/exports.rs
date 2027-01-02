@@ -1,9 +1,9 @@
 //! 書き出しの計画と確定（SDL の `prepareExport` → `commitExport`）。
 //!
-//! 旧いコマンド（`Studio::export_distribution`）と同じ組み立て（[`crate::packaging`]）を、2手に
-//! 分けて走らせる。 関門の順と断る理由は旧いコマンドと同じで、違うのは2つ。
+//! 1回で書き出す `Studio::export_distribution` と同じ組み立て（[`crate::packaging`]）を、2手に
+//! 分けて走らせる。 関門の順と断る理由は同じで、違うのは2つ。
 //!
-//! - 計画は何も書き換えない。 旧いコマンドは、書き出す前の検証で5値を直してから包んでいた。
+//! - 計画は何も書き換えない。 `export_distribution` は、書き出す前の検証で5値を直してから包む。
 //!   直すところが残っていれば、ここでは断る（[`review::require_repaired`]）
 //! - 台帳の版が計画のときと同じでなければ、確定しない
 //!
@@ -97,8 +97,7 @@ impl Source {
         Ok(rules_of(ledger, preset_of(&self.manifest).set)?)
     }
 
-    /// 組み立てる前の関門。 録っている途中は出さない。 ほかの順は旧いコマンド
-    /// （`Studio::export_gate`）と同じ。
+    /// 組み立てる前の関門。 録っている途中は出さない。 ほかの順は `Studio::export_gate` と同じ。
     fn gate(&self, ledger: &mut Ledger) -> Result<()> {
         ledger.require_idle()?;
         require_settings(ledger, &self.queue.queue)?;
@@ -905,7 +904,7 @@ mod tests {
         assert!(readiness.missing_targets.iter().all(|t| t.key.tone == 60));
     }
 
-    /// 旧いコマンドはここで5値を直してから包む。 計画は直さずに断る。
+    /// `Studio::export_distribution` はここで5値を直してから包む。 計画は直さずに断る。
     #[test]
     fn 検証で直るところが残っていれば_直さずに断る() {
         let bank = Bank::full();

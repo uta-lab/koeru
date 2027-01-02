@@ -93,43 +93,6 @@ impl Studio {
         Ok(distribution::save_settings(&mut *self.writer()?, d)?)
     }
 
-    /// 画面から来た設定を、保存してある値に重ねて保存する。 画像は変えない。
-    ///
-    /// 読みと書きを、1回取った書き手の鍵の下で行う。 GraphQL の意図は `Studio` の鍵を取らずに
-    /// 同じ値を書くので、鍵を離すと、あいだに入れ替わった画像を元へ戻してしまう。
-    ///
-    /// # Errors
-    ///
-    /// プロジェクトを開いていない、受け付けられない設定、台帳を読み書きできない。
-    #[tracing::instrument(skip(self, input))]
-    pub fn merge_package_settings(&mut self, input: &distribution::SettingsInput) -> Result<()> {
-        let manifest = self.opened()?.dir().read_manifest()?;
-        let mut ledger = self.writer()?;
-        let next = distribution::merged(distribution::settings(&mut ledger, &manifest)?, input);
-        Ok(distribution::save_settings(&mut ledger, &next)?)
-    }
-
-    /// アイコンか立ち絵を入れ替える（`REQ-350GRR`）。 `None` は外す。 画像は受け取った側が
-    /// [`distribution::prepare_image`] で確かめてから渡す。
-    ///
-    /// # Errors
-    ///
-    /// プロジェクトを開いていない、台帳を読み書きできない。
-    #[tracing::instrument(skip(self, role, image))]
-    pub fn set_package_image(
-        &mut self,
-        role: distribution::ImageRole,
-        image: Option<distribution::PreparedImage>,
-    ) -> Result<()> {
-        let manifest = self.opened()?.dir().read_manifest()?;
-        Ok(distribution::set_image(
-            &mut *self.writer()?,
-            &manifest,
-            role,
-            image,
-        )?)
-    }
-
     /// いま書き出せるか（`REQ-PE3VX3`, `REQ-96JNRE`）。
     #[tracing::instrument(skip(self))]
     pub fn package_state(&mut self) -> Result<packaging::PackageState> {

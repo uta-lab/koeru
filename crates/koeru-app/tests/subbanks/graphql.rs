@@ -40,6 +40,11 @@ fn operations() -> Value {
         "project": "query P($lease: ProjectLease!) {
             project(lease: $lease) { ... on Project { revision } }
         }",
+        "colors": "query C($lease: ProjectLease!) {
+            project(lease: $lease) { ... on Project {
+              recording { voiceColors { name subbanks { id } } }
+            } }
+        }",
         "add": format!("mutation Add($input: AddSubbankInput!) {{
             r: addSubbank(input: $input) {{ {receipt} outcome {{ __typename
               ... on SubbankAdded {{ subbank {{ ...S }} }}
@@ -538,6 +543,38 @@ fn 枠の意図は_studio_と同じ結果になる() {
 
     pair.old.close();
     pair.new.close();
+}
+
+#[test]
+fn 声色の束は_声色が最初に現れた順に並ぶ() {
+    let side = Side::new("colors");
+    let tone = side.subbanks()[0].tone;
+    for (color, tone) in [
+        (Some("強"), tone),
+        (None, 64),
+        (Some("弱"), tone),
+        (Some("強"), 64),
+    ] {
+        let added = side.send(
+            "add",
+            json!({ "voiceColor": color, "preset": "single", "tone": tone }),
+        );
+        assert_eq!(added["outcome"]["__typename"], "SubbankAdded", "{added}");
+    }
+
+    let id = ids(&side.subbanks());
+    let response = support::execute(&side.window, "colors", json!({ "lease": side.lease }))
+        .expect("応答が返ること");
+    assert_eq!(
+        response["data"]["project"]["recording"]["voiceColors"],
+        json!([
+            { "name": null, "subbanks": [{ "id": id[0] }, { "id": id[2] }] },
+            { "name": "強", "subbanks": [{ "id": id[1] }, { "id": id[4] }] },
+            { "name": "弱", "subbanks": [{ "id": id[3] }] },
+        ])
+    );
+
+    side.close();
 }
 
 #[test]
