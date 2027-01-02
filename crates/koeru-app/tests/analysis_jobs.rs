@@ -229,6 +229,10 @@ fn 置く途中で落ちた解析は_確定したか分からないと残す() {
     let (mut studio, result) = join(handle);
 
     let followup = result.followup.expect("テイクは残り、失敗が載る");
+    assert_eq!(
+        followup.message, "ただ、音を整える途中で、ファイルを読み書きできませんでした。",
+        "録り直しを勧めない"
+    );
     let JobStatus::Failed { failure, .. } = jobs.job(job).expect("表にある").status else {
         panic!("失敗になること");
     };

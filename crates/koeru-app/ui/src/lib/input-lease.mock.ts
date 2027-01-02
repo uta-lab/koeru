@@ -55,7 +55,8 @@ export const 貸与が切れていた: StartTakeMutation = {
     outcome: {
       __typename: "InputLeaseEnded",
       commit: "NOT_COMMITTED",
-      message: "入力への貸与がもう生きていない",
+      message:
+        "マイクが切り替わったか、外れています。つながっているか確かめて、もう一度押してください。",
     },
   },
 };
@@ -125,7 +126,11 @@ export const 入力 = ({
     if (opened?.id !== input) {
       return {
         probeInput: {
-          outcome: { __typename: "InputLeaseEnded", message: "入力への貸与がもう生きていない" },
+          outcome: {
+            __typename: "InputLeaseEnded",
+            message:
+              "マイクが切り替わったか、外れています。つながっているか確かめて、もう一度押してください。",
+          },
         },
       };
     }

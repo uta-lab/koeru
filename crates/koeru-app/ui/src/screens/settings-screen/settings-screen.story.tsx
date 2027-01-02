@@ -212,7 +212,7 @@ export const 保存は済んだのに返事が失敗だった: Story = {
       }),
     }));
     on(ChoosePrivacyConsentDocument).fail({
-      message: "想定外の失敗が起きた",
+      message: "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
       extensions: {
         code: "graphql.internal",
         class: "internal",
@@ -227,7 +227,9 @@ export const 保存は済んだのに返事が失敗だった: Story = {
     await expect(usage.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(usage);
     await waitFor(() =>
-      expect(canvas.getByRole("status")).toHaveTextContent("想定外の失敗が起きた"),
+      expect(canvas.getByRole("status")).toHaveTextContent(
+        "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
+      ),
     );
     await expect(
       canvas.getByRole("switch", { name: "利用状況" }).getAttribute("aria-checked"),
@@ -240,7 +242,7 @@ export const 想定外の失敗: Story = {
   render: () => withRouter(<SettingsScreen />, "/settings?tab=privacy"),
   beforeEach: () => {
     on(ChoosePrivacyConsentDocument).fail({
-      message: "想定外の失敗が起きた",
+      message: "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
       extensions: {
         code: "graphql.internal",
         class: "internal",
@@ -253,7 +255,9 @@ export const 想定外の失敗: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("switch", { name: "利用状況" }));
     await waitFor(() =>
-      expect(canvas.getByRole("status")).toHaveTextContent("想定外の失敗が起きた"),
+      expect(canvas.getByRole("status")).toHaveTextContent(
+        "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
+      ),
     );
     await expect(
       canvas.getByRole("switch", { name: "利用状況" }).getAttribute("aria-checked"),

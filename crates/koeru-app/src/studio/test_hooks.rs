@@ -357,9 +357,7 @@ impl Studio {
             invalidated: false,
             metrics: derived.metrics,
             preroll_ms: 0.0,
-            followup: derived
-                .failure
-                .map(|e| e.with_outcome(koeru_failure::Outcome::Committed)),
+            followup: derived.failure.map(AppError::after_take),
         })
     }
 

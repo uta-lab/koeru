@@ -167,6 +167,9 @@ impl Studio {
     /// 置きはじめる前なら「確定していない」、置きはじめていれば「分からない」。 工程は
     /// 1つずつ確定するので一部だけ残りうるが、契約の `CommitState` は一部を言えない。
     /// 画面へ返す `followup` は確定済みで出す。
+    ///
+    /// 文は、仕事に載せる前に [`AppError::after_take`] で言い直す。 仕事の記録から読む画面も
+    /// 「保存はできています」に続けて出すので、`followup` と同じ文にする。
     fn admit_take_analysis_job(
         &mut self,
         done: jobs::Completed<TakeAnalysisOutput>,
@@ -182,7 +185,7 @@ impl Studio {
         if let Err(failure) = alive {
             return Err(Unfinished {
                 derived: Box::new(DerivedTake::unplaced(&output)),
-                failure,
+                failure: failure.after_take(),
                 outcome: Outcome::NotCommitted,
             });
         }
@@ -196,7 +199,7 @@ impl Studio {
             None => Ok((derived, receipt)),
             Some(failure) => Err(Unfinished {
                 derived: Box::new(derived),
-                failure,
+                failure: failure.after_take(),
                 outcome,
             }),
         }
