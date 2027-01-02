@@ -46,8 +46,8 @@ pub(crate) enum Role {
     Data,
     /// ほかの欄が決める関係の、逆向きの写し。 edge にしない（二重になる）。
     Mirror(&'static str),
-    /// 欄の値から、この名前の relation を [`super::lift`] が組み立てる。 値の行き先で relation を
-    /// 分けるもの（`implements`・`targets`）。 欄そのものは edge の規則を持たない。
+    /// 欄の値から、この名前の relation を [`super::lift`] が組み立てる。 記録の値で relation を
+    /// 分けるもの（`implements`）。 欄そのものは edge の規則を持たない。
     Lifted(&'static str),
     /// 値の記録から、欄を持つ記録へ向かう、この名前の relation の edge になる（`formalizes`・
     /// `considers`）。 欄は関係の行き先の側に書かれていて、engine が逆向きに読む
@@ -354,35 +354,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             },
             edge("implements_requirements", "implements"),
             edge("unadopted_requirements", "supports_requirements"),
-        ],
-        open: false,
-        file_fields: &[],
-    },
-    // 試験の登録。 繰り返し使う検証方法なので PROBE。 1回の実行は Receipt で、meta には持たない。
-    SchemaSpec {
-        schema: "test-portfolio",
-        kind: Kind::Probe,
-        meaning: Meaning::Direct,
-        title: Some("title"),
-        fields: &[
-            data("title"),
-            data("runner"),
-            data("package"),
-            data("target"),
-            data("platforms"),
-            data("backends"),
-            data("min_cases"),
-            data("manual"),
-            // 行き先が要件と FSL の contract のものは `targets`。 残り（判断・調査）は仮の名前
-            // （`DEC-FDA2XB` の5。 契約への `targets` は、その残りを D02 で決めた）。 `lift` が
-            // 次の3つの欄に振り分ける。
-            Field {
-                name: "contracts",
-                role: Role::Lifted("targets"),
-            },
-            edge("targets_requirements", "targets"),
-            edge("targets_formal_contracts", "targets"),
-            edge("other_contracts", "contracts"),
         ],
         open: false,
         file_fields: &[],
@@ -782,10 +753,6 @@ impl<'a> Object<'a> {
 
     pub(crate) fn as_component(&self) -> Option<Component<'a>> {
         (self.spec.schema == "component-ledger").then_some(Component(self.record))
-    }
-
-    pub(crate) fn as_probe(&self) -> Option<Probe<'a>> {
-        (self.spec.schema == "test-portfolio").then_some(Probe(self.record))
     }
 
     pub(crate) fn as_target(&self) -> Option<UnclassifiedTarget<'a>> {
@@ -1430,51 +1397,6 @@ impl Adoption {
             "参照" | "参照のみ" => Self::Reference,
             _ => return None,
         })
-    }
-}
-
-/// 試験の登録。 PROBE。
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Probe<'a>(&'a Record);
-
-impl<'a> Probe<'a> {
-    pub(crate) fn title(&self) -> Option<&'a str> {
-        text(self.0, "title")
-    }
-
-    pub(crate) fn runner(&self) -> Option<&'a str> {
-        text(self.0, "runner")
-    }
-
-    pub(crate) fn package(&self) -> Option<&'a str> {
-        text(self.0, "package")
-    }
-
-    pub(crate) fn target(&self) -> Option<&'a str> {
-        text(self.0, "target")
-    }
-
-    pub(crate) fn platforms(&self) -> Vec<String> {
-        self.0.strs("platforms")
-    }
-
-    pub(crate) fn backends(&self) -> Vec<String> {
-        self.0.strs("backends")
-    }
-
-    /// 実行した件数の下限。
-    pub(crate) fn min_cases(&self) -> Option<i64> {
-        self.0.int("min_cases")
-    }
-
-    /// 手動の試験の数。
-    pub(crate) fn manual(&self) -> Option<i64> {
-        self.0.int("manual")
-    }
-
-    /// 支える契約。 REQ・FSL の contract・判断が混ざる。 graph の `contracts`。
-    pub(crate) fn contracts(&self) -> Vec<String> {
-        self.0.strs("contracts")
     }
 }
 

@@ -30,7 +30,7 @@ mod ontology;
 pub(crate) use identity::{IdentityError, Locator, LocatorError, TargetId, check_identity};
 pub(crate) use legacy::{
     Adoption, Allocation, Calculation, CalculationInput, Component, Contract, ContractKind,
-    Decision, Evidence, Field, Hypothesis, Judgement, LegacyOrigin, Meaning, Object, Part, Probe,
+    Decision, Evidence, Field, Hypothesis, Judgement, LegacyOrigin, Meaning, Object, Part,
     Quantity, Question, ReleaseProfile, Requirement, Role, RowSpec, SCHEMAS, SourceFile,
     UnclassifiedTarget, Workload,
 };

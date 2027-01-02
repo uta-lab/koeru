@@ -154,7 +154,7 @@ mod tests {
     const CONTRACT: &str = "runner = 'cargo'\npackage = 'fx'\ntarget = 'lib'\n\
          platforms = ['macos', 'linux']\nmin_cases = 3\nmanual = 1\n";
 
-    /// Probe だけを持つ版。 `meta/suites/` は無い。
+    /// Probe だけを持つ版。
     fn version(probes: &[(&str, &str)]) -> Vec<Entry> {
         let files = probes
             .iter()

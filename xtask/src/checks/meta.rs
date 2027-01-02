@@ -145,7 +145,7 @@ fn find_req(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// 付け直しで opaque になる schema。 部品・予算・規模・性能目標・プロファイル・試験の登録は、
+/// 付け直しで opaque になる schema。 部品・予算・規模・性能目標・プロファイルは、
 /// 付け直しでは ID を変えない。
 const RENUMBERED_SCHEMAS: &[&str] = &[
     "requirement-set",
@@ -486,24 +486,6 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
-    // suite が支える契約（`DEC-60V7MK`）。 技術要件・FSL・meta のどれかに実在すること。
-    // 収集ファイルの項目の中の欄なので、上の走査（ファイル直下だけを見る）には入らない。
-    for r in snapshot.by_schema("test-portfolio") {
-        let id = r.str("id").unwrap_or("?");
-        for c in r.strs("contracts") {
-            if !(tr.contains(&c) || fsl.contains(&c) || ids.contains_key(&c)) {
-                rep.error_at(
-                    "meta.suite-unknown-contract",
-                    at(r),
-                    format!(
-                        "{}: {id} の contracts の `{c}` は存在しない",
-                        r.provenance().path().display()
-                    ),
-                );
-            }
-        }
-    }
-
     rep.note_code(
         "meta.summary",
         format!(
@@ -558,7 +540,6 @@ mod tests {
         "meta.unknown-reference",
         "meta.unknown-requirement-reference",
         "meta.unknown-fsl-reference",
-        "meta.suite-unknown-contract",
         "meta.component-unknown-decision",
         "verification.unknown-evidence",
         "verification.unknown-hypothesis",
@@ -584,7 +565,6 @@ mod tests {
             "target-set" => ("budgets/x.toml", Some("target"), "TGT-fix-001"),
             "scale-reference" => ("budgets/SCALE-fix-001.toml", None, "SCALE-fix-001"),
             "component-ledger" => ("evidence/components.toml", Some("component"), "CMP-fix-001"),
-            "test-portfolio" => ("suites/x.toml", Some("suite"), "SUITE-fix-001"),
             "profile" => ("profiles/PROFILE-fix-1.toml", None, "PROFILE-fix-1"),
             "design-hypothesis" => ("hypotheses/HYP-X00001.toml", None, "HYP-X00001"),
             "requirement" => ("requirements/REQ-X00001.toml", None, "REQ-X00001"),

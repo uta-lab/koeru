@@ -185,18 +185,17 @@ budgets = ['BUDGET-fix-001']
 excludes = ['x']
 ";
 
-const SUITES: &str = "schema = 'test-portfolio'
-
-[[suite]]
-id = 'SUITE-fix-001'
+const PROBE: &str = "schema = 'probe'
+id = 'PROBE-P00001'
 title = '試験'
+method = 'executed-test'
+targets = ['TR-fix-01', 'REQ-fix-001']
 runner = 'cargo'
 package = 'xtask'
 target = 'lib'
 platforms = ['macos']
 min_cases = 3
 manual = 1
-contracts = ['TR-fix-01', 'REQ-fix-001', 'DEC-fix-001']
 ";
 
 const FSL: &str = "model Fix {
@@ -219,7 +218,7 @@ fn files() -> BTreeMap<String, String> {
         ("meta/budgets/SCALE-fix-001.toml", SCALE),
         ("meta/budgets/fix.toml", TARGETS),
         ("meta/profiles/PROFILE-fix-1.toml", PROFILE),
-        ("meta/suites/cargo.toml", SUITES),
+        ("meta/verification/probes/PROBE-P00001.toml", PROBE),
         ("specs/fix.fsl", FSL),
     ]
     .into_iter()
@@ -258,7 +257,7 @@ fn fixture_の全_object_が_target_の種類で_graph_に載る() {
         ("EVID-fix-001", "evidence"),
         ("SCALE-fix-001", "workload"),
         ("CMP-fix-001", "dependency"),
-        ("SUITE-fix-001", "probe"),
+        ("PROBE-P00001", "probe"),
         ("TGT-fix-001", "unclassified-target"),
         ("PROFILE-fix-1", "release-profile"),
         ("REQ-fix-001", "formal-contract"),
@@ -354,12 +353,11 @@ fn legacy_の欄は正規の関係として引ける() {
         [("supports_requirements", "TR-fix-01".to_owned())]
     );
     assert!(edges(&graph, "EVID-fix-002").is_empty());
-    // 要件と FSL の contract を指す contracts は targets。 判断は仮の名前のまま。
-    let probe = edges(&graph, "SUITE-fix-001");
+    // Probe は、要件と FSL の contract のどちらも targets で指す。
+    let probe = edges(&graph, "PROBE-P00001");
     assert!(probe.contains(&("targets", "TR-fix-01".to_owned())));
     assert!(probe.contains(&("targets", "REQ-fix-001".to_owned())));
-    assert!(probe.contains(&("contracts", "DEC-fix-001".to_owned())));
-    assert_eq!(probe.len(), 3);
+    assert_eq!(probe.len(), 2);
     // TR の depends_on は depends_on。
     assert_eq!(
         edges(&graph, "TR-fix-02"),
@@ -507,18 +505,6 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
         .expect("部品");
     assert_eq!(c2.adoption(), Some(Adoption::Unsuitable));
     assert_ne!(Adoption::Unsuitable, Adoption::Rejected);
-
-    // 試験の登録。
-    let p = design
-        .object(&id("SUITE-fix-001"))
-        .and_then(|o| o.as_probe())
-        .expect("probe");
-    assert_eq!(
-        (p.runner(), p.package(), p.target()),
-        (Some("cargo"), Some("xtask"), Some("lib"))
-    );
-    assert_eq!((p.min_cases(), p.manual()), (Some(3), Some(1)));
-    assert_eq!(p.contracts(), ["TR-fix-01", "REQ-fix-001", "DEC-fix-001"]);
 }
 
 /// 目標値は機械で分類しない。 どの種類にもせず、候補を示す。
@@ -627,17 +613,11 @@ fn 欄の関係は全て語彙にあり_registry_に載る() {
         assert_eq!(rule.class, spec.class);
     }
     // 値の行き先で relation を分ける欄は、組み立てた欄にだけ rule がある。 元の欄から edge を作らない。
-    for (schema, field) in [
-        ("component-ledger", "supports_requirements"),
-        ("test-portfolio", "contracts"),
-    ] {
-        assert!(
-            !reg.relations
-                .iter()
-                .any(|r| r.from_schema == schema && r.field == field),
-            "{schema}.{field}"
-        );
-    }
+    assert!(
+        !reg.relations
+            .iter()
+            .any(|r| r.from_schema == "component-ledger" && r.field == "supports_requirements")
+    );
     // 関係の行き先の側に書かれた欄は、逆向きの規則で読む。 欄を持たない記録は組み立てない。
     for (schema, field, relation) in [
         ("requirement-set", "formalized_as", "formalizes"),
@@ -1106,10 +1086,7 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
         count(Kind::Workload),
         schema("scale-reference") + schema("workload")
     );
-    assert_eq!(
-        count(Kind::Probe),
-        schema("test-portfolio") + schema("probe")
-    );
+    assert_eq!(count(Kind::Probe), schema("probe"));
     assert_eq!(count(Kind::ReleaseProfile), schema("profile"));
     // 全 node が語彙にある種類で、記録を1件も取りこぼしていない。 ID を持たない記録
     // （資格の表の行。 `evidence-capability`）は node にならない。 ID を持たないのは、その形だけ。
@@ -1201,37 +1178,33 @@ fn 採用でない部品は_implements_にならない() {
     }
 }
 
-/// 要件と FSL の contract を指す contracts は targets。 定量の要件（上限）も要件。
-/// 判断・調査を指すものだけが仮の名前 `contracts` に残る。
+/// Probe の `targets` が指せるのは、仮説・要件（定量の上限も）・FSL の contract だけ。
 #[test]
-fn 要件と_fsl_の_contract_を指す_contracts_が_targets_になる() {
-    let body = SUITES.replace(
-        "contracts = ['TR-fix-01', 'REQ-fix-001', 'DEC-fix-001']",
-        "contracts = ['BUDGET-fix-001', 'EVID-fix-001', 'FB-fix-001']",
-    );
-    let design = design_of(&with("meta/suites/cargo.toml", &body));
-    // 契約への targets は、両端の種類の検査（`Ends`）に通る。
+fn probe_の_targets_は要件と_fsl_の_contract_へ張られ_調査へは張れない() {
+    let with_targets = |targets: &str| {
+        let body = PROBE.replace("['TR-fix-01', 'REQ-fix-001']", targets);
+        design_of(&with("meta/verification/probes/PROBE-P00001.toml", &body))
+    };
+    let design = with_targets("['BUDGET-fix-001', 'FB-fix-001']");
     assert_eq!(design.audit(), Vec::new());
-    let graph = design.graph();
-    let probe = edges(&graph, "SUITE-fix-001");
-    assert!(probe.contains(&("targets", "BUDGET-fix-001".to_owned())));
-    assert!(probe.contains(&("contracts", "EVID-fix-001".to_owned())));
-    assert!(probe.contains(&("targets", "FB-fix-001".to_owned())));
-    assert_eq!(probe.len(), 3);
-    // 型つきの口は、元の並びのまま読める。
-    let original = design_of(&files());
-    let contracts = original
-        .object(&id("SUITE-fix-001"))
-        .and_then(|o| o.as_probe())
-        .map(|p| p.contracts());
     assert_eq!(
-        contracts,
-        Some(vec![
-            "TR-fix-01".to_owned(),
-            "REQ-fix-001".to_owned(),
-            "DEC-fix-001".to_owned()
-        ])
+        edges(&design.graph(), "PROBE-P00001"),
+        [
+            ("targets", "BUDGET-fix-001".to_owned()),
+            ("targets", "FB-fix-001".to_owned())
+        ]
     );
+    assert!(has(
+        &with_targets("['EVID-fix-001']").audit(),
+        |i| matches!(
+            i,
+            DesignIssue::EndpointKind {
+                relation: "targets",
+                to_kind: Kind::Evidence,
+                ..
+            }
+        )
+    ));
 }
 
 /// 指す判断が無い `supports_decisions` は、起点の無い edge として出る。
@@ -1401,7 +1374,7 @@ fn 目標の形の_fixture_が読まれ_graph_に載る() {
         .filter(|o| o.id().is_target())
         .map(|o| o.kind())
         .collect();
-    assert_eq!(kinds.len(), 3);
+    assert_eq!(kinds.len(), 4, "この3件と、はじめからある Probe");
     assert!(kinds.contains(&Kind::Hypothesis));
     assert_eq!(
         design

@@ -115,10 +115,6 @@ const NODE_KINDS: &[NodeKind] = &[
         schema: "profile",
         kind: "profile",
     },
-    NodeKind {
-        schema: "test-portfolio",
-        kind: "suite",
-    },
 ];
 
 /// いまの meta の全 schema を node にし、上の欄を edge にする登録。
@@ -251,12 +247,7 @@ mod tests {
     #[test]
     fn 収集ファイルの項目も_node_になる() {
         let reg = registry();
-        for schema in [
-            "requirement-set",
-            "component-ledger",
-            "target-set",
-            "test-portfolio",
-        ] {
+        for schema in ["requirement-set", "component-ledger", "target-set"] {
             assert!(reg.kind_for_schema(schema).is_some(), "{schema}");
         }
         assert_eq!(reg.fsl_node_kind, Some(FSL_KIND));

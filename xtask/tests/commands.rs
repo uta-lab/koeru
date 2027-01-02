@@ -336,18 +336,31 @@ decided_by = 'DEC-fix-001'
 supports_requirements = ['TR-fix-02']
 ";
 
-const SUITES: &str = r"schema = 'test-portfolio'
-
-[[suite]]
-id = 'SUITE-fix-001'
+const PROBE: &str = r"schema = 'probe'
+id = 'PROBE-P00001'
 title = 'fixture'
+method = 'executed-test'
+targets = ['TR-fix-01', 'REQ-fix-001']
 runner = 'cargo'
 package = 'fx'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 1
-contracts = ['TR-fix-01', 'REQ-fix-001', 'DEC-fix-001']
 ";
+
+const PROBE_REL: &str = "meta/verification/probes/PROBE-P00001.toml";
+
+/// 観測方法の資格の表。 Probe の方法と仮説の種類は、ここにある語でなければ落ちる。
+const CAPABILITIES: &str = r"schema = 'evidence-capability'
+
+[[capability]]
+hypothesis_kind = 'fixture'
+method = 'executed-test'
+support = 'can-support'
+source = 's'
+";
+
+const CAPABILITIES_REL: &str = "meta/verification/capabilities.toml";
 
 const FSL: &str = r#"// fixture
 @requirement("REQ-fix-001")
@@ -371,7 +384,8 @@ const VALID: &[(&str, &str)] = &[
     ("meta/profiles/PROFILE-fix-2.toml", PROFILE_2),
     ("meta/budgets/BUDGET-fix-001.toml", BUDGET),
     ("meta/evidence/components.toml", COMPONENTS),
-    ("meta/suites/cargo.toml", SUITES),
+    (PROBE_REL, PROBE),
+    (CAPABILITIES_REL, CAPABILITIES),
     ("specs/fixture.fsl", FSL),
     ("docs/guide.md", GUIDE),
 ];
@@ -432,7 +446,7 @@ fn check_meta_は整った_meta_を通す() {
         0,
         &[
             "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 0 件",
-            "  budget 1 / component-ledger 1 / decision 3 / profile 2 / question 1 / requirement-set 1 / test-portfolio 1",
+            "  budget 1 / component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
             "check-meta: ok",
         ],
@@ -455,7 +469,7 @@ fn check_meta_は収集ファイル直下の参照切れを落とす() {
         1,
         &[
             "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 0 件",
-            "  budget 1 / component-ledger 1 / decision 3 / profile 2 / question 1 / requirement-set 1 / test-portfolio 1",
+            "  budget 1 / component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
             "  NG <root>/meta/requirements/core.toml: affects_requirements の `TR-fix-404` は技術要件に存在しない",
             "check-meta: 1 件",
@@ -467,15 +481,15 @@ fn check_meta_は収集ファイル直下の参照切れを落とす() {
 /// 観測方法の資格の表（D02）。 表の誤りは `check-meta` が落とす。 表が正しければ通る。
 #[test]
 fn check_meta_は資格の表の誤りを落とす() {
-    const TABLE: &str = "schema = 'evidence-capability'\n\n[[capability]]\n\
-        hypothesis_kind = 'k'\nmethod = 'm'\nsupport = 'can-support'\nsource = 's'\n";
     let fx = Fixture::valid("check-meta-capability");
-    fx.write("meta/verification/capabilities.toml", TABLE);
     let ok = fx.run(&["check-meta"]);
     assert_eq!(ok.code, 0, "{ok:?}");
     fx.write(
-        "meta/verification/capabilities.toml",
-        &TABLE.replace("'can-support'", "'maybe'"),
+        CAPABILITIES_REL,
+        &format!(
+            "{CAPABILITIES}\n[[capability]]\nhypothesis_kind = 'other'\n\
+             method = 'executed-test'\nsupport = 'maybe'\nsource = 's'\n"
+        ),
     );
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 1, "{run:?}");
@@ -519,13 +533,16 @@ x = 1
             "meta/budgets/targets.toml",
             "schema = 'target-set'\n\n[[targt]]\nid = 'TGT-001'\n\n[[target]]\nid = 'X-001'\nitem = 'a'\n",
         )
-        .write("meta/suites/empty.toml", "schema = 'test-portfolio'\n");
+        .write(
+            "meta/verification/empty.toml",
+            "schema = 'evidence-capability'\n",
+        );
     // 読み込みの失敗が先に、パスの順で並ぶ。 形の検査の失敗はその後に、読めたものの順で。
     fx.run(&["check-meta"]).expect(
         1,
         &[
             "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 1 件",
-            "  budget 2 / component-ledger 1 / decision 4 / profile 2 / question 1 / requirement-set 1 / target-set 1 / test-portfolio 2",
+            "  budget 2 / component-ledger 1 / decision 4 / evidence-capability 2 / probe 1 / profile 2 / question 1 / requirement-set 1 / target-set 1",
             NO_BASELINE,
             "  NG <root>/meta/decisions/nameless.toml: `schema` が無い。ファイルは自分の形を名乗る必要がある",
             "  NG <root>/meta/profiles/misplaced.toml: schema `decision` は meta/decisions/ に置く",
@@ -537,7 +554,7 @@ x = 1
             "  NG <root>/meta/decisions/DEC-fix-009.toml: 必須項目 `owner` が無い",
             "  NG <root>/meta/decisions/DEC-fix-009.toml: ファイル名が id `DEC-fix-010` と一致しない",
             "  NG <root>/meta/decisions/DEC-fix-009.toml: schema `decision` の知らない `[[optoins]]` がある。許すのは [] だけ",
-            "  NG <root>/meta/suites/empty.toml: schema `test-portfolio` は `[[suite]]` を1件以上持つ必要がある",
+            "  NG <root>/meta/verification/empty.toml: schema `evidence-capability` は `[[capability]]` を1件以上持つ必要がある",
             "check-meta: 11 件",
         ],
         &[],
@@ -626,14 +643,14 @@ decided_by = 'DEC-fix-404'
         ),
     )
     .write(
-        "meta/suites/cargo.toml",
-        &SUITES.replace("'DEC-fix-001']", "'DEC-fix-001', 'SUITE-fix-404']"),
+        PROBE_REL,
+        &PROBE.replace("'REQ-fix-001']", "'REQ-fix-001', 'TR-fix-404']"),
     );
     fx.run(&["check-meta"]).expect(
         1,
         &[
             "  FSL の要求 2 件 / 技術要件 3 件 / 部品台帳 4 件 / 性能目標 0 件",
-            "  budget 1 / component-ledger 1 / decision 3 / profile 2 / question 1 / requirement-set 1 / test-portfolio 1",
+            "  budget 1 / component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
             "  NG <root>/meta/requirements/core.toml: id `TR-fix-01` が重複している",
             "  NG TR-fix-03: 確度 `Maybe` は Fact / Assumption / Unknown のいずれでもない",
@@ -646,6 +663,7 @@ decided_by = 'DEC-fix-404'
             "  NG DEC-fix-003 の supersedes が指す DEC-fix-404 が無い",
             "  NG DEC-fix-404 に superseded_by = 'DEC-fix-003' が無い",
             "  NG DEC-fix-002 は DEC-fix-003 に置き換えられたと言うが、DEC-fix-003 の supersedes に無い",
+            "  NG PROBE-P00001: targets の `TR-fix-404` は存在しない",
             "  NG TR-fix-02 が複数のマイルストーンに属している: PROFILE-fix-1, PROFILE-fix-2",
             "  NG どのマイルストーンにも属さない要件が 1 件ある: TR-fix-03 ...",
             "  NG <root>/meta/evidence/components.toml: `CMP-fix-003` は採否を決めているのに decided_by が無い。理由と撤回条件を持つ判断記録へ繋ぐこと",
@@ -658,7 +676,6 @@ decided_by = 'DEC-fix-404'
             "  NG <root>/meta/decisions/DEC-fix-001.toml: specs/fixture.fsl に未決の印が無い",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: specs/missing.fsl が読めない",
             "  NG <root>/meta/decisions/DEC-fix-003.toml: supersedes の `DEC-fix-404` という meta は存在しない",
-            "  NG <root>/meta/suites/cargo.toml: SUITE-fix-001 の contracts の `SUITE-fix-404` は存在しない",
             "check-meta: 24 件",
         ],
         &[],
@@ -965,11 +982,8 @@ fn next_id_は既にある番号の次を桁を揃えて出す() {
         &["NEW-fix-001", "  `NEW-fix` はまだ1件も無い", "next-id: ok"],
         &[],
     );
-    fx.run(&["next-id"]).expect(
-        1,
-        &[],
-        &["使い方: cargo xtask next-id <接頭辞>   例: SUITE-ALIGN"],
-    );
+    fx.run(&["next-id"])
+        .expect(1, &[], &["使い方: cargo xtask next-id <接頭辞>"]);
     // 抜けは言うが、埋めない。
     fx.write(
         "meta/decisions/DEC-fix-005.toml",
@@ -1619,7 +1633,7 @@ fn check_meta_は行き先の種類が違う参照も落とす() {
         1,
         &[
             "  FSL の要求 2 件 / 技術要件 2 件 / 部品台帳 2 件 / 性能目標 0 件",
-            "  budget 1 / component-ledger 1 / decision 3 / profile 2 / question 1 / requirement-set 1 / test-portfolio 1",
+            "  budget 1 / component-ledger 1 / decision 3 / evidence-capability 1 / probe 1 / profile 2 / question 1 / requirement-set 1",
             NO_BASELINE,
             "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_requirements の `DEC-fix-002` は技術要件に存在しない",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: includes_fsl の `TR-fix-01` はFSL の要求に存在しない",
@@ -1888,16 +1902,6 @@ fn cargo_fixture(name: &str) -> Fixture {
     fx
 }
 
-fn suite(id: &str, runner: &str, target: &str, platforms: &str, extra: &str) -> String {
-    format!(
-        "[[suite]]\nid = '{id}'\ntitle = '{id}'\nrunner = '{runner}'\npackage = 'fx'\ntarget = '{target}'\nplatforms = {platforms}\n{extra}\n"
-    )
-}
-
-fn portfolio(suites: &[String]) -> String {
-    format!("schema = 'test-portfolio'\n\n{}", suites.concat())
-}
-
 const ALL: &str = "['macos', 'linux', 'windows']";
 
 /// 試験の登録（Probe の記録）を1件置く。 `rest` には件数と、何を確かめるかを書く。
@@ -1936,72 +1940,56 @@ fn other_platform() -> &'static str {
 #[test]
 fn check_portfolio_は試験の_target_と登録を突き合わせる() {
     let fx = cargo_fixture("check-portfolio");
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[
-            suite("SUITE-fix-001", "cargo", "lib", ALL, "min_cases = 2"),
-            suite("SUITE-fix-002", "cargo", "extra", ALL, "min_cases = 1"),
-        ]),
-    );
-    // target と登録は合っていても、記録に写していない登録は落ちる。
+    let rest = |counts: &str| format!("{counts}\ntargets = ['HYP-F00002']");
+    register(&fx, "PROBE-P00001", "lib", ALL, &rest("min_cases = 2"));
+    register(&fx, "PROBE-P00002", "extra", ALL, &rest("min_cases = 1"));
     let untargeted = "  何を確かめるかを空にした登録 0 件（理由は各記録の untargeted_reason）";
-    let unported = |n: usize, ids: &str| {
-        format!(
-            "  NG meta/suites/ にだけある登録 {n} 件。`meta/verification/probes/` に写す: {ids}"
-        )
-    };
     fx.run(&["check-portfolio"]).expect(
-        1,
+        0,
         &[
             "  suite 2 件 / cargo の試験 target 2 個",
             untargeted,
-            &unported(2, "SUITE-fix-001, SUITE-fix-002"),
-            "check-portfolio: 1 件",
+            "check-portfolio: ok",
         ],
         &[],
     );
 
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[
-            suite("SUITE-fix-001", "cargo", "lib", ALL, "min_cases = 2"),
-            suite(
-                "SUITE-fix-002",
-                "cargo",
-                "lib",
-                "['plan9']",
-                "min_cases = 1",
-            ),
-            suite("SUITE-fix-003", "cargo", "ghost", ALL, "min_cases = 1"),
-            suite("SUITE-fix-004", "bun", "test", ALL, "min_cases = 1"),
-            suite("SUITE-fix-005", "cargo", "lib", "[]", ""),
-        ]),
+    register(
+        &fx,
+        "PROBE-P00002",
+        "lib",
+        "['plan9']",
+        &rest("min_cases = 1"),
     );
+    register(&fx, "PROBE-P00003", "ghost", ALL, &rest("min_cases = 1"));
+    register(&fx, "PROBE-P00004", "test", ALL, &rest("min_cases = 1"));
+    edit(
+        &fx,
+        "meta/verification/probes/PROBE-P00004.toml",
+        "runner = 'cargo'",
+        "runner = 'bun'",
+    );
+    register(&fx, "PROBE-P00005", "lib", "[]", &rest(""));
     // 形の崩れた登録は数えない。 bun の登録は突き合わせの外。
     fx.run(&["check-portfolio"]).expect(
         1,
         &[
             "  suite 4 件 / cargo の試験 target 2 個",
             untargeted,
-            "  NG <root>/meta/suites/cargo.toml: [[suite]] の 4 件目に `min_cases` が無い",
-            "  NG SUITE-fix-002: platforms の `plan9` を知らない",
-            "  NG <root>/meta/suites/cargo.toml: SUITE-fix-005: `min_cases` が無い、または負",
-            "  NG fx の lib を複数の suite が名乗っている: SUITE-fix-001, SUITE-fix-002",
+            "  NG PROBE-P00002: platforms の `plan9` を知らない",
+            "  NG <root>/meta/verification/probes/PROBE-P00005.toml: PROBE-P00005: `min_cases` が無い、または負",
+            "  NG fx の lib を複数の suite が名乗っている: PROBE-P00001, PROBE-P00002",
             "  NG fx の extra がどの suite にも登録されていない。`meta/verification/probes/` に足す",
-            "  NG SUITE-fix-003: fx の ghost という target は無い",
-            &unported(
-                4,
-                "SUITE-fix-001, SUITE-fix-002, SUITE-fix-003, SUITE-fix-004",
-            ),
-            "check-portfolio: 7 件",
+            "  NG PROBE-P00003: fx の ghost という target は無い",
+            "check-portfolio: 5 件",
         ],
         &[],
     );
 }
 
-/// 記録の Probe だけで、target の突き合わせも、件数と手動の件数の判定もできる。
+/// target の突き合わせも、件数と手動の件数の判定もできる。
 #[test]
-fn probe_の登録だけで_check_portfolio_と_test_receipt_が通る() {
+fn probe_の登録で_check_portfolio_と_test_receipt_が通る() {
     let (platform, backend) = platform_and_backend();
     let fx = cargo_fixture("probe-portfolio");
     register(
@@ -2514,7 +2502,7 @@ fn check_meta_は_base_で基準を変えられる() {
     assert!(codes.contains(&"meta.decision-overwritten"), "{codes:?}");
 }
 
-/// 試験の登録の契約を弱めると落ちる。 `meta/suites/` が無くても、前の版との比較だけで見つける。
+/// 試験の登録の契約を弱めると落ちる。
 #[test]
 fn check_meta_は試験の登録の契約が弱くなると落ちる() {
     const LIB: &str = "meta/verification/probes/PROBE-P00001.toml";
@@ -2529,8 +2517,7 @@ fn check_meta_は試験の登録の契約が弱くなると落ちる() {
     };
     let lib = probe("PROBE-P00001", "cargo", "fx", "lib");
     let fx = Fixture::valid("check-meta-weakened");
-    fx.remove("meta/suites/cargo.toml")
-        .write("Cargo.toml", FX_WORKSPACE)
+    fx.write("Cargo.toml", FX_WORKSPACE)
         .write("fx/Cargo.toml", FX_MANIFEST)
         .write("fx/src/lib.rs", FX_LIB)
         .write(
@@ -2538,11 +2525,6 @@ fn check_meta_は試験の登録の契約が弱くなると落ちる() {
             "{ \"scripts\": { \"test\": \"vitest\" } }\n",
         )
         .write(".gitignore", "target/\nCargo.lock\n")
-        .write(
-            "meta/verification/capabilities.toml",
-            "schema = 'evidence-capability'\n\n[[capability]]\nhypothesis_kind = 'k'\n\
-             method = 'executed-test'\nsupport = 'can-support'\nsource = 's'\n",
-        )
         .write(LIB, &lib)
         .write(DOC, &probe("PROBE-P00002", "cargo", "fx", "doc"))
         .write(UI, &probe("PROBE-P00003", "bun", "ui", "test"));
@@ -2626,15 +2608,101 @@ fn check_meta_は試験の登録の契約が弱くなると落ちる() {
     assert_eq!(run.code, 1, "{run:?}");
 }
 
+/// もう無い台帳の形。 （置き場所、`schema`、本文）。 前の版には残っている。
+const REMOVED_LEDGERS: &[(&str, &str, &str)] = &[(
+    "meta/suites/cargo.toml",
+    "test-portfolio",
+    r"schema = 'test-portfolio'
+
+[[suite]]
+id = 'SUITE-fix-001'
+title = 'fixture'
+runner = 'cargo'
+package = 'fx'
+target = 'lib'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 1
+contracts = ['TR-fix-01', 'REQ-fix-001', 'DEC-fix-001']
+",
+)];
+
+/// 消した台帳を置き直しても、読まれないまま緑にはならない。
+#[test]
+fn 消した台帳の_schema_を名乗るファイルは落ちる() {
+    for (rel, schema, text) in REMOVED_LEDGERS {
+        let fx = Fixture::valid(&format!("removed-{schema}"));
+        fx.write(rel, text);
+        for command in ["check-meta", "check-portfolio"] {
+            let run = fx.run(&[command]);
+            assert_eq!(run.code, 1, "{schema} {command}: {run:?}");
+            assert_has_line(
+                &run,
+                &format!("  NG <root>/{rel}: 知らない schema `{schema}`"),
+            );
+        }
+    }
+}
+
+/// 前の版にだけ台帳があっても、残る記録は今までどおりに比べる。
+#[test]
+fn 基準に消した台帳が残っていても_残る記録は前の版と比べる() {
+    let fx = Fixture::valid("removed-in-baseline");
+    fx.write("Cargo.toml", FX_WORKSPACE)
+        .write("fx/Cargo.toml", FX_MANIFEST)
+        .write("fx/src/lib.rs", FX_LIB)
+        .write(".gitignore", "target/\nCargo.lock\n");
+    for (rel, _, text) in REMOVED_LEDGERS {
+        fx.write(rel, text);
+    }
+    fx.git_init();
+    fx.commit("base");
+    fx.git(&["checkout", "-q", "-b", "feature"]);
+    for (rel, ..) in REMOVED_LEDGERS {
+        fx.remove(rel);
+    }
+    fx.commit("drop the ledgers");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(&run, "  基準にある試験の登録 1 件と比べた");
+    assert!(!run.stdout.contains("読み切れない"), "{run:?}");
+
+    for (rel, old, new, needle) in [
+        (
+            PROBE_REL,
+            "min_cases = 1",
+            "min_cases = 0",
+            "  NG PROBE-P00001（fx の lib）の min_cases が 1 から 0 に減った",
+        ),
+        (
+            "meta/decisions/DEC-fix-001.toml",
+            "selected = 'WAV'",
+            "selected = 'FLAC'",
+            "採用済みの判断 `DEC-fix-001` の selected が書き換わった",
+        ),
+    ] {
+        let was = fx.read(rel);
+        edit(&fx, rel, old, new);
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, 1, "{rel}: {run:?}");
+        assert_has_line(&run, needle);
+        fx.write(rel, &was);
+    }
+    fx.remove("meta/questions/Q-fix-001.toml");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "`Q-fix-001` が消えた");
+    assert_has_line(&run, "  基準から消えた ID 1 件: Q-fix-001");
+}
+
 // ## portfolio と design-debt（D07c）
 //
 // 合否ではなく view。 不足があっても終了コードは 0 で、受領証のディレクトリが読めないときだけ落ちる。
 
-/// `SUITE-fix-001`（macOS・Linux・Windows、床は 1 件）の受領証。 `git` が `None` なら、環境の欄が
+/// `PROBE-P00001`（macOS・Linux・Windows、床は 1 件）の受領証。 `git` が `None` なら、環境の欄が
 /// 無い古い形。
 fn receipt_json(platform: &str, backend: &str, git: Option<&str>, passed: u64) -> String {
     let mut suite = serde_json::json!({
-        "suite": "SUITE-fix-001",
+        "suite": "PROBE-P00001",
         "package": "fx",
         "target": "lib",
         "applies": true,
@@ -2992,8 +3060,8 @@ fn check_coverage_は形式か_probe_の軸が丸ごと無ければ落とす() {
         "",
     );
     assert_eq!(codes(), (1, vec!["coverage.no-formalization".to_owned()]));
-    // この fixture の Probe は、試験の登録だけ。
-    fx.remove("meta/suites/cargo.toml");
+    // この fixture の Probe は1件だけ。
+    fx.remove(PROBE_REL);
     assert_eq!(
         codes(),
         (
@@ -3126,8 +3194,8 @@ fn check_coverage_は読めないコードを飛ばさずに落とす() {
 fn meta_の読めないディレクトリを飛ばさずに落とす() {
     use std::os::unix::fs::PermissionsExt as _;
     let fx = Stage::Split.fixture("meta-closed");
-    fx.write("meta/verification/probes/PROBE-tgt099.toml", "");
-    let closed = fx.root.join("meta/verification/probes");
+    fx.write("meta/knowledge/hypotheses/HYP-tgt071.toml", HYPOTHESIS);
+    let closed = fx.root.join("meta/knowledge/hypotheses");
     let set = |mode| {
         fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).expect("変えられる");
     };
@@ -3138,7 +3206,7 @@ fn meta_の読めないディレクトリを飛ばさずに落とす() {
         assert_eq!(run.code, 1, "{command}: {run:?}");
         assert_eq!(error_codes(&json(&run)), ["meta.unreadable"], "{command}");
         assert!(
-            run.stdout.contains("meta/verification/probes: "),
+            run.stdout.contains("meta/knowledge/hypotheses: "),
             "{command}: {run:?}"
         );
     }
@@ -4090,12 +4158,6 @@ impl Removal {
             "meta/hypotheses/HYP-tgt071.toml",
             &format!("{HYPOTHESIS}question = 'Q-fix-001'\n"),
         );
-        // 仮説の種類は、資格の表にある語でなければ落ちる。
-        it.write(
-            "meta/verification/capabilities.toml",
-            "schema = 'evidence-capability'\n\n[[capability]]\nhypothesis_kind = 'fixture'\n\
-             method = 'm'\nsupport = 'can-support'\nsource = 's'\n",
-        );
         it.edit(
             "meta/questions/Q-fix-001.toml",
             "['DEC-fix-001']",
@@ -4528,21 +4590,17 @@ fn 読むものが無ければどのコマンドも落ちる() {
 
     // 仮説はあるのに、観測の資格の表が無い。
     let fx = Fixture::valid("nothing-capabilities");
-    fx.write("meta/hypotheses/HYP-tgt071.toml", HYPOTHESIS);
+    fx.remove(CAPABILITIES_REL)
+        .write("meta/hypotheses/HYP-tgt071.toml", HYPOTHESIS);
     let run = fx.run(&["design-debt", "--human"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(&run, "仮説があるのに資格の表が無い");
 }
 
-const PROBE_REL: &str = "meta/verification/probes/PROBE-P00001.toml";
-
-/// 旧い台帳（予算、試験の登録、部品）を1つも持たない fixture。 予算は配分を持つ要件が、
-/// 試験の登録は Probe が持つ。
+/// 旧い台帳（予算、部品）を1つも持たない fixture。 予算は配分を持つ要件が持つ。
 fn without_ledgers(name: &str) -> Fixture {
     let fx = Stage::Split.fixture(name);
-    for dir in ["meta/budgets", "meta/suites"] {
-        fs::remove_dir_all(fx.root.join(dir)).expect("消せる");
-    }
+    fs::remove_dir_all(fx.root.join("meta/budgets")).expect("消せる");
     fx.remove("meta/knowledge/evidence/components.toml");
     edit(
         &fx,
@@ -4560,11 +4618,6 @@ fn without_ledgers(name: &str) -> Fixture {
     .write(
         CODE,
         &format!("// `REQ-tgt001` を守る。\npub fn kept() {{}}\n\n{FX_LIB}"),
-    )
-    .write(
-        "meta/verification/capabilities.toml",
-        "schema = 'evidence-capability'\n\n[[capability]]\nhypothesis_kind = 'k'\n\
-             method = 'executed-test'\nsupport = 'can-support'\nsource = 's'\n",
     )
     .write(
         PROBE_REL,
