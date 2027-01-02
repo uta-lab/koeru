@@ -57,8 +57,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             commands::voice_state,
-            commands::start_take,
-            commands::start_retake,
             commands::otos_of_take,
             commands::play_take,
             commands::stream_envelope,

@@ -8,19 +8,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	/** 開いている音源の環と色（`DEC-ZKQGJ0`, `DEC-V1HS9G`）。 */
 	voiceState: (options?: InvokeOptions) => typedError<VoiceStateView, AppError>(__TAURI_INVOKE("voice_state", undefined, options)),
-	/**
-	 * いま録るべき行の収録を始める。
-	 * 
-	 * `subbank` を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭
-	 * （SDL の `StartTakeInput`）。
-	 */
-	startTake: (subbank: string | null, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("start_take", { subbank }, options)),
-	/**
-	 * 行を指定して録り直す（`REQ-TZ67WK`, `REQ-XZ0PTZ`, `REQ-1ZH3EF`）。
-	 * 
-	 * 既存のテイクを消さない。 世代を1つ足して積み、採用を新しい方へ切り替える。
-	 */
-	startRetake: (rowId: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("start_retake", { rowId }, options)),
 	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
 	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
 	/**

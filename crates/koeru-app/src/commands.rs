@@ -1310,35 +1310,6 @@ pub fn restore_saved_gain(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.restore_saved_gain().map(|_| ())
 }
 
-/// いま録るべき行の収録を始める。
-///
-/// `subbank` を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭
-/// （SDL の `StartTakeInput`）。
-#[tauri::command(async)]
-pub fn start_take(state: State<'_, AppState>, subbank: Option<String>) -> Result<String> {
-    let subbank = subbank.as_deref().map(known_subbank).transpose()?;
-    lock(&state)?.start_take_in(subbank)
-}
-
-/// 画面から来た枠の識別子を読む。 読めなければ、この版に無い枠として断る。
-fn known_subbank(s: &str) -> Result<koeru_model::id::SubbankId> {
-    subbank::subbank_id(s).ok_or_else(|| {
-        AppError::new(
-            "subbank.not_found",
-            Class::Rejected,
-            "指した枠がこの版に無い",
-        )
-    })
-}
-
-/// 行を指定して録り直す（`REQ-TZ67WK`, `REQ-XZ0PTZ`, `REQ-1ZH3EF`）。
-///
-/// 既存のテイクを消さない。 世代を1つ足して積み、採用を新しい方へ切り替える。
-#[tauri::command(async)]
-pub fn start_retake(state: State<'_, AppState>, row_id: String) -> Result<String> {
-    lock(&state)?.start_take_for(&row_id)
-}
-
 /// そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。
 #[tauri::command(async)]
 pub fn otos_of_take(state: State<'_, AppState>, take_id: i32) -> Result<Vec<OtoView>> {

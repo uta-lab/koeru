@@ -3,7 +3,7 @@ import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { VoiceScreen } from ".";
 import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
-import { ArmInputDocument, ChooseRecordingOrderDocument } from "~/gql/graphql";
+import { ArmInputDocument, ChooseRecordingOrderDocument, StartTakeDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import { 入力 } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
@@ -269,7 +269,6 @@ let rust: ReturnType<typeof 入力> | undefined;
 const マイクが変わる面 = (open: boolean, peak: number) => () => {
   台帳();
   rust = 入力({ chosen: "builtin", open, peak });
-  mocked(api.startTake).mockReset().mockResolvedValue("s004");
 };
 
 const 録ってから設定を開く = async (
@@ -294,7 +293,7 @@ export const 挿し直しで開いた: Story = {
     const calibrate = await 録ってから設定を開く(
       canvasElement,
       () => rust?.開き直す("builtin"),
-      () => expect(api.startTake).toHaveBeenCalled(),
+      () => expect(on(StartTakeDocument).sent()).toMatchObject([{ input: "input-1" }]),
     );
     await expect(calibrate).toBeEnabled();
     // 開いていたので、画面からは開き直さない。
@@ -313,7 +312,7 @@ export const 抜けたあと音が届かない: Story = {
       () => expect(canvasElement.textContent).toContain("音が届いていません"),
     );
     await expect(calibrate).toBeDisabled();
-    await expect(api.startTake).not.toHaveBeenCalled();
+    await expect(on(StartTakeDocument).sent()).toHaveLength(0);
   },
 };
 
