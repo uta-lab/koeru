@@ -566,16 +566,13 @@ export const finishTake = async (
 ): Promise<FinishedTake> => {
   const variables = { lease, operationId: newOperationId(), capture };
   const send = async () => (await execute(FinishTakeDocument, variables)).finishTake.outcome;
-  let outcome: FinishTakeMutation["finishTake"]["outcome"];
-  try {
-    outcome = await send();
-    if (outcome.__typename !== "TakeCommitted" && isUnsettled(outcome.commit)) {
-      outcome = await send();
-    }
-  } catch (failure) {
+  const first = await send().catch((failure: unknown) => {
     if (!mayHaveCommitted(failure)) throw failure;
-    outcome = await send();
-  }
+    return null;
+  });
+  const settled =
+    first !== null && (first.__typename === "TakeCommitted" || !isUnsettled(first.commit));
+  const outcome = settled ? first : await send();
   if (outcome.__typename !== "TakeCommitted") throw new Error(outcome.message);
   return { ...outcome.take, ...(await readDerivation(lease, outcome.take.id)) };
 };

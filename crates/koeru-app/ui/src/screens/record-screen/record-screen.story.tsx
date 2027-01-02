@@ -351,15 +351,15 @@ export const 発声を見つけられない: Story = 止めると出る(
   "録れましたが、発声を見つけられませんでした",
 );
 
-/** 確定したと名乗る失敗の枝。 送り直すと、受領証からテイクが返る。 */
-export const 確定したが版を読めない: Story = 止めると出る(() => {
+/** 確定したか分からないと名乗る失敗の枝。 送り直すと、受領証からテイクが返る。 */
+export const 確定したか分からない失敗: Story = 止めると出る(() => {
   let first = true;
   on(FinishTakeDocument).respond(() => {
     if (!first) return 録れた;
     first = false;
     return {
       finishTake: {
-        outcome: { __typename: "StorageProblem", commit: "COMMITTED", message: "台帳を読めない" },
+        outcome: { __typename: "StorageProblem", commit: "UNKNOWN", message: "台帳を読めない" },
       },
     };
   });
