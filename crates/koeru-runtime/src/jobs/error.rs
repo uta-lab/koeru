@@ -86,7 +86,7 @@ pub enum JobError {
     ShuttingDown,
 
     /// その貸与はもう閉じた（`JobRuntime::cancel_lease`）。
-    #[error("project への貸与がもう生きていない")]
+    #[error("この音源はもう閉じています。一覧から開き直してください。")]
     LeaseClosed,
 
     /// やり直す相手の仕事が無い、または保持の期間を過ぎた。
@@ -192,7 +192,7 @@ pub enum PublishRefused {
     Superseded,
 
     /// project への貸与が閉じていた。 閉じて開き直した別の貸与へは書き戻さない。
-    #[error("project への貸与がもう生きていない")]
+    #[error("この音源はもう閉じています。一覧から開き直してください。")]
     LeaseClosed,
 
     /// 表に無い（保持の期間を過ぎた）。 公開してよいと言える根拠が無い。

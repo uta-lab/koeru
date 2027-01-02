@@ -23,9 +23,9 @@
 //!     snapshots/           ← 破壊的操作の直前の DB と manifest（`REQ-D53Q35`）
 //! ```
 
-use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::{fmt, fs};
 
 use toml_edit::{DocumentMut, value};
 use uuid::Uuid;
@@ -47,19 +47,19 @@ const DISCARDING_SUFFIX: &str = ".trash";
 /// プロジェクトのディレクトリを扱うときの失敗。
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
-    #[error("入出力に失敗した")]
+    #[error(fmt = koeru_failure::fmt_io)]
     Io(#[from] std::io::Error),
 
     /// manifest が TOML として読めない。
-    #[error("manifest を解析できない")]
+    #[error("この音源の情報が壊れていて、開けません。")]
     ManifestSyntax(#[source] toml_edit::TomlError),
 
     /// manifest に要る鍵が無い、または型が違う。`field` は鍵の名前。
-    #[error("manifest の欄が読めない")]
+    #[error("この音源の情報が壊れていて、開けません。")]
     ManifestField { field: &'static str },
 
     /// 知らない版の manifest。推測で読まない。
-    #[error("このビルドでは扱えない版の manifest")]
+    #[error(fmt = fmt_manifest_version)]
     ManifestVersion { found: i64 },
 
     /// ディレクトリ名が UUID でない。
@@ -70,11 +70,11 @@ pub enum ProjectError {
     ///
     /// **名前を文言に入れない。** manifest は利用者が手で書き換えられるファイルで、
     /// 入っていた文字列がそのまま画面とトレースに出ていた。
-    #[error("manifest の方式を知らない")]
+    #[error("この音源の情報が壊れていて、開けません。")]
     UnknownMethod { found: String },
 
     /// 台帳の一貫した写しを作れなかった（[`crate::db::write_consistent_copy`]）。
-    #[error("台帳を写せなかった")]
+    #[error(fmt = fmt_db_copy)]
     DbCopy(#[source] crate::db::LedgerError),
 
     /// 控えの印が `[a-z0-9_]+` でない。 印は控えのディレクトリ名に入り、残す数を
@@ -89,21 +89,36 @@ pub enum ProjectError {
     SnapshotOutOfOrder,
 
     /// 移行の途中で台帳の操作が失敗した（[`crate::db::migrate_ledger`] 以外の経路）。
-    #[error("台帳の移行操作が失敗した")]
+    #[error(fmt = fmt::Display::fmt)]
     MigrationDb(#[source] crate::db::LedgerError),
 
     /// バイナリの知らない版が当たっている台帳（`DEC-32RA06`）。 何も書かずに断る。
     ///
     /// 壊れてはいない——新しいビルドが書いたものをこのビルドが読めないだけ
     /// （[`ProjectError::ManifestVersion`] と同じ扱い）。
-    #[error("台帳が新しい版で作られている")]
+    #[error("新しい版の KOERU で作られた音源です。KOERU を更新すると開けます。")]
     MigrationNewer,
 
     /// 稼働中の台帳、または「別の世代」の写しの `-wal` を切り詰めきれなかった。
     ///
     /// 他の接続がまだ握っている可能性がある。 何も書かずに止める。
-    #[error("台帳の書き込みが残っている")]
+    #[error("この音源はまだ書き込みの途中です。少し待ってから、もう一度開いてください。")]
     MigrationWalRemains,
+}
+
+fn fmt_manifest_version(found: &i64, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.write_str(if *found > MANIFEST_VERSION {
+        "新しい版の KOERU で作られた音源です。KOERU を更新すると開けます。"
+    } else {
+        "この音源の情報が壊れていて、開けません。"
+    })
+}
+
+fn fmt_db_copy(e: &crate::db::LedgerError, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match koeru_failure::Failure::class(e) {
+        koeru_failure::Class::Storage => f.write_str(koeru_failure::STORAGE_MESSAGE),
+        _ => f.write_str("台帳を写せなかった"),
+    }
 }
 
 impl koeru_failure::Failure for ProjectError {

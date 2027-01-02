@@ -212,7 +212,7 @@ fn invalid(field: &'static str, code: &'static str) -> InvalidRequest {
     let p = Problem::new(
         "distribution.invalid_input",
         Class::InvalidInput,
-        "入力が正しくない",
+        "この内容では受け付けられません。入力を確かめてください。",
     );
     InvalidRequest::of(p, vec![InputViolation { field, code }])
 }

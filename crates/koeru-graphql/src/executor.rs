@@ -341,7 +341,7 @@ mod tests {
             let (code, got, message) = settled(kind, &["privacy"], None);
             assert_eq!(code, "graphql.internal");
             assert_eq!(got, outcome);
-            assert_eq!(message, "想定外の失敗が起きた");
+            assert_eq!(message, koeru_failure::UNEXPECTED_MESSAGE);
         }
     }
 }

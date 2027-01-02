@@ -176,7 +176,7 @@ impl Said {
             ..Self::refusal(
                 "InvalidRequest",
                 "subbank.invalid_input",
-                "入力が正しくない",
+                "この内容では受け付けられません。入力を確かめてください。",
             )
         }
     }

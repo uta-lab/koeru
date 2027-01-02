@@ -484,7 +484,7 @@ fn 同じ識別子で違う要求は_problem_として返る() {
             "class": "CONFLICT",
             "commit": "NOT_COMMITTED",
             "actions": ["REFRESH"],
-            "message": "同じ操作の識別子で、違う要求が来た",
+            "message": "この操作は、別の内容でもう受け付けています。画面を読み込み直してください。",
             "operationId": id,
         })
     );
@@ -537,7 +537,10 @@ fn 読めない同意は_errors_に_code_つきで出る() {
     let error = &response["errors"][0];
     assert_eq!(error["extensions"]["code"], "privacy.unreadable");
     assert_eq!(error["extensions"]["outcome"], "not_committed");
-    assert_eq!(error["message"], "想定外の失敗が起きた");
+    assert_eq!(
+        error["message"],
+        "ファイルを読み書きできませんでした。もう一度試してください。"
+    );
 }
 
 #[test]
@@ -808,7 +811,7 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
     let response = open(ProjectError::Io(std::io::ErrorKind::Interrupted.into()));
     assert_eq!(
         response["data"]["openProject"]["outcome"]["message"],
-        "入出力に失敗した"
+        "ファイルを読み書きできませんでした。もう一度試してください。"
     );
     // 空きと権限は本人が直せるので、それと分かる文にする。
     for kind in [
@@ -823,7 +826,7 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
         assert_eq!(outcome["actions"], json!(["FREE_SPACE"]));
         assert_eq!(
             outcome["message"],
-            "保存先の空きが足りないか、読み書きする権限が無い"
+            "保存先に読み書きできません。空き容量と、フォルダの権限を確かめてください。"
         );
     }
     // 契約に枝の無い理由は、`errors[]` に出る。
@@ -832,7 +835,10 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
     let error = &response["errors"][0];
     assert_eq!(error["extensions"]["code"], "project.snapshot_out_of_order");
     assert_eq!(error["extensions"]["outcome"], "not_committed");
-    assert_eq!(error["message"], "想定外の失敗が起きた");
+    assert_eq!(
+        error["message"],
+        "中身が変わっています。画面を読み込み直してください。"
+    );
 }
 
 fn data(response: &Value) -> &Value {

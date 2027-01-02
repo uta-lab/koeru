@@ -220,9 +220,13 @@ from_failure!(
 impl From<std::io::Error> for AppError {
     fn from(e: std::io::Error) -> Self {
         let class = koeru_failure::io_class(&e);
+        let message = match class {
+            Class::Storage => koeru_failure::STORAGE_MESSAGE,
+            _ => "ファイルの読み書きが失敗した",
+        };
         Self {
             source: Some(Arc::new(e)),
-            ..Self::new("app.io", class, "ファイルの読み書きが失敗した")
+            ..Self::new("app.io", class, message)
         }
     }
 }

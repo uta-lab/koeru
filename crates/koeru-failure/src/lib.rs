@@ -7,7 +7,7 @@
 //! どの crate からも引けるよう葉に置く（`DEC-PN82FW`）。 `koeru-audio` は
 //! 他の KOERU crate に依存しないので、共通の型はその下に要る。
 
-use std::io;
+use std::{fmt, io};
 
 /// 呼び出し側が次に何をするかで分けた失敗の種類。
 ///
@@ -220,6 +220,30 @@ pub fn io_class(e: &io::Error) -> Class {
         K::Unsupported => Class::Unsupported,
         _ => Class::TransientIo,
     }
+}
+
+/// 空きか権限が足りないときの文。 本人の手はどの型で起きても同じなので、ここに1つだけ置く。
+pub const STORAGE_MESSAGE: &str =
+    "保存先に読み書きできません。空き容量と、フォルダの権限を確かめてください。";
+
+/// 一時的な入出力の失敗の文。
+pub const TRANSIENT_IO_MESSAGE: &str =
+    "ファイルを読み書きできませんでした。もう一度試してください。";
+
+/// 本人に直せることが分からない失敗の文。 どの失敗かは code が運ぶ。
+pub const UNEXPECTED_MESSAGE: &str =
+    "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。";
+
+/// 入出力の失敗の文。 `#[error(fmt = koeru_failure::fmt_io)]` で使う。
+///
+/// # Errors
+///
+/// 書き先が断ったとき。
+pub fn fmt_io(e: &io::Error, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.write_str(match io_class(e) {
+        Class::Storage => STORAGE_MESSAGE,
+        _ => TRANSIENT_IO_MESSAGE,
+    })
 }
 
 /// 失敗を記録する。 結果を決める持ち主が、1回だけ呼ぶ（`DEC-F4THVT`）。

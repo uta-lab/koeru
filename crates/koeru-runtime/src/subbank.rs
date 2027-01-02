@@ -65,8 +65,15 @@ pub enum SubbankError {
     Preset(#[from] PresetError),
 
     /// パスは載せない。
-    #[error("ファイルの読み書きが失敗した")]
+    #[error(fmt = fmt_io)]
     Io(#[from] std::io::Error),
+}
+
+fn fmt_io(e: &std::io::Error, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    f.write_str(match koeru_failure::io_class(e) {
+        Class::Storage => koeru_failure::STORAGE_MESSAGE,
+        _ => "ファイルの読み書きが失敗した",
+    })
 }
 
 impl Failure for SubbankError {

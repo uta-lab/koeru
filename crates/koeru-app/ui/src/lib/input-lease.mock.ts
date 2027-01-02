@@ -93,7 +93,11 @@ export const 入力 = ({
     if (opened?.id !== input) {
       return {
         probeInput: {
-          outcome: { __typename: "InputLeaseEnded", message: "入力への貸与がもう生きていない" },
+          outcome: {
+            __typename: "InputLeaseEnded",
+            message:
+              "マイクが切り替わったか、外れています。つながっているか確かめて、もう一度押してください。",
+          },
         },
       };
     }

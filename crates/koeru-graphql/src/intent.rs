@@ -225,7 +225,12 @@ pub(crate) fn invalid(
     phase: &'static str,
 ) -> Result<InvalidRequest, Unexpected> {
     Ok(InvalidRequest::new(
-        Details::stated(code, Class::InvalidInput, "入力が正しくない", phase)?,
+        Details::stated(
+            code,
+            Class::InvalidInput,
+            "この内容では受け付けられません。入力を確かめてください。",
+            phase,
+        )?,
         vec![InputViolation {
             field: field.to_owned(),
             code: violation.to_owned(),

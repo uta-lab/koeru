@@ -45,6 +45,7 @@ use diesel::sqlite::SqliteConnection;
 use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
 use koeru_model::id::{DistributionId, RowId, SubbankId, TakeId};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::path::Path;
 
 pub mod guide;
@@ -140,7 +141,7 @@ fn wait_when_busy(conn: &mut SqliteConnection) -> Result<()> {
 #[derive(Debug, thiserror::Error)]
 pub enum LedgerError {
     /// SQLite の操作が失敗した。`op` はどの問い合わせかを示す固定の名前。
-    #[error("データベースの操作が失敗した")]
+    #[error(fmt = fmt_db)]
     Db {
         op: &'static str,
         #[source]
@@ -148,14 +149,18 @@ pub enum LedgerError {
     },
 
     /// 接続を開けなかった。
-    #[error("データベースを開けなかった")]
+    ///
+    /// `missing` は、読むだけの接続の相手がそもそも無いこと。 SQLite は権限が無いときと
+    /// 同じ失敗で返すので、開く側が見て分ける。
+    #[error(fmt = fmt_open)]
     Open {
+        missing: bool,
         #[source]
         source: diesel::ConnectionError,
     },
 
     /// マイグレーションが失敗した。 元の失敗は捨てず `#[source]` で持つ。
-    #[error("スキーマの適用が失敗した")]
+    #[error(fmt = fmt_migration)]
     Migration {
         #[source]
         source: Box<dyn std::error::Error + Send + Sync>,
@@ -172,21 +177,21 @@ pub enum LedgerError {
     ///
     /// 壊れてはいない——このビルドが読めないだけ（`ProjectError::ManifestVersion` と同じ扱い）。
     /// 何も書かずに断る。
-    #[error("台帳が新しい版で作られている")]
+    #[error("新しい版の KOERU で作られた音源です。KOERU を更新すると開けます。")]
     MigrationNewer,
 
     /// 移行した「別の世代」の写しが `integrity_check` か `foreign_key_check` に落ちた。
     ///
     /// 稼働中の台帳には触れていない。 呼び出し側は写しを消すだけでよい。
-    #[error("移行した台帳の確かめが通らない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     MigrationValidation,
 
     /// 指定した行が台帳に無い。
-    #[error("行が台帳に無い")]
+    #[error("その行はもうありません。画面を読み込み直してください。")]
     UnknownRow,
 
     /// 指定したテイクが台帳に無い。
-    #[error("テイクが台帳に無い")]
+    #[error("そのテイクはもうありません。画面を読み込み直してください。")]
     UnknownTake,
 
     /// 録音に使っている予定がもうある（単一の書き手、`DEC-D5XY1C`）。
@@ -214,25 +219,116 @@ pub enum LedgerError {
     InvalidTake,
 
     /// 予定の状態の表記を知らない。 推し量って読まない。
-    #[error("録音の予定の状態が読めない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     UnknownIntentState,
 
     /// 欠落の種類の表記を知らない（`take_gaps.kind`）。 推し量って読まない。
-    #[error("欠落の種類が読めない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     UnknownGapKind,
 
     /// テイクに置いてあるマスターの指紋が、64字の16進として読めない（`takes.master_sha256`）。
     /// 計算し直して上書きしない——何が起きたかを隠す。
-    #[error("マスターの指紋が読めない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     MalformedMasterDigest,
 
     /// 指定した枠が台帳に無い（`DEC-SN979J`）。
-    #[error("枠が台帳に無い")]
+    #[error("その枠はもうありません。画面を読み込み直してください。")]
     UnknownSubbank,
 
     /// 枠の方式の表記を知らない（`subbanks.method`）。 推し量って読まない。
-    #[error("枠の方式が読めない")]
+    #[error("この音源の記録が壊れていて、読めません。")]
     UnknownSubbankMethod,
+}
+
+const BROKEN_LEDGER: &str = "この音源の記録が壊れていて、読めません。";
+
+fn fmt_db(
+    _op: &&'static str,
+    source: &diesel::result::Error,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    use koeru_failure::Class;
+    f.write_str(match db_class(source) {
+        Class::Storage => koeru_failure::STORAGE_MESSAGE,
+        Class::TransientIo => koeru_failure::TRANSIENT_IO_MESSAGE,
+        Class::Corrupt => BROKEN_LEDGER,
+        _ => koeru_failure::UNEXPECTED_MESSAGE,
+    })
+}
+
+fn fmt_open(
+    missing: &bool,
+    source: &diesel::ConnectionError,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    fmt_unopened(open_class(*missing, source), f)
+}
+
+fn fmt_migration(
+    source: &impl AsRef<dyn std::error::Error + Send + Sync>,
+    f: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    fmt_unopened(migration_class(source.as_ref()), f)
+}
+
+fn fmt_unopened(class: koeru_failure::Class, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.write_str(match class {
+        koeru_failure::Class::Storage => koeru_failure::STORAGE_MESSAGE,
+        _ => BROKEN_LEDGER,
+    })
+}
+
+/// SQLite の断りの文から、本人に直せるもの（空きと権限）と、壊れていることを見分ける。
+///
+/// diesel は SQLite の番号を捨てて文だけを渡す。 文が変われば
+/// `保存先の失敗は_保存先の分類になる` が落ちる。
+fn sqlite_class(message: &str) -> Option<koeru_failure::Class> {
+    use koeru_failure::Class;
+    [
+        ("database or disk is full", Class::Storage),
+        ("attempt to write a readonly database", Class::Storage),
+        // `VACUUM INTO` の書き先では、うしろに `: <パス>` が続く。
+        ("unable to open database", Class::Storage),
+        ("access permission denied", Class::Storage),
+        ("file is not a database", Class::Corrupt),
+        ("database disk image is malformed", Class::Corrupt),
+    ]
+    .into_iter()
+    .find_map(|(m, class)| message.contains(m).then_some(class))
+}
+
+fn db_class(e: &diesel::result::Error) -> koeru_failure::Class {
+    use diesel::result::{DatabaseErrorKind as K, Error as E};
+    use koeru_failure::Class;
+    match e {
+        // 制約違反は、台帳へ書く側が不変条件を破ったということ。
+        E::DatabaseError(
+            K::UniqueViolation | K::ForeignKeyViolation | K::NotNullViolation | K::CheckViolation,
+            _,
+        ) => Class::Internal,
+        E::DatabaseError(_, info) => sqlite_class(info.message()).unwrap_or(Class::TransientIo),
+        E::RollbackErrorOnCommit { commit_error, .. } => match db_class(commit_error) {
+            Class::Internal => Class::TransientIo,
+            class => class,
+        },
+        _ => Class::Internal,
+    }
+}
+
+/// 開けない台帳は、そのプロジェクトを開けないということ。 空きと権限だけは本人が直せる。
+fn open_class(missing: bool, e: &diesel::ConnectionError) -> koeru_failure::Class {
+    use koeru_failure::Class;
+    match e {
+        diesel::ConnectionError::BadConnection(m) if !missing => {
+            sqlite_class(m).unwrap_or(Class::Corrupt)
+        }
+        _ => Class::Corrupt,
+    }
+}
+
+/// diesel_migrations は失敗の型を公開していない。 文は「どの版で落ちたか」に元の文が続く。
+fn migration_class(e: &(dyn std::error::Error + Send + Sync)) -> koeru_failure::Class {
+    sqlite_class(&e.to_string()).unwrap_or(koeru_failure::Class::Corrupt)
 }
 
 impl koeru_failure::Failure for LedgerError {
@@ -261,32 +357,14 @@ impl koeru_failure::Failure for LedgerError {
     }
 
     fn class(&self) -> koeru_failure::Class {
-        use diesel::result::{DatabaseErrorKind as K, Error as E};
         use koeru_failure::Class;
         match self {
-            // 制約違反は、台帳へ書く側が不変条件を破ったということ。
-            Self::Db {
-                source:
-                    E::DatabaseError(
-                        K::UniqueViolation
-                        | K::ForeignKeyViolation
-                        | K::NotNullViolation
-                        | K::CheckViolation,
-                        _,
-                    ),
-                ..
-            } => Class::Internal,
-            Self::Db {
-                source: E::DatabaseError(..) | E::RollbackErrorOnCommit { .. },
-                ..
-            } => Class::TransientIo,
-            Self::Db { .. } => Class::Internal,
-            // 開けない台帳・適用できないスキーマは、そのプロジェクトを開けないということ。
-            // 知らない状態の表記も同じ。 読める形に倒すと、閉じた予定を開いたものとして扱いうる。
+            Self::Db { source, .. } => db_class(source),
+            Self::Open { missing, source } => open_class(*missing, source),
+            Self::Migration { source } => migration_class(source.as_ref()),
+            // 知らない状態の表記は、読める形に倒すと、閉じた予定を開いたものとして扱いうる。
             // 移行した写しの確かめ落ちも同じ——保存されたものが壊れており、自動で正常化しない。
-            Self::Open { .. }
-            | Self::Migration { .. }
-            | Self::MigrationValidation
+            Self::MigrationValidation
             | Self::UnknownIntentState
             | Self::UnknownGapKind
             | Self::MalformedMasterDigest
@@ -579,13 +657,27 @@ fn db(op: &'static str) -> impl FnOnce(diesel::result::Error) -> LedgerError {
 ///
 /// `src` が無い・SQLite として読めない、`dest` が既に中身を持つ・書けない。
 pub fn write_consistent_copy(src: &Path, dest: &Path) -> Result<()> {
-    let mut conn = SqliteConnection::establish(&read_only_url(src))
-        .map_err(|source| LedgerError::Open { source })?;
+    let mut conn = establish_reader(src)?;
     diesel::sql_query("VACUUM INTO ?")
         .bind::<diesel::sql_types::Text, _>(dest.to_string_lossy().as_ref())
         .execute(&mut conn)
         .map_err(db("vacuum_into"))?;
     Ok(())
+}
+
+/// ファイルが無ければ作る接続を、開けなかった。
+fn unopened(source: diesel::ConnectionError) -> LedgerError {
+    LedgerError::Open {
+        missing: false,
+        source,
+    }
+}
+
+fn establish_reader(path: &Path) -> Result<SqliteConnection> {
+    SqliteConnection::establish(&read_only_url(path)).map_err(|source| LedgerError::Open {
+        missing: matches!(path.try_exists(), Ok(false)),
+        source,
+    })
 }
 
 /// `path` を読むだけで開く URI（`mode=ro`）。
@@ -723,8 +815,7 @@ fn migration_state_of(conn: &mut SqliteConnection) -> Result<MigrationState> {
 ///
 /// 台帳を SQLite として開けない、状態を読む問い合わせが失敗する。
 pub fn migration_state(path: &Path) -> Result<MigrationState> {
-    let mut conn = SqliteConnection::establish(&read_only_url(path))
-        .map_err(|source| LedgerError::Open { source })?;
+    let mut conn = establish_reader(path)?;
     wait_when_busy(&mut conn)?;
     migration_state_of(&mut conn)
 }
@@ -738,8 +829,7 @@ pub fn migration_state(path: &Path) -> Result<MigrationState> {
 ///
 /// 台帳を SQLite として開けない、問い合わせが失敗する。
 pub fn latest_applied_version(path: &Path) -> Result<Option<String>> {
-    let mut conn = SqliteConnection::establish(&read_only_url(path))
-        .map_err(|source| LedgerError::Open { source })?;
+    let mut conn = establish_reader(path)?;
     if !migrations_table_exists(&mut conn)? {
         return Ok(None);
     }
@@ -768,8 +858,7 @@ pub fn latest_known_version() -> Result<String> {
 /// 開けない、`wal_checkpoint` が失敗する。
 pub fn checkpoint_wal(path: &Path) -> Result<()> {
     let url = path.to_string_lossy().into_owned();
-    let mut conn =
-        SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+    let mut conn = SqliteConnection::establish(&url).map_err(unopened)?;
     diesel::sql_query("PRAGMA wal_checkpoint(TRUNCATE)")
         .execute(&mut conn)
         .map_err(db("wal_checkpoint"))?;
@@ -831,8 +920,7 @@ impl MigrationManifest {
 /// `foreign_key_check` が違反を報告する（[`LedgerError::MigrationValidation`]）。
 pub fn migrate_and_validate(path: &Path, manifest: &MigrationManifest) -> Result<()> {
     let url = path.to_string_lossy().into_owned();
-    let mut conn =
-        SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+    let mut conn = SqliteConnection::establish(&url).map_err(unopened)?;
     diesel::sql_query("PRAGMA foreign_keys = ON")
         .execute(&mut conn)
         .map_err(db("foreign_keys"))?;
@@ -1800,8 +1888,7 @@ impl Ledger {
     #[tracing::instrument(skip(path))]
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let url = path.as_ref().to_string_lossy().into_owned();
-        let mut conn =
-            SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+        let mut conn = SqliteConnection::establish(&url).map_err(unopened)?;
         wait_when_busy(&mut conn)?;
         diesel::sql_query("PRAGMA journal_mode = WAL")
             .execute(&mut conn)
@@ -1854,8 +1941,7 @@ impl Ledger {
     #[tracing::instrument(skip(path))]
     pub fn open_reader(path: impl AsRef<Path>) -> Result<LedgerReader> {
         let url = path.as_ref().to_string_lossy().into_owned();
-        let mut conn =
-            SqliteConnection::establish(&url).map_err(|source| LedgerError::Open { source })?;
+        let mut conn = SqliteConnection::establish(&url).map_err(unopened)?;
         // 読み手が書けないようにする。 万が一 diesel の型が書き込みを組み立てても、
         // SQLite 側で断られる。
         diesel::sql_query("PRAGMA query_only = ON")
@@ -4494,6 +4580,63 @@ mod tests {
             frames: 44_100,
             recorded_at: "2026-08-30T12:00:01Z".into(),
         }
+    }
+
+    /// 空き・読み取り専用・開けないことを、利用者の権限に依らずに起こす。
+    #[test]
+    fn 保存先の失敗は_保存先の分類になる() {
+        use koeru_failure::{Class, Failure as _, STORAGE_MESSAGE};
+        let write = "CREATE TABLE filler AS SELECT randomblob(1000000) AS b";
+        let refused = |limit: &str| {
+            let mut l = Ledger::open_in_memory().expect("開ける");
+            diesel::sql_query(limit)
+                .execute(&mut l.conn)
+                .expect("絞れる");
+            diesel::sql_query(write)
+                .execute(&mut l.conn)
+                .map_err(db("filler"))
+                .expect_err("書けないこと")
+        };
+        let migration = {
+            let mut conn = SqliteConnection::establish(":memory:").expect("開ける");
+            diesel::sql_query("PRAGMA max_page_count = 2")
+                .execute(&mut conn)
+                .expect("絞れる");
+            let source = conn
+                .run_pending_migrations(MIGRATIONS)
+                .map(|_| ())
+                .expect_err("当てられないこと");
+            LedgerError::Migration { source }
+        };
+        // 置き場所ごと無ければ、権限が無いときと同じ断り方をする。
+        let nowhere = std::env::temp_dir().join("koeru-no-such-place/project.db");
+        for (what, e) in [
+            ("空き", refused("PRAGMA max_page_count = 1")),
+            ("読み取り専用", refused("PRAGMA query_only = ON")),
+            ("移行の途中の空き", migration),
+            (
+                "開けない",
+                Ledger::open(&nowhere)
+                    .map(|_| ())
+                    .expect_err("開けないこと"),
+            ),
+        ] {
+            assert_eq!(e.class(), Class::Storage, "{what}: {e:?}");
+            assert_eq!(e.to_string(), STORAGE_MESSAGE, "{what}");
+        }
+
+        // 無い台帳は、権限を直しても開かない。
+        let missing = migration_state(&nowhere).expect_err("開けないこと");
+        assert_eq!(missing.class(), Class::Corrupt, "{missing:?}");
+        assert_eq!(missing.to_string(), BROKEN_LEDGER);
+
+        // 台帳でないファイルは、もう一度試しても読めない。
+        let junk = std::env::temp_dir().join(format!("koeru-junk-{}.db", std::process::id()));
+        std::fs::write(&junk, [b'x'; 4096]).expect("書ける");
+        let broken = migration_state(&junk).expect_err("読めないこと");
+        std::fs::remove_file(&junk).expect("消せる");
+        assert_eq!(broken.class(), Class::Corrupt, "{broken:?}");
+        assert_eq!(broken.to_string(), BROKEN_LEDGER);
     }
 
     fn ready() -> (Ledger, i32, Vec<crate::reclist::Row>) {

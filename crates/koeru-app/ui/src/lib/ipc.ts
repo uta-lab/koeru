@@ -111,7 +111,7 @@ export const errorMessage = (e: unknown): string => {
   // Tauri のランタイムは文字列で reject することがある（引数のデシリアライズ失敗、
   // 未登録のコマンド、Rust 側の panic）。落とすと原因が消える。
   if (typeof e === "string" && e !== "") return e;
-  return "予期しない失敗が起きた";
+  return "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。";
 };
 
 /**
