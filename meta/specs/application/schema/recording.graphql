@@ -197,6 +197,11 @@ enum TakeValidity {
   VALID
   "取りこぼしで自動的に無効にした（`REQ-H70YXC`）。 同じ行がもう一度出てくる。"
   INVALIDATED_BY_DROPOUT
+  """
+  フレーズの途中で録るのをやめたので、無効にした（`REQ-9CQ937`）。 同じ行がもう一度出てくる。
+  取りこぼしも重なったかは `capture.discontinuities` から分かる。
+  """
+  INTERRUPTED
 }
 
 type CaptureReport {
@@ -392,6 +397,11 @@ input FinishTakeInput {
   lease: ProjectLease!
   operationId: OperationId!
   capture: CaptureId!
+  """
+  フレーズを言い終える前に録るのをやめたか。 `true` なら、録れたぶんを無効なテイクとして残し、
+  採用を動かさない。 省くか null なら `false`。
+  """
+  interrupted: Boolean
 }
 
 type FinishTakePayload {

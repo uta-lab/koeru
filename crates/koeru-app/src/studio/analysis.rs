@@ -69,13 +69,13 @@ impl Studio {
         facts: TakeFacts,
     ) -> DerivedTake {
         self.record_take_facts(take_id, &finished.samples, &facts);
-        let discontinuities = facts.counts.discontinuities;
+        let valid = facts.valid;
         let input = self.collect_take_analysis(take_id, row_id, finished, facts);
         let mut derived = self.analyze_through_jobs(input);
         // 録れた綴りを、もう片方の出どころで二度読ませない（`DEC-V4M7BS`）。
         // 原音設定を作れなくても、解析が取り消されても、録れてはいる。 解析の受理とは
-        // 別に、確定した事実から導く。
-        let reconciled = if discontinuities == 0 {
+        // 別に、確定した事実から導く。 無効なテイクは録れたことにしない。
+        let reconciled = if valid {
             self.reconcile_other_origin(row_id)
         } else {
             Ok(())

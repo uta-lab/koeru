@@ -2,11 +2,13 @@
 
 use std::path::Path;
 
-use koeru_core::db::{CaptureId, CaptureIntent, OperationId};
+use koeru_core::db::{CaptureIntent, OperationId};
 use koeru_core::guide::GuideTempo;
 use koeru_runtime::ProjectLease;
 use koeru_runtime::host::{Applied, Based, HostFailure};
-use koeru_runtime::recording::{AdoptRequest, FinishAnswer, RecordingHost, StartRequest};
+use koeru_runtime::recording::{
+    AdoptRequest, FinishAnswer, FinishRequest, RecordingHost, StartRequest,
+};
 use tauri::{AppHandle, Runtime};
 
 use crate::graphql_host::in_project;
@@ -27,10 +29,10 @@ impl<R: Runtime> RecordingHost for Recording<R> {
         &self,
         lease: ProjectLease,
         operation: &OperationId,
-        capture: &CaptureId,
+        request: &FinishRequest,
     ) -> Result<Applied<FinishAnswer>, HostFailure> {
         in_project(&self.0, lease, |studio| {
-            studio.host_finish_take(operation, capture)
+            studio.host_finish_take(operation, request)
         })
     }
 

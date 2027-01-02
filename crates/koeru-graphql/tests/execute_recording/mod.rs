@@ -18,7 +18,9 @@ use koeru_failure::{Class, Failure, Outcome};
 use koeru_formats::wav::{MASTER_RATE_HZ, write_master_header};
 use koeru_runtime::audio::{InputLeaseEnded, InputLeaseId};
 use koeru_runtime::host::{self, Applied, Based, HostFailure};
-use koeru_runtime::recording::{AdoptRequest, FinishAnswer, RecordingHost, StartRequest};
+use koeru_runtime::recording::{
+    AdoptRequest, FinishAnswer, FinishRequest, InvalidReason, RecordingHost, StartRequest,
+};
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Value, json};
 
@@ -79,6 +81,14 @@ pub(super) fn operations() -> Vec<(&'static str, String)> {
                 rows(window: { offset: 0, limit: 10 }, subbank: $subbank) { total }
                 order { upcoming(window: { offset: 0, limit: 10 }, subbank: $subbank) { total } }
                 take(id: $take) { id }
+              } } } }"
+                .to_owned(),
+        ),
+        (
+            "validity",
+            "query Q($lease: ProjectLease!, $take: TakeId!) {
+              project(lease: $lease) { ... on Project { recording {
+                take(id: $take) { validity }
               } } } }"
                 .to_owned(),
         ),
@@ -169,6 +179,8 @@ pub(super) struct Fake {
     refuse: Mutex<Option<HostFailure>>,
     /// 次の1回だけ、このテイクを確定したと答える。 台帳には無い。
     unread: Mutex<Option<i32>>,
+    /// 録り終えたときに、取りこぼしがあったことにする。
+    dropout: Mutex<bool>,
     /// 走った意図の数。
     pub(super) runs: Mutex<usize>,
 }
@@ -180,6 +192,7 @@ impl Fake {
             input: InputLeaseId::generate(),
             refuse: Mutex::new(None),
             unread: Mutex::new(None),
+            dropout: Mutex::new(false),
             runs: Mutex::new(0),
         }
     }
@@ -231,7 +244,7 @@ impl RecordingHost for Fake {
         &self,
         lease: ProjectLease,
         operation: &OperationId,
-        capture: &CaptureId,
+        request: &FinishRequest,
     ) -> Result<Applied<FinishAnswer>, HostFailure> {
         let runtime = self.enter()?;
         let mut ledger = runtime.writer(&lease)?;
@@ -242,10 +255,13 @@ impl RecordingHost for Fake {
         }
         let done = ledger.commit_capture(&CommitRequest {
             operation,
-            capture,
+            capture: &request.capture,
             frames: FRAMES,
             recorded_at: AT,
-            valid: true,
+            invalid: InvalidReason::of(
+                request.interrupted,
+                *self.dropout.lock().expect("毒されていないこと"),
+            ),
         });
         let revision = ledger.revision().expect("読めること").to_string();
         let answer = match done {
@@ -686,6 +702,78 @@ fn 窓の入力の誤りと_無いテイクと_切れた貸与は_枝で返る()
 
 // ## 録り始めて、録り終える
 
+/// 途中でやめた1回は無効で残り、採用は動かない（`REQ-9CQ937`）。 省くか null なら、
+/// やめていないのと同じ。
+#[test]
+fn 途中でやめたかで_有効かが決まり_採用は動かない() {
+    let b = bench("rec-interrupted");
+    let row = &b.rows[0];
+    let finish = |interrupted: Option<Value>, dropout: bool| {
+        *b.f.recording.dropout.lock().expect("毒されていないこと") = dropout;
+        let mut input = json!({ "operationId": operation_id(), "capture": b.start(row) });
+        if let Some(interrupted) = interrupted {
+            input["interrupted"] = interrupted;
+        }
+        let done = b.send("finish", input);
+        assert_eq!(typename(&done), "TakeCommitted", "{done}");
+        let line = b.read(row)["row"].clone();
+        let takes = b.ledger(|l| l.takes_of(row).expect("読めること"));
+        let last = takes.last().expect("載ること");
+        let validity = b.f.run(
+            "validity",
+            json!({ "lease": b.lease, "take": last.id.to_string() }),
+        );
+        (
+            validity["data"]["project"]["recording"]["take"]["validity"].clone(),
+            line["adoptedTake"] == last.id.to_string(),
+            line["state"].clone(),
+        )
+    };
+    let (interrupted, dropout) = (json!("INTERRUPTED"), json!("INVALIDATED_BY_DROPOUT"));
+    let (unrecorded, recorded) = (json!("UNRECORDED"), json!("RECORDED"));
+    assert_eq!(
+        finish(Some(json!(true)), false),
+        (interrupted.clone(), false, unrecorded.clone()),
+        "無効な1回だけの行は未収録のまま"
+    );
+    assert_eq!(
+        finish(None, true),
+        (dropout.clone(), false, unrecorded),
+        "やめていなければ取りこぼし"
+    );
+    for omitted in [None, Some(json!(false)), Some(Value::Null)] {
+        let (validity, adopted, state) = finish(omitted, false);
+        assert_eq!(
+            (validity, adopted, state),
+            (json!("VALID"), true, recorded.clone())
+        );
+    }
+    for dropout in [false, true] {
+        assert_eq!(
+            finish(Some(json!(true)), dropout),
+            (interrupted.clone(), false, recorded.clone()),
+            "取りこぼしが重なっても、途中でやめたと答え、前の採用は動かない"
+        );
+    }
+}
+
+/// 理由を記録する前に無効にしたテイクは、これまでどおり取りこぼしと答える。
+#[test]
+fn 理由の記録が無い無効なテイクは_取りこぼしと答える() {
+    let b = bench("rec-no-reason");
+    let take = b.take(&b.rows[0]);
+    b.ledger(|l| {
+        l.invalidate_take(take.parse().expect("番号"))
+            .expect("書けること")
+    });
+    let read =
+        b.f.run("validity", json!({ "lease": b.lease, "take": take }));
+    assert_eq!(
+        read["data"]["project"]["recording"]["take"]["validity"],
+        "INVALIDATED_BY_DROPOUT"
+    );
+}
+
 #[test]
 fn 録っている1回が読めて_送り直しても_テイクは増えない() {
     let b = bench("rec-finish");
@@ -710,6 +798,11 @@ fn 録っている1回が読めて_送り直しても_テイクは増えない()
     assert_eq!(again["receipt"]["revision"], done["receipt"]["revision"]);
     assert_eq!(again["outcome"], done["outcome"]);
     assert_eq!(b.read(row)["row"]["takes"]["total"], 1);
+
+    // 同じ録音でも、やめ方が違えば別の要求。
+    let other = json!({ "operationId": op, "capture": capture, "interrupted": true });
+    assert_eq!(typename(&b.send("finish", other)), "OperationIdReused");
+    assert_eq!(b.read(row)["row"]["takes"]["items"][0]["validity"], "VALID");
 
     let reused = b.finish(&op, &b.start(row));
     assert_eq!(typename(&reused), "OperationIdReused");

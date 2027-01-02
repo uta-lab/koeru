@@ -19,8 +19,8 @@ use koeru_audio::wav::{MASTER_RATE_HZ, PartialTake};
 use koeru_core::analysis::TakeAnalysis;
 use koeru_core::capture::{self, OnDisk, Report};
 use koeru_core::db::{
-    CaptureId, CaptureIntent, Commit, CommitRequest, IntentState, Ledger, LedgerError, NewIntent,
-    OperationId, RowTakes, SessionSnapshot, koeru_oto::Oto,
+    CaptureId, CaptureIntent, Commit, CommitRequest, IntentState, InvalidReason, Ledger,
+    LedgerError, NewIntent, OperationId, RowTakes, SessionSnapshot, koeru_oto::Oto,
 };
 use koeru_core::project::{Library, Manifest, Method, ProjectDir};
 use koeru_model::alias::Method as AliasMethod;
@@ -597,7 +597,7 @@ pub(crate) fn request<'a>(
         capture,
         frames: i64::try_from(TAKE_FRAMES).map_err(fault("長さ"))?,
         recorded_at: AT,
-        valid,
+        invalid: InvalidReason::of(false, !valid),
     })
 }
 

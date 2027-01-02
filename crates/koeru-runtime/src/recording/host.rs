@@ -6,12 +6,13 @@
 
 use std::path::Path;
 
-use koeru_core::db::{Answer, CaptureId, CaptureIntent, Ledger, LedgerError, OperationId};
+use koeru_core::db::{Answer, CaptureIntent, Ledger, LedgerError, OperationId};
 use koeru_core::guide::GuideTempo;
 use koeru_core::order::Mode;
 use koeru_failure::Failure as _;
 use koeru_model::id::SubbankId;
 
+use super::FinishRequest;
 use crate::audio::InputLeaseId;
 use crate::host::{self, Applied, Based, HostFailure};
 use crate::lease::ProjectLease;
@@ -96,7 +97,7 @@ pub trait RecordingHost: Send + Sync + 'static {
         &self,
         lease: ProjectLease,
         operation: &OperationId,
-        capture: &CaptureId,
+        request: &FinishRequest,
     ) -> Result<Applied<FinishAnswer>, HostFailure>;
 
     /// # Errors

@@ -372,6 +372,7 @@ struct TakePage {
 enum TakeValidity {
     Valid,
     InvalidatedByDropout,
+    Interrupted,
 }
 
 /// 確定したテイク。
@@ -418,10 +419,11 @@ impl Take {
     }
 
     async fn validity(&self) -> TakeValidity {
-        if self.take.invalid {
-            TakeValidity::InvalidatedByDropout
-        } else {
-            TakeValidity::Valid
+        match self.take.invalid_reason {
+            _ if !self.take.invalid => TakeValidity::Valid,
+            Some(reason) if reason.interrupted() => TakeValidity::Interrupted,
+            // 理由を記録する前は、無効にするのは取りこぼしだけだった。
+            Some(_) | None => TakeValidity::InvalidatedByDropout,
         }
     }
 

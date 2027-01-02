@@ -132,7 +132,7 @@ fn commit(l: &mut Ledger, capture: &CaptureId) -> i32 {
             capture,
             frames: 44_100,
             recorded_at: "2026-09-28T00:00:02Z",
-            valid: true,
+            invalid: None,
         })
         .expect("確定できる")
     else {
@@ -291,7 +291,7 @@ fn テイクの確定失敗はテイクも予定も受領証も版も戻す() {
             capture: &target,
             frames: 44_100,
             recorded_at: "2026-09-28T00:00:03Z",
-            valid: true,
+            invalid: None,
         })
         .expect_err("一意制約違反で失敗すること");
     assert!(matches!(err, LedgerError::Db { .. }), "{err:?}");

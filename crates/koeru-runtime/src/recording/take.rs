@@ -12,7 +12,8 @@ use std::path::PathBuf;
 
 use koeru_core::capture::{self, CaptureError};
 use koeru_core::db::{
-    Answer, CaptureId, Commit, CommitRequest, LedgerError, NewIntent, OperationId, Receipt,
+    Answer, CaptureId, Commit, CommitRequest, InvalidReason, LedgerError, NewIntent, OperationId,
+    Receipt,
 };
 use koeru_failure::{Class, Failure, Outcome};
 
@@ -62,12 +63,20 @@ pub struct ActiveCapture<G> {
     pub guard: G,
 }
 
+/// 録り終える要求。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FinishRequest {
+    pub capture: CaptureId,
+    /// フレーズの途中で、録るのをやめたか（`REQ-9CQ937`）。
+    pub interrupted: bool,
+}
+
 /// ファイルを確定した録音。
 #[derive(Debug)]
 pub struct Written<F> {
     pub frames: usize,
-    /// 取りこぼしが無かったか（`REQ-H70YXC`）。
-    pub valid: bool,
+    /// 取りこぼしがあったか（`REQ-H70YXC`）。
+    pub dropped: bool,
     /// 入力の側が、確定のあとの解析へ渡すもの。
     pub facts: F,
 }
@@ -146,6 +155,8 @@ pub enum Finished<F> {
         receipt: Receipt,
         row_id: String,
         written: Written<F>,
+        /// 無効として載せた理由。 有効なら `None`。
+        invalid: Option<InvalidReason>,
     },
     /// 確定せずに答えた。 テイクは増えていない。
     Answered(Answer),
@@ -238,8 +249,9 @@ impl ProjectRuntime {
     /// 同じ識別子の送り直しには、録音がもう止まっていても受領証で答え、テイクを増やさない
     /// （`project-storage.fsl` の `retry_commit`）。
     ///
-    /// 取りこぼしがあったテイクは、確定と同じ一手で無効として載せる（`REQ-H70YXC`）。
-    /// 採用は動かさないので、同じフレーズがもう一度出てくる。
+    /// 取りこぼしがあったか、フレーズの途中でやめたテイクは、確定と同じ一手で無効として
+    /// 載せる（`REQ-H70YXC`、`REQ-9CQ937`）。 採用は動かさないので、同じフレーズが
+    /// もう一度出てくる。
     ///
     /// # Errors
     ///
@@ -251,8 +263,9 @@ impl ProjectRuntime {
         lease: &ProjectLease,
         port: &mut P,
         operation: &OperationId,
-        capture: &CaptureId,
+        request: &FinishRequest,
     ) -> Result<Finished<P::Facts>, P::Error> {
+        let capture = &request.capture;
         // 送り直しは録音が止まったあとに来る。 「録音していない」と断る前に受領証で答える。
         let answered = self
             .writer(lease)
@@ -279,6 +292,7 @@ impl ProjectRuntime {
         let written = port.finalize().map_err(failed)?;
         // ここまででファイルは確定している。 台帳に載らなければ、確定した WAV は孤児になる。
         port.settle().map_err(failed)?;
+        let invalid = InvalidReason::of(request.interrupted, written.dropped);
         // 行・収録セッション・WAV の場所は予定が持っている。 予定を閉じ、受領証を残すのも
         // テイクの行と同じ一手（`project-storage.fsl` の ASSUME-9）。
         let committed = self
@@ -290,7 +304,7 @@ impl ProjectRuntime {
                     capture,
                     frames: i64::try_from(written.frames).unwrap_or(i64::MAX),
                     recorded_at: &now_rfc3339(),
-                    valid: written.valid,
+                    invalid,
                 })?;
                 if matches!(committed, Commit::Committed(_)) {
                     super::follow_order(&mut w, self.dir());
@@ -303,6 +317,7 @@ impl ProjectRuntime {
                 receipt,
                 row_id,
                 written,
+                invalid,
             },
             Commit::Answered(answer) => Finished::Answered(answer),
         })

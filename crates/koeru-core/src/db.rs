@@ -51,6 +51,7 @@ use std::path::Path;
 pub mod guide;
 pub mod image_color;
 pub mod intent;
+mod invalid_reason;
 pub mod recording;
 pub mod shelf;
 pub mod song_import;
@@ -60,6 +61,7 @@ pub use intent::{
     Answer, CaptureId, CaptureIntent, Commit, CommitRequest, IntentState, Leftover, NewIntent,
     OperationId, Receipt,
 };
+pub use invalid_reason::InvalidReason;
 pub use recording::RecordingRead;
 pub use song_import::{
     SongImport, SongImportAnswer, SongImportReceipt, SongImportRequest, SongSource,
@@ -606,7 +608,11 @@ pub fn ledger_path(rel: &str) -> std::borrow::Cow<'_, str> {
 ///
 /// 有効なテイクなら採用を新しい方へ切り替える。過去のテイクは残る（`REQ-TZ67WK`）。
 /// 無効なテイクは採用を動かさない（[`Ledger::commit_invalid_take`]）。
-fn insert_take_row(c: &mut SqliteConnection, t: &FinalizedTake, valid: bool) -> QueryResult<i32> {
+fn insert_take_row(
+    c: &mut SqliteConnection,
+    t: &FinalizedTake,
+    invalid: Option<InvalidReason>,
+) -> QueryResult<i32> {
     let generation: i32 = takes::table
         .filter(takes::row_id.eq(&t.row_id))
         .select(diesel::dsl::max(takes::generation))
@@ -621,7 +627,8 @@ fn insert_take_row(c: &mut SqliteConnection, t: &FinalizedTake, valid: bool) -> 
             takes::rel_path.eq(&rel_path),
             takes::frames.eq(t.frames),
             takes::recorded_at.eq(&t.recorded_at),
-            takes::invalid.eq(i32::from(!valid)),
+            takes::invalid.eq(i32::from(invalid.is_some())),
+            takes::invalid_reason.eq(invalid.map(InvalidReason::as_str)),
             takes::generation.eq(generation),
         ))
         .execute(c)?;
@@ -629,7 +636,7 @@ fn insert_take_row(c: &mut SqliteConnection, t: &FinalizedTake, valid: bool) -> 
         .select(takes::id)
         .order(takes::id.desc())
         .first(c)?;
-    if !valid {
+    if invalid.is_some() {
         return Ok(id);
     }
 
@@ -1086,6 +1093,8 @@ pub struct Take {
     pub rel_path: String,
     pub frames: i64,
     pub invalid: bool,
+    /// 無効にした理由。 理由を記録する前のテイクは、無効でも `None`。
+    pub invalid_reason: Option<InvalidReason>,
     pub generation: i32,
     /// 波形のピーク（0.0〜1.0）。解析がまだなら `None`。
     ///
@@ -1138,13 +1147,14 @@ pub struct RowTakes {
     reason = "peak は 0.0..=1.0 付近。f32 で保つ"
 )]
 fn build_take(row: TakeColumns) -> Take {
-    let (id, row_id, rel_path, frames, invalid, generation, peak, recorded_at, label) = row;
+    let (id, row_id, rel_path, frames, invalid, generation, peak, recorded_at, label, reason) = row;
     Take {
         id,
         row_id,
         rel_path,
         frames,
         invalid: invalid != 0,
+        invalid_reason: reason.as_deref().and_then(InvalidReason::parse),
         generation,
         peak: peak.map(|p| p as f32),
         recorded_at,
@@ -1162,6 +1172,7 @@ type TakeColumns = (
     i32,
     Option<f64>,
     String,
+    Option<String>,
     Option<String>,
 );
 
@@ -1392,6 +1403,7 @@ fn rows_with_takes(conn: &mut SqliteConnection) -> Result<Vec<RowTakes>> {
             take_analysis::peak.nullable(),
             takes::recorded_at,
             takes::label,
+            takes::invalid_reason,
         ))
         .load::<TakeColumns>(conn)
         .map_err(db("rows_with_takes.takes"))?;
@@ -1531,6 +1543,7 @@ fn take(conn: &mut SqliteConnection, take_id: i32) -> Result<Option<Take>> {
             take_analysis::peak.nullable(),
             takes::recorded_at,
             takes::label,
+            takes::invalid_reason,
         ))
         .first::<TakeColumns>(conn)
         .optional()
@@ -2203,7 +2216,7 @@ impl Ledger {
     /// 残さない（`project-storage.fsl` の `TakeGrowsOnlyByClosingIntent`）。
     #[tracing::instrument(skip(self, t), fields(row = %t.row_id, frames = t.frames))]
     pub fn commit_take(&mut self, t: &FinalizedTake) -> Result<i32> {
-        self.insert_take(t, true)
+        self.insert_take(t, None)
     }
 
     /// 取りこぼしたテイクを、予定を経ずに無効として台帳へ載せる（`REQ-H70YXC`）。
@@ -2216,14 +2229,14 @@ impl Ledger {
     /// それまで採用していた良いテイクが外れた。
     #[tracing::instrument(skip(self, t), fields(row = %t.row_id, frames = t.frames))]
     pub fn commit_invalid_take(&mut self, t: &FinalizedTake) -> Result<i32> {
-        self.insert_take(t, false)
+        self.insert_take(t, Some(InvalidReason::Dropout))
     }
 
-    fn insert_take(&mut self, t: &FinalizedTake, valid: bool) -> Result<i32> {
+    fn insert_take(&mut self, t: &FinalizedTake, invalid: Option<InvalidReason>) -> Result<i32> {
         self.require_row(&t.row_id)?;
         self.conn
             .transaction(|c| {
-                let id = insert_take_row(c, t, valid)?;
+                let id = insert_take_row(c, t, invalid)?;
                 intent::close_undeclared(c, t, id)?;
                 Ok(id)
             })
@@ -2323,6 +2336,7 @@ impl Ledger {
                 take_analysis::peak.nullable(),
                 takes::recorded_at,
                 takes::label,
+                takes::invalid_reason,
             ))
             .load::<TakeColumns>(&mut self.conn)
             .map(|v| v.into_iter().map(build_take).collect())

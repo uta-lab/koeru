@@ -11,7 +11,8 @@ use koeru_model::order::Mode;
 use koeru_runtime::audio::InputLeaseEnded as Ended;
 use koeru_runtime::host::{Based, HostFailure};
 use koeru_runtime::recording::{
-    self as stored, AdoptRequest, FinishAnswer, StartRequest, choose_order, rename_take,
+    self as stored, AdoptRequest, FinishAnswer, FinishRequest, StartRequest, choose_order,
+    rename_take,
 };
 
 use super::{Capture, GuideTempo, RecordingOrder, RecordingOrderMode, RecordingRow, Take, take_id};
@@ -126,6 +127,7 @@ struct FinishTakeInput {
     lease: ProjectLease,
     operation_id: OperationId,
     capture: CaptureId,
+    interrupted: Option<bool>,
 }
 
 #[derive(SimpleObject, Debug)]
@@ -335,7 +337,7 @@ const OUT_OF_RANGE: &str = "recording.guide_tempo_out_of_range";
 // 意図の種類ごとに型を分ける。 同じ識別子を別の意図に使い回したことが、型の違いで分かる。
 
 #[derive(Debug, PartialEq)]
-struct Finish(Option<stored::CaptureId>);
+struct Finish(Option<FinishRequest>);
 
 #[derive(Debug, PartialEq)]
 struct ChooseOrder(Mode);
@@ -384,9 +386,14 @@ impl RecordingMutation {
             &input.lease.0,
             input.operation_id.clone(),
             PHASE,
-            Finish(stored::CaptureId::parse(&input.capture.0)),
-            |lease, Finish(capture)| match capture {
-                Some(capture) => services.recording.finish(lease, &operation, capture),
+            Finish(
+                stored::CaptureId::parse(&input.capture.0).map(|capture| FinishRequest {
+                    capture,
+                    interrupted: input.interrupted.unwrap_or(false),
+                }),
+            ),
+            |lease, Finish(request)| match request {
+                Some(request) => services.recording.finish(lease, &operation, request),
                 // 読めない識別子が指す録音は無い。
                 None => Err(unread_as(services, lease, stored::unknown_capture())),
             },
