@@ -1,12 +1,10 @@
 //! `cargo xtask check-meta`
 //!
 //! 記録は [`KnowledgeSnapshot`] から読み、欄の参照先は `legacy_registry` の登録で組んだ
-//! `SemanticGraph` で引く。 `toml::Table` は触らない。 出力は載せ替える前と1字も違わない
-//! ——文言も、並びも。
+//! `SemanticGraph` で引く。 `toml::Table` は触らない。
 //!
 //! 参照先の並びは graph の edge の並びに任せない。 edge は `Relation` の順（起点の ID、
-//! 行き先、名前）に並び直されるが、報告の並びは「ファイルの順、欄の宣言の順、欄の中の順」
-//! だった。 graph は「その ID がその種類の node として在るか」を答える口として使い、
+//! 行き先、名前）に並び直されるが、報告の並びは「ファイルの順、欄の宣言の順、欄の中の順」。 graph は「その ID がその種類の node として在るか」を答える口として使い、
 //! どの順に尋ねるかはここが決める。
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -145,8 +143,7 @@ fn find_req(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// 付け直しで opaque になる schema。 規模・プロファイルは、
-/// 付け直しでは ID を変えない。
+/// 付け直しで opaque になる schema。 規模とプロファイルの ID は、付け直しでは変えない。
 const RENUMBERED_SCHEMAS: &[&str] = &[
     "requirement-set",
     "requirement",

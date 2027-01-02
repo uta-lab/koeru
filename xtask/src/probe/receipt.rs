@@ -1004,6 +1004,30 @@ mod registration_tests {
         }
     }
 
+    /// どこでも数えない登録は、試験が減っても誰も気づかない。
+    #[test]
+    fn platforms_が空の登録は落ちる() {
+        let body = CONTRACT
+            .lines()
+            .map(|line| {
+                if line.starts_with("platforms") {
+                    "platforms = []"
+                } else {
+                    line
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let (_, errors) = registered([probe(
+            "PROBE-P00001",
+            &format!("targets = ['HYP-F00002']\n{body}"),
+        )]);
+        assert_eq!(
+            errors,
+            ["PROBE-P00001: platforms が空。どこでも数えない suite になる"]
+        );
+    }
+
     /// 契約が無いものとして外すと、要る試験が黙って1件減る。
     #[test]
     fn 実行の契約を一部だけ書いた_probe_は落ちる() {

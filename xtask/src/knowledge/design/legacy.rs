@@ -117,6 +117,7 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             // 書き換えるとき、同じ変更の中でここに1件足すと、上書きとして落とさない
             // （[`super::Design::overwritten_decisions`]、`DEC-FDA2XB`）。
             data("meaning_preserving_edits"),
+            data("undecided_in"),
             edge("supersedes", "supersedes"),
             // 置き換えは両側に書かれる。 逆向きの写しは edge にせず、二重にしない。
             Field {
@@ -162,6 +163,8 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             data("why_it_matters"),
             data("how_to_close"),
             data("closed_how"),
+            // 論点が残る仕様のファイル。 未決の印があるかを `check-meta` が見る。
+            data("undecided_in"),
             data("source_text"),
             data("section_lead"),
             // 閉じた判断を指す。 古い名前（closed_by）と新しい名前（resolved_by）が併存している。

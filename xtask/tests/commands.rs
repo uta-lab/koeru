@@ -590,7 +590,6 @@ statement = '重複した'
             "  NG DEC-fix-404 に superseded_by = 'DEC-fix-003' が無い",
             "  NG DEC-fix-002 は DEC-fix-003 に置き換えられたと言うが、DEC-fix-003 の supersedes に無い",
             "  NG PROBE-P00001: targets の `TR-fix-404` は存在しない",
-            "  NG DEC-fix-001: schema `decision` に `undecided_in` という欄は無い",
             "  NG TR-fix-02 が複数のマイルストーンに属している: PROFILE-fix-1, PROFILE-fix-2",
             "  NG どのマイルストーンにも属さない要件が 1 件ある: TR-fix-03 ...",
             "  NG <root>/meta/requirements/core.toml: id `TR-fix-01` が <root>/meta/requirements/core.toml と重複している",
@@ -601,7 +600,7 @@ statement = '重複した'
             "  NG <root>/meta/decisions/DEC-fix-001.toml: specs/fixture.fsl に未決の印が無い",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: specs/missing.fsl が読めない",
             "  NG <root>/meta/decisions/DEC-fix-003.toml: supersedes の `DEC-fix-404` という meta は存在しない",
-            "check-meta: 23 件",
+            "check-meta: 22 件",
         ],
         &[],
     );
@@ -1518,6 +1517,32 @@ fn check_meta_は欄を閉じた記録の知らない欄を落とす() {
         );
         fx.write(rel, text);
     }
+    // 調査は欄を閉じていない。 読み口の無い関係の欄だけを落とす。
+    let evidence = "schema = 'evidence'\nid = 'EVID-fix-001'\ntitle = '調査'\nkind = 'measurement'\n\
+         source = '見本'\nprovenance = '見本'\nconfidence = 'Fact'\n";
+    let rel = "meta/evidence/EVID-fix-001.toml";
+    for (field, code) in [("memo", 0), ("affects_budgets", 1), ("derives_from", 1)] {
+        fx.write(rel, &format!("{evidence}{field} = ['見本']\n"));
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, code, "{field}: {run:?}");
+        if code == 1 {
+            assert_has_line(
+                &run,
+                &format!("NG EVID-fix-001: schema `evidence` に `{field}` という欄は無い"),
+            );
+        }
+    }
+    fx.remove(rel);
+    // 収集ファイルの直下。
+    let rel = "meta/requirements/core.toml";
+    fx.write(
+        rel,
+        &REQUIREMENTS.replacen("\n\n", "\nbudgets = ['見本']\n\n", 1),
+    );
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "schema `requirement-set` に `budgets` という欄は無い");
+    fx.write(rel, REQUIREMENTS);
     assert_eq!(fx.run(&["check-meta"]).code, 0);
 }
 

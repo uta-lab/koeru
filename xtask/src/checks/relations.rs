@@ -25,6 +25,19 @@ const CHECKED_ELSEWHERE: &[&str] = &[
     "assesses",
 ];
 
+/// 読み口の無い関係の欄。 欄を閉じていない schema と収集ファイルの直下では、知らない欄として
+/// 落ちないので、名指しで落とす。
+const RETIRED_FIELDS: &[&str] = &[
+    "affects_budgets",
+    "affects_components",
+    "affects_targets",
+    "budgets",
+    "derives_from",
+    "derives_from_requirements",
+    "source_requirements",
+    "source_targets",
+];
+
 /// 行き先の記録が、もう無くてよい欄。 取り除いた技術要件だけを書く（[`names_requirement`]）。
 const TO_REMOVED: &str = "removes_requirements";
 
@@ -132,22 +145,38 @@ fn check_targets(snapshot: &KnowledgeSnapshot, design: &Design, rep: &mut Report
 /// 欄を閉じた schema の、知らない欄。 打ち間違えた欄と、読み口の無くなった欄は、読まれないまま
 /// 関係を1つ失う。
 fn check_unknown_fields(snapshot: &KnowledgeSnapshot, rep: &mut Report) {
-    for r in snapshot.records().filter(|r| is_one_per_file(r.schema())) {
+    let unknown = |owner: &str, schema: &str, name: &str| {
+        format!("{owner}: schema `{schema}` に `{name}` という欄は無い")
+    };
+    for s in snapshot.sources().filter(|s| !is_one_per_file(s.schema())) {
+        for name in RETIRED_FIELDS
+            .iter()
+            .filter(|name| !s.strs(name).is_empty())
+        {
+            rep.error_at(
+                "meta.unknown-field",
+                Some(Location::new(s.path(), None)),
+                unknown(&s.path().display().to_string(), s.schema(), name),
+            );
+        }
+    }
+    for r in snapshot.records() {
         let Some(spec) = SCHEMAS.iter().find(|s| s.schema == r.schema()) else {
             continue;
         };
-        if spec.open {
-            continue;
-        }
-        for name in r.field_names().filter(|name| !spec.knows(name)) {
+        // 資格の表の行は ID を持たない。
+        let owner = r.str("id").map_or_else(
+            || r.provenance().path().display().to_string(),
+            str::to_owned,
+        );
+        for name in r
+            .field_names()
+            .filter(|name| !spec.knows(name) || RETIRED_FIELDS.contains(name))
+        {
             rep.error_at(
                 "meta.unknown-field",
                 at(r),
-                format!(
-                    "{}: schema `{}` に `{name}` という欄は無い",
-                    r.str("id").unwrap_or("?"),
-                    r.schema()
-                ),
+                unknown(&owner, r.schema(), name),
             );
         }
         let mut found = Vec::new();
