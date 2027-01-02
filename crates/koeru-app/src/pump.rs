@@ -259,6 +259,7 @@ pub enum PumpError {
     Wav(#[from] wav::WavError),
 
     /// 止める前に書けなくなり、録音がそこで終わっていた。 観測する側へも同じ失敗を知らせる。
+    /// 記録は起きたときに済ませてあり、止めた側へ返すときには重ねない。
     #[error("テイクの書き込みに失敗した")]
     Interrupted(#[source] Arc<wav::WavError>),
 
@@ -289,6 +290,10 @@ impl koeru_failure::Failure for PumpError {
             Self::SyncDir(e) => koeru_failure::io_class(e),
         }
     }
+
+    fn recorded(&self) -> bool {
+        matches!(self, Self::Interrupted(_))
+    }
 }
 
 impl Pump {
@@ -299,6 +304,16 @@ impl Pump {
     /// （`REQ-GV2THK`）。
     #[must_use]
     pub fn start(consumer: ring::Consumer, device_rate_hz: u32) -> Self {
+        let (mut pump, drain) = Self::parts(consumer, device_rate_hz);
+        pump.handle = Some(std::thread::spawn(drain));
+        pump
+    }
+
+    /// 持ち手と、排出スレッドで回すもの。
+    fn parts(
+        consumer: ring::Consumer,
+        device_rate_hz: u32,
+    ) -> (Self, impl FnOnce() + Send + 'static) {
         let (cmd_tx, cmd_rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
         let held = Arc::new(Mutex::new(0_usize));
@@ -310,7 +325,7 @@ impl Pump {
         #[cfg(any(test, feature = "test-hooks"))]
         let full = Arc::new(AtomicBool::new(false));
 
-        let handle = std::thread::spawn({
+        let drain = {
             let stop = Arc::clone(&stop);
             let shared = Shared {
                 held: Arc::clone(&held),
@@ -323,12 +338,12 @@ impl Pump {
                 full: Arc::clone(&full),
             };
             move || run(consumer, device_rate_hz, &cmd_rx, &stop, &shared)
-        });
+        };
 
-        Self {
+        let pump = Self {
             cmd: cmd_tx,
             stop,
-            handle: Some(handle),
+            handle: None,
             held,
             envelope,
             recent_peak,
@@ -339,7 +354,8 @@ impl Pump {
             full,
             // 保持しているのは変換後のフレーム。 デバイスのレートで割ると狂う。
             rate_hz: MASTER_RATE_HZ,
-        }
+        };
+        (pump, drain)
     }
 
     /// 保存先が埋まったことにする・戻す。 次の書き込みから効く。
@@ -516,9 +532,8 @@ impl Shared {
     ///
     /// 止める指示を待つと、歌い終えるまで本人に分からない。
     fn write_failed(&self, count: u64, e: &Arc<wav::WavError>) {
-        let e = PumpError::Interrupted(Arc::clone(e));
-        koeru_failure::record_failure(&e, Outcome::NotCommitted, "pump.write");
-        let e = HostFailure::of(e, Outcome::NotCommitted);
+        koeru_failure::record_failure(&**e, Outcome::NotCommitted, "pump.write");
+        let e = HostFailure::of(PumpError::Interrupted(Arc::clone(e)), Outcome::NotCommitted);
         self.publish
             .send_modify(|latest| latest.failed = Some((count, e)));
     }
@@ -883,16 +898,21 @@ mod tests {
         assert_eq!(head.preroll_frames, 100);
     }
 
-    /// マイクと同じく、落とすまで流し続ける。 末尾の延長（`TAIL_MS`）はフレームで数えるので、
-    /// 流れが止まると確定しない。 流す値は通算の位置そのもの。
+    /// マイクと同じく、落とすまで実時間とほぼ同じ速さで流し続ける。 末尾の延長（`TAIL_MS`）は
+    /// フレームで数えるので、流れが止まると確定しない。
+    ///
+    /// 流す値は、入れようとした通算の位置。 入った数で進めると、排出が止まって捨てたぶんが
+    /// 値の飛びに出ない。
     struct Feeder {
         feeding: Arc<AtomicBool>,
         thread: Option<JoinHandle<()>>,
+        meter: ring::Meter,
     }
 
     impl Feeder {
         fn start(mut tx: ring::Producer) -> Self {
             let feeding = Arc::new(AtomicBool::new(true));
+            let meter = tx.meter();
             let thread = std::thread::spawn({
                 let feeding = Arc::clone(&feeding);
                 move || {
@@ -900,14 +920,16 @@ mod tests {
                     while feeding.load(Ordering::Acquire) {
                         #[allow(clippy::cast_precision_loss, reason = "2^24 までは正確")]
                         let v: Vec<f32> = (next..next + 512).map(|i| i as f32).collect();
-                        next += u32::try_from(tx.push(&v)).unwrap_or(0);
-                        std::thread::sleep(Duration::from_millis(1));
+                        tx.push_or_drop(&v);
+                        next += 512;
+                        std::thread::sleep(Duration::from_millis(11));
                     }
                 }
             });
             Self {
                 feeding,
                 thread: Some(thread),
+                meter,
             }
         }
     }
@@ -922,7 +944,7 @@ mod tests {
     }
 
     fn wait_until(pump: &Pump, pos: u64) {
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + Duration::from_secs(30);
         while pump.position() < pos {
             assert!(Instant::now() < deadline, "排出が進まない");
             std::thread::sleep(Duration::from_millis(1));
@@ -995,6 +1017,70 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// 書き込まれたものを、あとから読む。
+    #[derive(Clone, Default)]
+    struct Log(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Log {
+        fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("毒されていない").extend(line);
+            Ok(line.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// 1つの失敗が2つに見えると、何回起きたかを記録から数えられない（`DEC-F4THVT`）。
+    #[test]
+    fn 録っている途中で書けなくなった失敗は_止めても1回しか記録しない() {
+        // 受け手が1つだけだと、同じ記録を初めて踏んだ別のスレッドの試験が「誰も聞いていない」と
+        // 決め、こちらでも出なくなる。
+        let _other = tracing::Dispatch::new(tracing_subscriber::registry());
+        let log = Log::default();
+        let _recording = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_ansi(false)
+                .with_writer({
+                    let log = log.clone();
+                    move || log.clone()
+                })
+                .finish(),
+        );
+        // 記録の受け手はスレッドごとなので、排出をこのスレッドで回す。
+        let (tx, rx) = ring::channel(1 << 16);
+        let (pump, drain) = Pump::parts(rx, MASTER_RATE_HZ);
+        let screen = std::thread::spawn(move || {
+            let _feeder = Feeder::start(tx);
+            let dir = scratch("once");
+            pump.start_take(dir.join("once_1.wav"), pump.position())
+                .expect("始められる");
+            pump.test_fill_disk(true);
+            let mut watching = frames(pump.published());
+            assert_eq!(failure(&mut watching), "wav.io_failed");
+            let e = pump.finish_take().expect_err("確定できない");
+            let _ = std::fs::remove_dir_all(&dir);
+            e
+        });
+        drain();
+        let stopped = screen.join().expect("落ちない");
+
+        // 止めた側が返すまでに通る型のどれで記録しようとしても、増えない。
+        let stopped = crate::error::AppError::from_failure(stopped);
+        stopped.record("recording.finish_take");
+        let stopped = HostFailure::of(stopped, Outcome::NotCommitted);
+        koeru_failure::record_failure(&stopped, stopped.outcome, "recording.finish_take");
+        let log = log.0.lock().expect("毒されていない");
+        let log = String::from_utf8_lossy(&log);
+        let recorded: Vec<_> = log
+            .lines()
+            .filter(|l| l.contains("wav.io_failed"))
+            .collect();
+        assert_eq!(recorded.len(), 1, "{log}");
+        assert!(recorded[0].contains("pump.write"), "{log}");
+    }
+
     /// 終了の指示のあとも末尾を書く（`REQ-GDEXJ3`）。 そこで落ちた失敗は待っている側へ返る。
     #[test]
     fn 止めたあとに書けなくなっても_書き込みの失敗として返る() {
@@ -1034,6 +1120,9 @@ mod tests {
         pump.start_take(dir.join("slow_1.wav"), pump.position())
             .expect("始められる");
         wait_until(&pump, first.position + 100_000);
+        // 止める前に見る。 確定はファイルの同期が終わるまで排出を止めるので、遅いディスクだと、
+        // 受け手と関係なくテイクのあとの音が溢れる。 止めるまでのぶんは、下の値の飛びに出る。
+        assert_eq!(feeder.meter.dropped(), 0);
         let finished = pump.finish_take().expect("確定できる");
         assert!(
             finished.samples.windows(2).all(|w| w[1] - w[0] == 1.0),

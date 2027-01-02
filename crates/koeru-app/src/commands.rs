@@ -66,6 +66,8 @@ pub struct AppState {
     /// （`Studio` が作ったものの写し）なので、project を開く・移るたびに入れ替えない。
     /// 読む口は表のロックだけを短く握る（計算も受理も握らない）。
     jobs: Arc<JobRuntime>,
+    /// アライナの札（`REQ-75FAYQ`）。 これも `studio` の外。 起動で読んだモデルは入れ替わらない。
+    aligner: Arc<str>,
     /// デバイス一覧が変わった回数を読むための持ち手（`REQ-6N8YEM`）。これも `studio` の外。
     ///
     /// 見張りスレッド（`lib.rs`）が定期的に読む。 `finish_take` は `studio` を
@@ -102,11 +104,13 @@ impl AppState {
     pub fn new(studio: Studio) -> Self {
         // 組み立てのときに1回だけ写しを取る。 `Studio` が持つものと同じ実体。
         let jobs = studio.jobs();
+        let aligner = studio.aligner_identity();
         let latencies = studio.latencies();
         let playback = studio.playback_log();
         Self {
             studio: Mutex::new(studio),
             jobs,
+            aligner,
             device_watch: Arc::new(Mutex::new(None)),
             input: Mutex::new(None),
             playback,
@@ -128,6 +132,11 @@ impl AppState {
     #[must_use]
     pub fn project_runtime(&self) -> Option<Arc<ProjectRuntime>> {
         self.runtime.lock().ok()?.clone()
+    }
+
+    /// 今のアライナの札。 `studio` のロックを取らない。
+    pub(crate) fn aligner_identity(&self) -> Arc<str> {
+        Arc::clone(&self.aligner)
     }
 
     /// 背後の仕事の実行域。 `studio` のロックを取らない。

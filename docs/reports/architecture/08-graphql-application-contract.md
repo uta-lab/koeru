@@ -405,6 +405,7 @@ union AnalysisState =
   | AnalysisPending
   | AnalysisFailed
   | AnalysisUnavailable
+  | AnalysisAbsent
 ```
 
 既存の public error taxonomy（invalid input / rejection / conflict / cancellation / already committed / backpressure / device / storage / corruption / unsupported / native failure / invariant bug）は維持し、GraphQL representation を expected outcome と unexpected execution error に分離する。

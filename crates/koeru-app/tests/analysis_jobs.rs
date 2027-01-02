@@ -22,19 +22,21 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Barrier};
+use std::task::{Context, Wake, Waker};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use diesel::prelude::*;
+use futures_util::{FutureExt as _, StreamExt as _};
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
 use koeru_app_lib::studio::TakeResult;
 use koeru_audio::wav::MASTER_RATE_HZ;
-use koeru_failure::Outcome;
+use koeru_failure::{Failure as _, Outcome};
 use koeru_runtime::jobs::{
     CancelOutcome, JobError, JobId, JobKind, JobRuntime, JobSpec, JobStatus, Priority,
 };
-use koeru_runtime::{ProjectLease, RuntimeError};
+use koeru_runtime::{ProjectLease, ProjectRuntime, RuntimeError};
 
 /// 事象が必ず来る待ちの上限。 来なければ試験が止まらずに落ちる。
 const LONG: Duration = Duration::from_secs(60);
@@ -211,11 +213,13 @@ fn 置く途中で落ちた解析は_確定したか分からないと残す() {
     let _ = release.send(());
     let (mut studio, result) = join(handle);
 
-    assert!(result.followup.is_some(), "テイクは残り、失敗が載る");
+    let followup = result.followup.expect("テイクは残り、失敗が載る");
     let JobStatus::Failed { failure, .. } = jobs.job(job).expect("表にある").status else {
         panic!("失敗になること");
     };
     assert_eq!(failure.outcome, Outcome::Unknown);
+    // 仕事の記録から読む画面も、確定の応答と同じ文を出せる。
+    assert_eq!(failure.message, followup.message);
     let takes = studio.rows_with_takes().expect("引ける");
     assert!(
         takes
@@ -223,6 +227,47 @@ fn 置く途中で落ちた解析は_確定したか分からないと残す() {
             .any(|r| r.takes.iter().any(|t| t.id == result.take_id))
     );
 
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 台帳が変わった知らせを受けた、その場で貸与を閉じる。
+struct CloseOnChange(Arc<ProjectRuntime>);
+
+impl Wake for CloseOnChange {
+    fn wake(self: Arc<Self>) {
+        let _ = self.0.close(self.0.lease());
+    }
+}
+
+/// 値は置けて、そのあとの印が書けなかった。 貸与の失効は、ふつうは「確定していない」と
+/// 言うので、そのまま返すと、もう変わった値を変わっていないと伝える。
+#[test]
+fn 値を置いたあとに貸与が終わった再推定は_確定したか分からないと残す() {
+    let (mut studio, root, row) = opened("reestimate-half");
+    let take = studio.test_derive_take(&row, voice).expect("確定できる");
+    assert!(take.oto.is_some());
+    let (jobs, lease) = (studio.jobs(), lease_of(&studio));
+    let runtime = studio.runtime().expect("開いている");
+
+    let release = block(&jobs, lease, Priority::Reestimate);
+    let handle = std::thread::spawn(move || studio.re_estimate_take(take.take_id));
+    let job = queued_analysis(&jobs, &lease);
+    // 入力を集めるあいだにも台帳は変わる（マスターの指紋）。 待ちに並んだあとの最初の変化が、
+    // 値を置く書き込み。
+    let mut changes = runtime.watch(&lease, None);
+    assert!(changes.next().now_or_never().is_some(), "今の版");
+    let waker = Waker::from(Arc::new(CloseOnChange(Arc::clone(&runtime))));
+    let waiting = changes.poll_next_unpin(&mut Context::from_waker(&waker));
+    assert!(waiting.is_pending());
+    let _ = release.send(());
+    let failed = handle.join().expect("panic しない").expect_err("落ちる");
+
+    assert_eq!(failed.code, RuntimeError::LeaseExpired.code());
+    assert_eq!(failed.outcome(), Outcome::Unknown);
+    let JobStatus::Failed { failure, .. } = jobs.job(job).expect("表にある").status else {
+        panic!("失敗になること");
+    };
+    assert_eq!(failure.outcome, Outcome::Unknown);
     let _ = std::fs::remove_dir_all(&root);
 }
 

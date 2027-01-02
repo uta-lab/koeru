@@ -19,6 +19,7 @@ use uuid::Uuid;
 use crate::context::Reads;
 use crate::distribution::DistributionFacet;
 use crate::intent::{Settled, lease_expired, settle, storage, unhandled};
+use crate::jobs::JobQueue;
 use crate::problem::{
     CapabilityUnavailable, Details, MutationReceipt, OperationIdReused, ProjectLeaseExpired,
     RecoveryRequired, ReferenceNotFound, ResourceBusy, StorageProblem, Unexpected,
@@ -220,6 +221,13 @@ impl Project {
 
     async fn distribution(&self) -> DistributionFacet {
         DistributionFacet::of(Arc::clone(&self.session))
+    }
+
+    async fn jobs(&self, ctx: &Context<'_>) -> Result<JobQueue> {
+        Ok(JobQueue::of(
+            ctx.data::<Services>()?.projects.jobs(),
+            *self.session.lease(),
+        ))
     }
 }
 

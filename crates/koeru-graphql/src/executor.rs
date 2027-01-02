@@ -1,9 +1,10 @@
 //! 一覧にある operation を1つ実行するか、購読する。
 
 use std::fmt;
+use std::panic::AssertUnwindSafe;
 use std::time::Instant;
 
-use async_graphql::futures_util::stream::{self, BoxStream, StreamExt as _};
+use async_graphql::futures_util::stream::{self, BoxStream, Stream, StreamExt as _};
 use async_graphql::{ErrorExtensionValues, Request, Response, ServerError};
 use koeru_failure::{Class, Failure, Outcome};
 use serde::Deserialize;
@@ -72,6 +73,21 @@ struct Unclassified;
 impl Failure for Unclassified {
     fn code(&self) -> &'static str {
         "graphql.internal"
+    }
+
+    fn class(&self) -> Class {
+        Class::Internal
+    }
+}
+
+/// resolver が panic した。 この層か、その下の欠陥。
+#[derive(Debug, thiserror::Error)]
+#[error("操作の途中で内部の誤りが起きた")]
+pub struct ExecutionPanicked;
+
+impl Failure for ExecutionPanicked {
+    fn code(&self) -> &'static str {
+        "graphql.execution_panicked"
     }
 
     fn class(&self) -> Class {
@@ -169,16 +185,40 @@ impl Executor {
             kind = operation.kind.as_str(),
             "operation を購読した"
         );
-        self.schema
-            .execute_stream(inner)
-            .map(|mut response| {
-                for error in &mut response.errors {
-                    settle(error, Kind::Subscription);
-                }
-                response
-            })
-            .boxed()
+        contained(self.schema.execute_stream(inner))
     }
+}
+
+/// 流れの失敗に code などを付ける。 作っている途中で panic したら、それも1件の失敗にして閉じる。
+///
+/// そのまま抜けさせると運び口の task ごと消え、画面は終わりを受け取れずに待ち続ける。
+fn contained(
+    events: impl Stream<Item = Response> + Send + 'static,
+) -> BoxStream<'static, Response> {
+    // panic のあとは二度と引かない（`catch_unwind` が流れを閉じる）ので、壊れた途中の状態は見えない。
+    AssertUnwindSafe(events)
+        .catch_unwind()
+        .map(|made| {
+            let Ok(mut response) = made else {
+                return panicked();
+            };
+            for error in &mut response.errors {
+                settle(error, Kind::Subscription);
+            }
+            response
+        })
+        .boxed()
+}
+
+fn panicked() -> Response {
+    let mut error = ServerError::new(ExecutionPanicked.to_string(), None);
+    let failure = Unexpected::of(
+        &ExecutionPanicked,
+        unclassified_outcome(Kind::Subscription),
+        PHASE,
+    );
+    describe(&mut error, &failure);
+    Response::from_errors(vec![error])
 }
 
 fn refuse(e: &RequestError) -> Response {
@@ -221,7 +261,9 @@ const fn unclassified_outcome(kind: Kind) -> Outcome {
 }
 
 fn describe(error: &mut ServerError, failure: &Unexpected) {
-    koeru_failure::record(failure.code, failure.class, failure.outcome, failure.phase);
+    if !failure.recorded {
+        koeru_failure::record(failure.code, failure.class, failure.outcome, failure.phase);
+    }
     let extensions = error
         .extensions
         .get_or_insert_with(ErrorExtensionValues::default);
@@ -263,6 +305,7 @@ mod tests {
             outcome: Outcome::NotCommitted,
             action: Class::Storage.action(),
             phase: "repertoire.read",
+            recorded: false,
         }
     }
 
@@ -333,6 +376,23 @@ mod tests {
         assert_eq!(errors.len(), 1, "{response}");
         assert_eq!(errors[0]["extensions"]["code"], "repertoire.unreadable");
         assert_eq!(errors[0]["extensions"]["outcome"], "unknown");
+    }
+
+    #[test]
+    fn 流れの途中で_panic_しても_code_付きの失敗を1件流して閉じる() {
+        let events = stream::iter([false, true, false]).map(|broken| {
+            assert!(!broken, "わざと落とす");
+            Response::default()
+        });
+        let got: Vec<_> = futures_executor::block_on(contained(events).take(4).collect());
+        assert_eq!(got.len(), 2, "落ちたところで閉じる");
+        assert!(got[0].errors.is_empty());
+        let last = serde_json::to_value(&got[1]).expect("応答を書けること");
+        assert_eq!(last["data"], serde_json::Value::Null);
+        let extensions = &last["errors"][0]["extensions"];
+        assert_eq!(extensions["code"], "graphql.execution_panicked", "{last}");
+        assert_eq!(extensions["class"], "internal");
+        assert_eq!(extensions["outcome"], "not_committed");
     }
 
     #[test]

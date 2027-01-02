@@ -13,4 +13,4 @@ runner = 'cargo'
 package = 'koeru-runtime'
 target = 'jobs'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 52
+min_cases = 53
