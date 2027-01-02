@@ -33,7 +33,7 @@ findings = [
   '[Assumption] 自動推定の失敗の見つけ方の参照（`REQ-JM8TNV`、`REQ-K17FQ5`）: oto_estimation_checker は THE SUSHI-WARE LICENSE。 表示を残せば自由に使える。',
   '[Assumption] oto.ini と lab の読み書きの参照（`REQ-6H4HS6`、`REQ-QVQYZ2`）: utaupy は THE SUSHI-WARE LICENSE。',
   '[Unknown] oto の一括操作と比率の規約の参照: 「oto.ini まとめて改造ましーん」は、ライセンスが分からない。',
-  '[Assumption] 録音リストの最小化（`REQ-QX54CN`、`REQ-2THZ3S`、`REQ-KV4AR5`）: 厳密に解くなら good_lp（+ HiGHS、MIT）、経路の探索の補助は pathfinding（Apache-2.0 OR MIT）。 録音リストの生成器の参照は reclisrgen-（Apache-2.0）。',
+  '[Assumption] 録音リストの最小化（`REQ-QX54CN`、`REQ-2THZ3S`、`REQ-KV4AR5`）: 厳密に解くなら good_lp（+ HiGHS、MIT）、経路の探索の補助は pathfinding（Apache-2.0 OR MIT）。 録音リストの生成器の参照は reclisrgen-（Apache-2.0）と vcv-generator（MIT）。',
   '[Assumption] 中間表現のハッシュ（`REQ-F34AR0`）: xxHash のライブラリ部は BSD-2-Clause。',
   '[Assumption] worldline が引く2つ: abseil-cpp（Apache-2.0、NOTICE を残す）と libnpy（MIT、デバッグ用なので配布物から外せる）。',
   '[Assumption] 一括編集のスクリプトを開けるとき（初期のスコープの外）: quickjs-ng は MIT。',
