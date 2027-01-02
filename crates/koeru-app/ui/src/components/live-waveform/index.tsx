@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { InputLevel } from "~/components/input-level";
-import { useEnvelopeStream } from "~/lib/use-envelope-stream";
+import type { ProjectLease } from "~/lib/graphql/scalars";
+import { useInputEnvelope } from "~/lib/use-input-envelope";
 
 /**
  * バーの長さに使う、いちばん新しい目盛りの本数。
@@ -12,6 +13,11 @@ import { useEnvelopeStream } from "~/lib/use-envelope-stream";
  */
 const LEVEL_STEPS = 10;
 
+type LiveWaveformProps = {
+  /** 開いている音源の貸与。 */
+  project: ProjectLease;
+};
+
 /**
  * いま入ってきている音（`REQ-H6C037`）。
  *
@@ -21,9 +27,9 @@ const LEVEL_STEPS = 10;
  * 評価はしない（`REQ-XBTGR5`）。出すのは観測だけで、良し悪しを付けない。
  *
  * アプリが所有する単一の描画面へ直接描く（`REQ-BV92MN`）。 包絡の受け方は
- * `useEnvelopeStream` が持つ。
+ * `useInputEnvelope` が持つ。
  */
-export const LiveWaveform = () => {
+export const LiveWaveform = ({ project }: LiveWaveformProps) => {
   const ref = useRef<HTMLCanvasElement>(null);
   /**
    * 波形の色。
@@ -108,12 +114,12 @@ export const LiveWaveform = () => {
     return () => themeWatch.disconnect();
   }, []);
 
-  useEnvelopeStream((frame) => {
+  useInputEnvelope(project, (frame) => {
     const top = frame.steps.reduce((m, [lo, hi]) => Math.max(m, -lo, hi), 0);
     const now = frame.steps.slice(-LEVEL_STEPS).reduce((m, [lo, hi]) => Math.max(m, -lo, hi), 0);
     setLevel(now);
     setPeak(top);
-    setClipped(frame.clipped_runs);
+    setClipped(frame.clippedRuns);
     draw(frame.steps);
   });
 

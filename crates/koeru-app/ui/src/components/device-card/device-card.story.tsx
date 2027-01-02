@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { DeviceCard } from ".";
 import { leaseOf } from "~/components/project-gate/open.mock";
@@ -7,7 +7,6 @@ import { ArmInputDocument, ProbeInputDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { DeviceId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
-import { api } from "~/lib/ipc";
 import { 空きを答える } from "~/lib/recording.mock";
 
 const マイク二つ = (options: Parameters<typeof 入力>[0] = {}) =>
@@ -43,8 +42,6 @@ const meta = {
   beforeEach: () => {
     マイク二つ();
     空きを答える({ remainingRows: 10, rowsThatFit: 10, sufficient: true });
-    mocked(api.streamEnvelope).mockResolvedValue(1);
-    mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
   },
 } satisfies Meta<typeof DeviceCard>;
 

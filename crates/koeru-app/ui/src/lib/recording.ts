@@ -482,6 +482,7 @@ const FinishTakeDocument = graphql(`
           }
         }
         ... on Problem {
+          code
           commit
           message
         }
@@ -557,9 +558,24 @@ const readDerivation = async (
   }
 };
 
+/** 確定を断られた。 どの枝かと `code` で、次に何をするかが分かれる。 */
+export class FinishRefused extends Error {
+  readonly kind: string;
+  readonly code: string;
+
+  constructor(outcome: { __typename: string; code: string; message: string }) {
+    super(outcome.message);
+    this.kind = outcome.__typename;
+    this.code = outcome.code;
+  }
+}
+
 /** 保存できたテイクを読み返せない。 起きたことだけを言い、録り直しを勧めない。 */
-const savedButUnread = () =>
-  new Error("録れました。保存はできています。ただ、録れたものを読み込めませんでした。");
+export class SavedButUnread extends Error {
+  constructor() {
+    super("録れました。保存はできています。ただ、録れたものを読み込めませんでした。");
+  }
+}
 
 /** テイクを確定したあとの失敗か。 結果の中の `take` は、確定した枝だけが持つ。 */
 const isAfterCommit = (failure: unknown) =>
@@ -585,13 +601,18 @@ export const finishTake = async (
   });
   const settled =
     first !== null && (first.__typename === "TakeCommitted" || !isUnsettled(first.commit));
+  if (first !== null && first.__typename !== "TakeCommitted" && first.commit === "COMMITTED") {
+    saved = true;
+  }
   const outcome = settled
     ? first
     : await send().catch((failure: unknown) => {
-        throw saved || isAfterCommit(failure) ? savedButUnread() : failure;
+        throw saved || isAfterCommit(failure) ? new SavedButUnread() : failure;
       });
   if (outcome.__typename !== "TakeCommitted") {
-    throw saved || outcome.commit === "COMMITTED" ? savedButUnread() : new Error(outcome.message);
+    throw saved || outcome.commit === "COMMITTED"
+      ? new SavedButUnread()
+      : new FinishRefused(outcome);
   }
   return { ...outcome.take, ...(await readDerivation(lease, outcome.take.id)) };
 };

@@ -2,13 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import type { ProjectLease, TakeId } from "~/lib/graphql/scalars";
-import type { EnvelopeView } from "~/lib/ipc";
 import { waveQuery } from "~/lib/recording";
-import { useEnvelopeStream } from "~/lib/use-envelope-stream";
+import { useInputEnvelope } from "~/lib/use-input-envelope";
 
 import { WAVE_BARS } from ".";
 
-/** 包絡の目盛り1本の長さ（ミリ秒）。 Rust 側の刻み（`EnvelopeView.steps`）。 */
+/** 包絡の目盛り1本の長さ（ミリ秒）。 Rust 側の刻み（`InputEnvelopeFrame.steps`）。 */
 const STEP_MS = 5;
 
 /**
@@ -36,8 +35,7 @@ type Options = {
 const amplitude = ([lo, hi]: readonly [number, number]) => Math.max(-lo, hi);
 
 /**
- * 波形の欄の棒（`WAVE_BARS` 本）を作る。 包絡の Channel は `useEnvelopeStream` で1本だけ持ち、
- * 新しい Channel は足さない（`DEC-RM0QCP`）。
+ * 波形の欄の棒（`WAVE_BARS` 本）を作る。 包絡の購読は `useInputEnvelope` で1本だけ持つ。
  *
  * 録っているあいだは、届いた目盛りを尺の時刻へ置いて積む。 時刻は録りはじめからの
  * 画面の時計で数える。 目盛りの窓は録りはじめより前も含むので、助走のマスにも
@@ -58,7 +56,7 @@ export const useTimelineWave = ({ lease, source, beatMs, spanMs }: Options) => {
     fresh.current = true;
   }, [recording]);
 
-  useEnvelopeStream((frame: EnvelopeView) => {
+  useInputEnvelope(lease, (frame) => {
     if (source.kind === "recording") {
       const now = performance.now() - startedAt.current + beatMs;
       const reset = fresh.current;
