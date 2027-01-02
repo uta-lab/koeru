@@ -4,9 +4,7 @@
  * ここは画面の語彙。 `docs/reports/ux/direction.md` の言葉の規律に従う——
  * 内部表現の名前を出さない、評価しない、単位を省かない。
  */
-import type { RecordingOrderMode } from "~/gql/graphql";
-
-import type { ExportProfile, UnencodablePlace } from "~/gql/graphql";
+import type { ExportProfile, RecordingOrderMode, UnencodablePlace } from "~/gql/graphql";
 
 /** 方式の名前。まだ単独音しか作れない（`PROFILE-M5` で増える）。 */
 const METHODS: Record<string, string> = {

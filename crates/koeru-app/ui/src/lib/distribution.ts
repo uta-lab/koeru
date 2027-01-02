@@ -229,10 +229,10 @@ export const packageReadinessQuery = (lease: ProjectLease) =>
   });
 
 /** 選んである絵の中身（base64）。 選んでいなければ `null`。 */
-export const packageImageQuery = (lease: ProjectLease | null, role: ImageRole) =>
+export const packageImageQuery = (lease: ProjectLease, role: ImageRole) =>
   queryOptions({
     ...graphqlQuery(ImageDocument, {
-      lease: lease as ProjectLease,
+      lease,
       icon: role === "ICON",
       portrait: role === "PORTRAIT",
     }),

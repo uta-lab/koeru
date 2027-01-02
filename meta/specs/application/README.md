@@ -124,5 +124,4 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | 識別子の scalar、`ByteCount` / `SampleCount` / `SamplePosition`、`Base64Bytes`、`FileInput.name`、`capabilities.toml`、面の名前と説明の言語、互換の窓 | `DEC-XDD1RZ` |
 | `EntryBoundaries`、`ConfirmEntryInput` と境界の編集の `EditingSessionId` | `DEC-VGD9QK` |
 
-まだ決めていないものは次の段で決める。 一括編集の残りの種類の入力の形（`BulkEditInput`）は T13、
-書き出し前の NFC 化を書き出しの計画だけで行うか（`preflight` の副作用）は T08。
+まだ決めていないものは次の段で決める。 一括編集の残りの種類の入力の形（`BulkEditInput`）は T13。

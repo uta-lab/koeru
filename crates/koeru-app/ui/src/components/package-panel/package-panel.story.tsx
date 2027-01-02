@@ -183,7 +183,12 @@ export const 検証で止まった音を確認の面にも出す: Story = {
     配布の面({ readiness: { ...ready, mayExport: false, settingsReviewed: false } });
     mocked(api.reviewSummary).mockResolvedValue(summary);
     mocked(api.validateOtos).mockImplementation(async () => {
-      mocked(api.reviewSummary).mockResolvedValue({ ...summary, blocked: 1, may_export: false });
+      mocked(api.reviewSummary).mockResolvedValue({
+        ...summary,
+        pending: 1,
+        blocked: 1,
+        may_export: false,
+      });
       return [0, ["か"]];
     });
   },
