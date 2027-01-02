@@ -1,45 +1,46 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { PackageImage } from ".";
-import { api } from "~/lib/ipc";
+import { ReplacePackageImageDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import { 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
 
 /** 1×1 の赤い PNG。story で絵を出すために、最小のものを埋め込む。 */
-const RED_DOT = [
-  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0,
-  0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 8, 215, 99, 248, 207, 192, 0, 0, 3, 1, 1, 0,
-  24, 221, 141, 219, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
-];
+const RED_DOT =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12P4z8AAAAMBAQAY3Y2bAAAAAElFTkSuQmCC";
 
 const meta = {
   title: "部品/PackageImage",
   component: PackageImage,
   args: {
-    voiceId: "11111111-1111-4111-8111-111111111111",
-    slot: "icon" as const,
+    slot: "ICON" as const,
     label: "一覧に出る絵",
     hint: "正方形に切って、100×100 にして入れます。PNG か JPEG。",
   },
-  decorators: [(Story) => <div className="flex w-96 flex-col gap-3">{Story()}</div>],
+  beforeEach: () => 配布の面(),
+  decorators: [
+    開いた音源の中,
+    (Story) => <div className="flex w-96 flex-col gap-3">{Story()}</div>,
+  ],
 } satisfies Meta<typeof PackageImage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const picker = (canvasElement: HTMLElement) =>
+  within(canvasElement).findByLabelText("一覧に出る絵");
+
 export const まだ選んでいない: Story = {
-  beforeEach: () => {
-    mocked(api.packageIcon).mockResolvedValue(null);
-  },
   play: async ({ canvasElement }) => {
+    await picker(canvasElement);
     // 選んでいなければ「外す」を出さない。
     await expect(canvasElement.textContent).not.toContain("外す");
   },
 };
 
 export const 選んである: Story = {
-  beforeEach: () => {
-    mocked(api.packageIcon).mockResolvedValue(RED_DOT);
-  },
+  beforeEach: () => 配布の面({ icon: RED_DOT }),
   play: async ({ canvasElement }) => {
     // 絵には名前を付ける。装飾ではなく、選んだものの確認なので。
     // 読みは中断しないので（`useQuery`）、出るまで待つ。
@@ -51,8 +52,31 @@ export const 選んである: Story = {
 };
 
 export const 立ち絵: Story = {
-  args: { slot: "portrait" as const, label: "立ち絵", hint: "OpenUtau でだけ出ます。" },
+  args: { slot: "PORTRAIT" as const, label: "立ち絵", hint: "OpenUtau でだけ出ます。" },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByLabelText("立ち絵");
+  },
+};
+
+/** 受け付けない絵は、選んだ時点で理由を出す（`REQ-350GRR`）。 */
+export const 画像として読めない: Story = {
   beforeEach: () => {
-    mocked(api.packagePortrait).mockResolvedValue(null);
+    配布の面();
+    on(ReplacePackageImageDocument).respond(() => ({
+      replaceDistributionImage: {
+        outcome: {
+          __typename: "InvalidRequest",
+          message: "入力が正しくない",
+          violations: [{ code: "icon.undecodable" }],
+        },
+      },
+    }));
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const file = new File(["絵ではない"], "a.png", { type: "image/png" });
+    await userEvent.upload(await picker(canvasElement), file);
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
+      "画像として読めない",
+    );
   },
 };

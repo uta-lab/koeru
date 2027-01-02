@@ -17,6 +17,7 @@ import {
   VoiceScreenDocument,
   type VoiceScreenQuery,
 } from "~/gql/graphql";
+import { 配布の面 } from "~/lib/distribution.mock";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { NoteId, RowId, SongId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
@@ -269,12 +270,7 @@ export const 配り物: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=package`),
   beforeEach: () => {
     台帳();
-    mocked(api.preflight).mockResolvedValue({
-      renamed_to_nfc: 0,
-      non_nfc_names: [],
-      clipped_takes: [],
-      may_export: true,
-    });
+    配布の面();
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("書き出す前に見ること"));

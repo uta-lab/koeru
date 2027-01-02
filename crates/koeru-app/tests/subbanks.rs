@@ -12,7 +12,7 @@
 
 mod support;
 
-/// GraphQL の口。 旧いコマンドと同じ結果になることを見る。
+/// GraphQL の口。 `Studio` の操作と同じ結果になることを見る。
 #[path = "subbanks/graphql.rs"]
 mod graphql;
 
