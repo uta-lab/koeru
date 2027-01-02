@@ -178,3 +178,19 @@ impl WindowInput {
         Ok(start..(start + limit).min(total))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `as i32` で書くと、溢れた件数が 0 や負になる。 画面には「あと0件」と出て、全部
+    /// 録れたのと見分けが付かない。
+    #[test]
+    fn 件数は溢れても巻き戻らない() {
+        assert_eq!(int(0_usize), 0);
+        assert_eq!(int(1234_usize), 1234);
+        assert_eq!(int(i32::MAX as u32 + 1), i32::MAX);
+        assert_eq!(int(usize::MAX), i32::MAX);
+        assert_eq!(int(u64::MAX), i32::MAX);
+    }
+}

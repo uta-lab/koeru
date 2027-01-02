@@ -1,19 +1,49 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
-import { readCapture } from "~/lib/input-lease";
+import { graphql } from "~/gql";
+import type {
+  CaptureId,
+  InputLeaseId,
+  ProjectLease,
+  RowId,
+  SubbankId,
+} from "~/lib/graphql/scalars";
+import { useSubscription } from "~/lib/graphql/use-subscription";
+import { ProjectClosed, readCapture } from "~/lib/input-lease";
 import { isAppError } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
 import {
   type FinishedTake,
+  FinishRefused,
   finishTake,
   isInvalidated,
   type RecordingProgress,
   readProgress,
+  SavedButUnread,
   startTake,
   type TakeTarget,
 } from "~/lib/recording";
+
+/** 録っている入力の知らせのうち、書けなくなったことだけを見る。 波形は部品が別に購読する。 */
+const RecordingInput = graphql(`
+  subscription RecordingInput($input: InputLeaseId!) {
+    inputEnvelope(input: $input) {
+      __typename
+    }
+  }
+`);
+
+/** 保存先に書けなくなった録音の、原因と戻り方。 書きかけは台帳に載らないので、録り直しを促す。 */
+const UNWRITABLE =
+  "保存先に書き込めなくなったので、録音を止めました。録っていた行は保存できていません。前に録ったテイクはそのままです。空き容量と、保存先のドライブがつながっているかを確かめて、もう一度録ってください。";
+
+/** 確定を断られた枝のうち、この画面が止められる録音がもう無いもの。 */
+const ENDED = new Set(["RecoveryRequired", "ProjectLeaseExpired"]);
+
+/** 止めるのが先でも失敗が先でも、書けなかったことは同じ文で出す。 */
+const isUnwritable = (cause: unknown) =>
+  cause instanceof FinishRefused && cause.code === "wav.io_failed";
 
 /** テイクが1つ確定したときに呼び側へ渡すもの。 */
 type Settled = {
@@ -70,6 +100,8 @@ type RecorderOptions = {
    * 録るたびに呼ぶ。 貸与を持ち続けると、挿し直しで切れたものを送って断られる。
    */
   ensureInput: () => Promise<InputLeaseId>;
+  /** いま開いている入力。 録っているあいだ、書けなくなった知らせをここから受ける。 */
+  input: InputLeaseId | null;
   /**
    * マウントした時点で Rust が収録中か（`chosen_device`）。
    *
@@ -131,6 +163,7 @@ export const useRecorder = ({
   onError,
   onRetry,
   ensureInput,
+  input,
   initiallyRecording,
   subbank = null,
   leadInMs,
@@ -179,6 +212,10 @@ export const useRecorder = ({
   const countSeq = useRef(0);
   /** 数えている最中か。 二重に数えさせない。 */
   const counting = useRef(false);
+  /** いまの録音を、書けなくなって止めたか。 同じ知らせで止め直さない。 */
+  const interrupted = useRef(false);
+  /** 止めきれずに残った録音の、出している理由。 残っていなければ `null`。 */
+  const leftover = useRef<{ cause: unknown } | null>(null);
 
   /*
    * 画面を離れたら連続収録と数えを止める。
@@ -258,6 +295,9 @@ export const useRecorder = ({
         // 次を録り始めた瞬間に前のものが画面から消える形にしない。
         // 確定したら `settle` が差し替える。
         await startTake(queryClient, { lease, input, ...target });
+        // 始まってから消す。 断られたときは、止めきれずに残った前の録音の話が続いている。
+        interrupted.current = false;
+        leftover.current = null;
         takeSeq.current += 1;
         setRecording(true);
         onStatus("収録中。終わったら「止める」");
@@ -271,17 +311,60 @@ export const useRecorder = ({
   );
 
   /**
-   * 止める録音。 止めるときに読む（`activeCapture`）。
+   * 確定を頼む。 落ちたときに録音が残っていれば、「止める」を戻す。
    *
-   * 録り始めた画面とは別の画面からも止める。 録っている途中でマイクが外れて捨てられて
-   * いれば、確定を送る前に分かる。 読めなければ、録音は続いていることがあるので「止める」を戻す。
+   * 止める録音は、止めるときに読む（`activeCapture`）。 録り始めた画面とは別の画面からも
+   * 止める。 録っている途中でマイクが外れて捨てられていれば、確定を送る前に分かる。
+   *
+   * 確定の前に落ちると、Rust は録り続けている。 戻さないと、止めることも次を録ることも
+   * できない。
    */
-  const readActive = useCallback(async () => {
+  const finish = useCallback(async () => {
+    /** 録音が残っていれば「止める」を戻し、出す理由を返す。 */
+    const failed = (cause: unknown, left: boolean) => {
+      // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
+      const shown =
+        interrupted.current || isUnwritable(cause) ? new Error(UNWRITABLE, { cause }) : cause;
+      leftover.current = left ? { cause: shown } : null;
+      if (left) setRecording(true);
+      return shown;
+    };
+    /** 録音はもう無い。 戻した「止める」が空振りしただけなら、先に出した理由を残す。 */
+    const gone = (cause: unknown) => {
+      const before = leftover.current;
+      const shown = failed(cause, false);
+      return before === null ? shown : before.cause;
+    };
+
+    let capture: CaptureId | null;
     try {
-      return await readCapture(lease);
-    } catch (e) {
-      setRecording(true);
-      throw e;
+      capture = await readCapture(lease);
+    } catch (cause) {
+      if (cause instanceof ProjectClosed) throw gone(cause);
+      // 録音は続いていることがある。 残っていないのに戻しても、押せば消える。 逆は戻れない。
+      throw failed(cause, true);
+    }
+    if (capture === null) throw gone(new Error("収録していない"));
+
+    try {
+      return await finishTake(lease, capture);
+    } catch (cause) {
+      // 保存はできている。 書けなかった文に替えず、「止める」も戻さない。
+      if (cause instanceof SavedButUnread) {
+        leftover.current = null;
+        throw cause;
+      }
+      // 録音は終わっていて予定だけが残っているか、音源が閉じている。 戻すと、押しても消えない
+      // 「止める」になる。
+      if (cause instanceof FinishRefused && ENDED.has(cause.kind)) throw gone(cause);
+      let left = true;
+      try {
+        left = (await readCapture(lease)) !== null;
+      } catch (unread) {
+        // 上と同じ。 読めないだけなら、録音は続いていることがある。
+        left = !(unread instanceof ProjectClosed);
+      }
+      throw failed(cause, left);
     }
   }, [lease]);
 
@@ -292,10 +375,11 @@ export const useRecorder = ({
     settlingRef.current = true;
     onStatus("録った音を確かめています");
     try {
-      const capture = await readActive();
-      if (capture === null) throw new Error("収録していない");
-      const t = await finishTake(lease, capture);
+      const t = await finish();
       setTake(t);
+      // 止めきれずに出した理由を残さない。 残すと、保存できたのに失敗したままに見える。
+      if (leftover.current !== null) onRetry();
+      leftover.current = null;
       // 確定のあとで落ちた工程があっても、テイクは保存されている（`DEC-F4THVT`）。
       // 録り直しを促さない。
       onStatus(
@@ -316,7 +400,7 @@ export const useRecorder = ({
       // 確定や、そのあとの読みが失敗しても、台帳はもう変わっていることがある。
       void queryClient.invalidateQueries({ queryKey: ledgerKey });
     }
-  }, [lease, onSettled, onStatus, queryClient, readActive, subbank]);
+  }, [finish, lease, onRetry, onSettled, onStatus, queryClient, subbank]);
 
   /**
    * 単発の収録（`REQ-F5HF3B`）。本人が止めるまで録る。
@@ -361,9 +445,30 @@ export const useRecorder = ({
    * ——収録していない状態への確定要求になってエラーが出る（`REQ-F5HF3B`）。
    */
   const stop = useCallback(() => {
+    // 書けなくなって止めた直後は、描き直すまで「止める」が押せる。
+    if (settlingRef.current) return;
     takeSeq.current += 1;
     settle().catch(onError);
   }, [settle, onError]);
+
+  /*
+   * 録っている途中で書けなくなったら、本人が止めるのを待たずに止める。
+   *
+   * 手順は本人が止めたときと同じ。 書き込みはもう終わっていて、確定を頼むと書けなかった
+   * 失敗が返る。 頼まないと、Rust は録っているつもりのままで、次を断る。
+   *
+   * 購読は録音ごとに付け直す。 付けたままにすると、前の録音の知らせで次を止めうる。
+   */
+  useSubscription(RecordingInput, recording && input !== null ? { input } : null, {
+    onData: ({ inputEnvelope }) => {
+      if (inputEnvelope.__typename !== "StorageProblem") return;
+      // 止めるのと行き違いで届いたか、止めきれずに残った録音の同じ知らせ。
+      if (settlingRef.current || interrupted.current) return;
+      interrupted.current = true;
+      continuing.current = false;
+      stop();
+    },
+  });
 
   /**
    * 止められる待ち。
@@ -446,7 +551,6 @@ export const useRecorder = ({
    * 確定させると台帳へ積まれ、進み具合がその部分的なテイクで進む——
    * 「止めたフレーズは未収録のまま残る」という約束と食い違う。
    *
-   * 開いたままのストリームは、次に録りはじめるときの `start_take` が畳む。
    * Rust 側に「捨てる」口は無いので、ここで確定させないことが唯一の手当て。
    */
   const pauseContinuous = useCallback(() => {

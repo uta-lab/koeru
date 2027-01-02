@@ -165,8 +165,7 @@ pub struct Envelope {
     pub clipped_runs: u64,
     /// 排出しはじめてからの通算フレーム数。単調に増える。
     ///
-    /// 画面はこれで古い応答を捨てる。 問い合わせが重なると
-    /// 順序が入れ替わって届くことがあり、そのまま描くと波形が巻き戻る。
+    /// 進んでいないフレームを送らないのに使う。
     pub position: u64,
 }
 
@@ -385,8 +384,7 @@ impl Pump {
 
     /// いま流れている音の包絡（`REQ-H6C037`）。
     ///
-    /// 直近 [`PREROLL_CAPACITY_MS`] を `buckets` 個の min/max に畳んで返す。
-    /// あわせて、通算フレーム数を返す——画面はこれで古い応答を捨てる。
+    /// 直近 [`PREROLL_CAPACITY_MS`] の目盛りと、通算フレーム数、割れた回数を返す。
     ///
     /// 録音していなくても出る。 収録画面に入った時点からリングは回っていて
     /// （`REQ-GDEXJ3`）、「マイクが拾っているか」は録る前に知りたい。
@@ -398,18 +396,6 @@ impl Pump {
         self.envelope
             .lock()
             .map_or_else(|_| (Vec::new(), 0, 0), |g| g.sample())
-    }
-
-    /// 包絡そのものの持ち手（`REQ-H6C037`）。
-    ///
-    /// アプリの状態ロックの外から読むために出す。 テイクの確定はアライメントを
-    /// 含めて数秒かかるので、同じロックを通すとその間ずっと波形が止まる。
-    ///
-    /// 止まること自体が問題。 巻き戻りの原因はロックではない
-    /// （`DEC-3A2BDH` が3つの原因を分けている）。
-    #[must_use]
-    pub fn envelope_handle(&self) -> Arc<Mutex<Envelope>> {
-        Arc::clone(&self.envelope)
     }
 
     /// 包絡の知らせの受け口。 アプリの状態ロックの外から [`frames`] へ渡す。
@@ -924,13 +910,17 @@ mod tests {
     }
 
     impl Feeder {
-        fn start(mut tx: ring::Producer) -> Self {
+        fn start(tx: ring::Producer) -> Self {
+            Self::start_at(tx, 0)
+        }
+
+        /// `next` の位置から続ける。 そこまでは、先に [`feed`] で流してある。
+        fn start_at(mut tx: ring::Producer, mut next: u64) -> Self {
             let feeding = Arc::new(AtomicBool::new(true));
             let meter = tx.meter();
             let thread = std::thread::spawn({
                 let feeding = Arc::clone(&feeding);
                 move || {
-                    let mut next = 0_u32;
                     while feeding.load(Ordering::Acquire) {
                         #[allow(clippy::cast_precision_loss, reason = "2^24 までは正確")]
                         let v: Vec<f32> = (next..next + 512).map(|i| i as f32).collect();
@@ -955,6 +945,16 @@ mod tests {
                 t.join().expect("止まる");
             }
         }
+    }
+
+    /// `range` の位置の音を流し、排出し終わるまで待つ。 値は [`Feeder`] と同じく通算の位置。
+    ///
+    /// 戻ったあとは、次に流すまで位置が進まない。
+    fn feed(tx: &mut ring::Producer, pump: &Pump, range: std::ops::Range<u64>) {
+        #[allow(clippy::cast_precision_loss, reason = "2^24 までは正確")]
+        let v: Vec<f32> = range.clone().map(|i| i as f32).collect();
+        assert_eq!(tx.push(&v), v.len(), "リングに収まる");
+        wait_until(pump, range.end);
     }
 
     fn wait_until(pump: &Pump, pos: u64) {
@@ -1160,24 +1160,31 @@ mod tests {
     /// 本物の排出スレッドで、指示の位置を渡してから遅れて始めても頭が動かない。
     ///
     /// テイクの先頭の値を見れば、どこから遡ったかが分かる。
+    ///
+    /// 始めるまでに流す量は試験が決める。 [`Feeder`] に任せると、試験か排出のスレッドが止まった
+    /// あいだも音が進み、遡る先が捨てられて落ちる。 **踏んだ。**
     #[test]
     fn 排出スレッドは渡された位置から遡る() {
-        let (tx, rx) = ring::channel(1 << 16);
-        let pump = Pump::start(rx, MASTER_RATE_HZ);
-        let feeder = Feeder::start(tx);
+        let rate = u64::from(MASTER_RATE_HZ);
+        let preroll = rate * PREROLL_MS / 1000;
+        // 遅れてよい上限。 これより遅れると、遡る先がもう捨てられている。
+        let late = rate * PREROLL_CAPACITY_MS / 1000 - preroll;
 
-        wait_until(&pump, 30_000);
+        let (mut tx, rx) = ring::channel(1 << 16);
+        let pump = Pump::start(rx, MASTER_RATE_HZ);
+        feed(&mut tx, &pump, 0..30_000);
         let from = pump.position();
         // 予定を書いているあいだにも音は流れてくる。
-        wait_until(&pump, from + 10_000);
+        feed(&mut tx, &pump, from..from + late);
 
         let dir = scratch("head");
         let path = dir.join("head_1.wav");
         pump.start_take(path.clone(), from).expect("始められる");
+        // 頭はもう書いてある。 ここから先は、いくら流れても頭は変わらない。
+        let feeder = Feeder::start_at(tx, from + late);
         let finished = pump.finish_take().expect("確定できる");
         drop(feeder);
 
-        let preroll = u64::from(MASTER_RATE_HZ) * PREROLL_MS / 1000;
         assert_eq!(finished.preroll_frames as u64, preroll);
         #[allow(clippy::cast_precision_loss, reason = "2^24 までは正確")]
         let want = (from - preroll) as f32;

@@ -1,12 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { RecordStage } from ".";
 import { boardPitch } from "~/components/record-timeline/fixture";
 import { leaseOf } from "~/components/project-gate/open.mock";
 import { TakeSwitch } from "~/components/take-switch";
 import type { TakeId } from "~/lib/graphql/scalars";
-import { api } from "~/lib/ipc";
 import { 波形を答える } from "~/lib/recording.mock";
 import { voiceStyle } from "~/lib/voice-color";
 
@@ -78,8 +77,6 @@ const meta = {
     onPlay: fn(),
   },
   beforeEach: () => {
-    mocked(api.streamEnvelope).mockResolvedValue(1);
-    mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
     波形を答える();
   },
 } satisfies Meta<typeof RecordStage>;
