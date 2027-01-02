@@ -5,7 +5,7 @@ targets = ['REQ-NSFE14', 'REQ-SBRJ8T']
 limitations = '''
 macOS だけ。 Windows と Linux の API は書いていない。
 `REQ-SBRJ8T` のうち、書いた WAV を確定して読み戻せることだけ。 途中で落とす試験は `PROBE-0HP859` にある。
-取りこぼしがあった回は、テイクを捨てたところで通る。 確定までは見ていない。
+取りこぼしがあった回は、テイクを捨てて落ちる。 確定までは見ていない。
 要求した形式と開けた形式の違い（`REQ-0MPFZQ`）は比べない。
 '''
 method = 'executed-test'

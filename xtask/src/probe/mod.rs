@@ -5,8 +5,10 @@
 //! 試験 binary をそれらの型で走らせて、記録の登録と突き合わせる（X04）。
 //! [`document`] が受領証の JSON の書き方と読み方を持つ（読むのは `portfolio`、D07c）。
 //! [`reduction`] が登録そのものを前の版と比べる。
+//! [`early_return`] が、前提を欠いて途中で抜ける試験を見つける。
 
 mod document;
+mod early_return;
 mod model;
 mod receipt;
 mod reduction;

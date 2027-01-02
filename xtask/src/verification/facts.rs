@@ -3,9 +3,8 @@
 //! 読むのは欄の値だけで、仮説の真偽（`assessment`）を決める口は無い。 `assessment` は人が
 //! 書いたものを読み取り専用で持つ。 legacy の接頭辞や TOML の並びは、ここより外へ出さない。
 //!
-//! 欄が無いものは `None` / 空のまま持つ。 欄が無い調査（今の `EVID-*`）は、判定の対象にならない
-//! ことと、書き忘れたこととを、ここでは区別しない。 区別は検査（[`super::check_verification`]）が、
-//! 判定に要る欄がそろった組にだけ規則を掛けることで付ける。
+//! 欄が無いものは `None` / 空のまま持つ。 欄が要らない調査（仮説を支持しないもの）と、書き忘れた
+//! 調査とを、ここでは区別しない。 区別は検査（[`super::check_verification`]）が付ける。
 
 use crate::diagnostic::Location;
 use crate::knowledge::design::{self, Decision};

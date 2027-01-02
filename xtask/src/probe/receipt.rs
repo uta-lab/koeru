@@ -323,6 +323,7 @@ pub(crate) fn check_portfolio(root: &Path, entries: &[Entry], mut rep: Report) -
             ));
         }
     }
+    super::early_return::check_early_returns(root, &mut rep);
     rep.note(format!(
         "suite {} 件 / cargo の試験 target {} 個",
         suites.len(),

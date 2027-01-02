@@ -3,7 +3,7 @@ id = 'PROBE-J959DJ'
 title = 'koeru-audio の unit 試験（収録セッションの状態機械、リング、コールバックの中身と数え方、WAV）'
 targets = ['REQ-9PAPR3', 'REQ-GDEXJ3']
 limitations = '''
-実機の音声の API は通らない。
+実機のデバイスを使うのは、手で走らせる1件だけ。 音は録らない。
 '''
 method = 'executed-test'
 
@@ -12,3 +12,7 @@ package = 'koeru-audio'
 target = 'lib'
 platforms = ['macos', 'linux', 'windows']
 min_cases = 68
+manual = 1
+reduction_reasons = [
+  'manual: 入力デバイスが無いと何も確かめずに通っていた1件（見張りを始めて終える）を、手で走らせる試験にした。 CI のランナーには入力デバイスが無い',
+]
