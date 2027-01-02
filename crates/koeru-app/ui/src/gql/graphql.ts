@@ -280,6 +280,16 @@ export type SavePackageSettingsMutation = { saveDistributionSettings: { outcome:
       | { __typename: 'ProjectLeaseExpired', message: string }
      } };
 
+export type JobQueueSubscriptionVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type JobQueueSubscription = { jobQueue:
+    | { __typename: 'JobQueueCounts', pending: number }
+    | { __typename: 'ProjectLeaseExpired' }
+   };
+
 export type ProjectNoticesQueryVariables = Exact<{
   lease: ProjectLease;
 }>;
@@ -848,12 +858,12 @@ export type FinishTakeMutationVariables = Exact<{
 
 
 export type FinishTakeMutation = { finishTake: { outcome:
-      | { __typename: 'ActionRejected', commit: CommitState, message: string }
-      | { __typename: 'DeviceUnavailable', commit: CommitState, message: string }
-      | { __typename: 'OperationIdReused', commit: CommitState, message: string }
-      | { __typename: 'ProjectLeaseExpired', commit: CommitState, message: string }
-      | { __typename: 'RecoveryRequired', commit: CommitState, message: string }
-      | { __typename: 'StorageProblem', commit: CommitState, message: string }
+      | { __typename: 'ActionRejected', code: string, commit: CommitState, message: string }
+      | { __typename: 'DeviceUnavailable', code: string, commit: CommitState, message: string }
+      | { __typename: 'OperationIdReused', code: string, commit: CommitState, message: string }
+      | { __typename: 'ProjectLeaseExpired', code: string, commit: CommitState, message: string }
+      | { __typename: 'RecoveryRequired', code: string, commit: CommitState, message: string }
+      | { __typename: 'StorageProblem', code: string, commit: CommitState, message: string }
       | { __typename: 'TakeCommitted', take: { id: TakeId, row: RowId, durationMs: number, validity: TakeValidity, capture: { discontinuities: number, peakDbfs: number | null, leadingMarginMs: number, trailingMarginMs: number } } }
      } };
 
@@ -1136,6 +1146,28 @@ export type SubbanksQueryVariables = Exact<{
 export type SubbanksQuery = { project:
     | { __typename: 'Project', revision: Revision, recording: { subbanks: Array<{ id: SubbankId, voiceColor: string | null, method: RecordingMethod, hasTakes: boolean, tone: { midi: number, name: string }, progress: { recordedRows: number, rows: number } }> } }
     | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type InputEnvelopeSubscriptionVariables = Exact<{
+  input: InputLeaseId;
+}>;
+
+
+export type InputEnvelopeSubscription = { inputEnvelope:
+    | { __typename: 'InputEnvelopeFrame', clippedRuns: number, steps: Array<{ low: number, high: number }> }
+    | { __typename: 'InputLeaseEnded' }
+    | { __typename: 'StorageProblem' }
+   };
+
+export type RecordingInputSubscriptionVariables = Exact<{
+  input: InputLeaseId;
+}>;
+
+
+export type RecordingInputSubscription = { inputEnvelope:
+    | { __typename: 'InputEnvelopeFrame' }
+    | { __typename: 'InputLeaseEnded' }
+    | { __typename: 'StorageProblem' }
    };
 
 export type CreateProjectMutationVariables = Exact<{
@@ -1559,6 +1591,16 @@ export const SavePackageSettingsDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:15f329d01c4e8cf0dd5f713a6f28b9c10e76e16d75b54f6a664f42a2399b037c"}) as unknown as TypedDocumentString<SavePackageSettingsMutation, SavePackageSettingsMutationVariables>;
+export const JobQueueDocument = new TypedDocumentString(`
+    subscription JobQueue($lease: ProjectLease!) {
+  jobQueue(lease: $lease) {
+    __typename
+    ... on JobQueueCounts {
+      pending
+    }
+  }
+}
+    `, {"hash":"sha256:6d65a5966028b91c86c15df642d2d51e34d51375472ce598ff7ef62bd1fcfc3f"}) as unknown as TypedDocumentString<JobQueueSubscription, JobQueueSubscriptionVariables>;
 export const ProjectNoticesDocument = new TypedDocumentString(`
     query ProjectNotices($lease: ProjectLease!) {
   project(lease: $lease) {
@@ -2447,13 +2489,14 @@ export const FinishTakeDocument = new TypedDocumentString(`
         }
       }
       ... on Problem {
+        code
         commit
         message
       }
     }
   }
 }
-    `, {"hash":"sha256:c1b7bd7860c2e6fd1daacff52f7b90b84c0ef51d580cb6150236a05371c98130"}) as unknown as TypedDocumentString<FinishTakeMutation, FinishTakeMutationVariables>;
+    `, {"hash":"sha256:855bae68b0b69f91bb787e0c038526eb87a41e673c31fdfcbf7c256e81e08f1c"}) as unknown as TypedDocumentString<FinishTakeMutation, FinishTakeMutationVariables>;
 export const TakeDerivationDocument = new TypedDocumentString(`
     query TakeDerivation($lease: ProjectLease!, $take: TakeId!) {
   project(lease: $lease) {
@@ -2850,6 +2893,27 @@ export const SubbanksDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:d991c7b5400cfbcf169be562a9c059a092b9443584ee26c612485d49b13d4847"}) as unknown as TypedDocumentString<SubbanksQuery, SubbanksQueryVariables>;
+export const InputEnvelopeDocument = new TypedDocumentString(`
+    subscription InputEnvelope($input: InputLeaseId!) {
+  inputEnvelope(input: $input) {
+    __typename
+    ... on InputEnvelopeFrame {
+      steps {
+        low
+        high
+      }
+      clippedRuns
+    }
+  }
+}
+    `, {"hash":"sha256:5f4c3429dae1e550b20a616d7977a8749fc20594712520dd486adb8b41b405ab"}) as unknown as TypedDocumentString<InputEnvelopeSubscription, InputEnvelopeSubscriptionVariables>;
+export const RecordingInputDocument = new TypedDocumentString(`
+    subscription RecordingInput($input: InputLeaseId!) {
+  inputEnvelope(input: $input) {
+    __typename
+  }
+}
+    `, {"hash":"sha256:722a1b33ff5cce5029948750d72158bcba43f2146f2d86bc57df4900e1d299bf"}) as unknown as TypedDocumentString<RecordingInputSubscription, RecordingInputSubscriptionVariables>;
 export const CreateProjectDocument = new TypedDocumentString(`
     mutation CreateProject($operationId: OperationId!, $displayName: String!, $preset: MethodPresetId!, $tones: [Int!]!, $rules: FileInput) {
   createProject(

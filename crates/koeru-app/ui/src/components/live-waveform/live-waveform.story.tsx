@@ -1,17 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { LiveWaveform } from ".";
-import { api } from "~/lib/ipc";
+import { leaseOf } from "~/components/project-gate/open.mock";
+import { InputEnvelopeDocument } from "~/gql/graphql";
+import { stream } from "~/lib/graphql/bridge.mock";
+import { 入力 } from "~/lib/input-lease.mock";
 
 const meta = {
   title: "部品/LiveWaveform",
   component: LiveWaveform,
+  args: { project: leaseOf("声") },
   decorators: [(Story) => <div className="w-96">{Story()}</div>],
   beforeEach: () => {
-    // 開く前は空で正しい。番号だけ返して、フレームは送らない。
-    mocked(api.streamEnvelope).mockResolvedValue(1);
-    mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
+    入力({ chosen: "builtin", open: true });
   },
 } satisfies Meta<typeof LiveWaveform>;
 
@@ -35,26 +37,23 @@ export const 開いた直後: Story = {
  * 届いた値を足し込んでいないことが分かる。
  */
 export const 割れた回がある: Story = {
-  beforeEach: () => {
-    mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
-    mocked(api.streamEnvelope).mockImplementation((channel) => {
-      // 受け口が繋がったあとで送る。 開く前に送ると誰も見ていない。
-      setTimeout(() => {
-        channel.onmessage({
-          steps: Array.from({ length: 300 }, (_, i) => {
-            const v = Math.sin(i / 6) * 0.9;
-            return [-Math.abs(v), Math.abs(v)] as [number, number];
-          }),
-          position: 44_100,
-          clipped_runs: 2,
-        });
-      }, 0);
-      return Promise.resolve(1);
-    });
-  },
   play: async ({ canvasElement }) => {
+    const envelope = stream(InputEnvelopeDocument);
+    await waitFor(() => expect(envelope.running()).toEqual([{ input: "input-1" }]));
+    const frame = {
+      inputEnvelope: {
+        __typename: "InputEnvelopeFrame" as const,
+        steps: Array.from({ length: 300 }, (_, i) => {
+          const v = Math.abs(Math.sin(i / 6) * 0.9);
+          return { low: -v, high: v };
+        }),
+        clippedRuns: 2,
+      },
+    };
+    envelope.push(frame);
+    envelope.push(frame);
     await waitFor(() => expect(canvasElement.textContent).toContain("2 回"));
     // 足し込んでいたら、通知の数だけ増えて 2 のままにはならない。
-    await expect(canvasElement.textContent).not.toContain("3 回");
+    await expect(canvasElement.textContent).not.toContain("4 回");
   },
 };

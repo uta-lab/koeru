@@ -8,7 +8,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import type { TypedDocumentString } from "~/gql/graphql";
 // 相対で書かない。 story が別名で差し替えるので、`./bridge` では本物に当たる。
-import { type ResponseError, send } from "~/lib/graphql/bridge";
+import { type ResponseError, open, send } from "~/lib/graphql/bridge";
 import type { AppError } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
 
@@ -64,6 +64,29 @@ export const execute = async <TResult, TVariables extends Record<string, unknown
   if (first !== undefined) throw new GraphqlFailure(first, data);
   return data as TResult;
 };
+
+/**
+ * 購読する。 返すのは観測をやめる関数。 やめても、見ていた作業は止まらない（`DEC-RM0QCP`）。
+ *
+ * 部品からは `useSubscription` を使う。 予期できる終わり（貸与が切れたなど）は結果の union の
+ * 枝として `next` に届く。 `error` へ行くのは想定外の失敗と、始められなかったとき。
+ */
+export const subscribe = <TResult, TVariables extends Record<string, unknown>>(
+  document: TypedDocumentString<TResult, TVariables>,
+  variables: TVariables,
+  { next, error }: { next: (data: TResult) => void; error?: (cause: unknown) => void },
+) =>
+  open(
+    { operation: operationHash(document), variables },
+    {
+      next: ({ data, errors }) => {
+        const first = errors?.[0];
+        if (first === undefined) next(data as TResult);
+        else error?.(new GraphqlFailure(first, data));
+      },
+      ...(error === undefined ? {} : { refused: error }),
+    },
+  );
 
 /** 変数のどこかに貸与（`lease`）があるか。 入力型の中に持つ operation もある。 */
 const hasLease = (value: unknown): boolean =>

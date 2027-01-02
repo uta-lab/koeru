@@ -58,13 +58,7 @@ pub struct LibraryBoot {
 #[must_use]
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
-        .commands(tauri_specta::collect_commands![
-            commands::stream_envelope,
-            commands::stop_envelope_stream,
-            commands::preroll_ms,
-            commands::pending_work,
-            commands::stop_preview,
-        ])
+        .commands(tauri_specta::collect_commands![commands::stop_preview,])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。
         // 画面の型名は Rust の型名と1対1に保つ（`DEC-91E294`）。
