@@ -577,13 +577,13 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                   <ReviewPanel voiceId={id} />
                 </Suspense>
                 <Suspense fallback={<CardSkeleton title="書き出す前に見ること" />}>
-                  <PackagePanel voiceId={id} rows={rows} onOpenRow={openTake} />
+                  <PackagePanel rows={rows} onOpenRow={openTake} />
                 </Suspense>
                 <Suspense fallback={<CardSkeleton title="配るときの形" />}>
-                  <PackageForm voiceId={id} />
+                  <PackageForm />
                 </Suspense>
                 <Suspense fallback={<CardSkeleton title="配り物をつくる" />}>
-                  <PackageExport voiceId={id} />
+                  <PackageExport />
                 </Suspense>
               </>
             )}
@@ -701,11 +701,11 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
               <p className="text-sm text-slate-12">
                 配り物をつくらなくても、この声は完成にできます。
               </p>
-              <PackageContents voiceId={id} />
+              <PackageContents />
               <hr className="h-px border-0 bg-slate-6" />
               <h3 className="text-xs text-slate-11">つくったもの</h3>
               <Suspense fallback={<p className="text-xs text-slate-11">読んでいます</p>}>
-                <ReleaseList voiceId={id} />
+                <ReleaseList />
               </Suspense>
             </>
           )}

@@ -73,10 +73,10 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 
 ## 旧コマンドからの移行
 
-tauri-specta の 39 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
+tauri-specta の 21 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
 GraphQL へ移したコマンドは、登録からも表からも消す。
 新しい操作を tauri-specta に足さない（`DEC-NWRM7M`）。 刷新の例外（`DEC-DEH9HF`）は `DEC-R9D5SA` が
-置き換えた。 例外で足したものは表の末尾か下の節に並び、GraphQL へ移すまで残る。
+置き換えた。 例外で足したものは表の末尾に並び、GraphQL へ移すまで残る。
 
 | コマンド | 行き先 | 種類 |
 |---|---|---|
@@ -88,7 +88,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `finish_take` | `Mutation.finishTake`。 解析の進みは `Take.analysis` と `Subscription.jobEvents` | Mutation |
 | `preroll_ms` | `InputEnvelopeFrame.prerollMs`。 テイクごとは `CaptureReport.prerollMs` | Subscription |
 | `pending_work` | `Subscription.jobQueue`。 今の数は `Project.jobs` | Subscription |
-| `preflight` | `ExportReadiness.materials` と `Mutation.prepareExport`。 名前を NFC へ直す副作用は計画の側へ移す（T08） | Query |
 | `stop_preview` | `Mutation.stopPlayback` | Mutation |
 | `review_summary` | `ReviewFacet` の `mode` / `summary` | Query |
 | `review_queue` | `ReviewFacet.queue` | Query |
@@ -99,50 +98,13 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `revert_oto_value` | `Mutation.revertBoundary` | Mutation |
 | `rerecord_entry` | `Mutation.requestRetake` | Mutation |
 | `validate_otos` | `Mutation.validateEntries` | Mutation |
-| `export_otos` | `Mutation.exportSettingsFile`。 パスを返さない | Mutation |
 | `stale_takes` | `ReviewFacet.outdatedRows` | Query |
-| `package_settings` | `DistributionFacet.settings` | Query |
-| `set_package_settings` | `Mutation.saveDistributionSettings` | Mutation |
-| `set_package_icon` | `Mutation.replaceDistributionImage` / `removeDistributionImage`（`ICON`） | Mutation |
-| `set_package_portrait` | `Mutation.replaceDistributionImage` / `removeDistributionImage`（`PORTRAIT`） | Mutation |
-| `package_icon` | `DistributionFacet.icon` の `content` | Query |
-| `package_portrait` | `DistributionFacet.portrait` の `content` | Query |
-| `package_state` | `DistributionFacet.readiness` | Query |
-| `package_contents` | `DistributionFacet.contents` | Query |
-| `export_package` | `Mutation.prepareExport` → `Mutation.commitExport` | Mutation |
-| `export_downgrade` | `Mutation.prepareExport`（`method` を指す） → `Mutation.commitExport` | Mutation |
-| `releases` | `DistributionFacet.releases` | Query |
 | `reveal_release` | desktop host の API。 渡すのは `ReleaseId` だけで、在り処は host が引く（`REQ-KW0AR4`） | host |
 | `reveal_project` | desktop host の API。 渡すものは無く、開いている音源の在り処は host が引く（`reveal_release` と同じ。 `REQ-KW0AR4`）。 SDL には足さない | host |
 
 コマンドの外で消えるもの。 `finish_take` が返していた波形のサムネイルは
 `Query.waveformWindow` を小さい画素数で読む。 行と確認の `key`（結合した文字列）は
 `RowId` / `EntryId` / `TargetId` に分かれる。
-
-### 配布物と版（`DEC-DEH9HF` の例外）
-
-SDL に先にあり、GraphQL へ移すまで tauri-specta で運ぶコマンド（`DEC-XA52CJ`）。 型と欄の名前は
-SDL のまま。 貸与・操作の識別子・読んだ版は運ばないので、入力から落とし、payload の `receipt` も
-持たない。 `OperationIdReused` と `RevisionConflict` は返らない。 開いていないときは
-`ProjectLeaseExpired` を返す。 これらの union は `StorageProblem` を持たないので、台帳やファイルの
-失敗は `AppError` で返る。
-
-版は配布物ごとに数え、版そのものを持つ型は無い。 一覧は `Distribution.releases`（書き出した版）と
-`draftVersion`（次の版）で、版を消すのは `reviseDistribution` の `clearDraftVersion`、書き出し済みの
-版は消せない。 「版の複製」は置かない——別の形で出したいなら配布物を写す。
-
-| コマンド | 行き先 | 種類 | 落とした欄 |
-|---|---|---|---|
-| `distributions` | `DistributionFacet.distributions` | Query | — |
-| `duplicate_distribution` | `Mutation.duplicateDistribution` | Mutation | `lease`・`operationId`・`receipt` |
-| `revise_distribution` | `Mutation.reviseDistribution`（入れる枠の担当音域もここで直す、`REQ-VN9RZ3`） | Mutation | `lease`・`operationId`・`baseRevision`・`receipt` |
-| `remove_distribution` | `Mutation.removeDistribution` | Mutation | `lease`・`operationId`・`receipt` |
-| `export_distribution` | `Mutation.prepareExport`（`distribution`・`version`・`method` を指す） → `Mutation.commitExport`。 計画を作る手と確定する手を1回の呼び出しで行い、`ExportPlan` は運ばない。 書き出せない理由は `ExportBlocked` ではなく失敗で返る（何が足りないかは `package_state`） | Mutation | `lease`・`operationId`・`plan`・`profile`・`receipt` |
-
-`package_settings` / `set_package_settings` の `distributionName` と `version` は、先頭の配布物の
-`archiveName` と `draftVersion` を読み書きする。 `export_package` / `export_downgrade` は先頭の
-配布物を、その下書きの番号で書き出す。 `releases` の `ReleaseView` は配布物を持たないので、
-配布物ごとの記録は `distributions` の `releases` を読む。
 
 ## 語彙の判断
 
@@ -153,5 +115,4 @@ SDL のまま。 貸与・操作の識別子・読んだ版は運ばないので
 | 識別子の scalar、`ByteCount` / `SampleCount` / `SamplePosition`、`Base64Bytes`、`FileInput.name`、`capabilities.toml`、面の名前と説明の言語、互換の窓 | `DEC-XDD1RZ` |
 | `EntryBoundaries`、`ConfirmEntryInput` と境界の編集の `EditingSessionId` | `DEC-VGD9QK` |
 
-まだ決めていないものは次の段で決める。 一括編集の残りの種類の入力の形（`BulkEditInput`）は T13、
-書き出し前の NFC 化を書き出しの計画だけで行うか（`preflight` の副作用）は T08。
+まだ決めていないものは次の段で決める。 一括編集の残りの種類の入力の形（`BulkEditInput`）は T13。
