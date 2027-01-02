@@ -26,7 +26,7 @@ mod graphql_review;
 mod graphql_songs;
 mod graphql_stream;
 mod graphql_subbank;
-pub mod host_shell;
+mod host_shell;
 pub mod latency;
 pub mod packaging;
 pub mod playback_lease;
@@ -66,6 +66,16 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
         // コマンドの失敗は `{ status: "error" }` の値で返す。 既定の `Throw` は reject になり、
         // 画面の呼び方が全部変わる。
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
+}
+
+/// 画面から呼べるもの全部のつなぎ。 `legacy` は tauri-specta の登録。
+///
+/// 起動と、画面と同じ IPC で呼ぶ試験が、どちらもここを通る。 試験が自分でつなぐと、
+/// 起動の側で口が1つ抜けても落ちない。
+pub fn invoke_handler<R: tauri::Runtime>(
+    legacy: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    graphql::invoke_handler(host_shell::invoke_handler(legacy))
 }
 
 /// 利用状況とクラッシュ報告の同意を置くファイル（`koeru_runtime::privacy`）。
@@ -179,9 +189,7 @@ pub fn run() {
                 graphql_stream::forget_page(webview.app_handle(), webview.label());
             }
         })
-        .invoke_handler(graphql::invoke_handler(host_shell::invoke_handler(
-            specta_builder.invoke_handler(),
-        )))
+        .invoke_handler(invoke_handler(specta_builder.invoke_handler()))
         .build(tauri::generate_context!())
         .expect("Tauri を起動できること");
 

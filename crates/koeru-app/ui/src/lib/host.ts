@@ -1,8 +1,8 @@
 /*
  * OS の側で起こす操作の口（desktop host、`DEC-R9D5SA`）。
  *
- * application の契約（SDL）に載らないものだけを置く。 型は手で書く。 渡すのが
- * 識別子だけで、返るものが無いので、Rust の定義（`host_shell.rs`）と食い違う所が小さい。
+ * application の契約（SDL）に載らないものだけを置く。 型は手で書く。 コマンドと引数の名前が
+ * Rust の定義（`host_shell.rs`）とずれると、`tests/offline.rs` が落ちる。
  *
  * 失敗は `AppError` の形で投げられる。 `errorMessage` がそのまま読める。
  *

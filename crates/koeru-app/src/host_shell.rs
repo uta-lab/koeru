@@ -2,7 +2,8 @@
 //!
 //! application の契約（canonical SDL）に載せない。 別の consumer がファイルマネージャを
 //! 開くことは無い。 tauri-specta の登録にも載せず、画面の側の型は `ui/src/lib/host.ts` が
-//! 手で持つ。 増やすのは、OS の画面を出すだけで project を読み書きしない操作に限る。
+//! 手で持つ（名前と引数のずれは `tests/offline.rs` が見る）。 増やすのは、OS の画面を出すだけで
+//! project を読み書きしない操作に限る。
 
 use tauri::ipc::Invoke;
 use tauri::{Runtime, State};
@@ -29,7 +30,7 @@ fn reveal_project(state: State<'_, AppState>) -> Result<()> {
 }
 
 /// host の口を先に見て、残りを `next` へ渡す。
-pub fn invoke_handler<R: Runtime>(
+pub(crate) fn invoke_handler<R: Runtime>(
     next: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     // マクロの閉包は、受け取る型を書かないと推論できない。

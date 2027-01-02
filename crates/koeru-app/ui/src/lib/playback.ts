@@ -81,8 +81,9 @@ type Held = PlaybackId | "unknown";
 const held = new WeakMap<QueryClient, Promise<Held>>();
 
 /*
- * 鳴らせなければ、前の名前のまま。 テイクと音高の操作は、前の音を止める手前で断るので、
- * 断られたあとも前の音が鳴っている。
+ * 鳴らせなければ、前の名前のまま。 無いテイクや、回り込みを確かめていない音高は、前の音を
+ * 止める手前で断られるので、前の音がまだ鳴っている。 曲と、出力を開けない失敗は、止めたあとに
+ * 断られる。 そのときは名指しても鳴り終えていると返り、`stopPlayback` が残りを止める。
  */
 const nameOf = async (
   play: Promise<{ playback: PlaybackId }>,
