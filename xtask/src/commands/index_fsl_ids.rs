@@ -12,7 +12,7 @@ use crate::repo::RepoView;
 ///
 /// 付け直したあとは、FSL に ID を足すたびに要る。 古いままなら `check-meta` が落とす。
 ///
-/// 読めない仕様があれば書かない。 そこにある ID を規約から落とすことになる。
+/// 読めないものがあれば書かない。 それが仕様なら、そこにある ID を規約から落とすことになる。
 pub(crate) fn index_fsl_ids(root: &Path, mut rep: Report) -> ExitCode {
     if rep.diagnostics().iter().any(|d| d.code == UNREADABLE) {
         return rep.finish("index-fsl-ids");

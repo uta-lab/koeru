@@ -40,7 +40,11 @@ pub(crate) fn load_view(view: &RepoView, rep: &mut Report) -> Vec<Entry> {
         .filter(|rel| is_meta_record(rel))
         .collect();
     rels.sort();
-    for dir in view.unreadable_dirs(META_DIR) {
+    // 移す前の仕様は meta の外にある。
+    for dir in [META_DIR, SPEC_DIR]
+        .iter()
+        .flat_map(|dir| view.unreadable_dirs(dir))
+    {
         rep.error_code(UNREADABLE, format!("{dir}。 中の記録を数えていない"));
     }
     for (rel, why) in unreadable_fsl(view) {

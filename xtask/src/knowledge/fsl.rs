@@ -25,7 +25,7 @@ pub(crate) fn fsl_sites(root: &Path) -> BTreeMap<String, String> {
 pub(crate) fn fsl_sites_view(view: &RepoView) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for (rel, text) in fsl_sources(view) {
-        // 読めないものは `load_view` が落とす（[`unreadable_fsl`]）。
+        // 読めないものは `load_view` が診断に積む（[`unreadable_fsl`]）。
         let Ok(text) = text else {
             continue;
         };

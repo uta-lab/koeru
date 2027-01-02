@@ -3053,6 +3053,20 @@ fn meta_の読めないディレクトリを飛ばさずに落とす() {
             "{command}: {run:?}"
         );
     }
+
+    // 移す前の仕様は meta の外にある。
+    let fx = Fixture::valid("specs-closed");
+    fx.write("specs/closed/a.fsl", "");
+    let closed = fx.root.join("specs/closed");
+    let set = |mode| {
+        fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).expect("変えられる");
+    };
+    assert_eq!(fx.run(&["check-references"]).code, 0);
+    set(0o000);
+    let run = fx.run(&["--format", "json", "check-references"]);
+    set(0o755);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_eq!(error_codes(&json(&run)), ["meta.unreadable"]);
 }
 
 /// 読めない仕様を飛ばすと、そこにある要求の分だけ数が減り、ほかが残っていれば緑のまま出る。
@@ -4308,6 +4322,18 @@ fn ふだんの変更でも_基準を読めなければ落ち_消えた契約は
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(&run, "Q-fix-001.toml: 読めない");
+
+    // 基準の仕様が読めないと、そこから消えた契約を知らせられない。
+    let fx = compared_fixture("loss-unreadable-fsl");
+    fx.git(&["checkout", "-q", "main"]);
+    fs::write(fx.root.join("specs/bad.fsl"), b"// \xff\n").expect("書ける");
+    fx.commit("broken");
+    fx.git(&["checkout", "-q", "-b", "repair"]);
+    fx.remove("specs/bad.fsl");
+    fx.commit("drop");
+    let run = fx.run(&["check-meta"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "specs/bad.fsl: ");
 
     let fx = compared_fixture("loss-noted");
     edit(&fx, "specs/fixture.fsl", "acceptance AC-fix-001 {\n}\n", "");
