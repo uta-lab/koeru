@@ -421,7 +421,7 @@ fn numbered_len(prefix: &str, after: &str) -> Option<usize> {
     (num > 0).then_some(area + sep + num)
 }
 
-/// 接頭辞の後ろが opaque か、その打ち間違いなら、その長さ。 部品台帳の `CMP-081` もここで拾う。
+/// 接頭辞の後ろが opaque か、その打ち間違いなら、その長さ。 番号だけの `CMP-<番号>` もここで拾う。
 ///
 /// 打ち間違いは、Crockford Base32 に無い字（I・L・O・U）を含むものと、字数が1つ違うもの。
 /// 拾わないと、打ち間違えた引用は ID と見なされず、誰にも報告されない。 字数が違うものを
@@ -506,7 +506,7 @@ mod tests {
 
     #[test]
     fn 目標の形は_両方を拾う版でだけ拾う() {
-        let line = up("`DEC-a7k2qf`（HYP-91mtwx）と `ACC-000000`、`CMP-081`。");
+        let line = up("`DEC-a7k2qf`（HYP-91mtwx）と `ACC-000000`、`cmp-081`。");
         assert!(id_tokens(&line, IdForms::Legacy).is_empty());
         assert_eq!(
             id_tokens(&line, IdForms::Both),
@@ -514,7 +514,7 @@ mod tests {
                 up("DEC-a7k2qf"),
                 up("HYP-91mtwx"),
                 up("ACC-000000"),
-                up("CMP-081")
+                up("cmp-081")
             ]
         );
     }
@@ -619,7 +619,10 @@ mod tests {
 
     #[test]
     fn 拾う形は_持っている_id_で決まる() {
-        assert_eq!(IdForms::of(["TR-fix-01", "CMP-081"]), IdForms::Legacy);
+        assert_eq!(
+            IdForms::of(["TR-fix-01", up("cmp-081").as_str()]),
+            IdForms::Legacy
+        );
         assert_eq!(IdForms::of([]), IdForms::Legacy);
         assert_eq!(
             IdForms::of(["TR-fix-01", up("DEC-a7k2qf").as_str()]),

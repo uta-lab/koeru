@@ -33,7 +33,7 @@ impl Fixture {
         if root.exists() {
             fs::remove_dir_all(&root).expect("前の実行の fixture を消せる");
         }
-        fs::create_dir_all(root.join("meta/suites")).expect("meta を作れる");
+        fs::create_dir_all(root.join("meta")).expect("meta を作れる");
         fs::create_dir_all(root.join("specs")).expect("specs を作れる");
         Self { root }
     }
@@ -47,8 +47,8 @@ impl Fixture {
         self
     }
 
-    /// crate を `dir/` に置き、`meta/suites/cargo.toml` を書く。 package 名は
-    /// ディレクトリ名と別に指定できる——`package_name` の退行試験がこれを使う。
+    /// crate を `dir/` に置く。 package 名はディレクトリ名と別に指定できる
+    /// ——`package_name` の退行試験がこれを使う。
     fn cargo_crate(&self, dir: &str, package: &str, lib_rs: &str) -> &Self {
         self.write(
             "Cargo.toml",
@@ -62,6 +62,18 @@ impl Fixture {
         )
         .write(&format!("{dir}/src/lib.rs"), lib_rs)
         .write(".gitignore", "target/\nCargo.lock\n")
+    }
+
+    /// package `fx` の試験を1件登録する。 `rest` には件数と、既定と違う欄を書く。
+    fn register(&self, id: &str, target: &str, rest: &str) -> &Self {
+        self.write(
+            &format!("meta/verification/probes/{id}.toml"),
+            &format!(
+                "schema = 'probe'\nid = '{id}'\ntitle = 'fixture'\nmethod = 'executed-test'\n\
+                 targets = ['HYP-F00002']\nrunner = 'cargo'\npackage = 'fx'\n\
+                 target = '{target}'\nplatforms = ['macos', 'linux', 'windows']\n{rest}\n"
+            ),
+        )
     }
 
     fn run(&self, args: &[&str]) -> Run {
@@ -93,16 +105,6 @@ impl Fixture {
         .expect("受領証を読める");
         serde_json::from_str(&text).expect("受領証は JSON")
     }
-}
-
-fn portfolio(suites: &[String]) -> String {
-    format!("schema = 'test-portfolio'\n\n{}", suites.concat())
-}
-
-fn suite(id: &str, package: &str, target: &str, extra: &str) -> String {
-    format!(
-        "[[suite]]\nid = '{id}'\ntitle = '{id}'\nrunner = 'cargo'\npackage = '{package}'\ntarget = '{target}'\nplatforms = ['macos', 'linux', 'windows']\n{extra}\n"
-    )
 }
 
 /// この環境で `test-receipt` が書く受領証の名前。 `probe::model::ExecutionContext::detect`
@@ -144,10 +146,7 @@ const LIB_EMPTY: &str = "// 試験を持たない lib。\n";
 fn 見つけた試験が_0_件でも登録の下限が_0_なら通す() {
     let fx = Fixture::new("zero-found");
     fx.cargo_crate("fx", "fx", LIB_EMPTY);
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-fix-101", "fx", "lib", "min_cases = 0")]),
-    );
+    fx.register("PROBE-P00001", "lib", "min_cases = 0");
     let run = fx.run(&["test-receipt"]);
     assert_eq!(run.code, 0, "{}", run.stdout);
     let (platform, backend) = platform_and_backend();
@@ -169,10 +168,7 @@ fn 見つけた試験が_0_件でも登録の下限が_0_なら通す() {
 fn 前提を欠いた試験は_min_cases_の下限で落ちる() {
     let fx = Fixture::new("early-return");
     fx.cargo_crate("fx", "fx", LIB_TWO_TESTS);
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-fix-102", "fx", "lib", "min_cases = 3")]),
-    );
+    fx.register("PROBE-P00002", "lib", "min_cases = 3");
     let run = fx.run(&["test-receipt"]);
     assert_eq!(run.code, 1, "{}", run.stdout);
     assert!(
@@ -196,15 +192,12 @@ fn 前提を欠いた試験は_min_cases_の下限で落ちる() {
 fn 組み立たない_suite_は通過にならず受領証にも載らない() {
     let fx = Fixture::new("build-failed");
     fx.cargo_crate("fx", "fx", LIB_TWO_TESTS);
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-fix-103", "fx", "ghost", "min_cases = 1")]),
-    );
+    fx.register("PROBE-P00003", "ghost", "min_cases = 1");
     let run = fx.run(&["test-receipt"]);
     assert_eq!(run.code, 1, "{}", run.stdout);
     assert!(
         run.stdout
-            .contains("SUITE-fix-103: fx の ghost の試験 binary が組み立たなかった"),
+            .contains("PROBE-P00003: fx の ghost の試験 binary が組み立たなかった"),
         "{}",
         run.stdout
     );
@@ -227,9 +220,10 @@ fn 組み立たない_suite_は通過にならず受領証にも載らない() {
 fn native_限定の_suite_は_unsupported_backend_で対象外になる() {
     let fx = Fixture::new("native-only");
     fx.cargo_crate("fx", "fx", LIB_TWO_TESTS);
-    fx.write(
-        "meta/suites/cargo.toml",
-        "schema = 'test-portfolio'\n\n[[suite]]\nid = 'SUITE-fix-104'\ntitle = 'SUITE-fix-104'\nrunner = 'cargo'\npackage = 'fx'\ntarget = 'lib'\nplatforms = ['macos', 'linux', 'windows']\nbackends = ['native']\nmin_cases = 2\n",
+    fx.register(
+        "PROBE-P00004",
+        "lib",
+        "backends = ['native']\nrequires_native = true\nmin_cases = 2",
     );
     let run = fx.run_with_env(
         &["test-receipt"],
@@ -252,10 +246,7 @@ fn native_限定の_suite_は_unsupported_backend_で対象外になる() {
 fn 知らない_runner_は_1件も数えない() {
     let fx = Fixture::new("unknown-runner");
     fx.cargo_crate("fx", "fx", LIB_TWO_TESTS);
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-fix-105", "fx", "lib", "min_cases = 2")]),
-    );
+    fx.register("PROBE-P00005", "lib", "min_cases = 2");
     let run = fx.run(&["test-receipt", "--runner", "nope"]);
     assert_eq!(run.code, 1, "{}", run.stdout);
     assert!(
@@ -286,10 +277,7 @@ fn 知らない_runner_は_1件も数えない() {
 fn ディレクトリ名と_package_名が違っても_test_receipt_は_binary_を見つける() {
     let fx = Fixture::new("dirname-mismatch");
     fx.cargo_crate("fixture-dir", "fx", LIB_TWO_TESTS);
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[suite("SUITE-fix-106", "fx", "lib", "min_cases = 2")]),
-    );
+    fx.register("PROBE-P00006", "lib", "min_cases = 2");
     let run = fx.run(&["test-receipt"]);
     assert!(
         !run.stdout.contains("登録されていない"),
@@ -299,6 +287,6 @@ fn ディレクトリ名と_package_名が違っても_test_receipt_は_binary_�
     assert_eq!(run.code, 0, "{}", run.stdout);
     let (platform, backend) = platform_and_backend();
     let receipt = fx.receipt("cargo", platform, backend);
-    assert_eq!(receipt["suites"][0]["suite"], "SUITE-fix-106");
+    assert_eq!(receipt["suites"][0]["suite"], "PROBE-P00006");
     assert_eq!(receipt["suites"][0]["result"], "passed");
 }

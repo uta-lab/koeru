@@ -5,7 +5,7 @@
 FSL に入れないものは3つある。
 
 - 要件そのもの・判断・未決の論点・調査 Evidence・実測予算 → `meta/`（要件は `meta/knowledge/requirements/`）
-- 実時間（ms、パーセンタイル）、確率、連続量、自由文の意味 → FSL の対象外。`meta/budgets/` と実機ベンチが持つ
+- 実時間（ms、パーセンタイル）、確率、連続量、自由文の意味 → FSL の対象外。`meta/knowledge/requirements/` の定量の要件と実機ベンチが持つ
 - ビジョン、ペルソナ、ジャーニーマップ、調査の説明 → `docs/`
 
 consumer への契約（canonical SDL）は `application/` にある（`DEC-NWRM7M`）。 FSL ではなく、

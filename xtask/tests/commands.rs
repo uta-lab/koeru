@@ -318,7 +318,7 @@ mode = '編集中'
 const COMPONENTS: &str = r"schema = 'component-ledger'
 
 [[component]]
-id = 'CMP-001'
+id = 'CMP-fix-001'
 name = 'hound'
 purpose = 'WAV の読み書き'
 license = 'Apache-2.0'
@@ -327,7 +327,7 @@ decided_by = 'DEC-fix-001'
 supports_requirements = ['TR-fix-01']
 
 [[component]]
-id = 'CMP-002'
+id = 'CMP-fix-002'
 name = 'flac'
 purpose = 'FLAC の読み書き'
 license = 'MIT'
@@ -609,14 +609,14 @@ statement = '重複した'
         &format!(
             "{COMPONENTS}
 [[component]]
-id = 'CMP-003'
+id = 'CMP-fix-003'
 name = 'x'
 purpose = 'x'
 license = 'MIT'
 status = '採用'
 
 [[component]]
-id = 'CMP-004'
+id = 'CMP-fix-004'
 name = 'y'
 purpose = 'y'
 license = 'MIT'
@@ -648,7 +648,7 @@ decided_by = 'DEC-fix-404'
             "  NG DEC-fix-002 は DEC-fix-003 に置き換えられたと言うが、DEC-fix-003 の supersedes に無い",
             "  NG TR-fix-02 が複数のマイルストーンに属している: PROFILE-fix-1, PROFILE-fix-2",
             "  NG どのマイルストーンにも属さない要件が 1 件ある: TR-fix-03 ...",
-            "  NG <root>/meta/evidence/components.toml: `CMP-003` は採否を決めているのに decided_by が無い。理由と撤回条件を持つ判断記録へ繋ぐこと",
+            "  NG <root>/meta/evidence/components.toml: `CMP-fix-003` は採否を決めているのに decided_by が無い。理由と撤回条件を持つ判断記録へ繋ぐこと",
             "  NG <root>/meta/evidence/components.toml: decided_by の `DEC-fix-404` という判断記録は存在しない",
             "  NG <root>/meta/requirements/core.toml: id `TR-fix-01` が <root>/meta/requirements/core.toml と重複している",
             "  NG <root>/meta/decisions/DEC-fix-001.toml: affects_requirements に `TR-fix-01` が2度出ている",
@@ -1900,6 +1900,17 @@ fn portfolio(suites: &[String]) -> String {
 
 const ALL: &str = "['macos', 'linux', 'windows']";
 
+/// 試験の登録（Probe の記録）を1件置く。 `rest` には件数と、何を確かめるかを書く。
+fn register(fx: &Fixture, id: &str, target: &str, platforms: &str, rest: &str) {
+    fx.write(
+        &format!("meta/verification/probes/{id}.toml"),
+        &format!(
+            "schema = 'probe'\nid = '{id}'\ntitle = 'fixture'\nmethod = 'executed-test'\n\
+             runner = 'cargo'\npackage = 'fx'\ntarget = '{target}'\nplatforms = {platforms}\n{rest}\n"
+        ),
+    );
+}
+
 /// この環境（`test-receipt` が見るのと同じ規則で決まる）。
 fn platform_and_backend() -> (&'static str, &'static str) {
     let platform = std::env::consts::OS;
@@ -1992,28 +2003,20 @@ fn check_portfolio_は試験の_target_と登録を突き合わせる() {
 #[test]
 fn probe_の登録だけで_check_portfolio_と_test_receipt_が通る() {
     let (platform, backend) = platform_and_backend();
-    let probe = |id: &str, target: &str, rest: &str| {
-        format!(
-            "schema = 'probe'\nid = '{id}'\ntitle = 'fixture'\nmethod = 'executed-test'\n\
-             runner = 'cargo'\npackage = 'fx'\ntarget = '{target}'\nplatforms = {ALL}\n{rest}\n"
-        )
-    };
     let fx = cargo_fixture("probe-portfolio");
-    fx.write(
-        "meta/verification/probes/PROBE-P00001.toml",
-        &probe(
-            "PROBE-P00001",
-            "lib",
-            "min_cases = 2\nmanual = 1\ntargets = []\nuntargeted_reason = '単体試験をまとめて走らせる'",
-        ),
-    )
-    .write(
-        "meta/verification/probes/PROBE-P00002.toml",
-        &probe(
-            "PROBE-P00002",
-            "extra",
-            "min_cases = 1\ntargets = ['HYP-F00002']",
-        ),
+    register(
+        &fx,
+        "PROBE-P00001",
+        "lib",
+        ALL,
+        "min_cases = 2\nmanual = 1\ntargets = []\nuntargeted_reason = '単体試験をまとめて走らせる'",
+    );
+    register(
+        &fx,
+        "PROBE-P00002",
+        "extra",
+        ALL,
+        "min_cases = 1\ntargets = ['HYP-F00002']",
     );
     fx.run(&["check-portfolio"]).expect(
         0,
@@ -2033,6 +2036,24 @@ fn probe_の登録だけで_check_portfolio_と_test_receipt_が通る() {
     let receipt = receipt(&fx, "cargo");
     assert_eq!(receipt["suites"][0]["suite"], "PROBE-P00001");
     assert_eq!(receipt["suites"][1]["suite"], "PROBE-P00002");
+
+    // 登録を1件消すと、その target が残る。 無い target の登録も落ちる。
+    fx.remove("meta/verification/probes/PROBE-P00002.toml");
+    register(
+        &fx,
+        "PROBE-P00003",
+        "ghost",
+        ALL,
+        "min_cases = 1\ntargets = ['HYP-F00002']",
+    );
+    let run = fx.run(&["check-portfolio"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "NG fx の extra がどの suite にも登録されていない。`meta/verification/probes/` に足す",
+    );
+    assert_has_line(&run, "NG PROBE-P00003: fx の ghost という target は無い");
+    assert_has_line(&run, "check-portfolio: 2 件");
 }
 
 /// 受領証を読む。 suite の並びは組み立ての順で決まり、実行ごとに変わりうるので揃える。
@@ -2070,18 +2091,20 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
     let other = format!("['{}']", other_platform());
 
     // ## 通過。 対象外の suite は件数を求めず、`not-applicable` として残す。
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[
-            suite(
-                "SUITE-fix-001",
-                "cargo",
-                "lib",
-                ALL,
-                "min_cases = 2\nmanual = 1",
-            ),
-            suite("SUITE-fix-002", "cargo", "extra", &other, "min_cases = 5"),
-        ]),
+    let counts = |rest: &str| format!("{rest}\ntargets = ['HYP-F00002']");
+    register(
+        &fx,
+        "PROBE-P00001",
+        "lib",
+        ALL,
+        &counts("min_cases = 2\nmanual = 1"),
+    );
+    register(
+        &fx,
+        "PROBE-P00002",
+        "extra",
+        &other,
+        &counts("min_cases = 5"),
     );
     fx.git_init();
     fx.commit("base");
@@ -2112,13 +2135,13 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
             "runner": "cargo",
             "suites": [
                 {
-                    "suite": ids("SUITE-fix-001"), "package": "fx", "target": "lib",
+                    "suite": "PROBE-P00001", "package": "fx", "target": "lib",
                     "applies": true, "discovered": 3, "passed": 2, "failed": 0, "ignored": 1,
                     "result": "passed", "problems": [],
                     "environment": environment, "missing_prerequisites": [],
                 },
                 {
-                    "suite": ids("SUITE-fix-002"), "package": "fx", "target": "extra",
+                    "suite": "PROBE-P00002", "package": "fx", "target": "extra",
                     "applies": false, "discovered": 1, "passed": 1, "failed": 0, "ignored": 0,
                     "result": "not-applicable", "problems": [],
                     "environment": environment, "missing_prerequisites": [],
@@ -2129,13 +2152,9 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
 
     // ## 失敗。 下限に届かない・登録より多い無視・登録の無い試験 binary・
     // 組み立たなかった suite（未実行）。
-    fx.write(
-        "meta/suites/cargo.toml",
-        &portfolio(&[
-            suite("SUITE-fix-001", "cargo", "lib", ALL, "min_cases = 5"),
-            suite("SUITE-fix-003", "cargo", "ghost", ALL, "min_cases = 1"),
-        ]),
-    );
+    fx.remove("meta/verification/probes/PROBE-P00002.toml");
+    register(&fx, "PROBE-P00001", "lib", ALL, &counts("min_cases = 5"));
+    register(&fx, "PROBE-P00003", "ghost", ALL, &counts("min_cases = 1"));
     let run = fx.run(&["test-receipt"]);
     assert_eq!(
         report_part(&run.stdout),
@@ -2143,9 +2162,9 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
             &format!("  {platform} / {backend} / cargo: suite 1 件、実行 2 件、無視 1 件"),
             &receipt_line,
             "  NG fx の extra がどの suite にも登録されていない",
-            "  NG SUITE-fix-003: fx の ghost の試験 binary が組み立たなかった",
-            "  NG SUITE-fix-001（fx の lib）: 実行したのが 2 件で、登録の下限 5 件に届かない",
-            "  NG SUITE-fix-001（fx の lib）: 1 件を無視した。登録は手動 0 件まで",
+            "  NG PROBE-P00003: fx の ghost の試験 binary が組み立たなかった",
+            "  NG PROBE-P00001（fx の lib）: 実行したのが 2 件で、登録の下限 5 件に届かない",
+            "  NG PROBE-P00001（fx の lib）: 1 件を無視した。登録は手動 0 件まで",
             "test-receipt: 4 件",
         ]),
         "{run:?}"
@@ -2161,7 +2180,7 @@ fn test_receipt_は実行した件数で通過と失敗と未実行を分ける(
             "runner": "cargo",
             "suites": [
                 {
-                    "suite": ids("SUITE-fix-001"), "package": "fx", "target": "lib",
+                    "suite": "PROBE-P00001", "package": "fx", "target": "lib",
                     "applies": true, "discovered": 3, "passed": 2, "failed": 0, "ignored": 1,
                     "result": "failed",
                     "problems": [
@@ -2987,6 +3006,76 @@ fn check_coverage_は形式か_probe_の軸が丸ごと無ければ落とす() {
     );
 }
 
+/// 未実装と書いた要件（`DEC-AMNQ23`）は、覆われない数から外れ、理由つきで別に出る。
+#[test]
+fn check_coverage_は未実装と書いた要件を別に出し_probe_が確かめていれば落とす() {
+    let fx = without_ledgers("coverage-unimplemented");
+    let summary = |tail: &str| {
+        format!(
+            "要件 2 件（定量の上限を含む） / 形式にした 1 件 / コードが引く 1 件 / Probe が確かめる 1 件 / {tail}"
+        )
+    };
+    let run = fx.run(&["check-coverage"]);
+    assert_has_line(
+        &run,
+        &summary("どれにも覆われない 1 件 / 未実装と書いた 0 件"),
+    );
+
+    let req = "meta/knowledge/requirements/REQ-tgt002.toml";
+    fx.write(req, &format!("{SPLIT_2}unimplemented = '入口が無い'\n"));
+    let run = fx.run(&["check-coverage"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(
+        &run,
+        &summary("どれにも覆われない 0 件 / 未実装と書いた 1 件"),
+    );
+    assert_has_line(&run, "未実装 REQ-tgt002: 入口が無い");
+
+    // 未実装だと断るコメントも ID を引くので、引用では落とさない。 実装した数には入れない。
+    fx.write("crates/fx/src/a.rs", "// まだ無い（`REQ-tgt002`）。\n");
+    let run = fx.run(&["check-coverage"]);
+    assert_eq!(run.code, 0, "{run:?}");
+    assert_has_line(
+        &run,
+        &summary("どれにも覆われない 0 件 / 未実装と書いた 1 件"),
+    );
+    assert_has_line(
+        &run,
+        "未実装 REQ-tgt002: 入口が無い。 コードの引用: crates/fx/src/a.rs",
+    );
+
+    fx.write(
+        PROBE_REL,
+        &ids(
+            "schema = 'probe'\nid = 'PROBE-P00001'\ntitle = 'fixture'\nmethod = 'executed-test'\n\
+             targets = ['REQ-tgt002']\n",
+        ),
+    );
+    let run = fx.run(&["check-coverage"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(
+        &run,
+        "NG REQ-tgt002 は未実装と書いてあるのに、PROBE-P00001 が確かめている。 実装したなら unimplemented を消す",
+    );
+}
+
+#[test]
+fn check_meta_は理由の無い未実装を落とす() {
+    let fx = Stage::Split.fixture("unimplemented-reason");
+    let req = "meta/knowledge/requirements/REQ-tgt002.toml";
+    for (value, code) in [("'入口が無い'", 0), ("''", 1), ("' '", 1), ("true", 1)] {
+        fx.write(req, &format!("{SPLIT_2}unimplemented = {value}\n"));
+        let run = fx.run(&["check-meta"]);
+        assert_eq!(run.code, code, "{value}: {run:?}");
+        if code == 1 {
+            assert_has_line(
+                &run,
+                "NG REQ-tgt002: unimplemented には、まだ実装していない理由を文字列で書く",
+            );
+        }
+    }
+}
+
 /// 読めなかった分だけ数が減っても、ほかの引用が残っていれば一覧は出る。
 #[test]
 fn check_coverage_は読めないコードを飛ばさずに落とす() {
@@ -3734,10 +3823,12 @@ fn 置き場所を移す変更に紛れた消失と書き換えは落ちる() {
     assert_switch_breaks(
         MOVE,
         "switch-move-item-lost",
-        "`CMP-002` が切り替えで消えた",
+        "`CMP-fix-002` が切り替えで消えた",
         |fx| {
             let ledger = fx.read("meta/knowledge/evidence/components.toml");
-            let first = ledger.split("[[component]]\nid = 'CMP-002'").next();
+            let first = ledger
+                .split(&ids("[[component]]\nid = 'CMP-fix-002'"))
+                .next();
             fx.write(
                 "meta/knowledge/evidence/components.toml",
                 first.expect("先頭がある"),
@@ -4240,13 +4331,15 @@ fn 取り除いた技術要件は_それを書いた判断の中でだけ引け�
 fn 切り替える前の版でも_部品と_fsl_の要求の削除は知らせるだけにする() {
     let fx = compared_fixture("remove-unnumbered");
     let ledger = fx.read("meta/evidence/components.toml");
-    let first = ledger.split(&ids("[[component]]\nid = 'CMP-002'")).next();
+    let first = ledger
+        .split(&ids("[[component]]\nid = 'CMP-fix-002'"))
+        .next();
     fx.write("meta/evidence/components.toml", first.expect("先頭がある"));
     edit(&fx, "specs/fixture.fsl", "acceptance AC-fix-001 {\n}\n", "");
     fx.commit("drop");
     let run = fx.run(&["check-meta"]);
     assert_eq!(run.code, 0, "{run:?}");
-    assert_has_line(&run, "基準から消えた ID 2 件: CMP-002, AC-fix-001");
+    assert_has_line(&run, "基準から消えた ID 2 件: CMP-fix-002, AC-fix-001");
 }
 
 /// 出どころには PR やパスも書く。 それを、無い記録の ID とは読まない。
@@ -4406,12 +4499,6 @@ fn 読むものが無ければどのコマンドも落ちる() {
             "FSL の要求が1件も無い",
         ),
         (
-            "nothing-budgets",
-            "meta/budgets",
-            &["check-budgets"],
-            "予算が1件も無い",
-        ),
-        (
             "nothing-questions",
             "meta/questions",
             &["check-profile", "PROFILE-fix-1"],
@@ -4422,30 +4509,6 @@ fn 読むものが無ければどのコマンドも落ちる() {
             "meta/decisions",
             &["index-decisions"],
             "判断記録が1件も無い",
-        ),
-        (
-            "nothing-suites",
-            "meta/suites",
-            &["portfolio"],
-            "試験の登録が1件も無い",
-        ),
-        (
-            "nothing-suites-debt",
-            "meta/suites",
-            &["design-debt"],
-            "試験の登録が1件も無い",
-        ),
-        (
-            "nothing-suites-check",
-            "meta/suites",
-            &["check-portfolio"],
-            "試験の登録が1件も無い",
-        ),
-        (
-            "nothing-suites-receipt",
-            "meta/suites",
-            &["test-receipt", "--runner", "bun"],
-            "試験の登録が1件も無い",
         ),
         (
             "nothing-cited",
@@ -4469,6 +4532,100 @@ fn 読むものが無ければどのコマンドも落ちる() {
     let run = fx.run(&["design-debt", "--human"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(&run, "仮説があるのに資格の表が無い");
+}
+
+const PROBE_REL: &str = "meta/verification/probes/PROBE-P00001.toml";
+
+/// 旧い台帳（予算、試験の登録、部品）を1つも持たない fixture。 予算は配分を持つ要件が、
+/// 試験の登録は Probe が持つ。
+fn without_ledgers(name: &str) -> Fixture {
+    let fx = Stage::Split.fixture(name);
+    for dir in ["meta/budgets", "meta/suites"] {
+        fs::remove_dir_all(fx.root.join(dir)).expect("消せる");
+    }
+    fx.remove("meta/knowledge/evidence/components.toml");
+    edit(
+        &fx,
+        "meta/profiles/PROFILE-fix-1.toml",
+        "budgets = ['BUDGET-fix-001']\n",
+        "",
+    );
+    with_budget_requirement(&fx);
+    fx.write(
+        "Cargo.toml",
+        &FX_WORKSPACE.replace("\"fx\"", "\"crates/fx\""),
+    )
+    .write("crates/fx/Cargo.toml", FX_MANIFEST)
+    // 引用のすぐ下を試験だけの項目にすると、製品のコードの引用に数えない。
+    .write(
+        CODE,
+        &format!("// `REQ-tgt001` を守る。\npub fn kept() {{}}\n\n{FX_LIB}"),
+    )
+    .write(
+        "meta/verification/capabilities.toml",
+        "schema = 'evidence-capability'\n\n[[capability]]\nhypothesis_kind = 'k'\n\
+             method = 'executed-test'\nsupport = 'can-support'\nsource = 's'\n",
+    )
+    .write(
+        PROBE_REL,
+        &format!(
+            "schema = 'probe'\nid = 'PROBE-P00001'\ntitle = 'fixture'\n\
+                 method = 'executed-test'\ntargets = ['REQ-tgt001']\nrunner = 'cargo'\n\
+                 package = 'fx'\ntarget = 'lib'\nplatforms = {ALL}\nmin_cases = 2\nmanual = 1\n"
+        ),
+    );
+    fx
+}
+
+#[test]
+fn 旧い台帳が無くても_正しい_meta_は全検査を通る() {
+    let fx = without_ledgers("no-ledgers");
+    for args in [
+        &["check-meta"][..],
+        &["check-budgets"],
+        &["check-coverage"],
+        &["check-references"],
+        &["check-schema"],
+        &["check-profile", "PROFILE-fix-1"],
+        &["check-portfolio"],
+        &["index-decisions", "--check"],
+        &["portfolio"],
+        &["design-debt"],
+        &["test-receipt"],
+    ] {
+        let run = fx.run(args);
+        assert_eq!(run.code, 0, "{args:?}: {run:?}");
+    }
+    // 通ったのは、読めなかったからではない。
+    let run = fx.run(&["check-budgets"]);
+    assert_has_line(&run, "REQ-tgt002: 山 800MB（編集中） / 上限 1000MB（80%）");
+    let run = fx.run(&["check-coverage"]);
+    assert_has_line(&run, "REQ-tgt001: 形式 1 / コード 2 / Probe 1");
+}
+
+/// 試験の登録と予算は、1件も無いまま緑にならない。 登録を持つのは Probe、予算を持つのは
+/// 配分を書いた要件だけなので、そのどちらかを空にして見る。
+#[test]
+fn probe_か配分が1件も無ければ落ちる() {
+    let fx = without_ledgers("nothing-probes");
+    fx.remove(PROBE_REL);
+    for args in [
+        &["portfolio"][..],
+        &["design-debt"],
+        &["check-portfolio"],
+        &["test-receipt"],
+        &["test-receipt", "--runner", "bun"],
+    ] {
+        let run = fx.run(args);
+        assert_eq!(run.code, 1, "{args:?} が落ちない: {run:?}");
+        assert_has_line(&run, "試験の登録が1件も無い");
+    }
+
+    let fx = without_ledgers("nothing-allocations");
+    fx.write("meta/knowledge/requirements/REQ-tgt002.toml", SPLIT_2);
+    let run = fx.run(&["check-budgets"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_has_line(&run, "予算が1件も無い");
 }
 
 /// 両側に書く関係（`DEC-GR0QPN`）は、片側だけでは通らない。
@@ -4874,9 +5031,9 @@ fn new_id_は使える接頭辞だけに_opaque_を払い出す() {
     let run = fx.run(&["next-id", "TR-fix"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert_has_line(&run, "`cargo xtask new-id REQ` を使う");
-    let run = fx.run(&["next-id", "CMP"]);
+    let run = fx.run(&["next-id", "CMP-fix"]);
     assert_eq!(run.code, 0, "{run:?}");
-    assert_has_line(&run, "CMP-003");
+    assert_has_line(&run, "CMP-fix-003");
 
     // 付け直す前の版では、番号を採るよう言う。
     let fx = Fixture::valid("new-id-legacy");
