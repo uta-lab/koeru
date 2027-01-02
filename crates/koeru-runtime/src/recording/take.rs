@@ -8,7 +8,9 @@
 //! 3. 途中で落ちたら、場所に残ったものを見て予定に印を付ける。 付けないと予定が録音中の
 //!    まま残り、次の録音の予定を書けない
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use koeru_core::capture::{self, CaptureError};
 use koeru_core::db::{
@@ -70,6 +72,23 @@ pub struct Written<F> {
     pub valid: bool,
     /// 入力の側が、確定のあとの解析へ渡すもの。
     pub facts: F,
+}
+
+/// この実行時が持つ予定。 録り始めたものと、開いたときの検証が印を付けられなかったもの。
+///
+/// **持たない予定には印を付けない。** 同じ音源を開いた別のアプリが録っている途中かもしれず、
+/// 印を付けると、その録音はテイクにならない（[`LedgerError::CaptureNotFinalized`]）。
+#[derive(Debug, Default)]
+pub(super) struct OwnCaptures(Mutex<BTreeSet<CaptureId>>);
+
+impl OwnCaptures {
+    pub(super) fn new(captures: impl IntoIterator<Item = CaptureId>) -> Self {
+        Self(Mutex::new(captures.into_iter().collect()))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, BTreeSet<CaptureId>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 /// 録音の入力の側。 台帳に触らない。
@@ -212,10 +231,11 @@ impl ProjectRuntime {
         // **そのままだと、空けても、開き直すまで次の予定を書けない。** 録っている間は触らない。
         // `port` を排他で借りているので、確かめてから予定を書くまでに録音は始まらない。
         if port.active().is_none() {
-            capture::settle_all(&mut *writer()?, root, &now_rfc3339()).map_err(TakeError::from)?;
+            self.settle_own_captures(lease)?;
         }
 
         let capture = CaptureId::generate();
+        self.recording.captures.lock().insert(capture.clone());
         writer()?
             .declare_capture(&NewIntent {
                 capture: &capture,
@@ -276,7 +296,10 @@ impl ProjectRuntime {
         else {
             // 止めたときに印を付けられなかった録音なら、ここで付け直す。 残すと、録って
             // いないのに録音中として、採用の切り替えや書き出しまで断られる。
-            self.settle_capture(lease, capture);
+            let own = self.recording.captures.lock().contains(capture);
+            if own {
+                self.settle_capture(lease, capture);
+            }
             return Ok(Finished::RecoveryRequired);
         };
         port.ensure_open()?;
@@ -316,6 +339,28 @@ impl ProjectRuntime {
             },
             Commit::Answered(answer) => Finished::Answered(answer),
         })
+    }
+
+    /// 印を付けられずに残った自分の予定へ、印を付ける（[`OwnCaptures`]）。
+    fn settle_own_captures(&self, lease: &ProjectLease) -> Result<(), TakeError> {
+        let mut own = self.recording.captures.lock();
+        if own.is_empty() {
+            return Ok(());
+        }
+        let mut writer = self.writer(lease)?;
+        // 台帳に載らなかった予定と、もう閉じた予定も一覧にある。 台帳の側から引く。
+        for intent in writer.open_intents()? {
+            if own.contains(&intent.capture) {
+                capture::settle(
+                    &mut writer,
+                    self.dir().root(),
+                    &intent.capture,
+                    &now_rfc3339(),
+                )?;
+            }
+        }
+        own.clear();
+        Ok(())
     }
 
     /// 確定できなかった録音の予定へ、場所に残ったものを見て印を付ける（[`capture::settle`]）。

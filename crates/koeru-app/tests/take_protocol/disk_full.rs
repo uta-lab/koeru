@@ -6,9 +6,11 @@
 
 use koeru_app_lib::Studio;
 use koeru_app_lib::error::{FailureClass, FailureOutcome};
+use koeru_app_lib::studio::Finish;
 use koeru_core::db::{CaptureId, OperationId};
+use koeru_runtime::recording::required_bytes;
 
-use super::{Bench, Trace, bench, copy, intent};
+use super::{Bench, Trace, bench, copy, intent, with_mic};
 
 /// 空きが無いときに書けなくなる、録音の一手の書き込み。
 const WRITES: [(&str, &str); 3] = [
@@ -170,10 +172,7 @@ fn 残った録音を止め直すと_録音中でなくなる() {
             .studio
             .finish_capture(&OperationId::generate(), &second)
             .expect("答えること");
-        assert!(matches!(
-            got,
-            koeru_app_lib::studio::Finish::RecoveryRequired
-        ));
+        assert!(matches!(got, Finish::RecoveryRequired));
     };
     stop(&mut b);
     assert_eq!(b.trace().intents[1], intent("open", false), "まだ書けない");
@@ -214,40 +213,86 @@ fn 途中で落ちて開き直しても_同じ録音が書きかけとして見�
 fn 空きが無いまま開き直しても_空けば次を録れる() {
     let (b, _) = Bench::stuck("full-reopen");
     let id = b.studio.runtime().expect("開いていること").project_id();
-    let Bench {
-        library,
-        studio,
-        mic,
-        row,
-    } = b;
-    drop(studio);
-    drop(mic);
+    let library = b.library.clone();
+    drop(b);
     let mut studio = Studio::open(library.clone()).expect("ライブラリを開けること");
     studio.open_project(id).expect("開けること");
-    let mic = super::Mic::start(
-        studio
-            .test_open_input(&koeru_audio::DeviceId::new("試験のマイク"))
-            .expect("入力を開けること"),
-    );
-    let mut b = Bench {
-        library,
-        studio,
-        mic,
-        row,
-    };
+    let mut b = with_mic(library, studio);
     assert_eq!(b.trace().intents[1], intent("open", false));
     b.fill_ledger(false);
     let next = b.start();
     b.finish(&next).expect("確定できること");
 }
 
+/// 1テイクぶんはあるが、残りの行の全部には足りない空き。
+fn room_for_one() -> Option<u64> {
+    Some(required_bytes(1))
+}
+
 /// 見積もりはマイクを開いたときのもの。 そのあとで空けても、開き直すまで断り続けた。
 #[test]
-fn 空きが足りないままマイクを開いても_空けば次を録れる() {
+fn 空きが足りないままマイクを開いたら_足りないあいだは断り_空けば次を録れる() {
     let mut b = bench("full-estimate");
-    b.studio.test_estimate_short();
+    let row = b.row.clone();
+    b.studio.test_set_available_bytes(room_for_one());
+    let estimate = b.studio.estimate_space().expect("見積もれること");
+    assert!(estimate.remaining_rows > 1, "残りが1行だと、足りてしまう");
+    let before = b.trace();
+    for _ in 0..3 {
+        let e = b.studio.start_take_for(&row).expect_err("始められないこと");
+        assert_eq!(e.code, "recording.not_enough_space");
+        assert_eq!(b.trace(), before, "予定もファイルも増えない");
+    }
+
+    b.studio.test_set_available_bytes(None);
     let capture = b.start();
     b.finish(&capture).expect("確定できること");
+}
+
+/// 録り進めて残りの全部に足りなくなっても、1テイクぶんがあれば止めない。
+#[test]
+fn 足りていたなら_見積もり直して断らない() {
+    let mut b = bench("full-enough");
+    b.studio.test_set_available_bytes(room_for_one());
+    let capture = b.start();
+    b.finish(&capture).expect("確定できること");
+
+    b.studio
+        .test_set_available_bytes(Some(required_bytes(1) - 1));
+    let (row, before) = (b.row.clone(), b.trace());
+    let e = b.studio.start_take_for(&row).expect_err("始められないこと");
+    assert_eq!(e.code, "recording.not_enough_space");
+    assert_eq!(b.trace(), before);
+}
+
+/// 同じ音源を開いた別のアプリが録っている途中なら、断って、その録音に触らない。
+#[test]
+fn 別のアプリが録っている間は_始めても止めても_その録音に触らない() {
+    let mut b = bench("full-two");
+    let id = b.studio.runtime().expect("開いていること").project_id();
+    let mut studio = Studio::open(b.library.clone()).expect("ライブラリを開けること");
+    studio.open_project(id).expect("開けること");
+    let mut other = with_mic(b.library.clone(), studio);
+
+    let capture = b.start();
+    let before = b.trace();
+    let row = other.row.clone();
+    for _ in 0..2 {
+        let e = other.studio.start_take_for(&row);
+        let e = e.expect_err("始められないこと");
+        assert_eq!(e.code, "ledger.capture_already_open");
+        let got = other
+            .studio
+            .finish_capture(&OperationId::generate(), &capture)
+            .expect("答えること");
+        assert!(matches!(got, Finish::RecoveryRequired));
+        assert_eq!(b.trace(), before);
+    }
+
+    b.finish(&capture).expect("確定できること");
+    assert_eq!(b.trace().takes, [(1, true, true)]);
+    let next = other.start();
+    other.finish(&next).expect("空いたら録れること");
 }
 
 /// 残った予定に印を付けるのは、録っていないときだけ。

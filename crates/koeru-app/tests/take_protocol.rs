@@ -43,7 +43,7 @@ use koeru_app_lib::pump::PREROLL_MS;
 use koeru_app_lib::studio::Finish;
 use koeru_audio::DeviceId;
 use koeru_audio::ring::Producer;
-use koeru_core::db::{Answer, CaptureId, OperationId};
+use koeru_core::db::{Answer, CaptureId, NewIntent, OperationId};
 
 /// マイクの代わり。 落とすまで流し続ける——末尾の延長はフレームで数えるので、流れが
 /// 止まると確定しない。
@@ -102,6 +102,11 @@ fn bench(tag: &str) -> Bench {
     let mut studio = Studio::open(library.clone()).expect("ライブラリを開けること");
     let id = studio.create_project("収録の試験").expect("作れること");
     studio.open_project(id).expect("開けること");
+    with_mic(library, studio)
+}
+
+/// 入力を開いて、遡れるだけ溜まるのを待つ。
+fn with_mic(library: PathBuf, mut studio: Studio) -> Bench {
     let row = studio.rows_with_takes().expect("行を引けること")[0]
         .row_id
         .clone();
@@ -312,6 +317,29 @@ fn 取りこぼしたテイクは無効で載り_採用は前のまま() {
 #[test]
 fn 予定を書けなければ_ファイルに触らない() {
     let mut b = bench("declare");
+    let runtime = b.studio.runtime().expect("開いていること");
+    let row = b.row.clone();
+    runtime
+        .writer(runtime.lease())
+        .expect("書き手を取れること")
+        .declare_capture(&NewIntent {
+            capture: &CaptureId::generate(),
+            row_id: &row,
+            session_id: b.studio.test_session_id().expect("読めること"),
+            rel_path: "audio/別の録音.wav",
+            declared_at: "2000-01-01T00:00:00Z",
+        })
+        .expect("予定を書けること");
+    let before = b.trace();
+
+    let e = b.studio.start_take_for(&row).expect_err("始められないこと");
+    assert_eq!(e.code, "ledger.capture_already_open");
+    assert_eq!(b.trace(), before);
+}
+
+#[test]
+fn 台帳を書けなければ_ファイルに触らない() {
+    let mut b = bench("declare-refused");
     let row = b.row.clone();
     b.refuse_insert("capture_intents");
     let before = b.trace();

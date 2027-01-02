@@ -591,6 +591,9 @@ pub struct Studio {
     /// だけで、分岐そのものは増やさない。
     #[cfg(any(test, feature = "test-hooks"))]
     test_device_alive: Option<bool>,
+    /// テスト用。 保存先の空きの値を差し替える（`tests/take_protocol.rs`）。
+    #[cfg(any(test, feature = "test-hooks"))]
+    test_available_bytes: Option<u64>,
 }
 
 /// 採用テイクから集めた素材。

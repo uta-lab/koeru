@@ -52,6 +52,17 @@ pub use window::{MAX_SPECTROGRAM_CELLS, MAX_WAVEFORM_PIXELS, WindowError};
 #[derive(Debug, Default)]
 pub(crate) struct Held {
     waveforms: window::Waveforms,
+    captures: take::OwnCaptures,
+}
+
+impl Held {
+    /// `captures` は、開いたときの検証が印を付けられずに残した予定。
+    pub(crate) fn inheriting(captures: impl IntoIterator<Item = CaptureId>) -> Self {
+        Self {
+            captures: take::OwnCaptures::new(captures),
+            ..Self::default()
+        }
+    }
 }
 
 type Result<T> = std::result::Result<T, RuntimeError>;

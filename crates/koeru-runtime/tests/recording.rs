@@ -447,8 +447,64 @@ fn 送り直しには_録音が止まっていても受領証で答える() {
     assert_eq!(b.ledger().1.len(), 1, "テイクが増えないこと");
 }
 
+/// 同じ音源を開いた、別のアプリの代わり。 `b` が録り始める前に開いておく。
+fn another(b: &Bench) -> Bench {
+    let runtime = ProjectRuntime::open(b.runtime.dir().clone()).expect("開けること");
+    Bench {
+        port: Fake {
+            runtime: Arc::clone(&runtime),
+            active: None,
+            fail_at: None,
+            valid: true,
+            seen: Vec::new(),
+            from: None,
+        },
+        runtime,
+        session: b.session,
+        rows: b.rows.clone(),
+    }
+}
+
 #[test]
-fn 持っていない録音は_復旧の口へ回す() {
+fn 持っていない録音は_復旧の口へ回し_何も書かない() {
+    let mut b = bench("not-mine");
+    let mut other = another(&b);
+    let capture = b.start().expect("始められること");
+    let got = other
+        .finish(&OperationId::generate(), &capture)
+        .expect("答えること");
+    assert!(matches!(got, Finished::RecoveryRequired));
+    assert_eq!(b.ledger().0, vec![IntentState::Open], "何も書かないこと");
+}
+
+#[test]
+fn 別の実行時が録っている間は断り_録っているほうは確定できる() {
+    let mut b = bench("two");
+    let mut other = another(&b);
+    // 自分の予定を一度持ったあとでも、相手の予定と取り違えない。
+    let own = other.start().expect("始められること");
+    other
+        .finish(&OperationId::generate(), &own)
+        .expect("確定できること");
+
+    let capture = b.start().expect("始められること");
+    let (before, files) = (b.ledger(), b.files());
+    let e = other.start().expect_err("始められないこと");
+    assert!(
+        matches!(&e, FakeError::Take(t) if t.code() == "ledger.capture_already_open"),
+        "{e:?}"
+    );
+    assert_eq!((b.ledger(), b.files()), (before, files));
+
+    let got = b
+        .finish(&OperationId::generate(), &capture)
+        .expect("確定できること");
+    assert!(matches!(got, Finished::Committed { .. }));
+    assert_eq!(b.ledger().1.len(), 2);
+}
+
+#[test]
+fn 印を付けられずに残った自分の録音は_復旧の口へ回し_印を付ける() {
     let mut b = bench("recovery");
     let capture = b.start().expect("始められること");
     // 止めたときに印を付けられなかったのと同じ。 予定は残っているが、録っている側は知らない。

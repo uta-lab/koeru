@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use koeru_core::capture;
-use koeru_core::db::{Ledger, LedgerReader, Revision};
+use koeru_core::db::{CaptureId, IntentState, Ledger, LedgerReader, Revision};
 use koeru_core::project::ProjectDir;
 use koeru_failure::Outcome;
 
@@ -87,15 +87,16 @@ impl ProjectRuntime {
     pub fn open(dir: ProjectDir) -> Result<Arc<Self>, RuntimeError> {
         dir.migrate_ledger()?;
         let mut writer = Ledger::open(dir.db_path())?;
-        let report = capture::verify(&mut writer, dir.root(), &dir.audio_dir(), &now_rfc3339())
-            .unwrap_or_else(|e| {
-                koeru_failure::record_failure(
-                    &e,
-                    koeru_failure::Outcome::NotCommitted,
-                    "capture.verify",
-                );
-                capture::Report::default()
-            });
+        let (report, unmarked) =
+            match capture::verify(&mut writer, dir.root(), &dir.audio_dir(), &now_rfc3339()) {
+                // 残った予定には、もう印が付いている。 **ここで読み直して引き取らない。**
+                // 検証のあとに別のアプリが録り始めた予定まで、落ちたものとして扱う。
+                Ok(report) => (report, Vec::new()),
+                Err(e) => {
+                    koeru_failure::record_failure(&e, Outcome::NotCommitted, "capture.verify");
+                    (capture::Report::default(), unmarked_captures(&mut writer))
+                }
+            };
         let mut writer = Writer {
             ledger: writer,
             announced: None,
@@ -113,7 +114,7 @@ impl ProjectRuntime {
             readers: Mutex::new(Vec::new()),
             closed: AtomicBool::new(false),
             self_weak: weak.clone(),
-            recording: crate::recording::Held::default(),
+            recording: crate::recording::Held::inheriting(unmarked),
             editing: crate::editing::Editing::default(),
             rules_notice: Mutex::new(None),
         }))
@@ -301,6 +302,21 @@ impl ProjectRuntime {
         self.changes.close();
         tracing::info!(id = %lease, "project lease closed");
         Ok(())
+    }
+}
+
+/// 検証が落ちたときに、録音中のまま残っている予定。 読めなければ引き取らない。
+fn unmarked_captures(ledger: &mut Ledger) -> Vec<CaptureId> {
+    match ledger.open_intents() {
+        Ok(intents) => intents
+            .into_iter()
+            .filter(|i| i.state == IntentState::Open)
+            .map(|i| i.capture)
+            .collect(),
+        Err(e) => {
+            koeru_failure::record_failure(&e, Outcome::NotCommitted, "capture.verify");
+            Vec::new()
+        }
     }
 }
 
