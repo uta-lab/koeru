@@ -1,6 +1,6 @@
 //! 収録。残量の見積もり、録る順、ガイドと音高の提示、テイクの開始と確定、採用と名前。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use koeru_audio::backend::current as mac;
@@ -26,11 +26,19 @@ impl Studio {
     #[tracing::instrument(skip(self))]
     pub fn estimate_space(&mut self) -> Result<SpaceEstimate> {
         let open = self.opened()?;
-        let available = storage::available_bytes(open.dir().root());
+        let available = self.available_bytes(open.dir().root());
         let estimate = SpaceEstimate::of(open.writer()?.remaining_rows()?, available);
         self.session
             .estimate_space(estimate.required_bytes, available.unwrap_or(u64::MAX))?;
         Ok(estimate)
+    }
+
+    fn available_bytes(&self, root: &Path) -> Option<u64> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if self.test_available_bytes.is_some() {
+            return self.test_available_bytes;
+        }
+        storage::available_bytes(root)
     }
 
     /// 音高を鳴らす（`REQ-XED0WY` の音高提示）。
@@ -516,12 +524,22 @@ impl TakePort for Studio {
 
     fn ensure_room(&mut self) -> Result<()> {
         // 引けない環境では止めない。
-        let short = storage::available_bytes(self.opened()?.dir().root())
+        let short = self
+            .available_bytes(self.opened()?.dir().root())
             .is_some_and(|available| available < recording::required_bytes(1));
         if short {
             // 収録セッションの前提と同じ（`REQ-GF2NTS`）。 code を2つ名乗らない。
             return Err(AppError::from(koeru_audio::SessionError::NotEnoughSpace)
                 .saying("保存先の残量が1テイクぶんを割った"));
+        }
+        // 見積もりはマイクを開いたときのもの。 **そのとき足りなければ、あとで空けても、
+        // 開き直すまで断り続けた。** 足りていたなら見積もり直さない。 録り進めた先で残り全部に
+        // 足りなくなっても、1テイクぶんがあれば次は録れる（`REQ-GF2NTS`）。
+        if !self.session.has_space() {
+            self.estimate_space()?;
+            if !self.session.has_space() {
+                return Err(koeru_audio::SessionError::NotEnoughSpace.into());
+            }
         }
 
         // 遡れる分が足りないことは止める理由にしない。 記録して進む。

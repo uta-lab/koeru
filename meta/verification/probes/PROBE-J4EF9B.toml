@@ -13,4 +13,4 @@ runner = 'cargo'
 package = 'koeru-runtime'
 target = 'recording'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 16
+min_cases = 19

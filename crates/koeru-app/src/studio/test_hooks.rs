@@ -276,6 +276,12 @@ impl Studio {
         self.pump().expect("開いていること").test_fill_disk(full);
     }
 
+    /// テスト用。 保存先の空きを、この値だったことにする。 `None` で本物に戻す。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub const fn test_set_available_bytes(&mut self, bytes: Option<u64>) {
+        self.test_available_bytes = bytes;
+    }
+
     /// テスト用。 状態機械だけを作り直し、録音中だったことを忘れさせる。
     #[cfg(any(test, feature = "test-hooks"))]
     pub fn test_forget_session(&mut self) {

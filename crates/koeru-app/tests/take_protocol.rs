@@ -17,6 +17,9 @@
 mod stream;
 mod support;
 
+/// 空きが無くなったあとの、次の録音。
+#[path = "take_protocol/disk_full.rs"]
+mod disk_full;
 /// 同じ手順を、画面と同じ IPC から当てる。
 #[path = "take_protocol/graphql.rs"]
 mod graphql;
@@ -99,6 +102,11 @@ fn bench(tag: &str) -> Bench {
     let mut studio = Studio::open(library.clone()).expect("ライブラリを開けること");
     let id = studio.create_project("収録の試験").expect("作れること");
     studio.open_project(id).expect("開けること");
+    with_mic(library, studio)
+}
+
+/// 入力を開いて、遡れるだけ溜まるのを待つ。
+fn with_mic(library: PathBuf, mut studio: Studio) -> Bench {
     let row = studio.rows_with_takes().expect("行を引けること")[0]
         .row_id
         .clone();
@@ -327,6 +335,21 @@ fn 予定を書けなければ_ファイルに触らない() {
     let e = b.studio.start_take_for(&row).expect_err("始められないこと");
     assert_eq!(e.code, "ledger.capture_already_open");
     assert_eq!(b.trace(), before);
+}
+
+#[test]
+fn 台帳を書けなければ_ファイルに触らない() {
+    let mut b = bench("declare-refused");
+    let row = b.row.clone();
+    b.refuse_insert("capture_intents");
+    let before = b.trace();
+
+    let e = b.studio.start_take_for(&row).expect_err("始められないこと");
+    assert_eq!(e.code, "ledger.db_failed");
+    assert_eq!(b.trace(), before);
+
+    b.allow_insert();
+    b.start();
 }
 
 #[test]
