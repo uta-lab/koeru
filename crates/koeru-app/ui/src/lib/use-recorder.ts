@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
 import { readCapture } from "~/lib/input-lease";
+import { isAppError } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
 import {
   type FinishedTake,
@@ -19,6 +20,20 @@ type Settled = {
   take: FinishedTake;
   /** 確定を反映したあとの進み具合。呼び側が読み直さずに済むよう、ここで取る。 */
   progress: RecordingProgress;
+};
+
+/**
+ * 進み具合と、次に録る行。
+ *
+ * 想定外の失敗は、その文を出さない。 テイクを保存できたあとに「もう一度試してください」と
+ * 出ると、録り直しを勧めているように読める。 音源が閉じられた、のような断りはそのまま出す。
+ */
+const readNext = async (lease: ProjectLease, subbank: SubbankId | null) => {
+  try {
+    return await readProgress(lease, subbank);
+  } catch (failure) {
+    throw isAppError(failure) ? new Error("次に録る行を読み込めませんでした。") : failure;
+  }
 };
 
 type RecorderOptions = {
@@ -292,7 +307,7 @@ export const useRecorder = ({
               ? "録れました。音高を選ぶと歌います"
               : "録れましたが、発声を見つけられませんでした",
       );
-      onSettled({ take: t, progress: await readProgress(lease, subbank) });
+      onSettled({ take: t, progress: await readNext(lease, subbank) });
       return t;
     } finally {
       // 失敗しても必ず下ろす。下ろさないと、止めるボタンが戻らない。
@@ -384,7 +399,7 @@ export const useRecorder = ({
    * そのたびに `startTake` が `app.nothing_to_record` で断る。
    */
   const hasNextRow = useCallback(
-    async () => (await readProgress(lease, subbank)).next !== null,
+    async () => (await readNext(lease, subbank)).next !== null,
     [lease, subbank],
   );
 

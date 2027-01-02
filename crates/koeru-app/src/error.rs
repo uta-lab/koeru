@@ -151,6 +151,31 @@ impl AppError {
         self
     }
 
+    /// テイクが確定したあとの、派生物の失敗にする。
+    ///
+    /// 画面は「保存はできています」に続けて文を出す。 そのままの文だと、録り直しを勧めて
+    /// いるか、保存できていないように読める。
+    pub(crate) fn after_take(self) -> Self {
+        let message = match self.class {
+            FailureClass::TransientIo => {
+                "ただ、音を整える途中で、ファイルを読み書きできませんでした。"
+            }
+            FailureClass::Storage => {
+                "ただ、音を整える途中で、保存先に読み書きできませんでした。空き容量と、フォルダの権限を確かめてください。"
+            }
+            FailureClass::Corrupt => {
+                "ただ、音を整える途中で、この音源のファイルが壊れているか、足りないと分かりました。"
+            }
+            FailureClass::Internal => "ただ、音を整える途中で、想定していない失敗が起きました。",
+            // 理由を言えない入出力の失敗は、ほかの分類でもこの文を持つ。
+            _ if self.message == koeru_failure::UNEXPECTED_MESSAGE => {
+                "ただ、音を整える途中で、想定していない失敗が起きました。"
+            }
+            _ => return self.with_outcome(Outcome::Committed),
+        };
+        self.saying(message).with_outcome(Outcome::Committed)
+    }
+
     /// 確定の状態を、持ち主が知っているものに置き換える。
     #[must_use]
     pub fn with_outcome(mut self, outcome: Outcome) -> Self {
@@ -228,9 +253,13 @@ from_failure!(
 impl From<std::io::Error> for AppError {
     fn from(e: std::io::Error) -> Self {
         let class = koeru_failure::io_class(&e);
+        let message = match class {
+            Class::Storage => koeru_failure::STORAGE_MESSAGE,
+            _ => "ファイルの読み書きが失敗した",
+        };
         Self {
             source: Some(Arc::new(e)),
-            ..Self::new("app.io", class, "ファイルの読み書きが失敗した")
+            ..Self::new("app.io", class, message)
         }
     }
 }
@@ -402,6 +431,48 @@ mod tests {
         let json = serde_json::to_string(&e).expect("書ける");
         assert!(!json.contains("someone"), "{json}");
         assert!(!json.contains("source"), "{json}");
+    }
+
+    /// 画面は「録れました。保存はできています。」に続けて出す。
+    #[test]
+    fn 確定したあとの失敗は_録り直しを勧めない文になる() {
+        for (class, before, after) in [
+            (
+                Class::TransientIo,
+                koeru_failure::TRANSIENT_IO_MESSAGE,
+                "ただ、音を整える途中で、ファイルを読み書きできませんでした。",
+            ),
+            (
+                Class::Storage,
+                koeru_failure::STORAGE_MESSAGE,
+                "ただ、音を整える途中で、保存先に読み書きできませんでした。空き容量と、フォルダの権限を確かめてください。",
+            ),
+            (
+                Class::Corrupt,
+                koeru_failure::CORRUPT_MESSAGE,
+                "ただ、音を整える途中で、この音源のファイルが壊れているか、足りないと分かりました。",
+            ),
+            (
+                Class::Internal,
+                "仕事の計算が異常終了した",
+                "ただ、音を整える途中で、想定していない失敗が起きました。",
+            ),
+            (
+                Class::Unsupported,
+                koeru_failure::UNEXPECTED_MESSAGE,
+                "ただ、音を整える途中で、想定していない失敗が起きました。",
+            ),
+            // 持ち主が起きたことを言えている失敗は、その文のまま。
+            (
+                Class::EngineFailed,
+                "発声を見つけられなかった",
+                "発声を見つけられなかった",
+            ),
+        ] {
+            let e = AppError::new("app.x", class, before).after_take();
+            assert_eq!(e.message, after);
+            assert_eq!(e.outcome, Outcome::Committed.into());
+        }
     }
 
     #[test]

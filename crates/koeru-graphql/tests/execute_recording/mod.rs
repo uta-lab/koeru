@@ -167,6 +167,8 @@ pub(super) struct Fake {
     input: InputLeaseId,
     /// 次の1回だけ、これで断る。
     refuse: Mutex<Option<HostFailure>>,
+    /// 次の1回だけ、このテイクを確定したと答える。 台帳には無い。
+    unread: Mutex<Option<i32>>,
     /// 走った意図の数。
     pub(super) runs: Mutex<usize>,
 }
@@ -177,6 +179,7 @@ impl Fake {
             slot,
             input: InputLeaseId::generate(),
             refuse: Mutex::new(None),
+            unread: Mutex::new(None),
             runs: Mutex::new(0),
         }
     }
@@ -232,6 +235,11 @@ impl RecordingHost for Fake {
     ) -> Result<Applied<FinishAnswer>, HostFailure> {
         let runtime = self.enter()?;
         let mut ledger = runtime.writer(&lease)?;
+        if let Some(take) = self.unread.lock().expect("毒されていないこと").take() {
+            let revision = ledger.revision().expect("読めること").to_string();
+            let replayed = false;
+            return Ok(FinishAnswer::Committed { take, replayed }.at(revision));
+        }
         let done = ledger.commit_capture(&CommitRequest {
             operation,
             capture,
@@ -724,6 +732,18 @@ fn 控えを失っても_台帳の受領証で送り直しに答える() {
     assert_eq!(typename(&reused), "OperationIdReused");
     assert_eq!(reused["receipt"]["commit"], "COMMITTED");
     assert_eq!(reused["outcome"]["commit"], "NOT_COMMITTED");
+}
+
+/// 画面は `errors[].path` で、テイクを確定したあとの失敗だと見分ける。
+#[test]
+fn 確定したテイクを読めなければ_take_の位置で失敗する() {
+    let b = bench("rec-finish-unread");
+    *b.f.recording.unread.lock().expect("毒されていないこと") = Some(9999);
+    let capture = b.start(&b.rows[0]);
+    let input = json!({ "lease": b.lease, "operationId": operation_id(), "capture": capture });
+    let error = b.f.run("finish", json!({ "input": input }))["errors"][0].clone();
+    assert_eq!(error["path"], json!(["r", "outcome", "take"]), "{error}");
+    assert_eq!(error["extensions"]["outcome"], "unknown");
 }
 
 #[test]
