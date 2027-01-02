@@ -10,7 +10,7 @@ import type {
   SubbankId,
 } from "~/lib/graphql/scalars";
 import { useSubscription } from "~/lib/graphql/use-subscription";
-import { readCapture } from "~/lib/input-lease";
+import { ProjectClosed, readCapture } from "~/lib/input-lease";
 import { ledgerKey } from "~/lib/queries";
 import {
   type FinishedTake,
@@ -315,14 +315,15 @@ export const useRecorder = ({
     /** 録音はもう無い。 戻した「止める」が空振りしただけなら、先に出した理由を残す。 */
     const gone = (cause: unknown) => {
       const before = leftover.current;
-      leftover.current = null;
-      return before === null ? cause : before.cause;
+      const shown = failed(cause, false);
+      return before === null ? shown : before.cause;
     };
 
     let capture: CaptureId | null;
     try {
       capture = await readCapture(lease);
     } catch (cause) {
+      if (cause instanceof ProjectClosed) throw gone(cause);
       // 録音は続いていることがある。 残っていないのに戻しても、押せば消える。 逆は戻れない。
       throw failed(cause, true);
     }

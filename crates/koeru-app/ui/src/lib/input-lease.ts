@@ -124,10 +124,13 @@ export const inputDevicesQuery = () =>
     },
   });
 
+/** 読もうとした音源が、もう閉じている。 読み直しても同じ。 */
+export class ProjectClosed extends Error {}
+
 /** いま録っている1回。 録っていなければ `null`。 */
 export const readCapture = async (lease: ProjectLease): Promise<CaptureId | null> => {
   const { project } = await execute(CurrentCapture, { lease });
-  if (project.__typename !== "Project") throw new Error(project.message);
+  if (project.__typename !== "Project") throw new ProjectClosed(project.message);
   return project.recording.activeCapture?.id ?? null;
 };
 

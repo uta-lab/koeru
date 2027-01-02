@@ -521,6 +521,22 @@ export const 止め直すともう録っていない: Story = {
   },
 };
 
+/** 音源が閉じていた。 止める相手がもう無いので、「止める」を戻さない。 */
+export const 止める前に音源が閉じていた: Story = {
+  beforeEach: 録っている途中,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("button", { name: "止める" });
+    on(CurrentCaptureDocument).respond(() => ({
+      project: { __typename: "ProjectLeaseExpired", message: "この音源はもう閉じている" },
+    }));
+    await 止めるを押す(canvasElement);
+    await expect(await c.findByRole("alert")).toHaveTextContent("この音源はもう閉じている");
+    await waitFor(() => expect(c.getByRole("button", { name: "録る" })).toBeEnabled());
+    await expect(on(FinishTakeDocument).sent()).toHaveLength(0);
+  },
+};
+
 /**
  * 録音は終わっていて、書きかけの予定だけが台帳に残っている。 「止める」を戻さない。
  * 戻すと、押しても消えない。
