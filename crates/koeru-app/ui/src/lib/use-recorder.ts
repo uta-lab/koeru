@@ -181,8 +181,8 @@ export const useRecorder = ({
   const counting = useRef(false);
   /** いまの録音を、書けなくなって止めたか。 同じ知らせで止め直さない。 */
   const interrupted = useRef(false);
-  /** 止めきれずに残った録音があり、その理由を出しているか。 */
-  const leftover = useRef(false);
+  /** 止めきれずに残った録音の、出している理由。 残っていなければ `null`。 */
+  const leftover = useRef<{ cause: unknown } | null>(null);
 
   /*
    * 画面を離れたら連続収録と数えを止める。
@@ -256,7 +256,7 @@ export const useRecorder = ({
       if (arming.current || settlingRef.current) return null;
       arming.current = true;
       interrupted.current = false;
-      leftover.current = false;
+      leftover.current = null;
       try {
         // 選ばれているマイクを開き直す（`REQ-4GQKKD`）。開いていれば何もしない。
         const input = await ensureInput();
@@ -286,17 +286,24 @@ export const useRecorder = ({
     try {
       return await api.finishTake();
     } catch (cause) {
-      // 録っていないと言われたのに戻すと、押しても消えない「止める」になる。
-      if (isAppError(cause) && cause.code === "app.not_recording") throw cause;
+      const before = leftover.current;
+      leftover.current = null;
+      // 録っていないと言われたのに戻すと、押しても消えない「止める」になる。 戻した「止める」が
+      // 空振りしただけなら、先に出した理由を残す。
+      if (isAppError(cause) && cause.code === "app.not_recording") throw before?.cause ?? cause;
+      // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
+      const shown = interrupted.current ? new Error(UNWRITABLE, { cause }) : explain(cause);
+      let left = true;
       try {
-        leftover.current = (await readCapture(lease)) !== null;
+        left = (await readCapture(lease)) !== null;
       } catch {
         // 台帳ごと読めないこともある。 残っていないのに戻しても、押せば消える。 逆は戻れない。
-        leftover.current = true;
       }
-      if (leftover.current) setRecording(true);
-      // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
-      throw interrupted.current ? new Error(UNWRITABLE, { cause }) : explain(cause);
+      if (left) {
+        leftover.current = { cause: shown };
+        setRecording(true);
+      }
+      throw shown;
     }
   }, [lease]);
 
@@ -310,8 +317,8 @@ export const useRecorder = ({
       const t = await finish();
       setTake(t);
       // 止めきれずに出した理由を残さない。 残すと、保存できたのに失敗したままに見える。
-      if (leftover.current) onRetry();
-      leftover.current = false;
+      if (leftover.current !== null) onRetry();
+      leftover.current = null;
       // 確定のあとで落ちた工程があっても、テイクは保存されている（`DEC-F4THVT`）。
       // 録り直しを促さない。
       onStatus(

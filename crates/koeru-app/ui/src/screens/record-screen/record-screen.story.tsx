@@ -367,6 +367,30 @@ export const 止め直すと保存できる: Story = {
   },
 };
 
+/** 戻した「止める」を押したら、Rust はもう録っていなかった。 先に出した戻り方を消さない。 */
+export const 止め直すともう録っていない: Story = {
+  beforeEach: () => {
+    すぐ録り始める();
+    mocked(api.finishTake).mockRejectedValueOnce(書けない).mockRejectedValue({
+      code: "app.not_recording",
+      class: "rejected",
+      outcome: "not_committed",
+      action: "none",
+      message: "収録していない",
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("button", { name: "録る" }));
+    await userEvent.click(await c.findByRole("button", { name: "止める" }));
+    await expect(await c.findByRole("alert")).toHaveTextContent("保存先に書き込めなくなった");
+
+    await userEvent.click(await c.findByRole("button", { name: "止める" }));
+    await waitFor(() => expect(c.getByRole("button", { name: "録る" })).toBeEnabled());
+    await expect(c.getByRole("alert")).toHaveTextContent("保存先に書き込めなくなった");
+  },
+};
+
 /** 本人が止めたあとに失敗が返っても、同じ文が出る。 */
 export const 止めたら書けなかったと分かる: Story = {
   beforeEach: () => {
