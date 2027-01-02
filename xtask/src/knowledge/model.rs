@@ -170,17 +170,6 @@ pub(crate) const SHAPES: &[Shape] = &[
         entity_arrays: &[],
     },
     Shape {
-        schema: "component-ledger",
-        dir: "evidence",
-        entity: None,
-        collection: Some((
-            "component",
-            "CMP-",
-            &["id", "name", "purpose", "license", "status"],
-        )),
-        entity_arrays: &[],
-    },
-    Shape {
         schema: "profile",
         dir: "profiles",
         entity: Some(("PROFILE-", &["id", "title", "status"])),

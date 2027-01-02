@@ -45,7 +45,6 @@ review_triggers = ['t']
 superseded_by = 'DEC-fix-002'
 evidence = ['EVID-fix-001']
 affects_requirements = ['TR-fix-01']
-affects_components = ['CMP-fix-001']
 constraint_label = '名'
 constraint = '本文'
 ";
@@ -93,27 +92,6 @@ source = '出典'
 provenance = '出どころ'
 confidence = 'Fact'
 supports_decisions = ['DEC-fix-002', 'DEC-fix-001']
-";
-
-const COMPONENTS: &str = "schema = 'component-ledger'
-
-[[component]]
-id = 'CMP-fix-001'
-name = '部品'
-purpose = '用途'
-license = 'MIT'
-status = '採用'
-decided_by = 'DEC-fix-001'
-domains = ['fix']
-supports_requirements = ['TR-fix-01']
-
-[[component]]
-id = 'CMP-fix-002'
-name = '別の部品'
-purpose = '用途'
-license = 'GPL'
-status = '不適'
-supports_requirements = ['TR-fix-02']
 ";
 
 const BUDGET: &str = "schema = 'requirement'
@@ -203,7 +181,6 @@ fn files() -> BTreeMap<String, String> {
         ("meta/questions/Q-fix-001.toml", QUESTION),
         ("meta/evidence/EVID-fix-001.toml", EVIDENCE),
         ("meta/evidence/EVID-fix-002.toml", EVIDENCE_2),
-        ("meta/evidence/components.toml", COMPONENTS),
         ("meta/requirements/REQ-X00001.toml", BUDGET),
         ("meta/verification/workloads/fix.toml", WORKLOAD),
         ("meta/profiles/PROFILE-fix-1.toml", PROFILE),
@@ -245,7 +222,6 @@ fn fixture_の全_object_が_target_の種類で_graph_に載る() {
         ("Q-fix-001", "question"),
         ("EVID-fix-001", "evidence"),
         ("workload:fix", "workload"),
-        ("CMP-fix-001", "dependency"),
         ("PROBE-P00001", "probe"),
         ("PROFILE-fix-1", "release-profile"),
         ("REQ-fix-001", "formal-contract"),
@@ -298,9 +274,7 @@ fn legacy_の欄は正規の関係として引ける() {
     // `evidence` は considers、`affects_*` の族は affects にまとまる。
     let dec1 = edges(&graph, "DEC-fix-001");
     assert!(dec1.contains(&("considers", "EVID-fix-001".to_owned())));
-    for to in ["TR-fix-01", "CMP-fix-001"] {
-        assert!(dec1.contains(&("affects", to.to_owned())), "{to}");
-    }
+    assert!(dec1.contains(&("affects", "TR-fix-01".to_owned())));
     // 置き換えは新しい側だけが edge を持つ。 `superseded_by` の写しは二重にしない。
     assert_eq!(dec1.iter().filter(|(n, _)| *n == "supersedes").count(), 0);
     assert!(edges(&graph, "DEC-fix-002").contains(&("supersedes", "DEC-fix-001".to_owned())));
@@ -313,16 +287,6 @@ fn legacy_の欄は正規の関係として引ける() {
     assert_eq!(
         graph.outgoing(&key("DEC-fix-002"))[0].class,
         RelationClass::Supersession
-    );
-    // 採用の部品だけが REQ を実現する。 採否を決めた判断は仮の名前のまま。
-    let cmp = edges(&graph, "CMP-fix-001");
-    assert!(cmp.contains(&("implements", "TR-fix-01".to_owned())));
-    assert!(cmp.contains(&("decided_by", "DEC-fix-001".to_owned())));
-    assert!(!cmp.iter().any(|(n, _)| *n == "supports_requirements"));
-    // 不適の部品からは implements が出ない。 結びつきは仮の名前で残る。
-    assert_eq!(
-        edges(&graph, "CMP-fix-002"),
-        [("supports_requirements", "TR-fix-02".to_owned())]
     );
     // 調査が支える判断は、判断から調査への considers になる。 判断が `evidence` で既に挙げている
     // 調査は二重にならない。
@@ -403,7 +367,6 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
     assert_eq!(by_kind(Kind::Evidence), 2);
     assert_eq!(by_kind(Kind::Probe), 1);
     assert_eq!(by_kind(Kind::Workload), 1);
-    assert_eq!(by_kind(Kind::Dependency), 2);
     assert_eq!(by_kind(Kind::FormalContract), 3);
     assert_eq!(by_kind(Kind::Hypothesis), 0, "legacy に HYP は無い");
 
@@ -411,13 +374,6 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
     let budget = design.object(&id("REQ-X00001")).expect("在る");
     assert_eq!(budget.kind(), Kind::Requirement);
     assert_eq!(budget.semantic_kind(), Some(Kind::Requirement));
-    // 台帳は DEC と EVID だけに分かれ、部品の inventory は作らない（`DEC-3E0Q1W`）。
-    let component = design.object(&id("CMP-fix-001")).expect("在る");
-    assert!(matches!(
-        component.meaning(),
-        Meaning::Decomposed(parts)
-            if parts == &[Part::Object(Kind::Decision), Part::Object(Kind::Evidence)]
-    ));
     let q = budget.as_quantity().expect("定量");
     assert_eq!(
         (q.operator(), q.limit(), q.unit(), q.scope()),
@@ -488,20 +444,6 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
         (Some(444.0), Some(true))
     );
     assert_eq!((calcs[1].value(), calcs[1].measured()), (None, Some(false)));
-
-    // 部品。 採否の語は legacy の語彙のまま1対1。
-    let c1 = design
-        .object(&id("CMP-fix-001"))
-        .and_then(|o| o.as_component())
-        .expect("部品");
-    assert_eq!(c1.adoption(), Some(Adoption::Adopted));
-    assert_eq!(c1.decided_by(), Some("DEC-fix-001"));
-    let c2 = design
-        .object(&id("CMP-fix-002"))
-        .and_then(|o| o.as_component())
-        .expect("部品");
-    assert_eq!(c2.adoption(), Some(Adoption::Unsuitable));
-    assert_ne!(Adoption::Unsuitable, Adoption::Rejected);
 }
 
 /// リリース対象は運用の定義。 semantic object ではない。
@@ -509,7 +451,6 @@ fn 意味で引ける_接頭辞を知らなくてよい() {
 fn リリース対象は_semantic_object_に数えない() {
     let design = base();
     let profile = design.object(&id("PROFILE-fix-1")).expect("在る");
-    assert!(matches!(profile.meaning(), Meaning::Direct));
     assert_eq!(profile.layer(), Layer::Operational);
     assert_eq!(profile.semantic_kind(), None);
 }
@@ -559,7 +500,7 @@ fn 欄の関係は全て語彙にあり_registry_に載る() {
                     );
                     expected += 1;
                 }
-                Role::Lifted(name) | Role::Mirror(name) | Role::Locator(name) => {
+                Role::Mirror(name) | Role::Locator(name) => {
                     assert!(
                         relation(name).is_some(),
                         "{}.{} の {name}",
@@ -584,13 +525,7 @@ fn 欄の関係は全て語彙にあり_registry_に載る() {
         let spec = relation(rule.relation).expect("語彙にある");
         assert_eq!(rule.class, spec.class);
     }
-    // 値の行き先で relation を分ける欄は、組み立てた欄にだけ rule がある。 元の欄から edge を作らない。
-    assert!(
-        !reg.relations
-            .iter()
-            .any(|r| r.from_schema == "component-ledger" && r.field == "supports_requirements")
-    );
-    // 関係の行き先の側に書かれた欄は、逆向きの規則で読む。 欄を持たない記録は組み立てない。
+    // 関係の行き先の側に書かれた欄は、逆向きの規則で読む。
     for (schema, field, relation) in [
         ("requirement-set", "formalized_as", "formalizes"),
         ("requirement", "formalized_as", "formalizes"),
@@ -831,16 +766,6 @@ fn 後継の循環は問題として出る() {
     )));
 }
 
-#[test]
-fn 知らない採否の語は問題として出る() {
-    let body = COMPONENTS.replace("status = '不適'", "status = '保留'");
-    let issues = design_of(&with("meta/evidence/components.toml", &body)).audit();
-    assert!(has(
-        &issues,
-        |i| matches!(i, DesignIssue::UnknownStatus { raw, .. } if raw == "保留")
-    ));
-}
-
 /// 写し方の無い schema の記録は、読み込みを通っても adapter から引けない。 引けないことを出す。
 #[test]
 fn 写し方の無い_schema_は問題として出る() {
@@ -929,9 +854,8 @@ fn assert_every_field_is_accounted(entries: &[Entry]) {
     }
 }
 
-/// 欄に書かれた参照の数だけ edge ができている。 組み立てる欄（`Role::Lifted`）と逆向きに読む欄
-/// （`Role::Inverse`）の値も1つにつき1本。 ただし調査の `supports_decisions` は、判断が同じ
-/// 調査を挙げていれば二重にしない。
+/// 欄に書かれた参照の数だけ edge ができている。 逆向きに読む欄（`Role::Inverse`）の値も1つに
+/// つき1本。 ただし調査の `supports_decisions` は、判断が同じ調査を挙げていれば二重にしない。
 fn expected_edges(entries: &[Entry]) -> usize {
     let mut n = 0;
     let mut considered: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -955,7 +879,7 @@ fn expected_edges(entries: &[Entry]) -> usize {
     for (schema, t) in tables {
         let s = spec(schema).expect("写し方がある");
         for f in s.fields {
-            if !matches!(f.role, Role::Edge(_) | Role::Lifted(_) | Role::Inverse(_)) {
+            if !matches!(f.role, Role::Edge(_) | Role::Inverse(_)) {
                 continue;
             }
             if f.name == "supports_decisions" {
@@ -1031,7 +955,7 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
     let graph = design.graph();
     let count = |kind: Kind| graph.nodes().filter(|n| n.kind == kind.name()).count();
     let schema = |s: &str| legacy.by_schema(s).count();
-    // `check-meta` の件数の言い方: FSL の要求 / 技術要件 / 部品台帳。
+    // `check-meta` の件数の言い方: FSL の要求 / 技術要件。
     assert_eq!(count(Kind::FormalContract), fsl.len());
     // 不変条件（`INV-*`）も contract として載る。
     let invariants = design
@@ -1049,7 +973,8 @@ fn 実在する_meta_の全_object_が_adapter_を通って_graph_に載る() {
         schema("requirement-set") + schema("requirement")
     );
     assert_eq!(count(Kind::Hypothesis), schema("design-hypothesis"));
-    assert_eq!(count(Kind::Dependency), schema("component-ledger"));
+    // 部品は記録に持たない（`DEC-3E0Q1W`）。
+    assert_eq!(count(Kind::Dependency), 0);
     assert_eq!(count(Kind::Decision), schema("decision"));
     assert_eq!(count(Kind::Question), schema("question"));
     assert_eq!(count(Kind::Evidence), schema("evidence"));
@@ -1128,22 +1053,6 @@ fn 目標の_schema_と欄が登録される() {
     assert_eq!(rule("question"), None);
     // `provenance` は locator の欄で、relation の規則ではなく locator の規則。
     assert_eq!(rule("provenance"), None);
-}
-
-/// 採否の語が採用でないもの（知らない語を含む）は、`implements` にならない。
-#[test]
-fn 採用でない部品は_implements_にならない() {
-    for status in ["不適", "不採用", "採用候補", "条件付き", "要調査", "保留"] {
-        let body = COMPONENTS.replace("status = '採用'", &format!("status = '{status}'"));
-        let design = design_of(&with("meta/evidence/components.toml", &body));
-        let graph = design.graph();
-        let cmp = edges(&graph, "CMP-fix-001");
-        assert!(!cmp.iter().any(|(n, _)| *n == "implements"), "{status}");
-        assert!(
-            cmp.contains(&("supports_requirements", "TR-fix-01".to_owned())),
-            "{status}"
-        );
-    }
 }
 
 /// Probe の `targets` が指せるのは、仮説・要件（定量の上限も）・FSL の contract だけ。

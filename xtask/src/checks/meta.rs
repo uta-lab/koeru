@@ -145,7 +145,7 @@ fn find_req(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// 付け直しで opaque になる schema。 部品・規模・プロファイルは、
+/// 付け直しで opaque になる schema。 規模・プロファイルは、
 /// 付け直しでは ID を変えない。
 const RENUMBERED_SCHEMAS: &[&str] = &[
     "requirement-set",
@@ -361,39 +361,6 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
-    let decisions: BTreeSet<String> = snapshot
-        .by_schema("decision")
-        .filter_map(|r| r.str("id").map(str::to_owned))
-        .collect();
-    let mut components = 0usize;
-    for r in snapshot.by_schema("component-ledger") {
-        components += 1;
-        let file = r.provenance().path().display();
-        // 採否は判断記録が持つ。台帳が指す先が実在すること。
-        if let Some(d) = r.str("decided_by")
-            && !decisions.contains(d)
-        {
-            rep.error_at(
-                "meta.component-unknown-decision",
-                at(r),
-                format!("{file}: decided_by の `{d}` という判断記録は存在しない"),
-            );
-        }
-        // 決め切った採否には、理由と撤回条件が要る。 それを持つのは判断記録だけ。
-        // 「採用候補」「条件付き」「要調査」はまだ決めていないので対象外。
-        if matches!(r.str("status"), Some("採用" | "不適")) && r.str("decided_by").is_none() {
-            let id = r.str("id").unwrap_or("?");
-            rep.error_at(
-                "meta.component-missing-decision",
-                at(r),
-                format!(
-                    "{file}: `{id}` は採否を決めているのに decided_by が無い。\
-                     理由と撤回条件を持つ判断記録へ繋ぐこと"
-                ),
-            );
-        }
-    }
-
     // 参照できる ID。1件1ファイルのものと、収集ファイルの項目の両方。
     let mut ids: BTreeMap<String, PathBuf> = BTreeMap::new();
     for r in snapshot.records() {
@@ -487,11 +454,7 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
 
     rep.note_code(
         "meta.summary",
-        format!(
-            "FSL の要求 {} 件 / 技術要件 {} 件 / 部品台帳 {components} 件",
-            fsl.len(),
-            tr.len()
-        ),
+        format!("FSL の要求 {} 件 / 技術要件 {} 件", fsl.len(), tr.len()),
     );
     // ファイル単位の数え方。 記録ではなく、読んだファイルの数。
     rep.note_code(
@@ -539,7 +502,6 @@ mod tests {
         "meta.unknown-reference",
         "meta.unknown-requirement-reference",
         "meta.unknown-fsl-reference",
-        "meta.component-unknown-decision",
         "verification.unknown-evidence",
         "verification.unknown-hypothesis",
     ];
@@ -560,7 +522,6 @@ mod tests {
             "decision" => ("decisions/DEC-X00001.toml", None, "DEC-X00001"),
             "question" => ("questions/Q-X00001.toml", None, "Q-X00001"),
             "evidence" => ("evidence/EVID-X00001.toml", None, "EVID-X00001"),
-            "component-ledger" => ("evidence/components.toml", Some("component"), "CMP-fix-001"),
             "profile" => ("profiles/PROFILE-fix-1.toml", None, "PROFILE-fix-1"),
             "design-hypothesis" => ("hypotheses/HYP-X00001.toml", None, "HYP-X00001"),
             "requirement" => ("requirements/REQ-X00001.toml", None, "REQ-X00001"),
@@ -601,7 +562,7 @@ mod tests {
             for field in fields {
                 seen += 1;
                 let value = match field.name {
-                    "superseded_by" | "decided_by" | "closed_by" | "resolved_by" | "question" => {
+                    "superseded_by" | "closed_by" | "resolved_by" | "question" => {
                         format!("'{MISSING}'")
                     }
                     _ => format!("['{MISSING}']"),

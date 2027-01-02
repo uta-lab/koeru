@@ -14,27 +14,6 @@ use super::ontology::{Kind, Layer};
 use crate::knowledge::snapshot::{Fields, Record, SourceRecord};
 use crate::knowledge::{Id, KnowledgeSnapshot, is_requirement};
 
-/// target では何になるか。
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Meaning {
-    /// そのまま同じ種類の object になる。
-    Direct,
-    /// 複数の部品に分かれる。 graph の node は主たる部品の種類で持ち、残りは [`Part`] が言う。
-    /// 分けるのは D08。
-    Decomposed(&'static [Part]),
-}
-
-/// 分解された部品。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Part {
-    /// graph の object / resource になる部品。
-    Object(Kind),
-    /// object に付くデータのまま残る部品。
-    Data(&'static str),
-    /// 計算して出す derived view。 手書きの正本にしない。
-    View(&'static str),
-}
-
 /// 欄の役割。
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Role {
@@ -44,9 +23,6 @@ pub(crate) enum Role {
     Data,
     /// ほかの欄が決める関係の、逆向きの写し。 edge にしない（二重になる）。
     Mirror(&'static str),
-    /// 欄の値から、この名前の relation を [`super::lift`] が組み立てる。 記録の値で relation を
-    /// 分けるもの（`implements`）。 欄そのものは edge の規則を持たない。
-    Lifted(&'static str),
     /// 値の記録から、欄を持つ記録へ向かう、この名前の relation の edge になる（`formalizes`・
     /// `considers`）。 欄は関係の行き先の側に書かれていて、engine が逆向きに読む
     /// （`graph::Direction::Reverse`）。 起点の記録は書き換えない。
@@ -81,9 +57,8 @@ const fn data(name: &'static str) -> Field {
 #[derive(Debug)]
 pub(crate) struct SchemaSpec {
     pub(crate) schema: &'static str,
-    /// graph の node の種類。 分解されるものは主たる部品。
+    /// graph の node の種類。
     pub(crate) kind: Kind,
-    pub(crate) meaning: Meaning,
     /// 表題として読む欄。
     pub(crate) title: Option<&'static str>,
     pub(crate) fields: &'static [Field],
@@ -106,7 +81,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "requirement-set",
         kind: Kind::Requirement,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -126,7 +100,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "decision",
         kind: Kind::Decision,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -174,7 +147,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             edge("affects_questions", "affects"),
             edge("affects_evidence", "affects"),
             edge("affects_fsl", "affects"),
-            edge("affects_components", "affects"),
         ],
         open: false,
         file_fields: &[],
@@ -182,7 +154,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "question",
         kind: Kind::Question,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -202,7 +173,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             edge("affects_questions", "affects"),
             edge("affects_evidence", "affects"),
             edge("affects_fsl", "affects"),
-            edge("affects_components", "affects"),
         ],
         open: false,
         file_fields: &[],
@@ -210,7 +180,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "evidence",
         kind: Kind::Evidence,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -244,45 +213,14 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
             edge("affects_questions", "affects"),
             edge("affects_evidence", "affects"),
             edge("affects_fsl", "affects"),
-            edge("affects_components", "affects"),
         ],
         open: true,
-        file_fields: &[],
-    },
-    // 部品の台帳。 採否と理由は DEC、license と計測は EVID に分かれる。 部品があるか・版は
-    // いくつかは lock ファイルが正本で、ここからは引き直さない（`DEC-3E0Q1W`）。
-    // `kind` が dependency なのは、台帳を消す D08 まで行を graph の node として読むため。
-    // `CMP-*` を dependency の identity として残さない（実装計画 9.4）。
-    SchemaSpec {
-        schema: "component-ledger",
-        kind: Kind::Dependency,
-        meaning: Meaning::Decomposed(&[Part::Object(Kind::Decision), Part::Object(Kind::Evidence)]),
-        title: Some("name"),
-        fields: &[
-            data("name"),
-            data("purpose"),
-            data("license"),
-            data("status"),
-            data("note"),
-            data("domains"),
-            edge("decided_by", "decided_by"),
-            // 採用の部品だけが `implements`。 ほかは仮の名前（`DEC-FDA2XB`）。 どちらになるかは
-            // `status` で決まるので、`lift` が次の2つの欄に振り分ける。
-            Field {
-                name: "supports_requirements",
-                role: Role::Lifted("implements"),
-            },
-            edge("implements_requirements", "implements"),
-            edge("unadopted_requirements", "supports_requirements"),
-        ],
-        open: false,
         file_fields: &[],
     },
     // リリース対象。 運用の定義（operational resource）として残す（`DEC-FDA2XB`）。
     SchemaSpec {
         schema: "profile",
         kind: Kind::ReleaseProfile,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -302,7 +240,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: CONTRACT_SCHEMA,
         kind: Kind::FormalContract,
-        meaning: Meaning::Direct,
         title: None,
         fields: &[data("site")],
         open: false,
@@ -315,7 +252,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "design-hypothesis",
         kind: Kind::Hypothesis,
-        meaning: Meaning::Direct,
         title: None,
         fields: &[
             data("question"),
@@ -338,7 +274,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "requirement",
         kind: Kind::Requirement,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("statement"),
@@ -378,7 +313,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "probe",
         kind: Kind::Probe,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -414,7 +348,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "evidence-capability",
         kind: Kind::Capability,
-        meaning: Meaning::Direct,
         title: None,
         fields: &[
             data("hypothesis_kind"),
@@ -433,7 +366,6 @@ pub(crate) const SCHEMAS: &[SchemaSpec] = &[
     SchemaSpec {
         schema: "workload",
         kind: Kind::Workload,
-        meaning: Meaning::Direct,
         title: Some("title"),
         fields: &[
             data("title"),
@@ -599,10 +531,6 @@ impl<'a> Object<'a> {
         self.spec.kind.layer()
     }
 
-    pub(crate) fn meaning(&self) -> &'static Meaning {
-        &self.spec.meaning
-    }
-
     /// 表題。 持たない種類は `None`。
     pub(crate) fn title(&self) -> Option<&'a str> {
         let record: &'a Record = self.record;
@@ -654,10 +582,6 @@ impl<'a> Object<'a> {
 
     pub(crate) fn as_workload(&self) -> Option<Workload<'a>> {
         (self.spec.schema == "workload").then_some(Workload(self.record))
-    }
-
-    pub(crate) fn as_component(&self) -> Option<Component<'a>> {
-        (self.spec.schema == "component-ledger").then_some(Component(self.record))
     }
 
     pub(crate) fn as_profile(&self) -> Option<ReleaseProfile<'a>> {
@@ -1163,94 +1087,6 @@ impl CalculationInput<'_> {
                 && self.unit().is_some()
                 && (!self.0.has("value") || self.value().is_some())
         }
-    }
-}
-
-/// 部品の台帳の1行。
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Component<'a>(&'a Record);
-
-impl<'a> Component<'a> {
-    pub(crate) fn name(&self) -> Option<&'a str> {
-        text(self.0, "name")
-    }
-
-    pub(crate) fn purpose(&self) -> Option<&'a str> {
-        text(self.0, "purpose")
-    }
-
-    /// license の記述。 目標では EVID に戻る部分。
-    pub(crate) fn license(&self) -> Option<&'a str> {
-        text(self.0, "license")
-    }
-
-    /// 採否の語。 値は legacy の語彙のまま。 [`Adoption::parse`] が読む。
-    pub(crate) fn status(&self) -> Option<&'a str> {
-        text(self.0, "status")
-    }
-
-    pub(crate) fn adoption(&self) -> Option<Adoption> {
-        Adoption::parse(self.status()?)
-    }
-
-    pub(crate) fn note(&self) -> Option<&'a str> {
-        text(self.0, "note")
-    }
-
-    pub(crate) fn domains(&self) -> Vec<String> {
-        self.0.strs("domains")
-    }
-
-    /// 採否を決めた判断。
-    pub(crate) fn decided_by(&self) -> Option<&'a str> {
-        text(self.0, "decided_by")
-    }
-
-    /// この部品が実現する要件。 graph の `implements`。
-    pub(crate) fn supports_requirements(&self) -> Vec<String> {
-        self.0.strs("supports_requirements")
-    }
-}
-
-/// 台帳の採否の語。 語彙は legacy のまま1対1で持つ。 まとめ直さない
-/// （「不適」と「不採用」を同じ扱いにするかは、まだ誰も決めていない）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Adoption {
-    /// 採用
-    Adopted,
-    /// 不適
-    Unsuitable,
-    /// 不採用
-    Rejected,
-    /// 候補外
-    OutOfScope,
-    /// 採用候補
-    Candidate,
-    /// 条件付き
-    Conditional,
-    /// 要調査
-    NeedsResearch,
-    /// 要選定
-    NeedsSelection,
-    /// 参照 / 参照のみ
-    Reference,
-}
-
-impl Adoption {
-    /// 知らない語は `None`。 黙って候補として扱わない。
-    pub(crate) fn parse(raw: &str) -> Option<Self> {
-        Some(match raw {
-            "採用" => Self::Adopted,
-            "不適" => Self::Unsuitable,
-            "不採用" => Self::Rejected,
-            "候補外" => Self::OutOfScope,
-            "採用候補" => Self::Candidate,
-            "条件付き" => Self::Conditional,
-            "要調査" => Self::NeedsResearch,
-            "要選定" => Self::NeedsSelection,
-            "参照" | "参照のみ" => Self::Reference,
-            _ => return None,
-        })
     }
 }
 

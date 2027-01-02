@@ -18,7 +18,7 @@
 //!
 //! - `check-meta` / `check-references` / `check-schema` — X01〜X05 の土台（snapshot・graph・診断）の上
 //! - `check-budgets` — 配分を持つ定量の要件を読む
-//! - `check-coverage` — 旧い meta（`CMP`）を `Entry` のまま読む互換 view。 D08 の切り替えまで
+//! - `check-coverage` — 要件ごとに、何が覆っているかを並べる
 
 use std::path::Path;
 
@@ -43,7 +43,7 @@ pub(crate) use transition::{Version, check_transition};
 /// 検査が読むもの。 コマンドを選ぶ前に1度だけ組み立てて、どの検査にも同じものを渡す。
 pub(crate) struct CheckContext<'a> {
     pub(crate) root: &'a Path,
-    /// 旧い消費者（`check-budgets`、`CMP` の互換 view、ファイル単位の数え方）が読む。
+    /// 読んだファイルごとの表。 `snapshot` に無い読み方（配分の数え直しなど）をする検査が引く。
     pub(crate) entries: &'a [Entry],
     /// meta と FSL を型つきで読んだもの。 新しい検査はこちらから読む。
     pub(crate) snapshot: &'a KnowledgeSnapshot,

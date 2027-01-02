@@ -79,7 +79,6 @@ fn check_targets(snapshot: &KnowledgeSnapshot, design: &Design, rep: &mut Report
     // 旧い欄の一覧は、ファイル直下の欄にだけ当てられている。 収集ファイルの項目は、ここで見る。
     let seen_elsewhere = |r: &Record, field: &Field| {
         CHECKED_ELSEWHERE.contains(&field.name)
-            || (r.schema() == "component-ledger" && field.name == "decided_by")
             || (is_one_per_file(r.schema())
                 && [REQUIREMENT_FIELDS, FSL_FIELDS, META_FIELDS]
                     .iter()
@@ -92,7 +91,7 @@ fn check_targets(snapshot: &KnowledgeSnapshot, design: &Design, rep: &mut Report
         for field in spec.fields.iter().filter(|f| !seen_elsewhere(r, f)) {
             // 欄が関係の行き先の側に書かれていれば、値の側が起点になる。
             let admits = match field.role {
-                Role::Edge(name) | Role::Lifted(name) => relation(name).map(|rule| rule.to),
+                Role::Edge(name) => relation(name).map(|rule| rule.to),
                 Role::Mirror(name) | Role::Inverse(name) => relation(name).map(|rule| rule.from),
                 // 仮説が属する問い。 関係の名前は持たないが、ID を書く欄。
                 Role::Data if r.schema() == "design-hypothesis" && field.name == "question" => {

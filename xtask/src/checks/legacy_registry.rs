@@ -31,7 +31,6 @@ pub(super) const META_FIELDS: &[&str] = &[
     "supports_decisions",
     "affects_questions",
     "affects_evidence",
-    "affects_components",
     "blocks_profiles",
     "decisions",
     "supersedes",
@@ -39,7 +38,7 @@ pub(super) const META_FIELDS: &[&str] = &[
 
 /// 1件1ファイルの schema。 上の欄が graph の edge になるのはこの記録だけ。
 ///
-/// 収集ファイルの項目（`[[component]]` など）はこれらの欄を持たない。 収集ファイルの
+/// 収集ファイルの項目（`[[requirement]]` など）はこれらの欄を持たない。 収集ファイルの
 /// 直下に置かれた欄は記録ではないので edge にならず、`check-meta` が `SourceRecord` で
 /// 読んで、行き先の実在だけを graph に尋ねる。
 const ENTITY_SCHEMAS: &[&str] = &["decision", "question", "evidence", "profile"];
@@ -77,10 +76,6 @@ const NODE_KINDS: &[NodeKind] = &[
     NodeKind {
         schema: "evidence",
         kind: "evidence",
-    },
-    NodeKind {
-        schema: "component-ledger",
-        kind: "component",
     },
     NodeKind {
         schema: "profile",
@@ -214,13 +209,14 @@ mod tests {
         }
     }
 
-    /// 収集ファイルの schema も node にする。 `affects_components` などの行き先になる。
+    /// 収集ファイルの schema も node にする。 `affects_requirements` などの行き先になる。
     #[test]
     fn 収集ファイルの項目も_node_になる() {
         let reg = registry();
-        for schema in ["requirement-set", "component-ledger"] {
-            assert!(reg.kind_for_schema(schema).is_some(), "{schema}");
-        }
+        assert_eq!(
+            reg.kind_for_schema("requirement-set"),
+            Some(REQUIREMENT_KIND)
+        );
         assert_eq!(reg.fsl_node_kind, Some(FSL_KIND));
     }
 }

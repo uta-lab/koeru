@@ -2,31 +2,24 @@
 //!
 //! やることは2つ。
 //!
-//! - 記録の欄から、正規の relation の edge を作れる形に組み立てる（`DEC-FDA2XB`）。
-//!   組み立てるのは読んだ記録の写しで、meta のファイルは書き換えない
-//!   - FSL の contract を記録として加える（id と宣言の場所だけ。 FSL の ID は meta の記録では
-//!     ないが、node と出どころを持たせるため）。 REQ との関係（`formalizes`、contract から REQ。
-//!     提案書 5.2.2）は REQ の `formalized_as` を逆向きに読む規則が作る
-//!   - 部品の `supports_requirements` を、採用なら `implements_requirements`、それ以外なら
-//!     `unadopted_requirements` に振り分ける
+//! - FSL の contract を記録として加える（id と宣言の場所だけ。 FSL の ID は meta の記録では
+//!   ないが、node と出どころを持たせるため）。 REQ との関係（`formalizes`、contract から REQ。
+//!   提案書 5.2.2）は、REQ の `formalized_as` を逆向きに読む規則が作る
 //! - 読んだものが target の意味で引けているかを検査する（[`Design::audit`]）
 //!
-//! 組み立てた欄は、`lift` が加える欄で、meta のファイルには現れない。 逆向きの規則で読めるものは
-//! 欄を足さない——相手の記録の内容の digest が、書かれていない欄で変わらないようにするため。
-//!
-//! 値からの振り分け（`implements`）は、engine が値から relation を決められるように
-//! なるまで、ここで組み立てる（X05 への要求。 D00 の後の作業）。
+//! meta の記録には欄を足さない——相手の記録の内容の digest が、書かれていない欄で変わらない
+//! ようにするため。
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::identity::{IdentityError, TargetId};
-use super::legacy::{Adoption, CONTRACT_SCHEMA, Object, Role, SourceFile, spec};
+use super::legacy::{CONTRACT_SCHEMA, Object, Role, SourceFile, spec};
 use super::ontology::{Kind, relation};
 use crate::diagnostic::{Report, Severity};
 use crate::graph::{GraphIssue, NodeKey, Relation, RelationClass, SemanticGraph};
 use crate::knowledge::fsl::fsl_sites_view;
-use crate::knowledge::model::{Entry, Shape, is_one_per_file, is_target_only, list_of, str_of};
+use crate::knowledge::model::{Entry, Shape, is_one_per_file, is_target_only};
 use crate::knowledge::{Id, KnowledgeSnapshot, load_view};
 use crate::repo::{Rename, RepoView, RevisionRef, ViewError};
 
@@ -70,8 +63,6 @@ pub(crate) enum DesignIssue {
     },
     /// この adapter に写し方が無い schema。 読み込みは通るのに target の意味で引けない。
     UnmappedSchema { schema: &'static str },
-    /// 部品の採否の語が、知っている語彙に無い。
-    UnknownStatus { id: Id, raw: String },
     /// 同じ種類のファイルが改名され、ID が変わった。 ID は内容を直しても変わらない
     /// （`DEC-FDA2XB`）ので、付け直しか置き換えかを人が確かめる。
     IdentityChanged {
@@ -154,7 +145,6 @@ impl Design {
         mut issues: Vec<DesignIssue>,
     ) -> Self {
         let mut all: Vec<Entry> = entries.iter().map(duplicate).collect();
-        lift_components(&mut all);
         all.extend(contract_entries(root, fsl_sites, &mut issues));
         let (snapshot, dups) = KnowledgeSnapshot::from_entries(&all);
         issues.extend(dups.into_iter().map(DesignIssue::Load));
@@ -368,8 +358,8 @@ impl Design {
                 }
             }
             for f in spec.fields {
-                // 組み立てる欄と逆向きに読む欄も、値が ID の形に読めないと edge にならない。
-                if !matches!(f.role, Role::Edge(_) | Role::Lifted(_) | Role::Inverse(_)) {
+                // 逆向きに読む欄も、値が ID の形に読めないと edge にならない。
+                if !matches!(f.role, Role::Edge(_) | Role::Inverse(_)) {
                     continue;
                 }
                 for raw in references(r, f.name) {
@@ -382,57 +372,7 @@ impl Design {
                     }
                 }
             }
-            if let Some(c) = Object::new(r).and_then(|o| o.as_component())
-                && let Some(raw) = c.status()
-                && c.adoption().is_none()
-            {
-                out.push(DesignIssue::UnknownStatus {
-                    id: id.clone(),
-                    raw: raw.to_owned(),
-                });
-            }
         }
-    }
-}
-
-/// 収集ファイルの項目の表を、書き換えられる形で順に渡す。
-fn for_each_item(e: &mut Entry, mut f: impl FnMut(&mut toml::Table)) {
-    let Some((key, _, _)) = e.shape.collection else {
-        return;
-    };
-    let Some(items) = e.table.get_mut(key).and_then(toml::Value::as_array_mut) else {
-        return;
-    };
-    for item in items.iter_mut().filter_map(toml::Value::as_table_mut) {
-        f(item);
-    }
-}
-
-fn string_array(values: Vec<String>) -> toml::Value {
-    toml::Value::Array(values.into_iter().map(toml::Value::String).collect())
-}
-
-/// 部品の `supports_requirements` を、採用なら `implements_requirements`、それ以外
-/// （知らない採否の語を含む）なら `unadopted_requirements` に振り分ける（`DEC-FDA2XB`）。
-fn lift_components(all: &mut [Entry]) {
-    for e in all
-        .iter_mut()
-        .filter(|e| e.shape.schema == "component-ledger")
-    {
-        for_each_item(e, |item| {
-            let reqs = list_of(item, "supports_requirements");
-            if reqs.is_empty() {
-                return;
-            }
-            let adopted =
-                str_of(item, "status").and_then(Adoption::parse) == Some(Adoption::Adopted);
-            let field = if adopted {
-                "implements_requirements"
-            } else {
-                "unadopted_requirements"
-            };
-            item.insert(field.to_owned(), string_array(reqs));
-        });
     }
 }
 

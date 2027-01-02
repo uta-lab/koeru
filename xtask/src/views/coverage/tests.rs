@@ -22,7 +22,7 @@ formalized_as = ['REQ-fix-001']
 
 [[requirement]]
 id = 'TR-fix-02'
-title = '採用していない部品にしか結びつかない'
+title = '調査にしか結びつかない'
 confidence = 'Fact'
 statement = '本文'
 
@@ -53,49 +53,6 @@ confidence = 'Fact'
 statement = '本文'
 ";
 
-const COMPONENTS: &str = "schema = 'component-ledger'
-
-[[component]]
-id = 'CMP-fix-001'
-name = '採用'
-purpose = '用途'
-license = 'MIT'
-status = '採用'
-decided_by = 'DEC-fix-001'
-domains = ['fix']
-supports_requirements = ['TR-fix-01']
-
-[[component]]
-id = 'CMP-fix-002'
-name = '不適'
-purpose = '用途'
-license = 'GPL'
-status = '不適'
-decided_by = 'DEC-fix-001'
-domains = ['fix']
-supports_requirements = ['TR-fix-02']
-
-[[component]]
-id = 'CMP-fix-003'
-name = '採用候補'
-purpose = '用途'
-license = 'MIT'
-status = '採用候補'
-domains = ['fix']
-supports_requirements = ['TR-fix-02']
-";
-
-const DECISION: &str = "schema = 'decision'
-id = 'DEC-fix-001'
-title = '採否'
-status = 'accepted'
-owner = 'x'
-options = ['a']
-selected = 'a'
-rationale = '理由'
-review_triggers = ['t']
-";
-
 const EVIDENCE: &str = "schema = 'evidence'
 id = 'EVID-fix-001'
 title = '調査'
@@ -124,7 +81,6 @@ const FSL: &str = "model Fix {
 }
 ";
 
-const COMPONENTS_PATH: &str = "meta/evidence/components.toml";
 const PROBE_PATH: &str = "meta/verification/probes/PROBE-P00001.toml";
 const CODE_PATH: &str = "crates/x/src/a.rs";
 
@@ -136,9 +92,7 @@ fn up(text: &str) -> String {
 fn files() -> BTreeMap<String, String> {
     [
         ("meta/requirements/fix.toml", REQUIREMENTS),
-        (COMPONENTS_PATH, COMPONENTS),
         ("meta/evidence/EVID-fix-001.toml", EVIDENCE),
-        ("meta/decisions/DEC-fix-001.toml", DECISION),
         (PROBE_PATH, PROBE),
         ("specs/fix.fsl", FSL),
         (CODE_PATH, "// `TR-fix-01` を守る。\n"),
@@ -235,18 +189,6 @@ fn 引用を1つ消すと_その要件だけが_implements_から外れる() {
     assert!(!row(&after, "TR-fix-06").implements.is_covered());
 }
 
-/// 台帳の採用行は、あっても無くても数を変えない。
-#[test]
-fn 部品の台帳は_implements_を変えない() {
-    let adopted = COMPONENTS.replace("status = '採用候補'", "status = '採用'");
-    let mut f = files();
-    f.insert(COMPONENTS_PATH.to_owned(), up(&adopted));
-    let with = coverage_of(&f);
-    f.remove(COMPONENTS_PATH);
-    assert_eq!(with, coverage_of(&f));
-    assert_eq!(with.summary().implemented, 1);
-}
-
 #[test]
 fn formalizes_implements_targets_は別々に出る() {
     let coverage = coverage_of(&files());
@@ -310,9 +252,7 @@ fn 件数は関係ごとに数える() {
 fn 何も覆われていない要件だけの_repository() {
     let mut f = files();
     for path in [
-        COMPONENTS_PATH,
         "meta/evidence/EVID-fix-001.toml",
-        "meta/decisions/DEC-fix-001.toml",
         PROBE_PATH,
         "specs/fix.fsl",
         CODE_PATH,

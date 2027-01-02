@@ -313,17 +313,11 @@ pub(crate) const RELATIONS: &[RelationSpec] = &[
     ),
     // ここから下は legacy の欄を写すための仮の名前。 `EVID.supports_decisions` は
     // `considers` の逆向きとして正規にしたので、ここには無い（`DEC-FDA2XB`）。
-    // 調査が支える要件と、採用以外の部品が結びつく要件。 前者は D08 が1件ずつ見る。
-    // 後者は、採用の部品だけが `implements` になる（`DEC-FDA2XB`）。
+    // 調査が支える要件。
     transitional(
         "supports_requirements",
-        Ends::Of(&[Kind::Evidence, Kind::Dependency]),
+        Ends::Of(&[Kind::Evidence]),
         Ends::Of(&[Kind::Requirement]),
-    ),
-    transitional(
-        "decided_by",
-        Ends::Of(&[Kind::Dependency]),
-        Ends::Of(&[Kind::Decision]),
     ),
     transitional(
         "blocks_profiles",
