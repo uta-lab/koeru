@@ -8,6 +8,7 @@ import {
   ArmInputDocument,
   BundledModelNoticeDocument,
   ChooseRecordingOrderDocument,
+  FinishTakeDocument,
   InputEnvelopeDocument,
   ReviewQueueDocument,
   SongBankSongsDocument,
@@ -332,6 +333,41 @@ export const 収録中に開き直した: Story = {
     await waitFor(() => expect(canvasElement.textContent).toContain("止める"));
     // 収録中に「録る」を出さない（`REQ-F5HF3B`）。
     await expect(canvasElement.textContent).not.toContain("「録る」は止めるまで");
+  },
+};
+
+/** 「止める」は試唱の側にもあるので、読む行の面に絞る。 */
+const 続けて録り始める = async (canvasElement: HTMLElement) => {
+  const canvas = within(
+    await within(canvasElement).findByRole("region", { name: "次に読む" }),
+  );
+  await userEvent.click(canvas.getByRole("button", { name: "続けて録る" }));
+  await canvas.findByRole("button", { name: /^止める/ });
+  return canvas;
+};
+
+/**
+ * 連続収録をやめると、録っていた途中の1回は「途中で止めた」として確定する（`REQ-9CQ937`）。
+ * 止めるべき録音も、もう一度の確定も残らない。
+ */
+export const 続けて録るのをやめる: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    入力({ chosen: "builtin", open: true });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await 続けて録り始める(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "続けて録るのをやめる" }));
+    await waitFor(() =>
+      expect(on(FinishTakeDocument).sent()).toMatchObject([
+        { lease: leaseOf(ID), capture: "capture", interrupted: true },
+      ]),
+    );
+    await waitFor(() => expect(canvas.getByRole("button", { name: "続けて録る" })).toBeEnabled());
+    await expect(canvas.queryByRole("button", { name: /^止める/ })).toBeNull();
+    await expect(on(FinishTakeDocument).sent()).toHaveLength(1);
+    await expect(on(StartTakeDocument).sent()).toHaveLength(1);
   },
 };
 
