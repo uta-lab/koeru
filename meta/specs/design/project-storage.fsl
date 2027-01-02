@@ -23,11 +23,16 @@
 //
 // ASSUME-9: 予定を閉じるのは、テイクの行・受領証と同じトランザクション。 応答が失われて
 //           consumer が同じ操作を送り直しても、予定は閉じているのでテイクは増えない。
-//           送り直しには受領証から同じ結果を返す。
+//           送り直しには受領証から同じ結果を返す。 次を録っている間に届いた送り直しにも同じ。
+//
+// ASSUME-10: 取りこぼしがあったかは、録り終えてファイルを確定してから数える（REQ-H70YXC）。
+//           無効なテイクも、有効なテイクと同じ順で、行・受領証・ファイルを残す（OBL-FFEJF4）。
 
 spec KoeruProjectStorage {
   type ListItem = 0..1
   type Count = 0..3
+  // 確定したファイルの数。 有効なテイク、無効なテイク、孤児のぶんを合わせて数える
+  type FileCount = 0..4
 
   const MAX_TAKES = 2
   const MAX_CRASHES = 1
@@ -43,7 +48,7 @@ spec KoeruProjectStorage {
     item:      Map<ListItem, ItemState>,
     takes:     Map<ListItem, Count>,
     invalid:   Map<ListItem, Count>,
-    finalized: Map<ListItem, Count>,
+    finalized: Map<ListItem, FileCount>,
     recording: Option<ListItem>,
     wav:       WavFile,
     orphans:   Map<ListItem, Count>,
@@ -59,11 +64,11 @@ spec KoeruProjectStorage {
     stale:     Map<ListItem, Count>,
     // 起動時の検証が放棄の印を付けた予定。 消さない
     abandoned: Map<ListItem, Count>,
-    // テイクの行と一緒に閉じた予定
+    // 有効なテイクの行と一緒に閉じた予定
     closed_take:  Map<ListItem, Count>,
-    // テイクにならずに閉じた予定（無効で捨てた、孤児を捨てた）
+    // 有効なテイクにならずに閉じた予定（無効として保存した、孤児を捨てた）
     closed_other: Map<ListItem, Count>,
-    // 最後にコミットしたテイクの受領証（ASSUME-9）
+    // 最後にコミットしたテイクの受領証（ASSUME-9）。 無効なテイクにも残す
     receipt:   Option<ListItem>,
     idle_crashes: Count
   }
@@ -92,7 +97,8 @@ spec KoeruProjectStorage {
 
   def complete() = forall i: ListItem { item[i] == Adopted }
 
-  // 録る前に予定を台帳へ書いてコミットする（ASSUME-8）。 まだファイルは無い
+  // 録る前に予定を台帳へ書いてコミットする（ASSUME-8）。 まだファイルは無い。
+  // 完成したあとの録り足し（OBL-0VD2KC）も、この手から始める
   fair action declare_capture(i: ListItem) {
     requires recording == none
     requires wav == NoFile
@@ -139,9 +145,10 @@ spec KoeruProjectStorage {
     receipt = some(i)
   }
 
+  // 取りこぼしを見つけたテイクを、無効として保存する（ASSUME-10）。 ファイルは消さない
   action discard_invalid_take() {
     requires recording is some(i)
-    requires wav == Writing
+    requires wav == Finalized
     requires closed_other[i] < 3
     recording = none
     wav = NoFile
@@ -150,12 +157,13 @@ spec KoeruProjectStorage {
     active = none
     open[i] = open[i] - 1
     closed_other[i] = closed_other[i] + 1
+    receipt = some(i)
   }
 
   // 応答が届かなかった consumer が、同じ操作を送り直す（ASSUME-9）。
-  // 予定はもう閉じているので、コミットの手は再び開かない。受領証から同じ結果を返すだけ
+  // 予定はもう閉じているので、コミットの手は再び開かない。受領証から同じ結果を返すだけ。
+  // 録っている途中の次の1本には触らないので、録音中でも答える
   action retry_commit() {
-    requires recording == none
     requires receipt != none
     receipt = receipt
   }
@@ -170,13 +178,6 @@ spec KoeruProjectStorage {
     requires complete()
     requires recording == none
     handoff = Exported
-  }
-
-  action record_more_after_complete(i: ListItem) {
-    requires complete()
-    requires recording == none
-    requires invalid[i] < MAX_TAKES
-    invalid[i] = invalid[i] + 1
   }
 
   // 書きかけだけが失われる。確定済みファイルと DB の行は残る（DEC-HJJJT1）。
@@ -257,13 +258,14 @@ spec KoeruProjectStorage {
   // この層が背負う契約：ファイルの無いテイク行が DB にできない
   @requirement("INV-CMQ9GD", "ファイルの無いテイク行が DB にできない")
   invariant NoOrphanTakeRow {
-    forall i: ListItem { takes[i] <= finalized[i] }
+    forall i: ListItem { takes[i] + invalid[i] <= finalized[i] }
   }
 
   // 確定済みで未コミットのファイルが1本あるなら、確定数はコミット数より必ず多い
   invariant FinalizedAheadOfCommitted {
     forall i: ListItem {
-      (wav == Finalized and recording == some(i)) => takes[i] + orphans[i] < finalized[i]
+      (wav == Finalized and recording == some(i))
+        => takes[i] + invalid[i] + orphans[i] < finalized[i]
     }
   }
 
@@ -272,8 +274,8 @@ spec KoeruProjectStorage {
     (wav != NoFile) => recording != none
   }
 
-  // 確定済みファイルの内訳は3つしかない。コミット済み、クラッシュで置き去りになった分、
-  // そしていま確定していてまだコミットしていない1本。
+  // 確定済みファイルの内訳は4つしかない。有効なテイク、無効なテイク、クラッシュで
+  // 置き去りになった分、そしていま確定していてまだコミットしていない1本。
   // NoOrphanTakeRow を帰納法で示すために要る補助（この領域の真理）。
   invariant CrashesBounded {
     crashes <= MAX_CRASHES
@@ -282,7 +284,7 @@ spec KoeruProjectStorage {
   invariant FinalizedAccountedFor {
     forall i: ListItem {
       finalized[i]
-        <= takes[i] + orphans[i]
+        <= takes[i] + invalid[i] + orphans[i]
            + (if (wav == Finalized and recording == some(i)) then 1 else 0)
     }
   }
@@ -296,7 +298,7 @@ spec KoeruProjectStorage {
   // NoOrphanTakeRow をこの向きから支える（dismiss で finalized が負に落ちない根拠）
   @requirement("INV-W4RE26", "テイクにも孤児にも、必ず対応する確定済みファイルがある")
   invariant OrphanHasFile {
-    forall i: ListItem { takes[i] + orphans[i] <= finalized[i] }
+    forall i: ListItem { takes[i] + invalid[i] + orphans[i] <= finalized[i] }
   }
 
   invariant RecordingImpliesRoom {
@@ -336,14 +338,14 @@ spec KoeruProjectStorage {
     forall i: ListItem { orphans[i] <= open[i] }
   }
 
-  // どのテイクにも、閉じた予定が1つずつある
+  // どの有効なテイクにも、閉じた予定が1つずつある
   invariant EveryTakeClosedAnIntent {
     forall i: ListItem { takes[i] == closed_take[i] }
   }
 
   // 受領証があるのは、その行にコミット済みのテイクがあるときだけ
   invariant ReceiptBacksATake {
-    forall i: ListItem { receipt == some(i) => takes[i] > 0 }
+    forall i: ListItem { receipt == some(i) => takes[i] + invalid[i] > 0 }
   }
 
   invariant IdleCrashesBounded {

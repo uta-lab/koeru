@@ -32,6 +32,9 @@ refinement ProjectDesignRefinesRequirements {
   // DB へ行が載った瞬間が、要求層の「テイクが確定した」
   action commit_take() -> finalize_valid_take()
 
+  // 完成したあとの録り足しに、専用の手は無い。 この層では完成の前と同じ手順で録り、
+  // 無効なら discard_invalid_take として見える
+
   // クラッシュは2通りに割れる。書きかけを失ったか、確定済みを孤児として残したか。
   // **要求層はどちらになるかを決めない。** 決めるのは書き込みがどこまで進んでいたかで、
   // それはこの層しか知らない
