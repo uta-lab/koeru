@@ -250,7 +250,7 @@ pub fn verify<R: Read + Seek>(
     }
 
     // **アーカイブを丸ごと読み込まない。** 275MB の配布物で ZIP と UAR を
-    // 順に検証すると、そのぶんが常駐に乗る（`BUDGET-MEMORY-001`）。
+    // 順に検証すると、そのぶんが常駐に乗る（`REQ-KZEH30`）。
     // 突き合わせが要るのはテキストだけで、WAV は先頭 44 バイトで足りる。
     source.seek(SeekFrom::Start(0))?;
     let mut archive = ZipArchive::new(BufReader::new(source))?;

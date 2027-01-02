@@ -10,4 +10,3 @@ excludes = [
   '実測が要る未決（M2 以降で閉じる）',
 ]
 decisions = []
-budgets = []

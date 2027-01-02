@@ -51,6 +51,3 @@ affects_decisions = [
   'DEC-5G2CEN',
   'DEC-J9MZ3Z',
 ]
-affects_components = [
-  'CMP-130',
-]

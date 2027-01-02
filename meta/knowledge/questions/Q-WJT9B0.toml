@@ -35,9 +35,7 @@ blocks_profiles = [
 affects_requirements = [
   'REQ-NZ6BNG',
   'REQ-BV92MN',
-]
-affects_budgets = [
-  'BUDGET-MEMORY-001',
+  'REQ-KZEH30',
 ]
 
 # 移行前に、この論点が置かれていた節の導入文。

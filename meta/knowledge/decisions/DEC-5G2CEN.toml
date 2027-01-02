@@ -101,11 +101,3 @@ affects_evidence = [
   'EVID-Q7BSV7',
   'EVID-KW9AYT',
 ]
-affects_components = [
-  'CMP-003',
-  'CMP-004',
-  'CMP-059',
-]
-affects_budgets = [
-  'BUDGET-MEMORY-001',
-]

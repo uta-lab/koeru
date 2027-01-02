@@ -26,8 +26,3 @@ review_triggers = [
   'ローカル完結の前提が変わったとき',
   'Tauri で到達できない OS 固有要件が出たとき',
 ]
-affects_components = [
-  'CMP-014',
-  'CMP-015',
-  'CMP-052',
-]

@@ -49,17 +49,11 @@ affects_requirements = [
   'REQ-KVA8A7',
   'REQ-RW7E51',
   'REQ-2B8XSG',
+  'REQ-FE43WT',
 ]
 affects_decisions = [
   'DEC-YQHP7C',
 ]
 affects_evidence = [
   'EVID-KW9AYT',
-]
-affects_components = [
-  'CMP-048',
-  'CMP-107',
-]
-affects_budgets = [
-  'BUDGET-LATENCY-001',
 ]

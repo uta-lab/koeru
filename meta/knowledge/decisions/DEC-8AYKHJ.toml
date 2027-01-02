@@ -77,10 +77,3 @@ affects_requirements = [
   "REQ-NSFE14",
   "REQ-A9SEAV",
 ]
-affects_components = [
-  "CMP-108",
-  "CMP-109",
-  "CMP-110",
-  "CMP-111",
-  "CMP-112",
-]
