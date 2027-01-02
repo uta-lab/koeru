@@ -36,6 +36,9 @@ const RecordingInput = graphql(`
 const UNWRITABLE =
   "保存先に書き込めなくなったので、録音を止めました。録っていた行は保存できていません。前に録ったテイクはそのままです。空き容量と、保存先のドライブがつながっているかを確かめて、もう一度録ってください。";
 
+/** 確定を断られた枝のうち、この画面が止められる録音がもう無いもの。 */
+const ENDED = new Set(["RecoveryRequired", "ProjectLeaseExpired"]);
+
 /** 止めるのが先でも失敗が先でも、書けなかったことは同じ文で出す。 */
 const isUnwritable = (cause: unknown) =>
   cause instanceof FinishRefused && cause.code === "wav.io_failed";
@@ -300,17 +303,20 @@ export const useRecorder = ({
    * できない。
    */
   const finish = useCallback(async () => {
-    const before = leftover.current;
-    leftover.current = null;
+    /** 録音が残っていれば「止める」を戻し、出す理由を返す。 */
     const failed = (cause: unknown, left: boolean) => {
       // ドライブごと消えると、書き込みより先に台帳の失敗が返ることがある。 原因は同じ。
       const shown =
         interrupted.current || isUnwritable(cause) ? new Error(UNWRITABLE, { cause }) : cause;
-      if (left) {
-        leftover.current = { cause: shown };
-        setRecording(true);
-      }
+      leftover.current = left ? { cause: shown } : null;
+      if (left) setRecording(true);
       return shown;
+    };
+    /** 録音はもう無い。 戻した「止める」が空振りしただけなら、先に出した理由を残す。 */
+    const gone = (cause: unknown) => {
+      const before = leftover.current;
+      leftover.current = null;
+      return before === null ? cause : before.cause;
     };
 
     let capture: CaptureId | null;
@@ -320,16 +326,14 @@ export const useRecorder = ({
       // 録音は続いていることがある。 残っていないのに戻しても、押せば消える。 逆は戻れない。
       throw failed(cause, true);
     }
-    // 戻した「止める」が空振りしただけなら、先に出した理由を残す。
-    if (capture === null) throw before?.cause ?? new Error("収録していない");
+    if (capture === null) throw gone(new Error("収録していない"));
 
     try {
       return await finishTake(lease, capture);
     } catch (cause) {
-      // 録音は終わっていて、予定だけが残っている。 戻すと、押しても消えない「止める」になる。
-      if (cause instanceof FinishRefused && cause.kind === "RecoveryRequired") {
-        throw before?.cause ?? failed(cause, false);
-      }
+      // 録音は終わっていて予定だけが残っているか、音源が閉じている。 戻すと、押しても消えない
+      // 「止める」になる。
+      if (cause instanceof FinishRefused && ENDED.has(cause.kind)) throw gone(cause);
       let left = true;
       try {
         left = (await readCapture(lease)) !== null;

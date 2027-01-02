@@ -361,7 +361,7 @@ export const 確定したか分からない失敗: Story = 止めると出る(()
         outcome: {
           __typename: "StorageProblem",
           commit: "UNKNOWN",
-          code: "sqlite.io_failed",
+          code: "ledger.db_failed",
           message: "台帳を読めない",
         },
       },
@@ -383,20 +383,22 @@ export const 止めるときに読めない: Story = {
   },
 };
 
-const 断られた = (code: string, message: string): FinishTakeMutation => ({
-  finishTake: {
-    outcome: { __typename: "StorageProblem", commit: "NOT_COMMITTED", code, message },
-  },
+const 断られた = (
+  commit: "NOT_COMMITTED" | "UNKNOWN",
+  code: string,
+  message: string,
+): FinishTakeMutation => ({
+  finishTake: { outcome: { __typename: "StorageProblem", commit, code, message } },
 });
 
 /** 書き込みの失敗。 録音はそこで終わっている。 */
 const 書けない = () => {
   rust?.録り終える();
-  return 断られた("wav.io_failed", "テイクの書き込みに失敗した");
+  return 断られた("NOT_COMMITTED", "wav.io_failed", "テイクの書き込みに失敗した");
 };
 
-/** 確定の前に落ちた。 Rust は録り続けている。 */
-const 台帳に書けない = 断られた("sqlite.io_failed", "台帳に書けない");
+/** 確定の前に台帳が落ちた。 Rust は録り続けている。 確定したか分からないので、1回ずつ送り直す。 */
+const 台帳に書けない = 断られた("UNKNOWN", "ledger.db_failed", "台帳に書けない");
 
 /**
  * 録っている途中で保存先に書けなくなった。 止めるのを待たずに止まり、原因と戻り方が出る。
@@ -448,11 +450,14 @@ export const 書けなくなった録音が残る: Story = {
 
     await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
     await waitFor(() => expect(input.running()).toHaveLength(1));
+    await expect(on(FinishTakeDocument).sent()).toHaveLength(2);
     input.push({ inputEnvelope: { __typename: "StorageProblem" } });
-    await expect(on(FinishTakeDocument).sent()).toHaveLength(1);
+    // 止め直すなら、録っているかを読んでから送る。 読み終えるまで待って、送っていないことを見る。
+    await new Promise((r) => setTimeout(r, 200));
+    await expect(on(FinishTakeDocument).sent()).toHaveLength(2);
 
     await userEvent.click(c.getByRole("button", { name: "止める" }));
-    await waitFor(() => expect(on(FinishTakeDocument).sent()).toHaveLength(2));
+    await waitFor(() => expect(on(FinishTakeDocument).sent()).toHaveLength(4));
     await expect(await c.findByRole("button", { name: "止める" })).toBeVisible();
     await expect(c.getByRole("alert")).toHaveTextContent("保存先に書き込めなくなった");
 
@@ -469,10 +474,10 @@ export const 書けなくなった録音が残る: Story = {
 export const 止め直すと保存できる: Story = {
   beforeEach: () => {
     すぐ録り始める();
-    let broken = true;
+    let broken = 2;
     on(FinishTakeDocument).respond(() => {
-      if (!broken) return 録れた;
-      broken = false;
+      if (broken === 0) return 録れた;
+      broken -= 1;
       on(CurrentCaptureDocument).fail({ message: "想定外の失敗が起きた" });
       return 台帳に書けない;
     });
@@ -492,7 +497,7 @@ export const 止め直すと保存できる: Story = {
     await 止めるを押す(canvasElement);
     await waitFor(() => expect(c.getByRole("button", { name: "録る" })).toBeEnabled());
     await expect(c.queryByRole("alert")).toBeNull();
-    await expect(on(FinishTakeDocument).sent()).toHaveLength(2);
+    await expect(on(FinishTakeDocument).sent()).toHaveLength(3);
   },
 };
 
