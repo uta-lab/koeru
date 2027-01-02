@@ -18,6 +18,7 @@ import { commands } from "~/lib/bindings.gen";
 export { Channel };
 export type {
   AppError,
+<<<<<<< HEAD
   BankSongView,
   EnvelopeView,
   ExportedView,
@@ -25,26 +26,25 @@ export type {
   ImportedSongView,
   LatencyView,
   NoteView,
+=======
+  CalibrationView,
+  EnvelopeView,
+  ExportedView,
+  FindingView,
+  GainControlView,
+  LeakView,
+>>>>>>> origin/feat/gql-repertoire
   OtoView,
   PackageFileView,
   PackageSettingsView,
   PackageStateView,
-  PlanRowView,
   PreflightView,
   ReviewItemView,
   ReviewSummaryView,
   RecordingMethod,
   ReleaseView,
-  RingView,
-  SongDraftView,
-  SongSelection,
-  SongPlanView,
-  SongView,
-  SungSongView,
   TakeView,
   UnencodableView,
-  VoiceStateView,
-  VoiceView,
 } from "~/lib/bindings.gen";
 
 import type {
@@ -55,7 +55,6 @@ import type {
   PackageSettingsView,
   RemoveDistributionInput,
   ReviseDistributionInput,
-  SongSelection,
 } from "~/lib/bindings.gen";
 
 /* 配布物と版。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-XA52CJ`）。 */
@@ -135,8 +134,6 @@ const unwrap = async <T>(
 export const api = {
   ...commands,
 
-  /** 開いている音源の環と色（`DEC-ZKQGJ0`）。 */
-  voiceState: () => unwrap(commands.voiceState()),
   /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-SN979J`）。 */
   startTake: (subbank: string | null = null) => unwrap(commands.startTake(subbank)),
   /** 行を指定して録り直す（`REQ-TZ67WK`）。既存のテイクは消えない。 */
@@ -154,12 +151,17 @@ export const api = {
   streamEnvelope: (onFrame: Channel<EnvelopeView>) => commands.streamEnvelope(onFrame),
   /** 止める相手を名指しする。 番号を渡さないと、新しい流れを殺しうる。 */
   stopEnvelopeStream: (generation: number) => commands.stopEnvelopeStream(generation),
+<<<<<<< HEAD
   songStatus: () => unwrap(commands.songStatus()),
   /** その曲を歌うために、あと録る行（`REQ-WP18MC`）。 */
   songPlan: (id: string) => unwrap(commands.songPlan(id)),
   singSong: (id: string) => unwrap(commands.singSong(id)),
+=======
+  outputKind: () => unwrap(commands.outputKind()),
+  checkGuideLeak: (midi: number) => unwrap(commands.checkGuideLeak(midi)),
+  playPitch: (midi: number) => unwrap(commands.playPitch(midi)),
+>>>>>>> origin/feat/gql-repertoire
   pendingWork: () => unwrap(commands.pendingWork()),
-  latencyReport: () => unwrap(commands.latencyReport()),
   preflight: () => unwrap(commands.preflight()),
   /** 確認の進み具合（`REQ-585TAP`）。 */
   reviewSummary: () => unwrap(commands.reviewSummary()),
@@ -182,8 +184,6 @@ export const api = {
   exportOtos: (encoding: OtoEncoding) => unwrap(commands.exportOtos(encoding)),
   /** モデルが変わって古くなった推定（`REQ-75FAYQ`）。 */
   staleTakes: () => unwrap(commands.staleTakes()),
-  /** 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。 */
-  modelNotice: () => unwrap(commands.modelNotice()),
   /** 配布に出す値（`PROFILE-M4`）。画像は別の口で取る。 */
   packageSettings: () => unwrap(commands.packageSettings()),
   setPackageSettings: (input: PackageSettingsView) => unwrap(commands.setPackageSettings(input)),
@@ -222,6 +222,7 @@ export const api = {
   /** 配布物と版を選んで書き出す。 書き出し済みの番号なら、同じ番号で記録が1件増える（`REQ-X1F7AX`）。 */
   exportDistribution: (input: ExportDistributionInput) =>
     unwrap(commands.exportDistribution(input)),
+<<<<<<< HEAD
   /** 取り込む前に中身を見る（`REQ-HY9FJS`）。台帳へ入れない。 */
   songFilePreview: (bytes: number[], fileName: string) =>
     unwrap(commands.songFilePreview(bytes, fileName)),
@@ -246,6 +247,9 @@ export const api = {
   setSongTranspose: (id: string, semitones: number) =>
     unwrap(commands.setSongTranspose(id, semitones)),
   setSongInBank: (id: string, inBank: boolean) => unwrap(commands.setSongInBank(id, inBank)),
+=======
+  useMixedChannels: () => unwrap(commands.useMixedChannels()),
+>>>>>>> origin/feat/gql-repertoire
 
   /*
    * ここから下は、位置引数のままだと取り違えても型が通るもの。
@@ -282,6 +286,3 @@ export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "over
  * 綴りは Rust 側の `TextEncoding::as_str` に合わせる。
  */
 export type OtoEncoding = "cp932" | "utf8";
-
-/* イメージカラー。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-DE1SN0`）。 */
-export type { ImageColor } from "~/lib/bindings.gen";

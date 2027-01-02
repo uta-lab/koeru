@@ -1,12 +1,11 @@
 import { useState } from "react";
 
 import { Button } from "~/components/button";
-import type { NoteView } from "~/lib/ipc";
 import { cx } from "~/lib/tv";
 
 type SongRangeProps = {
-  /** 曲のノート列（`REQ-HY9FJS`）。 */
-  notes: readonly NoteView[];
+  /** 曲のノート列（`REQ-HY9FJS`）。 `tone` は音名。 */
+  notes: readonly { lyric: string; tone: string }[];
   /** 選んだ範囲で録音リストを詰め直す（`REQ-3C7JZY`）。 */
   onRepack: (ranges: { from: number; to: number }[]) => void;
   /** 詰め直している最中か。 */

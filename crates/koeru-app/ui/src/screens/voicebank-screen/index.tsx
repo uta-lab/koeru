@@ -18,7 +18,7 @@ import { VoiceIdentity } from "~/components/voice-identity";
 import { type VoiceSong, VoiceSongs } from "~/components/voice-songs";
 import { graphql } from "~/gql";
 import type { RenameProjectMutationVariables } from "~/gql/graphql";
-import { execute, newOperationId } from "~/lib/graphql/client";
+import { execute, graphqlQuery, newOperationId } from "~/lib/graphql/client";
 import type {
   MethodPresetId,
   OperationId,
@@ -28,6 +28,7 @@ import type {
 } from "~/lib/graphql/scalars";
 import { api, errorMessage } from "~/lib/ipc";
 import { renameProject } from "~/lib/library";
+<<<<<<< HEAD
 import { singing, stopPlayback } from "~/lib/playback";
 import {
   ledgerKey,
@@ -36,7 +37,11 @@ import {
   songStatusQuery,
   voiceStateQuery,
 } from "~/lib/queries";
+=======
+import { ledgerKey, packageImageQuery } from "~/lib/queries";
+>>>>>>> origin/feat/gql-repertoire
 import { progressQuery, type RecordingRow, rowsQuery } from "~/lib/recording";
+import { singSong, songPlanQuery } from "~/lib/songs";
 import { readSubbanks, type Subbank, SubbanksDocument, subbanksQuery } from "~/lib/subbanks";
 import { useScreenFocus } from "~/lib/use-screen-focus";
 import { type ImageColor, imageColorFromWire, imageColorToWire } from "~/lib/voice-color";
@@ -119,6 +124,53 @@ const ChooseImageColor = graphql(`
         ... on Problem {
           message
         }
+      }
+    }
+  }
+`);
+
+const VoicebankDocument = graphql(`
+  query Voicebank($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        displayName
+        voice {
+          color {
+            hue
+            chroma
+            lightness
+          }
+          imageColor
+          songsInBank
+          singableSongs
+        }
+        repertoire {
+          bank {
+            id
+            title
+            singability
+            range {
+              low {
+                name
+              }
+              high {
+                name
+              }
+            }
+            coverage {
+              missingRows
+            }
+            key {
+              rescuingTone {
+                name
+              }
+            }
+          }
+        }
+      }
+      ... on Problem {
+        message
       }
     }
   }
@@ -235,22 +287,23 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
    * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
    */
   const [
-    { data: voice },
+    { data: voicebank },
     { data: progress },
     { data: subbanks },
     {
       data: { items: rows },
     },
-    { data: songs },
   ] = useSuspenseQueries({
     queries: [
-      voiceStateQuery(id),
+      graphqlQuery(VoicebankDocument, { lease }),
       progressQuery(lease),
       subbanksQuery(lease),
       rowsQuery(lease),
-      songStatusQuery(id),
     ],
   });
+  if (voicebank.project.__typename !== "Project") throw new Error(voicebank.project.message);
+  const { displayName, voice } = voicebank.project;
+  const songs = voicebank.project.repertoire.bank;
 
   const [notice, setNotice] = useState<string | null>(null);
   /** 枠の操作の失敗。 帯の上に出す。 上の段に出すと、帯まで送った画面では見えない。 */
@@ -432,13 +485,17 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 鳴り終わる長さは返事が言う。 */
   const sing = useMutation({
+<<<<<<< HEAD
     mutationFn: (songId: string) => singing(queryClient, api.singSong(songId)),
+=======
+    mutationFn: (songId: string) => singSong(lease, songId),
+>>>>>>> origin/feat/gql-repertoire
     onMutate: () => setNotice(null),
     onError: fail,
     onSuccess: (sung, songId) => {
       if (stopTimer.current !== null) clearTimeout(stopTimer.current);
       setPlaying(songId);
-      stopTimer.current = setTimeout(() => setPlaying(null), sung.duration_ms);
+      stopTimer.current = setTimeout(() => setPlaying(null), sung.durationMs);
     },
   });
 
@@ -447,14 +504,14 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
    * 読めなくてもカードは成り立つので `useQueries`。 読めるまでは行数だけ出す。
    */
   const remainingSongs = songs.filter((s) => songState(s).status === "remaining");
-  const plans = useQueries({ queries: remainingSongs.map((s) => songPlanQuery(id, s.id)) });
+  const plans = useQueries({ queries: remainingSongs.map((s) => songPlanQuery(lease, s.id)) });
   const rowSubbank = new Map<string, string>(rows.map((r) => [r.id, r.subbank]));
   const busiest = (songId: string): string | null => {
     const plan = plans[remainingSongs.findIndex((s) => s.id === songId)]?.data;
     if (plan === undefined) return null;
     const counts = new Map<string, number>();
     for (const p of plan.rows) {
-      const sb = rowSubbank.get(p.row_id);
+      const sb = rowSubbank.get(p.id);
       if (sb !== undefined) counts.set(sb, (counts.get(sb) ?? 0) + 1);
     }
     const top = [...counts].toSorted((a, b) => b[1] - a[1])[0]?.[0];
@@ -485,17 +542,17 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
   return (
     <div className="flex flex-col gap-10 p-10">
       <VoiceIdentity
-        name={voice.display_name}
+        name={displayName}
         headingRef={heading}
         portrait={portrait}
         color={voice.color}
-        imageColor={imageColorFromWire(voice.image_color)}
+        imageColor={imageColorFromWire(voice.imageColor)}
         counts={{
           subbanks: subbanks.length,
           recordedRows,
           rows: subbanks.reduce((n, s) => n + s.progress.rows, 0),
-          singableSongs: voice.singable_songs,
-          songs: voice.songs_in_bank,
+          singableSongs: voice.singableSongs,
+          songs: voice.songsInBank,
         }}
         next={
           nextSubbank === undefined

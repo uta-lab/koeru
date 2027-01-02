@@ -3,7 +3,27 @@ import { useState } from "react";
 
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
-import { modelNoticeQuery, staleTakesQuery } from "~/lib/queries";
+import { graphql } from "~/gql";
+import { graphqlQuery } from "~/lib/graphql/client";
+import { staleTakesQuery } from "~/lib/queries";
+
+const BundledModelNoticeDocument = graphql(`
+  query BundledModelNotice {
+    application {
+      bundledModelNotice
+    }
+  }
+`);
+
+/**
+ * 同梱しているモデルのライセンス表記（`REQ-PK0Y62`）。
+ *
+ * 台帳ではない。 実行ファイルに焼き込んだ台帳から作るので、起動中は変わらない。
+ */
+const modelNoticeQuery = () => ({
+  ...graphqlQuery(BundledModelNoticeDocument, {}),
+  staleTime: Number.POSITIVE_INFINITY,
+});
 
 type AlignCardProps = {
   /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
@@ -71,7 +91,7 @@ export const AlignCard = ({ voiceId, onOpenRow, textOf }: AlignCardProps) => {
             （`REQ-15PZAJ`）。面ごと伸ばして、外側のスクロールに任せる。
           */
           <pre className="w-full select-text whitespace-pre-wrap font-mono text-xs text-slate-11">
-            {notice}
+            {notice.application.bundledModelNotice}
           </pre>
         )}
       </div>

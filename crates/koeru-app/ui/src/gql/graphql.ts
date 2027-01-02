@@ -1,5 +1,9 @@
 /* eslint-disable */
+<<<<<<< HEAD
 import type { Base64Bytes, CaptureId, DateTime, DeviceId, InputLeaseId, MethodPresetId, OperationId, PlaybackId, ProjectId, ProjectLease, Revision, RowId, SampleCount, SubbankId, TakeId } from '../lib/graphql/scalars';
+=======
+import type { Base64Bytes, CaptureId, DateTime, DeviceId, InputLeaseId, MethodPresetId, NoteId, OperationId, ProjectId, ProjectLease, Revision, RowId, SampleCount, SongId, SubbankId, TakeId } from '../lib/graphql/scalars';
+>>>>>>> origin/feat/gql-repertoire
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -55,6 +59,12 @@ export type MicProcessing =
   | 'VOICE_ISOLATION'
   | 'WIDE_SPECTRUM';
 
+/** ノートの範囲。 両端を含む。 */
+export type NoteSpanInput = {
+  first: NoteId;
+  last: NoteId;
+};
+
 export type ProjectNoticeKind =
   | 'RULES_FILE_RESTORED';
 
@@ -75,6 +85,21 @@ export type RowState =
   | 'RECORDED'
   | 'UNRECORDED';
 
+export type Singability =
+  | 'COMPLETE'
+  | 'UNAVAILABLE'
+  | 'WITH_FALLBACK';
+
+export type SongFileDraftsInput = {
+  file: FileInput;
+};
+
+export type SongSelectionInput = {
+  song: SongId;
+  /** 空なら曲全体。 */
+  spans: Array<NoteSpanInput>;
+};
+
 export type TakeValidity =
   /** 取りこぼしで自動的に無効にした（`REQ-H70YXC`）。 同じ行がもう一度出てくる。 */
   | 'INVALIDATED_BY_DROPOUT'
@@ -88,6 +113,7 @@ export type WaveformWindowInput = {
   toMs: number;
 };
 
+<<<<<<< HEAD
 export type CalibrateInputMutationVariables = Exact<{
   lease: ProjectLease;
   operationId: OperationId;
@@ -127,6 +153,21 @@ export type RestoreSavedGainMutation = { restoreSavedGain: { outcome:
       | { __typename: 'InputLeaseEnded', message: string }
       | { __typename: 'SavedGainRestored' }
      } };
+=======
+/**
+ * 一覧の窓。 `limit` の上限は `ContractLimits.maxWindow` で、公開してある。 上限を超えた要求と
+ * 負の値は consumer の欠陥なので、結果ではなく要求の誤りとして `errors[]` で断る（`DEC-F4THVT`）。
+ */
+export type WindowInput = {
+  limit: number;
+  offset: number;
+};
+
+export type BundledModelNoticeQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type BundledModelNoticeQuery = { application: { bundledModelNotice: string } };
+>>>>>>> origin/feat/gql-repertoire
 
 export type ItemList_RecordingRowFragment = { id: RowId, prompt: string, unitCount: number, taken: { total: number } } & { ' $fragmentName'?: 'ItemList_RecordingRowFragment' };
 
@@ -188,9 +229,139 @@ export type OpenProjectMutation = { openProject: { outcome:
       | { __typename: 'StorageProblem', message: string }
      } };
 
+export type RecordSidebar_SongFragment = { id: SongId, title: string, singability: Singability, range: { low: { name: string }, high: { name: string } } | null, coverage: { covered: number, required: number, missingRows: number }, key: { rescuingTone: { name: string } | null } } & { ' $fragmentName'?: 'RecordSidebar_SongFragment' };
+
 export type RecordTimeline_PitchTrackFragment = { hop: SampleCount, hz: Array<number | null> } & { ' $fragmentName'?: 'RecordTimeline_PitchTrackFragment' };
 
 export type RecordToolbar_GuideTempoFragment = { bpm: number, minBpm: number, maxBpm: number, stepBpm: number } & { ' $fragmentName'?: 'RecordToolbar_GuideTempoFragment' };
+
+export type SongBankSongsQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type SongBankSongsQuery = { project:
+    | { __typename: 'Project', repertoire: { songs: Array<{ id: SongId, title: string, inBank: boolean, license: string, noteCount: number }> } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type SongFileDraftsQueryVariables = Exact<{
+  input: SongFileDraftsInput;
+}>;
+
+
+export type SongFileDraftsQuery = { songFileDrafts:
+    | { __typename: 'InvalidRequest', message: string }
+    | { __typename: 'SongFileDrafts', drafts: Array<{ titleHint: string, noteCount: number, lowest: { name: string } | null, highest: { name: string } | null }> }
+   };
+
+export type ImportSongsMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  file: FileInput;
+  titles: Array<string> | string;
+}>;
+
+
+export type ImportSongsMutation = { importSongs: { outcome:
+      | { __typename: 'InvalidRequest', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'SongsImported', songs: Array<{ id: SongId }> }
+      | { __typename: 'StorageProblem', message: string }
+     } };
+
+export type RenameSongMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  song: SongId;
+  title: string;
+}>;
+
+
+export type RenameSongMutation = { renameSong: { outcome:
+      | { __typename: 'InvalidRequest', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'SongRenamed' }
+     } };
+
+export type AddSongToBankMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  song: SongId;
+}>;
+
+
+export type AddSongToBankMutation = { addSongToBank: { outcome:
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'SongBankChanged' }
+     } };
+
+export type RemoveSongFromBankMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  song: SongId;
+}>;
+
+
+export type RemoveSongFromBankMutation = { removeSongFromBank: { outcome:
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'SongBankChanged' }
+     } };
+
+export type SongDetail_SongFragment = { id: SongId, title: string } & { ' $fragmentName'?: 'SongDetail_SongFragment' };
+
+export type SongKey_SongFragment = { id: SongId, title: string, key: { transpose: number, recommendedTranspose: number, nearRecordedTones: boolean, rescuingTone: { name: string } | null } } & { ' $fragmentName'?: 'SongKey_SongFragment' };
+
+export type TransposeSongMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  song: SongId;
+  semitones: number;
+}>;
+
+
+export type TransposeSongMutation = { transposeSong: { outcome:
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'SongTransposed' }
+     } };
+
+export type SongList_SongFragment = { id: SongId, title: string, singable: boolean, coverage: { missingUnits: number, missingRows: number }, key: { nearRecordedTones: boolean } } & { ' $fragmentName'?: 'SongList_SongFragment' };
+
+export type SongNotesQueryVariables = Exact<{
+  lease: ProjectLease;
+  song: SongId;
+  window: WindowInput;
+}>;
+
+
+export type SongNotesQuery = { project:
+    | { __typename: 'Project', repertoire: { song: { notes: { total: number, items: Array<{ id: NoteId, lyric: string, tone: { name: string } }> } } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type RepackRecordingListMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  selections: Array<SongSelectionInput> | SongSelectionInput;
+}>;
+
+
+export type RepackRecordingListMutation = { repackRecordingList: { outcome:
+      | { __typename: 'InvalidRequest', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'RecordingListRepacked', addedRows: number }
+      | { __typename: 'ReferenceNotFound', message: string }
+     } };
 
 export type TakeGenerations_TakeFragment = { id: TakeId, generation: number, recordedAt: DateTime, durationMs: number, validity: TakeValidity } & { ' $fragmentName'?: 'TakeGenerations_TakeFragment' };
 
@@ -198,6 +369,8 @@ export type ToneCatalogQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type ToneCatalogQuery = { catalog: { toneOptions: Array<{ midi: number, name: string }>, toneSuggestions: Array<{ label: string, tones: Array<{ midi: number, name: string }> }> } };
+
+export type VoicePortrait_VoiceSummaryFragment = { covered: number, required: number, singableSongs: number, songsInBank: number, rings: Array<{ covered: number, total: number }>, color: { hue: number, chroma: number, lightness: number } | null } & { ' $fragmentName'?: 'VoicePortrait_VoiceSummaryFragment' };
 
 type VoiceTile_ProjectListing_ProjectSummary_Fragment = { __typename: 'ProjectSummary', displayName: string, method: RecordingMethod, voice: { covered: number, required: number, singableSongs: number, songsInBank: number, rings: Array<{ covered: number, total: number }>, color: { hue: number, chroma: number, lightness: number } | null } } & { ' $fragmentName'?: 'VoiceTile_ProjectListing_ProjectSummary_Fragment' };
 
@@ -498,6 +671,32 @@ export type SetGuideTempoMutation = { setGuideTempo: { outcome:
       | { __typename: 'StorageProblem', message: string }
      } };
 
+export type SongPlanQueryVariables = Exact<{
+  lease: ProjectLease;
+  song: SongId;
+}>;
+
+
+export type SongPlanQuery = { project:
+    | { __typename: 'Project', repertoire: { song: { plan: { covers: number, unreachable: number, estimatedSeconds: number, rows: Array<{ id: RowId, prompt: string, unitCount: number }> } } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type SingSongMutationVariables = Exact<{
+  lease: ProjectLease;
+  song: SongId;
+}>;
+
+
+export type SingSongMutation = { singSong: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'DeviceUnavailable', message: string }
+      | { __typename: 'EngineFailed', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'SongPlaybackStarted', durationMs: number, pitchRegionSwitches: Array<{ note: NoteId }> }
+     } };
+
 export type SubbanksQueryVariables = Exact<{
   lease: ProjectLease;
 }>;
@@ -524,6 +723,16 @@ export type CreateProjectMutation = { createProject: { outcome:
       | { __typename: 'StorageProblem', message: string }
      } };
 
+export type RecordScreenQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type RecordScreenQuery = { project:
+    | { __typename: 'Project', repertoire: { bank: Array<{ ' $fragmentRefs'?: { 'RecordSidebar_SongFragment': RecordSidebar_SongFragment } }> } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
 export type PrivacyQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -542,6 +751,22 @@ export type ChoosePrivacyConsentMutation = { choosePrivacyConsent: { outcome:
       | { __typename: 'StorageProblem', message: string }
      } };
 
+export type VoiceScreenQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type VoiceScreenQuery = { project:
+    | { __typename: 'Project', displayName: string, method: RecordingMethod, voice: (
+        { required: number }
+        & { ' $fragmentRefs'?: { 'VoicePortrait_VoiceSummaryFragment': VoicePortrait_VoiceSummaryFragment } }
+      ), recording: { subbanks: Array<{ progress: { rows: number } }> }, repertoire: { bank: Array<(
+          { id: SongId, title: string, singable: boolean, coverage: { missingUnits: number } }
+          & { ' $fragmentRefs'?: { 'SongList_SongFragment': SongList_SongFragment;'SongDetail_SongFragment': SongDetail_SongFragment;'SongKey_SongFragment': SongKey_SongFragment } }
+        )> } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
 export type ChooseImageColorMutationVariables = Exact<{
   lease: ProjectLease;
   operationId: OperationId;
@@ -555,6 +780,16 @@ export type ChooseImageColorMutation = { chooseImageColor: { outcome:
       | { __typename: 'ProjectLeaseExpired', message: string }
       | { __typename: 'StorageProblem', message: string }
      } };
+
+export type VoicebankQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type VoicebankQuery = { project:
+    | { __typename: 'Project', displayName: string, voice: { imageColor: ImageColor | null, songsInBank: number, singableSongs: number, color: { hue: number, chroma: number, lightness: number } | null }, repertoire: { bank: Array<{ id: SongId, title: string, singability: Singability, range: { low: { name: string }, high: { name: string } } | null, coverage: { missingRows: number }, key: { rescuingTone: { name: string } | null } }> } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
 
 export type AddSubbankMutationVariables = Exact<{
   lease: ProjectLease;
@@ -653,6 +888,31 @@ export const PrivacyPanel_PrivacySettingsFragmentDoc = new TypedDocumentString(`
   lastSentAt
 }
     `, {"fragmentName":"PrivacyPanel_PrivacySettings"}) as unknown as TypedDocumentString<PrivacyPanel_PrivacySettingsFragment, unknown>;
+export const RecordSidebar_SongFragmentDoc = new TypedDocumentString(`
+    fragment RecordSidebar_Song on Song {
+  id
+  title
+  singability
+  range {
+    low {
+      name
+    }
+    high {
+      name
+    }
+  }
+  coverage {
+    covered
+    required
+    missingRows
+  }
+  key {
+    rescuingTone {
+      name
+    }
+  }
+}
+    `, {"fragmentName":"RecordSidebar_Song"}) as unknown as TypedDocumentString<RecordSidebar_SongFragment, unknown>;
 export const RecordTimeline_PitchTrackFragmentDoc = new TypedDocumentString(`
     fragment RecordTimeline_PitchTrack on PitchTrack {
   hop
@@ -667,6 +927,40 @@ export const RecordToolbar_GuideTempoFragmentDoc = new TypedDocumentString(`
   stepBpm
 }
     `, {"fragmentName":"RecordToolbar_GuideTempo"}) as unknown as TypedDocumentString<RecordToolbar_GuideTempoFragment, unknown>;
+export const SongDetail_SongFragmentDoc = new TypedDocumentString(`
+    fragment SongDetail_Song on Song {
+  id
+  title
+}
+    `, {"fragmentName":"SongDetail_Song"}) as unknown as TypedDocumentString<SongDetail_SongFragment, unknown>;
+export const SongKey_SongFragmentDoc = new TypedDocumentString(`
+    fragment SongKey_Song on Song {
+  id
+  title
+  key {
+    transpose
+    recommendedTranspose
+    nearRecordedTones
+    rescuingTone {
+      name
+    }
+  }
+}
+    `, {"fragmentName":"SongKey_Song"}) as unknown as TypedDocumentString<SongKey_SongFragment, unknown>;
+export const SongList_SongFragmentDoc = new TypedDocumentString(`
+    fragment SongList_Song on Song {
+  id
+  title
+  singable
+  coverage {
+    missingUnits
+    missingRows
+  }
+  key {
+    nearRecordedTones
+  }
+}
+    `, {"fragmentName":"SongList_Song"}) as unknown as TypedDocumentString<SongList_SongFragment, unknown>;
 export const TakeGenerations_TakeFragmentDoc = new TypedDocumentString(`
     fragment TakeGenerations_Take on Take {
   id
@@ -676,6 +970,23 @@ export const TakeGenerations_TakeFragmentDoc = new TypedDocumentString(`
   validity
 }
     `, {"fragmentName":"TakeGenerations_Take"}) as unknown as TypedDocumentString<TakeGenerations_TakeFragment, unknown>;
+export const VoicePortrait_VoiceSummaryFragmentDoc = new TypedDocumentString(`
+    fragment VoicePortrait_VoiceSummary on VoiceSummary {
+  covered
+  required
+  singableSongs
+  songsInBank
+  rings {
+    covered
+    total
+  }
+  color {
+    hue
+    chroma
+    lightness
+  }
+}
+    `, {"fragmentName":"VoicePortrait_VoiceSummary"}) as unknown as TypedDocumentString<VoicePortrait_VoiceSummaryFragment, unknown>;
 export const VoiceTile_ProjectListingFragmentDoc = new TypedDocumentString(`
     fragment VoiceTile_ProjectListing on ProjectListing {
   __typename
@@ -704,6 +1015,7 @@ export const VoiceTile_ProjectListingFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"VoiceTile_ProjectListing"}) as unknown as TypedDocumentString<VoiceTile_ProjectListingFragment, unknown>;
+<<<<<<< HEAD
 export const CalibrateInputDocument = new TypedDocumentString(`
     mutation CalibrateInput($lease: ProjectLease!, $operationId: OperationId!, $input: InputLeaseId!, $durationMs: Int!) {
   calibrateInput(
@@ -774,6 +1086,15 @@ export const CheckGuideLeakDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:2782163ced521107e60cf31f0889efac790a579291a70ed7dccdd06f91a34738"}) as unknown as TypedDocumentString<CheckGuideLeakMutation, CheckGuideLeakMutationVariables>;
+=======
+export const BundledModelNoticeDocument = new TypedDocumentString(`
+    query BundledModelNotice {
+  application {
+    bundledModelNotice
+  }
+}
+    `, {"hash":"sha256:d2e3df5dab486a0fb94f7dfa66327629078938dcf49bb2ba79d1fdefddc844b8"}) as unknown as TypedDocumentString<BundledModelNoticeQuery, BundledModelNoticeQueryVariables>;
+>>>>>>> origin/feat/gql-repertoire
 export const MethodPresetsDocument = new TypedDocumentString(`
     query MethodPresets($toneCount: Int!) {
   catalog {
@@ -835,6 +1156,165 @@ export const OpenProjectDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:80582ed73fc561f37f3d47e7c665bfdce3a002857f8caab569f9f7836fa95a3c"}) as unknown as TypedDocumentString<OpenProjectMutation, OpenProjectMutationVariables>;
+export const SongBankSongsDocument = new TypedDocumentString(`
+    query SongBankSongs($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      repertoire {
+        songs {
+          id
+          title
+          inBank
+          license
+          noteCount
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:dfff1118ac8091fbf6d045638031090312bd5dd58bd5265653fe47abc7ba0b79"}) as unknown as TypedDocumentString<SongBankSongsQuery, SongBankSongsQueryVariables>;
+export const SongFileDraftsDocument = new TypedDocumentString(`
+    query SongFileDrafts($input: SongFileDraftsInput!) {
+  songFileDrafts(input: $input) {
+    __typename
+    ... on SongFileDrafts {
+      drafts {
+        titleHint
+        noteCount
+        lowest {
+          name
+        }
+        highest {
+          name
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:8dfb7558e4f37fcdefb646706f99fbc60169e030360e80f6313127595d00face"}) as unknown as TypedDocumentString<SongFileDraftsQuery, SongFileDraftsQueryVariables>;
+export const ImportSongsDocument = new TypedDocumentString(`
+    mutation ImportSongs($lease: ProjectLease!, $operationId: OperationId!, $file: FileInput!, $titles: [String!]!) {
+  importSongs(
+    input: {lease: $lease, operationId: $operationId, file: $file, titles: $titles}
+  ) {
+    outcome {
+      __typename
+      ... on SongsImported {
+        songs {
+          id
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:b389ccb11853e42250f00cae3355e57aae02f66fb3f2bc89942e867d9c22f6ea"}) as unknown as TypedDocumentString<ImportSongsMutation, ImportSongsMutationVariables>;
+export const RenameSongDocument = new TypedDocumentString(`
+    mutation RenameSong($lease: ProjectLease!, $operationId: OperationId!, $song: SongId!, $title: String!) {
+  renameSong(
+    input: {lease: $lease, operationId: $operationId, song: $song, title: $title}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:0927d66bcee9419bf1c3597acb5756f66794d2dfa5f59e479dbbf8395d73b13f"}) as unknown as TypedDocumentString<RenameSongMutation, RenameSongMutationVariables>;
+export const AddSongToBankDocument = new TypedDocumentString(`
+    mutation AddSongToBank($lease: ProjectLease!, $operationId: OperationId!, $song: SongId!) {
+  addSongToBank(input: {lease: $lease, operationId: $operationId, song: $song}) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:982e70fbd70b5ae6439f6600d40be5786bd927e86803e2a1d61d3f92036051fa"}) as unknown as TypedDocumentString<AddSongToBankMutation, AddSongToBankMutationVariables>;
+export const RemoveSongFromBankDocument = new TypedDocumentString(`
+    mutation RemoveSongFromBank($lease: ProjectLease!, $operationId: OperationId!, $song: SongId!) {
+  removeSongFromBank(
+    input: {lease: $lease, operationId: $operationId, song: $song}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:3370ac6e2b13aa02dbafe2ada065557b3c484de247362e1285cf972b5d6878f2"}) as unknown as TypedDocumentString<RemoveSongFromBankMutation, RemoveSongFromBankMutationVariables>;
+export const TransposeSongDocument = new TypedDocumentString(`
+    mutation TransposeSong($lease: ProjectLease!, $operationId: OperationId!, $song: SongId!, $semitones: Int!) {
+  transposeSong(
+    input: {lease: $lease, operationId: $operationId, song: $song, semitones: $semitones}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:b1e61654b22f153bb7ff1d55cf1d26b95a83ec3b36d9c5565a1dcd41d12b28d9"}) as unknown as TypedDocumentString<TransposeSongMutation, TransposeSongMutationVariables>;
+export const SongNotesDocument = new TypedDocumentString(`
+    query SongNotes($lease: ProjectLease!, $song: SongId!, $window: WindowInput!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      repertoire {
+        song(id: $song) {
+          notes(window: $window) {
+            total
+            items {
+              id
+              lyric
+              tone {
+                name
+              }
+            }
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:642ee76aedb9de7072f22111bd8c0411f126b21394cc990fde102df51f33cd9c"}) as unknown as TypedDocumentString<SongNotesQuery, SongNotesQueryVariables>;
+export const RepackRecordingListDocument = new TypedDocumentString(`
+    mutation RepackRecordingList($lease: ProjectLease!, $operationId: OperationId!, $selections: [SongSelectionInput!]!) {
+  repackRecordingList(
+    input: {lease: $lease, operationId: $operationId, selections: $selections}
+  ) {
+    outcome {
+      __typename
+      ... on RecordingListRepacked {
+        addedRows
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:57a52587c92a6491400a577ffacb25a2aa23a2eab7baa2d5b9660c90d8bfe8ed"}) as unknown as TypedDocumentString<RepackRecordingListMutation, RepackRecordingListMutationVariables>;
 export const ToneCatalogDocument = new TypedDocumentString(`
     query ToneCatalog {
   catalog {
@@ -1326,6 +1806,50 @@ export const SetGuideTempoDocument = new TypedDocumentString(`
   maxBpm
   stepBpm
 }`, {"hash":"sha256:1489a380b956565c0302b9b8d12f372c8e63492e57b0b81f5e15acd554c75335"}) as unknown as TypedDocumentString<SetGuideTempoMutation, SetGuideTempoMutationVariables>;
+export const SongPlanDocument = new TypedDocumentString(`
+    query SongPlan($lease: ProjectLease!, $song: SongId!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      repertoire {
+        song(id: $song) {
+          plan {
+            rows {
+              id
+              prompt
+              unitCount
+            }
+            covers
+            unreachable
+            estimatedSeconds
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:3227952eb0e8aa6c229b6758692df4741f6c1b3b3e33c60f27d4e35f849fa730"}) as unknown as TypedDocumentString<SongPlanQuery, SongPlanQueryVariables>;
+export const SingSongDocument = new TypedDocumentString(`
+    mutation SingSong($lease: ProjectLease!, $song: SongId!) {
+  singSong(input: {lease: $lease, song: $song}) {
+    outcome {
+      __typename
+      ... on SongPlaybackStarted {
+        durationMs
+        pitchRegionSwitches {
+          note
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:09fe70d96a9279a734e5af2b50ca4c1c6dfc9443ab4a87174a83a62f2eeba6aa"}) as unknown as TypedDocumentString<SingSongMutation, SingSongMutationVariables>;
 export const SubbanksDocument = new TypedDocumentString(`
     query Subbanks($lease: ProjectLease!) {
   project(lease: $lease) {
@@ -1374,6 +1898,45 @@ export const CreateProjectDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:b76ae5485e7cdfc14ae2b9116118b6a0951f34fda29f28e9cce3f87e0bef091d"}) as unknown as TypedDocumentString<CreateProjectMutation, CreateProjectMutationVariables>;
+export const RecordScreenDocument = new TypedDocumentString(`
+    query RecordScreen($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      repertoire {
+        bank {
+          ...RecordSidebar_Song
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    fragment RecordSidebar_Song on Song {
+  id
+  title
+  singability
+  range {
+    low {
+      name
+    }
+    high {
+      name
+    }
+  }
+  coverage {
+    covered
+    required
+    missingRows
+  }
+  key {
+    rescuingTone {
+      name
+    }
+  }
+}`, {"hash":"sha256:bde5cd6fec121d64b23a1d32ba863fecaf99b0c87a7a8f3cce740c49bfcb199f"}) as unknown as TypedDocumentString<RecordScreenQuery, RecordScreenQueryVariables>;
 export const PrivacyDocument = new TypedDocumentString(`
     query Privacy {
   privacy {
@@ -1408,6 +1971,86 @@ export const ChoosePrivacyConsentDocument = new TypedDocumentString(`
   crashReports
   lastSentAt
 }`, {"hash":"sha256:c77419b175abbb0d4bd5b08a5f18ab97e24695128affa48609cedcb4567055a8"}) as unknown as TypedDocumentString<ChoosePrivacyConsentMutation, ChoosePrivacyConsentMutationVariables>;
+export const VoiceScreenDocument = new TypedDocumentString(`
+    query VoiceScreen($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      displayName
+      method
+      voice {
+        required
+        ...VoicePortrait_VoiceSummary
+      }
+      recording {
+        subbanks {
+          progress {
+            rows
+          }
+        }
+      }
+      repertoire {
+        bank {
+          id
+          title
+          singable
+          coverage {
+            missingUnits
+          }
+          ...SongList_Song
+          ...SongDetail_Song
+          ...SongKey_Song
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    fragment SongDetail_Song on Song {
+  id
+  title
+}
+fragment SongKey_Song on Song {
+  id
+  title
+  key {
+    transpose
+    recommendedTranspose
+    nearRecordedTones
+    rescuingTone {
+      name
+    }
+  }
+}
+fragment SongList_Song on Song {
+  id
+  title
+  singable
+  coverage {
+    missingUnits
+    missingRows
+  }
+  key {
+    nearRecordedTones
+  }
+}
+fragment VoicePortrait_VoiceSummary on VoiceSummary {
+  covered
+  required
+  singableSongs
+  songsInBank
+  rings {
+    covered
+    total
+  }
+  color {
+    hue
+    chroma
+    lightness
+  }
+}`, {"hash":"sha256:8f42e74085a0061d90aca569e0556f76d9b5c9159d4b3a22589a85a739ef6412"}) as unknown as TypedDocumentString<VoiceScreenQuery, VoiceScreenQueryVariables>;
 export const ChooseImageColorDocument = new TypedDocumentString(`
     mutation ChooseImageColor($lease: ProjectLease!, $operationId: OperationId!, $color: ImageColor) {
   chooseImageColor(
@@ -1422,6 +2065,52 @@ export const ChooseImageColorDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:9ddddc7853f3aeef9c82140e305ee549a290fbf75b4f39f398dd9c2767485d48"}) as unknown as TypedDocumentString<ChooseImageColorMutation, ChooseImageColorMutationVariables>;
+export const VoicebankDocument = new TypedDocumentString(`
+    query Voicebank($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      displayName
+      voice {
+        color {
+          hue
+          chroma
+          lightness
+        }
+        imageColor
+        songsInBank
+        singableSongs
+      }
+      repertoire {
+        bank {
+          id
+          title
+          singability
+          range {
+            low {
+              name
+            }
+            high {
+              name
+            }
+          }
+          coverage {
+            missingRows
+          }
+          key {
+            rescuingTone {
+              name
+            }
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:88c57b3ec8c3980193d91ea070c04e6fc54c275ad4817825393096c82551a9be"}) as unknown as TypedDocumentString<VoicebankQuery, VoicebankQueryVariables>;
 export const AddSubbankDocument = new TypedDocumentString(`
     mutation AddSubbank($lease: ProjectLease!, $operationId: OperationId!, $voiceColor: String, $preset: MethodPresetId!, $tone: Int!) {
   addSubbank(

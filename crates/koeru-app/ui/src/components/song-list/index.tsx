@@ -1,8 +1,24 @@
 import { Button } from "~/components/button";
-import type { SongView } from "~/lib/ipc";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+
+/** この部品が読む欄。 使う側はこれを operation に並べ、中身には触らない（`DEC-582HQC`）。 */
+const SongListFragment = graphql(`
+  fragment SongList_Song on Song {
+    id
+    title
+    singable
+    coverage {
+      missingUnits
+      missingRows
+    }
+    key {
+      nearRecordedTones
+    }
+  }
+`);
 
 type SongListProps = {
-  songs: readonly SongView[];
+  songs: readonly FragmentType<typeof SongListFragment>[];
   /** いま声を用意している曲。押してから鳴るまでを無言にしない（`REQ-JB00FB`）。 */
   preparingId: string | null;
   onSing: (id: string) => void;
@@ -39,21 +55,22 @@ export const SongList = ({
 
   return (
     <ul className="flex flex-col gap-3">
-      {songs.map((s) => {
+      {getFragmentData(SongListFragment, songs).map((s) => {
         /*
           いまのキーでどう鳴るか（`REQ-111XHB`、`DEC-0578FF`）。
 
           **「合いません」で終わらせない。** 遠いのはキーの問題で、
           キーは本人が動かせる。何が起きるかを書き、直し方は曲の面が出す。
         */
-        const line = !s.previewable
+        const { missingUnits, missingRows } = s.coverage;
+        const line = !s.key.nearRecordedTones
           ? "このキーだと、録った高さから遠い音があります"
           : s.singable
-            ? s.missing_units === 0
+            ? missingUnits === 0
               ? "いま歌えます"
-              : `近い音で置き換えて、いま歌えます（本来の音まであと ${s.missing_units} 音）`
+              : `近い音で置き換えて、いま歌えます（本来の音まであと ${missingUnits} 音）`
             : // 単位を1つの節に混ぜない。 録るのは行、そこから取れるのが音。
-              `あと ${s.missing_rows} 行（${s.missing_units} 音）を録ると歌えます`;
+              `あと ${missingRows} 行（${missingUnits} 音）を録ると歌えます`;
 
         const body = (
           <>

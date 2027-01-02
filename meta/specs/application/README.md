@@ -80,7 +80,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 
 | コマンド | 行き先 | 種類 |
 |---|---|---|
-| `voice_state` | `Project.voice`。 画面が読む方式と行の数は `Project.voice` に無いので、残る | Query |
 | `start_take` | `Mutation.startTake`（`row` を省く） | Mutation |
 | `start_retake` | `Mutation.startTake`（`row` を指す） | Mutation |
 | `otos_of_take` | `Take.entries` | Query |
@@ -88,6 +87,7 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `stop_envelope_stream` | 無くなる。 観測をやめるのは transport の unsubscribe（T10） | 廃止 |
 | `finish_take` | `Mutation.finishTake`。 解析の進みは `Take.analysis` と `Subscription.jobEvents` | Mutation |
 | `preroll_ms` | `InputEnvelopeFrame.prerollMs`。 テイクごとは `CaptureReport.prerollMs` | Subscription |
+<<<<<<< HEAD
 | `song_status` | `RepertoireFacet.bank` | Query |
 | `song_plan` | `Song.plan` | Query |
 | `song_file_preview` | `Query.songFileDrafts` | Query |
@@ -99,8 +99,15 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `repack_for_selection` | `Mutation.repackRecordingList`。 範囲は配列の位置ではなく `NoteId` で指す | Mutation |
 | `song_notes` | `Song.notes` | Query |
 | `sing_song` | `Mutation.singSong` と `Subscription.playbackEvents` | Mutation |
+=======
+| `calibrate` | `Mutation.calibrateInput` | Mutation |
+| `gain_drift` | `InputLease.gainDrift` | Query |
+| `restore_saved_gain` | `Mutation.restoreSavedGain` | Mutation |
+| `output_kind` | `Query.audio` の `outputRoute` | Query |
+| `check_guide_leak` | `Mutation.checkGuideLeak`。 最後の結果は `InputLease.lastGuideLeakCheck` | Mutation |
+| `play_pitch` | `Mutation.playGuidePitch` | Mutation |
+>>>>>>> origin/feat/gql-repertoire
 | `pending_work` | `Subscription.jobQueue`。 今の数は `Project.jobs` | Subscription |
-| `latency_report` | `RepertoireFacet.previewLatency` | Query |
 | `preflight` | `ExportReadiness.materials` と `Mutation.prepareExport`。 名前を NFC へ直す副作用は計画の側へ移す（T08） | Query |
 | `stop_preview` | `Mutation.stopPlayback` | Mutation |
 | `review_summary` | `ReviewFacet` の `mode` / `summary` | Query |
@@ -114,7 +121,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `validate_otos` | `Mutation.validateEntries` | Mutation |
 | `export_otos` | `Mutation.exportSettingsFile`。 パスを返さない | Mutation |
 | `stale_takes` | `ReviewFacet.outdatedRows` | Query |
-| `model_notice` | `ApplicationInfo.bundledModelNotice` | Query |
 | `package_settings` | `DistributionFacet.settings` | Query |
 | `set_package_settings` | `Mutation.saveDistributionSettings` | Mutation |
 | `set_package_icon` | `Mutation.replaceDistributionImage` / `removeDistributionImage`（`ICON`） | Mutation |

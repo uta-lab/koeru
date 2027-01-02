@@ -82,6 +82,58 @@ fn 曲の一覧は_studio_のロックを握ったままでも読める() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+const SONG_FACET: &str = "query SongFacet($lease: ProjectLease!) {
+  application { bundledModelNotice }
+  project(lease: $lease) {
+    ... on Project {
+      method
+      repertoire {
+        bank { singability coverage { missingRows } plan { rows { id prompt } covers } }
+        songs { notes(window: { offset: 0, limit: 1 }) { items { id } } }
+        previewLatency { case count }
+      }
+    }
+  }
+}";
+
+/// 曲の状態と計画、待ち時間の実測も、`Studio` を通らない。
+#[test]
+fn 曲の状態と計画は_studio_のロックを握ったままでも読める() {
+    let root = std::env::temp_dir().join(format!("koeru-graphql-lock-song-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut studio = Studio::open(root.join("library")).expect("ライブラリを開ける");
+    let id = studio.create_project("試験").expect("作れる");
+    let (app, window) = support::app(&root, &json!({ "h-facet": SONG_FACET }));
+    app.manage(AppState::new(studio));
+    let state = app.state::<AppState>();
+    state.open_project(id).expect("開ける");
+    let lease = state
+        .project_runtime()
+        .expect("開いている")
+        .lease()
+        .to_string();
+
+    let held = state.test_lock_studio();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(support::execute(
+            &window,
+            "h-facet",
+            json!({ "lease": lease }),
+        ));
+    });
+    let response = rx
+        .recv_timeout(PATIENCE)
+        .expect("Studio のロックを握っているあいだに返ること")
+        .expect("運び口が応答を返すこと");
+    drop(held);
+
+    assert!(response.get("errors").is_none(), "{response}");
+    let bank = &response["data"]["project"]["repertoire"]["bank"];
+    assert!(!bank.as_array().expect("配列であること").is_empty());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 const AUDIO: &str = "query Audio {
   audio {
     __typename
