@@ -1049,6 +1049,9 @@ mod tests {
     /// 1つの失敗が2つに見えると、何回起きたかを記録から数えられない（`DEC-F4THVT`）。
     #[test]
     fn 録っている途中で書けなくなった失敗は_止めても1回しか記録しない() {
+        // 受け手が1つだけだと、同じ記録を初めて踏んだ別のスレッドの試験が「誰も聞いていない」と
+        // 決め、こちらでも出なくなる。
+        let _other = tracing::Dispatch::new(tracing_subscriber::registry());
         let log = Log::default();
         let _recording = tracing::subscriber::set_default(
             tracing_subscriber::fmt()

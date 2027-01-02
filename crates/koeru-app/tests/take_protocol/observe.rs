@@ -146,7 +146,10 @@ fn 次の録音で付け直した購読に前の失敗は届かず_前の_captur
         );
     }
     let stale = d.send("finish", json!({ "capture": failed }));
-    assert_ne!(stale["outcome"]["__typename"], "TakeCommitted", "{stale}");
+    assert_eq!(
+        stale["outcome"]["__typename"], "RecoveryRequired",
+        "{stale}"
+    );
     let done = d.send("finish", json!({ "capture": next }));
     assert_eq!(done["outcome"]["take"]["validity"], "VALID", "{done}");
 }

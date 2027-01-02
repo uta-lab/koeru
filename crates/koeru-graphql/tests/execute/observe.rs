@@ -134,6 +134,9 @@ impl Subscriber for Counter {
 
 /// 見ているあいだに、このスレッドで失敗として記録した件数。
 pub(super) fn recorded(watch: impl FnOnce()) -> usize {
+    // 受け手が1つだけだと、同じ記録を初めて踏んだ別のスレッドの試験が「誰も聞いていない」と
+    // 決め、こちらでも出なくなる。 もう1つ生かしておくと、生きている受け手の全部に聞く。
+    let _other = tracing::Dispatch::new(Counter::default());
     let counter = Counter::default();
     tracing::subscriber::with_default(counter.clone(), watch);
     counter.0.load(Ordering::Relaxed)
