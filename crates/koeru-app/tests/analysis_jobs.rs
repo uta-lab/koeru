@@ -213,11 +213,13 @@ fn 置く途中で落ちた解析は_確定したか分からないと残す() {
     let _ = release.send(());
     let (mut studio, result) = join(handle);
 
-    assert!(result.followup.is_some(), "テイクは残り、失敗が載る");
+    let followup = result.followup.expect("テイクは残り、失敗が載る");
     let JobStatus::Failed { failure, .. } = jobs.job(job).expect("表にある").status else {
         panic!("失敗になること");
     };
     assert_eq!(failure.outcome, Outcome::Unknown);
+    // 仕事の記録から読む画面も、確定の応答と同じ文を出せる。
+    assert_eq!(failure.message, followup.message);
     let takes = studio.rows_with_takes().expect("引ける");
     assert!(
         takes

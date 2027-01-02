@@ -6,7 +6,7 @@ import { Button } from "~/components/button";
 import { ArmInputDocument, CurrentInputDocument, ProbeInputDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
-import { dropInput, ensureInput, inputQuery } from "~/lib/input-lease";
+import { dropInput, ensureInput, inputQuery, openedInput } from "~/lib/input-lease";
 import { 入力 } from "~/lib/input-lease.mock";
 
 /*
@@ -28,10 +28,13 @@ const Holder = ({ preferred }: { preferred?: string }) => {
       ensureInput(queryClient, PROJECT, preferred as DeviceId | undefined, "未選択"),
   });
 
+  const opened = useMutation({ mutationFn: () => openedInput(queryClient, PROJECT) });
+
   return (
     <div className="flex flex-col gap-3 p-4 text-slate-12">
       <Button onClick={() => void refetch()}>読み直す</Button>
       <Button onClick={() => ensure.mutate()}>録る前</Button>
+      <Button onClick={() => opened.mutate()}>鳴らす前</Button>
       <Button
         onClick={() => {
           if (data?.input) void dropInput(queryClient, PROJECT, data.input.id);
@@ -40,7 +43,9 @@ const Holder = ({ preferred }: { preferred?: string }) => {
         切れた
       </Button>
       <p role="status">いま {data === undefined ? "読んでいる" : (data.input?.id ?? "なし")}</p>
-      <p role="log">{ensure.error?.message ?? ensure.data ?? ""}</p>
+      <p role="log">
+        {ensure.error?.message ?? ensure.data ?? opened.error?.message ?? opened.data ?? ""}
+      </p>
     </div>
   );
 };
@@ -176,6 +181,25 @@ export const 切れた貸与は引き直す: Story = {
     rust?.閉じる();
     await press(canvasElement, "切れた");
     await shows(canvasElement, "なし");
+    await expect(開いた数()).toBe(0);
+  },
+};
+
+/** 抜けているあいだに押しても、挿し直したあとにもう一度押せる。 */
+export const 抜けても開いていたことは残し_挿し直せば新しい貸与を返す: Story = {
+  render: () => <Holder />,
+  beforeEach: () => {
+    rust = 入力({ chosen: "builtin", open: true });
+  },
+  play: async ({ canvasElement }) => {
+    await shows(canvasElement, "input-1");
+    rust?.閉じる();
+    await press(canvasElement, "鳴らす前");
+    await shows(canvasElement, "input-1", "マイクを見失った。つながっているか確かめてほしい");
+
+    rust?.開き直す("builtin");
+    await press(canvasElement, "鳴らす前");
+    await shows(canvasElement, "input-2", "input-2");
     await expect(開いた数()).toBe(0);
   },
 };

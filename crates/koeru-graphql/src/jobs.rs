@@ -2,17 +2,68 @@
 //!
 //! 観測をやめても仕事は止まらない（`DEC-RM0QCP`）。 止めるのは別の意図。
 
+use std::sync::Arc;
+
 use async_graphql::futures_util::stream::{self, Stream, StreamExt as _};
-use async_graphql::{Context, Enum, Result, SimpleObject, Subscription, Union};
-use koeru_failure::{Class, Failure, Outcome};
+use async_graphql::{Context, Enum, Object, Result, SimpleObject, Subscription, Union};
+use koeru_failure::Outcome;
+use koeru_runtime::ProjectLease as Lease;
 use koeru_runtime::feed::Seen;
-use koeru_runtime::jobs::{self as port, JobError, JobFailure, JobSnapshot, JobTarget};
+use koeru_runtime::jobs::{self as port, JobCounts, JobError, JobRuntime, JobSnapshot, JobTarget};
 
 use crate::Services;
 use crate::intent::lease_expired;
 use crate::problem::{Details, JobFailed, ProjectLeaseExpired, ReferenceNotFound, Unexpected};
 use crate::scalars::{DateTime, EventCursor, JobId, ProjectLease, SongId, TakeId};
 use crate::shared::{EventGap, int};
+
+/// 貸与の背後の仕事の今。 `jobEvents` の `EventGap` のあとに読み直す先。
+#[derive(Debug)]
+pub(crate) struct JobQueue {
+    jobs: Option<Arc<JobRuntime>>,
+    lease: Lease,
+}
+
+impl JobQueue {
+    pub(crate) fn of(jobs: Option<Arc<JobRuntime>>, lease: Lease) -> Self {
+        Self { jobs, lease }
+    }
+
+    /// `jobQueue` が流すものと同じ数え方。
+    fn counts(&self) -> JobCounts {
+        self.jobs
+            .as_ref()
+            .map_or_else(JobCounts::default, |jobs| jobs.counts_of(&self.lease))
+    }
+}
+
+#[Object]
+impl JobQueue {
+    /// 待っている仕事（`REQ-JB00FB`）。
+    async fn pending(&self) -> i32 {
+        int(self.counts().pending)
+    }
+
+    async fn running(&self) -> i32 {
+        int(self.counts().running)
+    }
+
+    async fn active(&self) -> Vec<BackgroundJob> {
+        self.jobs.as_ref().map_or_else(Vec::new, |jobs| {
+            jobs.active(&self.lease)
+                .into_iter()
+                .map(BackgroundJob)
+                .collect()
+        })
+    }
+
+    /// 保持の期間を過ぎていれば null。
+    async fn job(&self, id: JobId) -> Option<BackgroundJob> {
+        let job = self.jobs.as_ref()?.job(id.0.parse().ok()?)?;
+        // ほかの貸与の仕事は、この project には無い。
+        (job.lease == self.lease).then_some(BackgroundJob(job))
+    }
+}
 
 #[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
 enum JobKind {
@@ -21,94 +72,71 @@ enum JobKind {
     Chart,
 }
 
-/// 仕事の失敗。 仕事の持ち主が記録してあるので、見ている数だけ記録しない。
-#[derive(Debug, thiserror::Error)]
-#[error("背後の仕事が失敗した")]
-struct Left(JobFailure);
+#[derive(Debug)]
+struct BackgroundJob(JobSnapshot);
 
-impl Failure for Left {
-    fn code(&self) -> &'static str {
-        self.0.code
+#[Object]
+impl BackgroundJob {
+    async fn id(&self) -> JobId {
+        JobId(self.0.id.to_string())
     }
 
-    fn class(&self) -> Class {
-        self.0.class
+    async fn kind(&self) -> JobKind {
+        match self.0.kind {
+            port::JobKind::Analysis => JobKind::Analysis,
+            port::JobKind::PreviewRender => JobKind::PreviewRender,
+            port::JobKind::Chart => JobKind::Chart,
+        }
     }
 
-    fn recorded(&self) -> bool {
-        true
+    async fn attempt(&self) -> i32 {
+        int(self.0.attempt.get())
     }
-}
 
-#[derive(SimpleObject, Debug)]
-struct BackgroundJob {
-    id: JobId,
-    kind: JobKind,
-    attempt: i32,
-    status: JobStatus,
-    take: Option<TakeId>,
-    song: Option<SongId>,
-}
-
-/// 欄を引かれる前に組み終える。 `status` の resolver で落とすと、async-graphql は null に
-/// できない欄を黙って抜き、契約に無い形の `data` が届く。
-impl TryFrom<JobSnapshot> for BackgroundJob {
-    type Error = Unexpected;
-
-    fn try_from(job: JobSnapshot) -> Result<Self, Unexpected> {
-        let (take, song) = match job.target {
-            Some(JobTarget::Take(id)) => (Some(TakeId(id.to_string())), None),
-            Some(JobTarget::Song(id)) => (None, Some(SongId(id))),
-            None => (None, None),
-        };
-        Ok(Self {
-            id: JobId(job.id.to_string()),
-            kind: match job.kind {
-                port::JobKind::Analysis => JobKind::Analysis,
-                port::JobKind::PreviewRender => JobKind::PreviewRender,
-                port::JobKind::Chart => JobKind::Chart,
-            },
-            attempt: int(job.attempt.get()),
-            status: job.status.try_into()?,
-            take,
-            song,
-        })
-    }
-}
-
-impl TryFrom<port::JobStatus> for JobStatus {
-    type Error = Unexpected;
-
-    fn try_from(status: port::JobStatus) -> Result<Self, Unexpected> {
-        Ok(match status {
-            port::JobStatus::Queued { since } => Self::Queued(JobQueued {
-                since: DateTime(since),
+    async fn status(&self) -> JobStatus {
+        match &self.0.status {
+            port::JobStatus::Queued { since } => JobStatus::Queued(JobQueued {
+                since: DateTime(since.clone()),
             }),
             port::JobStatus::Running {
                 started_at,
                 progress,
-            } => Self::Running(JobRunning {
-                started_at: DateTime(started_at),
+            } => JobStatus::Running(JobRunning {
+                started_at: DateTime(started_at.clone()),
                 progress: progress.map(f64::from),
             }),
-            port::JobStatus::Succeeded { finished_at, .. } => Self::Succeeded(JobSucceeded {
-                finished_at: DateTime(finished_at),
+            port::JobStatus::Succeeded { finished_at, .. } => JobStatus::Succeeded(JobSucceeded {
+                finished_at: DateTime(finished_at.clone()),
             }),
             port::JobStatus::Failed {
                 finished_at,
                 failure,
-            } => Self::Failed(JobFailed::new(
-                Details::unrecorded(&Left(failure), failure.outcome, "jobs.status")?,
-                DateTime(finished_at),
+            } => JobStatus::Failed(JobFailed::new(
+                Details::of_job(failure),
+                DateTime(finished_at.clone()),
             )),
             port::JobStatus::Cancelled {
                 finished_at,
                 computation_stopped,
-            } => Self::Cancelled(JobCancelled {
-                finished_at: DateTime(finished_at),
-                computation_stopped,
+            } => JobStatus::Cancelled(JobCancelled {
+                finished_at: DateTime(finished_at.clone()),
+                computation_stopped: *computation_stopped,
             }),
-        })
+        }
+    }
+
+    async fn take(&self) -> Option<TakeId> {
+        match &self.0.target {
+            Some(JobTarget::Take(id)) => Some(TakeId(id.to_string())),
+            _ => None,
+        }
+    }
+
+    async fn song(&self) -> Option<SongId> {
+        match &self.0.target {
+            Some(JobTarget::Song(id)) => Some(SongId(id.clone())),
+            _ => None,
+        }
     }
 }
 
@@ -195,7 +223,7 @@ impl JobSubscription {
             Ok(match seen {
                 Seen::Event { cursor, value } => JobEvent::JobUpdated(JobUpdated {
                     cursor: cursor.into(),
-                    job: value.try_into()?,
+                    job: BackgroundJob(value),
                 }),
                 Seen::Gap { resume_after } => JobEvent::EventGap(resume_after.into()),
                 Seen::LeaseClosed => JobEvent::ProjectLeaseExpired(lease_expired(PHASE)?),

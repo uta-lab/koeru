@@ -419,7 +419,11 @@ impl Fixture {
         koeru_core::db::Ledger::open(dir.db_path()).expect("台帳を作れること");
         let runtime = ProjectRuntime::open(dir).expect("開けること");
         let lease = runtime.lease().to_string();
-        let slot = Arc::new(Slot(Mutex::new(Some(runtime)), OnceLock::new()));
+        let slot = Arc::new(Slot(
+            Mutex::new(Some(runtime)),
+            OnceLock::new(),
+            Mutex::new(None),
+        ));
         let host = Arc::new(Fake::default());
         let operations = json!({
             "environment": ENVIRONMENT,

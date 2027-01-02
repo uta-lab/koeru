@@ -27,7 +27,12 @@ impl RecordingTarget {
 
 /// 識別子は構造の鍵だけから作る。 綴りを混ぜると、改名で変わる。
 fn id_of(key: &TargetKey) -> String {
-    let shape = match key.target {
+    format!("{}:{}", key.tone, shape_of(&key.target))
+}
+
+/// 音高を除いた鍵。 テイクが決まっていれば音高は決まるので、原音設定の識別子はこれを使う。
+pub(crate) fn shape_of(target: &Target) -> String {
+    match *target {
         Target::Cv { kana, context } => match context {
             Context::Isolated => format!("cv:{kana}"),
             Context::Head => format!("cv:-:{kana}"),
@@ -35,8 +40,7 @@ fn id_of(key: &TargetKey) -> String {
         },
         Target::Vc { vowel, consonant } => format!("vc:{vowel}:{consonant}"),
         Target::Ending { vowel } => format!("end:{vowel}"),
-    };
-    format!("{}:{shape}", key.tone)
+    }
 }
 
 #[derive(Union, Debug, Clone)]

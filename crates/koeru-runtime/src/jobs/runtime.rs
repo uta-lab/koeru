@@ -102,7 +102,7 @@ fn make_task<T: Send + 'static>(
         let end = match &result {
             Ok(Ok(_)) => End::Done,
             Ok(Err(ComputeError::Cancelled(_))) => End::Cancelled,
-            Ok(Err(ComputeError::Failed(f))) => End::Failed(*f),
+            Ok(Err(ComputeError::Failed(f))) => End::Failed(f.clone()),
             Err(_) => End::Panicked,
         };
         let (verdict, fate) = finisher.finish_compute(&ctx, end);
@@ -490,6 +490,19 @@ impl JobRuntime {
     #[must_use]
     pub fn active(&self, lease: &ProjectLease) -> Vec<JobSnapshot> {
         self.shared.lock().active(lease)
+    }
+
+    /// 貸与の、待ちと走っているものの数。 [`Self::watch_queue`] が流すものと同じ。
+    #[must_use]
+    pub fn counts_of(&self, lease: &ProjectLease) -> JobCounts {
+        self.shared.lock().counts_of(lease)
+    }
+
+    /// そのテイクを対象にした解析のうち、いちばん後に積んだもの。 終わった仕事は、
+    /// 保持の期間を過ぎるまで返る。
+    #[must_use]
+    pub fn latest_analysis(&self, lease: &ProjectLease, take: i32) -> Option<JobSnapshot> {
+        self.shared.lock().latest_analysis(lease, take)
     }
 
     /// lane ごとの内訳。

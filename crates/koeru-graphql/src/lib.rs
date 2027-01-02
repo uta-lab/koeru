@@ -35,6 +35,7 @@ mod problem;
 mod project;
 mod recording;
 mod repertoire;
+mod review;
 mod scalars;
 mod shared;
 mod subbank;

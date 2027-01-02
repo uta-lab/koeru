@@ -315,7 +315,7 @@ fn 受理の途中で落ちた仕事は_確定したかを持ち主の言うと�
             "status": {
                 "__typename": "JobFailed", "code": "test.half_placed", "class": "CONFLICT",
                 "commit": "UNKNOWN", "actions": ["REFRESH"],
-                "message": "背後の仕事が失敗した", "finishedAt": null,
+                "message": "置きかけて落ちた", "finishedAt": null,
             },
         })
     );
@@ -338,16 +338,17 @@ fn panicked(f: &Fixture, lease: ProjectLease) -> JobId {
 /// 内部の誤りは契約の `FailureClass` に無い。 欄だけが抜けた `data` を渡すと、画面は
 /// 必ずあるはずの `status` を読んで落ちる。
 #[test]
-fn 計算が_panic_した仕事は_欄の欠けた_data_でなく失敗として届く() {
+fn 計算が_panic_した仕事は_欄の欠けない失敗として届く() {
     let f = Fixture::new("job-panicked");
     let lease = *f.open_project().lease();
     let mut watching = job(&f, &lease, panicked(&f, lease));
-    let response = watching.response().expect("終わった状態");
-    assert_eq!(response["data"], Value::Null, "{response}");
-    let extensions = &response["errors"][0]["extensions"];
-    assert_eq!(extensions["code"], "jobs.compute_panicked", "{response}");
-    assert_eq!(extensions["class"], "internal");
-    assert_eq!(watching.response(), None);
+    let last = watching.next().expect("終わった状態");
+    let status = &last["job"]["status"];
+    assert_eq!(status["__typename"], "JobFailed", "{last}");
+    assert_eq!(status["code"], "jobs.compute_panicked");
+    assert_eq!(status["class"], "ENGINE_FAILED");
+    assert_eq!(status["actions"], json!(["REBUILD"]));
+    assert_eq!(watching.next(), None);
 }
 
 #[test]

@@ -16,8 +16,8 @@ use koeru_model::retake::{self, Anchor, Onsets, Pins};
 use koeru_runtime::distribution::export::SettingsFile;
 use koeru_runtime::host::{Applied, HostFailure};
 use koeru_runtime::jobs::{
-    self, CoalesceKey, ComputeError, JobError, JobFailure, JobKind, JobSpec, JobTarget,
-    OverflowPolicy, Priority, PublishError,
+    self, CoalesceKey, ComputeError, JobError, JobKind, JobSpec, JobTarget, OverflowPolicy,
+    Priority, PublishError,
 };
 
 use super::{
@@ -437,7 +437,7 @@ impl Studio {
         let (based_on, bytes) = (input.based_on(), input.input_bytes());
 
         // 計算の失敗（読みを読めない・揃えられない）は、画面へ返す元の失敗をそのまま返す。
-        // 仕事の状態へは code と分類だけが載るので、全体は脇の持ち手で運ぶ。
+        // 仕事の状態は source と確定の状態を持ち運ばないので、全体は脇の持ち手で運ぶ。
         let failed: Arc<Mutex<Option<AppError>>> = Arc::new(Mutex::new(None));
         let carried = Arc::clone(&failed);
         // 背景の lane に載る（`REQ-2BNB31`）。 同じテイクの再推定は積み重ならない。
@@ -450,16 +450,11 @@ impl Studio {
                 take_analysis::re_estimate(&input, &|| probe.check()).map_err(|stop| match stop {
                     Stop::Cancelled(cancelled) => ComputeError::from(cancelled),
                     Stop::Failed(e) => {
-                        let failure = JobFailure {
-                            code: e.code,
-                            class: e.class.into(),
-                            // 計算は台帳へ書かない。
-                            outcome: koeru_failure::Outcome::NotCommitted,
-                        };
+                        let failed = ComputeError::failed(&e);
                         if let Ok(mut slot) = carried.lock() {
                             *slot = Some(e);
                         }
-                        ComputeError::Failed(failure)
+                        failed
                     }
                 })
             },

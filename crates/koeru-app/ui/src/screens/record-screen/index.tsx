@@ -26,7 +26,8 @@ import type {
   TakeId,
 } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery, openInput } from "~/lib/input-lease";
-import { api, errorMessage } from "~/lib/ipc";
+import { errorMessage } from "~/lib/ipc";
+import { playTake } from "~/lib/playback";
 import { ledgerKey } from "~/lib/queries";
 import {
   adoptTake,
@@ -294,14 +295,14 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
   });
 
   const play = useMutation({
-    mutationFn: (take: TakeId) => api.playTake(Number(take)),
+    mutationFn: (take: TakeId) => playTake(queryClient, lease, take),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 */
   const sing = useMutation({
-    mutationFn: (song: string) => singSong(lease, song),
+    mutationFn: (song: string) => singSong(queryClient, lease, song),
     onMutate: () => setError(null),
     onError: fail,
   });

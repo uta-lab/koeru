@@ -948,6 +948,33 @@ fn 同じ鍵の待ちは新しい仕事に置き換わる() {
     assert_eq!(other.wait().expect("終わる").into_value(), 3);
 }
 
+/// 置き換えた仕事は待ちの順を引き継ぐので、順だけで選ぶと取り消された古いほうが返りうる。
+#[test]
+fn 置き換えたあとのテイクの解析は_新しいほうを返す() {
+    // 順が同じ2件のどちらが先に見えるかは表の並びで変わるので、繰り返す。
+    for _ in 0..32 {
+        let rt = JobRuntime::start(single_lane(4, 1 << 30));
+        let (blocker, first) = occupy(&rt, lease(1), Priority::PostRecording);
+        let submit = || {
+            let policy = OverflowPolicy::Coalesce(CoalesceKey::new("take-1"));
+            rt.submit(
+                quick(lease(1), Priority::Reestimate, 1)
+                    .target(JobTarget::Take(1))
+                    .overflow(policy),
+            )
+            .expect("受け付けること")
+        };
+        let old = submit();
+        let new = submit();
+        let latest = rt.latest_analysis(&lease(1), 1).expect("あること");
+        assert_eq!(latest.id, new.job());
+        assert!(is_cancelled(&rt, old.job()));
+        blocker.release();
+        first.wait().expect("終わる");
+        new.wait().expect("終わる");
+    }
+}
+
 #[test]
 fn まとめる相手が無く上限にも当たっていれば断る() {
     let rt = JobRuntime::start(single_lane(1, 1 << 30));
@@ -1361,6 +1388,7 @@ fn 計算の失敗は名乗った_code_のまま自動でやり直さない() {
                 code: "align.model_missing",
                 class: Class::Unsupported,
                 outcome: Outcome::NotCommitted,
+                message: "モデルが無い".to_owned(),
             }))
         }))
         .expect("受け付けること");
@@ -1376,6 +1404,7 @@ fn 計算の失敗は名乗った_code_のまま自動でやり直さない() {
         Outcome::NotCommitted,
         "計算は台帳へ書かない"
     );
+    assert_eq!(failure.message, "モデルが無い", "落ちた工程の文が残る");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
