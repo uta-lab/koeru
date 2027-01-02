@@ -1,6 +1,5 @@
 //! ライブラリと音源（プロジェクト）。作る、開く、閉じる、名前と色、方式と規則、進み具合。
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -19,6 +18,7 @@ use super::{
     voice_state,
 };
 use crate::error::Result;
+use crate::latency::Latencies;
 use crate::playback_lease::PlaybackLease;
 
 impl Studio {
@@ -47,7 +47,7 @@ impl Studio {
             prerender: None,
             #[cfg(any(test, feature = "test-hooks"))]
             test_analysis_deadline: None,
-            observed: HashMap::new(),
+            observed: Latencies::default(),
             ever_previewed: false,
             #[cfg(any(test, feature = "test-hooks"))]
             test_device_alive: None,
@@ -202,9 +202,12 @@ impl Studio {
         let preset = preset_of(&manifest);
         let open = self.opened_mut()?;
         let rules = open.rules.clone();
-        let mut state = voice_state(&mut *open.writer()?, &rules, preset, &manifest.display_name)?;
-        state.method = manifest.method.as_str().to_owned();
-        Ok(state)
+        Ok(voice_state(
+            &mut *open.writer()?,
+            &rules,
+            preset,
+            &manifest.display_name,
+        )?)
     }
 
     /// イメージカラーを選ぶ。 `None` は選んでいない状態へ戻す（`DEC-DE1SN0`）。
@@ -375,6 +378,12 @@ impl Studio {
     #[must_use]
     pub fn jobs(&self) -> Arc<JobRuntime> {
         Arc::clone(&self.jobs)
+    }
+
+    /// 試唱の待ち時間の実測。 [`Self::jobs`] と同じく、状態ロックの外から読むための持ち手。
+    #[must_use]
+    pub fn latencies(&self) -> Latencies {
+        self.observed.clone()
     }
 
     /// 背後で待っている仕事の数（`REQ-JB00FB`）。

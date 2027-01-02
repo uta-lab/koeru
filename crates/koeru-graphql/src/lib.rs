@@ -58,6 +58,7 @@ struct Query(
     privacy::PrivacyQuery,
     audio::AudioQuery,
     recording::RecordingQuery,
+    repertoire::RepertoireQuery,
 );
 
 /// 意図の root。
@@ -70,6 +71,7 @@ struct Mutation(
     subbank::SubbankMutation,
     recording::RecordingMutation,
     distribution::DistributionMutation,
+    repertoire::RepertoireMutation,
 );
 
 /// 観測の root。

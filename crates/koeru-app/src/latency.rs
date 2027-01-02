@@ -16,7 +16,55 @@
 //! 前処理の完了を待つ明示的な進捗状態を置く（`REQ-JB00FB`）。
 //! 何も出ないまま6秒待たされると、壊れたと思われる。
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
+
+use koeru_runtime::repertoire::{LatencyCase, PreviewLatency};
+
+/// これだけ測るまで、目標に収まっているかを言わない（`REQ-JB00FB`）。
+///
+/// 3回では中央値も p95 も意味が無い。
+const MIN_SAMPLES: usize = 10;
+
+/// 場面ごとの実測。 収録の状態の鍵の外から読めるように、持ち手を分ける。
+#[derive(Debug, Default, Clone)]
+pub struct Latencies(Arc<Mutex<HashMap<Case, Observed>>>);
+
+impl Latencies {
+    /// 1回ぶん足す。
+    pub fn record(&self, case: Case, elapsed: Duration) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(case)
+            .or_default()
+            .record(elapsed);
+    }
+
+    /// 測った場面ごとの実測。 場面の名前の順。
+    #[must_use]
+    pub fn report(&self) -> Vec<PreviewLatency> {
+        let observed = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut cases: Vec<(&Case, &Observed)> = observed.iter().collect();
+        cases.sort_by_key(|(case, _)| case.as_str());
+        cases
+            .into_iter()
+            .map(|(case, o)| PreviewLatency {
+                case: match case {
+                    Case::First => LatencyCase::First,
+                    Case::Warm => LatencyCase::Warm,
+                    Case::Incremental => LatencyCase::Incremental,
+                    Case::Replay => LatencyCase::Replay,
+                },
+                count: o.count(),
+                median_ms: o.median().map(ms_u32),
+                budget_ms: ms_u32(budget(*case).median),
+                meets: o.meets(*case, MIN_SAMPLES),
+            })
+            .collect()
+    }
+}
 
 /// どの場面か（`REQ-JB00FB`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

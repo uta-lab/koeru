@@ -2179,6 +2179,7 @@ dependencies = [
 name = "koeru-app"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "diesel",
  "futures-util",
  "koeru-align",
