@@ -7,12 +7,60 @@ import { Field } from "~/components/field";
 import { NoteField } from "~/components/note-field";
 import { PackageImage } from "~/components/package-image";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/select";
-import { api, errorMessage, type PackageSettingsView } from "~/lib/ipc";
+import { graphql } from "~/gql";
+import type { ExportProfile } from "~/gql/graphql";
+import {
+  type PackageSettings,
+  packageReadinessQuery,
+  packageSettingsQuery,
+  useOpenedLease,
+} from "~/lib/distribution";
+import { execute, newOperationId } from "~/lib/graphql/client";
+import type { OperationId, ProjectLease } from "~/lib/graphql/scalars";
+import { errorMessage } from "~/lib/ipc";
 import { profileHint, profileLabel } from "~/lib/labels";
-import { ledgerKey, packageSettingsQuery, packageStateQuery } from "~/lib/queries";
+import { ledgerKey } from "~/lib/queries";
 
-type PackageFormProps = {
-  voiceId: string;
+const SaveSettings = graphql(`
+  mutation SavePackageSettings(
+    $lease: ProjectLease!
+    $operationId: OperationId!
+    $settings: DistributionSettingsInput!
+  ) {
+    saveDistributionSettings(
+      input: { lease: $lease, operationId: $operationId, settings: $settings }
+    ) {
+      outcome {
+        __typename
+        ... on Problem {
+          message
+        }
+        ... on InvalidRequest {
+          violations {
+            code
+          }
+        }
+      }
+    }
+  }
+`);
+
+/** 断られた理由の言い方。 名前の使えない理由はいくつもあり、言い方は1つ。 */
+const REJECTIONS: Record<string, string> = {
+  "package.archive_name_taken": "その配布名は別の配布物が使っている",
+  "package.version_taken": "その版は、この配布物でもう書き出している",
+};
+
+const saveSettings = async (
+  lease: ProjectLease,
+  operationId: OperationId,
+  settings: PackageSettings,
+) => {
+  const { outcome } = (await execute(SaveSettings, { lease, operationId, settings }))
+    .saveDistributionSettings;
+  if (outcome.__typename === "DistributionSettingsSaved") return;
+  if (outcome.__typename !== "InvalidRequest") throw new Error(outcome.message);
+  throw new Error(REJECTIONS[outcome.violations[0]?.code ?? ""] ?? "その配布名は使えない");
 };
 
 /**
@@ -28,8 +76,9 @@ type PackageFormProps = {
  * 打つたびには保存しない。 押したときにまとめて送る——1文字ごとに
  * 台帳を書くと、そのたびに検証が走り直す（WAV を全部開く）。
  */
-export const PackageForm = ({ voiceId }: PackageFormProps) => {
+export const PackageForm = () => {
   const ids = useIds();
+  const lease = useOpenedLease();
   const queryClient = useQueryClient();
   /*
    * まとめて並行に取る。
@@ -38,17 +87,22 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
    * （`EVID-M9YWQK` で実測）。書き出せるかの判定は WAV を全部開くので、
    * 直列にすると設定の欄が出るまで待たされる。
    */
-  const [{ data: saved }, { data: state }] = useSuspenseQueries({
-    queries: [packageSettingsQuery(voiceId), packageStateQuery(voiceId)],
+  const [{ data: saved }, { data: readiness }] = useSuspenseQueries({
+    queries: [packageSettingsQuery(lease), packageReadinessQuery(lease)],
   });
-  const [draft, setDraft] = useState<PackageSettingsView>(saved);
+  const [draft, setDraft] = useState<PackageSettings>(saved);
 
   const save = useMutation({
-    mutationFn: (next: PackageSettingsView) => api.setPackageSettings(trimmed(next)),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
+    // 立ち絵の透け方はこの面に欄が無い。 入れ替え前の値で上書きしないよう、保存済みから取る。
+    mutationFn: ({ operationId, next }: { operationId: OperationId; next: PackageSettings }) =>
+      saveSettings(lease, operationId, {
+        ...trimmed(next),
+        portraitOpacity: saved.portraitOpacity,
+      }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
-  const set = <K extends keyof PackageSettingsView>(key: K, value: PackageSettingsView[K]) =>
+  const set = <K extends keyof PackageSettings>(key: K, value: PackageSettings[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
   /** 打った空文字は「未記入」に戻す（`DEC-SQGG0K`）。 */
   const text = (key: TextKey) => ({
@@ -72,20 +126,23 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
           id={ids.name}
           label="フォルダの名前"
           hint="英数字とハイフンだけ。受け取った人のパソコンに、この名前で入ります。"
-          value={draft.distribution_name}
-          onChange={(e) => set("distribution_name", e.target.value)}
+          value={draft.distributionName}
+          onChange={(e) => set("distributionName", e.target.value)}
         />
 
         <div className="flex flex-col gap-2">
           <span className="text-xs text-slate-11" id={ids.profileLabel}>
             開ける相手
           </span>
-          <Select value={draft.profile} onValueChange={(next) => set("profile", next)}>
+          <Select
+            value={draft.profile}
+            onValueChange={(next) => set("profile", next as ExportProfile)}
+          >
             <SelectTrigger aria-labelledby={ids.profileLabel}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {state.available_profiles.map((p) => (
+              {readiness.availableProfiles.map((p) => (
                 <SelectItem key={p} value={p}>
                   {profileLabel(p)}
                 </SelectItem>
@@ -96,17 +153,11 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
         </div>
 
         <PackageImage
-          voiceId={voiceId}
-          slot="icon"
+          slot="ICON"
           label="一覧に出る絵"
           hint="正方形に切って、100×100 にして入れます。PNG か JPEG。"
         />
-        <PackageImage
-          voiceId={voiceId}
-          slot="portrait"
-          label="立ち絵"
-          hint="OpenUtau でだけ出ます。PNG か JPEG。"
-        />
+        <PackageImage slot="PORTRAIT" label="立ち絵" hint="OpenUtau でだけ出ます。PNG か JPEG。" />
       </Card>
 
       <Card title="説明書に載せること">
@@ -128,7 +179,7 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
           id={ids.toneRange}
           label="すすめたい高さ"
           hint="C3 から C5 くらい、のように。"
-          {...text("tone_range_note")}
+          {...text("toneRangeNote")}
         />
 
         <NoteField
@@ -138,15 +189,15 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
           lines={10}
           {...text("terms")}
         />
-        <NoteField id={ids.credit} label="名前の書き方の例" {...text("credit_example")} />
-        <NoteField id={ids.character} label="この子のこと" lines={6} {...text("character_note")} />
+        <NoteField id={ids.credit} label="名前の書き方の例" {...text("creditExample")} />
+        <NoteField id={ids.character} label="この子のこと" lines={6} {...text("characterNote")} />
         <NoteField id={ids.disclaimer} label="ことわり書き" {...text("disclaimer")} />
       </Card>
 
       <div className="flex flex-col gap-2">
         <Button
           variant="primary"
-          onClick={() => save.mutate(draft)}
+          onClick={() => save.mutate({ operationId: newOperationId(), next: draft })}
           disabled={!changed || save.isPending}
         >
           {save.isPending ? "書いています" : "書いたことを覚えさせる"}
@@ -162,43 +213,37 @@ export const PackageForm = ({ voiceId }: PackageFormProps) => {
 };
 
 /** 空白だけの欄は「未記入」に揃える（`DEC-SQGG0K`）。 */
-const trimmed = (v: PackageSettingsView): PackageSettingsView => {
-  const clean = (s: string | null) => {
+const trimmed = (v: PackageSettings): PackageSettings => {
+  const clean = (s: string | null | undefined) => {
     const t = (s ?? "").trim();
     return t === "" ? null : t;
   };
   return {
     ...v,
-    distribution_name: v.distribution_name.trim(),
+    distributionName: v.distributionName.trim(),
     author: clean(v.author),
     voice: clean(v.voice),
     sample: clean(v.sample),
     web: clean(v.web),
     version: clean(v.version),
-    tone_range_note: clean(v.tone_range_note),
+    toneRangeNote: clean(v.toneRangeNote),
     terms: clean(v.terms),
-    credit_example: clean(v.credit_example),
+    creditExample: clean(v.creditExample),
     contact: clean(v.contact),
     disclaimer: clean(v.disclaimer),
-    character_note: clean(v.character_note),
+    characterNote: clean(v.characterNote),
   };
 };
 
 /**
  * この面が書き換える値だけを取り出す。
  *
- * 絵と、絵から決まる値は入らない。 入れ替えるのは別の口（[`PackageImage`]）で、
+ * 絵から決まる値は入らない。 入れ替えるのは別の口（[`PackageImage`]）で、
  * **この面は入れ替え前の値を持ったままになる。** 比べると、何も打っていないのに
- * 保存が押せるようになり、押すと**選んだ絵から測った高さが 0 に戻る。**
+ * 保存が押せるようになる。
  */
-const editable = (v: PackageSettingsView) => {
-  const {
-    has_icon: _icon,
-    has_portrait: _portrait,
-    portrait_opacity: _opacity,
-    portrait_height: _height,
-    ...rest
-  } = trimmed(v);
+const editable = (v: PackageSettings) => {
+  const { portraitOpacity: _opacity, ...rest } = trimmed(v);
   return rest;
 };
 
@@ -209,12 +254,12 @@ type TextKey =
   | "sample"
   | "web"
   | "version"
-  | "tone_range_note"
+  | "toneRangeNote"
   | "terms"
-  | "credit_example"
+  | "creditExample"
   | "contact"
   | "disclaimer"
-  | "character_note";
+  | "characterNote";
 
 /** 名札と欄を結ぶ識別子。`useId` を欄の数だけ呼ぶ。 */
 const useIds = () => ({
