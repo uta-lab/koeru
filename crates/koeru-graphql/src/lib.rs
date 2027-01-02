@@ -24,6 +24,7 @@
 mod audio;
 mod context;
 mod distribution;
+mod editor;
 mod executor;
 mod inputs;
 mod intent;
@@ -71,6 +72,8 @@ struct Mutation(
     subbank::SubbankMutation,
     recording::RecordingMutation,
     distribution::DistributionMutation,
+    review::ReviewMutation,
+    editor::EditorMutation,
 );
 
 /// 観測の root。

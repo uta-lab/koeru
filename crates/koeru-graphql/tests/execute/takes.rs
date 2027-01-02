@@ -68,17 +68,17 @@ pub(super) fn operations() -> Map<String, Value> {
         .collect()
 }
 
-struct Recorded {
-    f: Fixture,
-    runtime: Arc<ProjectRuntime>,
-    row: String,
+pub(super) struct Recorded {
+    pub(super) f: Fixture,
+    pub(super) runtime: Arc<ProjectRuntime>,
+    pub(super) row: String,
     /// 行を読む順の仮名。
-    kana: Vec<String>,
-    take: i32,
+    pub(super) kana: Vec<String>,
+    pub(super) take: i32,
 }
 
 /// 単独音の行を1つ録った project。 原音設定はまだ無い。
-fn recorded(tag: &str) -> Recorded {
+pub(super) fn recorded(tag: &str) -> Recorded {
     let f = Fixture::new(tag);
     let runtime = f.open_project();
     let list = generate_single(UnitSet::Core, 5).expect("作れること");
@@ -99,7 +99,7 @@ fn recorded(tag: &str) -> Recorded {
     }
 }
 
-fn record(l: &mut Ledger, row: &str) -> i32 {
+pub(super) fn record(l: &mut Ledger, row: &str) -> i32 {
     let session = l
         .start_session(&SessionSnapshot {
             started_at: "2027-01-01T00:00:00Z".to_owned(),
@@ -127,7 +127,7 @@ fn record(l: &mut Ledger, row: &str) -> i32 {
     take
 }
 
-fn oto(offset_ms: f64) -> Oto {
+pub(super) fn oto(offset_ms: f64) -> Oto {
     Oto {
         offset_ms,
         consonant_ms: 60.0,
@@ -138,7 +138,7 @@ fn oto(offset_ms: f64) -> Oto {
 }
 
 impl Recorded {
-    fn ledger<T>(&self, run: impl FnOnce(&mut Ledger) -> T) -> T {
+    pub(super) fn ledger<T>(&self, run: impl FnOnce(&mut Ledger) -> T) -> T {
         run(&mut self
             .runtime
             .writer(self.runtime.lease())
@@ -170,7 +170,7 @@ impl Recorded {
         self.read()["take"]["analysis"].clone()
     }
 
-    fn fingerprint(&self, aligner: &str) {
+    pub(super) fn fingerprint(&self, aligner: &str) {
         self.ledger(|l| {
             l.put_fingerprint(
                 self.take,

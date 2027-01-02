@@ -28,6 +28,7 @@ use crate::error::{AppError, Result};
 use crate::graphql_audio::Audio;
 use crate::graphql_export::Exports;
 use crate::graphql_recording::Recording;
+use crate::graphql_review::Reviews;
 use crate::graphql_stream::{self, Subscriptions};
 use crate::graphql_subbank::Subbanks;
 
@@ -98,6 +99,7 @@ pub fn manage<R: Runtime>(
             subbanks: Arc::new(Subbanks(app.clone())),
             recording: Arc::new(Recording(app.clone())),
             exports: Arc::new(Exports::new(app.clone())),
+            reviews: Arc::new(Reviews(app.clone())),
             receipts: Receipts::default(),
         },
         operations,

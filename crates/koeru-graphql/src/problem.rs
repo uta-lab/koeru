@@ -212,6 +212,7 @@ problem_types! {
     DistributionConflict { existing: DistributionId }
     ExportBlocked { readiness: ExportReadiness }
     InputLeaseEnded {}
+    EditingSessionEnded {}
     DeviceUnavailable { device: Option<DeviceId> }
     EngineFailed {}
     JobFailed { finished_at: DateTime }
@@ -246,6 +247,7 @@ pub(crate) enum Problem {
     DistributionConflict(DistributionConflict),
     ExportBlocked(ExportBlocked),
     InputLeaseEnded(InputLeaseEnded),
+    EditingSessionEnded(EditingSessionEnded),
     DeviceUnavailable(DeviceUnavailable),
     EngineFailed(EngineFailed),
     JobFailed(JobFailed),

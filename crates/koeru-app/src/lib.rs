@@ -22,6 +22,7 @@ mod graphql_audio;
 mod graphql_export;
 mod graphql_host;
 mod graphql_recording;
+mod graphql_review;
 mod graphql_stream;
 mod graphql_subbank;
 pub mod latency;
