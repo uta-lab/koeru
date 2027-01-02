@@ -3031,6 +3031,30 @@ fn check_coverage_は読めないコードを飛ばさずに落とす() {
     }
 }
 
+/// 一覧を取れないと、その下の記録が 0 件と同じに見える。
+#[cfg(unix)]
+#[test]
+fn meta_の読めないディレクトリを飛ばさずに落とす() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let fx = Stage::Split.fixture("meta-closed");
+    fx.write("meta/verification/probes/PROBE-tgt099.toml", "");
+    let closed = fx.root.join("meta/verification/probes");
+    let set = |mode| {
+        fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).expect("変えられる");
+    };
+    for command in ["check-meta", "check-coverage"] {
+        set(0o000);
+        let run = fx.run(&["--format", "json", command]);
+        set(0o755);
+        assert_eq!(run.code, 1, "{command}: {run:?}");
+        assert_eq!(error_codes(&json(&run)), ["meta.unreadable"], "{command}");
+        assert!(
+            run.stdout.contains("meta/verification/probes: "),
+            "{command}: {run:?}"
+        );
+    }
+}
+
 /// 付け直しの PR に置く、旧と新の一覧（[`RENUMBERED`] から作る）。
 fn rename_list() -> String {
     RENUMBERED
