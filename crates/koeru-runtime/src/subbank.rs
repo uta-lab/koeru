@@ -24,7 +24,7 @@ use koeru_model::subbank::{ToneRange, ToneRangeError, VoiceColor};
 
 use crate::host::{Applied, Based, HostFailure};
 use crate::lease::ProjectLease;
-use crate::recording::{SubbankSummary, subbanks};
+use crate::recording::{SubbankSummary, follow_order, subbanks};
 
 /// 入力のどこが通らなかったか（SDL の `InputViolation`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -326,6 +326,7 @@ pub fn revise(
     if let Err(r) = ledger.revise_subbank(id, &change)? {
         return Ok(Err(r.into()));
     }
+    follow_order(ledger, dir);
     ensure_tone_dirs(ledger, dir)?;
     one(ledger, dir, id)
 }
@@ -343,6 +344,7 @@ pub fn reorder(
     if let Err(r) = ledger.reorder_subbanks(order)? {
         return Ok(Err(r.into()));
     }
+    follow_order(ledger, dir);
     Ok(Ok(all(ledger, dir)?))
 }
 
@@ -405,11 +407,17 @@ pub struct Removed {
 /// # Errors
 ///
 /// 台帳を書けない。
-pub fn remove(ledger: &mut Ledger, id: SubbankId, acknowledged_takes: usize) -> Attempt<Removed> {
+pub fn remove(
+    ledger: &mut Ledger,
+    dir: &ProjectDir,
+    id: SubbankId,
+    acknowledged_takes: usize,
+) -> Attempt<Removed> {
     let removed = match ledger.remove_subbank(id, acknowledged_takes)? {
         Ok(r) => r,
         Err(r) => return Ok(Err(r.into())),
     };
+    follow_order(ledger, dir);
     Ok(Ok(Removed {
         removal: SubbankRemoval {
             subbank: id,

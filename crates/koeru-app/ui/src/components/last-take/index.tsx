@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { TakeWaveform } from "~/components/take-waveform";
+import type { ProjectLease, TakeId } from "~/lib/graphql/scalars";
 import type { TakeView } from "~/lib/ipc";
 import { otosQuery } from "~/lib/queries";
 
 type LastTakeProps = {
+  lease: ProjectLease;
   /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
   voiceId: string;
   take: TakeView;
@@ -37,6 +39,7 @@ type LastTakeProps = {
  * 自動で決めた切り出しがどこに来たか**で、粗い包絡ではどちらも読めない。
  */
 export const LastTake = ({
+  lease,
   voiceId,
   take,
   rowText,
@@ -61,7 +64,8 @@ export const LastTake = ({
       <TakeWaveform
         // テイクが変わったら作り直す。描画の途中経過を持ち越さない。
         key={take.take_id}
-        takeId={take.take_id}
+        lease={lease}
+        takeId={String(take.take_id) as TakeId}
         durationMs={take.duration_ms}
         peak={take.peak}
         otos={otos}

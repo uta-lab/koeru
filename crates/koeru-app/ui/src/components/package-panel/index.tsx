@@ -4,11 +4,10 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { packageReadinessQuery, useOpenedLease } from "~/lib/distribution";
-import type { RowTakesView } from "~/lib/ipc";
 import { detailLabel, findingLabel, placeLabel } from "~/lib/labels";
 
 type PackagePanelProps = {
-  rows: readonly RowTakesView[];
+  rows: readonly { id: string; prompt: string }[];
   /** その行の録った回へ入る（`REQ-96JNRE` の横移動）。 */
   onOpenRow: (rowId: string) => void;
 };
@@ -34,7 +33,7 @@ export const PackagePanel = ({ rows, onOpenRow }: PackagePanelProps) => {
   const { data: readiness } = useSuspenseQuery(packageReadinessQuery(lease));
   const { materials } = readiness;
 
-  const textOf = (rowId: string) => rows.find((r) => r.row_id === rowId)?.text ?? "この行";
+  const textOf = (rowId: string) => rows.find((r) => r.id === rowId)?.prompt ?? "この行";
   /*
    * 足りない対象は枠と音高ごとに並ぶので、呼び名で重ねを除く。 必要な音の表が無い方式が
    * 混じるときは、足りない数を言えない。

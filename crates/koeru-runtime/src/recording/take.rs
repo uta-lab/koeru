@@ -285,14 +285,17 @@ impl ProjectRuntime {
             .writer(lease)
             .map_err(TakeError::from)
             .and_then(|mut w| {
-                w.commit_capture(&CommitRequest {
+                let committed = w.commit_capture(&CommitRequest {
                     operation,
                     capture,
                     frames: i64::try_from(written.frames).unwrap_or(i64::MAX),
                     recorded_at: &now_rfc3339(),
                     valid: written.valid,
-                })
-                .map_err(TakeError::from)
+                })?;
+                if matches!(committed, Commit::Committed(_)) {
+                    super::follow_order(&mut w, self.dir());
+                }
+                Ok(committed)
             })
             .map_err(|e| failed(e.into()))?;
         Ok(match committed {

@@ -1,15 +1,26 @@
 import { Button } from "~/components/button";
 import { Card } from "~/components/card";
-import type { TakeSummaryView } from "~/lib/ipc";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+import type { TakeId } from "~/lib/graphql/scalars";
+
+export const TakeGenerationsFragment = graphql(`
+  fragment TakeGenerations_Take on Take {
+    id
+    generation
+    recordedAt
+    durationMs
+    validity
+  }
+`);
 
 type TakeGenerationsProps = {
-  takes: readonly TakeSummaryView[];
+  takes: readonly FragmentType<typeof TakeGenerationsFragment>[];
   /** いま採用しているテイク。 */
-  adoptedId: number | null;
+  adoptedId: TakeId | null;
   /** いま見ているテイク。 */
-  shownId: number | null;
-  onShow: (takeId: number) => void;
-  onAdopt: (takeId: number) => void;
+  shownId: TakeId | null;
+  onShow: (takeId: TakeId) => void;
+  onAdopt: (takeId: TakeId) => void;
   onRetake: () => void;
   busy: boolean;
 };
@@ -58,20 +69,19 @@ export const TakeGenerations = ({
 }: TakeGenerationsProps) => (
   <Card title="録った回">
     <ul className="flex flex-col gap-2">
-      {takes.map((t) => {
-        const adopted = t.take_id === adoptedId;
-        const seconds = (t.duration_ms / 1000).toFixed(2);
-        const at = when(t.recorded_at);
+      {getFragmentData(TakeGenerationsFragment, takes).map((t) => {
+        const adopted = t.id === adoptedId;
+        const invalid = t.validity === "INVALIDATED_BY_DROPOUT";
+        const seconds = (t.durationMs / 1000).toFixed(2);
+        const at = when(t.recordedAt);
         return (
-          <li key={t.take_id} className="flex items-center gap-2">
+          <li key={t.id} className="flex items-center gap-2">
             <button
               type="button"
-              aria-pressed={t.take_id === shownId}
-              onClick={() => onShow(t.take_id)}
+              aria-pressed={t.id === shownId}
+              onClick={() => onShow(t.id)}
               className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg border p-3 text-left hover:bg-slate-4 ${
-                t.take_id === shownId
-                  ? "border-slate-7 bg-slate-4"
-                  : "border-transparent bg-slate-3"
+                t.id === shownId ? "border-slate-7 bg-slate-4" : "border-transparent bg-slate-3"
               }`}
             >
               <span className="flex min-w-0 flex-col">
@@ -105,20 +115,15 @@ export const TakeGenerations = ({
                   </svg>
                 </>
               )}
-              {t.invalid && (
+              {invalid && (
                 <span className="ml-auto text-xs text-red-11">
                   <span className="sr-only">音がとぎれているので</span>使えません
                 </span>
               )}
             </button>
 
-            {!adopted && !t.invalid && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onAdopt(t.take_id)}
-                disabled={busy}
-              >
+            {!adopted && !invalid && (
+              <Button variant="secondary" size="sm" onClick={() => onAdopt(t.id)} disabled={busy}>
                 これを使う
               </Button>
             )}

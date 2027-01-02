@@ -41,19 +41,15 @@ use koeru_failure::Class;
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::audio::{InputLeaseId, InputSeen, PlaybackId, PlaybackSeen, Watch};
 use koeru_runtime::jobs::JobRuntime;
-use koeru_runtime::recording::SpaceEstimate;
 
 pub mod subbank;
 
 use crate::error::{AppError, Result};
 use crate::playback_lease::PlaybackLog;
 use crate::pump::Published;
-use crate::studio::{Progress, Studio, TakeResult};
+use crate::studio::{Studio, TakeResult};
 
-pub mod guide_tempo;
 pub mod image_color;
-pub mod problem;
-pub mod takes;
 
 /// 件数を画面へ渡せる幅へ落とす。
 ///
@@ -378,84 +374,6 @@ impl From<crate::studio::VoiceState> for VoiceStateView {
     }
 }
 
-/// 画面へ返す進み具合。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ProgressView {
-    /// 次に録る行の ID。
-    pub next_row_id: Option<String>,
-    /// 次に録る行の読み上げ文字列。
-    pub next_row_text: Option<String>,
-    /// 収録済み単位。
-    pub covered: u32,
-    /// 必要な単位。
-    pub required: u32,
-    /// 完成状態。
-    pub coverage: String,
-    /// 手渡し状態。完成判定はこれを見ない（`REQ-7Z970N`）。
-    pub handoff: String,
-    /// いま歌える曲の数（`REQ-TX88WX`）。カバレッジと常に両方出す。
-    pub singable_songs: u32,
-    /// バンクに入っている曲の数。0 でも成立する。
-    pub songs_in_bank: u32,
-    /// 残り所要時間（秒、`REQ-859NB4`）。
-    ///
-    /// 固定の見積もり。 実測では書き換えない（`DEC-7GMPAZ`）。
-    pub remaining_seconds: u32,
-    /// 残りの行数（`REQ-859NB4`）。多音階では音高の本数を掛けた数。
-    ///
-    /// 時間と並べて出す。 時間は桁しか合っていないが、行数は数え上げなので正確。
-    pub remaining_rows: u32,
-    /// 音高ごとの消化率（`REQ-M5YW6F`）。単音階では1件。
-    ///
-    /// 詳細表示に置く欄。 `singable_songs` は音高を跨いだ実際の判定結果で、
-    /// これを足し合わせたものではない——1音高だけ録り終えても、
-    /// 音域の広い曲は歌えない。
-    pub by_tone: Vec<ToneProgressView>,
-}
-
-/// 音高ひとつぶんの消化率（`REQ-M5YW6F`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ToneProgressView {
-    /// 英語音名（`REQ-RBX08S`）。内部は MIDI で、画面に出すのはこちら。
-    pub tone: String,
-    /// 録り終えた行。
-    pub done: u32,
-    /// その音高の行の総数。
-    pub total: u32,
-}
-
-impl From<Progress> for ProgressView {
-    fn from(p: Progress) -> Self {
-        let (id, text) = p.next_row.map_or((None, None), |(i, t)| (Some(i), Some(t)));
-        Self {
-            next_row_id: id,
-            next_row_text: text,
-            covered: count(p.covered),
-            required: count(p.required),
-            coverage: p.coverage.as_str().to_owned(),
-            handoff: p.handoff.as_str().to_owned(),
-            singable_songs: count(p.singable_songs),
-            songs_in_bank: count(p.songs_in_bank),
-            #[allow(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "見積もりは秒。u32 に収まらない長さの録音リストは作れない"
-            )]
-            remaining_seconds: p.remaining_seconds.max(0.0) as u32,
-            remaining_rows: count(p.remaining_rows),
-            by_tone: p
-                .by_tone
-                .into_iter()
-                .map(|(tone, done, total)| ToneProgressView {
-                    tone: koeru_core::tone::name(tone),
-                    done: count(done),
-                    total: count(total),
-                })
-                .collect(),
-        }
-    }
-}
-
 /// 画面へ返す、いま流れている音の包絡（`REQ-H6C037`）。
 #[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct EnvelopeView {
@@ -500,105 +418,6 @@ pub struct OtoView {
     pub preutterance_ms: f64,
     #[specta(type = specta_typescript::Number)]
     pub overlap_ms: f64,
-}
-
-/// 画面へ返す「行と、その行のテイク」（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct RowTakesView {
-    pub row_id: String,
-    /// 行が属する枠（`DEC-SN979J`）。 枠の `id` と同じ文字列。
-    pub subbank: String,
-    /// 読み上げる文字列。
-    pub text: String,
-    /// `unrecorded` / `recorded` / `needs_retake` / `excluded`。
-    pub state: String,
-    /// この行から取れる音の数。カバレッジは行ではなくこれで数える（`REQ-TX88WX`）。
-    pub units: u32,
-    /// 世代順。非採用も含む——いつでも採用を戻せる（`REQ-TZ67WK`）。
-    pub takes: Vec<TakeSummaryView>,
-    /// いま採用しているテイクの ID。
-    pub adopted: Option<i32>,
-    /// その行のモーラ数（`REQ-ZG1CWD`）。境界の区切りの数と一致する。
-    pub moras: u32,
-    /// 難読音の数（`REQ-ZG1CWD`）。拗音かつ外来音の拍。
-    ///
-    /// スコアの合成値は返さない。 重みに根拠が無いので、
-    /// 絶対値を画面に出さない（`REQ-ZG1CWD` の `RowRisk`）。
-    pub risk_hard: u32,
-    /// この行を読むと録れる対象（SDL の `RecordingRow.targets`）。 行を作ったときの並び。
-    pub targets: Vec<RowTargetView>,
-}
-
-/// 一覧に出すテイク1件。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct TakeSummaryView {
-    pub take_id: i32,
-    /// 何本目か（1 始まり）。
-    pub generation: i32,
-    /// 波形のピーク（0.0〜1.0）。解析がまだなら `null`。
-    pub peak: Option<Finite>,
-    #[specta(type = specta_typescript::Number)]
-    pub duration_ms: f64,
-    /// 取りこぼしで自動的に無効にした（`REQ-H70YXC`）。
-    pub invalid: bool,
-    /// 録った時刻（RFC 3339、`DEC-7RA3B1`）。
-    ///
-    /// **事実だけ。** 何回に跨るか・何日空いたかは集計しない——
-    /// それは声質の推測材料になる。どう読むかは本人が決める。
-    pub recorded_at: String,
-    /// 本人が付けた名前。 付けていなければ `null` で、画面は「テイク N」と出す。
-    pub label: Option<String>,
-}
-
-impl From<koeru_core::db::Take> for TakeSummaryView {
-    fn from(t: koeru_core::db::Take) -> Self {
-        Self {
-            take_id: t.id,
-            generation: t.generation,
-            peak: t.peak.map(|p| Finite(f64::from(p))),
-            #[allow(
-                clippy::cast_precision_loss,
-                reason = "テイクの長さは表示用。桁は十分に収まる"
-            )]
-            duration_ms: t.frames as f64 * 1000.0 / f64::from(koeru_audio::wav::MASTER_RATE_HZ),
-            invalid: t.invalid,
-            recorded_at: t.recorded_at,
-            label: t.label,
-        }
-    }
-}
-
-impl From<koeru_core::db::RowTakes> for RowTakesView {
-    fn from(r: koeru_core::db::RowTakes) -> Self {
-        let reading = koeru_core::pace::reading(&r.text);
-
-        Self {
-            row_id: r.row_id,
-            subbank: r.subbank.to_string(),
-            moras: count(reading.moras),
-            risk_hard: count(reading.hard),
-            text: r.text,
-            state: r.state.as_str().to_owned(),
-            units: r.units,
-            takes: r.takes.into_iter().map(Into::into).collect(),
-            adopted: r.adopted,
-            targets: r
-                .aliases
-                .into_iter()
-                .map(|rendered_alias| RowTargetView { rendered_alias })
-                .collect(),
-        }
-    }
-}
-
-/// 行を読むと録れる対象の1つ（`RecordingTarget`、`DEC-TCD2G5`）。
-///
-/// 運ぶのは綴りだけ。 SDL の `RecordingTarget` の他の欄（識別子、音高、形）は、
-/// 台帳が対象を構造の鍵で持つようになってから足す。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct RowTargetView {
-    /// 作成時の規則で描いた綴り。 鍵にしない。
-    pub rendered_alias: String,
 }
 
 /// 画面へ返すテイク。
@@ -670,12 +489,6 @@ impl From<TakeResult> for TakeView {
 #[tauri::command(async)]
 pub fn voice_state(state: State<'_, AppState>) -> Result<VoiceStateView> {
     Ok(lock(&state)?.voice_state()?.into())
-}
-
-/// いまの進み具合。
-#[tauri::command(async)]
-pub fn progress(state: State<'_, AppState>) -> Result<ProgressView> {
-    Ok(lock(&state)?.progress()?.into())
 }
 
 /// 有限だと分かっている小数。
@@ -762,40 +575,6 @@ impl OutputKindView {
             "headphones" => Self::Headphones,
             "speakers" => Self::Speakers,
             _ => Self::Unknown,
-        }
-    }
-}
-
-/// 画面へ返す残量の見積もり（`REQ-GF2NTS`）。
-#[derive(Debug, Clone, Copy, Serialize, specta::Type)]
-pub struct SpaceView {
-    /// まだ録っていない行の数。
-    pub remaining_rows: u32,
-    /// その残量で録りきれる件数。「足りません」だけでは判断できない。
-    pub rows_that_fit: u32,
-    /// 残り全部を録りきれるか。
-    pub sufficient: bool,
-    /// 残り全部に要るバイト数。
-    /// 必要なバイト数。
-    ///
-    /// TS では `number` にする。 f64 が正確に持てる 2^53 バイトは 9 PB で、そこへ届く前に
-    /// 保存先が尽きる。バイト数は `u32` では足りない（4 GB で溢れる）。
-    #[specta(type = f64)]
-    pub required_bytes: u64,
-    /// 保存先の空き。引けなければ `null`。
-    /// 保存先の残量（バイト）。取れなければ `None`。
-    #[specta(type = Option<f64>)]
-    pub available_bytes: Option<u64>,
-}
-
-impl From<SpaceEstimate> for SpaceView {
-    fn from(e: SpaceEstimate) -> Self {
-        Self {
-            remaining_rows: count64(e.remaining_rows),
-            rows_that_fit: count64(e.rows_that_fit),
-            sufficient: e.is_sufficient(),
-            required_bytes: e.required_bytes,
-            available_bytes: e.available_bytes,
         }
     }
 }
@@ -906,61 +685,6 @@ pub fn latency_report(state: State<'_, AppState>) -> Result<Vec<LatencyView>> {
             meets: r.meets,
         })
         .collect())
-}
-
-/// 見えている範囲の波形（`REQ-BV92MN`）。
-///
-/// 上下の組を画素数ぶん返す。 読む量は画素数に比例し、範囲の広さには比例しない。
-#[tauri::command(async)]
-pub fn waveform_window(
-    state: State<'_, AppState>,
-    take_id: i32,
-    from_ms: Finite,
-    to_ms: Finite,
-    pixels: u32,
-) -> Result<Vec<(Finite, Finite)>> {
-    Ok(lock(&state)?
-        .waveform_window(take_id, from_ms.0, to_ms.0, pixels as usize)?
-        .into_iter()
-        .map(|(lo, hi)| (lo.into(), hi.into()))
-        .collect())
-}
-
-/// 見えている範囲のスペクトログラム（`REQ-BV92MN`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct SpectrogramView {
-    /// 列を並べた強度（0〜255）。
-    pub bins: Vec<u8>,
-    /// 列の数（時間方向）。
-    pub columns: u32,
-    /// 1列あたりの高さ（周波数方向）。
-    pub rows: u32,
-}
-
-/// 見えている範囲のスペクトログラムを作る（`REQ-BV92MN`）。
-///
-/// 素材ファイル全体を先に計算しない。
-#[tauri::command(async)]
-pub fn spectrogram_window(
-    state: State<'_, AppState>,
-    take_id: i32,
-    from_ms: Finite,
-    to_ms: Finite,
-    columns: u32,
-    rows: u32,
-) -> Result<SpectrogramView> {
-    let s = lock(&state)?.spectrogram_window(
-        take_id,
-        from_ms.0,
-        to_ms.0,
-        columns as usize,
-        rows as usize,
-    )?;
-    Ok(SpectrogramView {
-        bins: s.bins,
-        columns: count(s.columns),
-        rows: count(s.rows),
-    })
 }
 
 /// 画面へ返す試唱の結果（`REQ-0QA00K`）。
@@ -1462,14 +1186,6 @@ pub fn set_song_in_bank(state: State<'_, AppState>, id: String, in_bank: bool) -
     lock(&state)?.set_song_in_bank(&id, in_bank)
 }
 
-/// 次のフレーズへ進むまでの長さ（ミリ秒、`REQ-9CQ937`）。
-///
-/// 単独音はガイドを使わないので固定長。 発話の検出結果を条件にしない。
-#[tauri::command]
-pub const fn auto_advance_ms() -> Finite {
-    Finite(koeru_core::guide::AUTO_ADVANCE_MS)
-}
-
 /// 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
 ///
 /// 一次の足切りでしかない。 ドライバの自己申告なので、
@@ -1511,12 +1227,6 @@ pub struct LeakView {
     pub lag_ms: f64,
     /// 回り込んでいるとみなすか。
     pub leaking: bool,
-}
-
-/// 残量を見積もる（`REQ-GF2NTS`）。
-#[tauri::command(async)]
-pub fn estimate_space(state: State<'_, AppState>) -> Result<SpaceView> {
-    Ok(lock(&state)?.estimate_space()?.into())
 }
 
 /// 入力レベルを校正する（`REQ-XT9T78`）。
@@ -1576,70 +1286,6 @@ fn known_subbank(s: &str) -> Result<koeru_model::id::SubbankId> {
 #[tauri::command(async)]
 pub fn start_retake(state: State<'_, AppState>, row_id: String) -> Result<String> {
     lock(&state)?.start_take_for(&row_id)
-}
-
-/// 全部の行と、そのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
-/// 録る順（`REQ-H7KYYF`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct RecordingOrderView {
-    /// いまのモード。`SongBankFirst` か `CoverageEfficiency`。
-    ///
-    /// **どちらでいるかを常に表示する**（`REQ-H7KYYF`）。
-    pub mode: String,
-    /// 次に録る順の行 ID。収録済みの行は入らない。
-    pub row_ids: Vec<String>,
-}
-
-/// いまの録る順と、その並び（`REQ-H7KYYF`）。
-///
-/// `subbank` を指すと、その枠の行だけ。 先頭が、その枠で次に録る行。
-#[tauri::command(async)]
-pub fn recording_order(
-    state: State<'_, AppState>,
-    subbank: Option<String>,
-) -> Result<RecordingOrderView> {
-    let subbank = subbank.as_deref().map(known_subbank).transpose()?;
-    let (mode, row_ids) = lock(&state)?.recording_order_in(subbank)?;
-    Ok(RecordingOrderView {
-        mode: mode.as_str().to_owned(),
-        row_ids,
-    })
-}
-
-/// 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。
-#[tauri::command(async)]
-pub fn set_recording_order(state: State<'_, AppState>, mode: String) -> Result<()> {
-    let m = match mode.as_str() {
-        "CoverageEfficiency" => koeru_core::order::Mode::CoverageEfficiency,
-        "SongBankFirst" => koeru_core::order::Mode::SongBankFirst,
-        // 画面から来た文字列を文言へ差し込まない（`DEC-F4THVT`）。
-        _ => {
-            return Err(AppError::new(
-                "order.unknown_mode",
-                Class::InvalidInput,
-                "知らない録る順",
-            ));
-        }
-    };
-    lock(&state)?.set_recording_order(m)?;
-    Ok(())
-}
-
-#[tauri::command(async)]
-pub fn rows_with_takes(state: State<'_, AppState>) -> Result<Vec<RowTakesView>> {
-    Ok(lock(&state)?
-        .rows_with_takes()?
-        .into_iter()
-        .map(Into::into)
-        .collect())
-}
-
-/// 採用テイクを切り替える（`REQ-XZ0PTZ`）。
-///
-/// カバレッジは変わらない。 変わるのは原音設定の値だけ。
-#[tauri::command(async)]
-pub fn adopt_take(state: State<'_, AppState>, row_id: String, take_id: i32) -> Result<()> {
-    lock(&state)?.adopt_take(&row_id, take_id)
 }
 
 /// そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。

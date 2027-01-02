@@ -29,35 +29,20 @@ export type {
   OtoView,
   OutputKindView,
   PlanRowView,
-  ProgressView,
   ReviewItemView,
   ReviewSummaryView,
   RingView,
-  RowTakesView,
   SongDraftView,
   SongSelection,
   SongPlanView,
   SongView,
-  SpaceView,
-  SpectrogramView,
   SungSongView,
-  TakeSummaryView,
   TakeView,
   VoiceStateView,
   VoiceView,
 } from "~/lib/bindings.gen";
 
-import type { AppError, EnvelopeView, SetGuideTempoInput, SongSelection } from "~/lib/bindings.gen";
-import type { RenameTakeInput } from "~/lib/bindings.gen";
-
-/* テイクの名前と音高の記録。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`）。 */
-export type {
-  PitchTrack,
-  ReferenceNotFound,
-  RenameTakeInput,
-  RenameTakeOutcome,
-  RenameTakePayload,
-} from "~/lib/bindings.gen";
+import type { AppError, EnvelopeView, SongSelection } from "~/lib/bindings.gen";
 
 /**
  * Rust 側の失敗かどうか。
@@ -111,38 +96,24 @@ export const api = {
 
   /** 開いている音源の環と色（`DEC-ZKQGJ0`）。 */
   voiceState: () => unwrap(commands.voiceState()),
-  progress: () => unwrap(commands.progress()),
   /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-SN979J`）。 */
   startTake: (subbank: string | null = null) => unwrap(commands.startTake(subbank)),
   /** 行を指定して録り直す（`REQ-TZ67WK`）。既存のテイクは消えない。 */
   startRetake: (rowId: string) => unwrap(commands.startRetake(rowId)),
-  rowsWithTakes: () => unwrap(commands.rowsWithTakes()),
-  /** いまの録る順と、その並び（`REQ-H7KYYF`）。 枠を指すと、その枠の行だけで、先頭が次に録る行。 */
-  recordingOrder: (subbank: string | null = null) => unwrap(commands.recordingOrder(subbank)),
-  /** 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。 */
-  setRecordingOrder: (mode: string) => unwrap(commands.setRecordingOrder(mode)),
-  /** 採用テイクを切り替える（`REQ-XZ0PTZ`）。カバレッジは変わらない。 */
-  adoptTake: (rowId: string, takeId: number) => unwrap(commands.adoptTake(rowId, takeId)),
   finishTake: () => unwrap(commands.finishTake()),
   stopPreview: () => unwrap(commands.stopPreview()),
   /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
   otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),
-  /** テイクに名前を付ける・変える・消す。 無いテイクは結果の枝で返る。 */
-  renameTake: (input: RenameTakeInput) => unwrap(commands.renameTake(input)),
-  /** 確定したテイクの音高の記録。 解析がまだ置いていなければ `null`。 */
-  takePitch: (take: number) => unwrap(commands.takePitch(take)),
   /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。 */
   playTake: (takeId: number) => unwrap(commands.playTake(takeId)),
   prerollMs: () => unwrap(commands.prerollMs()),
-  estimateSpace: () => unwrap(commands.estimateSpace()),
   calibrate: (seconds: number) => unwrap(commands.calibrate(seconds)),
   gainDrift: () => unwrap(commands.gainDrift()),
   restoreSavedGain: () => unwrap(commands.restoreSavedGain()),
   /*
-   * 失敗しない3つ。 生成側も結果型で包んでいないので、そのまま素通しにする。
+   * 失敗しない2つ。 生成側も結果型で包んでいないので、そのまま素通しにする。
    * `unwrap` に通すと、包まれていないものを剥がそうとして型が合わない。
    */
-  autoAdvanceMs: () => commands.autoAdvanceMs(),
   /** いま入ってきている音の包絡を送らせる（`REQ-H6C037`）。Channel を使う理由は `DEC-3A2BDH`。 */
   streamEnvelope: (onFrame: Channel<EnvelopeView>) => commands.streamEnvelope(onFrame),
   /** 止める相手を名指しする。 番号を渡さないと、新しい流れを殺しうる。 */
@@ -220,36 +191,6 @@ export const api = {
   revertOtoValue: ({ key, slot }: { key: string; slot: OtoSlot }) =>
     unwrap(commands.revertOtoValue(key, slot)),
 
-  waveformWindow: ({
-    takeId,
-    fromMs,
-    toMs,
-    pixels,
-  }: {
-    takeId: number;
-    fromMs: number;
-    toMs: number;
-    pixels: number;
-  }) => unwrap(commands.waveformWindow(takeId, fromMs, toMs, pixels)),
-
-  spectrogramWindow: ({
-    takeId,
-    fromMs,
-    toMs,
-    columns,
-    rows,
-  }: {
-    takeId: number;
-    fromMs: number;
-    toMs: number;
-    columns: number;
-    rows: number;
-  }) => unwrap(commands.spectrogramWindow(takeId, fromMs, toMs, columns, rows)),
-
-  /** ガイドのテンポ（`REQ-XED0WY`）。 範囲と刻みも返る（`DEC-0XVAY6`）。 */
-  guideTempo: () => unwrap(commands.guideTempo()),
-  /** ガイドのテンポを変える（`DEC-0XVAY6`）。 選べない値と録っている途中は結果の枝で返る。 */
-  setGuideTempo: (input: SetGuideTempoInput) => unwrap(commands.setGuideTempo(input)),
   /** 開いている音源のフォルダを OS のファイルマネージャで見せる。 渡すものは無い。 */
   revealProject: () => unwrap(commands.revealProject()),
 };
@@ -262,17 +203,6 @@ export const api = {
  * 打ち間違いが実行時まで残らないようにする。
  */
 export type OtoSlot = "offset" | "consonant" | "cutoff" | "preutterance" | "overlap";
-
-/* ガイドのテンポ。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`）。 */
-export type {
-  GuideTempo,
-  InputViolation,
-  InvalidRequest,
-  Problem,
-  SetGuideTempoInput,
-  SetGuideTempoOutcome,
-  SetGuideTempoPayload,
-} from "~/lib/bindings.gen";
 
 /* イメージカラー。 GraphQL へ移すまで SDL の型名のまま運ぶ（`DEC-R9D5SA`、`DEC-DE1SN0`）。 */
 export type { ImageColor } from "~/lib/bindings.gen";

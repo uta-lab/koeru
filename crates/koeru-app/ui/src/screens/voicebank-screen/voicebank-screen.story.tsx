@@ -15,8 +15,9 @@ import {
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
 import { api } from "~/lib/ipc";
-import type { ProgressView, RowTakesView, SongView, VoiceStateView } from "~/lib/ipc";
+import type { SongView, VoiceStateView } from "~/lib/ipc";
 import type { Revision } from "~/lib/graphql/scalars";
+import { テイク, 行, 行を答える, 進み具合を答える } from "~/lib/recording.mock";
 import { withRouter } from "~/lib/story-router";
 import { type MockSubbank, 枠を返す } from "~/lib/subbanks.mock";
 import type { ImageColor } from "~/lib/voice-color";
@@ -54,28 +55,14 @@ const SUBBANKS: MockSubbank[] = [
   subbank("sb-growl-c5", "Growl", C5, "SINGLE", 13, 29),
 ];
 
-const row = (id: string, sb: string, takes: number): RowTakesView => ({
-  row_id: id,
-  subbank: sb,
-  text: "か き く け こ",
-  state: takes > 0 ? "recorded" : "unrecorded",
-  units: 5,
-  moras: 5,
-  risk_hard: 0,
-  targets: [],
-  takes: Array.from({ length: takes }, (_, i) => ({
-    take_id: Number(`${id.length}${i}`),
-    generation: i + 1,
-    peak: 0.7,
-    duration_ms: 3000,
-    invalid: false,
-    recorded_at: "2026-09-21T18:24:00Z",
-    label: null,
-  })),
-  adopted: null,
-});
+const row = (id: string, subbankId: string, takes: number) =>
+  行(id, "か き く け こ", {
+    subbank: subbankId,
+    takes: Array.from({ length: takes }, (_, i) => テイク(Number(`${id.length}${i}`), i + 1)),
+    adopted: null,
+  });
 
-const ROWS: RowTakesView[] = [
+const ROWS = [
   row("n-a3-1", "sb-normal-a3", 2),
   row("n-a3-2", "sb-normal-a3", 0),
   row("w-a3-1", "sb-whisper-a3", 1),
@@ -96,19 +83,16 @@ const voice: VoiceStateView = {
   image_color: null,
 };
 
-const progress: ProgressView = {
-  next_row_id: "w-a3-2",
-  next_row_text: "か き く け こ",
-  covered: 412,
-  required: 1290,
-  coverage: "InProgress",
-  handoff: "NotExported",
-  singable_songs: 2,
-  songs_in_bank: 4,
-  remaining_seconds: 8000,
-  remaining_rows: 667,
-  by_tone: [],
-};
+/** 次に録る行だけが、音源ごとに違う。 */
+const 次に録る行 = (id: string) =>
+  進み具合を答える(() => ({
+    covered: 412,
+    required: 1290,
+    mode: "SONG_BANK_FIRST",
+    next: { id, prompt: "か き く け こ" },
+    remaining: { seconds: 8000, rows: 667 },
+    subbanks: [],
+  }));
 
 const song = (over: Partial<SongView> & Pick<SongView, "id" | "title">): SongView => ({
   singability: "Complete",
@@ -154,9 +138,9 @@ const 台帳 = (
 ) => {
   開ける();
   mocked(api.voiceState).mockResolvedValue({ ...voice, ...over.voice });
-  mocked(api.progress).mockResolvedValue(progress);
+  次に録る行("w-a3-2");
   枠を返す(() => over.subbanks ?? SUBBANKS);
-  mocked(api.rowsWithTakes).mockResolvedValue(ROWS);
+  行を答える(ROWS);
   mocked(api.songStatus).mockResolvedValue(over.songs ?? SONGS);
   配布の面();
   mocked(api.songPlan).mockResolvedValue({
@@ -278,8 +262,8 @@ export const 声がまだ無い: Story = {
       })),
     });
     // 次に録る行と、曲に要る行は、この音源の枠の行にする。
-    mocked(api.progress).mockResolvedValue({ ...progress, next_row_id: "a3-1" });
-    mocked(api.rowsWithTakes).mockResolvedValue([row("a3-1", "sb-a3", 0)]);
+    次に録る行("a3-1");
+    行を答える([row("a3-1", "sb-a3", 0)]);
     mocked(api.songPlan).mockResolvedValue({
       rows: [{ row_id: "a3-1", text: "か き く け こ", units: 5 }],
       covers: 5,

@@ -4,6 +4,7 @@
  * ここは画面の語彙。 `docs/reports/ux/direction.md` の言葉の規律に従う——
  * 内部表現の名前を出さない、評価しない、単位を省かない。
  */
+import type { RecordingOrderMode } from "~/gql/graphql";
 
 import type { ExportProfile, UnencodablePlace } from "~/gql/graphql";
 
@@ -19,14 +20,17 @@ export const methodLabel = (method: string | null): string =>
   method === null ? "作り方が分かりません" : (METHODS[method] ?? "知らない作り方");
 
 /** 録る順のモード（`REQ-H7KYYF`）。 切り替えの先はこの2つだけ。 */
-export const RECORDING_ORDERS = ["SongBankFirst", "CoverageEfficiency"] as const;
+export const RECORDING_ORDERS: readonly RecordingOrderMode[] = [
+  "SONG_BANK_FIRST",
+  "COVERAGE_EFFICIENCY",
+];
 
 /**
  * 録る順の名前。 収録画面のツールバー（S04）の語に揃える。 何が起きるかは
- * `RecordingOrder` の説明の行が言う。 知らないモード名は曲バンク優先として読む。
+ * `RecordingOrder` の説明の行が言う。
  */
-export const recordingOrderLabel = (mode: string): string =>
-  mode === "CoverageEfficiency" ? "被覆効率" : "曲バンク優先";
+export const recordingOrderLabel = (mode: RecordingOrderMode): string =>
+  mode === "COVERAGE_EFFICIENCY" ? "被覆効率" : "曲バンク優先";
 
 /**
  * 低確信度の主因（`REQ-2MGP75` (3)）。

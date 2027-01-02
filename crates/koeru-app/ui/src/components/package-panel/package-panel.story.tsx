@@ -2,34 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, waitFor } from "storybook/test";
 
 import { PackagePanel } from ".";
-import type { RowTakesView } from "~/lib/ipc";
 import type { RowId } from "~/lib/graphql/scalars";
 import { type Readiness, ready as base, 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
 
-const rows: RowTakesView[] = [
-  {
-    row_id: "s002",
-    subbank: "1",
-    text: "か き く け こ",
-    state: "recorded",
-    units: 5,
-    moras: 5,
-    risk_hard: 0,
-    targets: [],
-    takes: [
-      {
-        take_id: 1,
-        generation: 1,
-        peak: 0.71,
-        duration_ms: 3100,
-        invalid: false,
-        recorded_at: "2026-09-21T18:24:00Z",
-        label: null,
-      },
-    ],
-    adopted: 1,
-  },
-];
+const rows = [{ id: "s002", prompt: "か き く け こ" }];
 
 const ready: Readiness = { ...base, fileCount: 12, aliasCount: 5 };
 
