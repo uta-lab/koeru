@@ -333,7 +333,37 @@ export const 書けなくなった録音が残る: Story = {
       return Promise.reject(書けない);
     });
     await userEvent.click(c.getByRole("button", { name: "止める" }));
-    await expect(await c.findByRole("button", { name: "録る" })).toBeVisible();
+    await waitFor(() => expect(c.getByRole("button", { name: "録る" })).toBeEnabled());
+  },
+};
+
+/**
+ * 止めるのも、録音が残っているかを読むのも落ちた。 「止める」を戻し、直ってから押すと保存できる。
+ * 保存できたら、前の理由は消える。
+ */
+export const 止め直すと保存できる: Story = {
+  beforeEach: () => {
+    すぐ録り始める();
+    mocked(api.finishTake).mockRejectedValueOnce({
+      ...書けない,
+      code: "sqlite.io_failed",
+      message: "台帳を読めない",
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("button", { name: "録る" }));
+    const stop = await c.findByRole("button", { name: "止める" });
+    on(CurrentCaptureDocument).respond(() => {
+      throw new Error("読めない");
+    });
+    await userEvent.click(stop);
+    await expect(await c.findByRole("alert")).toHaveTextContent("台帳を読めない");
+
+    await userEvent.click(await c.findByRole("button", { name: "止める" }));
+    await waitFor(() => expect(c.getByRole("button", { name: "録る" })).toBeEnabled());
+    await expect(c.queryByRole("alert")).toBeNull();
+    await expect(api.finishTake).toHaveBeenCalledTimes(2);
   },
 };
 
