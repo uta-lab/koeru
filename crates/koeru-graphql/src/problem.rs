@@ -358,6 +358,8 @@ pub(crate) struct Unexpected {
     pub(crate) outcome: Outcome,
     pub(crate) action: Action,
     pub(crate) phase: &'static str,
+    /// 持ち主がもう記録したか。 [`Executor`](crate::Executor) は重ねて記録しない。
+    pub(crate) recorded: bool,
 }
 
 impl Unexpected {
@@ -368,6 +370,7 @@ impl Unexpected {
             outcome,
             action: e.action(),
             phase,
+            recorded: e.recorded(),
         }
     }
 }

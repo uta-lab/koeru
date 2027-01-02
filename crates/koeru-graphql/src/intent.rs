@@ -80,11 +80,13 @@ pub(crate) fn reread(
 
 /// 見ているあいだに貸与が終わった答え。 見ているだけなので、何も書いていない。
 ///
+/// 閉じれば必ず届く正常な終わりなので、記録しない。
+///
 /// # Errors
 ///
 /// 断りの形を組めない。
 pub(crate) fn lease_expired(phase: &'static str) -> Result<ProjectLeaseExpired, Unexpected> {
-    let details = Details::expected(&RuntimeError::LeaseExpired, Outcome::NotCommitted, phase)?;
+    let details = Details::unrecorded(&RuntimeError::LeaseExpired, Outcome::NotCommitted, phase)?;
     Ok(ProjectLeaseExpired::new(details))
 }
 

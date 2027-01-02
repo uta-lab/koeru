@@ -1,6 +1,6 @@
 //! 原音設定の確認と編集。確認キュー、5値の固定と推定し直し、検証、`oto.ini`。
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -567,14 +567,25 @@ impl Studio {
 
         let open = self.opened_mut()?;
         open.writer()?.put_review_entries(&rows)?;
-        for r in &rows {
+        // 値はもう台帳にある。 ここから落ちたものを「確定していない」と言わない。
+        self.mark_mismatches(&rows, &mismatches)
+            .map_err(|e| e.with_outcome(Outcome::Unknown))
+    }
+
+    /// 置いた値の印を書き、台帳から載せ直す。 キューの写しは遷移しか運ばない。
+    fn mark_mismatches(
+        &mut self,
+        rows: &[koeru_core::db::ReviewEntryRow],
+        mismatches: &BTreeSet<String>,
+    ) -> Result<()> {
+        let open = self.opened_mut()?;
+        for r in rows {
             open.writer()?.set_branch_mismatch(
                 r.take_id,
                 &r.alias,
                 mismatches.contains(&r.alias),
             )?;
         }
-        // 印は台帳から載せ直す。 キューの写しは遷移しか運ばない。
         self.refresh_review()
     }
 
