@@ -335,9 +335,9 @@ fn トレースのフィールドが許可リストに収まっている() {
             }
             for (line_no, message) in event_messages(text) {
                 messages += 1;
-                if message.replace("{{", "").contains('{') {
+                if !fixed(&message) {
                     leaked.push(format!(
-                        "{}:{line_no}: 文に値を差し込んでいる",
+                        "{}:{line_no}: 文が固定の字でない: {message}",
                         path.display()
                     ));
                 }
@@ -360,6 +360,8 @@ fn トレースのフィールドが許可リストに収まっている() {
                 let mut in_sig = false;
                 for probe in lines.iter().skip(i + 1).take(24) {
                     if !in_sig && !probe.contains("fn ") {
+                        // 改行を残す。 詰めると、行末のコメントが次の行まで消す。
+                        attr.push('\n');
                         attr.push_str(probe.trim());
                         continue;
                     }
@@ -504,10 +506,11 @@ fn トレースのフィールドが許可リストに収まっている() {
     );
 }
 
-/// 入力デバイスの識別子は、端末の外へ出してよい名前に入らない（`DEC-BNKG6C`）。
+/// 入力デバイスの識別子と、歌詞の指紋になりうる行の ID は、端末の外へ出してよい名前に
+/// 入らない（`DEC-BNKG6C`）。
 #[test]
-fn 入力デバイスの識別子は端末の中だけ() {
-    for name in ["device", "device_id"] {
+fn 手がかりになる識別子は端末の中だけ() {
+    for name in ["device", "device_id", "row", "row_id"] {
         assert!(fields::LOCAL_ONLY.contains(&name), "{name}");
     }
     for name in fields::LOCAL_ONLY {
@@ -562,6 +565,54 @@ fn トレースの読み方が改行と省略形を拾う() {
         top_level_args("skip(self), fields(n = f(a, b)), err)"),
         ["skip(self)", " fields(n = f(a, b))", " err"]
     );
+}
+
+#[test]
+fn 文への差し込みは_書き方を変えても見つかる() {
+    for src in [
+        r##"info!("{x}")"##,
+        r##"tracing::event!(Level::INFO, "{}", x)"##,
+        r##"tracing::event!(target: "t", tracing::Level::INFO, rows = 1, "{x}")"##,
+        r###"info!(r"{x}")"###,
+        r###"info!(rows = 1, r#"ある "{x}""#)"###,
+        r##"info!["{x}"]"##,
+        r##"info!{"{x}"}"##,
+        r##"info ! ("{x}")"##,
+        r##"let u = "https://example.com"; info!("{x}")"##,
+        r##"let q = '"'; info!("{x}")"##,
+        r##"info!(concat!("a", "{x}"))"##,
+        r##"info!({ rows = 1 }, "{x}")"##,
+        r##"info!(/* 注 */ "{x}")"##,
+        r##"info!("my path" = x, "文")"##,
+        r##"info!(r#type = x, "文")"##,
+        r##"info_span!("work", { NAME } = x)"##,
+    ] {
+        let found = event_messages(src);
+        assert!(found.iter().any(|(_, m)| !fixed(m)), "{src}: {found:?}");
+    }
+    for src in [
+        r##"info!(rows = 1, "{{固定}}")"##,
+        r###"info!(r#"ある "字""#)"###,
+        r##"info!(a = '\'', b = "x = {}", "文")"##,
+        r##"tracing::info_span!(target: "t", "work", rows = 1)"##,
+        r##"// info!("{x}")"##,
+        r##"let s = "info!(\"{x}\")";"##,
+        r##"print_info!("{x}")"##,
+    ] {
+        let found = event_messages(src);
+        assert!(found.iter().all(|(_, m)| fixed(m)), "{src}: {found:?}");
+    }
+    for src in [
+        r##"event!(Level::INFO, path = x, "文")"##,
+        r##"info!["path" = x]"##,
+        r##"info!({ path = x }, "文")"##,
+        "info!(\n    // 注\n    path = x,\n)",
+        r##"span!(Level::INFO, "work", path = x)"##,
+        r##"info_span!("work", ?path)"##,
+    ] {
+        let names: Vec<String> = event_fields(src).into_iter().map(|(_, n)| n).collect();
+        assert_eq!(names, ["path"], "{src}");
+    }
 }
 
 #[test]
@@ -723,78 +774,192 @@ fn 境界のenumがバックエンドの綴りを網羅している() {
 ///
 /// **マクロの1行目しか読んでいなかった。** 引数を改行して並べた event と、
 /// 省略形のフィールドは、どちらも素通りしていた。 括弧の深さと文字列を見て
-/// 引数を切り、最初の文字列（文言）より前だけをフィールドとして読む。
+/// 引数を切り、文より前だけをフィールドとして読む。
 fn event_fields(text: &str) -> Vec<(usize, String)> {
-    let mut out = Vec::new();
-    for (line_no, args) in event_args(text) {
-        for arg in args {
-            let arg = arg.trim();
-            // 文言より後ろは書式の引数。フィールドではない。
-            if arg.starts_with('"') {
-                break;
-            }
-            if let Some(name) = field_name(arg) {
-                out.push((line_no, name));
-            }
-        }
-    }
-    out
-}
-
-/// イベントの文。 文は許可リストを通らずに記録へ載るので、固定の字だけにする。
-fn event_messages(text: &str) -> Vec<(usize, String)> {
-    event_args(text)
+    recorded(text)
         .into_iter()
-        .filter_map(|(line_no, args)| {
-            let message = args.iter().map(|a| a.trim()).find(|a| a.starts_with('"'))?;
-            Some((line_no, message.to_owned()))
+        .filter_map(|(line_no, piece)| match piece {
+            Piece::Field(name) => Some((line_no, name)),
+            Piece::Message(_) => None,
         })
         .collect()
 }
 
-/// イベントマクロの引数と、書かれた行。
-fn event_args(text: &str) -> Vec<(usize, Vec<String>)> {
-    const MACROS: [&str; 5] = ["info!(", "warn!(", "error!(", "debug!(", "trace!("];
+/// イベントの文と span の名前。 許可リストを通らずに記録へ載るので、固定の字だけにする。
+fn event_messages(text: &str) -> Vec<(usize, String)> {
+    recorded(text)
+        .into_iter()
+        .filter_map(|(line_no, piece)| match piece {
+            Piece::Message(message) => Some((line_no, message)),
+            Piece::Field(_) => None,
+        })
+        .collect()
+}
+
+/// 1つの文字列だけで、差し込みが無い。 `concat!(…)` のように、字になる前の式も断る。
+fn fixed(message: &str) -> bool {
+    message.ends_with(['"', '#'])
+        && opaque(message) == Some((message.len(), false))
+        && !message.replace("{{", "").contains('{')
+}
+
+/// マクロの引数のうち、記録に載るもの。
+enum Piece {
+    Field(String),
+    /// 文。 欄として読めないものも、見落とさないようにここへ入れる。
+    Message(String),
+}
+
+/// イベントと span のマクロに書かれたものと、書かれた行。
+fn recorded(text: &str) -> Vec<(usize, Piece)> {
     let mut out = Vec::new();
-    for (start, _) in text.match_indices('!') {
-        let Some(m) = MACROS.iter().find(|m| {
-            start + 2 >= m.len() && text.get(start + 2 - m.len()..start + 2) == Some(**m)
-        }) else {
-            continue;
-        };
-        let begin = start + 2 - m.len();
-        let line_no = text[..begin].matches('\n').count() + 1;
-        let line = text[..begin].rsplit('\n').next().unwrap_or("");
-        // コメントの中の例は対象外。
-        if line.contains("//") {
-            continue;
+    for (line_no, name, args) in macro_calls(text) {
+        let mut args = args.iter().map(|a| a.trim()).filter(|a| {
+            !["target:", "parent:", "name:"]
+                .iter()
+                .any(|k| a.starts_with(k))
+        });
+        // この2つは、段を引数で受け取る。
+        if ["event", "span"].contains(&name) {
+            args.next();
         }
-        out.push((line_no, top_level_args(&text[start + 2..])));
+        let span = name.ends_with("span");
+        if span {
+            out.extend(args.next().map(|a| (line_no, Piece::Message(a.to_owned()))));
+        }
+        for arg in args {
+            // `info!({ a = 1 }, "文")` の形。
+            if let Some(inner) = arg.strip_prefix('{').filter(|_| arg.ends_with('}')) {
+                out.extend(top_level_args(inner).iter().map(|f| {
+                    let f = f.trim();
+                    let piece =
+                        field_name(f).map_or_else(|| Piece::Message(f.to_owned()), Piece::Field);
+                    (line_no, piece)
+                }));
+                continue;
+            }
+            if let Some(name) = field_name(arg) {
+                out.push((line_no, Piece::Field(name)));
+                continue;
+            }
+            out.push((line_no, Piece::Message(arg.to_owned())));
+            // 文より後ろは書式の引数。 フィールドではない。
+            if !span {
+                break;
+            }
+        }
     }
     out
 }
 
-/// 開き括弧の直後から、対応する閉じ括弧までを、深さ 0 の `,` で切る。
+/// 記録のマクロの呼び出し。 書かれた行、マクロの名前、引数。
+///
+/// 括弧の形は3つとも読む。 コメントと文字列の中は読まない。
+fn macro_calls(text: &str) -> Vec<(usize, &str, Vec<String>)> {
+    const MACROS: [&str; 12] = [
+        "event",
+        "info",
+        "warn",
+        "error",
+        "debug",
+        "trace",
+        "span",
+        "info_span",
+        "warn_span",
+        "error_span",
+        "debug_span",
+        "trace_span",
+    ];
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(ch) = text[at..].chars().next() {
+        let rest = &text[at..];
+        if let Some((end, _)) = opaque(rest) {
+            at += end;
+            continue;
+        }
+        let word = rest
+            .find(|c: char| !c.is_alphanumeric() && c != '_')
+            .map_or(rest, |end| &rest[..end]);
+        if word.is_empty() {
+            at += ch.len_utf8();
+            continue;
+        }
+        let args = rest[word.len()..]
+            .trim_start()
+            .strip_prefix('!')
+            .and_then(|r| r.trim_start().strip_prefix(['(', '[', '{']));
+        if let Some(args) = args.filter(|_| MACROS.contains(&word)) {
+            let line_no = text[..at].matches('\n').count() + 1;
+            out.push((line_no, word, top_level_args(args)));
+        }
+        at += word.len();
+    }
+    out
+}
+
+/// 先頭がコメント、文字列、文字なら、その長さと、コメントかどうか。
+fn opaque(rest: &str) -> Option<(usize, bool)> {
+    let until = |from: usize, close: &str| {
+        rest[from..]
+            .find(close)
+            .map_or(rest.len(), |i| from + i + close.len())
+    };
+    if rest.starts_with("//") {
+        return Some((rest.find('\n').unwrap_or(rest.len()), true));
+    }
+    if rest.starts_with("/*") {
+        return Some((until(2, "*/"), true));
+    }
+    let bare = rest.strip_prefix(['b', 'c']).unwrap_or(rest);
+    if let Some(raw) = bare.strip_prefix('r') {
+        let quoted = raw.trim_start_matches('#');
+        if quoted.starts_with('"') {
+            let hashes = "#".repeat(raw.len() - quoted.len());
+            let body = rest.len() - quoted.len() + 1;
+            return Some((until(body, &format!("\"{hashes}")), false));
+        }
+    }
+    if rest.starts_with('"') {
+        let mut escaped = false;
+        let end = rest[1..].find(|c| {
+            let closes = c == '"' && !escaped;
+            escaped = c == '\\' && !escaped;
+            closes
+        });
+        return Some((end.map_or(rest.len(), |i| i + 2), false));
+    }
+    // 生存期間の `'a` は文字ではない。
+    let mut chars = rest.strip_prefix('\'')?.char_indices();
+    match chars.next()? {
+        (_, '\\') => {
+            chars.next();
+            let (i, _) = chars.find(|(_, c)| *c == '\'')?;
+            Some((i + 2, false))
+        }
+        _ => matches!(chars.next()?, (_, '\'')).then(|| {
+            let (i, _) = rest[1..].char_indices().nth(1).unwrap_or_default();
+            (i + 2, false)
+        }),
+    }
+}
+
+/// 開き括弧の直後から、対応する閉じ括弧までを、深さ 0 の `,` で切る。 コメントは落とす。
 fn top_level_args(rest: &str) -> Vec<String> {
     let mut parts = Vec::new();
     let mut cur = String::new();
     let mut depth = 0_i32;
-    let mut chars = rest.chars();
-    while let Some(ch) = chars.next() {
-        match ch {
-            '"' => {
-                cur.push(ch);
-                while let Some(c) = chars.next() {
-                    cur.push(c);
-                    if c == '\\' {
-                        if let Some(esc) = chars.next() {
-                            cur.push(esc);
-                        }
-                    } else if c == '"' {
-                        break;
-                    }
-                }
+    let mut at = 0;
+    while let Some(ch) = rest[at..].chars().next() {
+        if let Some((len, comment)) = opaque(&rest[at..]) {
+            if !comment {
+                cur.push_str(&rest[at..at + len]);
             }
+            at += len;
+            continue;
+        }
+        at += ch.len_utf8();
+        match ch {
             '(' | '[' | '{' => {
                 depth += 1;
                 cur.push(ch);
@@ -814,21 +979,22 @@ fn top_level_args(rest: &str) -> Vec<String> {
     parts
 }
 
-/// `name = 値` / `%name` / `?name` / `name` のフィールド名。 `target:` などの指定は除く。
+/// `name = 値` / `"name" = 値` / `%name` / `?name` / `name` のフィールド名。
 fn field_name(arg: &str) -> Option<String> {
-    if ["target:", "parent:", "name:"]
-        .iter()
-        .any(|k| arg.starts_with(k))
-    {
-        return None;
-    }
     let lhs = match arg.split_once('=') {
         // `==` や `>=` は比較。フィールドではない。
         Some((l, r)) if !r.starts_with('=') && !l.ends_with(['!', '<', '>']) => l,
         Some(_) => return None,
         None => arg,
     };
-    let name = lhs.trim().trim_start_matches(['%', '?']).trim();
+    let lhs = lhs.trim();
+    let quoted = lhs.strip_prefix('"').and_then(|l| l.strip_suffix('"'));
+    let name = match quoted {
+        // `=` の無い文字列は文。
+        Some(_) if !arg.contains('=') => return None,
+        Some(name) => name,
+        None => lhs.trim_start_matches(['%', '?']).trim(),
+    };
     (!name.is_empty()
         && name
             .chars()

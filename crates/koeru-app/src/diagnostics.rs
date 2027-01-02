@@ -172,6 +172,8 @@ where
 {
     fn on_new_span(&self, attrs: &span::Attributes<'_>, id: &span::Id, ctx: Context<'_, S>) {
         // 値の `Debug` は、span の入れ物を借りる前に済ませる。 中で記録されると固まる。
+        // ほかの層は借りたまま済ませるので、span の欄に panic しうる `Debug` を渡さない
+        // （panic の処理も記録する）。 `on_record` も同じ。
         let mut kept = Kept::default();
         attrs.record(&mut kept);
         if let Some(span) = ctx.span(id) {
@@ -239,6 +241,11 @@ impl Visit for Kept {
 
     fn record_u64(&mut self, field: &Field, value: u64) {
         self.keep(field, || value.into());
+    }
+
+    /// `Duration::as_millis` の型。 既定のままだと `Debug` を通って文字列になる。
+    fn record_u128(&mut self, field: &Field, value: u128) {
+        self.keep(field, || u64::try_from(value).unwrap_or(u64::MAX).into());
     }
 
     fn record_bool(&mut self, field: &Field, value: bool) {

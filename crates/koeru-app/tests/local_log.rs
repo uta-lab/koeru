@@ -264,7 +264,8 @@ fn 載るのは許可した欄と_koeruの記録だけ() {
         let _in = span.enter();
         tracing::warn!(
             target: "koeru_test",
-            code = "a.b", count = 3, device = ?"mic", path = PLANTED, name = %PLANTED, "載せる"
+            code = "a.b", count = 3, budget_ms = Duration::from_secs(2).as_millis(),
+            device = ?"mic", path = PLANTED, name = %PLANTED, "載せる"
         );
         tracing::debug!(target: "koeru_test", "細かい");
         tracing::error!(target: "other_crate", "{PLANTED}");
@@ -279,7 +280,9 @@ fn 載るのは許可した欄と_koeruの記録だけ() {
     assert_eq!(line["message"], "載せる");
     assert_eq!(
         line["fields"],
-        serde_json::json!({ "code": "a.b", "count": 3, "device": "\"mic\"" })
+        serde_json::json!({
+            "code": "a.b", "count": 3, "budget_ms": 2000, "device": "\"mic\""
+        })
     );
     assert_eq!(
         line["spans"],
@@ -294,11 +297,15 @@ fn 載るのは許可した欄と_koeruの記録だけ() {
 /// 置き換えると、ほかの試験の失敗の文まで消える。
 #[test]
 fn panic_の文はどこにも出ず_場所だけ残る() {
-    const CHILD: &str = "KOERU_LOCAL_LOG_CHILD";
-    if let Some(dir) = std::env::var_os(CHILD) {
-        panic_in_child(PathBuf::from(dir));
-        return;
+    match std::env::var_os(CHILD) {
+        Some(dir) => panic_in_child(PathBuf::from(dir)),
+        None => watch_child(),
     }
+}
+
+const CHILD: &str = "KOERU_LOCAL_LOG_CHILD";
+
+fn watch_child() {
     let place = Place::new("panic");
     let out = Command::new(std::env::current_exe().expect("自分の場所"))
         .args(["panic_の文はどこにも出ず_場所だけ残る", "--exact"])
@@ -350,6 +357,31 @@ fn panic_in_child(dir: PathBuf) {
     // 受け手を2度入れると、依存の crate の中で panic する。
     let twice = AssertUnwindSafe(|| tracing_subscriber::registry().init());
     assert!(catch_unwind(twice).is_err());
+}
+
+/// 値そのもの。 ほかの試験は小さい値で回すので、ここが変わっても落ちない。
+#[test]
+fn 製品の上限と期間は決めた値() {
+    const MIB: u64 = 1024 * 1024;
+    let product = Limits::PRODUCT;
+    assert_eq!(product.keep, 14 * DAY);
+    assert_eq!(product.total_bytes, 10 * MIB);
+    assert_eq!(product.file_bytes, MIB);
+}
+
+/// 起動がログを開き、終わりに書き切る。 本物の置き場所に書くので起動せず、ソースを読む。
+#[test]
+fn 起動が_ライブラリより先にログを開き_終わりに書き切る() {
+    let code: String = include_str!("../src/lib.rs")
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .collect();
+    let (_, run) = code.split_once("pub fn run()").expect("起動があること");
+    let at = |part: &str| run.find(part).unwrap_or_else(|| panic!("`{part}` が無い"));
+    assert!(at("diagnostics::install()") < at("log.open("));
+    assert!(at("app_log_dir()") < at("Studio::open("));
+    assert!(at("log.open(") < at("Studio::open("));
+    assert!(at("RunEvent::Exit") < at("closing.flush()"));
 }
 
 #[test]
