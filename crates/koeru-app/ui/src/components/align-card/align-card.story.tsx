@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, mocked, userEvent, waitFor } from "storybook/test";
+import { expect, fn, userEvent, waitFor } from "storybook/test";
 
 import { AlignCard } from ".";
+import { leaseOf } from "~/components/project-gate/open.mock";
 import { BundledModelNoticeDocument } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
-import { api } from "~/lib/ipc";
+import { 古い行を答える } from "~/lib/review.mock";
 
 const NOTICE = `# 同梱しているモデルと辞書
 
@@ -26,7 +27,7 @@ const meta = {
   title: "領域/AlignCard",
   component: AlignCard,
   args: {
-    voiceId: "11111111-1111-4111-8111-111111111111",
+    lease: leaseOf("11111111-1111-4111-8111-111111111111"),
     onOpenRow: fn(),
     textOf: (rowId: string) => ({ s001: "あ い う え お", s003: "が ぎ ぐ げ ご" })[rowId] ?? rowId,
   },
@@ -38,7 +39,7 @@ type Story = StoryObj<typeof meta>;
 
 export const 今のモデルで作られている: Story = {
   beforeEach: () => {
-    mocked(api.staleTakes).mockResolvedValue([]);
+    古い行を答える();
     表記();
   },
   play: async ({ canvasElement }) => {
@@ -48,7 +49,7 @@ export const 今のモデルで作られている: Story = {
 
 export const 前の版のモデルで作られたものがある: Story = {
   beforeEach: () => {
-    mocked(api.staleTakes).mockResolvedValue(["s001", "s003"]);
+    古い行を答える(["s001", "s003"]);
     表記();
   },
   play: async ({ canvasElement }) => {
@@ -62,7 +63,7 @@ export const 前の版のモデルで作られたものがある: Story = {
 
 export const 帰属表示を開く: Story = {
   beforeEach: () => {
-    mocked(api.staleTakes).mockResolvedValue([]);
+    古い行を答える();
     表記();
   },
   play: async ({ canvasElement }) => {

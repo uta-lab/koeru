@@ -368,7 +368,7 @@ fn slot_enum(s: Slot) -> String {
     slot_field(s).to_uppercase()
 }
 
-/// 旧いコマンドが受け取る名前。
+/// `Studio` の手が受け取る名前。
 fn old_name(s: Slot) -> &'static str {
     koeru_app_lib::review::slot_name(s)
 }

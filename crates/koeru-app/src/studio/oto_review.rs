@@ -1,13 +1,13 @@
 //! 原音設定の確認と編集。確認キュー、5値の固定と推定し直し、検証、`oto.ini`。
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use koeru_align::review::{EntryState, ReviewError, ReviewMode, Slot};
 use koeru_align::{ini, ledger};
 use koeru_audio::wav::{self, MASTER_RATE_HZ};
-use koeru_core::db::{Ledger, koeru_oto};
+use koeru_core::db::Ledger;
 use koeru_core::oto::Oto;
 use koeru_core::text::TextEncoding;
 use koeru_failure::{Class, Failure, Outcome};
@@ -38,7 +38,7 @@ const OTO_INI: &str = "oto.ini";
 /// 結果が違う。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mix {
-    /// 相対の数のまま混ぜる（`ReviewQueue::re_estimate`）。 旧いコマンドはこちら。
+    /// 相対の数のまま混ぜる（`ReviewQueue::re_estimate`）。 鍵で呼ぶ [`Studio`] の手はこちら。
     Values,
     /// 位置を保って混ぜる（`ReviewQueue::re_estimate_in_place`）。
     Positions,
@@ -567,14 +567,25 @@ impl Studio {
 
         let open = self.opened_mut()?;
         open.writer()?.put_review_entries(&rows)?;
-        for r in &rows {
+        // 値はもう台帳にある。 ここから落ちたものを「確定していない」と言わない。
+        self.mark_mismatches(&rows, &mismatches)
+            .map_err(|e| e.with_outcome(Outcome::Unknown))
+    }
+
+    /// 置いた値の印を書き、台帳から載せ直す。 キューの写しは遷移しか運ばない。
+    fn mark_mismatches(
+        &mut self,
+        rows: &[koeru_core::db::ReviewEntryRow],
+        mismatches: &BTreeSet<String>,
+    ) -> Result<()> {
+        let open = self.opened_mut()?;
+        for r in rows {
             open.writer()?.set_branch_mismatch(
                 r.take_id,
                 &r.alias,
                 mismatches.contains(&r.alias),
             )?;
         }
-        // 印は台帳から載せ直す。 キューの写しは遷移しか運ばない。
         self.refresh_review()
     }
 
@@ -772,7 +783,7 @@ impl Studio {
         Ok(ledger::notice(&models))
     }
 
-    /// 鍵の指すエントリを動かす。 どのテイクを指すかは見ない（旧いコマンドは鍵しか持たない）。
+    /// 鍵の指すエントリを動かす。 どのテイクを指すかは見ない（鍵しか受け取らない）。
     fn change_entry(&mut self, key: &str, change: EntryChange) -> Result<()> {
         self.review_op(|ledger| runtime_review::change_entry(ledger, key, None, change))?;
         Ok(())
@@ -893,18 +904,6 @@ impl Studio {
                 || take.rel_path.clone(),
                 |s| s.to_string_lossy().into_owned(),
             ))
-    }
-
-    /// 自動原音設定が波形のどこを指したかを見せるための口。
-    /// 数字だけ出しても、それが発声と重なっているかは分からない
-    /// ——4モーラが 100ms に潰れていても「確信度 30%」としか出なかった。
-    ///
-    /// # Errors
-    ///
-    /// プロジェクトを開いていない、台帳を読めない。
-    #[tracing::instrument(skip(self))]
-    pub fn otos_of_take(&mut self, take_id: i32) -> Result<Vec<(String, koeru_oto::Oto)>> {
-        Ok(self.writer()?.otos_of(take_id)?)
     }
 }
 

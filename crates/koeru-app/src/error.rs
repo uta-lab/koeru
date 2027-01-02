@@ -25,6 +25,8 @@ pub struct AppError {
     pub message: String,
     #[specta(skip)]
     source: Option<Arc<dyn std::error::Error + Send + Sync>>,
+    #[specta(skip)]
+    recorded: bool,
 }
 
 /// 画面へ渡すときに1回だけ記録する（`DEC-F4THVT`）。
@@ -103,6 +105,10 @@ impl Failure for AppError {
     fn outcome(&self) -> Outcome {
         self.outcome.into()
     }
+
+    fn recorded(&self) -> bool {
+        self.recorded
+    }
 }
 
 impl AppError {
@@ -117,6 +123,7 @@ impl AppError {
             action: class.action().into(),
             message: message.into(),
             source: None,
+            recorded: false,
         }
     }
 
@@ -132,6 +139,7 @@ impl AppError {
             outcome: class.outcome().into(),
             action: e.action().into(),
             message: e.to_string(),
+            recorded: e.recorded(),
             source: Some(Arc::new(e)),
         }
     }
@@ -177,7 +185,7 @@ impl AppError {
 
     /// 記録する。 結果を決める持ち主が1回だけ呼ぶ（`DEC-F4THVT`）。
     pub fn record(&self, phase: &'static str) {
-        koeru_failure::record(self.code, self.class.into(), self.outcome.into(), phase);
+        koeru_failure::record_failure(self, self.outcome.into(), phase);
     }
 }
 

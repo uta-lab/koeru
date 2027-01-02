@@ -17,10 +17,9 @@ export type RowStatus = "unrecorded" | "recorded" | "needs_retake" | "excluded";
 export type SongStatus = "ready" | "fallback" | "remaining" | "out_of_range";
 
 /**
- * 原音設定のエイリアス1つの状態。 `ReviewItemView.state` の語彙に `pinned` を足したもの。
+ * 原音設定のエイリアス1つの状態。 契約の `ReviewState` の語彙に `pinned` を足したもの。
  *
- * `pinned` は bindings では状態と別の欄（`pinned: string[]`）で、固定していても
- * `state` は残る。 どちらを見せるかは画面が決めて渡す。
+ * 固定は契約では状態と別の欄（`Boundary.pinned`）で、固定していても状態は残る。 どちらを見せるかは画面が決めて渡す。
  * `not_estimated`（まだ推定していない）は持たない——しるしを出さない状態。
  */
 export type OriginStatus = "auto_confirmed" | "in_queue" | "blocked" | "pinned";

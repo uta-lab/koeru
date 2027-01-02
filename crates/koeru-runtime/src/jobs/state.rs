@@ -441,7 +441,13 @@ impl State {
         let lane_ix = self.lane_of[s.priority.index()];
         let (id, attempt) = match s.retry_of {
             Some(id) => {
-                let e = self.jobs.get(&id).ok_or(JobError::UnknownJob)?;
+                // ほかの貸与の仕事は見えない（[`Self::watch`] と同じ）。 受けると、前の貸与の
+                // 数と流れに、この貸与の変化が混ざる。
+                let e = self
+                    .jobs
+                    .get(&id)
+                    .filter(|e| e.lease == s.lease)
+                    .ok_or(JobError::UnknownJob)?;
                 if matches!(e.phase, Phase::Publishing { .. }) {
                     // 公開の途中の仕事に、やり直しは重ねない。
                     return Err(JobError::Busy);

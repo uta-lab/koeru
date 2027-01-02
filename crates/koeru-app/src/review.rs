@@ -6,7 +6,7 @@
 //! （[`slot_of`] / [`slot_name`]）だけ。
 //!
 //! 台帳から組み直す本体と、確認の操作と書き戻しは `koeru-runtime` にある（T13）。
-//! 旧いコマンドと GraphQL が同じ関数を通る。 ここの再輸出は、`crate::review::…` の
+//! [`crate::studio::Studio`] の手と GraphQL が同じ関数を通る。 ここの再輸出は、`crate::review::…` の
 //! 経路を保つためのもの。
 //!
 //! # 正本は台帳

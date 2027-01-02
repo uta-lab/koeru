@@ -5,7 +5,8 @@ import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { graphql } from "~/gql";
 import { graphqlQuery } from "~/lib/graphql/client";
-import { staleTakesQuery } from "~/lib/queries";
+import type { ProjectLease, RowId } from "~/lib/graphql/scalars";
+import { outdatedRowsQuery } from "~/lib/review";
 
 const BundledModelNoticeDocument = graphql(`
   query BundledModelNotice {
@@ -26,12 +27,11 @@ const modelNoticeQuery = () => ({
 });
 
 type AlignCardProps = {
-  /** いま開いている音源。台帳を読む鍵に要る（`~/lib/queries`）。 */
-  voiceId: string;
+  lease: ProjectLease;
   /** その行の録った回へ入る。 */
-  onOpenRow: (rowId: string) => void;
+  onOpenRow: (rowId: RowId) => void;
   /** 行 ID から読み上げ文字列を引く。行 ID は画面に出さない（`DEC-P21MMF`）。 */
-  textOf: (rowId: string) => string;
+  textOf: (rowId: RowId) => string;
 };
 
 /**
@@ -47,23 +47,24 @@ type AlignCardProps = {
  *
  * 既定では畳んでおく。 収録している最中に読ませるものではない。
  */
-export const AlignCard = ({ voiceId, onOpenRow, textOf }: AlignCardProps) => {
-  const [{ data: stale }, { data: notice }] = useSuspenseQueries({
-    queries: [staleTakesQuery(voiceId), modelNoticeQuery()],
+export const AlignCard = ({ lease, onOpenRow, textOf }: AlignCardProps) => {
+  const [{ data: outdated }, { data: notice }] = useSuspenseQueries({
+    queries: [outdatedRowsQuery(lease), modelNoticeQuery()],
   });
   const [open, setOpen] = useState(false);
 
   return (
     <Card title="切り出しの出どころ">
-      {stale.length === 0 ? (
+      {outdated.length === 0 ? (
         <p className="text-sm text-slate-12">切り出しは、いま入っているモデルで作られています。</p>
       ) : (
         <>
           <p className="text-sm text-slate-12">
-            {stale.length} 行の切り出しは、前の版のモデルで作られています。 そのままでも使えます。
+            {outdated.length} 行の切り出しは、前の版のモデルで作られています。
+            そのままでも使えます。
           </p>
           <ul className="flex flex-col gap-2">
-            {stale.map((rowId) => (
+            {outdated.map((rowId) => (
               <li key={rowId} className="flex items-center justify-between gap-3">
                 <span className="select-text text-sm text-slate-12">{textOf(rowId)}</span>
                 <Button
