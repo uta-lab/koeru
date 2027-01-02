@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { InputLeaseId, ProjectLease, RowId, SubbankId } from "~/lib/graphql/scalars";
 import { readCapture } from "~/lib/input-lease";
+import { isAppError } from "~/lib/ipc";
 import { ledgerKey } from "~/lib/queries";
 import {
   type FinishedTake,
@@ -24,14 +25,14 @@ type Settled = {
 /**
  * 進み具合と、次に録る行。
  *
- * 読めなかった理由の文は出さない。 テイクを保存できたあとに「もう一度試してください」と出ると、
- * 録り直しを勧めているように読める。
+ * 想定外の失敗は、その文を出さない。 テイクを保存できたあとに「もう一度試してください」と
+ * 出ると、録り直しを勧めているように読める。 音源が閉じられた、のような断りはそのまま出す。
  */
 const readNext = async (lease: ProjectLease, subbank: SubbankId | null) => {
   try {
     return await readProgress(lease, subbank);
-  } catch {
-    throw new Error("次に録る行を読み込めませんでした。");
+  } catch (failure) {
+    throw isAppError(failure) ? new Error("次に録る行を読み込めませんでした。") : failure;
   }
 };
 
