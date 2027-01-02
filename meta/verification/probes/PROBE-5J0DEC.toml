@@ -15,4 +15,4 @@ package = 'koeru-app'
 target = 'subbanks'
 platforms = ['macos']
 backends = ['native']
-min_cases = 9
+min_cases = 10

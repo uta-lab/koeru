@@ -73,20 +73,15 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 
 ## 旧コマンドからの移行
 
-tauri-specta の 75 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
+tauri-specta の 62 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
 GraphQL へ移したコマンドは、登録からも表からも消す。
 新しい操作を tauri-specta に足さない（`DEC-NWRM7M`）。 刷新の例外（`DEC-DEH9HF`）は `DEC-R9D5SA` が
 置き換えた。 例外で足したものは表の末尾か下の節に並び、GraphQL へ移すまで残る。
 
 | コマンド | 行き先 | 種類 |
 |---|---|---|
-| `progress` | `Project.voice` と `RecordingFacet` の `remaining` / `byTone` / `order` | Query |
 | `start_take` | `Mutation.startTake`（`row` を省く） | Mutation |
 | `start_retake` | `Mutation.startTake`（`row` を指す） | Mutation |
-| `rows_with_takes` | `RecordingFacet.rows` | Query |
-| `recording_order` | `RecordingFacet.order` | Query |
-| `set_recording_order` | `Mutation.chooseRecordingOrder` | Mutation |
-| `adopt_take` | `Mutation.adoptTake` | Mutation |
 | `otos_of_take` | `Take.entries` | Query |
 | `play_take` | `Mutation.playTake` と `Subscription.playbackEvents` | Mutation |
 | `stream_envelope` | `Subscription.inputEnvelope` | Subscription |
@@ -94,17 +89,13 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `finish_take` | `Mutation.finishTake`。 解析の進みは `Take.analysis` と `Subscription.jobEvents` | Mutation |
 | `preview` | `Mutation.auditionTake` | Mutation |
 | `preroll_ms` | `InputEnvelopeFrame.prerollMs`。 テイクごとは `CaptureReport.prerollMs` | Subscription |
-| `estimate_space` | `RecordingFacet.space` | Query |
 | `calibrate` | `Mutation.calibrateInput` | Mutation |
 | `gain_drift` | `InputLease.gainDrift` | Query |
 | `restore_saved_gain` | `Mutation.restoreSavedGain` | Mutation |
-| `auto_advance_ms` | `RecordingFacet.autoAdvanceMs` | Query |
 | `output_kind` | `Query.audio` の `outputRoute` | Query |
 | `check_guide_leak` | `Mutation.checkGuideLeak`。 最後の結果は `InputLease.lastGuideLeakCheck` | Mutation |
 | `play_pitch` | `Mutation.playGuidePitch` | Mutation |
 | `pending_work` | `Subscription.jobQueue`。 今の数は `Project.jobs` | Subscription |
-| `waveform_window` | `Query.waveformWindow` | Query |
-| `spectrogram_window` | `Query.spectrogramWindow` | Query |
 | `preflight` | `ExportReadiness.materials` と `Mutation.prepareExport`。 名前を NFC へ直す副作用は計画の側へ移す（T08） | Query |
 | `use_mixed_channels` | `Mutation.mixInputChannels` | Mutation |
 | `stop_preview` | `Mutation.stopPlayback` | Mutation |
@@ -131,10 +122,6 @@ GraphQL へ移したコマンドは、登録からも表からも消す。
 | `export_downgrade` | `Mutation.prepareExport`（`method` を指す） → `Mutation.commitExport` | Mutation |
 | `releases` | `DistributionFacet.releases` | Query |
 | `reveal_release` | desktop host の API。 渡すのは `ReleaseId` だけで、在り処は host が引く（`REQ-KW0AR4`） | host |
-| `rename_take` | `Mutation.renameTake`（`DEC-DEH9HF` の例外で足した）。 口は `lease`・`operationId` を取らず、受領証と `ProjectLeaseExpired`・`OperationIdReused` の枝も持たない。 開いていなければ `app.no_project` の失敗 | Mutation |
-| `take_pitch` | `Take.pitch`（`DEC-DEH9HF` の例外で足した）。 口は `Query.project` の `lease` を取らない。 テイクが無ければ `ledger.unknown_take` の失敗 | Query |
-| `guide_tempo` | `RecordingFacet.guideTempo`。 刷新のあいだの例外で足した（`DEC-DEH9HF`） | Query |
-| `set_guide_tempo` | `Mutation.setGuideTempo`。 刷新のあいだの例外で足した（`DEC-DEH9HF`）。 入力の `lease`・`operationId` は運ばず、それを照合する枝（`ProjectLeaseExpired`・`OperationIdReused`）と `receipt` も返さない | Mutation |
 | `reveal_project` | desktop host の API。 渡すものは無く、開いている音源の在り処は host が引く（`reveal_release` と同じ。 `REQ-KW0AR4`）。 SDL には足さない | host |
 
 コマンドの外で消えるもの。 `finish_take` が返していた波形のサムネイルは

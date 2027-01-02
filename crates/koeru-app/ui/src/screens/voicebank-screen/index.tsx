@@ -26,9 +26,10 @@ import type {
   ProjectLease,
   SubbankId,
 } from "~/lib/graphql/scalars";
-import { api, errorMessage, type RowTakesView } from "~/lib/ipc";
+import { api, errorMessage } from "~/lib/ipc";
 import { renameProject } from "~/lib/library";
-import { ledgerKey, packageImageQuery, progressQuery, rowsWithTakesQuery } from "~/lib/queries";
+import { ledgerKey, packageImageQuery } from "~/lib/queries";
+import { progressQuery, type RecordingRow, rowsQuery } from "~/lib/recording";
 import { singSong, songPlanQuery } from "~/lib/songs";
 import { readSubbanks, type Subbank, SubbanksDocument, subbanksQuery } from "~/lib/subbanks";
 import { useScreenFocus } from "~/lib/use-screen-focus";
@@ -55,22 +56,24 @@ const SUBBANK_DONE = new Set(["SubbankAdded", "SubbankRemoved", "SubbankRevised"
  */
 export const VoicebankScreen = () => {
   const { id } = useSearch({ strict: false });
+  const lease = useProjectLease();
 
+  const reading = (
+    <p role="status" className="flex items-center gap-2 p-10 text-sm text-2">
+      <Breath size="sm" />
+      読んでいます
+    </p>
+  );
   return (
     <main className="h-full overflow-y-auto">
       {id === undefined ? (
         <p className="m-auto p-10 text-sm text-2">音源を選ぶと、ここに出ます。</p>
+      ) : lease === null ? (
+        reading
       ) : (
-        <Suspense
-          fallback={
-            <p role="status" className="flex items-center gap-2 p-10 text-sm text-2">
-              <Breath size="sm" />
-              読んでいます
-            </p>
-          }
-        >
+        <Suspense fallback={reading}>
           {/* 音源を替えたら、窓や鳴らしている曲を持ち越さない。 */}
-          <VoicebankBody key={id} id={id} />
+          <VoicebankBody key={id} id={id} lease={lease} />
         </Suspense>
       )}
     </main>
@@ -78,9 +81,11 @@ export const VoicebankScreen = () => {
 };
 
 /** 枠を声色ごとの帯へ束ねる。 並びは枠の並び（録る順の既定）で、帯の順は最初に現れた順。 */
-const toBands = (subbanks: readonly Subbank[], rows: readonly RowTakesView[]): Band[] => {
+const toBands = (subbanks: readonly Subbank[], rows: readonly RecordingRow[]): Band[] => {
   const takes = new Map<string, number>();
-  for (const r of rows) takes.set(r.subbank, (takes.get(r.subbank) ?? 0) + r.takes.length);
+  for (const r of rows) {
+    takes.set(r.subbank, (takes.get(r.subbank) ?? 0) + r.takes.items.length);
+  }
 
   const bands: Band[] = [];
   for (const s of subbanks) {
@@ -262,26 +267,29 @@ const currentRevision = async (lease: ProjectLease) =>
 const whereLabel = (s: Subbank) =>
   [s.voiceColor, s.tone.name].filter((p) => p !== null && p !== "").join(" ");
 
-const VoicebankBody = ({ id }: { id: string }) => {
+const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
   const heading = useScreenFocus();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const lease = useProjectLease();
-  // `ProjectGate` の中なので届いている。
-  if (lease === null) throw new Error("音源が開かれていません");
 
   /*
    * まとめて並行に取る。 `useSuspenseQuery` を並べると直列になる（`EVID-M9YWQK`）。
    */
-  const [{ data: voicebank }, { data: progress }, { data: subbanks }, { data: rows }] =
-    useSuspenseQueries({
-      queries: [
-        graphqlQuery(VoicebankDocument, { lease }),
-        progressQuery(id),
-        subbanksQuery(lease),
-        rowsWithTakesQuery(id),
-      ],
-    });
+  const [
+    { data: voicebank },
+    { data: progress },
+    { data: subbanks },
+    {
+      data: { items: rows },
+    },
+  ] = useSuspenseQueries({
+    queries: [
+      graphqlQuery(VoicebankDocument, { lease }),
+      progressQuery(lease),
+      subbanksQuery(lease),
+      rowsQuery(lease),
+    ],
+  });
   if (voicebank.project.__typename !== "Project") throw new Error(voicebank.project.message);
   const { displayName, voice } = voicebank.project;
   const songs = voicebank.project.repertoire.bank;
@@ -482,7 +490,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
    */
   const remainingSongs = songs.filter((s) => songState(s).status === "remaining");
   const plans = useQueries({ queries: remainingSongs.map((s) => songPlanQuery(lease, s.id)) });
-  const rowSubbank = new Map(rows.map((r) => [r.row_id, r.subbank]));
+  const rowSubbank = new Map<string, string>(rows.map((r) => [r.id, r.subbank]));
   const busiest = (songId: string): string | null => {
     const plan = plans[remainingSongs.findIndex((s) => s.id === songId)]?.data;
     if (plan === undefined) return null;
@@ -510,7 +518,7 @@ const VoicebankBody = ({ id }: { id: string }) => {
   });
 
   // 次に録る枠。 次に録る行が属する枠で、その名乗りを主ボタンに書く（P4e）。
-  const nextSubbankId = rows.find((r) => r.row_id === progress.next_row_id)?.subbank;
+  const nextSubbankId = rows.find((r) => r.id === progress.next?.id)?.subbank;
   const nextSubbank = subbanks.find((s) => s.id === nextSubbankId);
   const recordedRows = subbanks.reduce((n, s) => n + s.progress.recordedRows, 0);
 

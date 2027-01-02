@@ -5,7 +5,6 @@ use std::sync::Arc;
 
 use koeru_audio::backend::current as mac;
 use koeru_audio::wav;
-use koeru_core::waveform;
 use koeru_failure::{Class, Failure};
 use koeru_model::materials::{Role, UseContext};
 use koeru_runtime::jobs::{CoalesceKey, JobKind, JobSpec, OverflowPolicy, Priority};
@@ -178,25 +177,6 @@ impl Studio {
             .into_iter()
             .map(|v| (v.min, v.max))
             .collect())
-    }
-
-    /// 見えている範囲のスペクトログラム（`REQ-BV92MN`）。
-    ///
-    /// 素材ファイル全体の STFT を一括で先行計算しない。
-    #[tracing::instrument(skip(self), fields(take_id, columns, rows))]
-    pub fn spectrogram_window(
-        &mut self,
-        take_id: i32,
-        from_ms: f64,
-        to_ms: f64,
-        columns: usize,
-        rows: usize,
-    ) -> Result<waveform::Spectrogram> {
-        let take = self.writer()?.take(take_id)?.ok_or_else(unknown_take)?;
-        Ok(self
-            .opened()?
-            .runtime
-            .spectrogram_window(&take, from_ms, to_ms, columns, rows)?)
     }
 
     /// 録れたものをそのまま鳴らす（`REQ-H6C037`）。

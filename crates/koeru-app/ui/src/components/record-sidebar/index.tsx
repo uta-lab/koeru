@@ -27,7 +27,7 @@ export type SidebarSong = {
   note?: string;
 };
 
-/** 左の列の行1つ。 `text` は空白で区切ったモーラ（`RowTakesView.text` と同じ）。 */
+/** 左の列の行1つ。 `text` は空白で区切ったモーラ（`RecordingRow.prompt` と同じ）。 */
 export type SidebarRow = {
   id: string;
   text: string;

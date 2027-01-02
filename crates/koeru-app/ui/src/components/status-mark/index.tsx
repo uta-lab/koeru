@@ -3,10 +3,7 @@ import type { ReactNode } from "react";
 import { tv } from "~/lib/tv";
 
 /**
- * 行の状態。 `RowTakesView.state` の語彙と同じ（`REQ-63528B`）。
- *
- * bindings は `string` で渡すので、画面が絞ってから渡す。 契約が SDL の列挙へ
- * 移れば、そのまま型で届く（`DEC-NWRM7M`）。
+ * 行の状態（`REQ-63528B`）。 契約の `RowState` から写すのは `record-sidebar/from-views`。
  */
 export type RowStatus = "unrecorded" | "recorded" | "needs_retake" | "excluded";
 

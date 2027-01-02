@@ -650,7 +650,9 @@ fn set_in_bank(
         (song.to_owned(), in_bank),
         |lease, (song, in_bank)| {
             let runtime = services.opened(&lease)?;
-            port::write(&runtime, &lease, |l| port::set_in_bank(l, song, *in_bank))
+            port::write(&runtime, &lease, |l| {
+                port::set_in_bank(l, runtime.dir(), song, *in_bank)
+            })
         },
     )
 }
@@ -908,7 +910,9 @@ impl RepertoireMutation {
             (input.song.0, input.semitones),
             |lease, (song, semitones)| {
                 let runtime = services.opened(&lease)?;
-                port::write(&runtime, &lease, |l| port::transpose(l, song, *semitones))
+                port::write(&runtime, &lease, |l| {
+                    port::transpose(l, runtime.dir(), song, *semitones)
+                })
             },
         )?;
         let (receipt, outcome) = match settled {

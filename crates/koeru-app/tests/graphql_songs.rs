@@ -17,6 +17,9 @@ use base64::engine::general_purpose::STANDARD;
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
 use koeru_app_lib::studio::AddSubbank;
+use koeru_core::db::Ledger;
+use koeru_core::inventory::UnitSet;
+use koeru_core::order::Mode;
 use koeru_core::tone::name;
 use serde_json::{Value, json};
 use tauri::test::MockRuntime;
@@ -610,6 +613,89 @@ fn 詰め直しは_旧コマンドと同じ行を足す() {
     assert_eq!(repacked["outcome"]["addedRows"], added, "{repacked}");
     assert_eq!(repacked["receipt"]["commit"], "COMMITTED");
     assert_eq!(prompts(), want);
+}
+
+/// 曲の操作でバンクの曲に要る音が揃ったら、被覆効率へ移ったことを台帳に残し、
+/// そのあと曲を足しても曲バンク優先へ戻さない（`REQ-H7KYYF`）。
+#[test]
+fn 曲の操作で曲が揃ったら_そのあと曲を足しても録る順は戻らない() {
+    let ust = |lyric: &str, midi: i32| {
+        format!(
+            "[#VERSION]\nUST Version1.2\n[#SETTING]\nTempo=150.00\n[#0000]\nLength=480\n\
+             Lyric={lyric}\nNoteNum={midi}\n[#TRACKEND]\n"
+        )
+    };
+    for (operation, field, branch) in [
+        ("transpose", "transposeSong", "SongTransposed"),
+        ("remove", "removeSongFromBank", "SongBankChanged"),
+    ] {
+        // 7半音上の枠の1行目（「あ い う え お」）だけを録り、曲は録っていない枠の `い`。
+        let mut tone = 0;
+        let mut song = String::new();
+        let (fixture, _) = Fixture::new(&format!("order-{operation}"), |s| {
+            tone = s.subbanks().expect("読める")[0].tone;
+            let recorded = s
+                .add_subbank(&AddSubbank {
+                    voice_color: None,
+                    preset: "single",
+                    tone: tone + 7,
+                    after: None,
+                })
+                .expect("台帳を書ける")
+                .expect("足せる");
+            let row = Ledger::open(s.project_dir().expect("開いている").db_path())
+                .expect("開ける")
+                .unrecorded_rows_of(recorded.id, UnitSet::Core)
+                .expect("引ける")
+                .remove(0)
+                .id;
+            s.seed_material_for_test(&row).expect("素材を置ける");
+            song = s
+                .import_songs(ust("い", tone).as_bytes(), "試験.ust", &["試験".to_owned()])
+                .expect("取り込める")
+                .remove(0)
+                .0;
+            for (other, _, _) in s.all_songs().expect("読める") {
+                if other != song {
+                    s.set_song_in_bank(&other, false).expect("外せる");
+                }
+            }
+        });
+        let lease = fixture.lease();
+        let mode = || {
+            let runtime = fixture
+                .app
+                .state::<AppState>()
+                .project_runtime()
+                .expect("開いている");
+            let session = runtime.read(runtime.lease()).expect("読める");
+            session.recording_order().expect("並べられる").mode
+        };
+        assert_eq!(mode(), Mode::SongBankFirst, "{operation}: 前提");
+
+        let mut variables = json!({ "lease": lease, "id": op(), "song": song });
+        if operation == "transpose" {
+            variables["semitones"] = json!(7);
+        }
+        let done = fixture.data(operation, variables);
+        assert_eq!(done[field]["outcome"]["__typename"], branch, "{done}");
+        assert_eq!(mode(), Mode::CoverageEfficiency, "{operation}");
+
+        let imported = fixture.data(
+            "import",
+            json!({
+                "lease": lease,
+                "id": op(),
+                "file": { "name": "試験.ust", "content": STANDARD.encode(ust("ん", tone)) },
+                "titles": ["試験"],
+            }),
+        );
+        assert_eq!(
+            imported["importSongs"]["outcome"]["__typename"], "SongsImported",
+            "{imported}"
+        );
+        assert_eq!(mode(), Mode::CoverageEfficiency, "{operation}: 曲を足した");
+    }
 }
 
 /// 鳴らせる長さが足りない曲と、無い曲は、旧コマンドと同じ文で断る。 出力は開かない。

@@ -941,7 +941,22 @@ impl From<port::InputFrame> for InputEnvelopeFrame {
 #[derive(Union)]
 enum InputEnvelopeEvent {
     InputEnvelopeFrame(InputEnvelopeFrame),
+    StorageProblem(StorageProblem),
     InputLeaseEnded(InputLeaseEnded),
+}
+
+impl TryFrom<port::InputSeen> for InputEnvelopeEvent {
+    type Error = Unexpected;
+
+    fn try_from(seen: port::InputSeen) -> Result<Self, Unexpected> {
+        Ok(match seen {
+            port::InputSeen::Frame(frame) => Self::InputEnvelopeFrame(frame.into()),
+            // 録音の持ち主が記録してある。 見ている数だけ記録しない。
+            port::InputSeen::WriteFailed(e) => Self::StorageProblem(StorageProblem::new(
+                Details::unrecorded(&e, e.outcome, "audio.envelope")?,
+            )),
+        })
+    }
 }
 
 #[derive(SimpleObject)]
@@ -997,13 +1012,13 @@ impl AudioSubscription {
     ) -> Result<impl Stream<Item = Result<InputEnvelopeEvent>> + use<>> {
         const PHASE: &str = "audio.envelope";
         let audio = &ctx.data::<Services>()?.audio;
-        let frames = match input.0.parse() {
+        let seen = match input.0.parse() {
             Ok(id) => audio.input_envelope(id).map_err(|e| unhandled(&e, PHASE))?,
             Err(_) => stream::empty().boxed(),
         };
         let end = stream::once(async { Ok(InputEnvelopeEvent::InputLeaseEnded(ended(PHASE)?)) });
-        Ok(frames
-            .map(|frame| Ok(InputEnvelopeEvent::InputEnvelopeFrame(frame.into())))
+        Ok(seen
+            .map(|seen| Ok(InputEnvelopeEvent::try_from(seen)?))
             .chain(end))
     }
 

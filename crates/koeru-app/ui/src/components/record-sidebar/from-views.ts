@@ -1,7 +1,6 @@
 import type { RowStatus } from "~/components/status-mark";
 import { type FragmentType, getFragmentData, graphql } from "~/gql";
-import type { Singability } from "~/gql/graphql";
-import type { RowTakesView } from "~/lib/ipc";
+import type { RowState, Singability } from "~/gql/graphql";
 
 import type { SidebarRow, SidebarSong, SidebarSongState } from ".";
 
@@ -66,17 +65,15 @@ export const songItem = (ref: FragmentType<typeof SidebarSongFragment>): Sidebar
   };
 };
 
-const ROW_STATUSES: readonly RowStatus[] = ["unrecorded", "recorded", "needs_retake", "excluded"];
+const ROW_STATUS: Record<RowState, RowStatus> = {
+  UNRECORDED: "unrecorded",
+  RECORDED: "recorded",
+  NEEDS_RETAKE: "needs_retake",
+  EXCLUDED: "excluded",
+};
 
-/**
- * `RowTakesView.state` を行の状態へ絞る。 bindings は `string` で渡すので、
- * 知らない語は `unrecorded` に倒す（契約が列挙になれば要らなくなる、`DEC-NWRM7M`）。
- */
-export const rowStatus = (state: string): RowStatus =>
-  ROW_STATUSES.find((s) => s === state) ?? "unrecorded";
-
-export const rowItem = (view: Pick<RowTakesView, "row_id" | "text" | "state">): SidebarRow => ({
-  id: view.row_id,
-  text: view.text,
-  status: rowStatus(view.state),
+export const rowItem = (row: { id: string; prompt: string; state: RowState }): SidebarRow => ({
+  id: row.id,
+  text: row.prompt,
+  status: ROW_STATUS[row.state],
 });

@@ -6,8 +6,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/** いまの進み具合。 */
-	progress: (options?: InvokeOptions) => typedError<ProgressView, AppError>(__TAURI_INVOKE("progress", undefined, options)),
 	/**
 	 * いま録るべき行の収録を始める。
 	 * 
@@ -21,21 +19,6 @@ export const commands = {
 	 * 既存のテイクを消さない。 世代を1つ足して積み、採用を新しい方へ切り替える。
 	 */
 	startRetake: (rowId: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("start_retake", { rowId }, options)),
-	rowsWithTakes: (options?: InvokeOptions) => typedError<RowTakesView[], AppError>(__TAURI_INVOKE("rows_with_takes", undefined, options)),
-	/**
-	 * いまの録る順と、その並び（`REQ-H7KYYF`）。
-	 * 
-	 * `subbank` を指すと、その枠の行だけ。 先頭が、その枠で次に録る行。
-	 */
-	recordingOrder: (subbank: string | null, options?: InvokeOptions) => typedError<RecordingOrderView, AppError>(__TAURI_INVOKE("recording_order", { subbank }, options)),
-	/** 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。 */
-	setRecordingOrder: (mode: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_recording_order", { mode }, options)),
-	/**
-	 * 採用テイクを切り替える（`REQ-XZ0PTZ`）。
-	 * 
-	 * カバレッジは変わらない。 変わるのは原音設定の値だけ。
-	 */
-	adoptTake: (rowId: string, takeId: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("adopt_take", { rowId, takeId }, options)),
 	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
 	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
 	/**
@@ -69,8 +52,6 @@ export const commands = {
 	preview: (takeId: number, midi: number, lengthMs: Finite, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preview", { takeId, midi, lengthMs }, options)),
 	/** プリロールがどれだけ溜まっているか（ミリ秒、`REQ-GDEXJ3`）。 */
 	prerollMs: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("preroll_ms", undefined, options)),
-	/** 残量を見積もる（`REQ-GF2NTS`）。 */
-	estimateSpace: (options?: InvokeOptions) => typedError<SpaceView, AppError>(__TAURI_INVOKE("estimate_space", undefined, options)),
 	/**
 	 * 入力レベルを校正する（`REQ-XT9T78`）。
 	 * 
@@ -85,12 +66,6 @@ export const commands = {
 	gainDrift: (options?: InvokeOptions) => typedError<[Finite, Finite] | null, AppError>(__TAURI_INVOKE("gain_drift", undefined, options)),
 	/** 保存してあるゲインへ戻す（`REQ-8MDQTW`）。本人が選んだときだけ呼ぶ。 */
 	restoreSavedGain: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("restore_saved_gain", undefined, options)),
-	/**
-	 * 次のフレーズへ進むまでの長さ（ミリ秒、`REQ-9CQ937`）。
-	 * 
-	 * 単独音はガイドを使わないので固定長。 発話の検出結果を条件にしない。
-	 */
-	autoAdvanceMs: (options?: InvokeOptions) => __TAURI_INVOKE<Finite>("auto_advance_ms", undefined, options),
 	/**
 	 * 出力がどこへ出ているらしいか（`REQ-6BHMK8`）。
 	 * 
@@ -117,18 +92,6 @@ export const commands = {
 	 * 画面はこれを見て、進んでいることを出す。
 	 */
 	pendingWork: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("pending_work", undefined, options)),
-	/**
-	 * 見えている範囲の波形（`REQ-BV92MN`）。
-	 * 
-	 * 上下の組を画素数ぶん返す。 読む量は画素数に比例し、範囲の広さには比例しない。
-	 */
-	waveformWindow: (takeId: number, fromMs: Finite, toMs: Finite, pixels: number, options?: InvokeOptions) => typedError<([Finite, Finite])[], AppError>(__TAURI_INVOKE("waveform_window", { takeId, fromMs, toMs, pixels }, options)),
-	/**
-	 * 見えている範囲のスペクトログラムを作る（`REQ-BV92MN`）。
-	 * 
-	 * 素材ファイル全体を先に計算しない。
-	 */
-	spectrogramWindow: (takeId: number, fromMs: Finite, toMs: Finite, columns: number, rows: number, options?: InvokeOptions) => typedError<SpectrogramView, AppError>(__TAURI_INVOKE("spectrogram_window", { takeId, fromMs, toMs, columns, rows }, options)),
 	/** 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
 	preflight: (options?: InvokeOptions) => typedError<PreflightView, AppError>(__TAURI_INVOKE("preflight", undefined, options)),
 	/**
@@ -268,22 +231,6 @@ export const commands = {
 	 * （`DEC-XA52CJ`、`REQ-DVG4ZR`）。
 	 */
 	exportDistribution: (input: ExportDistributionInput, options?: InvokeOptions) => typedError<ExportDistributionPayload, AppError>(__TAURI_INVOKE("export_distribution", { input }, options)),
-	/**
-	 * テイクに名前を付ける・変える・消す（`Mutation.renameTake`）。
-	 * 
-	 * `label` を `null` か空にすると消え、画面は既定の表示へ戻る。
-	 */
-	renameTake: (input: RenameTakeInput, options?: InvokeOptions) => typedError<RenameTakePayload, AppError>(__TAURI_INVOKE("rename_take", { input }, options)),
-	/**
-	 * 確定したテイクの音高の記録（`Take.pitch`）。
-	 * 
-	 * 解析がまだ置いていなければ `null`。 録っている途中には引かない（`DEC-RM0QCP`）。
-	 */
-	takePitch: (take: number, options?: InvokeOptions) => typedError<PitchTrack | null, AppError>(__TAURI_INVOKE("take_pitch", { take }, options)),
-	/** ガイドのテンポ（`RecordingFacet.guideTempo`）。 */
-	guideTempo: (options?: InvokeOptions) => typedError<GuideTempo, AppError>(__TAURI_INVOKE("guide_tempo", undefined, options)),
-	/** ガイドのテンポを変える（`Mutation.setGuideTempo`）。 録ったテイクは変えない。 */
-	setGuideTempo: (input: SetGuideTempoInput, options?: InvokeOptions) => typedError<SetGuideTempoPayload, AppError>(__TAURI_INVOKE("set_guide_tempo", { input }, options)),
 };
 
 /** Built-in Tauri events */
@@ -564,21 +511,6 @@ export type GainControlView =
 /**  読み書きできない。 */
 "Unavailable";
 
-/**
- *  ガイドのテンポ（`GuideTempo`）。 範囲と刻みも渡すので、画面は数を写さない
- *  （`DEC-0XVAY6`）。
- */
-export type GuideTempo = {
-	bpm: number,
-	beatMs: Finite,
-	defaultBpm: number,
-	minBpm: number,
-	maxBpm: number,
-	stepBpm: number,
-	/**  発声を始めるまでの助走（`REQ-XED0WY`）。 画面のカウントはこれを拍で数える。 */
-	leadInMs: Finite,
-};
-
 export type InputViolation = {
 	/**  入力の中の場所。 欄の名前を . でつなぐ。 */
 	field: string,
@@ -726,14 +658,6 @@ export type PackagedSubbankInput = {
 	toneRange: ToneRangeInput | null,
 };
 
-/**  確定したテイクの音高の記録（`PitchTrack`）。 */
-export type PitchTrack = {
-	/**  格子の間隔（マスターの標本数）。 `hz` の `i` 番目はテイクの先頭から `hop` × `i` 標本。 */
-	hop: number,
-	/**  格子ごとの F0（Hz）。 無声・無音は `null`。 */
-	hz: (Finite | null)[],
-};
-
 /**  画面へ返す書き出し前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。 */
 export type PreflightView = {
 	/**  NFC へ直した名前の数。 */
@@ -763,77 +687,8 @@ export type Problem = {
 	message: string,
 };
 
-/**  画面へ返す進み具合。 */
-export type ProgressView = {
-	/**  次に録る行の ID。 */
-	next_row_id: string | null,
-	/**  次に録る行の読み上げ文字列。 */
-	next_row_text: string | null,
-	/**  収録済み単位。 */
-	covered: number,
-	/**  必要な単位。 */
-	required: number,
-	/**  完成状態。 */
-	coverage: string,
-	/**  手渡し状態。完成判定はこれを見ない（`REQ-7Z970N`）。 */
-	handoff: string,
-	/**  いま歌える曲の数（`REQ-TX88WX`）。カバレッジと常に両方出す。 */
-	singable_songs: number,
-	/**  バンクに入っている曲の数。0 でも成立する。 */
-	songs_in_bank: number,
-	/**
-	 *  残り所要時間（秒、`REQ-859NB4`）。
-	 * 
-	 *  固定の見積もり。 実測では書き換えない（`DEC-7GMPAZ`）。
-	 */
-	remaining_seconds: number,
-	/**
-	 *  残りの行数（`REQ-859NB4`）。多音階では音高の本数を掛けた数。
-	 * 
-	 *  時間と並べて出す。 時間は桁しか合っていないが、行数は数え上げなので正確。
-	 */
-	remaining_rows: number,
-	/**
-	 *  音高ごとの消化率（`REQ-M5YW6F`）。単音階では1件。
-	 * 
-	 *  詳細表示に置く欄。 `singable_songs` は音高を跨いだ実際の判定結果で、
-	 *  これを足し合わせたものではない——1音高だけ録り終えても、
-	 *  音域の広い曲は歌えない。
-	 */
-	by_tone: ToneProgressView[],
-};
-
 /**  作り方（`RecordingMethod`）。 枠は多音階を名乗らない——音階は枠ごとに1つ。 */
 export type RecordingMethod = "SINGLE" | "SEQUENTIAL" | "CVVC" | "MULTI_PITCH_SEQUENTIAL";
-
-/**
- *  全部の行と、そのテイク（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。
- *  録る順（`REQ-H7KYYF`）。
- */
-export type RecordingOrderView = {
-	/**
-	 *  いまのモード。`SongBankFirst` か `CoverageEfficiency`。
-	 * 
-	 *  **どちらでいるかを常に表示する**（`REQ-H7KYYF`）。
-	 */
-	mode: string,
-	/**  次に録る順の行 ID。収録済みの行は入らない。 */
-	row_ids: string[],
-};
-
-/**
- *  指したテイクが台帳に無い（`ReferenceNotFound`）。
- * 
- *  欄の名前は SDL の `Problem` に合わせる。 分類・確定の状態・次の手の値は
- *  [`AppError`] と同じ小文字の語で運ぶ。 SDL の大文字の値へ揃えるのは GraphQL へ移すとき。
- */
-export type ReferenceNotFound = {
-	code: string,
-	class: FailureClass,
-	commit: FailureOutcome,
-	actions: FailureAction[],
-	message: string,
-};
 
 /**  書き出しの記録1件（`Release`）。 在り処は持たない（`REQ-KW0AR4`）。 */
 export type Release = {
@@ -887,28 +742,6 @@ export type RemoveDistributionOutcome = {
 
 export type RemoveDistributionPayload = {
 	outcome: RemoveDistributionOutcome,
-};
-
-/**  [`rename_take`] の入力（`RenameTakeInput`）。 */
-export type RenameTakeInput = {
-	take: number,
-	/**  省くか、前後の空白を落として空なら、名前を消す。 */
-	label: string | null,
-};
-
-/**
- *  `RenameTakeOutcome` の union。 枝の名前は `__typename` に載る。
- * 
- *  `lease`・`operationId` を取らないので、それが古いときの枝
- *  （`ProjectLeaseExpired`・`OperationIdReused`）は無い。
- */
-export type RenameTakeOutcome = { __typename: "TakeRenamed"; take: TakeSummaryView } | {
-	__typename: "ReferenceNotFound",
-} & ReferenceNotFound;
-
-/**  [`rename_take`] の応答（`RenameTakePayload`）。 `operationId` を取らないので受領証は無い。 */
-export type RenameTakePayload = {
-	outcome: RenameTakeOutcome,
 };
 
 /**  確認キューの1件（`REQ-2MGP75`）。 */
@@ -1024,100 +857,6 @@ export type RevisionConflict = {
 	actual: string,
 };
 
-/**  画面へ返す「行と、その行のテイク」（`REQ-TZ67WK`, `REQ-XZ0PTZ`）。 */
-export type RowTakesView = {
-	row_id: string,
-	/**  行が属する枠（`DEC-SN979J`）。 枠の `id` と同じ文字列。 */
-	subbank: string,
-	/**  読み上げる文字列。 */
-	text: string,
-	/**  `unrecorded` / `recorded` / `needs_retake` / `excluded`。 */
-	state: string,
-	/**  この行から取れる音の数。カバレッジは行ではなくこれで数える（`REQ-TX88WX`）。 */
-	units: number,
-	/**  世代順。非採用も含む——いつでも採用を戻せる（`REQ-TZ67WK`）。 */
-	takes: TakeSummaryView[],
-	/**  いま採用しているテイクの ID。 */
-	adopted: number | null,
-	/**  その行のモーラ数（`REQ-ZG1CWD`）。境界の区切りの数と一致する。 */
-	moras: number,
-	/**
-	 *  難読音の数（`REQ-ZG1CWD`）。拗音かつ外来音の拍。
-	 * 
-	 *  スコアの合成値は返さない。 重みに根拠が無いので、
-	 *  絶対値を画面に出さない（`REQ-ZG1CWD` の `RowRisk`）。
-	 */
-	risk_hard: number,
-	/**  この行を読むと録れる対象（SDL の `RecordingRow.targets`）。 行を作ったときの並び。 */
-	targets: RowTargetView[],
-};
-
-/**
- *  行を読むと録れる対象の1つ（`RecordingTarget`、`DEC-TCD2G5`）。
- * 
- *  運ぶのは綴りだけ。 SDL の `RecordingTarget` の他の欄（識別子、音高、形）は、
- *  台帳が対象を構造の鍵で持つようになってから足す。
- */
-export type RowTargetView = {
-	/**  作成時の規則で描いた綴り。 鍵にしない。 */
-	rendered_alias: string,
-};
-
-export type SetGuideTempoInput = {
-	bpm: number,
-};
-
-/**
- *  `SetGuideTempoOutcome` の union。 枝の名前は `__typename` に載る。
- * 
- *  SDL の `ProjectLeaseExpired` と `OperationIdReused` は、照合する入力を運ばないので枝も無い。
- *  プロジェクトを開いていないときは、ほかのコマンドと同じく失敗で返す。
- */
-export type SetGuideTempoOutcome = { __typename: "GuideTempoSet"; tempo: GuideTempo } | {
-	__typename: "InvalidRequest",
-} & InvalidRequest | {
-	__typename: "ActionRejected",
-} & Problem | {
-	__typename: "StorageProblem",
-} & Problem;
-
-export type SetGuideTempoPayload = {
-	outcome: SetGuideTempoOutcome,
-};
-
-/**  画面へ返す残量の見積もり（`REQ-GF2NTS`）。 */
-export type SpaceView = {
-	/**  まだ録っていない行の数。 */
-	remaining_rows: number,
-	/**  その残量で録りきれる件数。「足りません」だけでは判断できない。 */
-	rows_that_fit: number,
-	/**  残り全部を録りきれるか。 */
-	sufficient: boolean,
-	/**
-	 *  残り全部に要るバイト数。
-	 *  必要なバイト数。
-	 * 
-	 *  TS では `number` にする。 f64 が正確に持てる 2^53 バイトは 9 PB で、そこへ届く前に
-	 *  保存先が尽きる。バイト数は `u32` では足りない（4 GB で溢れる）。
-	 */
-	required_bytes: number | null,
-	/**
-	 *  保存先の空き。引けなければ `null`。
-	 *  保存先の残量（バイト）。取れなければ `None`。
-	 */
-	available_bytes: number | null,
-};
-
-/**  見えている範囲のスペクトログラム（`REQ-BV92MN`）。 */
-export type SpectrogramView = {
-	/**  列を並べた強度（0〜255）。 */
-	bins: number[],
-	/**  列の数（時間方向）。 */
-	columns: number,
-	/**  1列あたりの高さ（周波数方向）。 */
-	rows: number,
-};
-
 /**  サブバンクの枠（`Subbank`）。 */
 export type Subbank = {
 	/**  `SubbankId`。 wire では文字列で、画面は中身を解釈しない。 */
@@ -1140,27 +879,6 @@ export type SubbankProgress = {
 	rows: number,
 	/**  固定の見積もり（`DEC-7GMPAZ`）。 */
 	remainingSeconds: number,
-};
-
-/**  一覧に出すテイク1件。 */
-export type TakeSummaryView = {
-	take_id: number,
-	/**  何本目か（1 始まり）。 */
-	generation: number,
-	/**  波形のピーク（0.0〜1.0）。解析がまだなら `null`。 */
-	peak: Finite | null,
-	duration_ms: number,
-	/**  取りこぼしで自動的に無効にした（`REQ-H70YXC`）。 */
-	invalid: boolean,
-	/**
-	 *  録った時刻（RFC 3339、`DEC-7RA3B1`）。
-	 * 
-	 *  **事実だけ。** 何回に跨るか・何日空いたかは集計しない——
-	 *  それは声質の推測材料になる。どう読むかは本人が決める。
-	 */
-	recorded_at: string,
-	/**  本人が付けた名前。 付けていなければ `null` で、画面は「テイク N」と出す。 */
-	label: string | null,
 };
 
 /**  画面へ返すテイク。 */
@@ -1202,16 +920,6 @@ export type TakeView = {
 export type Tone = {
 	midi: number,
 	name: string,
-};
-
-/**  音高ひとつぶんの消化率（`REQ-M5YW6F`）。 */
-export type ToneProgressView = {
-	/**  英語音名（`REQ-RBX08S`）。内部は MIDI で、画面に出すのはこちら。 */
-	tone: string,
-	/**  録り終えた行。 */
-	done: number,
-	/**  その音高の行の総数。 */
-	total: number,
 };
 
 /**  担当音域（`ToneRange`、`REQ-9TS7B7`）。 */

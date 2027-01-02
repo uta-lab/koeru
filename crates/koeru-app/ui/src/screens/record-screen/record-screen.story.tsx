@@ -5,60 +5,51 @@ import { RecordScreen } from ".";
 import { AppShell } from "~/components/app-shell";
 import { NAGI, 棚_三つ } from "~/components/app-shell/fixtures";
 import { ProjectGate, ProjectSession } from "~/components/project-gate";
-import { 開ける } from "~/components/project-gate/open.mock";
+import { leaseOf, 開ける } from "~/components/project-gate/open.mock";
 import { boardPitch, boardWave } from "~/components/record-timeline/fixture";
 import { makeFragmentData } from "~/gql";
 import {
+  AdoptTakeDocument,
+  ChooseRecordingOrderDocument,
+  RecordingProgressDocument,
+  RecordingRowsDocument,
   RecordScreenDocument,
   RecordSidebar_SongFragmentDoc,
   type RecordSidebar_SongFragment,
+  RenameTakeDocument,
+  SetGuideTempoDocument,
   SongPlanDocument,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
-import type { RowId, SongId } from "~/lib/graphql/scalars";
+import type { Revision, RowId, SongId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
 import { api } from "~/lib/ipc";
-import type { GuideTempo, PitchTrack, ProgressView, RowTakesView, TakeView } from "~/lib/ipc";
+import type { TakeView } from "~/lib/ipc";
+import {
+  ガイドを答える,
+  テイク,
+  テンポ,
+  波形を答える,
+  行,
+  行を答える,
+  進み具合を答える,
+  音高を答える,
+} from "~/lib/recording.mock";
 import { withRouter } from "~/lib/story-router";
 import { type MockSubbank, 枠を返す } from "~/lib/subbanks.mock";
 
 const NORMAL = "1";
 const WHISPER = "2";
 
-const take = (id: number, generation: number, label: string | null = null) => ({
-  take_id: id,
-  generation,
-  peak: 0.71,
-  duration_ms: 3100,
-  invalid: false,
-  recorded_at: "2026-09-21T18:24:00Z",
-  label,
-});
-
-const row = (
-  id: string,
-  subbank: string,
-  text: string,
-  takes: ReturnType<typeof take>[] = [],
-): RowTakesView => ({
-  row_id: id,
-  subbank,
-  text,
-  state: takes.length > 0 ? "recorded" : "unrecorded",
-  units: text.split(" ").length,
-  moras: text.split(" ").length,
-  risk_hard: 0,
-  targets: [],
-  takes,
-  adopted: takes.at(-1)?.take_id ?? null,
-});
-
 const rows = [
-  row("n1", NORMAL, "あ い う え お", [take(11, 1), take(12, 2, "ちょい明め")]),
-  row("n2", NORMAL, "か き く け こ"),
-  row("n3", NORMAL, "さ し す せ そ"),
-  row("w1", WHISPER, "た ち つ て と"),
-  row("w2", WHISPER, "な に ぬ ね の"),
+  行("n1", "あ い う え お", {
+    subbank: NORMAL,
+    takes: [テイク(11, 1), テイク(12, 2, { label: "ちょい明め" })],
+  }),
+  行("n2", "か き く け こ", { subbank: NORMAL }),
+  行("n3", "さ し す せ そ", { subbank: NORMAL }),
+  行("w1", "た ち つ て と", { subbank: WHISPER }),
+  行("w2", "な に ぬ ね の", { subbank: WHISPER }),
 ];
 
 const subbank = (id: string, voiceColor: string, done: number, total: number): MockSubbank => ({
@@ -70,19 +61,22 @@ const subbank = (id: string, voiceColor: string, done: number, total: number): M
   hasTakes: done > 0,
 });
 
-const progress: ProgressView = {
-  next_row_id: "n2",
-  next_row_text: "か き く け こ",
-  covered: 5,
-  required: 25,
-  coverage: "InProgress",
-  handoff: "NotExported",
-  singable_songs: 0,
-  songs_in_bank: 1,
-  remaining_seconds: 240,
-  remaining_rows: 4,
-  by_tone: [],
-};
+/** 次に録る行。 枠を指していれば、その枠の録る順の先頭。 */
+const 次は = (
+  next: { id: string; prompt: string },
+  mode: "COVERAGE_EFFICIENCY" | "SONG_BANK_FIRST" = "COVERAGE_EFFICIENCY",
+) =>
+  進み具合を答える((sb) => ({
+    covered: 5,
+    required: 25,
+    mode,
+    next: sb === WHISPER ? { id: "w1", prompt: "た ち つ て と" } : next,
+    remaining: { seconds: 240, rows: 4 },
+    subbanks: [],
+  }));
+
+const N2 = { id: "n2", prompt: "か き く け こ" };
+const N3 = { id: "n3", prompt: "さ し す せ そ" };
 
 const FIRST_SONG: RecordSidebar_SongFragment = {
   id: "s1" as SongId,
@@ -105,17 +99,7 @@ const 曲バンク = (bank: readonly RecordSidebar_SongFragment[]) => {
   }));
 };
 
-const tempo: GuideTempo = {
-  bpm: 120,
-  beatMs: 500,
-  defaultBpm: 120,
-  minBpm: 60,
-  maxBpm: 180,
-  stepBpm: 5,
-  leadInMs: 1250,
-};
-
-const pitch: PitchTrack = {
+const pitch = {
   hop: 256,
   hz: Array.from({ length: 520 }, (_, i) =>
     i < 40 || i > 470 || i % 86 < 6 ? null : 220 * 2 ** (Math.sin(i / 60) / 12),
@@ -139,11 +123,6 @@ const settled: TakeView = {
   has_required_margins: true,
   followup: null,
 };
-
-const points = Array.from({ length: 600 }, (_, i) => {
-  const env = Math.exp(-((((i / 600) % 0.2) - 0.1) ** 2) / 0.002);
-  return [-env * 0.8, env] as [number, number];
-});
 
 /** 外枠ごと出す。 サイドバーを畳むこととツールバーの右端は、外枠が無いと見えない。 */
 const framed = (search: string) => (
@@ -174,22 +153,17 @@ const meta = {
   parameters: { layout: "fullscreen" },
   render: () => framed(""),
   beforeEach: () => {
-    mocked(api.progress).mockResolvedValue(progress);
-    mocked(api.rowsWithTakes).mockResolvedValue(rows);
     開ける();
+    次は(N2);
+    行を答える(rows);
+    ガイドを答える();
+    波形を答える();
+    音高を答える(pitch);
     曲バンク([FIRST_SONG]);
     枠を返す(() => [subbank(NORMAL, "Normal", 1, 3), subbank(WHISPER, "Whisper", 0, 2)]);
-    mocked(api.recordingOrder).mockImplementation(async (sb) => ({
-      mode: "CoverageEfficiency",
-      row_ids: sb === WHISPER ? ["w1", "w2"] : ["n2", "n3", "w1", "w2"],
-    }));
     入力({ devices: [{ id: "mic-1", name: "内蔵マイク" }], chosen: "mic-1", open: true });
-    mocked(api.guideTempo).mockResolvedValue(tempo);
-    mocked(api.autoAdvanceMs).mockResolvedValue(3000);
     mocked(api.streamEnvelope).mockResolvedValue(1);
     mocked(api.stopEnvelopeStream).mockResolvedValue(undefined);
-    mocked(api.waveformWindow).mockResolvedValue(points);
-    mocked(api.takePitch).mockResolvedValue(pitch);
     mocked(api.startTake).mockResolvedValue("n2");
     mocked(api.startRetake).mockImplementation(async (r) => r);
     mocked(api.finishTake).mockResolvedValue(settled);
@@ -221,9 +195,7 @@ export const 待機: Story = {
  * 止めたら確定して、次の行へ進む。
  */
 export const ボタンだけで録る: Story = {
-  beforeEach: () => {
-    mocked(api.guideTempo).mockResolvedValue({ ...tempo, leadInMs: 300 });
-  },
+  beforeEach: () => ガイドを答える({ ...テンポ, leadInMs: 300 }),
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     const record = await c.findByRole("button", { name: "録る" });
@@ -236,15 +208,7 @@ export const ボタンだけで録る: Story = {
     await expect((await sidebarToggle(canvasElement)).getAttribute("aria-expanded")).toBe("false");
 
     // 止めるのも Tab で届くボタン。 確定したら台帳を読み直し、次の行へ進む。
-    mocked(api.progress).mockResolvedValue({
-      ...progress,
-      next_row_id: "n3",
-      next_row_text: "さ し す せ そ",
-    });
-    mocked(api.recordingOrder).mockResolvedValue({
-      mode: "CoverageEfficiency",
-      row_ids: ["n3", "w1", "w2"],
-    });
+    次は(N3);
     c.getByRole("button", { name: "止める" }).focus();
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(api.finishTake).toHaveBeenCalledOnce());
@@ -255,11 +219,42 @@ export const ボタンだけで録る: Story = {
   },
 };
 
+/**
+ * 確定は数秒かかる。 続けて押しても確定は1回（`REQ-F5HF3B`）。
+ *
+ * 進み具合を読むのは確定が返ってから。 先に読むと、確定する前の台帳の行へ進む。
+ */
+export const 確定を待つ: Story = {
+  beforeEach: () => {
+    入力({
+      devices: [{ id: "mic-1", name: "内蔵マイク" }],
+      chosen: "mic-1",
+      open: true,
+      recording: true,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const finishing = Promise.withResolvers<TakeView>();
+    mocked(api.finishTake).mockReturnValue(finishing.promise);
+    const stop = await c.findByRole("button", { name: "止める" });
+    const read = on(RecordingProgressDocument).sent().length;
+
+    await userEvent.dblClick(stop);
+    await expect(api.finishTake).toHaveBeenCalledOnce();
+    await expect(on(RecordingProgressDocument).sent()).toHaveLength(read);
+    await expect(c.getByRole("img", { name: N2.prompt })).toBeVisible();
+
+    次は(N3);
+    finishing.resolve(settled);
+    await expect(await c.findByRole("img", { name: N3.prompt })).toBeVisible();
+    await expect(api.finishTake).toHaveBeenCalledOnce();
+  },
+};
+
 /** 助走を数えている。 押すと取りやめ、録りはじめない。 */
 export const カウント: Story = {
-  beforeEach: () => {
-    mocked(api.guideTempo).mockResolvedValue({ ...tempo, leadInMs: 60_000 });
-  },
+  beforeEach: () => ガイドを答える({ ...テンポ, leadInMs: 60_000 }),
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await userEvent.click(await c.findByRole("button", { name: "録る" }));
@@ -296,8 +291,8 @@ export const 録音中: Story = {
 export const 確定後: Story = {
   render: () => framed("&row=n1"),
   beforeEach: () => {
-    mocked(api.renameTake).mockImplementation(async ({ take: t, label }) => ({
-      outcome: { __typename: "TakeRenamed", take: { ...take(t, 2), label } },
+    on(RenameTakeDocument).respond(() => ({
+      renameTake: { outcome: { __typename: "TakeRenamed" } },
     }));
   },
   play: async ({ canvasElement }) => {
@@ -312,7 +307,158 @@ export const 確定後: Story = {
     const field = c.getByRole("textbox");
     await userEvent.clear(field);
     await userEvent.type(field, "明るめ{Enter}");
-    await expect(api.renameTake).toHaveBeenCalledWith({ take: 12, label: "明るめ" });
+    await waitFor(() =>
+      expect(on(RenameTakeDocument).sent()).toMatchObject([
+        { lease: leaseOf(NAGI), take: "12", label: "明るめ" },
+      ]),
+    );
+  },
+};
+
+/**
+ * 採用を戻す（`REQ-TZ67WK`）。 送る版は、押したあとに読んだもの。 マイクを開くだけでも
+ * 版は進むので、画面を開いたときの版では断られる。
+ */
+export const 採用を戻す: Story = {
+  render: () => framed("&row=n1"),
+  beforeEach: () => {
+    on(AdoptTakeDocument).respond(() => ({
+      adoptTake: { outcome: { __typename: "TakeAdopted" } },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const first = await c.findByRole("radio", { name: "テイク 1" });
+    行を答える(rows, "7" as Revision);
+    await userEvent.click(first);
+    await waitFor(() =>
+      expect(on(AdoptTakeDocument).sent()).toMatchObject([
+        { lease: leaseOf(NAGI), row: "n1", take: "11", baseRevision: "7" },
+      ]),
+    );
+    await expect(c.queryByRole("alert")).toBeNull();
+  },
+};
+
+const 版が動いた = {
+  adoptTake: {
+    outcome: { __typename: "RevisionConflict" as const, message: "ほかの操作で変わりました。" },
+  },
+};
+
+/**
+ * 別の画面の確定を待つあいだに版が進んだ。 読み直した版と新しい識別子で、1回だけ送り直す。
+ */
+export const 採用が確定と重なる: Story = {
+  render: () => framed("&row=n1"),
+  beforeEach: () => {
+    on(AdoptTakeDocument).respond(({ baseRevision }) => {
+      if (baseRevision === "8") return { adoptTake: { outcome: { __typename: "TakeAdopted" } } };
+      行を答える(rows, "8" as Revision);
+      return 版が動いた;
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("radio", { name: "テイク 1" }));
+    await waitFor(() => expect(on(AdoptTakeDocument).sent()).toHaveLength(2));
+    const [one, two] = on(AdoptTakeDocument).sent();
+    await expect(one).toMatchObject({ row: "n1", take: "11", baseRevision: "1" });
+    await expect(two).toMatchObject({ row: "n1", take: "11", baseRevision: "8" });
+    await expect(two?.operationId).not.toBe(one?.operationId);
+    await waitFor(() => expect(c.getByRole("radio", { name: "テイク 1" })).toBeEnabled());
+    await expect(c.queryByRole("alert")).toBeNull();
+  },
+};
+
+/** 送り直しても衝突したら、そこで止めて理由を出す。 */
+export const 採用が続けて衝突する: Story = {
+  render: () => framed("&row=n1"),
+  beforeEach: () => on(AdoptTakeDocument).respond(() => 版が動いた),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("radio", { name: "テイク 1" }));
+    await expect(await c.findByRole("alert")).toHaveTextContent("ほかの操作で変わりました。");
+    await expect(on(AdoptTakeDocument).sent()).toHaveLength(2);
+  },
+};
+
+/** 消した枠を指している。 空の一覧にせず、理由を出す。 */
+export const 枠が無い: Story = {
+  render: () => framed("&subbank=99"),
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
+      "指した枠がこの版に無い",
+    );
+  },
+};
+
+/** 確定のあとの読みが失敗しても、テイクは台帳にある。 一覧は読み直す。 */
+export const 確定のあとの読みが失敗する: Story = {
+  beforeEach: () => {
+    入力({
+      devices: [{ id: "mic-1", name: "内蔵マイク" }],
+      chosen: "mic-1",
+      open: true,
+      recording: true,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const stop = await c.findByRole("button", { name: "止める" });
+    const read = on(RecordingRowsDocument).sent().length;
+    on(RecordingProgressDocument).respond(() => ({
+      project: { __typename: "ProjectLeaseExpired", message: "音源を開き直してください。" },
+    }));
+    await userEvent.click(stop);
+    await expect(await c.findByRole("alert")).toHaveTextContent("音源を開き直してください。");
+    await waitFor(() => expect(on(RecordingRowsDocument).sent().length).toBeGreaterThan(read));
+  },
+};
+
+/** 断られた理由を出し、テンポは元のまま。 もう一度押すと、新しい指示として送る。 */
+export const テンポを変えられない: Story = {
+  beforeEach: () => {
+    on(SetGuideTempoDocument).respond(() => ({
+      setGuideTempo: {
+        outcome: { __typename: "ActionRejected", message: "そのテンポにはできません。" },
+      },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("button", { name: "BPM を上げる" }));
+    await expect(await c.findByRole("alert")).toHaveTextContent("そのテンポにはできません。");
+    await expect(c.getByText("120")).toBeVisible();
+    await waitFor(() => expect(c.getByRole("button", { name: "BPM を上げる" })).toBeEnabled());
+    await userEvent.click(c.getByRole("button", { name: "BPM を上げる" }));
+    await waitFor(() => expect(on(SetGuideTempoDocument).sent()).toHaveLength(2));
+    const [one, two] = on(SetGuideTempoDocument).sent();
+    await expect(one).toMatchObject({ lease: leaseOf(NAGI), bpm: 125 });
+    await expect(two?.operationId).not.toBe(one?.operationId);
+  },
+};
+
+/** 録る順を変えられなかった理由を出す。 */
+export const 録る順を変えられない: Story = {
+  beforeEach: () => {
+    on(ChooseRecordingOrderDocument).respond(() => ({
+      chooseRecordingOrder: {
+        outcome: { __typename: "ProjectLeaseExpired", message: "音源を開き直してください。" },
+      },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    (await c.findByRole("combobox", { name: "収録順" })).focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(
+      await within(document.body).findByRole("option", { name: "曲バンク優先" }),
+    );
+    await expect(await c.findByRole("alert")).toHaveTextContent("音源を開き直してください。");
+    await expect(on(ChooseRecordingOrderDocument).sent()).toMatchObject([
+      { lease: leaseOf(NAGI), mode: "SONG_BANK_FIRST" },
+    ]);
   },
 };
 
@@ -359,24 +505,25 @@ const BOARD_ALIASES = [
   "a -",
 ];
 
-const boardRows = (): RowTakesView[] => {
-  const listed = BOARD_ROWS.map((text, i) => {
-    const r = row(`b${i}`, NORMAL, text, i < 3 ? [take(100 + i, 1)] : []);
-    return i === 3
+const boardRows = () => {
+  const listed = BOARD_ROWS.map((prompt, i) =>
+    i === 3
       ? {
-          ...r,
-          targets: BOARD_ALIASES.map((a) => ({ rendered_alias: a })),
-          takes: [
-            { ...take(11, 1), duration_ms: 4000 },
-            { ...take(12, 2, "ちょい弱め"), duration_ms: 4000 },
-          ],
-          adopted: 12,
+          ...行(`b${i}`, prompt, {
+            aliases: BOARD_ALIASES,
+            takes: [
+              テイク(11, 1, { durationMs: 4000 }),
+              テイク(12, 2, { durationMs: 4000, label: "ちょい弱め" }),
+            ],
+          }),
+          // 次に録る行なので、印は録っていない行のもの。
+          state: "UNRECORDED" as const,
         }
-      : r;
-  });
+      : 行(`b${i}`, prompt, { takes: i < 3 ? [テイク(100 + i, 1)] : [] }),
+  );
   // 一覧の下は見えない。 数をボードに合わせるだけの行（録ったものを 90 行）。
   const rest = Array.from({ length: 131 - listed.length }, (_, i) =>
-    row(`x${i}`, NORMAL, "あ い う え お", i < 90 ? [take(1000 + i, 1)] : []),
+    行(`x${i}`, "あ い う え お", { takes: i < 90 ? [テイク(1000 + i, 1)] : [] }),
   );
   return [...listed, ...rest];
 };
@@ -421,13 +568,13 @@ const boardPoints = (pixels: number) => {
 export const ボード: Story = {
   render: () => framed(`&subbank=${encodeURIComponent(JSON.stringify(NORMAL))}`),
   beforeEach: () => {
-    mocked(api.rowsWithTakes).mockResolvedValue(boardRows());
+    次は({ id: "b3", prompt: "ぱ ぱ ぴ ぷ ぺ ぽ ん ば" }, "SONG_BANK_FIRST");
+    行を答える(boardRows());
+    波形を答える(boardPoints);
+    音高を答える(boardPitch(8));
     曲バンク(BOARD_SONGS);
     枠を返す(() => [subbank(NORMAL, "Normal", 93, 131)]);
-    mocked(api.recordingOrder).mockResolvedValue({ mode: "SongBankFirst", row_ids: ["b3"] });
     入力({ devices: [{ id: "usb", name: "USB Audio CODEC" }], chosen: "usb", open: true });
-    mocked(api.waveformWindow).mockImplementation(async ({ pixels }) => boardPoints(pixels));
-    mocked(api.takePitch).mockResolvedValue(boardPitch(8));
     on(SongPlanDocument).respond(() => ({
       project: {
         __typename: "Project",
@@ -467,7 +614,9 @@ export const 枠を選んだ: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(await c.findByRole("img", { name: "た ち つ て と" })).toBeVisible();
-    await expect(api.recordingOrder).toHaveBeenCalledWith(WHISPER);
+    await expect(on(RecordingProgressDocument).sent()).toMatchObject([
+      { lease: leaseOf(NAGI), subbank: WHISPER },
+    ]);
     const list = c.getByRole("listbox");
     await expect(within(list).getAllByRole("option")).toHaveLength(2);
     // カバレッジは枠の行で数える。

@@ -202,6 +202,19 @@ impl Studio {
         Ok(self.writer()?.all_songs()?)
     }
 
+    /// 曲のキーを決める（[`repertoire::transpose`]）。
+    ///
+    /// # Errors
+    ///
+    /// プロジェクトを開いていない、範囲の外、その曲が台帳に無い、台帳を書けない。
+    // `semitones` は skip していないので自動で載る。宣言し直すと空の欄が増える。
+    #[tracing::instrument(skip(self, id))]
+    pub fn set_song_transpose(&mut self, id: &str, semitones: i32) -> Result<()> {
+        let open = self.opened()?;
+        repertoire::transpose(&mut *open.writer()?, open.dir(), id, semitones)?
+            .map_err(AppError::from_failure)
+    }
+
     /// 曲をバンクから外す／戻す（[`repertoire::set_in_bank`]）。
     ///
     /// # Errors
@@ -209,6 +222,8 @@ impl Studio {
     /// プロジェクトを開いていない、その曲が台帳に無い、台帳を書けない。
     #[tracing::instrument(skip(self))]
     pub fn set_song_in_bank(&mut self, id: &str, in_bank: bool) -> Result<()> {
-        repertoire::set_in_bank(&mut *self.writer()?, id, in_bank)?.map_err(AppError::from_failure)
+        let open = self.opened()?;
+        repertoire::set_in_bank(&mut *open.writer()?, open.dir(), id, in_bank)?
+            .map_err(AppError::from_failure)
     }
 }

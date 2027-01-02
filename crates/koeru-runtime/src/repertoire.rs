@@ -22,6 +22,7 @@ use crate::error::RuntimeError;
 use crate::host::{self, Applied, HostFailure};
 use crate::importing::Rejection;
 use crate::lease::ProjectLease;
+use crate::recording::follow_order;
 use crate::runtime::ProjectRuntime;
 use crate::session::ProjectReadSession;
 use crate::subbank::preset_of;
@@ -345,10 +346,13 @@ pub const TRANSPOSE_LIMIT: i32 = 12;
 
 /// 曲のキーを決める（`REQ-111XHB`, `DEC-0578FF`）。 自動では動かさない。
 ///
+/// 移調すると、ノートを受け持つ枠が変わり、要る綴りが揃うことがある。 揃ったら録る順の
+/// 移行を台帳に残す（[`follow_order`]）。
+///
 /// # Errors
 ///
 /// 台帳を読み書きできない。
-pub fn transpose(ledger: &mut Ledger, id: &str, semitones: i32) -> Attempt<()> {
+pub fn transpose(ledger: &mut Ledger, dir: &ProjectDir, id: &str, semitones: i32) -> Attempt<()> {
     if !(-TRANSPOSE_LIMIT..=TRANSPOSE_LIMIT).contains(&semitones) {
         return Ok(Err(SongRefusal::TransposeOutOfRange));
     }
@@ -356,19 +360,24 @@ pub fn transpose(ledger: &mut Ledger, id: &str, semitones: i32) -> Attempt<()> {
         return Ok(Err(SongRefusal::NotInBank));
     }
     ledger.set_song_transpose(id, semitones)?;
+    follow_order(ledger, dir);
     Ok(Ok(()))
 }
 
 /// 曲をバンクから外す／戻す（`REQ-HY9FJS`）。 曲そのものは消さない。
 ///
+/// 外すと、残りの曲に要る音が揃うことがある。 揃ったら録る順の移行を台帳に残す
+/// （[`follow_order`]）。
+///
 /// # Errors
 ///
 /// 台帳を読み書きできない。
-pub fn set_in_bank(ledger: &mut Ledger, id: &str, in_bank: bool) -> Attempt<()> {
+pub fn set_in_bank(ledger: &mut Ledger, dir: &ProjectDir, id: &str, in_bank: bool) -> Attempt<()> {
     if !known(ledger, id)? {
         return Ok(Err(SongRefusal::NotInBank));
     }
     ledger.set_song_in_bank(id, in_bank)?;
+    follow_order(ledger, dir);
     Ok(Ok(()))
 }
 

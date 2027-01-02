@@ -96,7 +96,7 @@ fn compare(
             after = now.iter().find(|d| d.id == before.id);
         }
         let Some(after) = after else { continue };
-        let reasons = added_reasons(old, [&before.id, &after.id], probe(new, &after.id));
+        let reasons = added_reasons(old, probe(new, &after.id));
         for (field, how) in after.weakened_from(before) {
             let what = format!(
                 "{}（{} の {}）の {field} {how}",
@@ -112,7 +112,8 @@ fn compare(
                     "meta.probe-weakened",
                     probe(new, &after.id).map(|e| Location::new(&e.path, None)),
                     format!(
-                        "{what}。 試験を本当に減らしたのなら、同じ変更で {REASONS} に '{field}: 理由' を1件足す"
+                        "{what}。 試験を本当に減らしたのなら、同じ変更で {REASONS} に '{field}: 理由' を1件足す。 \
+                         前の版のどこかにある文は数えない"
                     ),
                 );
             }
@@ -126,19 +127,13 @@ fn probe<'e>(entries: &'e [Entry], id: &str) -> Option<&'e Entry> {
 
 /// この変更で足した理由を、弱めた欄の名前で引く。 理由が空のものは入れない。
 ///
-/// `known_in` は、前の版で理由を引く Probe。 登録が別の Probe へ移ると、移った先が前から
-/// 持っていた理由も、この変更のものではない。
-fn added_reasons(
-    old: &[Entry],
-    known_in: [&str; 2],
-    new: Option<&Entry>,
-) -> BTreeMap<String, String> {
-    let read = |e: Option<&Entry>| e.map_or_else(Vec::new, |e| list_of(&e.table, REASONS));
-    let known: BTreeSet<String> = known_in
-        .into_iter()
-        .flat_map(|id| read(probe(old, id)))
+/// 前の版のどの Probe にあった理由も、この変更のものではない。 同じ Probe の分だけを除くと、
+/// 登録を別の Probe へ移すか ID を変えるときに、古い理由が新しく足したものに見える。
+fn added_reasons(old: &[Entry], new: Option<&Entry>) -> BTreeMap<String, String> {
+    let known: BTreeSet<String> = with_schema(old, "probe")
+        .flat_map(|e| list_of(&e.table, REASONS))
         .collect();
-    read(new)
+    new.map_or_else(Vec::new, |e| list_of(&e.table, REASONS))
         .into_iter()
         .filter(|entry| !known.contains(entry))
         .filter_map(|entry| {
@@ -241,6 +236,48 @@ mod tests {
 
         let explained = taken.replace("移した'", "移した', 'min_cases: もう1件移した'");
         assert_eq!(errors(&old, &[(OTHER, &explained)], Ok(false)), Vec::new());
+    }
+
+    /// ID も変えると、前の版に同じ ID の Probe は無い。
+    #[test]
+    fn 無関係な_probe_の古い理由を写しても引き下げを通さない() {
+        let reason = "reduction_reasons = ['min_cases: 移した']\n";
+        let other = format!("{}{reason}", CONTRACT.replace("'lib'", "'extra'"));
+        let renamed = format!(
+            "{}{reason}",
+            CONTRACT.replace("min_cases = 3", "min_cases = 2")
+        );
+        let (old, new) = (
+            [(ID, CONTRACT), ("PROBE-P00002", other.as_str())],
+            [
+                ("PROBE-P00003", renamed.as_str()),
+                ("PROBE-P00002", other.as_str()),
+            ],
+        );
+        let found = errors(&old, &new, Ok(true));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].1.contains("min_cases が 3 から 2 に減った"));
+    }
+
+    #[test]
+    fn native_でしか数えない登録をやめたら落ちる() {
+        let native = format!("{CONTRACT}backends = ['native']\nrequires_native = true\n");
+        let both =
+            format!("{CONTRACT}backends = ['native', 'unsupported']\nrequires_native = false\n");
+        let found = errors(&[(ID, &native)], &[(ID, &both)], Ok(true));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0]
+                .1
+                .contains("requires_native が true から false になった"),
+            "{found:?}"
+        );
+        let explained =
+            format!("{both}reduction_reasons = ['requires_native: 装置に触らなくなった']\n");
+        assert_eq!(
+            errors(&[(ID, &native)], &[(ID, &explained)], Ok(true)),
+            Vec::new()
+        );
     }
 
     #[test]

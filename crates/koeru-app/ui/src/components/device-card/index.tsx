@@ -7,7 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~
 import type { MicProcessing } from "~/gql/graphql";
 import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
 import { inputDevicesQuery, openInput } from "~/lib/input-lease";
-import { api, errorMessage } from "~/lib/ipc";
+import { errorMessage } from "~/lib/ipc";
+import { readSpace } from "~/lib/recording";
 
 /** OS 側の音声処理の言い方。 SDL の値をそのまま見せない。 */
 const PROCESSING_LABEL: Record<MicProcessing, string> = {
@@ -54,7 +55,8 @@ export const DeviceCard = ({
   /**
    * マイクを開く。
    *
-   * 開く → 確かめる（400ms 待つ）→ `estimate_space` の3手で1つの操作。 押してから半秒以上かかるので、その間は選び直させない——
+   * 開く → 確かめる（400ms 待つ）→ 残量を読む、の3手で
+   * 1つの操作。 押してから半秒以上かかるので、その間は選び直させない——
    * 途中で別のマイクを開くと、どちらの結果が後に着くか決まらない。
    *
    * 結果は `arm.data` が持つ。 別に state を置くと、次のマイクを開いている
@@ -63,7 +65,7 @@ export const DeviceCard = ({
   const arm = useMutation({
     mutationFn: async (id: DeviceId) => {
       const { input, processing } = await openInput(queryClient, project, id);
-      const space = await api.estimateSpace();
+      const space = await readSpace(project);
       return { processing, alive: input !== null, space };
     },
     onMutate: () => onStatus("入力を確かめています"),
@@ -131,7 +133,7 @@ export const DeviceCard = ({
 
       {space !== null && !space.sufficient && (
         <p role="alert" className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-11">
-          保存先の残りでは、あと {space.remaining_rows} 行のうち {space.rows_that_fit}{" "}
+          保存先の残りでは、あと {space.remainingRows} 行のうち {space.rowsThatFit}{" "}
           行までしか録れません。
         </p>
       )}
