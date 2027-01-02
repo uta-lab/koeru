@@ -283,6 +283,20 @@ mod tests {
         }
     }
 
+    #[test]
+    fn 読みの途中で閉じた音源は_閉じたと言う() {
+        let closed = Unexpected::of(
+            &koeru_runtime::RuntimeError::LeaseExpired,
+            Outcome::NotCommitted,
+            "recording.read",
+        );
+        let (_, _, message) = settled(Kind::Query, &["project", "recording"], Some(closed));
+        assert_eq!(
+            message,
+            koeru_runtime::RuntimeError::LeaseExpired.to_string()
+        );
+    }
+
     /// 確定したあとに、結果の中の `project` を読めない意図。
     struct Opened;
 
@@ -341,7 +355,7 @@ mod tests {
             let (code, got, message) = settled(kind, &["privacy"], None);
             assert_eq!(code, "graphql.internal");
             assert_eq!(got, outcome);
-            assert_eq!(message, "想定外の失敗が起きた");
+            assert_eq!(message, koeru_failure::UNEXPECTED_MESSAGE);
         }
     }
 }

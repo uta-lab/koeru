@@ -450,7 +450,9 @@ export const 録る直前に入力が開き直された: Story = {
     await c.findByRole("button", { name: "録る" });
     const read = on(CurrentInputDocument).sent().length;
     await 録るを押す(canvasElement);
-    await expect(await c.findByRole("alert")).toHaveTextContent("入力への貸与がもう生きていない");
+    await expect(await c.findByRole("alert")).toHaveTextContent(
+      "マイクが切り替わったか、外れています。つながっているか確かめて、もう一度押してください。",
+    );
     await expect(c.queryByRole("button", { name: "止める" })).toBeNull();
     // 録る前に1回、切れたと分かってからもう1回。
     await waitFor(() => expect(on(CurrentInputDocument).sent()).toHaveLength(read + 2));
@@ -490,7 +492,7 @@ export const 答えが届かないが録っている: Story = 録っていれば
 
 export const 想定外の失敗だが録っている: Story = 録っていれば止められる(() =>
   on(StartTakeDocument).fail({
-    message: "想定外の失敗が起きた",
+    message: "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
     extensions: { outcome: "unknown" },
   }),
 );

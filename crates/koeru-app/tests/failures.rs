@@ -127,6 +127,56 @@ fn placeholders(fmt: &str) -> Vec<String> {
     out
 }
 
+/// `#[error(fmt = …)]` の関数が、固定の文から選ぶだけか。 呼び先の `fmt_*` もたどる。
+///
+/// 名前だけで引き、同じ名前の関数は全部見る。 見つからなければ、見ていないので断る。
+/// 見るのは、よくある組み立て方が本体に無いことまで。 `fmt_` で始まらない呼び先は追わない。
+fn picks_fixed_text(sources: &[&str], path: &str) -> Result<(), String> {
+    let mut names = vec![path.rsplit("::").next().unwrap_or(path).to_owned()];
+    let mut at = 0;
+    while let Some(name) = names.get(at).cloned() {
+        at += 1;
+        let bodies: Vec<&str> = sources
+            .iter()
+            .flat_map(|text| {
+                ["(", "<"].into_iter().flat_map(|open| {
+                    let head = format!("fn {name}{open}");
+                    text.match_indices(&head)
+                        .filter_map(|(i, _)| {
+                            let brace = text[i..].find('{')?;
+                            Some(balanced(&text[i..], brace))
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        if bodies.is_empty() {
+            return Err(format!("`{name}` の定義が見つからない"));
+        }
+        for body in bodies {
+            let builds = [
+                "write!",
+                "writeln!",
+                "format!",
+                "format_args!",
+                "to_string(",
+            ]
+            .into_iter()
+            .chain([".fmt(", "::fmt(", ".message("])
+            .find(|m| body.contains(m));
+            if let Some(m) = builds {
+                return Err(format!("`{name}` が `{m}` で文を組み立てている"));
+            }
+            for word in body.split(|c: char| !c.is_alphanumeric() && c != '_') {
+                if word.starts_with("fmt_") && !names.iter().any(|n| n == word) {
+                    names.push(word.to_owned());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// `impl … Failure for 型 {` の型名と、その `fn code` が返す文字列。
 fn failure_codes(text: &str) -> Vec<(String, Vec<String>)> {
     let mut out = Vec::new();
@@ -187,13 +237,28 @@ fn is_code(s: &str) -> bool {
 fn 失敗の文言に値を差し込まない() {
     let mut bad = Vec::new();
     let mut seen = 0_usize;
-    for (path, text) in sources() {
+    let sources = sources();
+    let all: Vec<&str> = sources.iter().map(|(_, text)| text.as_str()).collect();
+    for (path, text) in &sources {
         for (at, _) in text.match_indices("#[error(") {
-            let args = balanced(&text, at + "#[error".len());
+            let args = balanced(text, at + "#[error".len());
             if args.trim() == "transparent" {
                 continue;
             }
             seen += 1;
+            if let Some((key, path_to)) = args.split_once('=')
+                && key.trim() == "fmt"
+            {
+                let path_to = path_to.trim();
+                // 中の失敗の文をそのまま出す。 その型の文も、ここで見ている。
+                let inner = path_to == "fmt::Display::fmt"
+                    && text[at..].lines().nth(1).is_some_and(|l| {
+                        l.trim() == "MigrationDb(#[source] crate::db::LedgerError),"
+                    });
+                if !inner && let Err(why) = picks_fixed_text(&all, path_to) {
+                    bad.push(format!("{}: {why}", path.display()));
+                }
+            }
             for fmt in string_literals(args) {
                 for name in placeholders(&fmt) {
                     if !DISPLAY_FIELDS_ALLOWED.contains(&name.as_str()) {
@@ -301,5 +366,19 @@ fn f() { AppError::new("app.x", Class::Rejected, format!("{} 件", 3)); }
     );
     assert_eq!(boundary_codes(src), ["app.x"]);
     assert!(is_code("recording.macos.unit_failed"));
+
+    let fixed = "fn fmt_a(e: &E, f: &mut F) -> R { fmt_b(e, f) }
+        fn fmt_b<T>(_: &T, f: &mut F) -> R { f.write_str(MESSAGE) }";
+    assert_eq!(picks_fixed_text(&[fixed], "crate::x::fmt_a"), Ok(()));
+    for built in [
+        "fn fmt_a(e: &E, f: &mut F) -> R { write!(f, \"{e}\") }",
+        "fn fmt_a(e: &E, f: &mut F) -> R { fmt::Display::fmt(e, f) }",
+        "fn fmt_a(e: &E, f: &mut F) -> R { f.write_str(e.message()) }",
+        "fn fmt_a(e: &E, f: &mut F) -> R { fmt_b(e, f) }
+            fn fmt_b(e: &E, f: &mut F) -> R { f.write_str(&format!(\"{e}\")) }",
+        "fn fmt_other() {}",
+    ] {
+        assert!(picks_fixed_text(&[built], "fmt_a").is_err(), "{built}");
+    }
     assert!(!is_code("Recording.x") && !is_code("nodot"));
 }

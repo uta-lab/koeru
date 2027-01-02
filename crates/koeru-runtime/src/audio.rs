@@ -203,7 +203,7 @@ pub enum PlaybackSeen {
 
 /// 入力への貸与が生きていない。 選び直した、外れた、project を閉じた。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("入力への貸与がもう生きていない")]
+#[error("マイクが切り替わったか、外れています。つながっているか確かめて、もう一度押してください。")]
 pub struct InputLeaseEnded;
 
 impl InputLeaseEnded {

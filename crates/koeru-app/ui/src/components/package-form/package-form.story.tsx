@@ -67,7 +67,7 @@ export const 別の配布物が使っている名前: Story = {
       saveDistributionSettings: {
         outcome: {
           __typename: "InvalidRequest",
-          message: "入力が正しくない",
+          message: "この内容では受け付けられません。入力を確かめてください。",
           violations: [{ code: "package.archive_name_taken" }],
         },
       },
