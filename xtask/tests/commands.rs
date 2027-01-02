@@ -2958,6 +2958,35 @@ fn check_coverage_はコードの引用が1件も無ければ落とす() {
     }
 }
 
+#[test]
+fn check_coverage_は形式か_probe_の軸が丸ごと無ければ落とす() {
+    let fx = Stage::Split.fixture("coverage-empty-axis");
+    let codes = || {
+        let run = fx.run(&["--format", "json", "check-coverage"]);
+        (run.code, error_codes(&json(&run)))
+    };
+    assert_eq!(codes(), (0, Vec::new()));
+    edit(
+        &fx,
+        "meta/knowledge/requirements/REQ-tgt001.toml",
+        "formalized_as = ['OBL-tgt021']\n",
+        "",
+    );
+    assert_eq!(codes(), (1, vec!["coverage.no-formalization".to_owned()]));
+    // この fixture の Probe は、試験の登録だけ。
+    fx.remove("meta/suites/cargo.toml");
+    assert_eq!(
+        codes(),
+        (
+            1,
+            vec![
+                "coverage.no-formalization".to_owned(),
+                "coverage.no-probe".to_owned()
+            ]
+        )
+    );
+}
+
 /// 読めなかった分だけ数が減っても、ほかの引用が残っていれば一覧は出る。
 #[test]
 fn check_coverage_は読めないコードを飛ばさずに落とす() {

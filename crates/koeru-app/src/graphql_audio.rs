@@ -12,7 +12,7 @@ use koeru_failure::{Class, Outcome};
 use koeru_runtime::ProjectLease;
 use koeru_runtime::audio::{
     ArmRequest, AudioEnvironment, AudioHost, CalibrateRequest, Calibrated, ChannelSource,
-    GainControl, InputAnswer, InputDevice, InputFrame, InputLease, InputLeaseEnded, InputLeaseId,
+    GainControl, InputAnswer, InputDevice, InputLease, InputLeaseEnded, InputLeaseId, InputSeen,
     MicProcessing, MixRequest, OutputRoute, PlaybackId, PlaybackSeen, Probe, Started, Watch,
 };
 use koeru_runtime::host::{Applied, HostFailure};
@@ -325,7 +325,7 @@ impl<R: Runtime> AudioHost for Audio<R> {
         })
     }
 
-    fn input_envelope(&self, input: InputLeaseId) -> Result<Watch<InputFrame>, HostFailure> {
+    fn input_envelope(&self, input: InputLeaseId) -> Result<Watch<InputSeen>, HostFailure> {
         Ok(state(&self.0)?.watch_input(input))
     }
 

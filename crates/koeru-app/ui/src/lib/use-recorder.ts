@@ -1,15 +1,21 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, type ProgressView, type TakeView } from "~/lib/ipc";
+import type { ProjectLease, SubbankId } from "~/lib/graphql/scalars";
+import { api, type TakeView } from "~/lib/ipc";
+import { ledgerKey } from "~/lib/queries";
+import { type RecordingProgress, readProgress } from "~/lib/recording";
 
 /** テイクが1つ確定したときに呼び側へ渡すもの。 */
 type Settled = {
   take: TakeView;
   /** 確定を反映したあとの進み具合。呼び側が読み直さずに済むよう、ここで取る。 */
-  progress: ProgressView;
+  progress: RecordingProgress;
 };
 
 type RecorderOptions = {
+  /** 開いている音源。 進み具合を読むのに要る。 */
+  lease: ProjectLease;
   /**
    * 連続収録の1フレーズの長さ（`REQ-9CQ937`）。
    *
@@ -19,7 +25,7 @@ type RecorderOptions = {
    * （`EVID-M9YWQK` で実測）。呼び側が `useSuspenseQueries` で束ねて渡す。
    */
   advanceMs: number;
-  /** テイクが確定した。台帳が変わっているので、一覧は作り直す。 */
+  /** テイクが確定した。 台帳の読みは、このあとフックが無効にする。 */
   onSettled: (s: Settled) => void;
   /** 本人へ出す1行。画面の読み上げ領域へそのまま渡る。 */
   onStatus: (message: string) => void;
@@ -56,7 +62,7 @@ type RecorderOptions = {
    *
    * 次に録る行は Rust が決める。 ここは枠を渡すだけで、行を選ばない。
    */
-  subbank?: string | null;
+  subbank?: SubbankId | null;
   /**
    * 録りはじめる前に数える助走（ミリ秒、`REQ-XED0WY`）と、1拍の長さ。
    *
@@ -96,6 +102,7 @@ type RecorderOptions = {
  * このファイルは0個、他は1関数につき1個出る。
  */
 export const useRecorder = ({
+  lease,
   advanceMs,
   onSettled,
   onStatus,
@@ -107,6 +114,7 @@ export const useRecorder = ({
   leadInMs,
   beatMs,
 }: RecorderOptions) => {
+  const queryClient = useQueryClient();
   const [take, setTake] = useState<TakeView | null>(null);
   /** 助走の残りの拍。 数えていなければ `null`。 */
   const [count, setCount] = useState<number | null>(null);
@@ -260,14 +268,16 @@ export const useRecorder = ({
               ? "録れました。音高を選ぶと歌います"
               : "録れましたが、発声を見つけられませんでした",
       );
-      onSettled({ take: t, progress: await api.progress() });
+      onSettled({ take: t, progress: await readProgress(lease, subbank) });
       return t;
     } finally {
       // 失敗しても必ず下ろす。下ろさないと、止めるボタンが戻らない。
       setSettling(false);
       settlingRef.current = false;
+      // 確定や、そのあとの読みが失敗しても、台帳はもう変わっていることがある。
+      void queryClient.invalidateQueries({ queryKey: ledgerKey });
     }
-  }, [onSettled, onStatus]);
+  }, [lease, onSettled, onStatus, queryClient, subbank]);
 
   /**
    * 単発の収録（`REQ-F5HF3B`）。本人が止めるまで録る。
@@ -344,14 +354,14 @@ export const useRecorder = ({
   /**
    * まだ録る行が残っているか。
    *
-   * 枠を指しているときは、その枠の録る順で見る。 版全体の `next_row_id` で
+   * 枠を指しているときは、その枠の録る順で見る。 版全体の次の行で
    * 見ると、枠を録り終えても別の枠の行が残っている限り回り続け、
    * そのたびに `start_take` が `app.nothing_to_record` で断る。
    */
-  const hasNextRow = useCallback(async () => {
-    if (subbank === null) return (await api.progress()).next_row_id !== null;
-    return (await api.recordingOrder(subbank)).row_ids.length > 0;
-  }, [subbank]);
+  const hasNextRow = useCallback(
+    async () => (await readProgress(lease, subbank)).next !== null,
+    [lease, subbank],
+  );
 
   /**
    * 連続収録（`REQ-9CQ937`）。

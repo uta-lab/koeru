@@ -57,20 +57,13 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             commands::voice_state,
-            commands::progress,
             commands::start_take,
             commands::start_retake,
-            commands::rows_with_takes,
-            commands::recording_order,
-            commands::set_recording_order,
-            commands::adopt_take,
             commands::otos_of_take,
             commands::stream_envelope,
             commands::stop_envelope_stream,
             commands::finish_take,
             commands::preroll_ms,
-            commands::estimate_space,
-            commands::auto_advance_ms,
             commands::song_status,
             commands::song_plan,
             commands::song_file_preview,
@@ -84,8 +77,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::sing_song,
             commands::pending_work,
             commands::latency_report,
-            commands::waveform_window,
-            commands::spectrogram_window,
             commands::preflight,
             commands::stop_preview,
             commands::review_summary,
@@ -118,10 +109,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::distribution::revise_distribution,
             commands::distribution::remove_distribution,
             commands::distribution::export_distribution,
-            commands::takes::rename_take,
-            commands::takes::take_pitch,
-            commands::guide_tempo::guide_tempo,
-            commands::guide_tempo::set_guide_tempo,
         ])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。

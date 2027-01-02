@@ -1,5 +1,5 @@
 /* eslint-disable */
-import type { Base64Bytes, CaptureId, DateTime, DeviceId, InputLeaseId, MethodPresetId, OperationId, PlaybackId, ProjectId, ProjectLease, Revision, SubbankId, TakeId } from '../lib/graphql/scalars';
+import type { Base64Bytes, CaptureId, DateTime, DeviceId, InputLeaseId, MethodPresetId, OperationId, PlaybackId, ProjectId, ProjectLease, Revision, RowId, SampleCount, SubbankId, TakeId } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -65,6 +65,29 @@ export type RecordingMethod =
   | 'SEQUENTIAL'
   | 'SINGLE';
 
+export type RecordingOrderMode =
+  | 'COVERAGE_EFFICIENCY'
+  | 'SONG_BANK_FIRST';
+
+export type RowState =
+  | 'EXCLUDED'
+  | 'NEEDS_RETAKE'
+  | 'RECORDED'
+  | 'UNRECORDED';
+
+export type TakeValidity =
+  /** 取りこぼしで自動的に無効にした（`REQ-H70YXC`）。 同じ行がもう一度出てくる。 */
+  | 'INVALIDATED_BY_DROPOUT'
+  | 'VALID';
+
+export type WaveformWindowInput = {
+  fromMs: number;
+  lease: ProjectLease;
+  pixels: number;
+  take: TakeId;
+  toMs: number;
+};
+
 export type CalibrateInputMutationVariables = Exact<{
   lease: ProjectLease;
   operationId: OperationId;
@@ -104,6 +127,8 @@ export type RestoreSavedGainMutation = { restoreSavedGain: { outcome:
       | { __typename: 'InputLeaseEnded', message: string }
       | { __typename: 'SavedGainRestored' }
      } };
+
+export type ItemList_RecordingRowFragment = { id: RowId, prompt: string, unitCount: number, taken: { total: number } } & { ' $fragmentName'?: 'ItemList_RecordingRowFragment' };
 
 export type CheckGuideLeakMutationVariables = Exact<{
   input: InputLeaseId;
@@ -162,6 +187,12 @@ export type OpenProjectMutation = { openProject: { outcome:
       | { __typename: 'ResourceBusy', message: string }
       | { __typename: 'StorageProblem', message: string }
      } };
+
+export type RecordTimeline_PitchTrackFragment = { hop: SampleCount, hz: Array<number | null> } & { ' $fragmentName'?: 'RecordTimeline_PitchTrackFragment' };
+
+export type RecordToolbar_GuideTempoFragment = { bpm: number, minBpm: number, maxBpm: number, stepBpm: number } & { ' $fragmentName'?: 'RecordToolbar_GuideTempoFragment' };
+
+export type TakeGenerations_TakeFragment = { id: TakeId, generation: number, recordedAt: DateTime, durationMs: number, validity: TakeValidity } & { ' $fragmentName'?: 'TakeGenerations_TakeFragment' };
 
 export type ToneCatalogQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -317,6 +348,156 @@ export type StopPlaybackMutation = { stopPlayback: { outcome:
       | { __typename: 'PlaybackStopped' }
      } };
 
+export type RecordingProgressQueryVariables = Exact<{
+  lease: ProjectLease;
+  subbank?: SubbankId | null | undefined;
+}>;
+
+
+export type RecordingProgressQuery = { project:
+    | { __typename: 'Project', voice: { covered: number, required: number }, recording: { order: { mode: RecordingOrderMode, upcoming: { items: Array<{ id: RowId, prompt: string }> } }, remaining: { seconds: number, rows: number }, subbanks: Array<{ tone: { midi: number, name: string }, progress: { recordedRows: number, rows: number } }> } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type RecordingRowsQueryVariables = Exact<{
+  lease: ProjectLease;
+  offset: number;
+}>;
+
+
+export type RecordingRowsQuery = { project:
+    | { __typename: 'Project', revision: Revision, recording: { rows: { total: number, items: Array<(
+            { id: RowId, subbank: SubbankId, prompt: string, state: RowState, unitCount: number, moraCount: number, hardMoraCount: number, adoptedTake: TakeId | null, targets: Array<{ renderedAlias: string }>, takes: { items: Array<(
+                { id: TakeId, generation: number, durationMs: number, validity: TakeValidity, label: string | null }
+                & { ' $fragmentRefs'?: { 'TakeGenerations_TakeFragment': TakeGenerations_TakeFragment } }
+              )> } }
+            & { ' $fragmentRefs'?: { 'ItemList_RecordingRowFragment': ItemList_RecordingRowFragment } }
+          )> } } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type UpcomingRowsQueryVariables = Exact<{
+  lease: ProjectLease;
+  offset: number;
+}>;
+
+
+export type UpcomingRowsQuery = { project:
+    | { __typename: 'Project', revision: Revision, recording: { order: { upcoming: { total: number, items: Array<{ id: RowId }> } } } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type RecordingGuideQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type RecordingGuideQuery = { project:
+    | { __typename: 'Project', recording: { autoAdvanceMs: number, guideTempo: (
+          { beatMs: number, leadInMs: number }
+          & { ' $fragmentRefs'?: { 'RecordToolbar_GuideTempoFragment': RecordToolbar_GuideTempoFragment } }
+        ) } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type TakePitchQueryVariables = Exact<{
+  lease: ProjectLease;
+  take: TakeId;
+}>;
+
+
+export type TakePitchQuery = { project:
+    | { __typename: 'Project', recording: { take: { pitch: { ' $fragmentRefs'?: { 'RecordTimeline_PitchTrackFragment': RecordTimeline_PitchTrackFragment } } | null } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type TakeWaveQueryVariables = Exact<{
+  input: WaveformWindowInput;
+}>;
+
+
+export type TakeWaveQuery = { waveformWindow:
+    | { __typename: 'InvalidRequest', message: string }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+    | { __typename: 'ReferenceNotFound', message: string }
+    | { __typename: 'WaveformWindow', columns: Array<{ low: number, high: number }> }
+   };
+
+export type RecordingSpaceQueryVariables = Exact<{
+  lease: ProjectLease;
+}>;
+
+
+export type RecordingSpaceQuery = { project:
+    | { __typename: 'Project', recording: { space: { remainingRows: number, rowsThatFit: number, sufficient: boolean } } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
+
+export type AdoptTakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  baseRevision: Revision;
+  row: RowId;
+  take: TakeId;
+}>;
+
+
+export type AdoptTakeMutation = { adoptTake: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'RevisionConflict', message: string }
+      | { __typename: 'TakeAdopted' }
+     } };
+
+export type RenameTakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  take: TakeId;
+  label?: string | null | undefined;
+}>;
+
+
+export type RenameTakeMutation = { renameTake: { outcome:
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'ReferenceNotFound', message: string }
+      | { __typename: 'TakeRenamed' }
+     } };
+
+export type ChooseRecordingOrderMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  mode: RecordingOrderMode;
+}>;
+
+
+export type ChooseRecordingOrderMutation = { chooseRecordingOrder: { outcome:
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'RecordingOrderChosen' }
+     } };
+
+export type SetGuideTempoMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  bpm: number;
+}>;
+
+
+export type SetGuideTempoMutation = { setGuideTempo: { outcome:
+      | { __typename: 'ActionRejected', message: string }
+      | { __typename: 'GuideTempoSet', tempo: (
+          { beatMs: number, leadInMs: number }
+          & { ' $fragmentRefs'?: { 'RecordToolbar_GuideTempoFragment': RecordToolbar_GuideTempoFragment } }
+        ) }
+      | { __typename: 'InvalidRequest', message: string }
+      | { __typename: 'OperationIdReused', message: string }
+      | { __typename: 'ProjectLeaseExpired', message: string }
+      | { __typename: 'StorageProblem', message: string }
+     } };
+
 export type SubbanksQueryVariables = Exact<{
   lease: ProjectLease;
 }>;
@@ -455,6 +636,16 @@ export class TypedDocumentString<TResult, TVariables>
     return this.value;
   }
 }
+export const ItemList_RecordingRowFragmentDoc = new TypedDocumentString(`
+    fragment ItemList_RecordingRow on RecordingRow {
+  id
+  prompt
+  unitCount
+  taken: takes(window: {offset: 0, limit: 1}) {
+    total
+  }
+}
+    `, {"fragmentName":"ItemList_RecordingRow"}) as unknown as TypedDocumentString<ItemList_RecordingRowFragment, unknown>;
 export const PrivacyPanel_PrivacySettingsFragmentDoc = new TypedDocumentString(`
     fragment PrivacyPanel_PrivacySettings on PrivacySettings {
   usage
@@ -462,6 +653,29 @@ export const PrivacyPanel_PrivacySettingsFragmentDoc = new TypedDocumentString(`
   lastSentAt
 }
     `, {"fragmentName":"PrivacyPanel_PrivacySettings"}) as unknown as TypedDocumentString<PrivacyPanel_PrivacySettingsFragment, unknown>;
+export const RecordTimeline_PitchTrackFragmentDoc = new TypedDocumentString(`
+    fragment RecordTimeline_PitchTrack on PitchTrack {
+  hop
+  hz
+}
+    `, {"fragmentName":"RecordTimeline_PitchTrack"}) as unknown as TypedDocumentString<RecordTimeline_PitchTrackFragment, unknown>;
+export const RecordToolbar_GuideTempoFragmentDoc = new TypedDocumentString(`
+    fragment RecordToolbar_GuideTempo on GuideTempo {
+  bpm
+  minBpm
+  maxBpm
+  stepBpm
+}
+    `, {"fragmentName":"RecordToolbar_GuideTempo"}) as unknown as TypedDocumentString<RecordToolbar_GuideTempoFragment, unknown>;
+export const TakeGenerations_TakeFragmentDoc = new TypedDocumentString(`
+    fragment TakeGenerations_Take on Take {
+  id
+  generation
+  recordedAt
+  durationMs
+  validity
+}
+    `, {"fragmentName":"TakeGenerations_Take"}) as unknown as TypedDocumentString<TakeGenerations_TakeFragment, unknown>;
 export const VoiceTile_ProjectListingFragmentDoc = new TypedDocumentString(`
     fragment VoiceTile_ProjectListing on ProjectListing {
   __typename
@@ -844,6 +1058,274 @@ export const StopPlaybackDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:a5a86a982a172b1917c44373f64a4ac2ea0d9b62ce5507e98328fc1396239e8c"}) as unknown as TypedDocumentString<StopPlaybackMutation, StopPlaybackMutationVariables>;
+export const RecordingProgressDocument = new TypedDocumentString(`
+    query RecordingProgress($lease: ProjectLease!, $subbank: SubbankId) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      voice {
+        covered
+        required
+      }
+      recording {
+        order {
+          mode
+          upcoming(window: {offset: 0, limit: 1}, subbank: $subbank) {
+            items {
+              id
+              prompt
+            }
+          }
+        }
+        remaining {
+          seconds
+          rows
+        }
+        subbanks {
+          tone {
+            midi
+            name
+          }
+          progress {
+            recordedRows
+            rows
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:a401246620314951b562eaf6870cd17e0840bb980b14e136e95114539e0701dd"}) as unknown as TypedDocumentString<RecordingProgressQuery, RecordingProgressQueryVariables>;
+export const RecordingRowsDocument = new TypedDocumentString(`
+    query RecordingRows($lease: ProjectLease!, $offset: Int!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      revision
+      recording {
+        rows(window: {offset: $offset, limit: 1000}) {
+          total
+          items {
+            ...ItemList_RecordingRow
+            id
+            subbank
+            prompt
+            state
+            unitCount
+            moraCount
+            hardMoraCount
+            targets {
+              renderedAlias
+            }
+            adoptedTake
+            takes(window: {offset: 0, limit: 1000}) {
+              items {
+                ...TakeGenerations_Take
+                id
+                generation
+                durationMs
+                validity
+                label
+              }
+            }
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    fragment ItemList_RecordingRow on RecordingRow {
+  id
+  prompt
+  unitCount
+  taken: takes(window: {offset: 0, limit: 1}) {
+    total
+  }
+}
+fragment TakeGenerations_Take on Take {
+  id
+  generation
+  recordedAt
+  durationMs
+  validity
+}`, {"hash":"sha256:2584cdc6e24cc919af45239eef1e46dc9d8c238397c94b73203de78ed5a6eb40"}) as unknown as TypedDocumentString<RecordingRowsQuery, RecordingRowsQueryVariables>;
+export const UpcomingRowsDocument = new TypedDocumentString(`
+    query UpcomingRows($lease: ProjectLease!, $offset: Int!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      revision
+      recording {
+        order {
+          upcoming(window: {offset: $offset, limit: 1000}) {
+            total
+            items {
+              id
+            }
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:a8616c5edfdb20de4392b7248f89936756073f1b82f5bca37750409ed1502a4a"}) as unknown as TypedDocumentString<UpcomingRowsQuery, UpcomingRowsQueryVariables>;
+export const RecordingGuideDocument = new TypedDocumentString(`
+    query RecordingGuide($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      recording {
+        autoAdvanceMs
+        guideTempo {
+          ...RecordToolbar_GuideTempo
+          beatMs
+          leadInMs
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    fragment RecordToolbar_GuideTempo on GuideTempo {
+  bpm
+  minBpm
+  maxBpm
+  stepBpm
+}`, {"hash":"sha256:19ec36fc312d08da2e0b37d8401fa769257283a2109bdd9230c955c7704b2cdf"}) as unknown as TypedDocumentString<RecordingGuideQuery, RecordingGuideQueryVariables>;
+export const TakePitchDocument = new TypedDocumentString(`
+    query TakePitch($lease: ProjectLease!, $take: TakeId!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      recording {
+        take(id: $take) {
+          pitch {
+            ...RecordTimeline_PitchTrack
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    fragment RecordTimeline_PitchTrack on PitchTrack {
+  hop
+  hz
+}`, {"hash":"sha256:94828ba308d28e1201fe8a0e1bfdb5f9ec7368ffaf7d6c07c4defb4c0c88968b"}) as unknown as TypedDocumentString<TakePitchQuery, TakePitchQueryVariables>;
+export const TakeWaveDocument = new TypedDocumentString(`
+    query TakeWave($input: WaveformWindowInput!) {
+  waveformWindow(input: $input) {
+    __typename
+    ... on WaveformWindow {
+      columns {
+        low
+        high
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:254185815367d8611289a77945f027f8a3222bc7d5125e79bbf99076013558ed"}) as unknown as TypedDocumentString<TakeWaveQuery, TakeWaveQueryVariables>;
+export const RecordingSpaceDocument = new TypedDocumentString(`
+    query RecordingSpace($lease: ProjectLease!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      recording {
+        space {
+          remainingRows
+          rowsThatFit
+          sufficient
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:53761e3c5458cfb73d90a6caa8dca45df84a01d7d2ea54894339ac3734657a3e"}) as unknown as TypedDocumentString<RecordingSpaceQuery, RecordingSpaceQueryVariables>;
+export const AdoptTakeDocument = new TypedDocumentString(`
+    mutation AdoptTake($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $row: RowId!, $take: TakeId!) {
+  adoptTake(
+    input: {lease: $lease, operationId: $operationId, baseRevision: $baseRevision, row: $row, take: $take}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:5f62d2398c12dab81b2b3e148818f09aa9286a1c7e5d02cfe68bec1c0cd03fe1"}) as unknown as TypedDocumentString<AdoptTakeMutation, AdoptTakeMutationVariables>;
+export const RenameTakeDocument = new TypedDocumentString(`
+    mutation RenameTake($lease: ProjectLease!, $operationId: OperationId!, $take: TakeId!, $label: String) {
+  renameTake(
+    input: {lease: $lease, operationId: $operationId, take: $take, label: $label}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:d11df25b584b6227f39b0f8b7e947d8618fc7613e0c3f8620eca8cb3e7c98d29"}) as unknown as TypedDocumentString<RenameTakeMutation, RenameTakeMutationVariables>;
+export const ChooseRecordingOrderDocument = new TypedDocumentString(`
+    mutation ChooseRecordingOrder($lease: ProjectLease!, $operationId: OperationId!, $mode: RecordingOrderMode!) {
+  chooseRecordingOrder(
+    input: {lease: $lease, operationId: $operationId, mode: $mode}
+  ) {
+    outcome {
+      __typename
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:413122ccbf0a102f10c7f70434d58cf7fc74ec74f3cd6ce84e05fd71301de412"}) as unknown as TypedDocumentString<ChooseRecordingOrderMutation, ChooseRecordingOrderMutationVariables>;
+export const SetGuideTempoDocument = new TypedDocumentString(`
+    mutation SetGuideTempo($lease: ProjectLease!, $operationId: OperationId!, $bpm: Int!) {
+  setGuideTempo(input: {lease: $lease, operationId: $operationId, bpm: $bpm}) {
+    outcome {
+      __typename
+      ... on GuideTempoSet {
+        tempo {
+          ...RecordToolbar_GuideTempo
+          beatMs
+          leadInMs
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+}
+    fragment RecordToolbar_GuideTempo on GuideTempo {
+  bpm
+  minBpm
+  maxBpm
+  stepBpm
+}`, {"hash":"sha256:1489a380b956565c0302b9b8d12f372c8e63492e57b0b81f5e15acd554c75335"}) as unknown as TypedDocumentString<SetGuideTempoMutation, SetGuideTempoMutationVariables>;
 export const SubbanksDocument = new TypedDocumentString(`
     query Subbanks($lease: ProjectLease!) {
   project(lease: $lease) {

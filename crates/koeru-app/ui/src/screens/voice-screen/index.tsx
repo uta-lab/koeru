@@ -1,9 +1,4 @@
-import {
-  useMutation,
-  useQueryClient,
-  useSuspenseQueries,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -37,20 +32,22 @@ import { ToneProgressList } from "~/components/tone-progress";
 import { VoiceHeader, type VoiceTab } from "~/components/voice-header";
 import { VoicePortrait } from "~/components/voice-portrait";
 import { VoiceSettings } from "~/components/voice-settings";
+import type { ChooseRecordingOrderMutationVariables } from "~/gql/graphql";
+import { newOperationId } from "~/lib/graphql/client";
 import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery } from "~/lib/input-lease";
-import { api, errorMessage, type ProgressView } from "~/lib/ipc";
+import { api, errorMessage } from "~/lib/ipc";
 import { playGuidePitch, playTake, singing, stopPlayback } from "~/lib/playback";
+import { ledgerKey, reviewQueueQuery, songStatusQuery, voiceStateQuery } from "~/lib/queries";
 import {
-  autoAdvanceQuery,
-  ledgerKey,
+  chooseRecordingOrder,
+  guideQuery,
+  progressByTone,
   progressQuery,
-  reviewQueueQuery,
-  recordingOrderQuery,
-  rowsWithTakesQuery,
-  songStatusQuery,
-  voiceStateQuery,
-} from "~/lib/queries";
+  type RecordingProgress,
+  rowsQuery,
+  upcomingQuery,
+} from "~/lib/recording";
 import { useRecorder } from "~/lib/use-recorder";
 
 /** 回り込みの確認と音高提示に使う音（MIDI）。C4。 */
@@ -103,37 +100,16 @@ export const VoiceScreen = () => {
   );
 };
 
-/** 開いたあとに、1フレーズの長さを取ってから面を組む。 */
-const OpenVoice = ({
-  id,
-  tab,
-  retakeRow,
-}: {
-  id: string;
-  tab: VoiceTab;
-  retakeRow: string | undefined;
-}) => {
-  const { data: advanceMs } = useSuspenseQuery(autoAdvanceQuery());
+type OpenVoiceProps = { id: string; tab: VoiceTab; retakeRow: string | undefined };
+
+/** 開いた音源の貸与を受け取って、面を組む。 `ProjectGate` の中なので、貸与は必ずある。 */
+const OpenVoice = (props: OpenVoiceProps) => {
   const lease = useProjectLease();
-  return lease === null ? null : (
-    <VoiceBody id={id} lease={lease} tab={tab} advanceMs={advanceMs} retakeRow={retakeRow} />
-  );
+  return lease === null ? null : <VoiceBody {...props} lease={lease} />;
 };
 
 /** 開いたあとの音源の面。 */
-const VoiceBody = ({
-  id,
-  lease,
-  tab,
-  advanceMs,
-  retakeRow,
-}: {
-  id: string;
-  lease: ProjectLease;
-  tab: VoiceTab;
-  advanceMs: number;
-  retakeRow: string | undefined;
-}) => {
+const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: ProjectLease }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -147,22 +123,28 @@ const VoiceBody = ({
   const [
     { data: progress },
     { data: voice },
-    { data: rows },
+    {
+      data: { items: rows },
+    },
     { data: reviewEntries },
     { data: songs },
     { data: devices },
     { data: chosen },
-    { data: order },
+    { data: upcoming },
+    {
+      data: { autoAdvanceMs: advanceMs },
+    },
   ] = useSuspenseQueries({
     queries: [
-      progressQuery(id),
+      progressQuery(lease),
       voiceStateQuery(id),
-      rowsWithTakesQuery(id),
+      rowsQuery(lease),
       reviewQueueQuery(id),
       songStatusQuery(id),
       inputDevicesQuery(),
       inputQuery(lease),
-      recordingOrderQuery(id),
+      upcomingQuery(lease),
+      guideQuery(lease),
     ],
   });
 
@@ -173,15 +155,18 @@ const VoiceBody = ({
    * 後ろへ回す——一覧から消すと、録ったものが見えなくなる。
    */
   const orderedRows = [...rows].sort((a, b) => {
-    const ia = order.row_ids.indexOf(a.row_id);
-    const ib = order.row_ids.indexOf(b.row_id);
+    const ia = upcoming.indexOf(a.id);
+    const ib = upcoming.indexOf(b.id);
     return (ia < 0 ? Number.MAX_SAFE_INTEGER : ia) - (ib < 0 ? Number.MAX_SAFE_INTEGER : ib);
   });
 
   /** 録る順を切り替える（`REQ-H7KYYF` の (b)）。可逆。 */
   const switchOrder = useMutation({
-    mutationFn: (mode: string) => api.setRecordingOrder(mode),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
+    mutationFn: (variables: ChooseRecordingOrderMutationVariables) =>
+      chooseRecordingOrder(variables),
+    onMutate: () => setError(null),
+    onError: (e) => fail(e),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ledgerKey }),
   });
 
   /**
@@ -222,14 +207,13 @@ const VoiceBody = ({
    *
    * 進み具合は確定が返した値をそのまま書く。 無効化だけにすると、
    * 取り直しが返るまで数字が一拍遅れて動く——連続収録では数秒ごとに起きる。
-   * 書いたうえで台帳全体を無効化し、環と一覧を取り直させる。
+   * 環と一覧は、このあと `useRecorder` が台帳全体を無効化して取り直させる。
    *
    * カバレッジでは代用できない。 採用テイクを切り替えても録り直しても、
    * カバレッジは変わらない（`REQ-XZ0PTZ`）。
    */
-  const onSettled = ({ progress: p }: { progress: ProgressView }) => {
-    queryClient.setQueryData(progressQuery(id).queryKey, p);
-    void queryClient.invalidateQueries({ queryKey: ledgerKey });
+  const onSettled = ({ progress: p }: { progress: RecordingProgress }) => {
+    queryClient.setQueryData(progressQuery(lease).queryKey, p);
     setGrown((n) => n + 1);
   };
 
@@ -244,6 +228,7 @@ const VoiceBody = ({
     runContinuous,
     pauseContinuous,
   } = useRecorder({
+    lease,
     advanceMs,
     onSettled,
     onStatus: setStatus,
@@ -316,8 +301,8 @@ const VoiceBody = ({
   const deviceName =
     deviceId === undefined ? null : (devices.find((d) => d.id === deviceId)?.name ?? null);
 
-  const nextRow = rows.find((r) => r.row_id === progress.next_row_id) ?? null;
-  const takeRow = take === null ? null : (rows.find((r) => r.row_id === take.row_id) ?? null);
+  const nextRow = rows.find((r) => r.id === progress.next?.id) ?? null;
+  const takeRow = take === null ? null : (rows.find((r) => r.id === take.row_id) ?? null);
   /*
    * 曲の面で見ている曲。
    *
@@ -415,10 +400,12 @@ const VoiceBody = ({
 
             {tab === "sound" && (
               <NextPhrase
-                text={progress.next_row_text}
-                units={nextRow?.units ?? 0}
+                text={progress.next?.prompt ?? null}
+                units={nextRow?.unitCount ?? 0}
                 risk={
-                  nextRow === null ? undefined : { hard: nextRow.risk_hard, moras: nextRow.moras }
+                  nextRow === null
+                    ? undefined
+                    : { hard: nextRow.hardMoraCount, moras: nextRow.moraCount }
                 }
                 recording={recording}
                 settling={settling}
@@ -465,10 +452,11 @@ const VoiceBody = ({
               <>
                 {take !== null && takeRow !== null && (
                   <LastTake
+                    lease={lease}
                     voiceId={id}
                     take={take}
-                    rowText={takeRow.text}
-                    units={takeRow.units}
+                    rowText={takeRow.prompt}
+                    units={takeRow.unitCount}
                     busy={recording || continuous}
                     onListen={() => playRaw.mutate(take.take_id)}
                     onRetake={() => retake(take.row_id)}
@@ -483,7 +471,7 @@ const VoiceBody = ({
                   />
                 </Card>
                 {/* 音高ごとの消化率は詳細表示へ（`REQ-M5YW6F`）。単音階では出ない。 */}
-                <ToneProgressList byTone={progress.by_tone} />
+                <ToneProgressList byTone={progressByTone(progress)} />
               </>
             )}
 
@@ -586,7 +574,7 @@ const VoiceBody = ({
                   <AlignCard
                     voiceId={id}
                     onOpenRow={openTake}
-                    textOf={(rowId) => rows.find((r) => r.row_id === rowId)?.text ?? "この行"}
+                    textOf={(rowId) => rows.find((r) => r.id === rowId)?.prompt ?? "この行"}
                   />
                 </Suspense>
                 {leaking === false && (
@@ -635,16 +623,18 @@ const VoiceBody = ({
             <>
               {/* どちらの順で録っているかを常に出す（`REQ-H7KYYF`）。 */}
               <RecordingOrder
-                mode={order.mode}
-                remainingSeconds={progress.remaining_seconds}
-                remainingRows={progress.remaining_rows}
+                mode={progress.mode}
+                remainingSeconds={progress.remaining.seconds}
+                remainingRows={progress.remaining.rows}
                 hasSongs={songs.length > 0}
                 switching={switchOrder.isPending}
-                onChange={(m) => switchOrder.mutate(m)}
+                onChange={(mode) =>
+                  switchOrder.mutate({ lease, operationId: newOperationId(), mode })
+                }
               />
               <ItemList
                 rows={orderedRows}
-                nextRowId={progress.next_row_id}
+                nextRowId={progress.next?.id ?? null}
                 pendingRowIds={reviewEntries
                   .filter((i) => i.state === "in_queue" || i.state === "blocked")
                   .map((i) => i.row_id)}

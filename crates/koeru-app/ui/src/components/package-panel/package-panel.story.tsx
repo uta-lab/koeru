@@ -3,32 +3,9 @@ import { expect, fn, mocked } from "storybook/test";
 
 import { PackagePanel } from ".";
 import { api } from "~/lib/ipc";
-import type { PackageStateView, PreflightView, RowTakesView } from "~/lib/ipc";
+import type { PackageStateView, PreflightView } from "~/lib/ipc";
 
-const rows: RowTakesView[] = [
-  {
-    row_id: "s002",
-    subbank: "1",
-    text: "か き く け こ",
-    state: "recorded",
-    units: 5,
-    moras: 5,
-    risk_hard: 0,
-    targets: [],
-    takes: [
-      {
-        take_id: 1,
-        generation: 1,
-        peak: 0.71,
-        duration_ms: 3100,
-        invalid: false,
-        recorded_at: "2026-09-21T18:24:00Z",
-        label: null,
-      },
-    ],
-    adopted: 1,
-  },
-];
+const rows = [{ id: "s002", prompt: "か き く け こ" }];
 
 const clean: PreflightView = {
   renamed_to_nfc: 0,

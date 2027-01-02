@@ -82,9 +82,13 @@ const UNREADABLE: Partial<Record<string, string>> = {
   "wav.malformed": "WAV として読めない",
 };
 
-const unreadable = (e: unknown): never => {
-  const message = e instanceof GraphqlFailure ? UNREADABLE[e.code] : undefined;
-  throw message === undefined ? e : new Error(message);
+const readable = async <T>(sent: Promise<T>) => {
+  try {
+    return await sent;
+  } catch (e) {
+    const message = e instanceof GraphqlFailure ? UNREADABLE[e.code] : undefined;
+    throw message === undefined ? e : new Error(message);
+  }
 };
 
 /** 最後に鳴らしたもの。 */
@@ -106,29 +110,33 @@ const opened = (lease: ProjectLease | null): ProjectLease => {
   return lease;
 };
 
-const startTake = async (lease: ProjectLease | null, take: number) => {
-  const { playTake: payload } = await execute(PlayTake, {
-    lease: opened(lease),
-    take: String(take) as TakeId,
-  }).catch(unreadable);
+/* 旧いコマンドから来る番号と、GraphQL の `TakeId`（同じ番号を字にしたもの）の両方を受ける。 */
+type Take = number | TakeId;
+
+const startTake = async (lease: ProjectLease | null, take: Take) => {
+  const { playTake: payload } = await readable(
+    execute(PlayTake, { lease: opened(lease), take: String(take) as TakeId }),
+  );
   if (payload.outcome.__typename !== "PlaybackStarted") throw new Error(payload.outcome.message);
   return payload.outcome.playback;
 };
 
 /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。 鳴らせなかった理由は投げる。 */
-export const playTake = (client: QueryClient, lease: ProjectLease | null, take: number) =>
+export const playTake = (client: QueryClient, lease: ProjectLease | null, take: Take) =>
   hold(client, startTake(lease, take));
 
 const startAudition = async (
   lease: ProjectLease | null,
-  { take, tone, lengthMs }: { take: number; tone: number; lengthMs: number },
+  { take, tone, lengthMs }: { take: Take; tone: number; lengthMs: number },
 ) => {
-  const { auditionTake: payload } = await execute(AuditionTake, {
-    lease: opened(lease),
-    take: String(take) as TakeId,
-    tone,
-    lengthMs,
-  }).catch(unreadable);
+  const { auditionTake: payload } = await readable(
+    execute(AuditionTake, {
+      lease: opened(lease),
+      take: String(take) as TakeId,
+      tone,
+      lengthMs,
+    }),
+  );
   if (payload.outcome.__typename !== "PlaybackStarted") throw new Error(payload.outcome.message);
   return payload.outcome.playback;
 };
@@ -137,7 +145,7 @@ const startAudition = async (
 export const auditionTake = (
   client: QueryClient,
   lease: ProjectLease | null,
-  audition: { take: number; tone: number; lengthMs: number },
+  audition: { take: Take; tone: number; lengthMs: number },
 ) => hold(client, startAudition(lease, audition));
 
 const startGuidePitch = async (client: QueryClient, project: ProjectLease, tone: number) => {
