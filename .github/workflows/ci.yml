@@ -261,6 +261,10 @@ jobs:
       # submodule も LFS も要らないこのジョブに置く。
       - name: cargo-deny
         run: cargo deny check
+      # crate の依存の向き（`DEC-PN82FW`）。 使われていない許可も落とす。 crate の名前を
+      # 打ち間違えた行が、黙って何も見ないまま残らないように。
+      - name: crate boundaries
+        run: cargo deny --config deny-boundaries.toml check -D unused-wrapper bans
 
   ui:
     name: ui (format + lint + type + story)
