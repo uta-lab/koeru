@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use koeru_core::db::{Answer, CaptureId, CaptureIntent, Ledger, LedgerError, OperationId};
+use koeru_core::db::{Answer, CaptureId, CaptureIntent, LedgerError, OperationId};
 use koeru_core::guide::GuideTempo;
 use koeru_core::order::Mode;
 use koeru_failure::Failure as _;
@@ -15,6 +15,7 @@ use koeru_model::id::SubbankId;
 use crate::audio::InputLeaseId;
 use crate::host::{self, Applied, Based, HostFailure};
 use crate::lease::ProjectLease;
+use crate::runtime::ProjectRuntime;
 
 /// `startTake` の要求。 `row` も `subbank` も無ければ、録る順の先頭。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -142,23 +143,30 @@ pub fn unknown_capture() -> HostFailure {
 ///
 /// # Errors
 ///
-/// 台帳を書けない。
-pub fn choose_order(ledger: &mut Ledger, mode: Mode) -> Result<Applied<()>, HostFailure> {
-    host::commit(ledger, |l| l.set_recording_order(mode, true))
+/// 貸与が切れている、台帳を書けない。
+pub fn choose_order(
+    runtime: &ProjectRuntime,
+    lease: &ProjectLease,
+    mode: Mode,
+) -> Result<Applied<()>, HostFailure> {
+    host::commit(&mut *runtime.writer(lease)?, |l| {
+        l.set_recording_order(mode, true)
+    })
 }
 
 /// テイクに名前を付ける・変える・消す。 前後の空白を除いて空なら消す。
 ///
 /// # Errors
 ///
-/// テイクが無い（[`LedgerError::UnknownTake`]）、台帳を書けない。
+/// 貸与が切れている、テイクが無い（[`LedgerError::UnknownTake`]）、台帳を書けない。
 pub fn rename_take(
-    ledger: &mut Ledger,
+    runtime: &ProjectRuntime,
+    lease: &ProjectLease,
     take: i32,
     label: Option<&str>,
 ) -> Result<Applied<()>, HostFailure> {
     let label = label.map(str::trim).filter(|l| !l.is_empty());
-    host::commit(ledger, |l| {
+    host::commit(&mut *runtime.writer(lease)?, |l| {
         l.set_take_label(take, label)?
             .map(|_| ())
             .ok_or(LedgerError::UnknownTake)
