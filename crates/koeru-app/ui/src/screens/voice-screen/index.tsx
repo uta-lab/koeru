@@ -1,4 +1,10 @@
-import { useMutation, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
+import {
+  useMutation,
+  usePrefetchQuery,
+  useQuery,
+  useQueryClient,
+  useSuspenseQueries,
+} from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -156,6 +162,13 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
   const queryClient = useQueryClient();
 
   /*
+   * 確認待ちの行の印。 読めなくても収録と一覧は使えるので、面を止めずに理由だけを出す。
+   * 取り始めるのは下の読みと同時。
+   */
+  usePrefetchQuery(reviewQueueQuery(lease));
+  const { data: reviewItems = [], error: unreviewed } = useQuery(reviewQueueQuery(lease));
+
+  /*
    * まとめて並行に取る。
    *
    * `useSuspenseQuery` を並べない。 同じ部品に並べると**直列**になる——
@@ -168,7 +181,6 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     {
       data: { items: rows },
     },
-    { data: reviewItems },
     { data: devices },
     { data: chosen },
     { data: upcoming },
@@ -180,7 +192,6 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
       progressQuery(lease),
       graphqlQuery(VoiceScreenDocument, { lease }),
       rowsQuery(lease),
-      reviewQueueQuery(lease),
       inputDevicesQuery(),
       inputQuery(lease),
       upcomingQuery(lease),
@@ -237,6 +248,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
   const [grown, setGrown] = useState(0);
 
   const fail = (e: unknown) => setError(errorMessage(e));
+  const shownError = error ?? (unreviewed === null ? null : errorMessage(unreviewed));
 
   /**
    * 録る前にマイクを開き直す（`REQ-4GQKKD`）。
@@ -636,9 +648,9 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
               </>
             )}
 
-            {error !== null && (
+            {shownError !== null && (
               <p role="alert" className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-11">
-                {error}
+                {shownError}
               </p>
             )}
           </div>

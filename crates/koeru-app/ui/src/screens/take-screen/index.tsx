@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
+import {
+  useMutation,
+  usePrefetchQuery,
+  useQuery,
+  useQueryClient,
+  useSuspenseQueries,
+} from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -105,15 +111,19 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
   const heading = useScreenFocus();
   const queryClient = useQueryClient();
 
+  /*
+   * 確認は、読めなくても録った回を聴いて選べるので、面を止めずに理由だけを出す。
+   * 取り始めるのは下の読みと同時。
+   */
+  usePrefetchQuery(reviewQueueQuery(lease));
+  const { data: queue, error: unreviewed } = useQuery(reviewQueueQuery(lease));
+
   const [
     {
       data: { items: rows },
     },
     { data: summary },
-    { data: queue },
-  ] = useSuspenseQueries({
-    queries: [rowsQuery(lease), reviewSummaryQuery(lease), reviewQueueQuery(lease)],
-  });
+  ] = useSuspenseQueries({ queries: [rowsQuery(lease), reviewSummaryQuery(lease)] });
 
   const row = rows.find((r) => r.id === rowId) ?? null;
   const takes = row?.takes.items ?? [];
@@ -124,6 +134,7 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
   const [error, setError] = useState<string | null>(null);
 
   const fail = (e: unknown) => setError(errorMessage(e));
+  const shownError = error ?? (unreviewed === null ? null : errorMessage(unreviewed));
 
   /*
    * 見せる回。選んでいなければ、採用している回。
@@ -228,7 +239,7 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
    * 出ないが、済んでいるかは言える。
    */
   const review =
-    queue.find(({ entry }) => entry.row === rowId && entry.target.id === active?.target) ?? null;
+    queue?.find(({ entry }) => entry.row === rowId && entry.target.id === active?.target) ?? null;
 
   const index = rows.findIndex((r) => r.id === rowId);
   const prev = index > 0 ? rows[index - 1] : undefined;
@@ -380,20 +391,22 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
                 原音設定に独立した面を与えない（`DEC-M2SG2E`）。
                 確認はここ、テイクを開いたところにある。
               */}
-              <ReviewEntry
-                item={review}
-                adopted={isAdopted}
-                individual={summary.mode === "INDIVIDUAL"}
-                onConfirm={() =>
-                  active !== null &&
-                  confirm.mutate({ operationId: newOperationId(), take: shown.id, cut: active })
-                }
-                onRerecord={() =>
-                  active !== null &&
-                  rerecordAndGo.mutate({ operationId: newOperationId(), entry: active.id })
-                }
-                busy={reviewBusy}
-              />
+              {queue !== undefined && (
+                <ReviewEntry
+                  item={review}
+                  adopted={isAdopted}
+                  individual={summary.mode === "INDIVIDUAL"}
+                  onConfirm={() =>
+                    active !== null &&
+                    confirm.mutate({ operationId: newOperationId(), take: shown.id, cut: active })
+                  }
+                  onRerecord={() =>
+                    active !== null &&
+                    rerecordAndGo.mutate({ operationId: newOperationId(), entry: active.id })
+                  }
+                  busy={reviewBusy}
+                />
+              )}
 
               <hr className="h-px border-0 bg-slate-6" />
 
@@ -448,9 +461,9 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
             </p>
           </div>
 
-          {error !== null && (
+          {shownError !== null && (
             <p role="alert" className="rounded-lg bg-red-3 px-3 py-2 text-sm text-red-11">
-              {error}
+              {shownError}
             </p>
           )}
         </div>

@@ -8,6 +8,7 @@ import {
   ArmInputDocument,
   BundledModelNoticeDocument,
   ChooseRecordingOrderDocument,
+  ReviewQueueDocument,
   SongBankSongsDocument,
   SongNotesDocument,
   SongPlanDocument,
@@ -204,6 +205,20 @@ export const 音: Story = {
     await expect(canvasElement.textContent).toContain("曲が歌える");
     // 準備は設定の面にある。収録の面に残すのは1行だけ（`DEC-M2SG2E`）。
     await expect(canvasElement.textContent).not.toContain("入力レベル");
+  },
+};
+
+/** 確認を読めなくても、録れて、一覧も開ける。 */
+export const 確認を読めない: Story = {
+  render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
+  beforeEach: () => {
+    台帳();
+    on(ReviewQueueDocument).fail({ message: "想定外の失敗が起きた" });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("想定外の失敗が起きた");
+    await expect(canvasElement.textContent).toContain("102 音");
   },
 };
 

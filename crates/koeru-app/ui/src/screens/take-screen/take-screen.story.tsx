@@ -7,6 +7,7 @@ import {
   AdoptTakeDocument,
   ConfirmEntryDocument,
   RequestRetakeDocument,
+  ReviewQueueDocument,
   RevertBoundaryDocument,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
@@ -198,6 +199,21 @@ export const 録り直しへ回せない: Story = {
     await userEvent.click(retakes.at(-1) as HTMLElement);
     await expect(await canvas.findByRole("alert")).toHaveTextContent("書き出し済み");
     await expect(on(RequestRetakeDocument).sent()).toMatchObject([{ entry: first.id }]);
+  },
+};
+
+/** 確認を読めなくても、録った回は聴いて選べる。 */
+export const 確認を読めない: Story = {
+  render: () => withRouter(<TakeScreen />, `/take?id=${ID}&row=s002`),
+  beforeEach: () => {
+    台帳();
+    on(ReviewQueueDocument).fail({ message: "想定外の失敗が起きた" });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("想定外の失敗が起きた");
+    await expect(await canvas.findByRole("button", { name: "録った音を聴く" })).toBeEnabled();
+    await expect(canvasElement.textContent).not.toContain("切り出しはまだありません");
   },
 };
 
