@@ -3,7 +3,7 @@
 use koeru_core::db::OperationId;
 use koeru_core::song::{Song, SongStatus};
 use koeru_failure::Class;
-use koeru_runtime::importing;
+use koeru_runtime::{importing, recording};
 
 use super::{
     Studio, cell_presets, diagnostic_error, empty_title, full_lists_by_cell, no_song,
@@ -374,14 +374,21 @@ impl Studio {
                 "移調は1オクターブの上下まで",
             ));
         }
-        self.writer()?.set_song_transpose(id, semitones)?;
+        let open = self.opened()?;
+        let mut ledger = open.writer()?;
+        ledger.set_song_transpose(id, semitones)?;
+        // 移調すると、ノートを受け持つ枠が変わり、要る綴りが揃うことがある。
+        recording::follow_order(&mut ledger, open.dir());
         Ok(())
     }
 
     /// 曲をバンクから外す／戻す（`REQ-HY9FJS`）。曲そのものは消さない。
     #[tracing::instrument(skip(self))]
     pub fn set_song_in_bank(&mut self, id: &str, in_bank: bool) -> Result<()> {
-        self.writer()?.set_song_in_bank(id, in_bank)?;
+        let open = self.opened()?;
+        let mut ledger = open.writer()?;
+        ledger.set_song_in_bank(id, in_bank)?;
+        recording::follow_order(&mut ledger, open.dir());
         Ok(())
     }
 }

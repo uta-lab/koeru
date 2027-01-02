@@ -57,13 +57,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             commands::voice_state,
-            commands::progress,
             commands::start_take,
             commands::start_retake,
-            commands::rows_with_takes,
-            commands::recording_order,
-            commands::set_recording_order,
-            commands::adopt_take,
             commands::otos_of_take,
             commands::play_take,
             commands::stream_envelope,
@@ -71,11 +66,9 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::finish_take,
             commands::preview,
             commands::preroll_ms,
-            commands::estimate_space,
             commands::calibrate,
             commands::gain_drift,
             commands::restore_saved_gain,
-            commands::auto_advance_ms,
             commands::output_kind,
             commands::check_guide_leak,
             commands::play_pitch,
@@ -92,8 +85,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::sing_song,
             commands::pending_work,
             commands::latency_report,
-            commands::waveform_window,
-            commands::spectrogram_window,
             commands::preflight,
             commands::use_mixed_channels,
             commands::stop_preview,
@@ -127,10 +118,6 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::distribution::revise_distribution,
             commands::distribution::remove_distribution,
             commands::distribution::export_distribution,
-            commands::takes::rename_take,
-            commands::takes::take_pitch,
-            commands::guide_tempo::guide_tempo,
-            commands::guide_tempo::set_guide_tempo,
         ])
         // 位相ごとの書き出しを切る。既定のままだと、送る型と受ける型で形が違うものが
         // `X_Serialize` / `X_Deserialize` に割れ、画面が `X` で参照できなくなる。

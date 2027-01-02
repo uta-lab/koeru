@@ -13,6 +13,7 @@ use koeru_core::inventory::UnitSet;
 use koeru_core::order::Mode;
 use koeru_core::project::{Library, Manifest, Method, ProjectDir};
 use koeru_core::reclist::generate_single;
+use koeru_core::song::{Note, Provenance, Song};
 use koeru_failure::Failure as _;
 use koeru_formats::wav::{MASTER_RATE_HZ, write_master_header};
 use koeru_runtime::ProjectRuntime;
@@ -492,6 +493,67 @@ fn 読みは自動の移行を済ませた順を返すが_台帳に書かない(
         "移ったことは残し、本人が選んだことにはしないこと"
     );
     assert_eq!(settled.rows(None).count(), b.rows.len());
+}
+
+/// 1音の曲をバンクへ足す。
+fn add_song(b: &Bench, id: &str, lyric: &str) {
+    let song = Song {
+        title: "試験".to_owned(),
+        notes: vec![Note {
+            lyric: lyric.to_owned(),
+            midi: 60,
+            ticks: 480,
+            rest_ticks: 0,
+        }],
+        provenance: Provenance {
+            source: "試験".to_owned(),
+            license: "試験".to_owned(),
+        },
+        tempo_bpm: 120.0,
+        default_portamento_ms: 0.0,
+        transpose: 0,
+    };
+    let mut w = b.runtime.writer(b.runtime.lease()).expect("書ける");
+    w.put_song(id, &song, false, "2026-09-28T00:00:00Z")
+        .expect("書けること");
+}
+
+fn mode_read(b: &Bench) -> Mode {
+    let session = b.runtime.read(b.runtime.lease()).expect("読める");
+    session.recording_order().expect("並べられる").mode
+}
+
+#[test]
+fn 曲に要る音を録り終えたら_そのあと曲を足しても録る順は戻らない() {
+    let mut b = bench("order-after-take");
+    // 1行目は「あ い う え お」。
+    add_song(&b, "short", "い");
+    assert_eq!(mode_read(&b), Mode::SongBankFirst);
+
+    let capture = b.start().expect("始められること");
+    b.finish(&OperationId::generate(), &capture)
+        .expect("確定できること");
+    assert_eq!(mode_read(&b), Mode::CoverageEfficiency);
+
+    add_song(&b, "next", "か");
+    assert_eq!(
+        mode_read(&b),
+        Mode::CoverageEfficiency,
+        "曲を足しても自動では戻さないこと（`REQ-H7KYYF`）"
+    );
+    let mut w = b.runtime.writer(b.runtime.lease()).expect("書ける");
+    assert!(
+        !w.recording_order().expect("読める").1,
+        "本人が選んだことにはしないこと"
+    );
+}
+
+#[test]
+fn 曲の無い音源を開いたら_1曲目を足しても被覆効率のまま() {
+    let b = bench("order-after-open");
+    koeru_runtime::opening::prepare(&b.runtime, UnitSet::Core).expect("支度できること");
+    add_song(&b, "first", "か");
+    assert_eq!(mode_read(&b), Mode::CoverageEfficiency);
 }
 
 // ## 窓

@@ -63,6 +63,9 @@ pub fn prepare(runtime: &ProjectRuntime, set: UnitSet) -> Result<Prepared, Runti
         tracing::info!("書き換えられた綴りの表を戻した");
     }
     runtime.set_rules_notice(presamp_restored);
+    // 曲バンクが空なら初めから被覆効率（`REQ-H7KYYF`）。 1曲目を足す前に書いておかないと、
+    // 足したときに曲バンク優先で始まったことになる。
+    crate::recording::follow_order(&mut *runtime.writer(&lease)?, dir);
     Ok(Prepared {
         rules: koeru_core::presamp::parse(&snapshot).or_builtin(set),
         review,
