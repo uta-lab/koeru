@@ -8,7 +8,8 @@ import {
   useExportRelease,
   useOpenedLease,
 } from "~/lib/distribution";
-import { api, errorMessage } from "~/lib/ipc";
+import { host } from "~/lib/host";
+import { errorMessage } from "~/lib/ipc";
 
 /**
  * 書き出す（`OBL-7ZW7JC`, `OBL-1MTJD6`, `DEC-7VG621`）。
@@ -32,7 +33,7 @@ export const PackageExport = () => {
     queries: [packageReadinessQuery(lease), packageSettingsQuery(lease)],
   });
 
-  const reveal = useMutation({ mutationFn: (release: string) => api.revealRelease(release) });
+  const reveal = useMutation({ mutationFn: (release: string) => host.revealRelease(release) });
 
   const { run, running } = useExportRelease();
   // 下位方式の書き出しが走っている間も押させない。 言い方を変えるのは自分の分だけ。

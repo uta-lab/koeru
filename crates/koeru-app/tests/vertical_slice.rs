@@ -186,10 +186,9 @@ fn 録って聴けるところまで一本で通す() {
     assert_ne!(after.next_row, before.next_row, "次の行へ進むこと");
 
     // ## 試唱。縦切りの終点
-    let Some(oto) = take.oto else {
-        println!("発声を見つけられなかった。 無音を録った可能性がある");
-        return;
-    };
+    let oto = take
+        .oto
+        .expect("発声が見つからず、試唱を確かめられない。声を出して走らせ直す");
     println!(
         "oto: offset={:.1} consonant={:.1} cutoff={:.1} preutter={:.1} overlap={:.1} 確信度={:?}",
         oto.offset_ms,
