@@ -208,11 +208,13 @@ export const 確認を読めない: Story = {
   render: () => withRouter(<TakeScreen />, `/take?id=${ID}&row=s002`),
   beforeEach: () => {
     台帳();
-    on(ReviewQueueDocument).fail({ message: "想定外の失敗が起きた" });
+    on(ReviewQueueDocument).fail({ message: "保存された内容が壊れていて、読めません。" });
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("想定外の失敗が起きた");
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "保存された内容が壊れていて、読めません。",
+    );
     await expect(await canvas.findByRole("button", { name: "録った音を聴く" })).toBeEnabled();
     await expect(canvasElement.textContent).not.toContain("切り出しはまだありません");
   },
@@ -223,12 +225,14 @@ export const 切り出しを読めない: Story = {
   render: () => withRouter(<TakeScreen />, `/take?id=${ID}&row=s002`),
   beforeEach: () => {
     台帳();
-    on(TakeCutsDocument).fail({ message: "想定外の失敗が起きた" });
-    on(ReviewQueueDocument).fail({ message: "想定外の失敗が起きた" });
+    on(TakeCutsDocument).fail({ message: "保存された内容が壊れていて、読めません。" });
+    on(ReviewQueueDocument).fail({ message: "保存された内容が壊れていて、読めません。" });
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("想定外の失敗が起きた");
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "保存された内容が壊れていて、読めません。",
+    );
     await expect(canvasElement.textContent).not.toContain("0 音");
     await expect(canvasElement.textContent).not.toContain("音が取れませんでした");
     await expect(await canvas.findByRole("button", { name: "歌わせる" })).toBeEnabled();

@@ -163,14 +163,16 @@ export const 読めないテイクは理由を言う: Story = {
   render: () => <Holder />,
   beforeEach: () => {
     on(PlayTakeDocument).fail({
-      message: "想定外の失敗が起きた",
-      extensions: { code: "wav.io_failed", class: "corrupt" },
+      message: "保存された内容が壊れていて、読めません。",
+      extensions: { code: "wav.malformed", class: "corrupt" },
     });
   },
   play: async ({ canvasElement }) => {
     await press(canvasElement, "鳴らす");
     await waitFor(() =>
-      expect(within(canvasElement).getByRole("log")).toHaveTextContent("WAV の読み書きが失敗した"),
+      expect(within(canvasElement).getByRole("log")).toHaveTextContent(
+        "保存された内容が壊れていて、読めません。",
+      ),
     );
   },
 };

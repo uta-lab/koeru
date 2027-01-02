@@ -66,7 +66,7 @@ export const 画像として読めない: Story = {
       replaceDistributionImage: {
         outcome: {
           __typename: "InvalidRequest",
-          message: "入力が正しくない",
+          message: "この内容では受け付けられません。入力を確かめてください。",
           violations: [{ code: "icon.undecodable" }],
         },
       },

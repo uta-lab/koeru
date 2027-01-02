@@ -33,11 +33,14 @@ export class GraphqlFailure extends Error implements AppError {
    * `outcome` が `unknown` でも、ここに受領証があれば、確定したかどうかがそこから分かる。
    */
   readonly data: unknown;
+  /** 失敗した欄の位置。 実行に入る前に断られたら空。 */
+  readonly path: readonly (string | number)[];
 
-  constructor({ message, extensions }: ResponseError, data: unknown) {
+  constructor({ message, path = [], extensions }: ResponseError, data: unknown) {
     super(message);
     this.name = "GraphqlFailure";
     this.data = data;
+    this.path = path;
     // 語彙は Rust の `koeru-failure` が1つだけ持ち、どちらの運び口も同じ字で運ぶ。
     const known = extensions as Partial<AppError> | undefined;
     this.code = known?.code ?? "graphql.unclassified";

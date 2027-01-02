@@ -8,6 +8,7 @@ use std::fmt;
 
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
+use koeru_runtime::RuntimeError;
 use koeru_runtime::jobs::JobFailure;
 
 use crate::distribution::ExportReadiness;
@@ -327,7 +328,7 @@ impl Details {
 
 /// 同じ操作の識別子で、違う要求が来た。 runtime は値で返すので、失敗の形はここで付ける。
 #[derive(Debug, thiserror::Error)]
-#[error("同じ操作の識別子で、違う要求が来た")]
+#[error("この操作は、別の内容でもう受け付けています。画面を読み込み直してください。")]
 pub(crate) struct ReusedOperation;
 
 impl Failure for ReusedOperation {
@@ -371,10 +372,19 @@ impl Unexpected {
     }
 }
 
-// `Failure` の文言は載せない。 予期していなかった失敗の説明は、利用者に見せる文では
-// なく、画面が code で引き当てる。
+// `Failure` の文言は載せない。 枝に分けていない失敗の説明は、利用者に見せる文とは限らない。
+// 本人に次の手があるものだけを、分類で選んで伝える。
 impl fmt::Display for Unexpected {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("想定外の失敗が起きた")
+        if matches!(self.code, "runtime.lease_expired" | "app.no_project") {
+            return RuntimeError::LeaseExpired.fmt(f);
+        }
+        f.write_str(match self.class {
+            Class::Storage => koeru_failure::STORAGE_MESSAGE,
+            Class::TransientIo => koeru_failure::TRANSIENT_IO_MESSAGE,
+            Class::Corrupt => koeru_failure::CORRUPT_MESSAGE,
+            Class::Conflict => "中身が変わっています。画面を読み込み直してください。",
+            _ => koeru_failure::UNEXPECTED_MESSAGE,
+        })
     }
 }

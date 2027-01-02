@@ -7,7 +7,7 @@
 //! どの crate からも引けるよう葉に置く（`DEC-PN82FW`）。 `koeru-audio` は
 //! 他の KOERU crate に依存しないので、共通の型はその下に要る。
 
-use std::io;
+use std::{fmt, io};
 
 /// 呼び出し側が次に何をするかで分けた失敗の種類。
 ///
@@ -222,6 +222,35 @@ pub fn io_class(e: &io::Error) -> Class {
     }
 }
 
+/// 空きか権限が足りないときの文。 本人の手はどの型で起きても同じなので、ここに1つだけ置く。
+pub const STORAGE_MESSAGE: &str =
+    "保存先に読み書きできません。空き容量と、フォルダの権限を確かめてください。";
+
+/// 一時的な入出力の失敗の文。
+pub const TRANSIENT_IO_MESSAGE: &str =
+    "ファイルを読み書きできませんでした。もう一度試してください。";
+
+/// 保存されたものが壊れているときの文。 何が壊れたかを言える型は、自分の文を持つ。
+pub const CORRUPT_MESSAGE: &str = "保存された内容が壊れていて、読めません。";
+
+/// 本人に直せることが分からない失敗の文。 どの失敗かは code が運ぶ。
+pub const UNEXPECTED_MESSAGE: &str =
+    "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。";
+
+/// 入出力の失敗の文。 `#[error(fmt = koeru_failure::fmt_io)]` で使う。
+///
+/// # Errors
+///
+/// 書き先が断ったとき。
+pub fn fmt_io(e: &io::Error, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.write_str(match io_class(e) {
+        Class::Storage => STORAGE_MESSAGE,
+        Class::TransientIo => TRANSIENT_IO_MESSAGE,
+        Class::Corrupt => CORRUPT_MESSAGE,
+        _ => UNEXPECTED_MESSAGE,
+    })
+}
+
 /// 失敗を記録する。 結果を決める持ち主が、1回だけ呼ぶ（`DEC-F4THVT`）。
 ///
 /// 載せるのは code・分類・確定の状態・段だけ。 `Display` も source も載せない。
@@ -277,6 +306,25 @@ mod tests {
             .filter(|c| c.outcome() == Outcome::Committed)
             .collect();
         assert_eq!(committed, [Class::AlreadyCommitted]);
+    }
+
+    /// もう一度試しても直らないものに、やり直しを勧めない。
+    #[test]
+    fn 入出力の失敗の文は分類で選ぶ() {
+        struct Shown(io::Error);
+        impl fmt::Display for Shown {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                fmt_io(&self.0, f)
+            }
+        }
+        for (kind, message) in [
+            (io::ErrorKind::StorageFull, STORAGE_MESSAGE),
+            (io::ErrorKind::Interrupted, TRANSIENT_IO_MESSAGE),
+            (io::ErrorKind::NotFound, CORRUPT_MESSAGE),
+            (io::ErrorKind::Unsupported, UNEXPECTED_MESSAGE),
+        ] {
+            assert_eq!(Shown(kind.into()).to_string(), message);
+        }
     }
 
     #[test]

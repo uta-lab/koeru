@@ -263,6 +263,9 @@ export const 別の画面で始めた録音を止める: Story = {
   },
 };
 
+/** 一時的に読み書きできないときの文。 保存できたあとに出すと、録り直しの勧めに読める。 */
+const もう一度 = "ファイルを読み書きできませんでした。もう一度試してください。";
+
 /** 確定したかが分からなければ、同じ識別子で1回だけ送り直す。 テイクは増えない。 */
 export const 確定の答えが届かない: Story = {
   beforeEach: () => {
@@ -290,15 +293,13 @@ export const 確定していないと分かる: Story = {
   beforeEach: () => {
     録っている途中();
     on(FinishTakeDocument).fail({
-      message: "想定外の失敗が起きた",
+      message: もう一度,
       extensions: { outcome: "not_committed" },
     });
   },
   play: async ({ canvasElement }) => {
     await 止めるを押す(canvasElement);
-    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
-      "想定外の失敗が起きた",
-    );
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(もう一度);
     await expect(on(FinishTakeDocument).sent()).toHaveLength(1);
   },
 };
@@ -313,6 +314,40 @@ export const 止める前に録音が捨てられていた: Story = {
     await 止めるを押す(canvasElement);
     await expect(await c.findByRole("alert")).toHaveTextContent("収録していない");
     await expect(on(FinishTakeDocument).sent()).toHaveLength(0);
+  },
+};
+
+/** 確定したテイクを2回とも読めない。 保存できたことを言い、録り直しを勧めない。 */
+export const 保存できたが答えを読めない: Story = {
+  beforeEach: () => {
+    録っている途中();
+    on(FinishTakeDocument).fail({
+      message: もう一度,
+      path: ["finishTake", "outcome", "take"],
+      extensions: { outcome: "unknown" },
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await 止めるを押す(canvasElement);
+    await expect(await within(canvasElement).findByRole("alert")).toHaveTextContent(
+      "録れました。保存はできています。ただ、録れたものを読み込めませんでした。",
+    );
+    await expect(on(FinishTakeDocument).sent()).toHaveLength(2);
+  },
+};
+
+/** 保存できたあと、次に録る行だけを読めない。 */
+export const 保存できたが次の行を読めない: Story = {
+  beforeEach: 録っている途中,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("button", { name: "止める" });
+    on(RecordingProgressDocument).fail({ message: もう一度 });
+    await 止めるを押す(canvasElement);
+    await expect(await c.findByRole("alert")).toHaveTextContent(
+      "次に録る行を読み込めませんでした。",
+    );
+    await expect(c.queryByText(もう一度)).toBeNull();
   },
 };
 
@@ -342,8 +377,8 @@ export const 確定のあとで解析が落ちた: Story = 止めると出る(
 
 /** 確定したテイクを読み返せなくても、録れなかったとは言わない。 */
 export const 確定したテイクを読めない: Story = 止めると出る(
-  () => on(TakeDerivationDocument).fail({ message: "想定外の失敗が起きた" }),
-  "録れました。保存はできています。想定外の失敗が起きた",
+  () => on(TakeDerivationDocument).fail({ message: もう一度 }),
+  "録れました。保存はできています。ただ、音を整えた結果を読み込めませんでした。",
 );
 
 export const 発声を見つけられない: Story = 止めると出る(
@@ -351,7 +386,7 @@ export const 発声を見つけられない: Story = 止めると出る(
   "録れましたが、発声を見つけられませんでした",
 );
 
-/** 確定したか分からないと名乗る失敗の枝。 送り直すと、受領証からテイクが返る。 */
+/** 確定したか分からないと名乗る失敗の枝。 送り直すと、テイクが返る。 */
 export const 確定したか分からない失敗: Story = 止めると出る(() => {
   let first = true;
   on(FinishTakeDocument).respond(() => {
@@ -371,9 +406,9 @@ export const 止めるときに読めない: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await c.findByRole("button", { name: "止める" });
-    on(CurrentCaptureDocument).fail({ message: "想定外の失敗が起きた" });
+    on(CurrentCaptureDocument).fail({ message: もう一度 });
     await 止めるを押す(canvasElement);
-    await expect(await c.findByRole("alert")).toHaveTextContent("想定外の失敗が起きた");
+    await expect(await c.findByRole("alert")).toHaveTextContent(もう一度);
     await expect(await c.findByRole("button", { name: "止める" })).toBeEnabled();
     await expect(on(FinishTakeDocument).sent()).toHaveLength(0);
   },
@@ -450,7 +485,9 @@ export const 録る直前に入力が開き直された: Story = {
     await c.findByRole("button", { name: "録る" });
     const read = on(CurrentInputDocument).sent().length;
     await 録るを押す(canvasElement);
-    await expect(await c.findByRole("alert")).toHaveTextContent("入力への貸与がもう生きていない");
+    await expect(await c.findByRole("alert")).toHaveTextContent(
+      "マイクが切り替わったか、外れています。つながっているか確かめて、もう一度押してください。",
+    );
     await expect(c.queryByRole("button", { name: "止める" })).toBeNull();
     // 録る前に1回、切れたと分かってからもう1回。
     await waitFor(() => expect(on(CurrentInputDocument).sent()).toHaveLength(read + 2));
@@ -490,7 +527,7 @@ export const 答えが届かないが録っている: Story = 録っていれば
 
 export const 想定外の失敗だが録っている: Story = 録っていれば止められる(() =>
   on(StartTakeDocument).fail({
-    message: "想定外の失敗が起きた",
+    message: "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
     extensions: { outcome: "unknown" },
   }),
 );

@@ -213,11 +213,13 @@ export const 確認を読めない: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=sound`),
   beforeEach: () => {
     台帳();
-    on(ReviewQueueDocument).fail({ message: "想定外の失敗が起きた" });
+    on(ReviewQueueDocument).fail({ message: "保存された内容が壊れていて、読めません。" });
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("想定外の失敗が起きた");
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "保存された内容が壊れていて、読めません。",
+    );
     await expect(canvasElement.textContent).toContain("102 音");
   },
 };
