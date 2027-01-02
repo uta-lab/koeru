@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
  * `src/experiments/README.md`。
  */
 export const storyGlobs = (question: string | undefined): string[] => {
-  const stable = ["../src/*.story.tsx", "../src/!(experiments)/**/*.story.tsx"];
+  // `src` 直下と下の階層を1つの形にまとめる。 分けると、直下に story が無いあいだ
+  // Storybook が毎回「見つからない」と警告する。
+  const stable = ["../src/{*,!(experiments)/**/*}.story.tsx"];
   if (question === undefined || question === "") return stable;
 
   if (!/^Q-[0-9A-HJKMNP-TV-Z]{6}$/.test(question)) {
