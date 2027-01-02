@@ -341,7 +341,6 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         .to_owned();
     // ここから下の書き込みを、画面と同じく購読しながら行う。
     let mut changes = s.watch("changes", json!({ "lease": lease }));
-    let mut queue = s.watch("queue", json!({ "lease": lease }));
     s.accept(
         "settings",
         json!({ "input": { "lease": lease, "operationId": operation_id(), "settings": {
@@ -472,6 +471,7 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
     }
 
     // 途中でやめる購読と、音源を閉じて終わる購読。
+    let mut queue = s.watch("queue", json!({ "lease": lease }));
     assert_eq!(
         queue.next()["payload"]["data"]["r"]["__typename"],
         "JobQueueCounts"
@@ -485,7 +485,9 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         studio.jobs()
     });
     let (kinds, _) = drain(&mut changes);
-    assert!(kinds.iter().any(|k| k == "ProjectChanged"), "{kinds:?}");
+    // 1件目は始めたときの版。 そのあとの書き込みの知らせも届いていること。
+    let changed = kinds.iter().filter(|k| *k == "ProjectChanged").count();
+    assert!(changed > 1, "{kinds:?}");
 
     // 背後の仕事が書き終えるのを待たずに読むと、その分を見落とす。 `close_project` は
     // 取り消すだけで、走っているものを待たない。
