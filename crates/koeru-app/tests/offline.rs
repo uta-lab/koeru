@@ -920,9 +920,9 @@ fn opaque(rest: &str) -> Option<(usize, bool)> {
             return Some((until(body, &format!("\"{hashes}")), false));
         }
     }
-    if rest.starts_with('"') {
+    if let Some(body) = rest.strip_prefix('"') {
         let mut escaped = false;
-        let end = rest[1..].find(|c| {
+        let end = body.find(|c| {
             let closes = c == '"' && !escaped;
             escaped = c == '\\' && !escaped;
             closes
