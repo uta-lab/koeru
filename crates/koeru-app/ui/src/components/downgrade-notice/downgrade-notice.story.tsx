@@ -1,13 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
-import { api } from "~/lib/ipc";
+import { CommitExportDocument, PrepareExportDocument } from "~/gql/graphql";
+import { on } from "~/lib/graphql/bridge.mock";
+import type { ExportPlanId, ReleaseId } from "~/lib/graphql/scalars";
+import { 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
 
 import { DowngradeNotice } from ".";
 
 const meta = {
   title: "部品/DowngradeNotice",
   component: DowngradeNotice,
+  beforeEach: () => 配布の面(),
+  decorators: [開いた音源の中],
 } satisfies Meta<typeof DowngradeNotice>;
 
 export default meta;
@@ -22,9 +27,10 @@ type Story = StoryObj<typeof meta>;
  */
 export const 単独音へ降りられる: Story = {
   args: {
-    downgrades: [{ method: "single", bytes: 288_358_400 }],
+    downgrades: [{ method: "SINGLE", duplicatedBytes: 288_358_400 }],
   },
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector("button")).not.toBeNull());
     // 「oto.ini 1ファイル分」ではないことが、容量の数で分かる。
     await expect(canvasElement.textContent).toContain("約 275 MB");
     // 声質に関与しない。推測材料も置かない。
@@ -38,20 +44,35 @@ export const 単独音へ降りられる: Story = {
 /** 出したあとは、置き場所へ行ける（`REQ-KW0AR4`）。 */
 export const 書き出したあと: Story = {
   args: {
-    downgrades: [{ method: "single", bytes: 288_358_400 }],
+    downgrades: [{ method: "SINGLE", duplicatedBytes: 288_358_400 }],
   },
   beforeEach: () => {
-    mocked(api.exportDowngrade).mockResolvedValue({
-      seq: 3,
-      archive_name: "000003-v1-single.zip",
-      alias_count: 144,
-      released_at: "2026-09-22T10:00:00Z",
-    });
+    配布の面();
+    on(PrepareExportDocument).respond(() => ({
+      prepareExport: {
+        outcome: {
+          __typename: "ExportPrepared",
+          plan: { id: "plan-1" as ExportPlanId, normalizedNames: 0 },
+        },
+      },
+    }));
+    on(CommitExportDocument).respond(() => ({
+      commitExport: {
+        outcome: {
+          __typename: "ReleasePublished",
+          release: { id: "3" as ReleaseId, archiveName: "000003-v1-single.zip" },
+        },
+      },
+    }));
   },
-  play: async ({ canvasElement }) => {
-    canvasElement.querySelector("button")?.click();
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", { name: "単独音でつくる" }),
+    );
     // 独立した ZIP になる（`REQ-T5MVAR`）。名前が元と違うことが見える。
     await waitFor(() => expect(canvasElement.textContent).toContain("000003-v1-single.zip"));
+    // 指した作り方で出す。
+    await expect(on(PrepareExportDocument).sent()[0]?.method).toBe("SINGLE");
   },
 };
 
@@ -59,6 +80,6 @@ export const 書き出したあと: Story = {
 export const 降りられない: Story = {
   args: { downgrades: [] },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.textContent?.trim()).toBe("");
+    await waitFor(() => expect(canvasElement.textContent?.trim()).toBe(""));
   },
 };

@@ -126,7 +126,7 @@ impl Studio {
         Ok(Ok(exported))
     }
 
-    /// 先頭の配布物と、その下書きの番号（`REQ-X1F7AX`）。 画面が配布物を意識しない旧い口が使う。
+    /// 先頭の配布物と、その下書きの番号（`REQ-X1F7AX`）。 配布物を指さない `export_package` と `export_downgrade` が使う。
     pub(super) fn first_target(&mut self) -> Result<packaging::Target> {
         let manifest = self.opened()?.dir().read_manifest()?;
         distribution::target_of(&mut *self.writer()?, &manifest, None, None)?
