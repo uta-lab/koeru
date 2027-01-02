@@ -1,14 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, mocked } from "storybook/test";
+import { expect, mocked, waitFor, within } from "storybook/test";
 
 import { ReleaseList } from ".";
 import { api } from "~/lib/ipc";
+import type { ReleaseId } from "~/lib/graphql/scalars";
+import { 配布の面, 開いた音源の中 } from "~/lib/distribution.mock";
 
 const meta = {
   title: "領域/ReleaseList",
   component: ReleaseList,
-  args: { voiceId: "11111111-1111-4111-8111-111111111111" },
-  decorators: [(Story) => <div className="flex w-72 flex-col gap-3">{Story()}</div>],
+  beforeEach: () => 配布の面(),
+  decorators: [
+    開いた音源の中,
+    (Story) => <div className="flex w-72 flex-col gap-3">{Story()}</div>,
+  ],
 } satisfies Meta<typeof ReleaseList>;
 
 export default meta;
@@ -16,39 +21,42 @@ type Story = StoryObj<typeof meta>;
 
 export const つくったものがある: Story = {
   beforeEach: () => {
-    mocked(api.releases).mockResolvedValue([
-      {
-        seq: 2,
-        version: "v1.1",
-        method: "single",
-        alias_count: 102,
-        validation: "passed",
-        archive_name: "000002-v1.1.zip",
-        released_at: "2026-09-18T09:20:00Z",
-      },
-      {
-        seq: 1,
-        version: "",
-        method: "single",
-        alias_count: 96,
-        validation: "passed",
-        archive_name: "000001-v1.0.zip",
-        released_at: "2026-09-12T18:04:00Z",
-      },
-    ]);
+    配布の面({
+      releases: [
+        {
+          id: "2" as ReleaseId,
+          version: "v1.1",
+          aliasCount: 102,
+          archiveName: "000002-v1.1.zip",
+          releasedAt: "2026-09-18T09:20:00Z",
+        },
+        {
+          id: "1" as ReleaseId,
+          version: "",
+          aliasCount: 96,
+          archiveName: "000001-v1.0.zip",
+          releasedAt: "2026-09-12T18:04:00Z",
+        },
+      ],
+    });
+    mocked(api.revealRelease).mockResolvedValue(null);
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
+    const buttons = await within(canvasElement).findAllByRole("button");
     // 場所は出さない（`REQ-KW0AR4`）。名前だけを出し、置き場所は的で開かせる。
     await expect(canvasElement.textContent).not.toContain("/");
-    await expect(canvasElement.querySelectorAll("button").length).toBe(2);
+    await expect(buttons.length).toBe(2);
     // 本人が付けた札を出す。空なら、空だと言う。
     await expect(canvasElement.textContent).toContain("v1.1");
     await expect(canvasElement.textContent).toContain("呼び名なし");
+    // 渡すのは記録の識別子だけ。
+    await userEvent.click(buttons[0] as HTMLElement);
+    await waitFor(() => expect(api.revealRelease).toHaveBeenCalledWith("2"));
   },
 };
 
 export const まだつくっていない: Story = {
-  beforeEach: () => {
-    mocked(api.releases).mockResolvedValue([]);
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.textContent).toContain("まだ作っていません"));
   },
 };

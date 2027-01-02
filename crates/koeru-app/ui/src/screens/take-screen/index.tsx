@@ -14,6 +14,7 @@ import type { VoiceTab } from "~/components/voice-header";
 import { newOperationId } from "~/lib/graphql/client";
 import type { OperationId, ProjectLease, RowId, TakeId } from "~/lib/graphql/scalars";
 import { api, errorMessage } from "~/lib/ipc";
+import { auditionTake, playTake, stopPlayback } from "~/lib/playback";
 import { ledgerKey, otosQuery, reviewQueueQuery, reviewSummaryQuery } from "~/lib/queries";
 import type { OtoSlot } from "~/lib/ipc";
 import { adoptTake, rowsQuery } from "~/lib/recording";
@@ -188,20 +189,20 @@ const TakeBody = ({ id, lease, rowId, from }: OpenTakeProps & { lease: ProjectLe
   });
 
   const playRaw = useMutation({
-    mutationFn: (takeId: number) => api.playTake(takeId),
+    mutationFn: (takeId: number) => playTake(queryClient, lease, takeId),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   const sing = useMutation({
     mutationFn: ({ takeId, midi }: { takeId: number; midi: number }) =>
-      api.preview({ takeId, midi, lengthMs: PREVIEW_LENGTH_MS }),
+      auditionTake(queryClient, lease, { take: takeId, tone: midi, lengthMs: PREVIEW_LENGTH_MS }),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 鳴っている音を止める。失敗しても言わない——止まっているのが望みなので。 */
-  const stopPreview = useMutation({ mutationFn: () => api.stopPreview() });
+  const stopPreview = useMutation({ mutationFn: () => stopPlayback(queryClient) });
 
   /** いま見ている音。選ぶ前は、この回から取れた先頭。 */
   const activeAlias = selected ?? otos[0]?.alias ?? null;

@@ -1,11 +1,12 @@
 /*
  * 曲の読みと指示のうち、複数の画面が使うもの。 収録・声・音源の3画面が引く。
  */
-import { queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { graphql } from "~/gql";
 import { execute } from "~/lib/graphql/client";
 import type { ProjectLease, SongId } from "~/lib/graphql/scalars";
+import { hold } from "~/lib/playback";
 import { ledgerKey } from "~/lib/queries";
 
 const SongPlanDocument = graphql(`
@@ -59,6 +60,7 @@ const SingSongDocument = graphql(`
       outcome {
         __typename
         ... on SongPlaybackStarted {
+          playback
           durationMs
           pitchRegionSwitches {
             note
@@ -72,14 +74,17 @@ const SingSongDocument = graphql(`
   }
 `);
 
-/**
- * 曲を歌わせる（`REQ-0QA00K`）。 先頭のフレーズができた時点で鳴りはじめる。
- * 鳴らせなかった理由は投げる。
- */
-export const singSong = async (lease: ProjectLease | null, song: string) => {
+const startSong = async (lease: ProjectLease | null, song: string) => {
   if (lease === null) throw new Error("音源が開かれていません");
   const { singSong: payload } = await execute(SingSongDocument, { lease, song: song as SongId });
   const { outcome } = payload;
   if (outcome.__typename !== "SongPlaybackStarted") throw new Error(outcome.message);
   return outcome;
 };
+
+/**
+ * 曲を歌わせる（`REQ-0QA00K`）。 先頭のフレーズができた時点で鳴りはじめる。
+ * 鳴らせなかった理由は投げる。
+ */
+export const singSong = (client: QueryClient, lease: ProjectLease | null, song: string) =>
+  hold(client, startSong(lease, song));

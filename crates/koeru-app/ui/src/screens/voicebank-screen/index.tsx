@@ -24,11 +24,14 @@ import type {
   OperationId,
   ProjectId,
   ProjectLease,
+  Revision,
   SubbankId,
 } from "~/lib/graphql/scalars";
+import { imageUrl, packageImageQuery, putPackageImage } from "~/lib/distribution";
 import { api, errorMessage } from "~/lib/ipc";
 import { renameProject } from "~/lib/library";
-import { ledgerKey, packageImageQuery } from "~/lib/queries";
+import { stopPlayback } from "~/lib/playback";
+import { ledgerKey } from "~/lib/queries";
 import { progressQuery, type RecordingRow, rowsQuery } from "~/lib/recording";
 import { singSong, songPlanQuery } from "~/lib/songs";
 import { readSubbanks, type Subbank, SubbanksDocument, subbanksQuery } from "~/lib/subbanks";
@@ -221,6 +224,10 @@ const ReviseSubbank = graphql(`
         ... on Problem {
           message
         }
+        ... on RevisionConflict {
+          code
+          actual
+        }
       }
     }
   }
@@ -248,6 +255,10 @@ const RemoveSubbank = graphql(`
         ... on Problem {
           message
         }
+        ... on RevisionConflict {
+          code
+          actual
+        }
       }
     }
   }
@@ -262,6 +273,26 @@ const RemoveSubbank = graphql(`
  */
 const currentRevision = async (lease: ProjectLease) =>
   readSubbanks(await execute(SubbanksDocument, { lease })).revision;
+
+type Intent = { operationId: OperationId; baseRevision: Revision };
+
+/**
+ * 版が古いと断られたら、返ってきた版と新しい `operationId` で1回だけ送り直す。
+ *
+ * 版の読みは書き込みのロックを待たないので、テイクの確定中に押すと、待つあいだに版が進む。
+ * `subbank.takes_changed` は送り直さない。 本人に示したテイク数と違う。
+ */
+const onCurrentRevision = async <
+  T extends { outcome: { __typename: string; code?: string; actual?: Revision } },
+>(
+  intent: Intent,
+  send: (intent: Intent) => Promise<T>,
+) => {
+  const first = await send(intent);
+  const { code, actual } = first.outcome;
+  if (code !== "project.revision_conflict" || actual === undefined) return first;
+  return send({ operationId: newOperationId(), baseRevision: actual });
+};
 
 /** 枠の名乗り（声色と音階。 「Normal A3」）。 歌えない曲の「どの枠の」に使う。 */
 const whereLabel = (s: Subbank) =>
@@ -309,13 +340,10 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
   /*
    * 立ち絵は無くても画面が成り立つので `useQuery`。 待つあいだは「立ち絵を置く」のまま。
    */
-  const portraitBytes = useQuery(packageImageQuery(id, "portrait")).data ?? null;
+  const portraitContent = useQuery(packageImageQuery(lease, "PORTRAIT")).data ?? null;
   const portrait = useMemo(
-    () =>
-      portraitBytes === null
-        ? null
-        : URL.createObjectURL(new Blob([new Uint8Array(portraitBytes)])),
-    [portraitBytes],
+    () => (portraitContent === null ? null : imageUrl(portraitContent)),
+    [portraitContent],
   );
   useEffect(() => {
     if (portrait === null) return;
@@ -329,6 +357,12 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
     },
     [],
   );
+
+  /** 貸与。 `ProjectGate` の中なので、開いていないことは起きない。 */
+  const opened = (): ProjectLease => {
+    if (lease === null) throw new Error("音源が開かれていません");
+    return lease;
+  };
 
   const rename = useMutation({
     mutationFn: (variables: RenameProjectMutationVariables) => renameProject(variables),
@@ -357,15 +391,14 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
 
   const putPortrait = useMutation({
     mutationFn: async (file: File | null) => {
-      if (file === null) return api.setPackagePortrait(null);
-      if (file.size > MAX_PORTRAIT_BYTES) {
+      if (file !== null && file.size > MAX_PORTRAIT_BYTES) {
         throw new Error("画像が大きすぎます。8 MB までにしてください。");
       }
-      return api.setPackagePortrait(Array.from(new Uint8Array(await file.arrayBuffer())));
+      await putPackageImage(opened(), "PORTRAIT", file);
     },
     onMutate: () => setNotice(null),
     onError: fail,
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 
   const reveal = useMutation({
@@ -384,12 +417,6 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
   const settleSubbank = ({ outcome }: { outcome: { __typename: string; message?: string } }) => {
     if (SUBBANK_DONE.has(outcome.__typename)) return;
     setSubbankNotice(outcome.message ?? "枠を変えられませんでした。");
-  };
-
-  /** 貸与。 `ProjectGate` の中なので、開いていないことは起きない。 */
-  const opened = (): ProjectLease => {
-    if (lease === null) throw new Error("音源が開かれていません");
-    return lease;
   };
 
   const add = useMutation({
@@ -420,14 +447,18 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
       operationId: OperationId;
       subbank: BandSubbank;
     }) => {
-      const { removeSubbank } = await execute(RemoveSubbank, {
-        lease: opened(),
-        operationId,
-        baseRevision: await currentRevision(opened()),
-        subbank: subbank.id as SubbankId,
-        acknowledgedTakes: subbank.takes,
-      });
-      return removeSubbank;
+      return onCurrentRevision(
+        { operationId, baseRevision: await currentRevision(opened()) },
+        async (intent) => {
+          const { removeSubbank } = await execute(RemoveSubbank, {
+            ...intent,
+            lease: opened(),
+            subbank: subbank.id as SubbankId,
+            acknowledgedTakes: subbank.takes,
+          });
+          return removeSubbank;
+        },
+      );
     },
     onMutate: () => setSubbankNotice(null),
     onError: failSubbank,
@@ -443,18 +474,23 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
       let baseRevision = await currentRevision(opened());
       for (const change of changes) {
         const clear = change.voiceColor === null;
-        const { reviseSubbank } = await execute(ReviseSubbank, {
-          lease: opened(),
-          operationId: newOperationId(),
-          baseRevision,
-          subbank: change.subbank as SubbankId,
-          voiceColor: change.voiceColor ?? null,
-          clearVoiceColor: clear ? true : null,
-          preset: (change.preset ?? null) as MethodPresetId | null,
-        });
-        const { outcome } = reviseSubbank;
+        const revised = await onCurrentRevision(
+          { operationId: newOperationId(), baseRevision },
+          async (intent) => {
+            const { reviseSubbank } = await execute(ReviseSubbank, {
+              ...intent,
+              lease: opened(),
+              subbank: change.subbank as SubbankId,
+              voiceColor: change.voiceColor ?? null,
+              clearVoiceColor: clear ? true : null,
+              preset: (change.preset ?? null) as MethodPresetId | null,
+            });
+            return reviseSubbank;
+          },
+        );
+        const { outcome } = revised;
         if (outcome.__typename !== "SubbankRevised") return { outcome };
-        baseRevision = reviseSubbank.receipt.revision;
+        baseRevision = revised.receipt.revision;
       }
       return { outcome: { __typename: "SubbankRevised" } };
     },
@@ -465,7 +501,7 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
   });
 
   const stopPreview = useMutation({
-    mutationFn: () => api.stopPreview(),
+    mutationFn: () => stopPlayback(queryClient),
     onSettled: () => {
       if (stopTimer.current !== null) clearTimeout(stopTimer.current);
       setPlaying(null);
@@ -474,7 +510,7 @@ const VoicebankBody = ({ id, lease }: { id: string; lease: ProjectLease }) => {
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 鳴り終わる長さは返事が言う。 */
   const sing = useMutation({
-    mutationFn: (songId: string) => singSong(lease, songId),
+    mutationFn: (songId: string) => singSong(queryClient, lease, songId),
     onMutate: () => setNotice(null),
     onError: fail,
     onSuccess: (sung, songId) => {

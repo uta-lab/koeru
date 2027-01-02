@@ -25,31 +25,10 @@ export { errorMessage, isAppError } from "./ipc";
  */
 export type * from "./ipc";
 
-/** 既定は「呼ばれたら黙って待ち続ける」。story が明示したものと、下の `answers` だけ答える。 */
+/** 既定は「呼ばれたら黙って待ち続ける」。story が明示したものだけ答える。 */
 const pending = () => new Promise<never>(() => {});
 
 type Api = typeof actual.api;
-
-/**
- * 配布物の既定。 増やさない人が見るのは、枠をすべて入れた「すべて」が1つだけ
- * （`DEC-XA52CJ`）。 まだ書き出しておらず、最初の版が下書きにある。
- */
-const everything: actual.Distribution = {
-  id: "1",
-  name: "すべて",
-  archiveName: "Koeru",
-  subbanks: [],
-  uncovered: [],
-  terms: null,
-  draftVersion: "1.0.0",
-  releases: [],
-  rowsChangedSinceRelease: null,
-};
-
-/** 待たずに答える口。 製品の既定がそのまま絵になるものだけを置く。 */
-const answers: Partial<Api> = {
-  distributions: async () => [everything],
-};
 
 /**
  * 本物の口をすべて `fn()` に置き換える。
@@ -58,8 +37,5 @@ const answers: Partial<Api> = {
  * story だけが「そんな関数は無い」で落ちる。
  */
 export const api = Object.fromEntries(
-  Object.keys(actual.api).map((k) => [
-    k,
-    fn(answers[k as keyof Api] ?? pending).mockName(`api.${k}`),
-  ]),
+  Object.keys(actual.api).map((k) => [k, fn(pending).mockName(`api.${k}`)]),
 ) as unknown as Api;

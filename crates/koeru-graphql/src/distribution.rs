@@ -1,7 +1,7 @@
 //! 配布（`distribution.graphql`）。 配布に出す値と配布物、書き出しの計画と確定。
 //!
-//! 断り方は旧いコマンド（`koeru-app` の `commands/distribution.rs`）と同じ。 この領域の union は
-//! 書き出し以外に `StorageProblem` を持たないので、台帳やファイルの失敗は `errors[]` に出る。
+//! 断る理由は [`koeru_runtime::distribution`] が返し、ここはそれを union の枝と文に写す。 この領域の
+//! union は書き出し以外に `StorageProblem` を持たないので、台帳やファイルの失敗は `errors[]` に出る。
 
 use std::sync::{Arc, OnceLock};
 
