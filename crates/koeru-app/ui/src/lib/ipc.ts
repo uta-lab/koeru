@@ -18,12 +18,8 @@ import { commands } from "~/lib/bindings.gen";
 export { Channel };
 export type {
   AppError,
-  CalibrationView,
   EnvelopeView,
-  GainControlView,
-  LeakView,
   OtoView,
-  OutputKindView,
   ReviewItemView,
   ReviewSummaryView,
   TakeView,
@@ -89,12 +85,7 @@ export const api = {
   stopPreview: () => unwrap(commands.stopPreview()),
   /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
   otosOfTake: (takeId: number) => unwrap(commands.otosOfTake(takeId)),
-  /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。合成を通さない。 */
-  playTake: (takeId: number) => unwrap(commands.playTake(takeId)),
   prerollMs: () => unwrap(commands.prerollMs()),
-  calibrate: (seconds: number) => unwrap(commands.calibrate(seconds)),
-  gainDrift: () => unwrap(commands.gainDrift()),
-  restoreSavedGain: () => unwrap(commands.restoreSavedGain()),
   /*
    * 失敗しない2つ。 生成側も結果型で包んでいないので、そのまま素通しにする。
    * `unwrap` に通すと、包まれていないものを剥がそうとして型が合わない。
@@ -103,9 +94,6 @@ export const api = {
   streamEnvelope: (onFrame: Channel<EnvelopeView>) => commands.streamEnvelope(onFrame),
   /** 止める相手を名指しする。 番号を渡さないと、新しい流れを殺しうる。 */
   stopEnvelopeStream: (generation: number) => commands.stopEnvelopeStream(generation),
-  outputKind: () => unwrap(commands.outputKind()),
-  checkGuideLeak: (midi: number) => unwrap(commands.checkGuideLeak(midi)),
-  playPitch: (midi: number) => unwrap(commands.playPitch(midi)),
   pendingWork: () => unwrap(commands.pendingWork()),
   /** 確認の進み具合（`REQ-585TAP`）。 */
   reviewSummary: () => unwrap(commands.reviewSummary()),
@@ -123,16 +111,11 @@ export const api = {
   staleTakes: () => unwrap(commands.staleTakes()),
   /** 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。 */
   revealRelease: (release: string) => unwrap(commands.revealRelease(release)),
-  useMixedChannels: () => unwrap(commands.useMixedChannels()),
 
   /*
    * ここから下は、位置引数のままだと取り違えても型が通るもの。
-   * `takeId` / `midi` / `lengthMs` はどれも `number` で、並べ替えても気づけない。
+   * `key` と `slot` はどちらも文字列で渡り、並べ替えても気づけない。
    */
-
-  /** そのテイクを、指定の音高で鳴らす（`REQ-0QA00K`）。 */
-  preview: ({ takeId, midi, lengthMs }: { takeId: number; midi: number; lengthMs: number }) =>
-    unwrap(commands.preview(takeId, midi, lengthMs)),
 
   /** 個別確認をやめる（`OBL-2D74VR`）。上限を超えていなければ通らない。 */
   switchReviewMode: (mode: "batch" | "suggest_rerecord") => unwrap(commands.switchReviewMode(mode)),
