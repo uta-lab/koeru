@@ -645,6 +645,18 @@ fn context_が不完全なら_比べても失敗で終わる() {
 }
 
 #[test]
+fn 読む版を解決できなければ_json_でも封筒で返す() {
+    let fx = Fixture::new("unresolved-at");
+    let run = fx.xtask(&["reentry", "show", "--at", "no-such-rev", "--format", "json"]);
+    run.failed();
+    let v: Value = serde_json::from_str(&run.stdout)
+        .unwrap_or_else(|e| panic!("JSON ではない: {e}\n{}\n{}", run.stdout, run.stderr));
+    assert_eq!(v["command"], "reentry");
+    assert_eq!(v["ok"], false);
+    assert_eq!(codes(&v), ["reentry.revision-unresolved"]);
+}
+
+#[test]
 fn 受けない引数は_使い方を出して失敗する() {
     let fx = Fixture::new("arguments");
     for args in [

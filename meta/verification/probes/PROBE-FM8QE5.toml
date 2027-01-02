@@ -9,4 +9,4 @@ runner = 'cargo'
 package = 'xtask'
 target = 'reentry'
 platforms = ['macos', 'linux', 'windows']
-min_cases = 23
+min_cases = 24

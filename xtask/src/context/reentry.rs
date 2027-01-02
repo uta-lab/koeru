@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use super::compare::Change;
 use super::compile::{RootInput, World};
 use super::{Built, Format, Output, Request, diagnostics, render};
-use crate::diagnostic::{Diagnostic, Severity, render_json_with};
+use crate::diagnostic::{Diagnostic, Severity, render_json, render_json_with};
 use crate::graph::NodeKey;
 use crate::knowledge::Id;
 use crate::repo::{self, RepoView, RevisionRef, ViewError};
@@ -459,7 +459,13 @@ impl Report {
 fn show(root: &Path, request: &ShowRequest) -> Result<Output, String> {
     let now_view = match &request.at {
         None => RepoView::working_tree(root),
-        Some(rev) => RepoView::revision(root, rev).map_err(|e| e.to_string())?,
+        Some(rev) => match RepoView::revision(root, rev) {
+            Ok(view) => view,
+            Err(e) if request.format == Format::Json => {
+                return Ok(unresolved(root, e.to_string()));
+            }
+            Err(e) => return Err(e.to_string()),
+        },
     };
     let report = match checkpoint::load(&checkpoint::path(root)?) {
         Loaded::Missing => Report::stopped(Status::NoCheckpoint, None),
@@ -470,6 +476,18 @@ fn show(root: &Path, request: &ShowRequest) -> Result<Output, String> {
         Loaded::Ok(saved) => compare_with(root, request, &now_view, saved)?,
     };
     Ok(emit(root, request.format, &report))
+}
+
+/// `--at` を解決できないときの JSON。 `context` と同じ封筒で返す。
+fn unresolved(root: &Path, message: String) -> Output {
+    let diagnostic = Diagnostic {
+        severity: Severity::Error,
+        code: "reentry.revision-unresolved",
+        location: None,
+        message,
+    };
+    let text = format!("{}\n", render_json("reentry", &[diagnostic], Some(root)));
+    Output { text, ok: false }
 }
 
 fn compare_with(
