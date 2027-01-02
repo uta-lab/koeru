@@ -163,7 +163,7 @@ const run = useMutation({ mutationFn: () => api.calibrate(4) });
 // run.isPending / run.data / run.error
 ```
 
-`queryFn` と `mutationFn` の中では繋がない。約束をそのまま返せばよく、状態は TanStack Query が持つ。だから「繋いでいる＝手で持ち直している」でほぼ言い切れる。`bun run check:ipc` が見ていて、例外は理由つきで `EXEMPT` に書く（いまは3件——Channel の開閉、待ち数の予約、canvas の実測から幅が決まる描画要求）。
+`queryFn` と `mutationFn` の中では繋がない。約束をそのまま返せばよく、状態は TanStack Query が持つ。だから「繋いでいる＝手で持ち直している」でほぼ言い切れる。`bun run check:ipc` が見ていて、例外は理由つきで `EXEMPT` に書く（いまは2件——Channel の開閉、待ち数の予約）。
 
 `await` は別。順序が要る手続き（`use-recorder` の状態機械）は `await` で書くのが自然で、そこは state を持ち直していない。
 

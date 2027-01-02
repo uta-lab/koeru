@@ -2,10 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import type { RowStatus } from "~/components/status-mark";
-import type { RowTakesView, SongView } from "~/lib/ipc";
+import type { SongView } from "~/lib/ipc";
 import { voiceStyle } from "~/lib/voice-color";
 
-import { rowItem, rowStatus, songItem, songState } from "./from-views";
+import { rowItem, songItem, songState } from "./from-views";
 import { RecordSidebar, type SidebarRow, type SidebarSong } from ".";
 
 const SONGS: SidebarSong[] = [
@@ -303,7 +303,7 @@ const song = (over: Partial<SongView>): SongView => ({
   ...over,
 });
 
-/** `SongView` と `RowTakesView` からの写し。 部品の外に置いてあるので、ここで確かめる。 */
+/** `SongView` と `RecordingRow` からの写し。 部品の外に置いてあるので、ここで確かめる。 */
 export const 写し: Story = {
   play: async () => {
     await expect(songState(song({}))).toEqual({ status: "ready" });
@@ -335,20 +335,17 @@ export const 写し: Story = {
     // 要るものが無い曲は、録り終えている。
     await expect(songItem(song({ covered: 0, required: 0 })).progress).toBe(1);
 
-    for (const status of ["unrecorded", "recorded", "needs_retake", "excluded"] as const) {
-      await expect(rowStatus(status)).toBe(status);
+    for (const [state, status] of [
+      ["UNRECORDED", "unrecorded"],
+      ["RECORDED", "recorded"],
+      ["NEEDS_RETAKE", "needs_retake"],
+      ["EXCLUDED", "excluded"],
+    ] as const) {
+      await expect(rowItem({ id: "r9", prompt: "か き く け こ", state })).toEqual({
+        id: "r9",
+        text: "か き く け こ",
+        status,
+      });
     }
-    await expect(rowStatus("something_else")).toBe("unrecorded");
-
-    const view = {
-      row_id: "r9",
-      text: "か き く け こ",
-      state: "needs_retake",
-    } satisfies Pick<RowTakesView, "row_id" | "text" | "state">;
-    await expect(rowItem(view)).toEqual({
-      id: "r9",
-      text: "か き く け こ",
-      status: "needs_retake",
-    });
   },
 };

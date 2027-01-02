@@ -3,17 +3,22 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { Button } from "~/components/button";
 import { Icon } from "~/components/icon";
 import { RecordButton } from "~/components/record-button";
-import { RecordTimeline, timelineCells } from "~/components/record-timeline";
+import {
+  RecordTimeline,
+  type RecordTimelinePitchFragment,
+  timelineCells,
+} from "~/components/record-timeline";
 import { type WaveSource, useTimelineWave } from "~/components/record-timeline/use-wave";
 import { ScriptRow } from "~/components/script-row";
-import type { PitchTrack } from "~/lib/ipc";
+import type { FragmentType } from "~/gql";
+import type { ProjectLease, TakeId } from "~/lib/graphql/scalars";
 
 /** 収録の段。 `use-recorder` が持つ状態を、画面が1つに読み替えて渡す。 */
 export type StagePhase = "idle" | "countdown" | "recording" | "settling";
 
 type RecordStageProps = {
-  /** 音源。 確定したテイクの波形を引く鍵に要る。 */
-  voiceId: string;
+  /** 開いている音源。 確定したテイクの波形を引くのに要る。 */
+  lease: ProjectLease;
   /** 中央の行の字（空白で区切ったモーラ）。 録る行が無ければ `null`。 */
   rowText: string | null;
   /** この行で作るエイリアス（作った順）。 */
@@ -24,9 +29,9 @@ type RecordStageProps = {
   /** 1拍の長さ（ミリ秒）。 録っているあいだ、いま歌うモーラをこれで進める。 */
   beatMs: number;
   /** 中央の行の採用テイク。 無ければいま入っている音を出す。 */
-  take: { id: number; durationMs: number; name: string } | null;
+  take: { id: TakeId; durationMs: number; name: string } | null;
   /** そのテイクの F0。 読んでいる最中は `undefined`、解析がまだなら `null`。 */
-  pitch: PitchTrack | null | undefined;
+  pitch: FragmentType<typeof RecordTimelinePitchFragment> | null | undefined;
   /** 収録音階（MIDI）。 F0 の欄の中央。 */
   tone: number | null;
   /** マイクが選ばれているか。 選ばれていなければ録らせない。 */
@@ -73,9 +78,9 @@ const useElapsed = (running: boolean) => {
  * 鳴っている位置を Rust から引かない。 再生は頭から最後まで流すだけで、途中から
  * 鳴らす口が無い。 線は「どこまで聴いたか」の目安。
  */
-const usePlayhead = (take: { id: number; durationMs: number } | null) => {
-  const [state, setState] = useState<{ takeId: number; ms: number; since: number | null }>({
-    takeId: -1,
+const usePlayhead = (take: { id: TakeId; durationMs: number } | null) => {
+  const [state, setState] = useState<{ takeId: TakeId | null; ms: number; since: number | null }>({
+    takeId: null,
     ms: 0,
     since: null,
   });
@@ -123,7 +128,7 @@ const usePlayhead = (take: { id: number; durationMs: number } | null) => {
  * Tab で順に届く。 前の行へは左の列で移る。
  */
 export const RecordStage = ({
-  voiceId,
+  lease,
   rowText,
   aliases,
   phase,
@@ -144,7 +149,7 @@ export const RecordStage = ({
   const elapsed = useElapsed(phase === "recording");
   const shown = phase === "idle" ? take : null;
   const playhead = usePlayhead(shown);
-  // 区切りは Rust の `RowTakesView.moras` と同じ（空白で割る）。
+  // 区切りは Rust の `RecordingRow.moraCount` と同じ（空白で割る）。
   const moras = rowText === null ? [] : rowText.split(/\s+/).filter((m) => m !== "");
   const position =
     phase === "recording" ? Math.floor(elapsed / beatMs) : phase === "settling" ? moras.length : -1;
@@ -165,7 +170,7 @@ export const RecordStage = ({
         : shown === null
           ? { kind: "live" }
           : { kind: "take", takeId: shown.id, durationMs: shown.durationMs };
-  const wave = useTimelineWave({ voiceId, source, beatMs, spanMs });
+  const wave = useTimelineWave({ lease, source, beatMs, spanMs });
 
   return (
     <section aria-label="この行" className="relative flex min-h-0 min-w-0 flex-1 overflow-y-auto">

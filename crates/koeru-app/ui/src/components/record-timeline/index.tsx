@@ -1,8 +1,16 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import type { PitchTrack } from "~/lib/ipc";
+import { type FragmentType, getFragmentData, graphql } from "~/gql";
+import type { RecordTimeline_PitchTrackFragment } from "~/gql/graphql";
 import { toneName } from "~/lib/tones";
 import { tv } from "~/lib/tv";
+
+export const RecordTimelinePitchFragment = graphql(`
+  fragment RecordTimeline_PitchTrack on PitchTrack {
+    hop
+    hz
+  }
+`);
 
 /** 波形の欄の棒の数。 尺の長さによらず同じ本数を並べる（S04）。 */
 export const WAVE_BARS = 300;
@@ -36,7 +44,7 @@ type RecordTimelineProps = {
   /** 波形の欄の名前。 何の音か（録音中・テイクの名前・いま入っている音）。 */
   waveLabel: string;
   /** 確定したテイクの F0。 読んでいる最中は `undefined`、解析がまだなら `null`。 */
-  pitch: PitchTrack | null | undefined;
+  pitch: FragmentType<typeof RecordTimelinePitchFragment> | null | undefined;
   /** 収録音階（MIDI）。 F0 の欄の中央。 */
   tone: number | null;
   /** 再生位置（テイクの先頭から）。 録っているあいだは `rec` の色で描く。 */
@@ -76,7 +84,7 @@ const PitchLines = ({
   beatMs,
   spanMs,
 }: {
-  pitch: PitchTrack;
+  pitch: RecordTimeline_PitchTrackFragment;
   center: number;
   beatMs: number;
   spanMs: number;
@@ -123,14 +131,14 @@ const PitchLines = ({
 };
 
 /** その時刻の F0。 無声なら `null`。 */
-const pitchAt = (pitch: PitchTrack, ms: number) => {
+const pitchAt = (pitch: RecordTimeline_PitchTrackFragment, ms: number) => {
   const i = Math.round((ms / 1000) * (MASTER_RATE / pitch.hop));
   const hz = pitch.hz[i];
   return hz === null || hz === undefined || hz <= 0 ? null : hz;
 };
 
 /** 声の出ているところの中ほどの高さ。 収録音階が分からないときの中央。 */
-const middleOf = (pitch: PitchTrack) => {
+const middleOf = (pitch: RecordTimeline_PitchTrackFragment) => {
   const voiced = pitch.hz.filter((h): h is number => h !== null && h > 0).map(midiOf);
   if (voiced.length === 0) return null;
   voiced.sort((a, b) => a - b);
@@ -152,10 +160,11 @@ export const RecordTimeline = ({
   takeMs,
   wave,
   waveLabel,
-  pitch,
+  pitch: masked,
   tone,
   playhead,
 }: RecordTimelineProps) => {
+  const pitch = getFragmentData(RecordTimelinePitchFragment, masked);
   const cells = timelineCells(moras.length, beatMs, takeMs);
   const spanMs = cells * beatMs;
   const reached = takeMs === null ? 0 : beatMs + takeMs;
