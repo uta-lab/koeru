@@ -8,12 +8,10 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 | 何を選び、なぜ選び、何が起きたら覆すか | `knowledge/decisions/DEC-*.toml` | `DEC-{乱数6字}` |
 | まだ決まっていないこと | `knowledge/questions/Q-*.toml` | `Q-{乱数6字}` |
 | 判断の根拠。調査資料、実測 | `knowledge/evidence/EVID-*.toml` | `EVID-{乱数6字}` |
-| 部品台帳。1部品1行 | `knowledge/evidence/components.toml` | `CMP-{番号}` |
-| 上限と配分。合計を検査する | `budgets/BUDGET-*.toml` | `BUDGET-{種別}-{番号}` |
-| 領域ごとの性能目標。上限は無い | `budgets/{領域}.toml` | `TGT-{領域}-{番号}` |
-| 代表プロジェクトの規模。予算はここから導く | `budgets/SCALE-*.toml` | `SCALE-{種別}-{番号}` |
+| 確かめる前の見込み | `knowledge/hypotheses/HYP-*.toml` | `HYP-{乱数6字}` |
 | リリース対象 | `profiles/PROFILE-*.toml` | `PROFILE-{名前}` |
-| 必須の試験。実行した件数と前提で判定する | `suites/{実行器}.toml` | `SUITE-{領域}-{番号}` |
+| 何をどう確かめるか。試験は、実行した件数と前提で判定する | `verification/probes/PROBE-*.toml` | `PROBE-{乱数6字}` |
+| 代表プロジェクトの規模。上限と配分はここから導く | `verification/workloads/{名前}.toml` | `workload:{名前}` |
 | 観測方法が、どの種類の仮説について証言できるか | `verification/capabilities.toml` | 無し。鍵は（仮説の種類、観測方法）の組 |
 
 すべての項目が ID を持ち、ID で引ける。 1件1ファイルのものも、収集ファイルの中の1件も同じ。
@@ -30,41 +28,36 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 | `decision` | `knowledge/decisions/` | 1件1ファイル。`DEC-*` |
 | `question` | `knowledge/questions/` | 1件1ファイル。`Q-*` |
 | `evidence` | `knowledge/evidence/` | 1件1ファイル。`EVID-*` |
-| `component-ledger` | `knowledge/evidence/` | `[[component]]` の配列 |
-| `budget` | `budgets/` | 1件1ファイル。`BUDGET-*`。上限と配分を持つ |
-| `target-set` | `budgets/` | `[[target]]` の配列。上限は無い |
-| `scale-reference` | `budgets/` | 1件1ファイル。`SCALE-*`。基点と `[[derived]]` の導出式を持つ |
+| `design-hypothesis` | `knowledge/hypotheses/` | 1件1ファイル。`HYP-*` |
 | `profile` | `profiles/` | 1件1ファイル。`PROFILE-*` |
-| `test-portfolio` | `suites/` | `[[suite]]` の配列。`SUITE-*` |
+| `probe` | `verification/probes/` | 1件1ファイル。`PROBE-*` |
+| `workload` | `verification/workloads/` | 1件1ファイル。`workload:*`。基点と `[[derived]]` の導出式を持つ |
 | `evidence-capability` | `verification/` | `[[capability]]` の配列。行は ID を持たない。出典（`source`）を必ず書く |
 
-1つのディレクトリに2つの形が入るのは、それが同じ種類のものだから。 予算と目標値はどちらも
-「FSL が表現できない数値」で、検査できることだけが違う。台帳と Evidence はどちらも「判断の根拠」。
-
 **形を名乗らせるのは、黙って0件になる経路を塞ぐため。** ディレクトリの中身から形を推測すると、
-`[[component]]` を `[[componnet]]` と書いたファイルが「収集ファイルではない」とみなされ、
+`[[capability]]` を `[[capabilty]]` と書いたファイルが「収集ファイルではない」とみなされ、
 その分だけ件数が減ったまま検査を通ってしまう。 261件あると言っていたのに本文が118件しか
 なかったのと同じ故障で、次のものはいずれも検査が落とす。
 
 - `schema` を書き忘れる / 知らない `schema` を書く / 置き場所と形が合わない
-- 部品の採否を「採用」「不適」に決めたのに `decided_by` を書かない（理由と撤回条件が残らない）
 - `id` が無い（1件1ファイルでも、収集ファイルの1件でも。 資格の表の行を除く）
 - `id` の接頭辞が形と合わない / `id` が重複する
 - 収集キーを打ち間違える（**一部だけ間違えた場合も含む**）
 - 収集ファイルの項目が0件
 - 存在しない ID を参照する
 
-次の2つは検査が落とさない。 書く人が守る。
+次は検査が落とさない。 書く人が守る。
 
 - 件数を散文に書かない。 数は `cargo xtask check-meta` が数える。書くと片方だけが古くなる
-- 同じ部品を複数行に載せない。 台帳は1部品1行。どの領域で使うかは `domains` が持つ。 検査が見るのは `id` の重複だけで、別の `id` を付けた2行目は通る
 
-予算に2つの形があるのは、検査できることが違うから。 `BUDGET-*` は上限と配分を持ち、
-合計が上限を超えていないかを算術で検査する。 領域ごとの目標値には上限が無く、合計に意味が無い。
+定量の上限は要件が持つ。 工程ごとの配分（`[[allocations]]`）を書いた要件は、合計が上限を
+超えていないかを `check-budgets` が算術で検査する。
 
-部品台帳は採否を持たない。 ライセンス監査の面として name / purpose / license / status を持ち、
-なぜその採否なのかは `decided_by` が指す判断記録が持つ。 `decided_by` の無い `採用` / `不適` は、
-まだ判断記録になっていない採否。
+まだ実装していない要件をコードのコメントが引いていると、`check-coverage` では実装したように見える。
+そのときは要件に `unimplemented = '理由'` を書く（`DEC-AMNQ23`）。 実装したら、同じ PR で消す。
+
+部品の台帳は持たない（`DEC-3E0Q1W`）。 採否の理由は判断記録が、ライセンスは
+`cargo deny check` と `bun run check:licenses` が見る。
 
 ## 確度の読み方
 
@@ -93,13 +86,12 @@ FSL が扱わない情報はここが正本。 形式的な契約（状態・遷
 **記録を足すときは、ID を `new-id` で取る。** FSL の要求の ID（`OBL-*` など）も同じ。
 
 ```bash
-cargo xtask new-id DEC            # まだ使われていない ID を1つ出す
-cargo xtask next-id SUITE-ALIGN   # 番号で数える種類（SUITE、TGT、CMP など）だけは、次の番号を出す
+cargo xtask new-id DEC   # まだ使われていない ID を1つ出す
 ```
 
 FSL に ID を足すか消したら `cargo xtask index-fsl-ids` を走らせる。 `fslc lint` に渡す規約（`specs/id-policy.toml`）を作り直すもので、忘れると `check-meta` が落ちる。
 
-ID を自分で決めない。 既にあるファイルへ上書きすると、そのファイルが持っていた判断が消え、それを引用していた記録（`decided_by`）だけが残って別のことを指す。検査は素通りする——形も参照先も壊れていないので。**踏んだ。** `DEC-QM0QGJ`（署名配布と dlopen）を SPDX の判断で上書きし、`CMP-081` が挙げていた「ALSA へは dlopen 経由でのみ到達する」の根拠が消えた。
+ID を自分で決めない。 既にあるファイルへ上書きすると、そのファイルが持っていた判断が消え、それを引用していた記録（`decided_by`）だけが残って別のことを指す。検査は素通りする——形も参照先も壊れていないので。**踏んだ。** `DEC-QM0QGJ`（署名配布と dlopen）を SPDX の判断で上書きし、部品の記録が挙げていた「ALSA へは dlopen 経由でのみ到達する」の根拠が消えた。
 
 変更が触れた契約は `touched` が出す。 レビューの前に読む。
 
@@ -114,11 +106,11 @@ cargo xtask check-meta       # 必須項目と、参照先 ID の実在
 cargo xtask check-budgets    # 配分の合計が上限を超えていないか
 cargo xtask check-coverage   # 要件ごとに、形式・コードの引用・試験のどれが覆うかを並べる。 覆われない要件があっても落とさない
 cargo xtask check-profile ID # 未決の論点がリリースを塞いでいないか
-cargo xtask check-portfolio  # 試験の target がどれも suite に登録されているか
-cargo xtask test-receipt     # 試験を走らせ、件数を suite と突き合わせて受領証を書く
+cargo xtask check-portfolio  # 試験の target がどれも登録されているか
+cargo xtask test-receipt     # 試験を走らせ、件数を登録と突き合わせて受領証を書く
 ```
 
-`check-meta` は、要件が参照する `REQ-*` が登録簿に実在すること、`formalized_as` が FSL に実在すること、`depends_on` が解決することを検査する。本文の無い ID を参照する状態には戻れない。 suite の `contracts` も同じく実在を見る。
+`check-meta` は、要件が参照する `REQ-*` が登録簿に実在すること、`formalized_as` が FSL に実在すること、`depends_on` が解決することを検査する。本文の無い ID を参照する状態には戻れない。 Probe の `targets` も同じく実在を見る。
 
 `check-meta` は前の版とも比べる（`DEC-FDA2XB`）。 落とすのは次の3つと、試験の登録の契約が弱くなったもの（下の「試験の登録」）。
 
@@ -134,11 +126,11 @@ cargo xtask test-receipt     # 試験を走らせ、件数を suite と突き合
 
 ## 試験の登録
 
-**試験 binary はどれも、ちょうど1件の suite に属する**（`DEC-60V7MK`）。 crate の lib、`tests/*.rs`、bin のそれぞれが1つの試験 binary になる。 登録の無いものは `check-portfolio` が落とすので、試験ファイルを足したら `suites/` にも足す。
+**試験 binary はどれも、ちょうど1件の Probe に属する**（`DEC-60V7MK`）。 crate の lib、`tests/*.rs`、bin のそれぞれが1つの試験 binary になる。 登録の無いものは `check-portfolio` が落とすので、試験ファイルを足したら `verification/probes/` にも足す。
 
-doctest は試験 binary にならないので、crate ごとに `target = 'doc'` の suite として数える。 登録を求めるのは doctest を持つ crate だけで、持つのに登録が無いものは `test-receipt` が落とす（`check-portfolio` は組み立てないので、doctest の有無が分からない）。
+doctest は試験 binary にならないので、crate ごとに `target = 'doc'` の Probe として数える。 登録を求めるのは doctest を持つ crate だけで、持つのに登録が無いものは `test-receipt` が落とす（`check-portfolio` は組み立てないので、doctest の有無が分からない）。
 
-`test-receipt` は試験 binary を1本ずつ走らせ、libtest の要約行から件数を数える。 doctest はワークスペースを1回で走らせ、crate の見出しごとに数える。 Windows では doctest を組めないので走らせず、doc の suite の `platforms` に `windows` を書かない（理由は `xtask/src/probe/receipt.rs`）。 登録と合わないものは落とす。
+`test-receipt` は試験 binary を1本ずつ走らせ、libtest の要約行から件数を数える。 doctest はワークスペースを1回で走らせ、crate の見出しごとに数える。 Windows では doctest を組めないので走らせず、doc の Probe の `platforms` に `windows` を書かない（理由は `xtask/src/probe/receipt.rs`）。 登録と合わないものは落とす。
 
 - `min_cases` — 実行した件数の下限。 これを割ると落ちる。 数え方が壊れて 0 件になったり、cfg で丸ごと外れたりしたのを見つけるための床で、正確な件数ではない
 - `manual` — `#[ignore]` にしてある手動のハーネスの数。 これより多く無視すると落ちる。 黙って外した試験を見つける

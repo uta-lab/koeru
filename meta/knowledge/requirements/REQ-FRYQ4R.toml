@@ -2,6 +2,7 @@ schema = 'requirement'
 id = 'REQ-FRYQ4R'
 title = '内部評価ハーネスを実装と同時に持つ'
 confidence = 'Fact'
+unimplemented = '評価ハーネスも、評価に使う参照データも、まだ作っていない（Q-9BKYJY）'
 depends_on = [
   'REQ-585TAP',
   'REQ-V30392',

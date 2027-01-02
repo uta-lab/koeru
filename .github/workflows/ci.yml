@@ -116,7 +116,7 @@ jobs:
           test -f "$f" || { echo "モデルが無い: $f"; exit 1; }
           n=$(wc -c < "$f")
           test "$n" -gt 1000000 || { echo "LFS のポインタのまま: $f ($n バイト)"; exit 1; }
-      # 試験 binary を1本ずつ走らせ、件数を `meta/suites/` の登録と突き合わせる
+      # 試験 binary を1本ずつ走らせ、件数を `meta/verification/probes/` の登録と突き合わせる
       # （`DEC-60V7MK`）。 0 件で通った・登録の無い試験・黙って外した試験で落ちる。
       # マイクや実音声が要るハーネスは `#[ignore]` で、ここでは無視として数える。
       # 一度は自分で戻っていて、マイクの無いランナーで「通過」と数えられていた。
@@ -249,7 +249,7 @@ jobs:
           cargo xtask check-references
           # 判断記録の索引は生成物。手で足すと片方だけが古くなる。
           cargo xtask index-decisions --check
-          # 試験 binary がどれも `meta/suites/` に登録されているか（`DEC-60V7MK`）。
+          # 試験 binary がどれも `meta/verification/probes/` に登録されているか（`DEC-60V7MK`）。
           # 組み立てずに `cargo metadata` だけで見る。
           cargo xtask check-portfolio
       # consumer への契約（`DEC-NWRM7M`）。 Rust の実装も画面も組み立てずに、
@@ -303,7 +303,7 @@ jobs:
       # --fix を付けない。CI は直す場所ではない。
       - name: vp check
         run: bun run check:static
-      # story の axe と play。 件数を `meta/suites/ui.toml` と突き合わせる（`DEC-60V7MK`）。
+      # story の axe と play。 件数を `meta/verification/probes/` の登録と突き合わせる（`DEC-60V7MK`）。
       # 手元の `bun run check:ci` は上と合わせて同じものを走らせる。
       - name: story（受領証つき）
         run: cargo xtask test-receipt --runner bun

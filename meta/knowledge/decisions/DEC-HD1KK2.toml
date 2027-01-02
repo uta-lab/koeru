@@ -27,8 +27,4 @@ KOERU は「非公開のまま完成できる」ことを担保しているの�
 review_triggers = [
   'tracing-subscriber のフィルタでホワイトリストを表現しきれないと分かったとき',
 ]
-affects_components = [
-  'CMP-035',
-  'CMP-041',
-]
 affects_decisions = ['DEC-SX20K7']

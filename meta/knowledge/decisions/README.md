@@ -72,6 +72,7 @@
 | [DEC-A8ZMX9](DEC-A8ZMX9.toml) | 試唱と書き出しが同じ素材を、用途の違いを明示して選ぶ | 素材の解決は、用途（UseContext）を受ける1つの resolver が持つ | accepted |
 | [DEC-AA2QMS](DEC-AA2QMS.toml) | CVVC の候補順 | CVVC の候補順にも直前の音符を見せる | accepted |
 | [DEC-AAE1TA](DEC-AAE1TA.toml) | 方式変換 | 方式変換は上位から下位への書き出しだけを見込み、逆は採らない | accepted |
+| [DEC-AMNQ23](DEC-AMNQ23.toml) |  | まだ実装していない要件は、要件の側に理由つきで「未実装」と書く | accepted |
 | [DEC-AWC03S](DEC-AWC03S.toml) | 録音品質の判定 | 確認画面では、通常モードでも低確信度の理由を用語なしの言葉で出す | accepted |
 | [DEC-AWGSF7](DEC-AWGSF7.toml) | 中核体験 | 録音の途中でも自分の声で歌を聴けることを中核体験に置く | accepted |
 | [DEC-AZN4T6](DEC-AZN4T6.toml) | クラス名の畳み | 畳むのは外から来たものとの突き合わせ1箇所だけ。`tv` は畳まない入口から取り、`cn` で後勝ちにする | accepted |
@@ -176,4 +177,4 @@
 | [DEC-ZKQGJ0](DEC-ZKQGJ0.toml) | 画面の重心と視覚言語 | 中央に「育っていく声」を置く。声から決定的に形を生成し、ロゴも同じ規則から作る | accepted |
 | [DEC-ZQJND7](DEC-ZQJND7.toml) | 下位方式への移行 | 下位方式への書き出しを用意し、声質は検知せず素材の由来を提示する | superseded |
 
-166 件。
+167 件。

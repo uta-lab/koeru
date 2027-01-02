@@ -2,6 +2,7 @@ schema = 'requirement'
 id = 'REQ-C7SGHD'
 title = '一括編集の必須集合（12種）を本体機能として持つ'
 confidence = 'Assumption'
+unimplemented = '契約に値の一括適用の口があるだけで、実装は無い。 残りの種類は入力の形も決めていない'
 depends_on = [
   'REQ-555C6Q',
 ]

@@ -301,6 +301,7 @@ fn 件数は関係ごとに数える() {
             implemented: 1,
             targeted: 2,
             uncovered: 3,
+            unimplemented: 0,
         }
     );
 }
