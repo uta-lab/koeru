@@ -425,6 +425,14 @@ impl Take {
         }
     }
 
+    async fn capture(&self) -> Result<CaptureReport> {
+        let report = self
+            .session
+            .capture_report(&self.take)
+            .map_err(|e| unreadable(&e))?;
+        Ok(CaptureReport::of(&report))
+    }
+
     /// 派生物の状態。 テイクの確定とは別に進む。
     async fn analysis(&self, ctx: &Context<'_>) -> Result<AnalysisState> {
         analysis::state(ctx.data::<Services>()?, &self.session, self.take.id)
@@ -455,6 +463,32 @@ impl Take {
             hop: SampleCount(p.hop.into()),
             hz: p.hz,
         }))
+    }
+}
+
+#[derive(SimpleObject, Debug)]
+struct CaptureReport {
+    preroll_ms: f64,
+    discontinuities: i32,
+    peak_dbfs: Option<f64>,
+    clipped_runs: i32,
+    leading_margin_ms: f64,
+    trailing_margin_ms: f64,
+    has_required_margins: bool,
+}
+
+impl CaptureReport {
+    fn of(r: &stored::CaptureReport) -> Self {
+        let m = &r.metrics;
+        Self {
+            preroll_ms: r.preroll_ms,
+            discontinuities: int(r.discontinuities),
+            peak_dbfs: m.peak_dbfs.is_finite().then_some(m.peak_dbfs),
+            clipped_runs: int(m.full_scale_runs),
+            leading_margin_ms: m.leading_margin_ms,
+            trailing_margin_ms: m.trailing_margin_ms,
+            has_required_margins: m.has_required_margins(),
+        }
     }
 }
 

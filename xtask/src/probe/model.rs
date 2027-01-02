@@ -1,7 +1,6 @@
 //! Probe の定義・実行環境・実行結果の型（X04）。
 //!
-//! 定義の入力源は、記録の Probe（schema `probe`、[`ProbeDefinition::from_probe`]）と、
-//! まだ消していない `meta/suites/` の登録（[`ProbeDefinition::from_suite`]）。
+//! 定義の入力源は、記録の Probe（schema `probe`、[`ProbeDefinition::from_probe`]）。
 //!
 //! 状態は [`Status`] が5つに分ける。`NotRun` の理由は [`NotRunReason`]。
 //! 受領証（`target/receipts/*.json`）は今のところ `Passed` / `Failed` /
@@ -25,8 +24,6 @@ pub(crate) struct ProbeDefinition {
     pub(crate) backends: Vec<String>,
     /// native の backend でしか意味を持たない Probe か。 そうでない backend で走らせた
     /// 結果は、その Probe の主張について何も言わない（提案書 10.2）。
-    ///
-    /// SUITE の登録からは `backends` から決める（[`ProbeDefinition::from_suite`]）。
     pub(crate) requires_native: bool,
     pub(crate) min_cases: u64,
     pub(crate) manual: u64,
@@ -76,21 +73,6 @@ impl ProbeDefinition {
         if !CONTRACT_FIELDS.iter().any(|k| t.contains_key(*k)) {
             return Ok(None);
         }
-        Ok(Some(Self {
-            requires_native: t
-                .get("requires_native")
-                .and_then(toml::Value::as_bool)
-                .unwrap_or(false),
-            prerequisites: Prerequisites {
-                fixtures: list_of(t, "fixtures"),
-                ..Prerequisites::default()
-            },
-            ..Self::from_suite(t)?
-        }))
-    }
-
-    /// `meta/suites/` の1件の登録を読む。
-    pub(crate) fn from_suite(t: &toml::Table) -> Result<Self, String> {
         let id = str_of(t, "id").ok_or("id が無い")?.to_owned();
         let need = |k: &str| {
             str_of(t, k)
@@ -112,55 +94,33 @@ impl ProbeDefinition {
         } else {
             backends
         };
-        Ok(Self {
+        Ok(Some(Self {
             runner: need("runner")?,
             package: need("package")?,
             target: need("target")?,
             platforms: strings("platforms")?,
-            requires_native: is_native_only(&backends),
             backends,
+            requires_native: t
+                .get("requires_native")
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(false),
             min_cases: int("min_cases")
                 .and_then(|n| u64::try_from(n).ok())
                 .ok_or_else(|| format!("{id}: `min_cases` が無い、または負"))?,
             manual: int("manual")
                 .and_then(|n| u64::try_from(n).ok())
                 .unwrap_or(0),
-            prerequisites: Prerequisites::default(),
+            prerequisites: Prerequisites {
+                fixtures: list_of(t, "fixtures"),
+                ..Prerequisites::default()
+            },
             id,
-        })
+        }))
     }
 
     /// 同じ試験の登録か。
     pub(crate) fn is_same_test(&self, other: &Self) -> bool {
         self.runner == other.runner && self.package == other.package && self.target == other.target
-    }
-
-    /// 同じ試験の登録どうしで食い違う欄と、両方の値。 一覧の並びの違いは数えない。
-    pub(crate) fn differences(&self, other: &Self) -> Vec<String> {
-        let set = |values: &[String]| {
-            let mut values = values.to_vec();
-            values.sort();
-            values.join("・")
-        };
-        [
-            ("platforms", set(&self.platforms), set(&other.platforms)),
-            ("backends", set(&self.backends), set(&other.backends)),
-            (
-                "requires_native",
-                self.requires_native.to_string(),
-                other.requires_native.to_string(),
-            ),
-            (
-                "min_cases",
-                self.min_cases.to_string(),
-                other.min_cases.to_string(),
-            ),
-            ("manual", self.manual.to_string(), other.manual.to_string()),
-        ]
-        .into_iter()
-        .filter(|(_, mine, theirs)| mine != theirs)
-        .map(|(field, mine, theirs)| format!("{field} が {mine} と {theirs}"))
-        .collect()
     }
 
     /// `old` より弱くなった契約の欄と、その中身。 通る条件が緩むものだけを挙げる。
@@ -433,7 +393,7 @@ mod tests {
 
     fn probe() -> ProbeDefinition {
         ProbeDefinition {
-            id: "SUITE-fix-001".into(),
+            id: "PROBE-P00001".into(),
             runner: "cargo".into(),
             package: "p".into(),
             target: "lib".into(),
@@ -444,30 +404,6 @@ mod tests {
             manual: 0,
             prerequisites: Prerequisites::default(),
         }
-    }
-
-    fn suite(backends: &str) -> toml::Table {
-        format!(
-            "id = 'SUITE-fix-001'\nrunner = 'cargo'\npackage = 'p'\ntarget = 'lib'\n\
-             platforms = ['macos']\nmin_cases = 1\n{backends}"
-        )
-        .parse()
-        .expect("TOML")
-    }
-
-    #[test]
-    fn native_だけを名乗る_suite_は_native_が要る() {
-        let only = ProbeDefinition::from_suite(&suite("backends = ['native']")).expect("読める");
-        assert!(only.requires_native);
-        let both = ProbeDefinition::from_suite(&suite("backends = ['native', 'unsupported']"))
-            .expect("読める");
-        assert!(!both.requires_native);
-        // 書かなければ両方で数える。
-        let unset = ProbeDefinition::from_suite(&suite("")).expect("読める");
-        assert!(!unset.requires_native);
-        let unsupported =
-            ProbeDefinition::from_suite(&suite("backends = ['unsupported']")).expect("読める");
-        assert!(!unsupported.requires_native);
     }
 
     #[test]
@@ -503,7 +439,7 @@ mod tests {
             Status::Skipped,
         ] {
             let r = Receipt {
-                probe: "SUITE-fix-001".into(),
+                probe: "PROBE-P00001".into(),
                 package: "p".into(),
                 target: "lib".into(),
                 applies: true,

@@ -4,18 +4,20 @@
 //! あとに台帳とファイルに何が残るかを見る。
 
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use koeru_app_lib::Studio;
 use koeru_app_lib::commands::AppState;
 use koeru_app_lib::pump::PREROLL_MS;
-use koeru_app_lib::studio::AddSubbank;
+use koeru_app_lib::studio::{AddSubbank, Finish, TakeResult};
 use koeru_audio::DeviceId;
-use koeru_core::db::Ledger;
+use koeru_core::db::{CaptureId, Ledger};
 use koeru_core::order::Mode;
 use koeru_model::id::SubbankId;
 use koeru_runtime::OperationId;
 use koeru_runtime::audio::InputLeaseId;
+use koeru_runtime::jobs::{JobKind, JobSpec, Priority};
 use serde_json::{Value, json};
 use tauri::test::MockRuntime;
 use tauri::{App, Manager as _, WebviewWindow};
@@ -45,6 +47,13 @@ fn operations() -> Value {
         "rename": mutation("RenameTake", "renameTake", receipt,
             "... on TakeRenamed { take { id label } }"),
         "reads": READS,
+        "report": "query C($lease: ProjectLease!, $take: TakeId!) {
+            r: project(lease: $lease) { ... on Project { recording { take(id: $take) {
+              validity durationMs analysis { ... on AnalysisFailed { message } }
+              capture {
+                prerollMs discontinuities peakDbfs clippedRuns
+                leadingMarginMs trailingMarginMs hasRequiredMargins
+              } } } } } }",
         "wave": "query W($input: WaveformWindowInput!) { r: waveformWindow(input: $input) {
             __typename ... on WaveformWindow { columns { low high } }
             ... on Problem { code message } } }",
@@ -470,6 +479,89 @@ fn 録音の画面が読むものは_旧いコマンドが返していたもの�
     let switched = same(None);
     assert_ne!(switched["recording"]["order"], first["recording"]["order"]);
     same(Some(second));
+}
+
+/// テイクを録ったときの記録。
+fn report_of(d: &Desk, take: i32) -> Value {
+    let variables = json!({ "lease": d.lease, "take": take.to_string() });
+    let response = support::execute(&d.window, "report", variables).expect("応答が返ること");
+    assert_eq!(response.get("errors"), None, "{response}");
+    response["data"]["r"]["recording"]["take"].clone()
+}
+
+/// 確定が測った値を、`report` の応答と同じ形に並べる。 無音なら `peak_dbfs` は null になる。
+fn report_from(old: &TakeResult) -> Value {
+    let m = &old.metrics;
+    json!({
+        "validity": if old.invalidated { "INVALIDATED_BY_DROPOUT" } else { "VALID" },
+        "durationMs": old.duration_ms,
+        // 落ちた工程の文。 画面は「保存はできています」に添える。
+        "analysis": old.followup.as_ref().map_or(Value::Null, |e| json!({ "message": e.message })),
+        "capture": {
+            "prerollMs": old.preroll_ms, "discontinuities": old.discontinuities,
+            "peakDbfs": m.peak_dbfs, "clippedRuns": m.full_scale_runs,
+            "leadingMarginMs": m.leading_margin_ms,
+            "trailingMarginMs": m.trailing_margin_ms,
+            "hasRequiredMargins": m.has_required_margins(),
+        },
+    })
+}
+
+#[test]
+fn 録ったときの記録は_確定が測った値と同じ() {
+    let d = desk("report");
+    let state = d.app.state::<AppState>();
+    let finish = || {
+        let capture = CaptureId::parse(&d.start()).expect("UUID");
+        d.mic.source.drop_out();
+        let done = state
+            .test_lock_studio()
+            .finish_capture(&OperationId::generate(), &capture)
+            .expect("確定できること");
+        let Finish::Committed { result, .. } = done else {
+            panic!("確定すること: {done:?}");
+        };
+        *result
+    };
+    let compared = |result: TakeResult| {
+        let new = report_of(&d, result.take_id);
+        assert_eq!(rounded(new), rounded(report_from(&result)));
+    };
+    let analyzed = finish();
+    assert!(analyzed.preroll_ms > 0.0, "遡れていること");
+    compared(analyzed);
+
+    let row = d.row.clone();
+    let hummed = state.test_lock_studio().test_derive_take(&row, hum);
+    compared(hummed.expect("確定できること"));
+
+    // 解析の作業スレッドを塞ぎ、待ちのうちに期限を迎えさせる。 確定のときに分かっていた
+    // ことは残る。
+    let (release, hold) = mpsc::channel::<()>();
+    {
+        let lease = *state.project_runtime().expect("開いていること").lease();
+        let mut studio = state.test_lock_studio();
+        studio.test_set_analysis_deadline(Duration::from_millis(50));
+        let wait = move |_: &_| {
+            let _ = hold.recv();
+            Ok(())
+        };
+        studio
+            .jobs()
+            .submit(JobSpec::new(
+                lease,
+                JobKind::Analysis,
+                Priority::PostRecording,
+                wait,
+            ))
+            .expect("受け付けること");
+    }
+    let late = finish();
+    let failed = late.followup.as_ref().expect("期限切れが載る").code;
+    assert_eq!(failed, "jobs.deadline_exceeded");
+    assert!(late.preroll_ms > 0.0, "遡れていること");
+    compared(late);
+    drop(release);
 }
 
 /// 1音の曲を取り込み、その識別子を返す。

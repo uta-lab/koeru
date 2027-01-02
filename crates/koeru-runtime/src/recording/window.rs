@@ -151,7 +151,7 @@ impl ProjectRuntime {
         Ok((map, w.rate_hz))
     }
 
-    fn master_of(&self, take: &Take) -> Result<Wav, WavError> {
+    pub(super) fn master_of(&self, take: &Take) -> Result<Wav, WavError> {
         let mut file = File::open(self.dir().root().join(&take.rel_path))
             .map_err(|source| WavError::Io { op: "open", source })?;
         wav::read(&mut file)

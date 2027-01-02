@@ -22,7 +22,7 @@ formalized_as = ['REQ-fix-001']
 
 [[requirement]]
 id = 'TR-fix-02'
-title = '採用していない部品にしか結びつかない'
+title = '調査にしか結びつかない'
 confidence = 'Fact'
 statement = '本文'
 
@@ -53,49 +53,6 @@ confidence = 'Fact'
 statement = '本文'
 ";
 
-const COMPONENTS: &str = "schema = 'component-ledger'
-
-[[component]]
-id = 'CMP-fix-001'
-name = '採用'
-purpose = '用途'
-license = 'MIT'
-status = '採用'
-decided_by = 'DEC-fix-001'
-domains = ['fix']
-supports_requirements = ['TR-fix-01']
-
-[[component]]
-id = 'CMP-fix-002'
-name = '不適'
-purpose = '用途'
-license = 'GPL'
-status = '不適'
-decided_by = 'DEC-fix-001'
-domains = ['fix']
-supports_requirements = ['TR-fix-02']
-
-[[component]]
-id = 'CMP-fix-003'
-name = '採用候補'
-purpose = '用途'
-license = 'MIT'
-status = '採用候補'
-domains = ['fix']
-supports_requirements = ['TR-fix-02']
-";
-
-const DECISION: &str = "schema = 'decision'
-id = 'DEC-fix-001'
-title = '採否'
-status = 'accepted'
-owner = 'x'
-options = ['a']
-selected = 'a'
-rationale = '理由'
-review_triggers = ['t']
-";
-
 const EVIDENCE: &str = "schema = 'evidence'
 id = 'EVID-fix-001'
 title = '調査'
@@ -106,17 +63,16 @@ confidence = 'Fact'
 supports_requirements = ['TR-fix-02']
 ";
 
-const SUITES: &str = "schema = 'test-portfolio'
-
-[[suite]]
-id = 'SUITE-fix-001'
+const PROBE: &str = "schema = 'probe'
+id = 'PROBE-P00001'
 title = '試験1'
+method = 'executed-test'
+targets = ['TR-fix-01', 'TR-fix-03']
 runner = 'cargo'
 package = 'xtask'
 target = 'lib'
 platforms = ['macos']
 min_cases = 1
-contracts = ['TR-fix-01', 'TR-fix-03', 'DEC-fix-001']
 ";
 
 const FSL: &str = "model Fix {
@@ -125,7 +81,7 @@ const FSL: &str = "model Fix {
 }
 ";
 
-const COMPONENTS_PATH: &str = "meta/evidence/components.toml";
+const PROBE_PATH: &str = "meta/verification/probes/PROBE-P00001.toml";
 const CODE_PATH: &str = "crates/x/src/a.rs";
 
 /// 領域を大文字に直す。
@@ -136,10 +92,8 @@ fn up(text: &str) -> String {
 fn files() -> BTreeMap<String, String> {
     [
         ("meta/requirements/fix.toml", REQUIREMENTS),
-        (COMPONENTS_PATH, COMPONENTS),
         ("meta/evidence/EVID-fix-001.toml", EVIDENCE),
-        ("meta/decisions/DEC-fix-001.toml", DECISION),
-        ("meta/suites/cargo.toml", SUITES),
+        (PROBE_PATH, PROBE),
         ("specs/fix.fsl", FSL),
         (CODE_PATH, "// `TR-fix-01` を守る。\n"),
     ]
@@ -235,31 +189,19 @@ fn 引用を1つ消すと_その要件だけが_implements_から外れる() {
     assert!(!row(&after, "TR-fix-06").implements.is_covered());
 }
 
-/// 台帳の採用行は、あっても無くても数を変えない。
-#[test]
-fn 部品の台帳は_implements_を変えない() {
-    let adopted = COMPONENTS.replace("status = '採用候補'", "status = '採用'");
-    let mut f = files();
-    f.insert(COMPONENTS_PATH.to_owned(), up(&adopted));
-    let with = coverage_of(&f);
-    f.remove(COMPONENTS_PATH);
-    assert_eq!(with, coverage_of(&f));
-    assert_eq!(with.summary().implemented, 1);
-}
-
 #[test]
 fn formalizes_implements_targets_は別々に出る() {
     let coverage = coverage_of(&files());
     let all = row(&coverage, "TR-fix-01");
     assert_eq!(all.formalizes.by, ids(&["REQ-fix-001"]));
     assert_eq!(all.implements.by, sources(&[CODE_PATH]));
-    assert_eq!(all.targets.by, ids(&["SUITE-fix-001"]));
+    assert_eq!(all.targets.by, ids(&["PROBE-P00001"]));
 
     // どれか1つだけ覆っている要件は、ほかの関係を覆っているようには見えない。
     let probe_only = row(&coverage, "TR-fix-03");
     assert!(!probe_only.formalizes.is_covered());
     assert!(!probe_only.implements.is_covered());
-    assert_eq!(probe_only.targets.by, ids(&["SUITE-fix-001"]));
+    assert_eq!(probe_only.targets.by, ids(&["PROBE-P00001"]));
 
     let formal_only = row(&coverage, "TR-fix-04");
     assert_eq!(formal_only.formalizes.by, ids(&["FB-fix-001"]));
@@ -310,10 +252,8 @@ fn 件数は関係ごとに数える() {
 fn 何も覆われていない要件だけの_repository() {
     let mut f = files();
     for path in [
-        COMPONENTS_PATH,
         "meta/evidence/EVID-fix-001.toml",
-        "meta/decisions/DEC-fix-001.toml",
-        "meta/suites/cargo.toml",
+        PROBE_PATH,
         "specs/fix.fsl",
         CODE_PATH,
     ] {
@@ -350,46 +290,49 @@ fn 要件が無ければ空() {
 
 #[test]
 fn 上限の要件も要件として並び_確かめる_probe_を持てる() {
-    let budget = "schema = 'budget'
-id = 'BUDGET-fix-001'
+    let budget = "schema = 'requirement'
+id = 'REQ-X00001'
 title = '予算'
+statement = '上限'
+operator = '<='
 limit = 1500
 unit = 'MB'
 scope = '条件'
+
+[[allocations]]
+name = '共通'
+value = 400
 ";
-    let suites = SUITES.replace(
-        "contracts = ['TR-fix-01', 'TR-fix-03', 'DEC-fix-001']",
-        "contracts = ['BUDGET-fix-001']",
-    );
+    let probe = PROBE.replace("['TR-fix-01', 'TR-fix-03']", "['REQ-X00001']");
     let mut f = files();
-    f.insert(up("meta/budgets/BUDGET-fix-001.toml"), up(budget));
-    f.insert("meta/suites/cargo.toml".to_owned(), up(&suites));
+    f.insert(
+        "meta/requirements/REQ-X00001.toml".to_owned(),
+        budget.to_owned(),
+    );
+    f.insert(PROBE_PATH.to_owned(), up(&probe));
     let coverage = coverage_of(&f);
-    let r = row(&coverage, "BUDGET-fix-001");
+    let r = row(&coverage, "REQ-X00001");
     assert_eq!(r.title.as_deref(), Some("予算"));
-    assert_eq!(r.targets.by, ids(&["SUITE-fix-001"]));
+    assert_eq!(r.targets.by, ids(&["PROBE-P00001"]));
 }
 
-/// 試験が FSL の contract を `targets` で指しても、要件の `targets` の数は変わらない。
-/// この軸が数えるのは、要件へ張られた edge だけ（`DEC-FDA2XB` の5を D02 で決めたとき）。
+/// Probe が FSL の contract を `targets` で指しても、要件の `targets` の数は変わらない。
+/// この軸が数えるのは、要件へ張られた edge だけ。
 #[test]
 fn contract_への_targets_は要件の_targets_の数を変えない() {
-    let with_contracts = |contracts: &str| {
+    let with_targets = |targets: &str| {
         let mut f = files();
         f.insert(
-            "meta/suites/cargo.toml".to_owned(),
-            up(&SUITES.replace(
-                "contracts = ['TR-fix-01', 'TR-fix-03', 'DEC-fix-001']",
-                &format!("contracts = {contracts}"),
-            )),
+            PROBE_PATH.to_owned(),
+            up(&PROBE.replace("['TR-fix-01', 'TR-fix-03']", targets)),
         );
         coverage_of(&f)
     };
-    let without = with_contracts("['TR-fix-01']");
-    let with = with_contracts("['TR-fix-01', 'REQ-fix-001', 'FB-fix-001']");
+    let without = with_targets("['TR-fix-01']");
+    let with = with_targets("['TR-fix-01', 'REQ-fix-001', 'FB-fix-001']");
     assert_eq!(with.summary(), without.summary());
     assert_eq!(with.requirements, without.requirements);
-    assert_eq!(row(&with, "TR-fix-01").targets.by, ids(&["SUITE-fix-001"]));
+    assert_eq!(row(&with, "TR-fix-01").targets.by, ids(&["PROBE-P00001"]));
 }
 
 /// 実在する meta を読ませる。 全要件が1行ずつ載り、graph から読む関係の件数は edge と一致する。

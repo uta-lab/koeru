@@ -1,13 +1,12 @@
 //! `cargo xtask check-meta`
 //!
 //! 記録は [`KnowledgeSnapshot`] から読み、欄の参照先は `legacy_registry` の登録で組んだ
-//! `SemanticGraph` で引く。 `toml::Table` は触らない。 出力は載せ替える前と1字も違わない
-//! ——文言も、並びも。
+//! `SemanticGraph` で引く。 `toml::Table` は触らない。
 //!
 //! 参照先の並びは graph の edge の並びに任せない。 edge は `Relation` の順（起点の ID、
-//! 行き先、名前）に並び直されるが、報告の並びは「ファイルの順、欄の宣言の順、欄の中の順」
-//! だった。 graph は「その ID がその種類の node として在るか」を答える口として使い、
-//! どの順に尋ねるかはここが決める。
+//! 行き先、名前）に並び直されるが、報告の並びは「ファイルの順、欄の宣言の順、欄の中の順」。
+//! graph は「その ID がその種類の node として在るか」を答える口として使い、どの順に尋ねるかは
+//! ここが決める。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -145,8 +144,7 @@ fn find_req(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// 付け直しで opaque になる schema。 部品・予算・規模・性能目標・プロファイル・試験の登録は、
-/// 付け直しでは ID を変えない。
+/// 付け直しで opaque になる schema。 規模とプロファイルの ID は、付け直しでは変えない。
 const RENUMBERED_SCHEMAS: &[&str] = &[
     "requirement-set",
     "requirement",
@@ -361,40 +359,6 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
-    let decisions: BTreeSet<String> = snapshot
-        .by_schema("decision")
-        .filter_map(|r| r.str("id").map(str::to_owned))
-        .collect();
-    let mut components = 0usize;
-    for r in snapshot.by_schema("component-ledger") {
-        components += 1;
-        let file = r.provenance().path().display();
-        // 採否は判断記録が持つ。台帳が指す先が実在すること。
-        if let Some(d) = r.str("decided_by")
-            && !decisions.contains(d)
-        {
-            rep.error_at(
-                "meta.component-unknown-decision",
-                at(r),
-                format!("{file}: decided_by の `{d}` という判断記録は存在しない"),
-            );
-        }
-        // 決め切った採否には、理由と撤回条件が要る。 それを持つのは判断記録だけ。
-        // 「採用候補」「条件付き」「要調査」はまだ決めていないので対象外。
-        if matches!(r.str("status"), Some("採用" | "不適")) && r.str("decided_by").is_none() {
-            let id = r.str("id").unwrap_or("?");
-            rep.error_at(
-                "meta.component-missing-decision",
-                at(r),
-                format!(
-                    "{file}: `{id}` は採否を決めているのに decided_by が無い。\
-                     理由と撤回条件を持つ判断記録へ繋ぐこと"
-                ),
-            );
-        }
-    }
-    let targets = snapshot.by_schema("target-set").count();
-
     // 参照できる ID。1件1ファイルのものと、収集ファイルの項目の両方。
     let mut ids: BTreeMap<String, PathBuf> = BTreeMap::new();
     for r in snapshot.records() {
@@ -486,31 +450,9 @@ pub(crate) fn check_meta(ctx: &CheckContext<'_>, rep: &mut Report) {
         }
     }
 
-    // suite が支える契約（`DEC-60V7MK`）。 技術要件・FSL・meta のどれかに実在すること。
-    // 収集ファイルの項目の中の欄なので、上の走査（ファイル直下だけを見る）には入らない。
-    for r in snapshot.by_schema("test-portfolio") {
-        let id = r.str("id").unwrap_or("?");
-        for c in r.strs("contracts") {
-            if !(tr.contains(&c) || fsl.contains(&c) || ids.contains_key(&c)) {
-                rep.error_at(
-                    "meta.suite-unknown-contract",
-                    at(r),
-                    format!(
-                        "{}: {id} の contracts の `{c}` は存在しない",
-                        r.provenance().path().display()
-                    ),
-                );
-            }
-        }
-    }
-
     rep.note_code(
         "meta.summary",
-        format!(
-            "FSL の要求 {} 件 / 技術要件 {} 件 / 部品台帳 {components} 件 / 性能目標 {targets} 件",
-            fsl.len(),
-            tr.len()
-        ),
+        format!("FSL の要求 {} 件 / 技術要件 {} 件", fsl.len(), tr.len()),
     );
     // ファイル単位の数え方。 記録ではなく、読んだファイルの数。
     rep.note_code(
@@ -558,8 +500,6 @@ mod tests {
         "meta.unknown-reference",
         "meta.unknown-requirement-reference",
         "meta.unknown-fsl-reference",
-        "meta.suite-unknown-contract",
-        "meta.component-unknown-decision",
         "verification.unknown-evidence",
         "verification.unknown-hypothesis",
     ];
@@ -580,11 +520,6 @@ mod tests {
             "decision" => ("decisions/DEC-X00001.toml", None, "DEC-X00001"),
             "question" => ("questions/Q-X00001.toml", None, "Q-X00001"),
             "evidence" => ("evidence/EVID-X00001.toml", None, "EVID-X00001"),
-            "budget" => ("budgets/BUDGET-fix-001.toml", None, "BUDGET-fix-001"),
-            "target-set" => ("budgets/x.toml", Some("target"), "TGT-fix-001"),
-            "scale-reference" => ("budgets/SCALE-fix-001.toml", None, "SCALE-fix-001"),
-            "component-ledger" => ("evidence/components.toml", Some("component"), "CMP-fix-001"),
-            "test-portfolio" => ("suites/x.toml", Some("suite"), "SUITE-fix-001"),
             "profile" => ("profiles/PROFILE-fix-1.toml", None, "PROFILE-fix-1"),
             "design-hypothesis" => ("hypotheses/HYP-X00001.toml", None, "HYP-X00001"),
             "requirement" => ("requirements/REQ-X00001.toml", None, "REQ-X00001"),
@@ -625,7 +560,7 @@ mod tests {
             for field in fields {
                 seen += 1;
                 let value = match field.name {
-                    "superseded_by" | "decided_by" | "closed_by" | "resolved_by" | "question" => {
+                    "superseded_by" | "closed_by" | "resolved_by" | "question" => {
                         format!("'{MISSING}'")
                     }
                     _ => format!("['{MISSING}']"),

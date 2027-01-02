@@ -519,26 +519,29 @@ fn 台帳の一手が途中で落ちると_テイクも受領証も残らず_孤
 
 #[test]
 fn 確定のあとで解析を置けなくても_テイクは確定している() {
-    let mut b = bench("derive");
-    let capture = b.start();
-    b.refuse_insert("take_analysis");
-    let done = b
-        .studio
-        .finish_capture(&OperationId::generate(), &capture)
-        .expect("確定できること");
-    let Finish::Committed { result, .. } = done else {
-        panic!("確定すること: {done:?}");
-    };
-    let followup = result.followup.expect("落ちた工程を返すこと");
-    assert_eq!(followup.outcome, FailureOutcome::Committed);
-    assert_eq!(
-        b.trace(),
-        Trace {
-            files: vec![b.wav(1)],
-            intents: vec![intent("committed", true)],
-            takes: vec![(1, true, true)],
-        }
-    );
+    for table in ["take_analysis", "take_metrics"] {
+        let mut b = bench(table);
+        let capture = b.start();
+        b.refuse_insert(table);
+        let done = b
+            .studio
+            .finish_capture(&OperationId::generate(), &capture)
+            .expect("確定できること");
+        let Finish::Committed { result, .. } = done else {
+            panic!("確定すること: {done:?}");
+        };
+        let followup = result.followup.expect("落ちた工程を返すこと");
+        assert_eq!(followup.outcome, FailureOutcome::Committed, "{table}");
+        assert_eq!(
+            b.trace(),
+            Trace {
+                files: vec![b.wav(1)],
+                intents: vec![intent("committed", true)],
+                takes: vec![(1, true, true)],
+            },
+            "{table}"
+        );
+    }
 }
 
 #[test]
