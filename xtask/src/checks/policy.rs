@@ -367,6 +367,7 @@ fn has_top_level_key(text: &str, key: &str) -> bool {
 mod tests {
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
     use crate::diagnostic::Severity;
@@ -374,7 +375,13 @@ mod tests {
 
     /// 一時ディレクトリに、渡されたファイルを置く。
     fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("xtask-policy-{}-{name}", std::process::id()));
+        // 試験は並んで走る。 同じ名前を渡しても、同じ場所を書き換え合わない。
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let unique = NEXT.fetch_add(1, Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "xtask-policy-{}-{unique}-{name}",
+            std::process::id()
+        ));
         if root.exists() {
             fs::remove_dir_all(&root).expect("前の実行の分を消せる");
         }
