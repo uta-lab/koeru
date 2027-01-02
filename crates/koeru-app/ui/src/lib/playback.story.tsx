@@ -3,11 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
 
 import { Button } from "~/components/button";
-import { PlayTakeDocument, StopPlaybackDocument } from "~/gql/graphql";
+import { PlayTakeDocument, SingSongDocument, StopPlaybackDocument } from "~/gql/graphql";
 import { on, send } from "~/lib/graphql/bridge.mock";
 import type { PlaybackId, ProjectLease } from "~/lib/graphql/scalars";
 import { api, errorMessage } from "~/lib/ipc";
-import { playTake, singing, stopPlayback } from "~/lib/playback";
+import { playTake, stopPlayback } from "~/lib/playback";
+import { singSong } from "~/lib/songs";
 
 /*
  * 再生の持ち場所の約束を見る。 部品ではないので `components/` に置かない。
@@ -21,10 +22,7 @@ const PROJECT = "lease" as ProjectLease;
 const Holder = () => {
   const queryClient = useQueryClient();
   const play = useMutation({ mutationFn: () => playTake(queryClient, PROJECT, 1) });
-  // 歌い出しは返らないままにする。 「止める」は待たない。
-  const sing = useMutation({
-    mutationFn: () => singing(queryClient, new Promise<never>(() => {})),
-  });
+  const sing = useMutation({ mutationFn: () => singSong(queryClient, PROJECT, "s1") });
   const stop = useMutation({ mutationFn: () => stopPlayback(queryClient) });
 
   return (
@@ -67,19 +65,28 @@ export const 鳴らしたものを名指しで止める: Story = {
   },
 };
 
-/** 旧コマンドの曲は名前が返らない。 */
-export const 歌わせたあとは丸ごと止める: Story = {
+export const 歌わせた曲も名指しで止める: Story = {
   render: () => <Holder />,
   beforeEach: () => {
     on(PlayTakeDocument).respond(() => started("p1"));
+    on(SingSongDocument).respond(() => ({
+      singSong: {
+        outcome: {
+          __typename: "SongPlaybackStarted",
+          playback: "s1p" as PlaybackId,
+          durationMs: 1000,
+          pitchRegionSwitches: [],
+        },
+      },
+    }));
     stopped("PlaybackStopped");
   },
   play: async ({ canvasElement }) => {
     await press(canvasElement, "鳴らす");
     await press(canvasElement, "歌わせる");
     await press(canvasElement, "止める");
-    await waitFor(() => expect(api.stopPreview).toHaveBeenCalledTimes(1));
-    await expect(名指しした数()).toEqual([]);
+    await waitFor(() => expect(名指しした数()).toEqual([{ playback: "s1p" }]));
+    await expect(api.stopPreview).not.toHaveBeenCalled();
   },
 };
 

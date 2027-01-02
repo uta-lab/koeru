@@ -32,13 +32,14 @@ import { ToneProgressList } from "~/components/tone-progress";
 import { VoiceHeader, type VoiceTab } from "~/components/voice-header";
 import { VoicePortrait } from "~/components/voice-portrait";
 import { VoiceSettings } from "~/components/voice-settings";
+import { graphql } from "~/gql";
 import type { ChooseRecordingOrderMutationVariables } from "~/gql/graphql";
-import { newOperationId } from "~/lib/graphql/client";
+import { graphqlQuery, newOperationId } from "~/lib/graphql/client";
 import type { DeviceId, ProjectLease } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery } from "~/lib/input-lease";
-import { api, errorMessage } from "~/lib/ipc";
-import { playGuidePitch, playTake, singing, stopPlayback } from "~/lib/playback";
-import { ledgerKey, reviewQueueQuery, songStatusQuery, voiceStateQuery } from "~/lib/queries";
+import { errorMessage } from "~/lib/ipc";
+import { playGuidePitch, playTake, stopPlayback } from "~/lib/playback";
+import { ledgerKey, reviewQueueQuery } from "~/lib/queries";
 import {
   chooseRecordingOrder,
   guideQuery,
@@ -48,7 +49,47 @@ import {
   rowsQuery,
   upcomingQuery,
 } from "~/lib/recording";
+import { singSong } from "~/lib/songs";
 import { useRecorder } from "~/lib/use-recorder";
+
+const VoiceScreenDocument = graphql(`
+  query VoiceScreen($lease: ProjectLease!) {
+    project(lease: $lease) {
+      __typename
+      ... on Project {
+        displayName
+        method
+        voice {
+          required
+          ...VoicePortrait_VoiceSummary
+        }
+        recording {
+          subbanks {
+            progress {
+              rows
+            }
+          }
+        }
+        repertoire {
+          bank {
+            id
+            title
+            singable
+            coverage {
+              missingUnits
+            }
+            ...SongList_Song
+            ...SongDetail_Song
+            ...SongKey_Song
+          }
+        }
+      }
+      ... on Problem {
+        message
+      }
+    }
+  }
+`);
 
 /** 回り込みの確認と音高提示に使う音（MIDI）。C4。 */
 const GUIDE_MIDI = 60;
@@ -122,12 +163,11 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
    */
   const [
     { data: progress },
-    { data: voice },
+    { data: opened },
     {
       data: { items: rows },
     },
     { data: reviewEntries },
-    { data: songs },
     { data: devices },
     { data: chosen },
     { data: upcoming },
@@ -137,16 +177,21 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
   ] = useSuspenseQueries({
     queries: [
       progressQuery(lease),
-      voiceStateQuery(id),
+      graphqlQuery(VoiceScreenDocument, { lease }),
       rowsQuery(lease),
       reviewQueueQuery(id),
-      songStatusQuery(id),
       inputDevicesQuery(),
       inputQuery(lease),
       upcomingQuery(lease),
       guideQuery(lease),
     ],
   });
+  if (opened.project.__typename !== "Project") throw new Error(opened.project.message);
+  const { displayName, voice, recording: facet } = opened.project;
+  // 方式の字は小文字の綴り（`~/lib/labels` の `methodLabel`）。
+  const method = opened.project.method.toLowerCase();
+  const songs = opened.project.repertoire.bank;
+  const rowCount = facet.subbanks.reduce((n, s) => n + s.progress.rows, 0);
 
   /*
    * 提示順（`REQ-H7KYYF`）。
@@ -186,7 +231,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
   /** 曲の面で選んでいる曲。 */
   const [songId, setSongId] = useState<string | null>(null);
   /** 名前。改名で動く（`DEC-DC5MGR`）。 */
-  const [name, setName] = useState(voice.display_name);
+  const [name, setName] = useState(displayName);
   /** 確定した直後だけ環を伸ばす（`DEC-ZKQGJ0`）。 */
   const [grown, setGrown] = useState(0);
 
@@ -280,7 +325,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
 
   /** 曲を歌わせる（`REQ-0QA00K`）。先頭フレーズができた時点で鳴りはじめる。 */
   const sing = useMutation({
-    mutationFn: (songId: string) => singing(queryClient, api.singSong(songId)),
+    mutationFn: (songId: string) => singSong(queryClient, lease, songId),
     onMutate: () => setError(null),
     onError: fail,
     /*
@@ -290,7 +335,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
      * 黙って鳴らすと、そこだけ別人に聞こえた理由が分からない。
      */
     onSuccess: (sung) => {
-      const n = sung.subbank_switches.length;
+      const n = sung.pitchRegionSwitches.length;
       if (n > 0) {
         setStatus(`音の高さの区画が ${n} 箇所で切り替わりました`);
       }
@@ -308,11 +353,11 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
    *
    * 既定は「まだ歌えない曲のうち先頭」。 曲の面は次に何を録るかを決める場所なので、
    * 全部録れている曲を開いても、そこに読むものが無い。
-   * `song_status` は手が届く順に返す（`REQ-WP18MC`）ので、先頭が歌える曲になる。
+   * `RepertoireFacet.bank` は手が届く順に返す（`REQ-WP18MC`）ので、先頭が歌える曲になる。
    */
   const selectedSong =
     songs.find((s) => s.id === songId) ??
-    songs.find((s) => s.missing_units > 0) ??
+    songs.find((s) => s.coverage.missingUnits > 0) ??
     songs[0] ??
     null;
   /**
@@ -335,7 +380,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
     <main className="flex h-full flex-col overflow-hidden">
       <VoiceHeader
         name={name}
-        method={voice.method}
+        method={method}
         deviceName={deviceName}
         tab={tab}
         onTab={(next) => void navigate({ to: "/voice", search: { id, tab: next } })}
@@ -383,7 +428,7 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
           */}
           <div className="flex min-h-0 min-w-0 max-w-115 flex-1 flex-col items-center gap-3 overflow-y-auto max-[1200px]:max-w-none max-[1200px]:flex-none max-[1200px]:overflow-visible">
             <VoicePortrait
-              state={voice}
+              voice={voice}
               preparing={sing.isPending}
               onStop={() => stopPreview.mutate()}
               grow={grown > 0}
@@ -484,14 +529,14 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                   選択に紐づけると、1曲も無い人には永久に出てこない。
                 */}
                 <Suspense fallback={<CardSkeleton title="曲を持ち込む" />}>
-                  <SongBank voiceId={id} onImported={setSongId} />
+                  <SongBank lease={lease} onImported={setSongId} />
                 </Suspense>
 
                 {selectedSong !== null && (
                   <>
                     <Suspense fallback={<CardSkeleton title={selectedSong.title} />}>
                       <SongDetail
-                        voiceId={id}
+                        lease={lease}
                         song={selectedSong}
                         onRecordFrom={(rowId) => {
                           void navigate({ to: "/voice", search: { id, tab: "sound" } });
@@ -500,11 +545,11 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
                       />
                     </Suspense>
                     {/* キーは本人が決める（`REQ-111XHB`, `DEC-0578FF`）。 */}
-                    <SongKey song={selectedSong} />
+                    <SongKey lease={lease} song={selectedSong} />
                     {/* 歌いたいところを目標にする（`REQ-HY9FJS`, `REQ-3C7JZY`）。 */}
                     <Suspense fallback={<CardSkeleton title={selectedSong.title} />}>
                       <SongTarget
-                        voiceId={id}
+                        lease={lease}
                         songId={selectedSong.id}
                         title={selectedSong.title}
                       />
@@ -668,8 +713,8 @@ const VoiceBody = ({ id, lease, tab, retakeRow }: OpenVoiceProps & { lease: Proj
             <VoiceSettings
               id={id}
               name={name}
-              method={voice.method}
-              rows={voice.rows}
+              method={method}
+              rows={rowCount}
               onRenamed={setName}
             />
           )}

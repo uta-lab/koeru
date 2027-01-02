@@ -29,22 +29,15 @@ const NETWORK_CRATES: [&str; 9] = [
     "tungstenite",
 ];
 
-/// 合成の経路は HTTP クライアントを引かない（`REQ-2EM14Y`）。
+/// どの crate も HTTP クライアントを直接は引かない（`REQ-2EM14Y`）。
 ///
 /// `koeru-app` は Tauri を引き、Tauri は `reqwest` を引く（asset protocol のため）。
-/// これは KOERU が通信することを意味しない。 止めるべきなのは
-/// 「合成・録音・ドメインの経路が外へ出ること」なので、そこを見る。
+/// これは KOERU が通信することを意味しないので、間接の依存は見ない。
 #[test]
-fn 合成の経路がhttpクライアントを引かない() {
+fn どの_crate_もhttpクライアントを直接引かない() {
     let root = repo_root();
-    for crate_name in [
-        "koeru-model",
-        "koeru-formats",
-        "koeru-core",
-        "koeru-synth",
-        "koeru-audio",
-    ] {
-        let manifest = root.join("crates").join(crate_name).join("Cargo.toml");
+    for crate_name in workspace_crates(&root) {
+        let manifest = root.join("crates").join(&crate_name).join("Cargo.toml");
         let text = std::fs::read_to_string(&manifest).expect("読めること");
         for name in NETWORK_CRATES {
             assert!(
@@ -53,27 +46,26 @@ fn 合成の経路がhttpクライアントを引かない() {
             );
         }
     }
-    println!("合成・録音・ドメインの経路に HTTP クライアントは無い");
+    println!("どの crate も HTTP クライアントを直接引いていない");
 }
 
-/// KOERU 自身のコードが HTTP クライアントを使わない（`REQ-2EM14Y`, `REQ-3WGS3C`）。
+/// KOERU 自身のコードが外へ出ない（`REQ-2EM14Y`, `REQ-3WGS3C`）。
 ///
-/// Tauri が引いているものを、こちらから呼ばない。
+/// Tauri が引いている HTTP クライアントを、こちらから呼ばない。 標準の socket も開かない。
+///
+/// 同意を取り消したあとに何も送らないこと（`REQ-3QBQDJ`、`REQ-DEEM8M`）は、いまは
+/// 送る経路がどこにも無いことで成り立っている。 送る層を足すとここが落ちる。 そのときは
+/// 許す場所を1つだけ書き、送る直前に同意を見る試験を足す。
 #[test]
-fn 自分のコードがhttpクライアントを呼ばない() {
+fn 自分のコードが外へ出ない() {
     let root = repo_root();
     let mut found = Vec::new();
-    for crate_name in [
-        "koeru-model",
-        "koeru-formats",
-        "koeru-core",
-        "koeru-synth",
-        "koeru-audio",
-        "koeru-runtime",
-        "koeru-app",
-    ] {
-        let src = root.join("crates").join(crate_name).join("src");
+    for crate_name in workspace_crates(&root) {
+        let src = root.join("crates").join(&crate_name).join("src");
         walk(&src, &mut |path, text| {
+            if opens_socket(text) {
+                found.push(format!("{} が socket を使っている", path.display()));
+            }
             for name in NETWORK_CRATES {
                 let ident = name.replace('-', "_");
                 if text.contains(&format!("{ident}::")) {
@@ -83,7 +75,24 @@ fn 自分のコードがhttpクライアントを呼ばない() {
         });
     }
     assert!(found.is_empty(), "{found:?}");
-    println!("自分のコードは HTTP クライアントを呼んでいない");
+    // 読み方が壊れると、上は黙って通る（`DEC-60V7MK`）。
+    for used in [
+        "use std::net::TcpStream;",
+        "use std::{io::Write, net::TcpStream};",
+        "use std::os::unix::net::UnixStream;",
+        "use tokio::net::TcpStream;",
+    ] {
+        assert!(opens_socket(used), "{used}");
+    }
+    assert!(!opens_socket("    // std::net は使わない\n"));
+    println!("自分のコードに外へ出る経路は無い");
+}
+
+/// 標準と tokio の `net` を、`use` をまとめて書いた形も含めて見つける。 コメントは見ない。
+fn opens_socket(text: &str) -> bool {
+    text.lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .any(|line| line.contains("::net") || line.contains("net::"))
 }
 
 /// 初回起動時のダウンロードを行わない（`REQ-2EM14Y`, `REQ-3WGS3C`）。
@@ -159,16 +168,8 @@ const EXTERNAL_PROCESS_ALLOWED: [&str; 1] = ["external.rs"];
 fn 合成の経路に外部プロセスの起動が無い() {
     let root = repo_root();
     let mut found = Vec::new();
-    for crate_name in [
-        "koeru-model",
-        "koeru-formats",
-        "koeru-core",
-        "koeru-synth",
-        "koeru-audio",
-        "koeru-runtime",
-        "koeru-app",
-    ] {
-        let src = root.join("crates").join(crate_name).join("src");
+    for crate_name in app_crates(&root) {
+        let src = root.join("crates").join(&crate_name).join("src");
         walk(&src, &mut |path, text| {
             let allowed = path
                 .file_name()
@@ -624,6 +625,28 @@ fn workspace_crates(root: &Path) -> Vec<String> {
         .filter_map(|e| e.file_name().to_str().map(str::to_owned))
         .collect();
     names.sort();
+    names
+}
+
+/// アプリに入る crate。 `koeru-app` から `path` の依存をたどる。
+///
+/// 手で並べていたころは、あとから足した `koeru-graphql` などを見ていなかった。 `crates/`
+/// 全部にはしない。 検証の道具（`fsl-testgen-rust`）は配らず、`fslc` を起動する。
+fn app_crates(root: &Path) -> Vec<String> {
+    let mut names = vec!["koeru-app".to_owned()];
+    let mut at = 0;
+    while let Some(name) = names.get(at) {
+        let manifest = root.join("crates").join(name).join("Cargo.toml");
+        let text = std::fs::read_to_string(&manifest).expect("読めること");
+        for rest in text.split("path = \"../").skip(1) {
+            let next = rest.split('"').next().unwrap_or_default().to_owned();
+            if !names.contains(&next) {
+                names.push(next);
+            }
+        }
+        at += 1;
+    }
+    assert!(names.len() >= 8, "crate が少なすぎる: {names:?}");
     names
 }
 

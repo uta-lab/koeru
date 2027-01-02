@@ -1,6 +1,5 @@
-import type { VoiceView } from "~/lib/ipc";
 import { tv } from "~/lib/tv";
-import { type ImageColor, voiceStyle } from "~/lib/voice-color";
+import { type ImageColor, type VoiceTint, voiceStyle } from "~/lib/voice-color";
 
 /** 一辺（CSS ピクセル）。72 は身元、40 は棚、36 は畳んだ列の先頭（S04）、24 は行の中。 */
 export type AvatarSize = 72 | 40 | 36 | 24;
@@ -17,7 +16,7 @@ type AvatarProps = {
    */
   image?: string | null;
   /** 声から作った色。 1つも録れていなければ `null`。 */
-  color: VoiceView | null;
+  color: VoiceTint | null;
   /** 本人が選んだイメージカラー。 `color` が無くても、これがあれば頭文字を塗る。 */
   imageColor?: ImageColor | null;
 };

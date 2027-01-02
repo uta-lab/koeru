@@ -4,8 +4,8 @@
  * 出力は1つ（`DEC-7E2BE7`）なので、持つのも1つ。 どの画面から止めても、最後に鳴らしたものが
  * 止まる。 画面ごとに持つと、別の画面で鳴らしたものを止められない。
  *
- * `stopPlayback` は名指しした再生しか止めない。 画面が名前を持たないもの（旧コマンドで歌わせた
- * 曲、Rust が自分で鳴らす基準音）は、旧 `stop_preview` で丸ごと止める。
+ * `stopPlayback` は名指しした再生しか止めない。 画面が名前を持たないもの（Rust が
+ * 自分で鳴らす基準音）は、旧 `stop_preview` で丸ごと止める。
  */
 import type { QueryClient } from "@tanstack/react-query";
 
@@ -96,12 +96,17 @@ type Held = PlaybackId | "unknown";
 
 const held = new WeakMap<QueryClient, Promise<Held>>();
 
-/* 呼んだ時点で持ち替える。 鳴り出す前に押された「止める」が、鳴り出すのを待てる。 */
-const hold = (client: QueryClient, play: Promise<PlaybackId>) => {
-  held.set(
-    client,
-    play.catch(() => "unknown" as const),
-  );
+const nameOf = async (play: Promise<{ playback: PlaybackId }>): Promise<Held> => {
+  try {
+    return (await play).playback;
+  } catch {
+    return "unknown";
+  }
+};
+
+/** 呼んだ時点で持ち替える。 鳴り出す前に押された「止める」が、鳴り出すのを待てる。 */
+export const hold = <T extends { playback: PlaybackId }>(client: QueryClient, play: Promise<T>) => {
+  held.set(client, nameOf(play));
   return play;
 };
 
@@ -118,7 +123,7 @@ const startTake = async (lease: ProjectLease | null, take: Take) => {
     execute(PlayTake, { lease: opened(lease), take: String(take) as TakeId }),
   );
   if (payload.outcome.__typename !== "PlaybackStarted") throw new Error(payload.outcome.message);
-  return payload.outcome.playback;
+  return payload.outcome;
 };
 
 /** 録れたものをそのまま鳴らす（`REQ-H6C037`）。 鳴らせなかった理由は投げる。 */
@@ -138,7 +143,7 @@ const startAudition = async (
     }),
   );
   if (payload.outcome.__typename !== "PlaybackStarted") throw new Error(payload.outcome.message);
-  return payload.outcome.playback;
+  return payload.outcome;
 };
 
 /** テイクを指定した音高で鳴らす。 鳴らせなかった理由は投げる。 */
@@ -153,21 +158,12 @@ const startGuidePitch = async (client: QueryClient, project: ProjectLease, tone:
   const { playGuidePitch: payload } = await execute(PlayGuidePitch, { input, tone });
   if (payload.outcome.__typename === "InputLeaseEnded") void dropInput(client, project, input);
   if (payload.outcome.__typename !== "PlaybackStarted") throw new Error(payload.outcome.message);
-  return payload.outcome.playback;
+  return payload.outcome;
 };
 
 /** 音の高さを鳴らす（`REQ-XED0WY`）。 鳴らせなかった理由は投げる。 */
 export const playGuidePitch = (client: QueryClient, project: ProjectLease, tone: number) =>
   hold(client, startGuidePitch(client, project, tone));
-
-/**
- * 曲を歌わせる呼び出しを渡す。 id が返らないので、次の「止める」は丸ごと止める。
- * 歌い出すのは待たない。 旧 `stop_preview` は Rust のロックで順に並ぶ。
- */
-export const singing = <T>(client: QueryClient, sung: Promise<T>) => {
-  held.set(client, Promise.resolve("unknown"));
-  return sung;
-};
 
 /** 鳴っている音を止める。 鳴り終わっていても失敗にしない。 */
 export const stopPlayback = async (client: QueryClient) => {
