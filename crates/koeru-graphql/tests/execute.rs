@@ -684,6 +684,15 @@ fn 省いた変数には_文書の既定値が入る() {
 }
 
 #[test]
+fn 要求の_debug_は変数も_送られた文字列も出さない() {
+    let request = ExecuteRequest {
+        operation: "query { ひみつ }".to_owned(),
+        variables: json!({ "displayName": "ひみつ" }),
+    };
+    assert_eq!(format!("{request:?}"), "ExecuteRequest { .. }");
+}
+
+#[test]
 fn 変数の形が違う要求は_何も書かずに断る() {
     // 合わなかった値は、文に出さない（歌詞やパスのことがある）。
     const VALUE: &str = "ひみつの値";
