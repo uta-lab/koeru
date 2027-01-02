@@ -73,14 +73,10 @@ operation の名前・正規化した文書の hash・種類・契約の hash �
 
 ## 旧コマンドからの移行
 
-tauri-specta の 1 のコマンド（`crates/koeru-app/src/lib.rs` の登録）が、どこへ行くか。
-GraphQL へ移したコマンドは、登録からも表からも消す。
+tauri-specta に残るコマンドは無い（`crates/koeru-app/src/lib.rs` の登録は空）。 登録そのものと
+`bindings.gen.ts` は、まだ残っている。
 新しい操作を tauri-specta に足さない（`DEC-NWRM7M`）。 刷新の例外（`DEC-DEH9HF`）は `DEC-R9D5SA` が
-置き換えた。 例外で足したものは、GraphQL か host へ移すまで残る。
-
-| コマンド | 行き先 | 種類 |
-|---|---|---|
-| `stop_preview` | `Mutation.stopPlayback` | Mutation |
+置き換えた。
 
 OS のファイルマネージャを開く操作（`reveal_release`、`reveal_project`）は desktop host の API で、SDL に
 足さない（`DEC-R9D5SA`）。 tauri-specta も通さず、`crates/koeru-app/src/host_shell.rs` が受ける。 渡すのは

@@ -23,6 +23,9 @@ mod graphql;
 /// 録っているあいだの購読。
 #[path = "take_protocol/observe.rs"]
 mod observe;
+/// 名前の分からない音を止める。
+#[path = "take_protocol/stop.rs"]
+mod stop;
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};

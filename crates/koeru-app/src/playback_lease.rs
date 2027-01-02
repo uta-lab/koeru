@@ -208,6 +208,12 @@ impl PlaybackLease {
         self.current = Some(Output::Clip(playback));
     }
 
+    /// テスト用。 OS の出力を開かずに、鳴らし始めたことだけを覚える。
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub(crate) fn set_silent(&mut self, duration_ms: f64) {
+        self.sound(duration_ms);
+    }
+
     /// 鳴らし始めたことを覚え、その再生の id を返す。
     fn sound(&mut self, duration_ms: f64) -> PlaybackId {
         let clip = Clip {

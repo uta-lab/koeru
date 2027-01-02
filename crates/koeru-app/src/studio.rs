@@ -591,6 +591,10 @@ pub struct Studio {
     /// だけで、分岐そのものは増やさない。
     #[cfg(any(test, feature = "test-hooks"))]
     test_device_alive: Option<bool>,
+    /// テスト用。 単発の音を OS の出力へ出さず、この長さ（ミリ秒）だけ鳴っていることにする
+    /// （`tests/take_protocol/stop.rs`）。
+    #[cfg(any(test, feature = "test-hooks"))]
+    test_silent_output: Option<f64>,
 }
 
 /// 採用テイクから集めた素材。

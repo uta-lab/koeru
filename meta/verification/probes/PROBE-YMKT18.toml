@@ -1,10 +1,11 @@
 schema = 'probe'
 id = 'PROBE-YMKT18'
-title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通り、途中の購読は録音を変えない'
-targets = ['REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'OBL-1Z8DAG']
+title = 'テイクの開始と確定が、ファイル・台帳・受領証をこの順で書き、どの段で落ちても残すものが決まっている。 画面と同じ IPC からも同じ手順を通り、途中の購読と、名前の分からない音を止めることは、録音を変えない'
+targets = ['REQ-SBRJ8T', 'REQ-H70YXC', 'REQ-GDEXJ3', 'REQ-RBX08S', 'OBL-1Z8DAG']
 limitations = '''
 音はリングへ直に流し、OS のストリームは通さない。 `REQ-H70YXC` の欠落の検出は見ない。
 `REQ-SBRJ8T` のうち、落ちたあとに残った録音を次に開いたときに見つけることだけで、復旧の画面は見ない。
+`REQ-RBX08S` のうち、収録の始めに基準音を鳴らし始めることだけ。 OS の出力へは出さない。
 '''
 method = 'executed-test'
 requires_native = true
@@ -14,4 +15,4 @@ package = 'koeru-app'
 target = 'take_protocol'
 platforms = ['macos']
 backends = ['native']
-min_cases = 35
+min_cases = 37

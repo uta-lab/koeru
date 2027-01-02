@@ -3,7 +3,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use koeru_audio::backend::current as mac;
 use koeru_audio::wav::MASTER_RATE_HZ;
 use koeru_core::db::{CaptureId, OperationId};
 use koeru_core::guide::{self, GuideSpec, GuideTempo};
@@ -57,11 +56,7 @@ impl Studio {
         self.require_stream()?;
         let rate = MASTER_RATE_HZ;
         let pcm = guide::render(&GuideSpec::pitch_reference(), midi, rate);
-        // 先に止める。 単一の出力枠を取り合う（`DEC-7E2BE7`）ので、
-        // 曲の試唱が鳴っていればここで止まる。
-        self.output.stop();
-        let ms = crate::playback_lease::clip_ms(pcm.len(), rate);
-        self.output.set_clip(mac::play(pcm, rate)?, ms);
+        self.sound(pcm, rate)?;
         Ok(())
     }
 
@@ -156,15 +151,13 @@ impl Studio {
     /// 記録して進む。
     #[tracing::instrument(skip(self))]
     pub fn play_tone_reference(&mut self, midi: i32) -> Result<()> {
-        if Self::output_kind().definitely_speakers() || self.leak.is_some_and(|l| l.leaking) {
+        if self.on_speakers() || self.leak.is_some_and(|l| l.leaking) {
             tracing::info!(midi, "回り込むので基準音を鳴らさない");
             return Ok(());
         }
         let spec = koeru_core::guide::GuideSpec::tone_reference();
         let pcm = koeru_core::guide::render(&spec, midi, MASTER_RATE_HZ);
-        self.output.stop();
-        let ms = crate::playback_lease::clip_ms(pcm.len(), MASTER_RATE_HZ);
-        self.output.set_clip(mac::play(pcm, MASTER_RATE_HZ)?, ms);
+        self.sound(pcm, MASTER_RATE_HZ)?;
         Ok(())
     }
 

@@ -12,8 +12,9 @@ use koeru_failure::{Class, Outcome};
 use koeru_runtime::ProjectLease;
 use koeru_runtime::audio::{
     ArmRequest, AudioEnvironment, AudioHost, CalibrateRequest, Calibrated, ChannelSource,
-    GainControl, InputAnswer, InputDevice, InputLease, InputLeaseEnded, InputLeaseId, InputSeen,
-    MicProcessing, MixRequest, OutputRoute, PlaybackId, PlaybackSeen, Probe, Started, Watch,
+    CurrentStopped, GainControl, InputAnswer, InputDevice, InputLease, InputLeaseEnded,
+    InputLeaseId, InputSeen, MicProcessing, MixRequest, OutputRoute, PlaybackId, PlaybackSeen,
+    Probe, Started, Watch,
 };
 use koeru_runtime::host::{Applied, HostFailure};
 use tauri::{AppHandle, Runtime};
@@ -322,6 +323,20 @@ impl<R: Runtime> AudioHost for Audio<R> {
             let playing = clip.is_playing();
             studio.stop_preview();
             Ok(playing)
+        })
+    }
+
+    fn stop_current_playback(&self) -> Result<CurrentStopped, HostFailure> {
+        self.locked(|studio| {
+            let clip = studio.clip();
+            // 鳴っていなくても止める。 出力の遅れのぶんの音と、積んである前処理が残りうる。
+            studio.stop_preview();
+            Ok(match clip {
+                Some(clip) if clip.is_playing() => CurrentStopped::Stopped(clip.id),
+                ended => CurrentStopped::Nothing {
+                    last: ended.map(|clip| clip.id),
+                },
+            })
         })
     }
 

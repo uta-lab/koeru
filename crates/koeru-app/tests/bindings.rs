@@ -74,15 +74,18 @@ fn generate() -> String {
 
 /// 生成物が最新であること。
 ///
-/// コマンドを1つ足して `bindings.gen.ts` を作り直し忘れると、画面側は
-/// 古い型のまま通ってしまう。 型が合っているように見えて実際は合っていない
-/// ——`invoke` は実行時にしか失敗しないので、ここで止める。
+/// 生成する道具の版を上げて `bindings.gen.ts` を作り直し忘れると、古いまま残る。
 ///
 /// 落ちたら `KOERU_WRITE_BINDINGS=1 cargo test -p koeru-app --test bindings`。
 #[test]
 fn 画面のbindingsがrustと一致する() {
     let generated = generate();
     let path = bindings_path();
+    // 移行の表（`meta/specs/application/README.md`）は、残るコマンドは無いと言う。
+    assert!(
+        !generated.contains("__TAURI_INVOKE"),
+        "tauri-specta にコマンドがある。 新しい操作は GraphQL に置く（`DEC-NWRM7M`）"
+    );
 
     if std::env::var_os("KOERU_WRITE_BINDINGS").is_some() {
         std::fs::write(&path, &generated).expect("bindings を書けること");

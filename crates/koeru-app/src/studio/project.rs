@@ -51,6 +51,8 @@ impl Studio {
             ever_previewed: false,
             #[cfg(any(test, feature = "test-hooks"))]
             test_device_alive: None,
+            #[cfg(any(test, feature = "test-hooks"))]
+            test_silent_output: None,
         })
     }
 

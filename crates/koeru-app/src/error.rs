@@ -475,6 +475,88 @@ mod tests {
         }
     }
 
+    /// 変種を全部並べる。 足し忘れると `match` の網羅が落ちる。
+    macro_rules! every {
+        ($t:ident: $($v:ident),* $(,)?) => {{
+            const fn listed(v: $t) {
+                match v { $($t::$v => {}),* }
+            }
+            let all = [$($t::$v),*];
+            all.into_iter().for_each(listed);
+            all.map(|v| serde_json::to_value(v).expect("書ける")).to_vec()
+        }};
+    }
+
+    /// `export type 名前 = …;` の右辺。
+    fn screen_type<'a>(source: &'a str, name: &str) -> &'a str {
+        source
+            .split_once(&format!("export type {name} ="))
+            .and_then(|(_, rest)| rest.split_once(';'))
+            .unwrap_or_else(|| panic!("ipc.ts に {name} が無い"))
+            .0
+    }
+
+    /// 画面は型を手で持つ（`ui/src/lib/ipc.ts`）。 綴りがずれると、画面の分岐が黙って外れる。
+    #[test]
+    fn 画面の失敗の型が_送る形と一致する() {
+        let source = include_str!("../ui/src/lib/ipc.ts");
+
+        let sent =
+            serde_json::to_value(AppError::new("app.x", Class::Internal, "文")).expect("書ける");
+        let mut sent: Vec<_> = sent
+            .as_object()
+            .expect("object で送る")
+            .keys()
+            .map(|field| {
+                let ty = match field.as_str() {
+                    "class" => "FailureClass",
+                    "outcome" => "FailureOutcome",
+                    "action" => "FailureAction",
+                    _ => "string",
+                };
+                format!("{field}: {ty}")
+            })
+            .collect();
+        sent.sort_unstable();
+        let (_, fields) = source
+            .split_once("export type AppError = {")
+            .expect("ipc.ts に AppError がある");
+        let (fields, _) = fields.split_once("\n};").expect("閉じている");
+        let mut screen: Vec<_> = fields
+            .lines()
+            .filter_map(|line| line.trim().strip_suffix(';'))
+            .collect();
+        screen.sort_unstable();
+        assert_eq!(screen, sent, "左が画面、右が送る形");
+
+        for (name, mut sent) in [
+            (
+                "FailureClass",
+                every!(FailureClass: InvalidInput, Rejected, Conflict, Cancelled, AlreadyCommitted,
+                    Busy, DeviceUnavailable, TransientIo, Storage, Corrupt, Unsupported,
+                    EngineFailed, Internal),
+            ),
+            (
+                "FailureOutcome",
+                every!(FailureOutcome: NotStarted, NotCommitted, Committed, Unknown),
+            ),
+            (
+                "FailureAction",
+                every!(FailureAction: FixInput, MeetCondition, Refresh, Nothing, ShowReceipt, Wait,
+                    Reconnect, Grant, RetrySame, FreeSpace, Recover, UseAvailable, Rebuild, Report),
+            ),
+        ] {
+            let mut screen: Vec<_> = screen_type(source, name)
+                .split('"')
+                .skip(1)
+                .step_by(2)
+                .collect();
+            screen.sort_unstable();
+            sent.sort_by_key(ToString::to_string);
+            assert_eq!(screen, sent, "{name}: 左が画面、右が送る形");
+        }
+    }
+
     #[test]
     fn debug_にも原因を出さない() {
         let e = AppError::from(std::io::Error::other("/Users/someone/秘密.wav"));

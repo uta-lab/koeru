@@ -166,6 +166,16 @@ pub struct Started {
     pub duration_ms: f64,
 }
 
+/// 名指しせずに止めた結果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurrentStopped {
+    Stopped(PlaybackId),
+    /// 何も鳴っていなかった。 `last` は最後に鳴らして鳴り終わったもの。
+    Nothing {
+        last: Option<PlaybackId>,
+    },
+}
+
 /// いま流れている音の包絡の1枚（`REQ-H6C037`）。
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct InputFrame {
@@ -304,6 +314,9 @@ pub trait AudioHost: Send + Sync + 'static {
     ) -> Result<Started, HostFailure>;
     /// 止めたら `true`。 もう鳴り終わっていたら `false`。
     fn stop_playback(&self, playback: PlaybackId) -> Result<bool, HostFailure>;
+    /// 鳴っている音を、名前を知らないまま止める。 名前があるときは [`Self::stop_playback`] を使う
+    /// ——こちらは、待つあいだに鳴らし始めた別の音も止めてしまう。
+    fn stop_current_playback(&self) -> Result<CurrentStopped, HostFailure>;
     /// 入力の包絡。 最初の1枚はいまの状態で、貸与が終わると流れも終わる。
     ///
     /// 収録の状態のロックを取らない。 詰まった受け手には、古いものを捨てて最新だけを渡す。

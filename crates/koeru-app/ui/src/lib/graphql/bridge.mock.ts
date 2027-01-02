@@ -7,7 +7,7 @@
  * },
  * ```
  *
- * 答えを決めていない operation は、呼ばれたら待ち続ける（`~/lib/ipc.mock` と同じ）。
+ * 答えを決めていない operation は、呼ばれたら待ち続ける。
  * 購読は `stream(文書)` で、始まったら届くものを決め、あとから流し、続いているかを見る。
  */
 import { fn } from "storybook/test";

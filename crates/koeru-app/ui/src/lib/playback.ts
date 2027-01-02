@@ -4,10 +4,10 @@
  * 出力は1つ（`DEC-7E2BE7`）なので、持つのも1つ。 どの画面から止めても、最後に鳴らしたものが
  * 止まる。 画面ごとに持つと、別の画面で鳴らしたものを止められない。
  *
- * `stopPlayback` は名指しした再生しか止めない。 画面が名前を持たないものは、旧
- * `stop_preview` で丸ごと止める。 残っているのは2つ。 収録の始めに Rust が鳴らす基準音
- * （`REQ-RBX08S`。 `startTake` の答えに再生の名前が無い）と、画面を読み込み直す前から
- * 鳴っているもの（ここの記憶が消える）。
+ * 名前を持っているものは、先に名指しで止める。 名前を省いて鳴っているものをどれでも止めるのは、
+ * 持っていないときと、名指ししたものがもう鳴っていなかったとき。 残るのは、画面が名前を
+ * 知らないものだけで、2つある。 収録の始めに Rust が鳴らす基準音（`REQ-RBX08S`。 `startTake` の
+ * 答えに再生の名前が無い）と、画面を読み込み直す前から鳴っているもの（ここの記憶が消える）。
  */
 import type { QueryClient } from "@tanstack/react-query";
 
@@ -15,7 +15,6 @@ import { graphql } from "~/gql";
 import { execute } from "~/lib/graphql/client";
 import type { PlaybackId, ProjectLease, TakeId } from "~/lib/graphql/scalars";
 import { dropInput, openedInput } from "~/lib/input-lease";
-import { api } from "~/lib/ipc";
 
 const PlayTake = graphql(`
   mutation PlayTake($lease: ProjectLease!, $take: TakeId!) {
@@ -66,7 +65,7 @@ const PlayGuidePitch = graphql(`
 `);
 
 const StopPlayback = graphql(`
-  mutation StopPlayback($playback: PlaybackId!) {
+  mutation StopPlayback($playback: PlaybackId) {
     stopPlayback(input: { playback: $playback }) {
       outcome {
         __typename
@@ -163,5 +162,5 @@ export const stopPlayback = async (client: QueryClient) => {
   }
   // 待つあいだに鳴らしたものは、止めない。
   if (held.get(client) !== target) return;
-  await api.stopPreview();
+  await execute(StopPlayback, {});
 };
