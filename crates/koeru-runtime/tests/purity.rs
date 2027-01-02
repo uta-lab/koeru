@@ -10,7 +10,12 @@
 //! （`docs/reports/architecture/03-task-dag.md` T05 の
 //! 「Owned / affected」「Must not change」）。
 
+#[path = "../../koeru-model/tests/purity/manifest.rs"]
+mod manifest;
+
 use std::path::PathBuf;
+
+use manifest::dependencies;
 
 /// 引いてはいけない crate。
 ///
@@ -57,33 +62,4 @@ fn 依存の読み方が壊れていない() {
 
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-/// `[dependencies]` と `[target.*.dependencies]` と `[build-dependencies]` に並んだ名前。
-/// `[dev-dependencies]` は試験の中だけで使うので見ない
-/// （`crates/koeru-model/tests/purity.rs` と同じ読み方）。
-fn dependencies(manifest: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut inside = false;
-    for line in manifest.lines().map(str::trim) {
-        if line.starts_with('[') {
-            inside = line == "[dependencies]"
-                || line == "[build-dependencies]"
-                || (line.starts_with("[target.") && line.ends_with(".dependencies]"));
-            continue;
-        }
-        if !inside || line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let key = line
-            .split(['=', '.'])
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .trim_matches('"');
-        if !key.is_empty() {
-            names.push(key.to_owned());
-        }
-    }
-    names
 }

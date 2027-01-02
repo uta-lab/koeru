@@ -60,6 +60,12 @@ for (const rel of files) {
 
 console.log(`── story ── 部品 ${checked} 件 / 免除 ${EXEMPT.size} 件`);
 
+// 走査の先が変わると、1つも見ずに通る（`DEC-60V7MK`）。
+if (checked === 0) {
+  console.error("\n部品が1つも見つからない。 読み方が壊れていないか。");
+  process.exit(1);
+}
+
 if (missing.length > 0) {
   console.error(`\nstory が無い部品が ${missing.length} 件。`);
   for (const m of missing) console.error(`  NG  ${m}`);

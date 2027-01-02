@@ -4,3 +4,18 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-dbg-in-tests = false
+
+# `allow-invalid` は、その crate を引いていない所で「そんな型は無い」と言わせないため。
+# 綴りを間違えても黙るので、足すときは一度破って落ちるのを見る。
+disallowed-types = [
+  { path = "anyhow::Error", reason = "失敗は `thiserror` の列挙体で返す（DEC-F4THVT）", allow-invalid = true },
+]
+disallowed-methods = [
+  { path = "tokio::sync::mpsc::unbounded_channel", reason = "流すものは、持ち主が件数の上限を持つ（DEC-RM0QCP）", allow-invalid = true },
+  { path = "tauri::Emitter::emit", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
+  { path = "tauri::Emitter::emit_str", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
+  { path = "tauri::Emitter::emit_to", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
+  { path = "tauri::Emitter::emit_str_to", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
+  { path = "tauri::Emitter::emit_filter", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
+  { path = "tauri::Emitter::emit_str_filter", reason = "画面へ流すものは GraphQL の Subscription にする（DEC-RM0QCP）", allow-invalid = true },
+]

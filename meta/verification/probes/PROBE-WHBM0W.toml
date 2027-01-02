@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-WHBM0W'
+title = 'resolver が台帳の書き手とファイルに直接触らない'
+targets = ['HYP-FY0Y0G']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-graphql'
+target = 'purity'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 2

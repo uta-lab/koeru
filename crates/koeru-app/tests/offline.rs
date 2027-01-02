@@ -221,6 +221,38 @@ fn 合成の経路に外部プロセスの起動が無い() {
     );
 }
 
+/// 標準出力と標準エラーへ書かない（`DEC-HD1KK2`）。
+///
+/// `println!` は clippy が止める。 `writeln!(std::io::stderr(), …)` は止めない。 そこへ
+/// 書くと、トレースの欄の検査を通らずに外へ出る。
+#[test]
+fn アプリのコードが標準出力へ書かない() {
+    let root = repo_root();
+    let mut found = Vec::new();
+    for crate_name in app_crates(&root) {
+        walk(
+            &root.join("crates").join(&crate_name).join("src"),
+            &mut |path, text| {
+                if writes_stdio(text) {
+                    found.push(path.display().to_string());
+                }
+            },
+        );
+    }
+    assert!(found.is_empty(), "出力は tracing に統一する: {found:?}");
+    for used in [
+        "let _ = writeln!(std::io::stderr(), \"x\");",
+        "use std::io::{Write, stdout};",
+    ] {
+        assert!(writes_stdio(used), "{used}");
+    }
+    assert!(!writes_stdio("String::from_utf8(output.stdout_bytes)"));
+}
+
+fn writes_stdio(text: &str) -> bool {
+    has_word(text, "stdout") || has_word(text, "stderr")
+}
+
 fn starts_process(text: &str) -> bool {
     has_word(text, "process") && has_word(text, "Command")
 }
@@ -282,13 +314,15 @@ fn repo_root() -> std::path::PathBuf {
 fn walk(dir: &Path, f: &mut impl FnMut(&Path, &str)) {
     let entries =
         std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{} を読めない: {e}", dir.display()));
-    for e in entries.filter_map(Result::ok) {
-        let p = e.path();
+    for e in entries {
+        let p = e
+            .unwrap_or_else(|e| panic!("{} を読めない: {e}", dir.display()))
+            .path();
         if p.is_dir() {
             walk(&p, f);
-        } else if p.extension().is_some_and(|x| x == "rs")
-            && let Ok(text) = std::fs::read_to_string(&p)
-        {
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            let text = std::fs::read_to_string(&p)
+                .unwrap_or_else(|e| panic!("{} を読めない: {e}", p.display()));
             f(&p, &text);
         }
     }
@@ -488,10 +522,16 @@ fn トレースのフィールドが許可リストに収まっている() {
                     leaked.push(format!("{}:{line_no}: イベントの `{name}`", path.display()));
                 }
             }
+            for line_no in formatted_messages(text) {
+                leaked.push(format!(
+                    "{}:{line_no}: 文言に値を埋めている",
+                    path.display()
+                ));
+            }
 
             let lines: Vec<&str> = text.lines().collect();
             for (i, line) in lines.iter().enumerate() {
-                if !line.contains("tracing::instrument") || line.trim_start().starts_with("//") {
+                if !is_instrument(line) {
                     continue;
                 }
                 spans += 1;
@@ -571,7 +611,8 @@ fn トレースのフィールドが許可リストに収まっている() {
                 // 引数名を拾う。`self` と skip 済みは対象外。
                 //
                 // ジェネリクスの `,` と `::` で切ると壊れるので、深さを見て切る。
-                let Some((_, args)) = sig.split_once('(') else {
+                let sig = sig.replace("->", "");
+                let Some(args) = argument_list(&sig) else {
                     continue;
                 };
                 let mut depth = 0i32;
@@ -691,6 +732,43 @@ fn トレースの読み方が改行と省略形を拾う() {
     let src = "tracing::info!(\n    device_rate_hz,\n    reason = e.code(),\n    %path,\n    \"始める {}\", x\n);\n// tracing::warn!(commented = 1)\n";
     let names: Vec<String> = event_fields(src).into_iter().map(|(_, n)| n).collect();
     assert_eq!(names, ["device_rate_hz", "reason", "path"]);
+    assert_eq!(formatted_messages(src), [1]);
+
+    // `event!` と `span!` の仲間。 span は名前の後ろに欄が並ぶ。
+    let src = "tracing::event!(tracing::Level::INFO, lyric = 1, \"歌う\");\nlet s = info_span!(\"build\", revision = 1, title);\nlet s = tracing::span!(target: \"t\", Level::INFO, \"build\", path = %p);\ncrate::my_info!(x = 1);\n";
+    let names: Vec<(usize, String)> = event_fields(src);
+    let names: Vec<(usize, &str)> = names.iter().map(|(l, n)| (*l, n.as_str())).collect();
+    assert_eq!(
+        names,
+        [(1, "lyric"), (2, "revision"), (2, "title"), (3, "path")]
+    );
+    assert_eq!(formatted_messages(src), [0; 0]);
+
+    for (text, formats) in [
+        ("warn!(\"開けない: {path}\");", true),
+        ("warn!(count, \"開けない: {}\", path);", true),
+        ("warn!(\"開けない\", path);", true),
+        ("warn!(count, \"{{}} は空\",);", false),
+        ("// warn!(\"{path}\");", false),
+    ] {
+        assert_eq!(!formatted_messages(text).is_empty(), formats, "{text}");
+    }
+    for (sig, want) in [
+        ("pub(crate) fn f(lyric: &str) {", "lyric: &str) {"),
+        ("fn f<F: Fn(u32)>(g: F) {", "g: F) {"),
+        ("pub async fn f(", ""),
+    ] {
+        assert_eq!(argument_list(sig), Some(want), "{sig}");
+    }
+    for (line, attribute) in [
+        ("    #[tracing::instrument(skip_all)]", true),
+        ("#[instrument]", true),
+        ("#[cfg_attr(unix, instrument(skip_all))]", true),
+        ("// #[instrument]", false),
+        ("work().instrument(span)", false),
+    ] {
+        assert_eq!(is_instrument(line), attribute, "{line}");
+    }
     assert_eq!(field_name("a == b"), None);
     assert_eq!(
         top_level_args("skip(self), fields(n = f(a, b)), err)"),
@@ -858,34 +936,101 @@ fn 境界のenumがバックエンドの綴りを網羅している() {
 /// **マクロの1行目しか読んでいなかった。** 引数を改行して並べた event と、
 /// 省略形のフィールドは、どちらも素通りしていた。 括弧の深さと文字列を見て
 /// 引数を切り、最初の文字列（文言）より前だけをフィールドとして読む。
+///
+/// span を作るマクロは、最初の文字列が名前で、その後ろもフィールドになる。
+/// **`event!` と span のマクロを読んでいなかった。**
 fn event_fields(text: &str) -> Vec<(usize, String)> {
-    const MACROS: [&str; 5] = ["info!(", "warn!(", "error!(", "debug!(", "trace!("];
     let mut out = Vec::new();
-    for (start, _) in text.match_indices('!') {
-        let Some(m) = MACROS.iter().find(|m| {
-            start + 2 >= m.len() && text.get(start + 2 - m.len()..start + 2) == Some(**m)
-        }) else {
-            continue;
-        };
-        let begin = start + 2 - m.len();
-        let line_no = text[..begin].matches('\n').count() + 1;
-        let line = text[..begin].rsplit('\n').next().unwrap_or("");
-        // コメントの中の例は対象外。
-        if line.contains("//") {
-            continue;
-        }
-        for arg in top_level_args(&text[start + 2..]) {
+    for call in trace_calls(text) {
+        for arg in &call.args {
             let arg = arg.trim();
-            // 文言より後ろは書式の引数。フィールドではない。
             if arg.starts_with('"') {
+                if call.span {
+                    continue;
+                }
                 break;
             }
             if let Some(name) = field_name(arg) {
-                out.push((line_no, name));
+                out.push((call.line, name));
             }
         }
     }
     out
+}
+
+/// 文言に値を埋めている event の行。 `"{path}"` も、文言の後ろの引数も、フィールドの
+/// 名前を通らずに外へ出る。
+fn formatted_messages(text: &str) -> Vec<usize> {
+    trace_calls(text)
+        .into_iter()
+        .filter(|call| !call.span)
+        .filter(|call| {
+            let mut rest = call
+                .args
+                .iter()
+                .map(|a| a.trim())
+                .skip_while(|a| !a.starts_with('"'));
+            let message = rest.next().unwrap_or_default();
+            message.replace("{{", "").contains('{') || rest.next().is_some()
+        })
+        .map(|call| call.line)
+        .collect()
+}
+
+/// tracing のマクロの呼び出し。
+struct TraceCall {
+    line: usize,
+    span: bool,
+    args: Vec<String>,
+}
+
+fn trace_calls(text: &str) -> Vec<TraceCall> {
+    const EVENTS: [&str; 6] = ["info", "warn", "error", "debug", "trace", "event"];
+    let mut out = Vec::new();
+    for (bang, _) in text.match_indices("!(") {
+        let before = &text[..bang];
+        let name = before
+            .rsplit(|c: char| !c.is_alphanumeric() && c != '_')
+            .next()
+            .unwrap_or_default();
+        let span = name == "span"
+            || name
+                .strip_suffix("_span")
+                .is_some_and(|level| EVENTS.contains(&level));
+        // コメントの中の例は対象外。
+        let line = before.rsplit('\n').next().unwrap_or_default();
+        if !(span || EVENTS.contains(&name)) || line.contains("//") {
+            continue;
+        }
+        out.push(TraceCall {
+            line: before.matches('\n').count() + 1,
+            span,
+            args: top_level_args(&text[bang + 2..]),
+        });
+    }
+    out
+}
+
+/// 関数の引数の `(` から後ろ。 `pub(crate)` と `<F: Fn(u32)>` の括弧は引数ではない。
+///
+/// **最初の `(` で切っていた。** `pub(crate) fn` の引数を1つも見ていなかった。
+fn argument_list(sig: &str) -> Option<&str> {
+    let (_, rest) = sig.split_once("fn ")?;
+    let mut generics = 0_i32;
+    for (i, c) in rest.char_indices() {
+        match c {
+            '<' => generics += 1,
+            '>' => generics -= 1,
+            '(' if generics == 0 => return Some(&rest[i + 1..]),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `#[tracing::instrument]` の行か。 `use` した `#[instrument]` も同じものを載せる。
+fn is_instrument(line: &str) -> bool {
+    line.trim_start().starts_with("#[") && has_word(line, "instrument")
 }
 
 /// 開き括弧の直後から、対応する閉じ括弧までを、深さ 0 の `,` で切る。

@@ -34,6 +34,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 cargo deny check
+cargo deny --config deny-boundaries.toml check -D unused-wrapper bans   # crate の依存の向き
 ```
 
 ## 実行した件数を見る

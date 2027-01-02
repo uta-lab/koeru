@@ -54,14 +54,19 @@ fn rejections(schema: &Valid<Schema>, pending: &BTreeSet<String>, text: &str) ->
         .collect()
 }
 
-#[test]
-fn 画面の_operation_はすべて実行時の_schema_で通る() {
+/// 画面がアプリに埋め込む文書の全部。 1件も無ければ落とす。
+pub(crate) fn documents() -> BTreeMap<String, String> {
     let json =
         std::fs::read_to_string(crate_dir().join(DOCUMENTS)).expect("operation の一覧を読めること");
     let documents: BTreeMap<String, String> =
         serde_json::from_str(&json).expect("operation の一覧が hash → 文書の形であること");
     assert!(!documents.is_empty(), "operation が1件も無い: {DOCUMENTS}");
+    documents
+}
 
+#[test]
+fn 画面の_operation_はすべて実行時の_schema_で通る() {
+    let documents = documents();
     let schema = parse(&koeru_graphql::runtime_sdl());
     let pending = pending_list(&std::fs::read_to_string(pending_path()).expect("一覧を読めること"));
     let problems: Vec<String> = documents

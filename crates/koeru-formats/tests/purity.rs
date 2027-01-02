@@ -4,7 +4,15 @@
 //! 呼び出し側がファイルを読んで渡す形が崩れると、同じ構文を GraphQL や WASM から
 //! 呼べなくなる。 それより前に、依存とソースの両方をここで見る。
 
-use std::path::{Path, PathBuf};
+#[path = "../../koeru-model/tests/purity/manifest.rs"]
+mod manifest;
+#[path = "../../koeru-model/tests/purity/source.rs"]
+mod source;
+
+use std::path::PathBuf;
+
+use manifest::dependencies;
+use source::{product_lines, walk};
 
 /// 引いてよい crate。 **並べていないものは通さない。**
 ///
@@ -124,53 +132,4 @@ fn 依存とソースの読み方が壊れていない() {
 
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-/// `[dependencies]` と `[target.*.dependencies]` と `[build-dependencies]` に並んだ名前。
-/// `[dev-dependencies]` は試験の中だけで使うので見ない。
-fn dependencies(manifest: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut inside = false;
-    for line in manifest.lines().map(str::trim) {
-        if line.starts_with('[') {
-            inside = line == "[dependencies]"
-                || line == "[build-dependencies]"
-                || (line.starts_with("[target.") && line.ends_with(".dependencies]"));
-            continue;
-        }
-        if !inside || line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let key = line
-            .split(['=', '.'])
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .trim_matches('"');
-        if !key.is_empty() {
-            names.push(key.to_owned());
-        }
-    }
-    names
-}
-
-/// 試験の module より前の行。 本体の後ろに `#[cfg(test)] mod tests` を置く慣習に頼っている。
-/// 試験はファイルを作ってよい。
-fn product_lines(text: &str) -> impl Iterator<Item = &str> {
-    text.lines().take_while(|l| l.trim() != "#[cfg(test)]")
-}
-
-fn walk(dir: &Path, f: &mut dyn FnMut(&Path, &str)) {
-    let entries =
-        std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{} を読めない: {e}", dir.display()));
-    for entry in entries.filter_map(Result::ok) {
-        let path = entry.path();
-        if path.is_dir() {
-            walk(&path, f);
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            let text = std::fs::read_to_string(&path)
-                .unwrap_or_else(|e| panic!("{} を読めない: {e}", path.display()));
-            f(&path, &text);
-        }
-    }
 }

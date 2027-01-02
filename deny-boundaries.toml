@@ -1,0 +1,56 @@
+# crate の依存の向き（`DEC-PN82FW`、`DEC-NWRM7M`）。 `deny.toml` とは別に走らせる。
+#
+#   cargo deny --config deny-boundaries.toml check -D unused-wrapper bans
+#
+# 分けてあるのは、試験だけの依存を外して見るため。 `koeru-graphql` は試験で `koeru-core` を
+# 引いて台帳を作るが、本体が引くと resolver が保存に直接触れる。 `deny.toml` は試験の依存の
+# ライセンスも見るので、外せない。
+#
+# `wrappers` は、直接引いてよい crate の全部。 `package = "…"` で別名にしても、もとの名前で見る。
+# `unused-wrapper` を落とすのは、もう引いていない crate を残すと、引き直しても気づけないため。
+
+[graph]
+exclude-dev = true
+
+[bans]
+multiple-versions = "allow"
+deny = [
+  # 契約の実行。 model や runtime が引くと、domain の型に GraphQL の derive が付く。
+  { crate = "async-graphql", wrappers = ["koeru-graphql"] },
+  # 画面の殻。
+  { crate = "tauri", wrappers = ["koeru-app", "tauri-plugin-opener", "tauri-specta", "tauri-specta-pin"] },
+  # 保存。
+  { crate = "diesel", wrappers = ["koeru-core", "diesel_migrations"] },
+  { crate = "libsqlite3-sys", wrappers = ["koeru-core", "diesel"] },
+
+  # 下の層から順に。 `koeru-failure` はどこから引いてもよいので並べない。
+  # `koeru-conformance` は検証の道具で、配らない。
+  { crate = "koeru-model", wrappers = [
+    "koeru-align",
+    "koeru-app",
+    "koeru-conformance",
+    "koeru-core",
+    "koeru-formats",
+    "koeru-graphql",
+    "koeru-package",
+    "koeru-runtime",
+    "koeru-synth",
+  ] },
+  { crate = "koeru-formats", wrappers = [
+    "koeru-align",
+    "koeru-app",
+    "koeru-audio",
+    "koeru-core",
+    "koeru-package",
+    "koeru-runtime",
+    "koeru-synth",
+  ] },
+  { crate = "koeru-audio", wrappers = ["koeru-app", "koeru-conformance"] },
+  { crate = "koeru-align", wrappers = ["koeru-app"] },
+  { crate = "koeru-synth", wrappers = ["koeru-app"] },
+  { crate = "koeru-core", wrappers = ["koeru-app", "koeru-conformance", "koeru-runtime"] },
+  { crate = "koeru-package", wrappers = ["koeru-app", "koeru-runtime"] },
+  { crate = "koeru-runtime", wrappers = ["koeru-app", "koeru-conformance", "koeru-graphql"] },
+  { crate = "koeru-graphql", wrappers = ["koeru-app"] },
+  { crate = "koeru-app", wrappers = ["koeru-conformance"] },
+]

@@ -1,0 +1,11 @@
+schema = 'probe'
+id = 'PROBE-F0EYKG'
+title = '旧コマンドと、用途ごとの Channel が増えていない'
+targets = ['HYP-FY0Y0G']
+method = 'executed-test'
+
+runner = 'cargo'
+package = 'koeru-app'
+target = 'boundaries'
+platforms = ['macos', 'linux', 'windows']
+min_cases = 3

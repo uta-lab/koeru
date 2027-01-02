@@ -13,6 +13,8 @@
  * `await` は見ない。 順序が要る手続き（収録の状態機械）は `await` で書くのが
  * 自然で、そこは state を持ち直していない。
  */
+import { LEGACY_CALLERS, PRIVATE_HOOK_IMPORTERS } from "./import-exemptions";
+
 // `pathname` にしない。空白や非 ASCII が `%20` のまま残る。
 const SRC = Bun.fileURLToPath(new URL("../src", import.meta.url));
 
@@ -88,6 +90,29 @@ for (const rel of files) {
 }
 
 console.log(`── ipc ── \`api\` か GraphQL を呼ぶファイル ${scanned} 件 / 免除 ${EXEMPT.size} 件`);
+
+// 走査の先や `CLIENT` の綴りが変わると、1つも見ずに通る（`DEC-60V7MK`）。
+if (scanned <= EXEMPT.size) {
+  console.error("\n呼び出すファイルが見つからない。 読み方が壊れていないか。");
+  process.exit(1);
+}
+
+/** もう当てはまらないのに、取り込みの境界を外してあるファイル。 */
+const stale: string[] = [];
+for (const [paths, still] of [
+  [LEGACY_CALLERS, /import\s*\{[^}]*\bapi\b[^}]*\}\s*from\s*"[^"]*\/ipc"/],
+  [PRIVATE_HOOK_IMPORTERS, /from\s*"(~\/components|\.\.)\/[^/"]+\/use-/],
+] as const) {
+  for (const path of paths) {
+    const file = Bun.file(`${SRC}/../${path}`);
+    if (!(await file.exists()) || !still.test(await file.text())) stale.push(path);
+  }
+}
+if (stale.length > 0) {
+  console.error("\n`import-exemptions.ts` に、もう要らない行がある。");
+  for (const path of stale) console.error(`  NG  ${path}`);
+  process.exit(1);
+}
 
 if (found.length > 0) {
   console.error(`\n呼び出しに約束を繋いでいる箇所が ${found.length} 件。`);

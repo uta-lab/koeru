@@ -450,7 +450,7 @@ impl RecordingMutation {
             ChooseOrder(input.mode.into()),
             |_, ChooseOrder(mode)| {
                 let (runtime, lease) = services.project(&input.lease.0)?;
-                choose_order(&mut *runtime.writer(&lease)?, *mode)
+                choose_order(&runtime, &lease, *mode)
             },
         )?;
         let (receipt, outcome) = match settled {
@@ -540,7 +540,7 @@ impl RecordingMutation {
                     return Err(unread_as(services, lease, stored::unknown_take()));
                 };
                 let (runtime, lease) = services.project(&input.lease.0)?;
-                let renamed = rename_take(&mut *runtime.writer(&lease)?, take, label.as_deref())?;
+                let renamed = rename_take(&runtime, &lease, take, label.as_deref())?;
                 Ok(renamed.map(|()| take))
             },
         )?;
