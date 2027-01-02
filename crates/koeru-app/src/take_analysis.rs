@@ -359,6 +359,27 @@ pub(crate) struct TakeFacts {
     pub duration_ms: f64,
 }
 
+impl TakeFacts {
+    /// 測った値を、確定のときに分かっていたことと合わせて、台帳へ置く形にする。
+    pub(crate) fn measured(&self, metrics: TakeMetrics) -> Measured {
+        let gaps = self.gaps.iter().map(|g| GapRecord {
+            kind: match g.kind {
+                TakeGapKind::Dropped => GapRecordKind::Dropped,
+                TakeGapKind::Discontinuity => GapRecordKind::Discontinuity,
+                TakeGapKind::RenderError => GapRecordKind::RenderError,
+            },
+            position: i64::try_from(g.position).unwrap_or(i64::MAX),
+        });
+        Measured {
+            metrics,
+            counts: self.counts,
+            preroll_frames: self.preroll_frames,
+            guide_offset: self.guide_offset,
+            gaps: gaps.collect(),
+        }
+    }
+}
+
 /// テイクの解析が読むもの全部。 所有した、変わらない値で持つ。
 ///
 /// 音域の統計（`ProjectCaches::observed_f0` と `f0_floor`）は、集めた時点の写しを
@@ -570,25 +591,7 @@ fn plan(
         boundaries.as_ref().map(|b| b.voice_start_ms),
         boundaries.as_ref().map(|b| b.vowel_end_ms),
     );
-    let gaps: Vec<GapRecord> = facts
-        .gaps
-        .iter()
-        .map(|g| GapRecord {
-            kind: match g.kind {
-                TakeGapKind::Dropped => GapRecordKind::Dropped,
-                TakeGapKind::Discontinuity => GapRecordKind::Discontinuity,
-                TakeGapKind::RenderError => GapRecordKind::RenderError,
-            },
-            position: i64::try_from(g.position).unwrap_or(i64::MAX),
-        })
-        .collect();
-    steps.push(Step::Measured(Box::new(Measured {
-        metrics,
-        counts: facts.counts,
-        preroll_frames: facts.preroll_frames,
-        guide_offset: facts.guide_offset,
-        gaps,
-    })));
+    steps.push(Step::Measured(Box::new(facts.measured(metrics))));
 
     if let Some(v) = per_mora {
         // 確信度はテイク全体で1つ。 事後確率があればそこから組み立てる

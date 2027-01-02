@@ -6,10 +6,10 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use koeru_core::analysis::TakeAnalysis;
+use koeru_core::analysis::{TakeAnalysis, TakeMetrics};
 use koeru_core::db::{
     CaptureId, CaptureIntent, Commit, CommitRequest, LedgerError, Leftover, NewIntent, OperationId,
-    SessionSnapshot,
+    SessionSnapshot, TakeGapCounts,
 };
 use koeru_core::guide::GuideTempo;
 use koeru_core::inventory::UnitSet;
@@ -33,6 +33,10 @@ const PROBLEM: &str = "... on Problem { code class commit actions }";
 const RECEIPT: &str = "receipt { commit revision replayed }";
 const TAKE: &str = "fragment T on Take {
   id row generation recordedAt durationMs validity label pitch { hop hz }
+  capture {
+    prerollMs discontinuities peakDbfs clippedRuns
+    leadingMarginMs trailingMarginMs hasRequiredMargins
+  }
 }";
 const ROW: &str = "fragment R on RecordingRow {
   id subbank prompt state unitCount moraCount hardMoraCount adoptedTake
@@ -163,6 +167,8 @@ pub(super) struct Fake {
     input: InputLeaseId,
     /// 次の1回だけ、これで断る。
     refuse: Mutex<Option<HostFailure>>,
+    /// 次の1回だけ、このテイクを確定したと答える。 台帳には無い。
+    unread: Mutex<Option<i32>>,
     /// 走った意図の数。
     pub(super) runs: Mutex<usize>,
 }
@@ -173,6 +179,7 @@ impl Fake {
             slot,
             input: InputLeaseId::generate(),
             refuse: Mutex::new(None),
+            unread: Mutex::new(None),
             runs: Mutex::new(0),
         }
     }
@@ -228,6 +235,11 @@ impl RecordingHost for Fake {
     ) -> Result<Applied<FinishAnswer>, HostFailure> {
         let runtime = self.enter()?;
         let mut ledger = runtime.writer(&lease)?;
+        if let Some(take) = self.unread.lock().expect("毒されていないこと").take() {
+            let revision = ledger.revision().expect("読めること").to_string();
+            let replayed = false;
+            return Ok(FinishAnswer::Committed { take, replayed }.at(revision));
+        }
         let done = ledger.commit_capture(&CommitRequest {
             operation,
             capture,
@@ -387,6 +399,24 @@ impl Bench {
         take.as_str().expect("確定すること").to_owned()
     }
 
+    /// 確定した WAV を、台帳が指す場所に置く。
+    fn put_master(&self, take: &str, samples: &[f32]) {
+        let found = self.ledger(|l| l.take(take.parse().expect("番号")).expect("読めること"));
+        let root = self.runtime.dir().root().to_path_buf();
+        let path = root.join(found.expect("ある").rel_path);
+        std::fs::create_dir_all(path.parent().expect("親")).expect("作れること");
+        let mut wav = Vec::new();
+        write_master_header(&mut wav, MASTER_RATE_HZ, samples.len() as u64 * 4)
+            .expect("書けること");
+        wav.extend(samples.iter().flat_map(|s| s.to_le_bytes()));
+        std::fs::write(&path, wav).expect("書けること");
+    }
+
+    /// 行の最初のテイクの、録ったときの記録。
+    fn capture_report(&self, row: &str) -> Value {
+        self.read(row)["row"]["takes"]["items"][0]["capture"].clone()
+    }
+
     fn refuse(&self, code: &'static str, class: Class, outcome: Outcome) {
         *self.f.recording.refuse.lock().expect("毒されていないこと") =
             Some(HostFailure::of(Refused(code, class), outcome));
@@ -444,7 +474,7 @@ fn 収録の面を_一つの版から読む() {
         after["row"]["takes"]["items"],
         json!([{
             "id": take, "row": row, "generation": 1, "recordedAt": AT, "durationMs": 1000.0,
-            "validity": "VALID", "label": null, "pitch": null,
+            "validity": "VALID", "label": null, "pitch": null, "capture": unmeasured(),
         }])
     );
 }
@@ -528,22 +558,73 @@ fn 解析が置いた音高は_無声を_null_にして返す() {
     }
 }
 
+/// 計測値も WAV も無いテイクの、録ったときの記録。
+fn unmeasured() -> Value {
+    json!({
+        "prerollMs": 0.0, "discontinuities": 0, "peakDbfs": null, "clippedRuns": 0,
+        "leadingMarginMs": 0.0, "trailingMarginMs": 0.0, "hasRequiredMargins": false,
+    })
+}
+
+#[test]
+fn 録ったときの記録は_台帳の値のまま返り_無音のピークは_null_になる() {
+    let b = bench("rec-capture");
+    let take: i32 = b.take(&b.rows[0]).parse().expect("番号");
+    let put = |samples: &[f32], voice: Option<(f64, f64)>, discontinuities, preroll| {
+        let (from, to) = voice.unzip();
+        let m = TakeMetrics::measure(samples, MASTER_RATE_HZ, from, to);
+        let gaps = TakeGapCounts {
+            discontinuities,
+            ..TakeGapCounts::default()
+        };
+        b.ledger(|l| l.put_metrics(take, &m, gaps, preroll, None))
+            .expect("書けること");
+        m
+    };
+    let rate = MASTER_RATE_HZ as usize;
+    let mut loud = vec![0.25_f32; rate];
+    loud[..3].fill(1.0);
+    loud[100..104].fill(-1.0);
+    let m = put(&loud, Some((300.0, 700.0)), 2, rate / 2);
+    assert_eq!(
+        b.capture_report(&b.rows[0]),
+        json!({
+            "prerollMs": 500.0, "discontinuities": 2, "peakDbfs": m.peak_dbfs, "clippedRuns": 2,
+            "leadingMarginMs": 300.0, "trailingMarginMs": 300.0, "hasRequiredMargins": true,
+        })
+    );
+    put(&loud, Some((299.0, 700.0)), 0, 0);
+    let short = b.capture_report(&b.rows[0]);
+    assert_eq!(short["leadingMarginMs"], 299.0);
+    assert_eq!(short["hasRequiredMargins"], false);
+
+    put(&[0.0; 441], None, 0, 441);
+    let mut silent = unmeasured();
+    silent["prerollMs"] = json!(10.0);
+    assert_eq!(b.capture_report(&b.rows[0]), silent);
+}
+
+/// 計測値を置く前に落ちたテイクと、計測を足す前に録ったテイク。
+#[test]
+fn 計測値の無いテイクは_wav_から測り_読めなくてもテイクは読める() {
+    let b = bench("rec-capture-missing");
+    let take = b.take(&b.rows[0]);
+    assert_eq!(b.capture_report(&b.rows[0]), unmeasured());
+
+    b.put_master(&take, &[0.5, 1.0, 1.0, 1.0, 0.5]);
+    let mut measured = unmeasured();
+    measured["peakDbfs"] = json!(0.0);
+    measured["clippedRuns"] = json!(1);
+    assert_eq!(b.capture_report(&b.rows[0]), measured);
+}
+
 // ## テイクの窓
 
 #[test]
 fn 波形とスペクトログラムは_頼んだ大きさで返る() {
     let b = bench("rec-image");
     let take = b.take(&b.rows[0]);
-    let found = b.ledger(|l| l.take(take.parse().expect("番号")).expect("読めること"));
-    let path = b.runtime.dir().root().join(found.expect("ある").rel_path);
-    std::fs::create_dir_all(path.parent().expect("親")).expect("作れること");
-    let mut wav = Vec::new();
-    write_master_header(&mut wav, MASTER_RATE_HZ, u64::from(MASTER_RATE_HZ) * 4)
-        .expect("書けること");
-    for _ in 0..MASTER_RATE_HZ {
-        wav.extend(0.25_f32.to_le_bytes());
-    }
-    std::fs::write(&path, wav).expect("書けること");
+    b.put_master(&take, &vec![0.25; MASTER_RATE_HZ as usize]);
 
     let window = json!({ "take": take, "fromMs": 100.0, "toMs": 900.0 });
     let mut input = window.clone();
@@ -651,6 +732,18 @@ fn 控えを失っても_台帳の受領証で送り直しに答える() {
     assert_eq!(typename(&reused), "OperationIdReused");
     assert_eq!(reused["receipt"]["commit"], "COMMITTED");
     assert_eq!(reused["outcome"]["commit"], "NOT_COMMITTED");
+}
+
+/// 画面は `errors[].path` で、テイクを確定したあとの失敗だと見分ける。
+#[test]
+fn 確定したテイクを読めなければ_take_の位置で失敗する() {
+    let b = bench("rec-finish-unread");
+    *b.f.recording.unread.lock().expect("毒されていないこと") = Some(9999);
+    let capture = b.start(&b.rows[0]);
+    let input = json!({ "lease": b.lease, "operationId": operation_id(), "capture": capture });
+    let error = b.f.run("finish", json!({ "input": input }))["errors"][0].clone();
+    assert_eq!(error["path"], json!(["r", "outcome", "take"]), "{error}");
+    assert_eq!(error["extensions"]["outcome"], "unknown");
 }
 
 #[test]

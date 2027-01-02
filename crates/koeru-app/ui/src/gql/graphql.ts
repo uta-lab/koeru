@@ -1,5 +1,5 @@
 /* eslint-disable */
-import type { Base64Bytes, ByteCount, CaptureId, DateTime, DeviceId, ExportPlanId, InputLeaseId, MethodPresetId, NoteId, OperationId, PlaybackId, ProjectId, ProjectLease, ReleaseId, Revision, RowId, SampleCount, SongId, SubbankId, TakeId } from '../lib/graphql/scalars';
+import type { Base64Bytes, ByteCount, CaptureId, DateTime, DeviceId, EntryId, ExportPlanId, InputLeaseId, MethodPresetId, NoteId, OperationId, PlaybackId, ProjectId, ProjectLease, ReleaseId, Revision, RowId, SampleCount, SongId, SubbankId, TakeId } from '../lib/graphql/scalars';
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -807,6 +807,40 @@ export type StartTakeMutation = { startTake: { outcome:
       | { __typename: 'StorageProblem', commit: CommitState, message: string }
       | { __typename: 'TakeStarted', capture: { id: CaptureId } }
      } };
+
+export type FinishTakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  operationId: OperationId;
+  capture: CaptureId;
+}>;
+
+
+export type FinishTakeMutation = { finishTake: { outcome:
+      | { __typename: 'ActionRejected', commit: CommitState, message: string }
+      | { __typename: 'DeviceUnavailable', commit: CommitState, message: string }
+      | { __typename: 'OperationIdReused', commit: CommitState, message: string }
+      | { __typename: 'ProjectLeaseExpired', commit: CommitState, message: string }
+      | { __typename: 'RecoveryRequired', commit: CommitState, message: string }
+      | { __typename: 'StorageProblem', commit: CommitState, message: string }
+      | { __typename: 'TakeCommitted', take: { id: TakeId, row: RowId, durationMs: number, validity: TakeValidity, capture: { discontinuities: number, peakDbfs: number | null, leadingMarginMs: number, trailingMarginMs: number } } }
+     } };
+
+export type TakeDerivationQueryVariables = Exact<{
+  lease: ProjectLease;
+  take: TakeId;
+}>;
+
+
+export type TakeDerivationQuery = { project:
+    | { __typename: 'Project', recording: { take: { analysis:
+            | { __typename: 'AnalysisAbsent' }
+            | { __typename: 'AnalysisFailed', message: string }
+            | { __typename: 'AnalysisPending' }
+            | { __typename: 'AnalysisReady' }
+            | { __typename: 'AnalysisUnavailable' }
+          , entries: Array<{ id: EntryId }> } | null } }
+    | { __typename: 'ProjectLeaseExpired', message: string }
+   };
 
 export type AdoptTakeMutationVariables = Exact<{
   lease: ProjectLease;
@@ -2198,6 +2232,58 @@ export const StartTakeDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:6196facf33f676025c49f500c8aa9059af7ca72980d03080a11acd22f3a77307"}) as unknown as TypedDocumentString<StartTakeMutation, StartTakeMutationVariables>;
+export const FinishTakeDocument = new TypedDocumentString(`
+    mutation FinishTake($lease: ProjectLease!, $operationId: OperationId!, $capture: CaptureId!) {
+  finishTake(input: {lease: $lease, operationId: $operationId, capture: $capture}) {
+    outcome {
+      __typename
+      ... on TakeCommitted {
+        take {
+          id
+          row
+          durationMs
+          validity
+          capture {
+            discontinuities
+            peakDbfs
+            leadingMarginMs
+            trailingMarginMs
+          }
+        }
+      }
+      ... on Problem {
+        commit
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:c1b7bd7860c2e6fd1daacff52f7b90b84c0ef51d580cb6150236a05371c98130"}) as unknown as TypedDocumentString<FinishTakeMutation, FinishTakeMutationVariables>;
+export const TakeDerivationDocument = new TypedDocumentString(`
+    query TakeDerivation($lease: ProjectLease!, $take: TakeId!) {
+  project(lease: $lease) {
+    __typename
+    ... on Project {
+      recording {
+        take(id: $take) {
+          analysis {
+            __typename
+            ... on AnalysisFailed {
+              message
+            }
+          }
+          entries {
+            id
+          }
+        }
+      }
+    }
+    ... on Problem {
+      message
+    }
+  }
+}
+    `, {"hash":"sha256:aa06574a84f9191b0a31ea382b0405ea3b2818a2e085fc75e5815f690dd66975"}) as unknown as TypedDocumentString<TakeDerivationQuery, TakeDerivationQueryVariables>;
 export const AdoptTakeDocument = new TypedDocumentString(`
     mutation AdoptTake($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $row: RowId!, $take: TakeId!) {
   adoptTake(
