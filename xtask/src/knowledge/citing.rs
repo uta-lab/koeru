@@ -110,15 +110,18 @@ fn is_in_module(rel: &str, module: &str) -> bool {
 /// 別ファイルの module（`#[cfg(test)] mod x;`）の名前。
 ///
 /// 構文は読まず、`rustfmt` が揃える字下げで項目の終わりを決める。 試験の後ろに本体が続く
-/// ファイルがあるので、ファイルの終わりまでは捨てない。 複数行の文字列の中で `}` が行頭に
-/// 来ると、そこを終わりと読み違える。
+/// ファイルがあるので、ファイルの終わりまでは捨てない。
+///
+/// 次は読み違える。 複数行の文字列かブロックコメントの中で、行頭に来た `}`（そこで終わる）。
+/// 複数行に分けた `#[cfg(…)]`、属性と同じ行に書いた項目、ファイル先頭の `#![cfg(test)]`
+/// （除かない）。
 fn product_lines(text: &str) -> (Vec<&str>, Vec<&str>) {
     let mut out: Vec<&str> = Vec::new();
     let mut modules = Vec::new();
     let mut lines = text.lines().peekable();
     while let Some(line) = lines.next() {
         let attribute = line.trim_start();
-        if !is_test_cfg(attribute) {
+        if !is_test_cfg(without_comment(attribute)) {
             out.push(line);
             continue;
         }
@@ -135,6 +138,7 @@ fn product_lines(text: &str) -> (Vec<&str>, Vec<&str>) {
         let mut opened = false;
         // 開いていないのに字下げが浅くなったら、`;` の無い末尾の式が終わっている。
         while let Some(line) = lines.next_if(|l| opened || l.starts_with(indent)) {
+            let line = without_comment(line);
             let own = line
                 .strip_prefix(indent)
                 .filter(|l| !l.starts_with([' ', '\t']) && !l.starts_with("//"));
@@ -148,8 +152,10 @@ fn product_lines(text: &str) -> (Vec<&str>, Vec<&str>) {
                 break;
             }
             if let Some(own) = own.filter(|l| !l.starts_with("#[")) {
-                // `)` か `})` だけの行は、引数の終わりか、`;` の無い式の終わり。
-                let closed = own.trim_start_matches('}') == ")";
+                // 閉じ括弧と `?` だけの行は、`;` の無い式の終わりかもしれない。 式は字下げの中に
+                // しか無い。 行頭の `]` は、文字列に書いた TOML や JSON の配列の終わりに多い。
+                let closed =
+                    !indent.is_empty() && own.trim_matches([')', ']', '}', '?']).is_empty();
                 opened = own.ends_with(['{', '(', '[']) || (opened && !closed);
             }
         }
@@ -159,9 +165,20 @@ fn product_lines(text: &str) -> (Vec<&str>, Vec<&str>) {
 
 /// 開いた括弧を閉じて、項目を終える行か。 `}"#;` のような文字列の終わりは、閉じていない `"` を持つ。
 fn closes_item(line: &str) -> bool {
-    line.starts_with(['}', ')', ']'])
-        && line.ends_with(['}', ';', ','])
-        && line.matches('"').count().is_multiple_of(2)
+    line.starts_with(['}', ')', ']']) && line.ends_with(['}', ';', ',']) && closes_strings(line)
+}
+
+/// 行末のコメントを除く。 文字列の中の `//` は残す。
+fn without_comment(line: &str) -> &str {
+    line.match_indices(" //")
+        .map(|(at, _)| &line[..at])
+        .find(|code| closes_strings(code))
+        .unwrap_or(line)
+        .trim_end()
+}
+
+fn closes_strings(code: &str) -> bool {
+    code.matches('"').count().is_multiple_of(2)
 }
 
 /// `mod x;` の `x`。
@@ -253,6 +270,10 @@ mod tests {
             "/// 説明\n#[derive(Debug)]\n#[cfg(test)]\n// 説明\nstruct A {\n    b: u8,\n}",
             "#[cfg(test)]\n#[allow(\n    unused_imports,\n    reason = \"r\"\n)]\nuse a::b;",
             "#[cfg(test)]\nlet a = b(|| {\n    c\n})?;",
+            "#[cfg(test)]\nuse a::b; // 説明",
+            "#[cfg(test)] // 説明\nuse a::b;",
+            "#[cfg(test)]\nmod a {\n    fn b() {}\n} // mod a",
+            "#[cfg(test)]\nconst A: &str = \"b // c\";",
         ] {
             assert_eq!(
                 kept(&format!("before\n\n{item}\nafter")),
@@ -270,7 +291,12 @@ mod tests {
     /// 複数行の文字列の中身と終わりは、字下げに関わらず行頭に来る。
     #[test]
     fn 試験の中の複数行の文字列を項目の終わりと読まない() {
-        for string in ["r#\"\na;\n\"#", "r#\"{\n  \"a\": 1\n}\"#", "\"\nb,\n\""] {
+        for string in [
+            "r#\"\na;\n\"#",
+            "r#\"{\n  \"a\": 1\n}\"#",
+            "\"\nb,\n\"",
+            "\"\na = [\n  1,\n]\n\"",
+        ] {
             let text = format!(
                 "#[cfg(test)]\nmod tests {{\n    const A: &str = {string};\n\n    fn b() {{}}\n}}\nafter"
             );
@@ -284,6 +310,9 @@ mod tests {
             "// 説明\n    b.with(|p| *p)",
             "b(\n        c,\n    )",
             "b(|c| {\n        c\n    })",
+            "b(|c| {\n        c\n    })?",
+            "[\n        b,\n    ]",
+            "b([\n        c,\n    ])",
         ] {
             let text = format!(
                 "fn a() {{\n    #[cfg(not(test))]\n    b();\n    #[cfg(test)]\n    {tail}\n}}\nafter"
