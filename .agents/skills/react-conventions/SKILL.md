@@ -112,19 +112,17 @@ bun run codegen    # 作り直す
 - 1つの mutation に置く意図は1つ。並べると、片方だけ確定したことを伝えられない。並べた文書を埋め込んだアプリは起動しない
 - `operationId` は、本人が1回押すごとに `newOperationId()` で作り、`mutate` の変数に入れる。`mutationFn` の中で作らない——再送のたびに別の操作になる
 - Mutation のあとの読みは `onSettled` で決める。成功の枝が読みと同じ fragment を持つなら `setQueryData`、それ以外（失敗の枝、投げられた失敗）は読み直す。返事が失敗でも確定していることがある（`outcome` が `unknown`）。読めた欄は `GraphqlFailure` の `data` に残るので、受領証や貸与が要るならそこから拾う
-- project の読みは、貸与を `lease` という名で取る（`$lease` か、入力型の中の欄）。`graphqlQuery` がその名を変数の中から探し、鍵を `ledgerKey` の下に置く。台帳を変える Mutation は、成否によらず `ledgerKey` を無効化する。旧コマンドの読みと GraphQL の読みが、どちらの書き込みでもまとめて取り直る
+- project の読みは、貸与を `lease` という名で取る（`$lease` か、入力型の中の欄）。`graphqlQuery` がその名を変数の中から探し、鍵を `ledgerKey` の下に置く。台帳を変える Mutation は、成否によらず `ledgerKey` を無効化する。台帳の読みがまとめて取り直る
 - story は `~/lib/graphql/bridge.mock` の `on(文書)` で答えを決め、送った変数を見る
 
 手本は `~/screens/settings-screen` と `~/components/privacy-panel`。
 
-**移行中**は、ほかの画面が `~/lib/bindings.gen.ts` を Rust のコマンド定義から生成して使う。手で直さない——次の生成で消える。新しい操作をここに足さない。
+例外は2つで、どちらも型を手で書き、Rust とずれると Rust の側の試験が落ちる。
 
-```bash
-KOERU_WRITE_BINDINGS=1 cargo test -p koeru-app --test bindings   # 作り直す
-cargo test -p koeru-app --test bindings                          # 古くないか見る
-```
+- `~/lib/host`: OS の画面を出すだけの操作（ファイルマネージャで見せる）。契約には載せない（`DEC-R9D5SA`）。`invoke<型>("名前", { 引数 })` の形だけで書く——ほかの書き方は、ずれを見る試験が読めないので落ちる
+- `~/lib/ipc`: 届いた失敗の形（`AppError`）と、画面に出す文への直し方（`errorMessage`）。呼び出し口は持たない
 
-`~/lib/ipc` はその上の薄い層で、持っているのは3つだけ。生成物の結果型を投げる形へ剥がすこと、位置引数で取り違えやすいものをオブジェクト引数に直すこと、Rust の識別子を日本語へ直すこと。
+**移行中**は `~/lib/bindings.gen.ts` が残る。tauri-specta にコマンドは無く、画面はこれを使わない。足さない。
 
 ### 読みは TanStack Query に載せる
 
@@ -146,20 +144,20 @@ const { data: otos = [] } = useQuery(otosQuery(takeId));         // 無くても
 const adopt = useMutation({ mutationFn: /* … */ });              // 押して走るもの
 ```
 
-### `api` に約束を繋がない
+### 呼び出しに約束を繋がない
 
-`api.…()` に `.then` / `.catch` / `.finally` を繋いだら、その場で「走っている最中か」「結果」「失敗した」を state で持ち直しているということ。3つ持つと、どれか1つを消し忘れる——成功したのに前の赤字が残る形が、この画面で2回出た。
+`host.…()`、`execute()`、`execute` を包んだ `~/lib` の関数に `.then` / `.catch` / `.finally` を繋いだら、その場で「走っている最中か」「結果」「失敗した」を state で持ち直しているということ。3つ持つと、どれか1つを消し忘れる——成功したのに前の赤字が残る形が、この画面で2回出た。
 
 ```tsx
 // 悪い
 const run = () => {
   setRunning(true);
   setError(null);
-  api.calibrate(4).then(setResult).catch(/* … */).finally(() => setRunning(false));
+  playTake(queryClient, lease, take).then(setResult).catch(/* … */).finally(() => setRunning(false));
 };
 
 // 良い
-const run = useMutation({ mutationFn: () => api.calibrate(4) });
+const run = useMutation({ mutationFn: () => playTake(queryClient, lease, take) });
 // run.isPending / run.data / run.error
 ```
 
@@ -210,28 +208,30 @@ variant は全部出す。 `Button` の `primary` だけ出して `danger` を�
 ```bash
 bun run storybook       # 立てて目で見る
 bun run check:stories   # story の無い部品を探す
-bun run check:ipc       # `api` に約束を繋いでいる箇所を探す
+bun run check:ipc       # 呼び出しに約束を繋いでいる箇所を探す
 bun run test            # 実ブラウザで axe と play を走らせる
 bun run check:ci        # 上のぶんをまとめて（CI と同じ）
 ```
 
 ### Rust の呼び出しはモックで差し替える
 
-Storybook に Tauri は無い。 `~/lib/ipc` は `.storybook/main.ts` の別名で
-`~/lib/ipc.mock.ts` へ向いていて、story が `mocked(api).progress` で
-返り値を決める。
+Storybook に Tauri は無い。 `.storybook/main.ts` の別名が、`~/lib/graphql/bridge` を
+`bridge.mock.ts` へ、`~/lib/host` を `host.mock.ts` へ向けていて、story が答えを決める。
 
 ```tsx
 beforeEach: () => {
-  mocked(api.songStatus).mockResolvedValue([...]);
+  on(PlayTakeDocument).respond(() => ({ playTake: { outcome: {...} } }));
+  mocked(host.revealRelease).mockResolvedValue(null);
 },
 ```
+
+送った変数は `on(文書).sent()` で見る。
 
 既定は「呼ばれたら待ち続ける」。 明示しないものは解決しないので、
 読み込み中の見た目もそのまま story になる。
 
 `sb.mock` は使わない。 対象のモジュールを変換して包むので、
-`ipc.ts` の `export type … から` が値の再輸出として解決されて落ちる。
+`bridge.mock.ts` の `export type *` が値の再輸出として解決されて落ちる。
 
 ### ルータが要る部品は `withRouter` で包む
 
