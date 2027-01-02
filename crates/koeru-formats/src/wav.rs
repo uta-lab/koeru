@@ -57,8 +57,14 @@ impl koeru_failure::Failure for WavError {
     }
 
     /// 読む WAV は KOERU が書いたマスターだけなので、読めないのは壊れている。
+    ///
+    /// 途中で終わっているのも同じ。 [`inspect`] は長さを比べて [`Self::Malformed`] にするが、
+    /// [`read`] は読んで初めて足りないと分かり、[`Self::Io`] で返す。
     fn class(&self) -> koeru_failure::Class {
         match self {
+            Self::Io { source, .. } if source.kind() == std::io::ErrorKind::UnexpectedEof => {
+                koeru_failure::Class::Corrupt
+            }
             Self::Io { source, .. } => koeru_failure::io_class(source),
             Self::Malformed { .. } => koeru_failure::Class::Corrupt,
             Self::Unsupported { .. } => koeru_failure::Class::Unsupported,
@@ -518,6 +524,25 @@ mod tests {
             Err(WavError::Malformed { .. })
         ));
         assert!(matches!(decode(&bytes), Err(WavError::Io { .. })));
+    }
+
+    /// 切れたファイルだけを壊れているとし、ほかの入出力の失敗の分け方は変えない。
+    #[test]
+    fn 途中で切れたファイルは_壊れていると分類する() {
+        use koeru_failure::{Class, Failure as _};
+
+        let bytes = master_bytes(MASTER_RATE_HZ, &[0.1; 100]);
+        for len in [0, 20, HEADER_LEN, bytes.len() - 1] {
+            let e = decode(&bytes[..len]).expect_err("読めない");
+            assert_eq!((e.code(), e.class()), ("wav.io_failed", Class::Corrupt));
+        }
+        for (kind, class) in [
+            (std::io::ErrorKind::Interrupted, Class::TransientIo),
+            (std::io::ErrorKind::StorageFull, Class::Storage),
+            (std::io::ErrorKind::NotFound, Class::Corrupt),
+        ] {
+            assert_eq!(io("write")(kind.into()).class(), class);
+        }
     }
 
     /// **扱わない形式は弾く。** ステレオや 24 bit を黙って受けない。

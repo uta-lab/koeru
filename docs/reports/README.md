@@ -8,5 +8,6 @@
 | [design-system/](design-system/) | デザインシステムの調査・Reference Architecture |
 | [market-landscape/](market-landscape/) | デザインシステムと知識管理アーキテクチャの市場地図 |
 | [architecture/](architecture/) | リポジトリ構造の外部レビュー（バンドル） |
+| [cutover-backup.md](cutover-backup.md) | アプリの版を切り替える前に、音源の複製を取って試す手順。 戻せるところの境目 |
 | [gtm/](gtm/) | Go-to-market の整理 |
 | [market/](market/) | 市場・ユーザー調査 |

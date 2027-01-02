@@ -12,6 +12,7 @@ import type {
   RenameTakeMutationVariables,
   SetGuideTempoMutationVariables,
   StartTakeMutation,
+  TakeWaveQuery,
   TypedDocumentString,
 } from "~/gql/graphql";
 import { execute, GraphqlFailure, graphqlQuery, newOperationId } from "~/lib/graphql/client";
@@ -347,9 +348,53 @@ const waveVariables = ({ lease, take, durationMs, pixels }: Wave) => ({
   input: { lease, take, fromMs: 0, toMs: durationMs, pixels },
 });
 
+const WAVE_UNREAD = "録音は保存できています。ただ、波形を読み込めませんでした。";
+const WAVE_BROKEN =
+  "この録音のファイルが壊れているか、見つからないので、波形を出せません。保存先のディスクがつながっていても出ないときは、別の回を使うか、録り直してください。";
+
+/**
+ * 波形を読めなかったときの文。 録音そのものが無事かどうかから言う。
+ *
+ * 分類の文のままだと、録れた直後の「もう一度試してください」や「保存先に読み書きできません」が、
+ * 録り直しの勧めか、保存の失敗に読める。 ここに無い分類（音源が閉じられた、など）は元の文を出す。
+ *
+ * 録れた直後の面は、離れると消える。 その面へ戻ることを次の手にしない。
+ */
+const WAVE_FAILURES: Partial<Record<GraphqlFailure["class"], string>> = {
+  transient_io: `${WAVE_UNREAD}あとでこの行を開くと、もう一度読み込みます。`,
+  internal:
+    "録音は保存できています。ただ、波形を読む途中で、想定していない失敗が起きました。あとでこの行を開いても波形が出ないときは、報告してください。",
+};
+
+/**
+ * 録音のファイルを読めなかったときだけの文。
+ *
+ * 波形を読む前に台帳も読むので、同じ分類が台帳の失敗でも届く。 そのときは録音が無事かも
+ * しれないので、ファイルのことは言わない。
+ */
+const WAVE_FILE_FAILURES: typeof WAVE_FAILURES = {
+  corrupt: WAVE_BROKEN,
+  // KOERU が書く形式は1つだけ。 ほかの形式は再生も書き出しもできない。
+  unsupported: WAVE_BROKEN,
+  storage: `${WAVE_UNREAD}保存先のフォルダの権限を確かめてください。`,
+};
+
+const waveUnread = (failure: unknown) => {
+  if (!(failure instanceof GraphqlFailure)) return failure;
+  const message =
+    WAVE_FAILURES[failure.class] ??
+    (failure.code.startsWith("wav.") ? WAVE_FILE_FAILURES[failure.class] : undefined);
+  return message === undefined ? failure : new Error(message, { cause: failure });
+};
+
 /** テイクの全長を `pixels` 本に畳んだ min/max（`REQ-BV92MN`）。 */
 export const readWave = async (wave: Wave) => {
-  const { waveformWindow } = await execute(TakeWaveDocument, waveVariables(wave));
+  let waveformWindow: TakeWaveQuery["waveformWindow"];
+  try {
+    ({ waveformWindow } = await execute(TakeWaveDocument, waveVariables(wave)));
+  } catch (failure) {
+    throw waveUnread(failure);
+  }
   if (waveformWindow.__typename !== "WaveformWindow") throw new Error(waveformWindow.message);
   return waveformWindow.columns.map(({ low, high }): readonly [number, number] => [low, high]);
 };

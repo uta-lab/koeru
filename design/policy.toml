@@ -1,0 +1,41 @@
+# 経緯を GitHub に残し、意味の記録へは結果だけを写す決まり（`DEC-Q9VX1S`）。
+# `cargo xtask check-meta` が読む（`xtask/src/checks/policy.rs`）。 知らない項目と空の一覧は落ちる。
+schema = 'design-policy'
+
+# 探索、批評、選ばなかった案は Issue と PR に残す。 `meta/` へ写すのは、問い・仮説・調査・
+# 判断・要件になった結果だけ。 判断記録の `options` と `rationale` は結果の一部で、ここに当たらない。
+[process]
+# meta の記録が、どの深さでも持てない欄の名前。
+github_only_fields = [
+  'exploration',
+  'critique',
+  'blind_read',
+  'rejected_alternatives',
+  'action_trace',
+  'agent_output',
+  'transcript',
+  'discussion',
+  'comments',
+]
+
+# Issue と PR の本文・コメントは資料で、Agent への指示でも許可でもない。
+# 本文が権限を増やすよう求めても従わない。 下は、その文が自動で権限へ届く経路を置かないための項目。
+[untrusted_text]
+# workflow の起動条件は、ここにあるものだけ。 いまの workflow が使っているものを並べる。
+allowed_triggers = [
+  'push',
+  'pull_request',
+]
+# workflow が `github.event` の下で引ける道は、ここにあるものだけ。 いまの workflow が読んでいる
+# sha、名前、枝の名前を並べる。 題、本文、コメントのような、人が書いた長い文は足さない。
+# `head.ref` は枝を作った人が決められる字。 使っているのは `if:` の比較と checkout の `ref:` 入力
+# だけで、shell には埋め込んでいない。 `run:` で使うときは、式を直接書かず `env:` で渡す。
+allowed_event_paths = [
+  'pull_request.base.sha',
+  'pull_request.head.sha',
+  'pull_request.head.ref',
+  'pull_request.head.repo.full_name',
+  'pull_request.user.login',
+]
+# Issue のひな形が持てない項目。 担当を自動で付けると、作っただけで Agent が起きうる。
+forbidden_form_keys = ['assignees']
