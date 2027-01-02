@@ -1,6 +1,6 @@
 //! サブバンクの枠（`recording.graphql` の枠の型と意図、`DEC-SN979J`）。
 //!
-//! 録音の意図とは別に置く。 断り方は旧いコマンド（`koeru-app` の `commands/subbank.rs`）と同じ。
+//! 録音の意図とは別に置く。 断りの code と文は、画面がそのまま出す。
 
 use async_graphql::{Context, InputObject, Object, Result, SimpleObject, Union};
 use koeru_failure::{Class, Outcome};

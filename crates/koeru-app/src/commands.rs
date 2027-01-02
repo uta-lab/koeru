@@ -40,20 +40,16 @@ use koeru_audio::backend::current as mac;
 use koeru_failure::Class;
 use koeru_runtime::ProjectRuntime;
 use koeru_runtime::audio::{InputLeaseId, InputSeen, PlaybackId, PlaybackSeen, Watch};
-use koeru_runtime::distribution::{ImageRole, SettingsInput, VersionInput, prepare_image};
 use koeru_runtime::jobs::JobRuntime;
 use koeru_runtime::repertoire::PreviewLatency;
 
-pub mod distribution;
 pub mod subbank;
 
 use crate::error::{AppError, Result};
 use crate::latency::Latencies;
 use crate::playback_lease::PlaybackLog;
 use crate::pump::Published;
-use crate::studio::{Preflight, Studio, TakeResult};
-
-pub mod problem;
+use crate::studio::{Studio, TakeResult};
 
 /// 件数を画面へ渡せる幅へ落とす。
 ///
@@ -524,33 +520,6 @@ pub struct CalibrationView {
     pub settled: bool,
 }
 
-/// 画面へ返す書き出し前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct PreflightView {
-    /// NFC へ直した名前の数。
-    pub renamed_to_nfc: u32,
-    /// それでも NFC でない名前。残っていたら書き出さない。
-    pub non_nfc_names: Vec<String>,
-    /// フルスケールに達している採用テイク（行 ID と回数）。
-    ///
-    /// 止めない。 本人が承知のうえで配ることはありうる。
-    pub clipped_takes: Vec<(String, u32)>,
-    /// 書き出してよいか。
-    pub may_export: bool,
-}
-
-impl From<Preflight> for PreflightView {
-    fn from(p: Preflight) -> Self {
-        let may_export = p.may_export();
-        Self {
-            renamed_to_nfc: count(p.renamed_to_nfc),
-            non_nfc_names: p.non_nfc_names,
-            clipped_takes: p.clipped_takes,
-            may_export,
-        }
-    }
-}
-
 /// 背後で待っている仕事の数（`REQ-JB00FB`, `REQ-2BNB31`）。
 ///
 /// 「録音終了 → 試唱ボタン活性化」の間に、無言の待ち時間を作らない。
@@ -558,12 +527,6 @@ impl From<Preflight> for PreflightView {
 #[tauri::command]
 pub fn pending_work(state: State<'_, AppState>) -> Result<u32> {
     Ok(state.pending_count())
-}
-
-/// 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。
-#[tauri::command(async)]
-pub fn preflight(state: State<'_, AppState>) -> Result<PreflightView> {
-    Ok(lock(&state)?.preflight()?.into())
 }
 
 /// 確認の進み具合（`REQ-585TAP`, `REQ-V30392`）。
@@ -729,21 +692,6 @@ pub fn rerecord_entry(state: State<'_, AppState>, key: String) -> Result<()> {
 pub fn validate_otos(state: State<'_, AppState>) -> Result<(u32, Vec<String>)> {
     let (fixed, blocked) = lock(&state)?.validate_otos()?;
     Ok((count(fixed), blocked))
-}
-
-/// `oto.ini` を書き出す（`REQ-6H4HS6`, `OBL-0XZ1G3`）。
-///
-/// 確認が残っている間は通らない（`INV-4Q5G7H`）。
-///
-/// `encoding` は `cp932`（既定）か `utf8`。 知らない名前は既定へ倒す
-/// ——書き出しを止めるほどのことではなく、既定が UTAU 互換だから。
-#[tauri::command(async)]
-pub fn export_otos(state: State<'_, AppState>, encoding: String) -> Result<String> {
-    let enc = koeru_core::text::TextEncoding::parse(&encoding).unwrap_or_default();
-    Ok(lock(&state)?
-        .export_otos(enc)?
-        .to_string_lossy()
-        .into_owned())
 }
 
 /// モデルが変わったせいで古くなった推定（`REQ-75FAYQ`）。返るのは行 ID。
@@ -1029,370 +977,13 @@ mod tests {
     }
 }
 
-// ## 配り物（`PROFILE-M4`）
-
-/// 配布に出す値（`REQ-8JNXM3`, `REQ-JM685Q`, `DEC-S4WCKF`）。
-///
-/// 画像そのものは返さない。 アイコンと立ち絵は別の口で取る——
-/// 設定を1秒ごとに引く画面で、数 MB の画像を毎回運ばない。
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct PackageSettingsView {
-    /// 音源ルートフォルダ名。ASCII 固定（`DEC-S4WCKF`）。
-    pub distribution_name: String,
-    /// 書き出しプロファイル（`REQ-P17Y7Y`）。
-    pub profile: String,
-    pub author: Option<String>,
-    pub voice: Option<String>,
-    pub sample: Option<String>,
-    pub web: Option<String>,
-    pub version: Option<String>,
-    /// 音源アイコンを選んであるか（`REQ-350GRR`）。
-    pub has_icon: bool,
-    /// 立ち絵を選んであるか（`REQ-350GRR`）。
-    pub has_portrait: bool,
-    #[specta(type = specta_typescript::Number)]
-    pub portrait_opacity: f64,
-    pub portrait_height: u32,
-    pub tone_range_note: Option<String>,
-    /// 利用規約の本文（`DEC-SQGG0K`）。未記入でも書き出しを止めない。
-    pub terms: Option<String>,
-    pub credit_example: Option<String>,
-    pub contact: Option<String>,
-    pub disclaimer: Option<String>,
-    pub character_note: Option<String>,
-}
-
-impl PackageSettingsView {
-    fn of(d: &koeru_core::db::Distribution) -> Self {
-        Self {
-            distribution_name: d.distribution_name.clone(),
-            profile: d.profile.clone(),
-            author: d.author.clone(),
-            voice: d.voice.clone(),
-            sample: d.sample.clone(),
-            web: d.web.clone(),
-            version: d.version.clone(),
-            has_icon: d.icon.is_some(),
-            has_portrait: d.portrait.is_some(),
-            portrait_opacity: d.portrait_opacity,
-            portrait_height: u32::try_from(d.portrait_height.max(0)).unwrap_or(0),
-            tone_range_note: d.tone_range_note.clone(),
-            terms: d.terms.clone(),
-            credit_example: d.credit_example.clone(),
-            contact: d.contact.clone(),
-            disclaimer: d.disclaimer.clone(),
-            character_note: d.character_note.clone(),
-        }
-    }
-}
-
-/// 検証で見つかった1件（`REQ-PE3VX3`, `REQ-96JNRE`）。
-///
-/// 文面は画面が持つ。 ここが返すのは種別と、どこの話かだけ。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct FindingView {
-    /// 音源ルートからの相対パス。
-    pub file: String,
-    pub alias: Option<String>,
-    /// その行の録った回へ入るための行 ID（`REQ-96JNRE`）。
-    pub row_id: Option<String>,
-    /// 種別。文面の対応は画面が持つ。
-    pub kind: String,
-    /// 数値を伴うものだけ。
-    pub detail: Option<String>,
-}
-
-/// CP932 で書けない箇所（`REQ-1CK36H`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct UnencodableView {
-    /// `voice_name` / `character_field` / `alias` / `readme_section`。
-    pub place: String,
-    /// キー名・節の見出し・エイリアス。音源名のときは `None`。
-    pub target: Option<String>,
-    /// 書けなかった文字。
-    pub chars: Vec<String>,
-    /// 代替案。無ければ本人が決める。
-    pub suggestion: Option<String>,
-    /// エイリアスのときだけ、その行へ戻れる。
-    pub row_id: Option<String>,
-}
-
-/// いま書き出せるか（`REQ-PE3VX3`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct PackageStateView {
-    pub may_export: bool,
-    pub profile: String,
-    /// 使える書き出し方。CP932 が壊れていれば減る（`REQ-AHWPJ5`）。
-    pub available_profiles: Vec<String>,
-    /// 配布物に入るファイルの数。
-    pub file_count: u32,
-    pub alias_count: u32,
-    /// そのまま出せる方式（`INV-HBF0FS`）。
-    pub exportable_methods: Vec<String>,
-    /// この音源の方式に足りていない呼び名（`REQ-D0H2D5`）。全件返す。
-    pub missing_aliases: Vec<String>,
-    /// この作り方に必要な音の表を持っているか（`REQ-MGBR8R`）。
-    ///
-    /// 持っていない作り方では被覆を確かめられないので、書き出せない。
-    pub required_table_known: bool,
-    /// 原音設定の確認が済んでいるか（`INV-4Q5G7H`）。
-    ///
-    /// 素材の名前（`REQ-BF3CAC`）はここに入らない。`preflight` が持つ。
-    pub otos_ready: bool,
-    pub findings: Vec<FindingView>,
-    pub unencodable: Vec<UnencodableView>,
-    /// 下位方式への書き出し（`REQ-Z29XFW`, `REQ-T5MVAR`）。
-    pub downgrades: Vec<DowngradeView>,
-}
-
-/// 下位方式の書き出し1件（`REQ-Z29XFW`, `REQ-T5MVAR`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct DowngradeView {
-    /// 書き出す作り方。
-    pub method: String,
-    /// 複製される WAV の概算バイト数。
-    ///
-    /// **「oto.ini 1ファイル分」ではない。** 元とほぼ同等の容量がもう1本できる。
-    ///
-    /// `u32` に畳まない。 **畳んでいた**ので 4 GiB で頭打ちになり、多音階の
-    /// 大きな音源ほど「増える容量」が小さく出ていた——警告のための数が、
-    /// いちばん警告したい場面で嘘をつく。小数なら 2^53 バイトまで正確に届く。
-    pub bytes: Finite,
-}
-
-/// 配布物に入るファイル1つ。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct PackageFileView {
-    pub path: String,
-    /// 配布物に入るときの大きさ（バイト）。
-    pub bytes: u32,
-}
-
-/// 書き出した結果（`REQ-DVG4ZR`）。
-///
-/// **在り処は返さない**（`REQ-KW0AR4`）。 通常モードの画面にパスを出さない。
-/// 置き場所を見せる経路は [`reveal_release`] が持ち、受け渡すのは連番だけ。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ExportedView {
-    pub seq: i32,
-    pub archive_name: String,
-    pub alias_count: i32,
-    pub released_at: String,
-}
-
-/// 書き出しの履歴1件（`REQ-DVG4ZR`）。
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ReleaseView {
-    pub seq: i32,
-    pub version: String,
-    pub method: String,
-    pub alias_count: i32,
-    pub validation: String,
-    pub archive_name: String,
-    pub released_at: String,
-}
-
-/// 配布に出す値を読む。
-#[tauri::command(async)]
-pub fn package_settings(state: State<'_, AppState>) -> Result<PackageSettingsView> {
-    Ok(PackageSettingsView::of(&lock(&state)?.package_settings()?))
-}
-
-/// 配布に出す値を保存する。
-///
-/// 画像は触らない。 別の口で入れたものを、ここで消してしまわない。
-#[tauri::command(async)]
-pub fn set_package_settings(state: State<'_, AppState>, input: PackageSettingsView) -> Result<()> {
-    lock(&state)?.merge_package_settings(&SettingsInput {
-        distribution_name: input.distribution_name,
-        profile: input.profile,
-        author: input.author,
-        voice: input.voice,
-        sample: input.sample,
-        web: input.web,
-        version: VersionInput::Set(input.version),
-        // 絵と、絵から決まる値はこの口で触らない。
-        //
-        // **触ると、選んだ絵から測った高さを 0 に戻してしまう。** 画面に欄が
-        // 無いので、`draft` は入れ替え前の値（ふつうは 0）を持ったままになる。
-        portrait_opacity: None,
-        tone_range_note: input.tone_range_note,
-        terms: input.terms,
-        credit_example: input.credit_example,
-        contact: input.contact,
-        disclaimer: input.disclaimer,
-        character_note: input.character_note,
-    })
-}
-
-/// 音源アイコンの元画像を入れ替える（`REQ-350GRR`, `DEC-Y97RRD`）。 `None` は外す。
-///
-/// 受け取った時点で 100×100 の BMP にできるかを確かめる。 書き出しまで
-/// 黙っていると、選んだ画像が使えないことに最後の一歩で気づく。
-#[tauri::command(async)]
-pub fn set_package_icon(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> Result<()> {
-    set_package_image(&state, ImageRole::Icon, bytes)
-}
-
-/// 立ち絵を入れ替える（`REQ-350GRR`）。 `None` は外す。
-///
-/// 読めない画像はここで断る——書き出しまで黙っていると、最後の一歩で気づく。
-#[tauri::command(async)]
-pub fn set_package_portrait(state: State<'_, AppState>, bytes: Option<Vec<u8>>) -> Result<()> {
-    set_package_image(&state, ImageRole::Portrait, bytes)
-}
-
-fn set_package_image(state: &AppState, role: ImageRole, bytes: Option<Vec<u8>>) -> Result<()> {
-    // 変換に時間がかかるので、状態の鍵を取る前に済ませる。
-    let image = bytes.map(|b| prepare_image(role, b)).transpose()?;
-    lock(state)?.set_package_image(role, image)
-}
-
-/// 音源アイコンの元画像を返す。選んでいなければ `None`。
-#[tauri::command(async)]
-pub fn package_icon(state: State<'_, AppState>) -> Result<Option<Vec<u8>>> {
-    Ok(lock(&state)?.package_settings()?.icon)
-}
-
-/// 立ち絵を返す。選んでいなければ `None`。
-#[tauri::command(async)]
-pub fn package_portrait(state: State<'_, AppState>) -> Result<Option<Vec<u8>>> {
-    Ok(lock(&state)?.package_settings()?.portrait)
-}
-
-/// いま書き出せるか（`REQ-PE3VX3`, `REQ-96JNRE`）。
-#[tauri::command(async)]
-pub fn package_state(state: State<'_, AppState>) -> Result<PackageStateView> {
-    let st = lock(&state)?.package_state()?;
-    let row_of = |file: &str| st.rows_by_file.get(file).cloned();
-
-    Ok(PackageStateView {
-        may_export: st.may_export(),
-        profile: st.profile.as_str().to_owned(),
-        available_profiles: st
-            .available_profiles
-            .iter()
-            .map(|p| p.as_str().to_owned())
-            .collect(),
-        file_count: count(st.file_count),
-        alias_count: count(st.alias_count),
-        exportable_methods: st
-            .exportable
-            .iter()
-            .map(|m| m.as_str().to_owned())
-            .collect(),
-        missing_aliases: st.missing_aliases.clone(),
-        downgrades: st
-            .downgrades
-            .iter()
-            .map(|d| DowngradeView {
-                method: d.method.as_str().to_owned(),
-                #[allow(
-                    clippy::cast_precision_loss,
-                    reason = "2^53 バイト（約 9 PB）までは正確。音源の容量はそこに届かない"
-                )]
-                bytes: Finite(d.bytes as f64),
-            })
-            .collect(),
-        required_table_known: st.required_table_known,
-        otos_ready: st.otos_ready,
-        findings: st
-            .findings
-            .iter()
-            .map(|f| FindingView {
-                file: f.file.clone(),
-                alias: f.alias.clone(),
-                row_id: row_of(&f.file),
-                kind: f.problem.kind().to_owned(),
-                detail: crate::exports::finding_detail(&f.problem),
-            })
-            .collect(),
-        unencodable: st
-            .unencodable
-            .iter()
-            .map(|u| {
-                use koeru_package::validate::Place;
-                let (place, target, row_id) = match &u.place {
-                    Place::VoiceName => ("voice_name", None, None),
-                    Place::CharacterField { key } => {
-                        ("character_field", Some((*key).to_owned()), None)
-                    }
-                    Place::ReadmeSection { title } => {
-                        ("readme_section", Some((*title).to_owned()), None)
-                    }
-                    Place::Alias { file, alias } => ("alias", Some(alias.clone()), row_of(file)),
-                    Place::Presamp => ("presamp", None, None),
-                };
-                UnencodableView {
-                    place: place.to_owned(),
-                    target,
-                    chars: u.chars.iter().map(char::to_string).collect(),
-                    suggestion: u.suggestion.clone(),
-                    row_id,
-                }
-            })
-            .collect(),
-    })
-}
-
-/// 配布物に入るファイルの一覧（`REQ-JM685Q` の同梱物）。
-#[tauri::command(async)]
-pub fn package_contents(state: State<'_, AppState>) -> Result<Vec<PackageFileView>> {
-    Ok(lock(&state)?
-        .package_contents()?
-        .into_iter()
-        .map(|(path, bytes)| PackageFileView {
-            path,
-            bytes: count64(bytes),
-        })
-        .collect())
-}
-
-/// 書き出す（`OBL-7ZW7JC`, `OBL-1MTJD6`）。
-///
-/// 版の札は受け取らない。 配布に出す値として保存してあるものを使う。
-#[tauri::command(async)]
-pub fn export_package(state: State<'_, AppState>) -> Result<ExportedView> {
-    let e = lock(&state)?.export_package()?;
-    Ok(ExportedView {
-        seq: e.release.seq,
-        archive_name: e.release.archive_name,
-        alias_count: e.release.alias_count,
-        released_at: e.release.released_at,
-    })
-}
-
-/// 下位方式へ書き出す（`REQ-D0H2D5`, `REQ-Z29XFW`, `REQ-T5MVAR`）。
-///
-/// 独立した音源ルート・独立した ZIP。 同一 ZIP へ同梱しない。
-/// 5値は対象方式の規約プリセットで作り直す（`REQ-B7E6YV`）。
-///
-/// 受け取るのは作り方の識別子だけ。 出せるかどうかは Rust が被覆から判定する
-/// ——画面の関門を通らずに叩かれても素通りさせない。
-#[tauri::command(async)]
-pub fn export_downgrade(state: State<'_, AppState>, method: String) -> Result<ExportedView> {
-    // 画面から来た識別子なので、manifest が壊れているときの `project.unknown_method` とは分ける。
-    let m = koeru_core::project::Method::parse(&method).map_err(|_| {
-        AppError::new(
-            "package.unknown_method",
-            Class::InvalidInput,
-            "知らない作り方",
-        )
-    })?;
-    let e = lock(&state)?.export_downgrade(m)?;
-    Ok(ExportedView {
-        seq: e.release.seq,
-        archive_name: e.release.archive_name,
-        alias_count: e.release.alias_count,
-        released_at: e.release.released_at,
-    })
-}
-
 /// 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
 ///
-/// 渡すのは連番だけ。 在り処は Rust が台帳から引く。
+/// 受け取るのは `ReleaseId` だけ。 在り処は Rust が台帳から引く。
 #[tauri::command(async)]
-pub fn reveal_release(state: State<'_, AppState>, seq: i32) -> Result<()> {
+pub fn reveal_release(state: State<'_, AppState>, release: String) -> Result<()> {
+    // 読めない識別子は、記録が無いのと同じ。
+    let seq = release.parse().unwrap_or(-1);
     lock(&state)?.reveal_release(seq)
 }
 
@@ -1402,24 +993,4 @@ pub fn reveal_release(state: State<'_, AppState>, seq: i32) -> Result<()> {
 #[tauri::command(async)]
 pub fn reveal_project(state: State<'_, AppState>) -> Result<()> {
     lock(&state)?.reveal_project()
-}
-
-/// 書き出しの履歴（`REQ-DVG4ZR`）。新しい順。
-#[tauri::command(async)]
-pub fn releases(state: State<'_, AppState>) -> Result<Vec<ReleaseView>> {
-    let mut out: Vec<ReleaseView> = lock(&state)?
-        .releases()?
-        .into_iter()
-        .map(|r| ReleaseView {
-            seq: r.seq,
-            version: r.version,
-            method: r.method.as_str().to_owned(),
-            alias_count: r.alias_count,
-            validation: r.validation.as_str().to_owned(),
-            archive_name: r.archive_name,
-            released_at: r.released_at,
-        })
-        .collect();
-    out.reverse();
-    Ok(out)
 }
