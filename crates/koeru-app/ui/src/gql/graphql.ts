@@ -5,6 +5,13 @@ import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+/** 確定の状態。 */
+export type CommitState =
+  | 'COMMITTED'
+  | 'NOT_COMMITTED'
+  | 'NOT_STARTED'
+  | 'UNKNOWN';
+
 /** 同意の状態。 送るのは `GRANTED` のときだけ。 */
 export type ConsentState =
   | 'GRANTED'
@@ -781,6 +788,25 @@ export type RecordingSpaceQuery = { project:
     | { __typename: 'Project', recording: { space: { remainingRows: number, rowsThatFit: number, sufficient: boolean } } }
     | { __typename: 'ProjectLeaseExpired', message: string }
    };
+
+export type StartTakeMutationVariables = Exact<{
+  lease: ProjectLease;
+  input: InputLeaseId;
+  row?: RowId | null | undefined;
+  subbank?: SubbankId | null | undefined;
+}>;
+
+
+export type StartTakeMutation = { startTake: { outcome:
+      | { __typename: 'ActionRejected', commit: CommitState, message: string }
+      | { __typename: 'DeviceUnavailable', commit: CommitState, message: string }
+      | { __typename: 'InputLeaseEnded', commit: CommitState, message: string }
+      | { __typename: 'ProjectLeaseExpired', commit: CommitState, message: string }
+      | { __typename: 'ReferenceNotFound', commit: CommitState, message: string }
+      | { __typename: 'ResourceBusy', commit: CommitState, message: string }
+      | { __typename: 'StorageProblem', commit: CommitState, message: string }
+      | { __typename: 'TakeStarted', capture: { id: CaptureId } }
+     } };
 
 export type AdoptTakeMutationVariables = Exact<{
   lease: ProjectLease;
@@ -2154,6 +2180,24 @@ export const RecordingSpaceDocument = new TypedDocumentString(`
   }
 }
     `, {"hash":"sha256:53761e3c5458cfb73d90a6caa8dca45df84a01d7d2ea54894339ac3734657a3e"}) as unknown as TypedDocumentString<RecordingSpaceQuery, RecordingSpaceQueryVariables>;
+export const StartTakeDocument = new TypedDocumentString(`
+    mutation StartTake($lease: ProjectLease!, $input: InputLeaseId!, $row: RowId, $subbank: SubbankId) {
+  startTake(input: {lease: $lease, input: $input, row: $row, subbank: $subbank}) {
+    outcome {
+      __typename
+      ... on TakeStarted {
+        capture {
+          id
+        }
+      }
+      ... on Problem {
+        commit
+        message
+      }
+    }
+  }
+}
+    `, {"hash":"sha256:6196facf33f676025c49f500c8aa9059af7ca72980d03080a11acd22f3a77307"}) as unknown as TypedDocumentString<StartTakeMutation, StartTakeMutationVariables>;
 export const AdoptTakeDocument = new TypedDocumentString(`
     mutation AdoptTake($lease: ProjectLease!, $operationId: OperationId!, $baseRevision: Revision!, $row: RowId!, $take: TakeId!) {
   adoptTake(

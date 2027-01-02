@@ -77,10 +77,6 @@ const unwrap = async <T>(
 export const api = {
   ...commands,
 
-  /** 枠を指すと、その枠の録る順の先頭から。 省くと全部の枠の録る順の先頭（`DEC-SN979J`）。 */
-  startTake: (subbank: string | null = null) => unwrap(commands.startTake(subbank)),
-  /** 行を指定して録り直す（`REQ-TZ67WK`）。既存のテイクは消えない。 */
-  startRetake: (rowId: string) => unwrap(commands.startRetake(rowId)),
   finishTake: () => unwrap(commands.finishTake()),
   stopPreview: () => unwrap(commands.stopPreview()),
   /** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */

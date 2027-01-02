@@ -33,7 +33,7 @@ fn operations() -> Value {
     let receipt = "receipt { commit revision replayed }";
     json!({
         "start": mutation("StartTake", "startTake", "",
-            "... on TakeStarted { capture { id row } }"),
+            "... on TakeStarted { capture { id row } } ... on Problem { commit }"),
         "finish": mutation("FinishTake", "finishTake", receipt,
             "... on TakeCommitted { take { id row generation validity } }"),
         "adopt": mutation("AdoptTake", "adoptTake", receipt,
@@ -232,6 +232,29 @@ fn 開き直す前の入力と_無い枠では_始めない() {
     let ended = d.send("start", json!({ "input": other }));
     assert_eq!(ended["outcome"]["__typename"], "InputLeaseEnded", "{ended}");
     assert!(d.ledger(|l| l.intents().expect("読めること").is_empty()));
+}
+
+/// 「確定したか分からない」と返すと、画面は残った予定を見て、録っていないのに録音中と出す。
+#[test]
+fn 書きかけを開けずに始められなければ_始まっていないと返る() {
+    let d = desk("refused-open");
+    let audio = d.app.state::<AppState>();
+    let audio = audio
+        .project_runtime()
+        .expect("開いていること")
+        .dir()
+        .audio_dir();
+    std::fs::create_dir_all(&audio).expect("作れること");
+    super::writable(&audio, false);
+    let refused = d.send(
+        "start",
+        json!({ "input": d.input.to_string(), "row": d.row }),
+    );
+    super::writable(&audio, true);
+    assert_eq!(
+        refused["outcome"],
+        json!({ "__typename": "StorageProblem", "code": "wav.io_failed", "commit": "NOT_COMMITTED" })
+    );
 }
 
 #[test]

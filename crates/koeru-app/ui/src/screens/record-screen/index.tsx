@@ -174,9 +174,7 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
   const fail = (e: unknown) => setError(errorMessage(e));
 
   /** 録る前にマイクを開き直す（`REQ-4GQKKD`）。 手順は音源の面と同じ。 */
-  const ensureArmed = async () => {
-    await ensureInput(queryClient, lease, deviceId, "マイクを選ぶと録れます。");
-  };
+  const borrowInput = () => ensureInput(queryClient, lease, deviceId, "マイクを選ぶと録れます。");
 
   /**
    * 確定したら、進み具合を先に書く。 `useRecorder` の無効化だけだと、
@@ -193,7 +191,7 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
     onStatus: setStatus,
     onError: fail,
     onRetry: () => setError(null),
-    ensureArmed,
+    ensureInput: borrowInput,
     initiallyRecording: chosen.recording,
     subbank,
     leadInMs: tempo.leadInMs,
@@ -308,8 +306,8 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
   });
 
   /**
-   * 中央の行を録る。 次に録る行なら、選ぶのを Rust に任せる（`start_take`）。
-   * 別の行なら、その行を指して録る（`start_retake`）。
+   * 中央の行を録る。 次に録る行なら、選ぶのを Rust に任せる。
+   * 別の行なら、その行を指して録る。
    */
   const record = () => {
     if (center === null) return;
