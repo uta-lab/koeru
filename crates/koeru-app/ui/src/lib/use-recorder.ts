@@ -288,8 +288,6 @@ export const useRecorder = ({
       // 出さないだけでは足りない**——`続けて録る` は `settling` を見ていなかった。
       if (arming.current || settlingRef.current) return null;
       arming.current = true;
-      interrupted.current = false;
-      leftover.current = null;
       try {
         // 選ばれているマイクを開き直す（`REQ-4GQKKD`）。開いていれば何もしない。
         const input = await ensureInput();
@@ -297,6 +295,9 @@ export const useRecorder = ({
         // 次を録り始めた瞬間に前のものが画面から消える形にしない。
         // 確定したら `settle` が差し替える。
         await startTake(queryClient, { lease, input, ...target });
+        // 始まってから消す。 断られたときは、止めきれずに残った前の録音の話が続いている。
+        interrupted.current = false;
+        leftover.current = null;
         takeSeq.current += 1;
         setRecording(true);
         onStatus("収録中。終わったら「止める」");

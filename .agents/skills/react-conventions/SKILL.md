@@ -175,10 +175,6 @@ const run = useMutation({ mutationFn: () => api.calibrate(4) });
 
 story は `~/lib/graphql/bridge.mock` の `stream(文書)` で、届くものを流し、続いている購読を見る。
 
-### 小数は `Finite` を通す
-
-specta は `f32` / `f64` を `number | null` に写す。JSON に NaN も無限も無く、serde はどちらも `null` にするので、これは正しい。標本数と固定レートから作る値のように有限だと分かっているものは、Rust 側で `Finite` を通して `number` にする。
-
 ## アクセシビリティ
 
 - `<main>` は画面に1つ。`Card` に `title` を渡すと名前つきの `<section>` になり、領域移動で行き来できる
