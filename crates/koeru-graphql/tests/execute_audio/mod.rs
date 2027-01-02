@@ -842,8 +842,12 @@ fn 包絡は契約の形で流れ_貸与の終わりを1件流して閉じる() 
     let unreadable = f.watch("envelope", json!({ "input": "読めない" }));
     assert_eq!(unreadable, only_ended);
     *f.host.ended.lock().expect("毒されていない") = true;
-    let closed = f.watch("envelope", json!({ "input": input() }));
-    assert_eq!(closed, only_ended);
+    // 必ず届く正常な終わりなので、失敗として残さない。
+    let count = super::observe::recorded(|| {
+        let closed = f.watch("envelope", json!({ "input": input() }));
+        assert_eq!(closed, only_ended);
+    });
+    assert_eq!(count, 0);
 }
 
 #[test]

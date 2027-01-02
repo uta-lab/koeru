@@ -2,7 +2,6 @@
  * story 用の、配布の面の答え。
  */
 import type { Decorator } from "@storybook/react-vite";
-import { mocked } from "storybook/test";
 
 import { ProjectGate, ProjectSession } from "~/components/project-gate";
 import { 開ける } from "~/components/project-gate/open.mock";
@@ -20,7 +19,7 @@ import type {
   PackageSettingsQuery,
 } from "~/gql/graphql";
 import { on } from "~/lib/graphql/bridge.mock";
-import { api } from "~/lib/ipc";
+import { 検証に答える } from "~/lib/review.mock";
 
 type Opened<Q extends { project: unknown }> = Extract<Q["project"], { distribution: unknown }>;
 
@@ -77,8 +76,8 @@ type Answers = {
 /** 配布の面の読みすべてに答える。 */
 export const 配布の面 = (answers: Answers = {}) => {
   開ける();
-  // 書き出せるかを読む前と、書き出す前に通る旧い検証。
-  mocked(api.validateOtos).mockResolvedValue([0, []]);
+  // 書き出せるかを読む前と、書き出す前に通る検証。
+  検証に答える();
   on(PackageSettingsDocument).respond(() => project({ settings: answers.settings ?? settings }));
   on(PackageReadinessDocument).respond(() => project({ readiness: answers.readiness ?? ready }));
   on(PackageContentsDocument).respond(() => project({ contents: answers.contents ?? [] }));

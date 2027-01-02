@@ -6,8 +6,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/** そのテイクの原音設定を、エイリアスごとに引く（`REQ-N1HMCP`）。 */
-	otosOfTake: (takeId: number, options?: InvokeOptions) => typedError<OtoView[], AppError>(__TAURI_INVOKE("otos_of_take", { takeId }, options)),
 	/**
 	 * いま入ってきている音の包絡を送り続ける（`REQ-H6C037`）。
 	 * 
@@ -38,43 +36,6 @@ export const commands = {
 	pendingWork: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("pending_work", undefined, options)),
 	/** 鳴らしている音を止める。 */
 	stopPreview: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stop_preview", undefined, options)),
-	/** 確認の進み具合を読む。 */
-	reviewSummary: (options?: InvokeOptions) => typedError<ReviewSummaryView, AppError>(__TAURI_INVOKE("review_summary", undefined, options)),
-	/**
-	 * 採用テイクのエントリ全部を、手が届く順に（`REQ-2MGP75`）。
-	 * 
-	 * 確認待ちが先、済んだものが後ろ。 確定したものも返すのは、固定が
-	 * そのあとも残るため（`OBL-Y26XVS`）。
-	 */
-	reviewQueue: (options?: InvokeOptions) => typedError<ReviewItemView[], AppError>(__TAURI_INVOKE("review_queue", undefined, options)),
-	/** 1件ずつ確認して確定させる（`OBL-ACQ1GX`）。 */
-	confirmEntry: (key: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("confirm_entry", { key }, options)),
-	/** まとめて確認する（`OBL-2D74VR`）。返るのは確定させた件数。 */
-	confirmAllEntries: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("confirm_all_entries", undefined, options)),
-	/**
-	 * 個別確認をやめる（`OBL-2D74VR`, `INV-PA4P17`）。
-	 * 
-	 * `mode` は `batch` か `suggest_rerecord`。上限を超えていなければ通らない。
-	 */
-	switchReviewMode: (mode: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("switch_review_mode", { mode }, options)),
-	/**
-	 * 5値のどれかを人が直す。その値だけを固定する（`OBL-53EWQ2`, `REQ-SPXC84`）。
-	 * 
-	 * `slot` は `offset` / `consonant` / `cutoff` / `preutterance` / `overlap`。
-	 */
-	editOtoValue: (key: string, slot: string, value: Finite, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("edit_oto_value", { key, slot, value }, options)),
-	/** 固定を解いて自動へ戻す（`OBL-1KF4J4`）。 */
-	revertOtoValue: (key: string, slot: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("revert_oto_value", { key, slot }, options)),
-	/** oto を直すのではなく録り直す（`OBL-8XMT2S`, `REQ-1ZH3EF`）。 */
-	rerecordEntry: (key: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rerecord_entry", { key }, options)),
-	/**
-	 * 書き出し前の検証（`REQ-JM8TNV`）。
-	 * 
-	 * 返るのは `(直した件数, 止まっているエイリアス)`。
-	 */
-	validateOtos: (options?: InvokeOptions) => typedError<[number, string[]], AppError>(__TAURI_INVOKE("validate_otos", undefined, options)),
-	/** モデルが変わったせいで古くなった推定（`REQ-75FAYQ`）。返るのは行 ID。 */
-	staleTakes: (options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("stale_takes", undefined, options)),
 	/**
 	 * 書き出したものを、OS のファイルマネージャで見せる（`REQ-KW0AR4`）。
 	 * 
@@ -188,73 +149,6 @@ export type FailureOutcome = "not_started" | "not_committed" | "committed" | "un
  *  中身はそのまま数値として送る（`serde(transparent)`）。
  */
 export type Finite = number;
-
-/**  画面へ返す原音設定の1件（`REQ-N1HMCP`）。5値をそのまま渡す。 */
-export type OtoView = {
-	alias: string,
-	offset_ms: number,
-	consonant_ms: number,
-	/**  負なら「offset からの長さ」、正なら「ファイル末尾からの距離」。 */
-	cutoff_ms: number,
-	preutterance_ms: number,
-	overlap_ms: number,
-};
-
-/**  確認キューの1件（`REQ-2MGP75`）。 */
-export type ReviewItemView = {
-	/**
-	 *  このエントリを指す鍵。確認・編集・録り直しに渡す。
-	 * 
-	 *  **`oto.alias` では指せない。** 多音階は同じ綴りを音高の数だけ持つ
-	 *  （`REQ-7PAXA8`）。中身を読まずにそのまま返す文字列として扱う。
-	 */
-	key: string,
-	/**  そのエイリアスを録った行。一覧の絞り込みに要る（`DEC-M2SG2E`）。 */
-	row_id: string,
-	/**  自動推定した5値（`REQ-2MGP75` (2)）。エイリアスはこの中にある。 */
-	oto: OtoView,
-	/**  低確信度の主因（`REQ-2MGP75` (3)）。内訳を持たなければ `null`。 */
-	cause: string | null,
-	confidence: number,
-	/**  `not_estimated` | `auto_confirmed` | `in_queue` | `blocked`。 */
-	state: string,
-	/**
-	 *  固定されている値の名前（`REQ-SPXC84`）。
-	 * 
-	 *  真偽の5つ組で渡さない。 画面が並びを覚えることになり、
-	 *  5値の順序が `oto.ini` と違う（`koeru_align::ini`）ことが二度目の取り違えを呼ぶ。
-	 */
-	pinned: string[],
-};
-
-/**  確認の進み具合（`REQ-585TAP`, `REQ-V30392`）。 */
-export type ReviewSummaryView = {
-	/**  `individual` | `batch` | `suggest_rerecord`。 */
-	mode: string,
-	/**  確認待ちの件数。 */
-	pending: number,
-	/**  検証で止まっている件数（`REQ-JM8TNV`）。 */
-	blocked: number,
-	/**  確認にかかる見積もりの合計（秒）。 */
-	estimated_seconds: number,
-	/**  上限（秒）。`DEC-KQJG7M` の合計5分。 */
-	budget_seconds: number,
-	/**  上限を超えているか。超えるまで個別確認をやめられない（`INV-PA4P17`）。 */
-	exceeds_budget: boolean,
-	/**  切り出しが1つも取れていない行の数。キューには現れないが書き出しは止まる。 */
-	missing: number,
-	/**  WAV をまたいで重なっているエイリアスの数。重なると片方が確認から落ちる。 */
-	conflicting: number,
-	/**  まだ推定していないエントリの数。録り直しに回したものがここにいる。 */
-	unestimated: number,
-	/**  いま書き出してよいか。画面はこれを見る（件数から組み立て直さない）。 */
-	may_export: boolean,
-	/**  確認を飛ばせる経路を必ず出す方式か（`REQ-V30392`）。 */
-	allows_skipping: boolean,
-	/**  その方式の到達水準。 */
-	reach: string,
-	exported: boolean,
-};
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

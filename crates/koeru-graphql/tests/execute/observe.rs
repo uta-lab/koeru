@@ -1,15 +1,22 @@
 //! project と仕事の観測（`DEC-RM0QCP`）。 契約の形と、続きの位置の往復を見る。
 
-use async_graphql::futures_util::stream::BoxStream;
-use futures_executor::{BlockingStream, block_on_stream};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::{Context, Poll, Wake, Waker};
+use std::thread::Thread;
+use std::time::{Duration, Instant};
+
+use async_graphql::futures_util::stream::{BoxStream, StreamExt as _};
 use koeru_failure::{Class, Failure, Outcome};
 use koeru_graphql::{ExecuteRequest, OpenProjects as _, Response};
 use koeru_runtime::jobs::{
-    BasedOn, Completed, ComputeError, JobId, JobKind, JobSpec, JobTarget, Priority, PublishError,
-    Receipt,
+    BasedOn, CancelProbe, Completed, ComputeError, JobId, JobKind, JobSpec, JobTarget, Priority,
+    PublishError, Receipt,
 };
 use koeru_runtime::{ProjectLease, ProjectRuntime};
 use serde_json::{Map, Value, json};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Level, Metadata, Subscriber};
 
 use super::{Fixture, import};
 
@@ -60,22 +67,112 @@ pub(super) fn operations() -> Map<String, Value> {
     .collect()
 }
 
-struct Watching(BlockingStream<BoxStream<'static, Response>>);
+/// 待っているスレッドを起こす。
+struct Unpark(Thread);
+
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+struct Watching(BoxStream<'static, Response>);
 
 impl Watching {
     fn start(f: &Fixture, operation: &str, variables: Value) -> Self {
-        Self(block_on_stream(f.executor.subscribe(ExecuteRequest {
+        Self(f.executor.subscribe(ExecuteRequest {
             operation: operation.to_owned(),
             variables,
-        })))
+        }))
+    }
+
+    /// 次の応答。 届かないまま待ち続けると、試験が落ちずに止まる。
+    fn response(&mut self) -> Option<Value> {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+        let mut cx = Context::from_waker(&waker);
+        loop {
+            if let Poll::Ready(next) = self.0.poll_next_unpin(&mut cx) {
+                return next.map(|r| serde_json::to_value(r).expect("直列化できること"));
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            assert!(!left.is_zero(), "次が届かない");
+            std::thread::park_timeout(left);
+        }
     }
 
     /// 次の1件。 閉じていれば `None`。
     fn next(&mut self) -> Option<Value> {
-        let response = serde_json::to_value(self.0.next()?).expect("直列化できること");
+        let response = self.response()?;
         assert_eq!(response.get("errors"), None, "{response}");
         Some(response["data"]["e"].clone())
     }
+}
+
+/// 出された記録を数える。
+#[derive(Clone, Default)]
+struct Counter(Arc<AtomicUsize>);
+
+impl Subscriber for Counter {
+    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+        *metadata.level() <= Level::WARN
+    }
+
+    fn event(&self, _: &Event<'_>) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _: &Id, _: &Record<'_>) {}
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+    fn enter(&self, _: &Id) {}
+    fn exit(&self, _: &Id) {}
+}
+
+/// 見ているあいだに、このスレッドで失敗として記録した件数。
+pub(super) fn recorded(watch: impl FnOnce()) -> usize {
+    // 受け手が1つだけだと、同じ記録を初めて踏んだ別のスレッドの試験が「誰も聞いていない」と
+    // 決め、こちらでも出なくなる。 もう1つ生かしておくと、生きている受け手の全部に聞く。
+    let _other = tracing::Dispatch::new(Counter::default());
+    let counter = Counter::default();
+    tracing::subscriber::with_default(counter.clone(), watch);
+    counter.0.load(Ordering::Relaxed)
+}
+
+/// 貸与の終わりは必ず届く。 失敗として残すと、画面を閉じるたびに見ていた数だけ増える。
+#[test]
+fn 貸与の終わりと_持ち主が記録した失敗は_見ている側では記録しない() {
+    let f = Fixture::new("quiet");
+    let runtime = f.open_project();
+    let lease = *runtime.lease();
+    let jobs = f.slot.jobs().expect("いつでもある");
+    let id = panicked(&f, lease);
+    // 数えられていることを、断りの記録で確かめる。
+    let missing = json!({ "lease": lease.to_string(), "job": "識別子ではない" });
+    assert_eq!(
+        recorded(|| drop(Watching::start(&f, "job_events", missing).next())),
+        1
+    );
+
+    let count = recorded(|| {
+        job(&f, &lease, id).response().expect("終わった状態");
+        let mut queue = Watching::start(&f, "job_queue", json!({ "lease": lease.to_string() }));
+        queue.next().expect("今の数");
+        jobs.cancel_lease(&lease);
+        runtime.close(&lease).expect("閉じられること");
+        for mut ended in [
+            queue,
+            job(&f, &lease, id),
+            changes(&f, &lease, &Value::Null),
+        ] {
+            let end = ended.next().expect("終わり");
+            assert_eq!(end["__typename"], "ProjectLeaseExpired", "{end}");
+        }
+    });
+    assert_eq!(count, 0);
 }
 
 fn changes(f: &Fixture, lease: &ProjectLease, after: &Value) -> Watching {
@@ -104,10 +201,11 @@ fn 変更の通知は今の版から始まり_続きの位置から欠けずに�
     import(&runtime, "2曲目");
     let mut resumed = changes(&f, runtime.lease(), &first["cursor"]);
     assert_eq!(resumed.next(), Some(second));
-    let mut last = resumed.next().expect("続き");
-    while last["revision"] != revision(&runtime) {
-        last = resumed.next().expect("今の版まで届く");
-    }
+    let now = revision(&runtime);
+    (0..100)
+        .map(|_| resumed.next().expect("続き"))
+        .find(|e| e["revision"] == now)
+        .expect("今の版まで届く");
 
     // 読むだけでは何も届かない。 次に届くのは、貸与の終わり。
     runtime
@@ -221,6 +319,35 @@ fn 受理の途中で落ちた仕事は_確定したかを持ち主の言うと�
             },
         })
     );
+    assert_eq!(watching.next(), None);
+}
+
+/// 計算が panic して終わった仕事。
+fn panicked(f: &Fixture, lease: ProjectLease) -> JobId {
+    fn broken(_: &CancelProbe) -> Result<(), ComputeError> {
+        panic!("わざと落とす")
+    }
+    let jobs = f.slot.jobs().expect("いつでもある");
+    let spec = JobSpec::new(lease, JobKind::Analysis, Priority::PostRecording, broken);
+    let ticket = jobs.submit(spec).expect("受け付けること");
+    let id = ticket.job();
+    assert!(ticket.wait().is_err());
+    id
+}
+
+/// 内部の誤りは契約の `FailureClass` に無い。 欄だけが抜けた `data` を渡すと、画面は
+/// 必ずあるはずの `status` を読んで落ちる。
+#[test]
+fn 計算が_panic_した仕事は_欄の欠けない失敗として届く() {
+    let f = Fixture::new("job-panicked");
+    let lease = *f.open_project().lease();
+    let mut watching = job(&f, &lease, panicked(&f, lease));
+    let last = watching.next().expect("終わった状態");
+    let status = &last["job"]["status"];
+    assert_eq!(status["__typename"], "JobFailed", "{last}");
+    assert_eq!(status["code"], "jobs.compute_panicked");
+    assert_eq!(status["class"], "ENGINE_FAILED");
+    assert_eq!(status["actions"], json!(["REBUILD"]));
     assert_eq!(watching.next(), None);
 }
 
