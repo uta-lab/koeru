@@ -43,7 +43,8 @@ export const 失敗から読めた欄を拾う: Story = {
   beforeEach: () => {
     on(OpenDocument).fail(
       {
-        message: "想定外の失敗が起きた",
+        message:
+          "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。",
         extensions: {
           code: "repertoire.unreadable",
           class: "storage",

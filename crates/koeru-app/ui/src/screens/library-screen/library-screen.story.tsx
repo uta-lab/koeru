@@ -126,7 +126,12 @@ export const 作れなかった: Story = {
       },
     }));
     on(CreateProjectDocument).respond(() => ({
-      createProject: { outcome: { __typename: "StorageProblem", message: "入出力に失敗した" } },
+      createProject: {
+        outcome: {
+          __typename: "StorageProblem",
+          message: "ファイルを読み書きできませんでした。もう一度試してください。",
+        },
+      },
     }));
   },
   render: () => withRouter(<LibraryScreen />),
@@ -135,7 +140,11 @@ export const 作れなかった: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: "新しく作る" }));
     await userEvent.type(await canvas.findByLabelText("名前"), "ミナ");
     await userEvent.click(canvas.getByRole("button", { name: "作る" }));
-    await waitFor(() => expect(canvasElement.textContent).toContain("入出力に失敗した"));
+    await waitFor(() =>
+      expect(canvasElement.textContent).toContain(
+        "ファイルを読み書きできませんでした。もう一度試してください。",
+      ),
+    );
     await expect(canvas.getByLabelText("名前")).toHaveValue("ミナ");
     await expect(on(CreateProjectDocument).sent()).toMatchObject([
       { displayName: "ミナ", preset: "single", tones: [57], rules: null },

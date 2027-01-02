@@ -8,7 +8,7 @@ use async_graphql::futures_util::stream::{self, Stream, StreamExt as _};
 use async_graphql::{
     Context, Enum, InputObject, Interface, Object, Result, SimpleObject, Subscription, Union,
 };
-use koeru_failure::{Action, Class, Failure, Outcome};
+use koeru_failure::{Class, Outcome};
 use koeru_runtime::application::MASTER_RATE_HZ;
 use koeru_runtime::feed::Seen;
 use koeru_runtime::library::LibraryDenied;
@@ -356,28 +356,6 @@ impl ProjectOpened {
     }
 }
 
-/// 空きか権限が足りずに開けない。
-///
-/// 持ち主の文は「入出力に失敗した」までで、本人が直せることが伝わらない。 文だけを
-/// ここで付け、code と分類は持ち主のものを出す。
-#[derive(Debug, thiserror::Error)]
-#[error("保存先の空きが足りないか、読み書きする権限が無い")]
-struct NoSpaceOrAccess<'a>(&'a Refusal);
-
-impl Failure for NoSpaceOrAccess<'_> {
-    fn code(&self) -> &'static str {
-        self.0.code()
-    }
-
-    fn class(&self) -> Class {
-        self.0.class()
-    }
-
-    fn action(&self) -> Action {
-        self.0.action()
-    }
-}
-
 /// 開けなかった理由を、契約の枝に分ける。 契約に枝の無いものは `errors[]` に出す。
 fn refused(e: &Refusal) -> std::result::Result<OpenProjectOutcome, Unexpected> {
     let details = || Details::expected(&**e, Outcome::NotCommitted, OPEN_PHASE);
@@ -387,10 +365,7 @@ fn refused(e: &Refusal) -> std::result::Result<OpenProjectOutcome, Unexpected> {
         ("app.already_recording", _) | (_, Class::Busy) => {
             OpenProjectOutcome::ResourceBusy(ResourceBusy::new(details()?))
         }
-        (_, Class::Storage) => OpenProjectOutcome::StorageProblem(StorageProblem::new(
-            Details::expected(&NoSpaceOrAccess(e), Outcome::NotCommitted, OPEN_PHASE)?,
-        )),
-        (_, Class::TransientIo) => {
+        (_, Class::Storage | Class::TransientIo) => {
             OpenProjectOutcome::StorageProblem(StorageProblem::new(details()?))
         }
         (_, Class::Corrupt) => {

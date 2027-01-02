@@ -77,13 +77,16 @@ export const 測ったら割れている: Story = {
 export const 読めない: Story = {
   beforeEach: () => {
     on(TakeWaveDocument).respond(() => ({
-      waveformWindow: { __typename: "ReferenceNotFound", message: "そのテイクは台帳に無い" },
+      waveformWindow: {
+        __typename: "ReferenceNotFound",
+        message: "そのテイクはもうありません。画面を読み込み直してください。",
+      },
     }));
   },
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(canvasElement.querySelector("[role='alert']")).toHaveTextContent(
-        "そのテイクは台帳に無い",
+        "そのテイクはもうありません。画面を読み込み直してください。",
       ),
     );
   },

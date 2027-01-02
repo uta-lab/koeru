@@ -31,7 +31,7 @@ pub const LIBRARY_ARCHIVE_EXT: &str = "koerulib";
 /// 外へ出すときの失敗。
 #[derive(Debug, thiserror::Error)]
 pub enum HandoffError {
-    #[error("入出力に失敗した")]
+    #[error(fmt = koeru_failure::fmt_io)]
     Io(#[from] std::io::Error),
 
     #[error("アーカイブの操作に失敗した")]

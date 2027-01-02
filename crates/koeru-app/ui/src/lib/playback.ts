@@ -10,7 +10,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { graphql } from "~/gql";
-import { execute, GraphqlFailure } from "~/lib/graphql/client";
+import { execute } from "~/lib/graphql/client";
 import type { PlaybackId, ProjectLease, TakeId } from "~/lib/graphql/scalars";
 import { dropInput, openedInput } from "~/lib/input-lease";
 import { api } from "~/lib/ipc";
@@ -73,24 +73,6 @@ const StopPlayback = graphql(`
   }
 `);
 
-/*
- * `playTake` と `auditionTake` の union には台帳とファイルの失敗が無く、`errors[]` に出る。
- * 録れた音を読めないときは、旧コマンドと同じ文にする。
- */
-const UNREADABLE: Partial<Record<string, string>> = {
-  "wav.io_failed": "WAV の読み書きが失敗した",
-  "wav.malformed": "WAV として読めない",
-};
-
-const readable = async <T>(sent: Promise<T>) => {
-  try {
-    return await sent;
-  } catch (e) {
-    const message = e instanceof GraphqlFailure ? UNREADABLE[e.code] : undefined;
-    throw message === undefined ? e : new Error(message);
-  }
-};
-
 /** 最後に鳴らしたもの。 */
 type Held = PlaybackId | "unknown";
 
@@ -119,9 +101,10 @@ const opened = (lease: ProjectLease | null): ProjectLease => {
 type Take = number | TakeId;
 
 const startTake = async (lease: ProjectLease | null, take: Take) => {
-  const { playTake: payload } = await readable(
-    execute(PlayTake, { lease: opened(lease), take: String(take) as TakeId }),
-  );
+  const { playTake: payload } = await execute(PlayTake, {
+    lease: opened(lease),
+    take: String(take) as TakeId,
+  });
   if (payload.outcome.__typename !== "PlaybackStarted") throw new Error(payload.outcome.message);
   return payload.outcome;
 };
@@ -134,14 +117,12 @@ const startAudition = async (
   lease: ProjectLease | null,
   { take, tone, lengthMs }: { take: Take; tone: number; lengthMs: number },
 ) => {
-  const { auditionTake: payload } = await readable(
-    execute(AuditionTake, {
-      lease: opened(lease),
-      take: String(take) as TakeId,
-      tone,
-      lengthMs,
-    }),
-  );
+  const { auditionTake: payload } = await execute(AuditionTake, {
+    lease: opened(lease),
+    take: String(take) as TakeId,
+    tone,
+    lengthMs,
+  });
   if (payload.outcome.__typename !== "PlaybackStarted") throw new Error(payload.outcome.message);
   return payload.outcome;
 };

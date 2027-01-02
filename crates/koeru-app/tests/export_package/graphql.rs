@@ -196,7 +196,7 @@ fn invalid(field: &str, code: &str) -> Value {
         "InvalidRequest",
         "distribution.invalid_input",
         Class::InvalidInput,
-        "入力が正しくない",
+        "この内容では受け付けられません。入力を確かめてください。",
     );
     v["violations"] = json!([{ "field": field, "code": code }]);
     v

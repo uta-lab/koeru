@@ -13,7 +13,7 @@ use koeru_failure::{Class, Failure};
 pub enum RuntimeError {
     /// 貸与がこの実行時のものと違う、または閉じたあとに使われた
     /// （`meta/specs/application/schema/project.graphql` の `ProjectLeaseExpired`）。
-    #[error("project への貸与がもう生きていない")]
+    #[error("この音源はもう閉じています。一覧から開き直してください。")]
     LeaseExpired,
 
     /// この実行時が持つ mutex が毒されている（別のスレッドがロックを持ったまま panic した）。
