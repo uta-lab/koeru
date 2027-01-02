@@ -408,9 +408,7 @@ impl Studio {
         // 記録は画面へ渡すときに1回だけ（`crate::error::AppError` の直列化）。
         // `JobRuntime` が仕事の状態の遷移を記録しているが、それは失敗の記録（`record`）とは別の
         // 行で、ここで重ねて `record` はしない。
-        let followup = derived
-            .failure
-            .map(|e| e.with_outcome(koeru_failure::Outcome::Committed));
+        let followup = derived.failure.map(AppError::after_take);
 
         // ## 背後で前処理を進める（`REQ-A6W13F`, `REQ-2BNB31`）
         //

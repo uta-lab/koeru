@@ -8,6 +8,7 @@ use std::fmt;
 
 use async_graphql::{Enum, Interface, SimpleObject};
 use koeru_failure::{Action, Class, Failure, Outcome};
+use koeru_runtime::RuntimeError;
 
 use crate::distribution::ExportReadiness;
 use crate::scalars::{
@@ -349,10 +350,13 @@ impl Unexpected {
 // 本人に次の手があるものだけを、分類で選んで伝える。
 impl fmt::Display for Unexpected {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if matches!(self.code, "runtime.lease_expired" | "app.no_project") {
+            return RuntimeError::LeaseExpired.fmt(f);
+        }
         f.write_str(match self.class {
             Class::Storage => koeru_failure::STORAGE_MESSAGE,
             Class::TransientIo => koeru_failure::TRANSIENT_IO_MESSAGE,
-            Class::Corrupt => "保存された内容が壊れていて、読めません。",
+            Class::Corrupt => koeru_failure::CORRUPT_MESSAGE,
             Class::Conflict => "中身が変わっています。画面を読み込み直してください。",
             _ => koeru_failure::UNEXPECTED_MESSAGE,
         })

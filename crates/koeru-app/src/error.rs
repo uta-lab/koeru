@@ -143,6 +143,23 @@ impl AppError {
         self
     }
 
+    /// テイクが確定したあとの、派生物の失敗にする。
+    ///
+    /// 画面は「保存はできています」に続けて文を出す。 やり直しを勧める文は、録り直しを
+    /// 勧めているように読めるので、起きたことだけにする。
+    pub(crate) fn after_take(self) -> Self {
+        let message = match self.message.as_str() {
+            koeru_failure::TRANSIENT_IO_MESSAGE => {
+                "ただ、音を整える途中で、ファイルを読み書きできませんでした。"
+            }
+            koeru_failure::UNEXPECTED_MESSAGE => {
+                "ただ、音を整える途中で、想定していない失敗が起きました。"
+            }
+            _ => return self.with_outcome(Outcome::Committed),
+        };
+        self.saying(message).with_outcome(Outcome::Committed)
+    }
+
     /// 確定の状態を、持ち主が知っているものに置き換える。
     #[must_use]
     pub fn with_outcome(mut self, outcome: Outcome) -> Self {

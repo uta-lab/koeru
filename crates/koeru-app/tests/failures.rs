@@ -194,6 +194,19 @@ fn 失敗の文言に値を差し込まない() {
                 continue;
             }
             seen += 1;
+            // 関数で選ぶ形。 固定の文から選ぶだけで、組み立てない。
+            if let Some(name) = args.trim().strip_prefix("fmt = ")
+                && let Some(def) = text.find(&format!("fn {name}("))
+                && let Some(open) = text[def..].find('{')
+            {
+                let body = balanced(&text[def..], open);
+                if ["write!", "format!", "format_args!", "to_string("]
+                    .iter()
+                    .any(|m| body.contains(m))
+                {
+                    bad.push(format!("{}: `{name}` が文を組み立てている", path.display()));
+                }
+            }
             for fmt in string_literals(args) {
                 for name in placeholders(&fmt) {
                     if !DISPLAY_FIELDS_ALLOWED.contains(&name.as_str()) {

@@ -844,6 +844,12 @@ fn 開けない理由は_分類で契約の枝に分かれる() {
         response["data"]["openProject"]["outcome"]["message"],
         "ファイルを読み書きできませんでした。もう一度試してください。"
     );
+    // 無いファイルは、もう一度試しても出てこない。
+    let response = open(ProjectError::Io(std::io::ErrorKind::NotFound.into()));
+    assert_eq!(
+        response["data"]["openProject"]["outcome"]["message"],
+        "この音源の情報が壊れていて、開けません。"
+    );
     // 空きと権限は本人が直せるので、それと分かる文にする。
     for kind in [
         std::io::ErrorKind::PermissionDenied,

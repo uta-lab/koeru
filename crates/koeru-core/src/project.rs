@@ -47,7 +47,7 @@ const DISCARDING_SUFFIX: &str = ".trash";
 /// プロジェクトのディレクトリを扱うときの失敗。
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
-    #[error(fmt = koeru_failure::fmt_io)]
+    #[error(fmt = fmt_io)]
     Io(#[from] std::io::Error),
 
     /// manifest が TOML として読めない。
@@ -106,11 +106,21 @@ pub enum ProjectError {
     MigrationWalRemains,
 }
 
+/// 要るファイルが無いのは、やり直しても直らない。 この音源が欠けている。
+fn fmt_io(e: &std::io::Error, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match koeru_failure::io_class(e) {
+        koeru_failure::Class::Corrupt => f.write_str(BROKEN_PROJECT),
+        _ => koeru_failure::fmt_io(e, f),
+    }
+}
+
+const BROKEN_PROJECT: &str = "この音源の情報が壊れていて、開けません。";
+
 fn fmt_manifest_version(found: &i64, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     f.write_str(if *found > MANIFEST_VERSION {
         "新しい版の KOERU で作られた音源です。KOERU を更新すると開けます。"
     } else {
-        "この音源の情報が壊れていて、開けません。"
+        BROKEN_PROJECT
     })
 }
 

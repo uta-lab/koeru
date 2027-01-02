@@ -230,6 +230,9 @@ pub const STORAGE_MESSAGE: &str =
 pub const TRANSIENT_IO_MESSAGE: &str =
     "ファイルを読み書きできませんでした。もう一度試してください。";
 
+/// 保存されたものが壊れているときの文。 何が壊れたかを言える型は、自分の文を持つ。
+pub const CORRUPT_MESSAGE: &str = "保存された内容が壊れていて、読めません。";
+
 /// 本人に直せることが分からない失敗の文。 どの失敗かは code が運ぶ。
 pub const UNEXPECTED_MESSAGE: &str =
     "想定していない失敗が起きました。もう一度やっても直らないときは、報告してください。";
@@ -242,7 +245,9 @@ pub const UNEXPECTED_MESSAGE: &str =
 pub fn fmt_io(e: &io::Error, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     f.write_str(match io_class(e) {
         Class::Storage => STORAGE_MESSAGE,
-        _ => TRANSIENT_IO_MESSAGE,
+        Class::TransientIo => TRANSIENT_IO_MESSAGE,
+        Class::Corrupt => CORRUPT_MESSAGE,
+        _ => UNEXPECTED_MESSAGE,
     })
 }
 

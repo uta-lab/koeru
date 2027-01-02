@@ -280,18 +280,19 @@ fn fmt_unopened(class: koeru_failure::Class, f: &mut fmt::Formatter<'_>) -> fmt:
 
 /// SQLite の断りの文から、本人に直せるもの（空きと権限）と、壊れていることを見分ける。
 ///
-/// diesel は SQLite の番号を捨てて文だけを渡す。 文が変われば
-/// `保存先の失敗は_保存先の分類になる` が落ちる。
+/// diesel は SQLite の番号を捨てて文だけを渡す。 どの文も
+/// `保存先の失敗は_保存先の分類になる` と `壊れた台帳は_壊れていると分かる` が実際に起こす。
 fn sqlite_class(message: &str) -> Option<koeru_failure::Class> {
     use koeru_failure::Class;
     [
         ("database or disk is full", Class::Storage),
         ("attempt to write a readonly database", Class::Storage),
-        // `VACUUM INTO` の書き先では、うしろに `: <パス>` が続く。
+        // 開くときは `… database file`、`VACUUM INTO` の書き先では `… database: <パス>`。
         ("unable to open database", Class::Storage),
-        ("access permission denied", Class::Storage),
         ("file is not a database", Class::Corrupt),
         ("database disk image is malformed", Class::Corrupt),
+        ("malformed database schema", Class::Corrupt),
+        ("unsupported file format", Class::Corrupt),
     ]
     .into_iter()
     .find_map(|(m, class)| message.contains(m).then_some(class))
@@ -4610,10 +4611,30 @@ mod tests {
         };
         // 置き場所ごと無ければ、権限が無いときと同じ断り方をする。
         let nowhere = std::env::temp_dir().join("koeru-no-such-place/project.db");
+        let source = std::env::temp_dir().join(format!("koeru-copied-{}.db", std::process::id()));
+        drop(Ledger::open(&source).expect("作れる"));
+        let copied = write_consistent_copy(&source, &nowhere).expect_err("写せないこと");
+        std::fs::remove_file(&source).expect("消せる");
+        // 巻き戻しにも失敗したときは、元の失敗で分ける。
+        let full = |message: &str| {
+            Box::new(diesel::result::Error::DatabaseError(
+                diesel::result::DatabaseErrorKind::Unknown,
+                Box::new(message.to_owned()),
+            ))
+        };
+        let rolled_back = LedgerError::Db {
+            op: "filler",
+            source: diesel::result::Error::RollbackErrorOnCommit {
+                rollback_error: full("no transaction is active"),
+                commit_error: full("database or disk is full"),
+            },
+        };
         for (what, e) in [
             ("空き", refused("PRAGMA max_page_count = 1")),
             ("読み取り専用", refused("PRAGMA query_only = ON")),
             ("移行の途中の空き", migration),
+            ("写しの書き先", copied),
+            ("巻き戻しの失敗", rolled_back),
             (
                 "開けない",
                 Ledger::open(&nowhere)
@@ -4629,14 +4650,51 @@ mod tests {
         let missing = migration_state(&nowhere).expect_err("開けないこと");
         assert_eq!(missing.class(), Class::Corrupt, "{missing:?}");
         assert_eq!(missing.to_string(), BROKEN_LEDGER);
+    }
 
-        // 台帳でないファイルは、もう一度試しても読めない。
-        let junk = std::env::temp_dir().join(format!("koeru-junk-{}.db", std::process::id()));
-        std::fs::write(&junk, [b'x'; 4096]).expect("書ける");
-        let broken = migration_state(&junk).expect_err("読めないこと");
-        std::fs::remove_file(&junk).expect("消せる");
-        assert_eq!(broken.class(), Class::Corrupt, "{broken:?}");
-        assert_eq!(broken.to_string(), BROKEN_LEDGER);
+    /// 中身を1か所ずつ壊す。 もう一度試しても読めないので、一時的な失敗にしない。
+    #[test]
+    fn 壊れた台帳は_壊れていると分かる() {
+        use koeru_failure::{Class, Failure as _};
+        let dir = std::env::temp_dir().join(format!("koeru-broken-ledger-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("作れる");
+        let path = dir.join("project.db");
+        drop(Ledger::open(&path).expect("作れる"));
+        let whole = std::fs::read(&path).expect("読める");
+        // ページの空きに前の写しが残るので、見つかる所を全部壊す。
+        let mut unparsable = whole.clone();
+        let table = b"CREATE TABLE";
+        for at in 0..whole.len() - table.len() {
+            if whole[at..].starts_with(table) {
+                unparsable[at..at + table.len()].copy_from_slice(b"CREATE TABXX");
+            }
+        }
+        // 先頭から 44 バイト目がスキーマの形式の番号。
+        let mut unknown_format = whole.clone();
+        unknown_format[47] = 99;
+        for (what, bytes, said) in [
+            ("台帳でない", vec![b'x'; 4096], "file is not a database"),
+            (
+                "最初のページしか無い",
+                whole[..4096].to_vec(),
+                "database disk image is malformed",
+            ),
+            (
+                "スキーマの文が読めない",
+                unparsable,
+                "malformed database schema",
+            ),
+            ("知らない形式", unknown_format, "unsupported file format"),
+        ] {
+            std::fs::write(&path, bytes).expect("書ける");
+            let Err(e) = migration_state(&path) else {
+                panic!("{what}: 読めないこと");
+            };
+            assert!(format!("{e:?}").contains(said), "{what}: {e:?}");
+            assert_eq!(e.class(), Class::Corrupt, "{what}: {e:?}");
+            assert_eq!(e.to_string(), BROKEN_LEDGER, "{what}");
+        }
+        std::fs::remove_dir_all(&dir).expect("消せる");
     }
 
     fn ready() -> (Ledger, i32, Vec<crate::reclist::Row>) {
