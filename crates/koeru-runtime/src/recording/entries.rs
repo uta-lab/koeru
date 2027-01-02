@@ -27,10 +27,10 @@ pub struct TakeEntry {
 /// テイクに残っている推定の結果。
 #[derive(Debug, Clone, PartialEq)]
 pub struct TakeEstimate {
-    /// 何で推定したかの札（`REQ-75FAYQ`）。
-    pub aligner: String,
-    /// テイクの確信度。 行の先頭に当たる原音設定のもの。 原音設定が1つも無ければ `None`。
-    pub confidence: Option<f64>,
+    /// 何で推定したかの札（`REQ-75FAYQ`）。 札を残す前に推定したテイクは持たない。
+    pub aligner: Option<String>,
+    /// テイクの確信度。 行の先頭に当たる原音設定のもの。
+    pub confidence: f64,
 }
 
 impl ProjectReadSession {
@@ -44,8 +44,13 @@ impl ProjectReadSession {
             return Ok(Vec::new());
         };
         let frames = u64::try_from(take.frames).unwrap_or_default();
-        Ok(self
-            .ordered_otos(take_id, &take.row_id)?
+        let otos = self.ordered_otos(take_id, &take.row_id)?;
+        // 黙って落とすと、直した値が画面から消えたように見える。
+        if !otos.unmapped.is_empty() {
+            return Err(RuntimeError::UnmappedEntry);
+        }
+        Ok(otos
+            .mapped
             .into_iter()
             .map(|(key, row)| TakeEntry {
                 key,
@@ -56,26 +61,28 @@ impl ProjectReadSession {
             .collect())
     }
 
-    /// そのテイクに残っている推定の結果。 一度も揃っていなければ `None`。
+    /// そのテイクに残っている推定の結果。 原音設定が1つも無ければ `None`。
+    ///
+    /// 有無は原音設定で決め、札では決めない。 推定し直しは札を置かず、別の行が持つ綴りだけの
+    /// 行は札だけを置く。
     ///
     /// # Errors
     ///
-    /// [`Self::take_entries`] と同じ。
+    /// manifest か台帳を読めない。 行が生まない綴りがあっても落ちない。
     pub fn take_estimate(&self, take_id: i32) -> Result<Option<TakeEstimate>> {
-        let fingerprint =
-            self.with_ledger(|l| l.fingerprint_of(take_id).map_err(RuntimeError::from))?;
-        let Some(fingerprint) = fingerprint else {
-            return Ok(None);
-        };
         let Some(take) = self.take(take_id)? else {
             return Ok(None);
         };
+        let otos = self.ordered_otos(take_id, &take.row_id)?;
+        let first = otos.mapped.iter().map(|(_, row)| row).chain(&otos.unmapped);
+        let Some(confidence) = first.map(|row| row.confidence).next() else {
+            return Ok(None);
+        };
+        let fingerprint =
+            self.with_ledger(|l| l.fingerprint_of(take_id).map_err(RuntimeError::from))?;
         Ok(Some(TakeEstimate {
-            aligner: fingerprint.aligner,
-            confidence: self
-                .ordered_otos(take_id, &take.row_id)?
-                .first()
-                .map(|(_, row)| row.confidence),
+            aligner: fingerprint.map(|f| f.aligner),
+            confidence,
         }))
     }
 
@@ -83,13 +90,13 @@ impl ProjectReadSession {
     ///
     /// 台帳は綴りで持つので、行から対象を描き直して突き合わせる。 解析はプリセットの方式で
     /// 綴りを作るので、そちらを先に見る。 枠の方式が違う行は、枠の方式でも描く。
-    fn ordered_otos(&self, take_id: i32, row_id: &str) -> Result<Vec<(TargetKey, TakeOto)>> {
+    fn ordered_otos(&self, take_id: i32, row_id: &str) -> Result<Otos> {
         let mut rows: BTreeMap<String, TakeOto> = self
             .with_ledger(|l| l.take_otos(take_id).map_err(RuntimeError::from))?
             .into_iter()
             .map(|row| (row.alias.clone(), row))
             .collect();
-        let mut out = Vec::with_capacity(rows.len());
+        let mut out = Otos::default();
         if rows.is_empty() {
             return Ok(out);
         }
@@ -102,7 +109,7 @@ impl ProjectReadSession {
             for (target, _) in target::of_row(method, &line) {
                 let alias = target::render(&setup.rules, method, &target);
                 if let Some(row) = rows.remove(&alias) {
-                    out.push((TargetKey { tone, target }, row));
+                    out.mapped.push((TargetKey { tone, target }, row));
                 }
             }
         };
@@ -113,18 +120,22 @@ impl ProjectReadSession {
             .iter()
             .find(|r| r.row_id == row_id)
             .map(|r| r.subbank);
-        let Some(cell) = cells.iter().find(|c| Some(c.id) == subbank) else {
-            return Err(RuntimeError::UnmappedEntry);
-        };
-        take_matching(setup.preset.method, cell.tone);
-        take_matching(cell.method, cell.tone);
-        // 黙って落とすと、直した値が画面から消えたように見える。
-        if rows.is_empty() {
-            Ok(out)
-        } else {
-            Err(RuntimeError::UnmappedEntry)
+        if let Some(cell) = cells.iter().find(|c| Some(c.id) == subbank) {
+            take_matching(setup.preset.method, cell.tone);
+            take_matching(cell.method, cell.tone);
         }
+        out.unmapped = rows.into_values().collect();
+        Ok(out)
     }
+}
+
+/// 台帳の1テイクぶんの原音設定。
+#[derive(Debug, Default)]
+struct Otos {
+    /// 行を読む順。
+    mapped: Vec<(TargetKey, TakeOto)>,
+    /// 行が生むどの対象にも当たらない綴り。 綴りの順。
+    unmapped: Vec<TakeOto>,
 }
 
 const fn model_oto(o: koeru_oto::Oto) -> Oto {

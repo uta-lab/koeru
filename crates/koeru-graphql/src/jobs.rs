@@ -13,9 +13,7 @@ use koeru_runtime::jobs::{self as port, JobCounts, JobError, JobRuntime, JobSnap
 
 use crate::Services;
 use crate::intent::lease_expired;
-use crate::problem::{
-    Details, JobFailed, ProjectLeaseExpired, ReferenceNotFound, Stated, Unexpected,
-};
+use crate::problem::{Details, JobFailed, ProjectLeaseExpired, ReferenceNotFound, Unexpected};
 use crate::scalars::{DateTime, EventCursor, JobId, ProjectLease, SongId, TakeId};
 use crate::shared::{EventGap, int};
 
@@ -95,8 +93,8 @@ impl BackgroundJob {
         int(self.0.attempt.get())
     }
 
-    async fn status(&self) -> Result<JobStatus, Unexpected> {
-        Ok(match &self.0.status {
+    async fn status(&self) -> JobStatus {
+        match &self.0.status {
             port::JobStatus::Queued { since } => JobStatus::Queued(JobQueued {
                 since: DateTime(since.clone()),
             }),
@@ -114,16 +112,7 @@ impl BackgroundJob {
                 finished_at,
                 failure,
             } => JobStatus::Failed(JobFailed::new(
-                // 失敗は仕事の持ち主が記録してある。 見ている数だけ記録しない。
-                Details::unrecorded(
-                    &Stated {
-                        code: failure.code,
-                        class: failure.class,
-                        message: "背後の仕事が失敗した",
-                    },
-                    failure.outcome,
-                    "jobs.status",
-                )?,
+                Details::of_job(failure),
                 DateTime(finished_at.clone()),
             )),
             port::JobStatus::Cancelled {
@@ -133,7 +122,7 @@ impl BackgroundJob {
                 finished_at: DateTime(finished_at.clone()),
                 computation_stopped: *computation_stopped,
             }),
-        })
+        }
     }
 
     async fn take(&self) -> Option<TakeId> {

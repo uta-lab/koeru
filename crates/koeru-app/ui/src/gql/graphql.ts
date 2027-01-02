@@ -539,6 +539,7 @@ export type TakeDerivationQueryVariables = Exact<{
 
 export type TakeDerivationQuery = { project:
     | { __typename: 'Project', recording: { take: { analysis:
+            | { __typename: 'AnalysisAbsent' }
             | { __typename: 'AnalysisFailed', message: string }
             | { __typename: 'AnalysisPending' }
             | { __typename: 'AnalysisReady' }

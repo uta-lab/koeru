@@ -102,7 +102,7 @@ fn make_task<T: Send + 'static>(
         let end = match &result {
             Ok(Ok(_)) => End::Done,
             Ok(Err(ComputeError::Cancelled(_))) => End::Cancelled,
-            Ok(Err(ComputeError::Failed(f))) => End::Failed(*f),
+            Ok(Err(ComputeError::Failed(f))) => End::Failed(f.clone()),
             Err(_) => End::Panicked,
         };
         let (verdict, fate) = finisher.finish_compute(&ctx, end);

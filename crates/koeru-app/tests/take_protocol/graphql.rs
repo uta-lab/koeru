@@ -49,7 +49,7 @@ fn operations() -> Value {
         "reads": READS,
         "report": "query C($lease: ProjectLease!, $take: TakeId!) {
             r: project(lease: $lease) { ... on Project { recording { take(id: $take) {
-              validity durationMs
+              validity durationMs analysis { ... on AnalysisFailed { message } }
               capture {
                 prerollMs discontinuities peakDbfs clippedRuns
                 leadingMarginMs trailingMarginMs hasRequiredMargins
@@ -495,6 +495,8 @@ fn report_from(old: &TakeResult) -> Value {
     json!({
         "validity": if old.invalidated { "INVALIDATED_BY_DROPOUT" } else { "VALID" },
         "durationMs": old.duration_ms,
+        // 落ちた工程の文。 画面は「保存はできています」に添える。
+        "analysis": old.followup.as_ref().map_or(Value::Null, |e| json!({ "message": e.message })),
         "capture": {
             "prerollMs": old.preroll_ms, "discontinuities": old.discontinuities,
             "peakDbfs": m.peak_dbfs, "clippedRuns": m.full_scale_runs,
