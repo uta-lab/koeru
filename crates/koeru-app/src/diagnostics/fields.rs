@@ -144,10 +144,6 @@ pub const ALLOWED: &[&str] = &[
     // 音源名にも識別子にもならない。
     "revision",
     "ring_capacity",
-    "row",
-    // 同梱の録音リストの行を指す。利用者の創作物ではないので載せてよい
-    // （`db.rs` の `fields(row = %t.row_id)` が既にそう扱っている）。
-    "row_id",
     "rows",
     "seconds",
     "seq",
@@ -160,9 +156,17 @@ pub const ALLOWED: &[&str] = &[
 
 /// 端末の中の記録にだけ載せてよい名前。
 ///
-/// OS が入力デバイスに付けた識別子。 機種や個体を指すことがあり、本人を見分ける手がかりに
-/// なりうる。 外へ出す口は [`ALLOWED`] だけを通し、ここの名前は落とす。
-pub const LOCAL_ONLY: &[&str] = &["device", "device_id"];
+/// 本人や、本人が選んだ歌を見分ける手がかりになりうる。 外へ出す口は [`ALLOWED`] だけを通し、
+/// ここの名前は落とす。
+pub const LOCAL_ONLY: &[&str] = &[
+    // OS が入力デバイスに付けた識別子。 機種や個体を指すことがある。
+    "device",
+    "device_id",
+    // 録音リストの行の ID。 曲の選択から詰め直した行では、読み上げる文字列の指紋になる
+    // （`koeru_model::reclist` の `packed_id`）。 候補の歌詞を持つ人なら照らし合わせられる。
+    "row",
+    "row_id",
+];
 
 /// 端末の中の記録に載せてよいか。
 #[must_use]
