@@ -122,8 +122,8 @@ const ROWS: &[(&str, &[(&str, &str)])] = &[
     (
         "TGT item の意味が ambiguous",
         &[(
-            "src/knowledge/design/tests.rs",
-            "tgt_は分類されないまま引ける",
+            "tests/commands.rs",
+            "消した台帳の_schema_を名乗るファイルは落ちる",
         )],
     ),
     (
@@ -135,10 +135,7 @@ const ROWS: &[(&str, &[(&str, &str)])] = &[
     ),
     (
         "CMP rejected candidate",
-        &[(
-            "tests/commands.rs",
-            "旧い台帳が無くても_正しい_meta_は全検査を通る",
-        )],
+        &[("tests/commands.rs", "正しい_meta_は全コマンドを通る")],
     ),
     (
         "Requirement without external component",
