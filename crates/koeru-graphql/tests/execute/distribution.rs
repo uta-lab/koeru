@@ -468,6 +468,19 @@ fn 直した配布物が_次の読みに出る() {
         d["subbanks"][0]["toneRange"],
         json!({ "low": { "midi": 48 }, "high": { "midi": 60 }, "edited": true })
     );
+    // 渡した音域の外は、上下の2つに分かれて残る。
+    assert_eq!(
+        d["uncovered"],
+        json!([
+            { "voiceColor": null, "low": { "midi": 0 }, "high": { "midi": 47 } },
+            { "voiceColor": null, "low": { "midi": 61 }, "high": { "midi": 127 } },
+        ])
+    );
+    assert_eq!(
+        d["rowsChangedSinceRelease"],
+        Value::Null,
+        "まだ書き出していない"
+    );
     let after = bank.facet()["distributions"].clone();
     assert_eq!(&after[1], d);
     assert_eq!(after[0], first, "渡していない配布物は変わらない");

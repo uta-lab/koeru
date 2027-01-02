@@ -74,8 +74,7 @@ pub(crate) fn require_reviewed(ledger: &mut Ledger, queue: &ReviewQueue) -> Resu
 
 /// 書き出し前の検証で直すところが残っていないか（`REQ-JM8TNV`）。 台帳は読むだけ。
 ///
-/// 旧い書き出しは、その場で直してから包んでいた。 計画は project を変えないので、直しが
-/// 要るなら先に検証（`validateEntries`）を通してもらう。
+/// 計画は project を変えないので、直しが要るなら先に検証を通してもらう。
 ///
 /// # Errors
 ///

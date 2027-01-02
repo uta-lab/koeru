@@ -26,7 +26,8 @@ import type {
   TakeId,
 } from "~/lib/graphql/scalars";
 import { ensureInput, inputDevicesQuery, inputQuery, openInput } from "~/lib/input-lease";
-import { api, errorMessage } from "~/lib/ipc";
+import { errorMessage } from "~/lib/ipc";
+import { playTake } from "~/lib/playback";
 import { ledgerKey } from "~/lib/queries";
 import {
   adoptTake,
@@ -173,9 +174,7 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
   const fail = (e: unknown) => setError(errorMessage(e));
 
   /** 録る前にマイクを開き直す（`REQ-4GQKKD`）。 手順は音源の面と同じ。 */
-  const ensureArmed = async () => {
-    await ensureInput(queryClient, lease, deviceId, "マイクを選ぶと録れます。");
-  };
+  const borrowInput = () => ensureInput(queryClient, lease, deviceId, "マイクを選ぶと録れます。");
 
   /**
    * 確定したら、進み具合を先に書く。 `useRecorder` の無効化だけだと、
@@ -192,7 +191,7 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
     onStatus: setStatus,
     onError: fail,
     onRetry: () => setError(null),
-    ensureArmed,
+    ensureInput: borrowInput,
     initiallyRecording: chosen.recording,
     subbank,
     leadInMs: tempo.leadInMs,
@@ -294,21 +293,21 @@ const RecordBody = ({ lease, subbank, initialRow }: RecordBodyProps) => {
   });
 
   const play = useMutation({
-    mutationFn: (take: TakeId) => api.playTake(Number(take)),
+    mutationFn: (take: TakeId) => playTake(queryClient, lease, take),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /** 曲を歌わせる（`REQ-0QA00K`）。 */
   const sing = useMutation({
-    mutationFn: (song: string) => singSong(lease, song),
+    mutationFn: (song: string) => singSong(queryClient, lease, song),
     onMutate: () => setError(null),
     onError: fail,
   });
 
   /**
-   * 中央の行を録る。 次に録る行なら、選ぶのを Rust に任せる（`start_take`）。
-   * 別の行なら、その行を指して録る（`start_retake`）。
+   * 中央の行を録る。 次に録る行なら、選ぶのを Rust に任せる。
+   * 別の行なら、その行を指して録る。
    */
   const record = () => {
     if (center === null) return;

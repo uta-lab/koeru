@@ -8,7 +8,7 @@ import { api } from "~/lib/ipc";
  * 鍵と取得口を1箇所に置く。 部品の側に散らすと、同じものを別の鍵で引いて
  * 二重に取りに行ったり、無効化したつもりの鍵が実は別物だったりする。
  *
- * ここに置くのは「読み」だけ。 `start_take` や `finish_take` のように
+ * ここに置くのは「読み」だけ。 `startTake` や `finishTake` のように
  * 押して初めて走るものは入れない——あれは問い合わせではなく指示で、
  * 取り直しも重複排除も意味を持たない。
  *
@@ -29,58 +29,6 @@ import { api } from "~/lib/ipc";
 
 /** 台帳から読むもの。テイクが確定したらまとめて無効になる。 */
 const LEDGER = "ledger" as const;
-
-/**
- * 書き出す前の関門（`REQ-XBTGR5`, `REQ-BF3CAC`）。
- *
- * 台帳の鍵の下に置く。 録るたびに結果が変わる——割れたテイクも
- * 名前も、採用しているテイクから数えている。
- */
-export const preflightQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "preflight"], queryFn: () => api.preflight() });
-
-/**
- * 配布に出す値（`PROFILE-M4`）。
- *
- * 台帳の鍵の下に置く。 保存すると変わるので、書いたら無効化する。
- */
-export const packageSettingsQuery = (id: string) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "package-settings"],
-    queryFn: () => api.packageSettings(),
-  });
-
-/**
- * いま書き出せるか（`REQ-PE3VX3`）。
- *
- * 台帳の鍵の下に置く。 録るたびにも、設定を書き換えるたびにも変わる。
- * WAV を全部開くので軽くない——取り直しは無効化でだけ起こる。
- */
-export const packageStateQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "package-state"], queryFn: () => api.packageState() });
-
-/**
- * 音源アイコンと立ち絵の元画像（`REQ-350GRR`）。
- *
- * 設定と分ける。 設定は打つたびに読み直すが、画像は数 MB あるので、
- * 同じ口に載せると入力のたびに運ぶことになる。
- */
-export const packageImageQuery = (id: string, slot: "icon" | "portrait") =>
-  queryOptions({
-    queryKey: [LEDGER, id, "package-image", slot],
-    queryFn: () => (slot === "icon" ? api.packageIcon() : api.packagePortrait()),
-  });
-
-/** 配り物に入るもの（`REQ-JM685Q` の同梱物）。 */
-export const packageContentsQuery = (id: string) =>
-  queryOptions({
-    queryKey: [LEDGER, id, "package-contents"],
-    queryFn: () => api.packageContents(),
-  });
-
-/** 書き出しの履歴（`REQ-DVG4ZR`）。書き出すと1つ増える。 */
-export const releasesQuery = (id: string) =>
-  queryOptions({ queryKey: [LEDGER, id, "releases"], queryFn: () => api.releases() });
 
 /**
  * そのテイクの原音設定（`REQ-N1HMCP`）。

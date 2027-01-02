@@ -11,11 +11,13 @@ import {
   SongBankSongsDocument,
   SongNotesDocument,
   SongPlanDocument,
+  StartTakeDocument,
   VoicePortrait_VoiceSummaryFragmentDoc,
   type VoicePortrait_VoiceSummaryFragment,
   VoiceScreenDocument,
   type VoiceScreenQuery,
 } from "~/gql/graphql";
+import { 配布の面 } from "~/lib/distribution.mock";
 import { on } from "~/lib/graphql/bridge.mock";
 import type { NoteId, RowId, SongId } from "~/lib/graphql/scalars";
 import { 入力 } from "~/lib/input-lease.mock";
@@ -268,12 +270,7 @@ export const 配り物: Story = {
   render: () => withRouter(<VoiceScreen />, `/voice?id=${ID}&tab=package`),
   beforeEach: () => {
     台帳();
-    mocked(api.preflight).mockResolvedValue({
-      renamed_to_nfc: 0,
-      non_nfc_names: [],
-      clipped_takes: [],
-      may_export: true,
-    });
+    配布の面();
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain("書き出す前に見ること"));
@@ -313,7 +310,6 @@ let rust: ReturnType<typeof 入力> | undefined;
 const マイクが変わる面 = (open: boolean, peak: number) => () => {
   台帳();
   rust = 入力({ chosen: "builtin", open, peak });
-  mocked(api.startTake).mockReset().mockResolvedValue("s004");
 };
 
 const 録ってから設定を開く = async (
@@ -338,7 +334,7 @@ export const 挿し直しで開いた: Story = {
     const calibrate = await 録ってから設定を開く(
       canvasElement,
       () => rust?.開き直す("builtin"),
-      () => expect(api.startTake).toHaveBeenCalled(),
+      () => expect(on(StartTakeDocument).sent()).toMatchObject([{ input: "input-1" }]),
     );
     await expect(calibrate).toBeEnabled();
     // 開いていたので、画面からは開き直さない。
@@ -357,7 +353,7 @@ export const 抜けたあと音が届かない: Story = {
       () => expect(canvasElement.textContent).toContain("音が届いていません"),
     );
     await expect(calibrate).toBeDisabled();
-    await expect(api.startTake).not.toHaveBeenCalled();
+    await expect(on(StartTakeDocument).sent()).toHaveLength(0);
   },
 };
 

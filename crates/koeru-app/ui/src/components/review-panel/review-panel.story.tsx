@@ -2,6 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, mocked, userEvent, waitFor } from "storybook/test";
 
 import { ReviewPanel } from ".";
+import { 開ける } from "~/components/project-gate/open.mock";
+import { ExportSettingsFileDocument } from "~/gql/graphql";
+import { 開いた音源の中 } from "~/lib/distribution.mock";
+import { on } from "~/lib/graphql/bridge.mock";
 import { api } from "~/lib/ipc";
 import type { ReviewSummaryView } from "~/lib/ipc";
 
@@ -23,6 +27,7 @@ const base: ReviewSummaryView = {
 
 /** その要約を返させる。既定は「呼ばれたら待ち続ける」なので、毎回置く。 */
 const summary = (over: Partial<ReviewSummaryView> = {}) => {
+  開ける();
   mocked(api.reviewSummary).mockResolvedValue({ ...base, ...over });
 };
 
@@ -30,7 +35,10 @@ const meta = {
   title: "領域/ReviewPanel",
   component: ReviewPanel,
   args: { voiceId: "11111111-1111-4111-8111-111111111111" },
-  decorators: [(Story) => <div className="flex w-160 flex-col gap-5">{Story()}</div>],
+  decorators: [
+    開いた音源の中,
+    (Story) => <div className="flex w-160 flex-col gap-5">{Story()}</div>,
+  ],
 } satisfies Meta<typeof ReviewPanel>;
 
 export default meta;
@@ -148,6 +156,27 @@ export const 別の回と同じ名前の音がある: Story = {
     await waitFor(() => expect(canvasElement.textContent).toContain("別の回と同じ名前の音"));
     // キューが片方を落とすので、確認が空でも書き出させない。
     await expect(canvasElement.textContent).not.toContain("済んでいない音はありません");
+  },
+};
+
+export const 原音設定を書き出した: Story = {
+  beforeEach: () => {
+    summary({ pending: 0, estimated_seconds: 0, may_export: true });
+    on(ExportSettingsFileDocument).respond(() => ({
+      exportSettingsFile: { outcome: { __typename: "SettingsFileExported" } },
+    }));
+  },
+  play: async ({ canvasElement }) => {
+    const button = await waitFor(() => {
+      const found = [...canvasElement.querySelectorAll("button")].find(
+        (b) => b.textContent === "原音設定を書き出す",
+      );
+      if (found === undefined || found.disabled) throw new Error("まだ押せない");
+      return found;
+    });
+    await userEvent.click(button);
+    await waitFor(() => expect(canvasElement.textContent).toContain("書き出しました。"));
+    await expect(on(ExportSettingsFileDocument).sent()[0]?.encoding).toBe("CP932");
   },
 };
 
