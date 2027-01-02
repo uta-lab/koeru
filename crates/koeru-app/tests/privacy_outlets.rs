@@ -496,7 +496,10 @@ fn 仕込んだ値は_記録にも失敗の応答にも出ない() {
         "背後の仕事が終わること"
     );
     let text = log.text();
-    for want in codes.iter().map(String::as_str).chain([
+    // 見ている側へ届く貸与切れは、閉じれば必ず来る正常な終わりなので、記録しない。
+    let recorded = codes.iter().map(String::as_str);
+    let recorded = recorded.filter(|code| *code != "runtime.lease_expired");
+    for want in recorded.chain([
         "import_songs",
         "export_package",
         "edit_oto_value",
